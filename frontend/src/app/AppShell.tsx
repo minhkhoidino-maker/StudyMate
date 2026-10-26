@@ -1,0 +1,206 @@
+import {
+  BookOpen,
+  CalendarDays,
+  ChartLine,
+  ClipboardCheck,
+  LayoutDashboard,
+  LogOut,
+  MessageCircle,
+  Search,
+  Settings,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+
+import { useMe, useSignOut } from '../api/hooks/auth'
+import { FocusTimer } from '../components/FocusTimer'
+import { NotificationBell } from '../components/NotificationBell'
+import { ChatThread } from '../pages/chat/ChatThread'
+import { applyTheme } from './theme'
+
+type NavItem = { to: string; key: string; icon: LucideIcon }
+
+const NAV: NavItem[] = [
+  { to: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard },
+  { to: '/chat', key: 'nav.chat', icon: MessageCircle },
+  { to: '/schedule', key: 'nav.schedule', icon: CalendarDays },
+  { to: '/exams', key: 'nav.exams', icon: ClipboardCheck },
+  { to: '/library', key: 'nav.library', icon: BookOpen },
+  { to: '/progress', key: 'nav.progress', icon: ChartLine },
+]
+
+function navClass({ isActive }: { isActive: boolean }) {
+  return `pressable flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm ${
+    isActive ? 'bg-surface-2 font-medium text-ink' : 'text-muted hover:bg-surface-2 hover:text-ink'
+  }`
+}
+
+/** Page context for the Ask panel, e.g. "/library?file=7" → "file:7" (spec: Global layout). */
+function pageContext(pathname: string, search: string): string | null {
+  const params = new URLSearchParams(search)
+  for (const key of ['file', 'exam', 'session']) {
+    const value = params.get(key)
+    if (value) return `${key}:${value}`
+  }
+  return pathname.split('/')[1] || null
+}
+
+export function AppShell() {
+  const { t } = useTranslation()
+  const { data: user } = useMe()
+  const signOut = useSignOut()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [askOpen, setAskOpen] = useState(false)
+  const onChat = location.pathname.startsWith('/chat')
+
+  useEffect(() => {
+    if (user) applyTheme(user.theme)
+  }, [user])
+
+  async function handleSignOut() {
+    await signOut.mutateAsync()
+    navigate('/', { replace: true })
+  }
+
+  return (
+    <div className="flex h-full bg-frame">
+      {/* Sidebar (md and up) */}
+      <aside className="hidden w-58 shrink-0 flex-col gap-6 px-3 py-4 md:flex">
+        <div className="flex items-center gap-2 px-2.5 text-base font-semibold">
+          <Sparkles size={18} strokeWidth={1.5} className="text-accent" aria-hidden />
+          {t('app.name')}
+        </div>
+        <nav aria-label={t('nav.main')} className="flex flex-col gap-0.5">
+          {NAV.map(({ to, key, icon: Icon }) => (
+            <NavLink key={to} to={to} className={navClass}>
+              <Icon size={16} strokeWidth={1.5} aria-hidden />
+              {t(key)}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto flex flex-col gap-0.5">
+          <NavLink to="/settings" className={navClass}>
+            <Settings size={16} strokeWidth={1.5} aria-hidden />
+            {t('nav.settings')}
+          </NavLink>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top bar */}
+        <header className="flex h-12 shrink-0 items-center gap-3 px-4 md:pl-0 md:pr-6">
+          <form
+            role="search"
+            className="relative flex max-w-md flex-1 items-center"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const q = new FormData(e.currentTarget).get('q')?.toString().trim()
+              if (q) navigate(`/library?q=${encodeURIComponent(q)}`)
+            }}
+          >
+            <label className="relative flex flex-1 items-center">
+              <span className="sr-only">{t('topbar.search')}</span>
+              <Search
+                size={16}
+                strokeWidth={1.5}
+                className="absolute left-3 text-muted"
+                aria-hidden
+              />
+              <input
+                type="search"
+                name="q"
+                placeholder={t('topbar.search')}
+                className="h-8 w-full rounded-md bg-surface-2 pl-9 pr-3 text-sm placeholder:text-muted"
+              />
+            </label>
+          </form>
+          <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
+            <span className="hidden px-2 text-sm text-muted sm:inline">{user?.name}</span>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              aria-label={t('topbar.signOut')}
+              className="pressable grid size-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
+            >
+              <LogOut size={16} strokeWidth={1.5} aria-hidden />
+            </button>
+          </div>
+        </header>
+
+        {/* Page sheet */}
+        <main className="mb-16 min-h-0 flex-1 overflow-y-auto bg-surface px-4 py-6 md:mb-2 md:mr-2 md:rounded-sheet md:px-8 md:py-9">
+          <div className="mx-auto max-w-6xl pb-20">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      {/* Bottom tab bar (phones) */}
+      <nav
+        aria-label={t('nav.main')}
+        className="fixed inset-x-0 bottom-0 z-20 flex h-16 items-stretch justify-around bg-frame md:hidden"
+      >
+        {[...NAV, { to: '/settings', key: 'nav.settings', icon: Settings }].map(
+          ({ to, key, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              aria-label={t(key)}
+              className={({ isActive }) =>
+                `flex flex-1 items-center justify-center ${isActive ? 'text-accent' : 'text-muted'}`
+              }
+            >
+              <Icon size={20} strokeWidth={1.5} aria-hidden />
+            </NavLink>
+          ),
+        )}
+      </nav>
+
+      <FocusTimer />
+
+      {/* Floating Ask StudyMate (every page except Chat). Page bottom padding keeps it off content. */}
+      {!onChat && (
+        <button
+          type="button"
+          onClick={() => setAskOpen(true)}
+          className="pressable fixed bottom-20 right-4 z-30 flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink shadow-lg hover:bg-accent-hover md:bottom-6 md:right-6"
+        >
+          <MessageCircle size={16} strokeWidth={1.5} aria-hidden />
+          {t('common.askStudyMate')}
+        </button>
+      )}
+
+      <AnimatePresence>
+        {askOpen && (
+          <motion.aside
+            role="dialog"
+            aria-label={t('common.askStudyMate')}
+            initial={{ x: 24, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 24, opacity: 0 }}
+            transition={{ duration: 0.26, ease: [0.32, 0.72, 0, 1] }}
+            className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col bg-surface shadow-2xl"
+          >
+            <div className="flex h-12 items-center justify-between px-4">
+              <h2 className="font-semibold">{t('common.askStudyMate')}</h2>
+              <button
+                type="button"
+                onClick={() => setAskOpen(false)}
+                className="pressable rounded-md px-2 py-1 text-sm text-muted hover:bg-surface-2"
+              >
+                {t('common.close')}
+              </button>
+            </div>
+            <ChatThread pageContext={pageContext(location.pathname, location.search)} compact />
+          </motion.aside>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}

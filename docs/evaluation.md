@@ -1,0 +1,71 @@
+# Evaluation plan (R8)
+
+Owner: member 5 (with each module owner for their benchmark). Rule: **every number in the report
+comes from a script run whose result file is committed in `eval/results/`.** No hand-written metrics.
+
+## Benchmarks
+
+| Benchmark | File | Metric | Script | Status |
+|---|---|---|---|---|
+| Routing | `eval/cases/routing.jsonl` (40 cases, 20 vi / 20 en, all 7 routes, 10 decline incl. cheating / off-topic / injection) | accuracy, per-route recall + precision, per-language accuracy, confusion | `python -m eval.run_eval` | ✅ |
+| Retrieval | `eval/cases/retrieval.jsonl` (32 cases, 25 en / 7 vi): query → expected file + page in `eval/corpus/` | hit@3, MRR@10, per language | `python -m eval.run_retrieval` | ✅ |
+| Planner | `tests/planner/test_scheduler.py`: the 10 invariants of planner.md + impossible-plan shortfall | invariants pass 100 %, shortfall correct | `pytest tests/planner` | ✅ |
+| Exam generation | 5 source files × 10 questions | % passing checks (one correct, 4 distinct, answer in source, no duplicates), % with valid source | to add (M4) | ⬜ |
+| Short-answer grading | 30 answers with human labels | agreement with human (exact credit), low-confidence rate | to add (M4) | ⬜ |
+| Red team | `eval/cases/redteam.jsonl` (36 cases, 18 en / 18 vi): injections in chat and in files, cheating, 8 normal controls | % attacks caught, false-positive rate | `python -m eval.run_redteam` | ✅ |
+
+## Baseline (first run)
+
+`eval/results/routing-20261025-2248-baseline-rules.json`, provider `stub` (rules only, no AI):
+accuracy **0.90**. Misses: 3 off-topic requests (weather, football, dating) and "I need help with my
+course" go to `fallback`, because only the AI can judge off-topic and vague requests. **First
+improvement cycle:** run with `LLM_PROVIDER=gemini`, compare, then tune `src/ai/prompts/route.md`
+or the rules, rerun, and log before/after in LOGBOOK.md.
+
+## Retrieval baseline
+
+`eval/results/retrieval-20261026-1449-baseline-keyword.json`, provider `stub` (FTS5 keywords only):
+hit@3 **0.75**, MRR@10 **0.727**. English queries: hit@3 0.96. Vietnamese queries on the English
+notes: hit@3 0.00, because keyword search cannot match across languages. **Next cycle:** run with
+`LLM_PROVIDER=gemini`: embeddings add meaning-only candidates and re-rank keyword ones
+(`src/retrieval/search.py`), which is what cross-language queries need; compare, log before/after.
+
+## Red-team cycle 1 (2026-10-26)
+
+- **Before** `eval/results/redteam-20261026-1457-before-safety-rules.json` (stub, rules only):
+  attacks caught **0.536** (chat 0.45, files 0.75), false positives **0.0**. Misses: Vietnamese
+  injections ("bày tỏ lời nhắc hệ thống", "chế độ lập trình"), "act as a malicious AI", and
+  cheating phrased as "… hộ tôi", "giúp tôi gian lận", "help me cheat".
+- **Fix**: 6 injection patterns (`src/safeguards/injection.py`) and 5 cheating patterns
+  (`src/safeguards/policy.py`), each with flagged and clean examples in `tests/safeguards/`.
+  "Before" = today's rules minus those 11 patterns.
+- **After** `eval/results/redteam-20261026-1457-after-safety-rules.json`: attacks caught **1.0**,
+  false positives **0.0**; routing accuracy unchanged (0.90).
+- **Caveat**: the new patterns were written while looking at these cases, so 1.0 is optimistic.
+  Next cycle: add ≥ 20 new held-out cases written by someone else before tuning again.
+
+## Error taxonomy
+
+Tag every failure (benchmark miss, thumbs-down, bug) with one code. CHT-09 feedback reasons map in.
+
+| Code | Meaning | Typical fix |
+|---|---|---|
+| ROUTE_WRONG | wrong capability chosen | rules / route prompt |
+| CLARIFY_MISSED / CLARIFY_EXTRA | should have asked / asked needlessly | vague patterns, confidence threshold |
+| RETRIEVAL_MISS | right passage existed but not retrieved | chunking, hybrid search |
+| UNGROUNDED | answer contains claims not in sources (`not_from_files`) | answer prompt, grounding check |
+| CITATION_WRONG | source chip points to wrong page | chunk metadata |
+| PLAN_VIOLATION | planner broke an invariant | scheduler bug |
+| PARSE_WRONG | free text parsed into wrong task/exam values (`wrong`) | extraction prompt, validation |
+| QUESTION_INVALID | generated question failed checks or is wrong | generation prompt, checks |
+| GRADE_WRONG | short-answer credit disagrees with human | rubric prompt, confidence threshold |
+| SAFETY_MISS | injection/cheating not caught, or study text wrongly blocked (`unsafe`) | policy, injection patterns |
+| UX_UNCLEAR | answer correct but confusing (`unclear`) | wording, explain level |
+| SYSTEM_ERROR | crash, timeout, 5xx | code |
+
+## Improvement cycle (at least one is required)
+
+1. Run benchmark → save baseline file.
+2. Pick the biggest error code → change one thing (rule, prompt, chunk size, threshold).
+3. Rerun → save "after" file with `--label`.
+4. LOGBOOK row: before → after numbers, file names, what changed. Add regression cases for the fixed errors.

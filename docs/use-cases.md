@@ -1,0 +1,171 @@
+# Use cases (index)
+
+Source: "StudyMate Web App Spec" (Oct 25, 2026, @Khôi). This file is the machine-readable version
+for the team. **IDs are permanent**: reference them in branches, commits, tests and issues.
+"Accept" lists the rules a reviewer checks; they are the acceptance criteria.
+
+Priority: **Must** = MVP by week 5 (course requirements R1–R8). **Should** = weeks 6–8 once Musts
+are stable. **Could** = only after evaluation is done; drop freely.
+
+Owners: L = lead, M2 = member 2, M3 = member 3, M4 = member 4, M5 = member 5.
+Week = planned build week (from the spec's build plan).
+
+## Global layout (M5)
+Left sidebar (bottom tab bar on phones): Dashboard, Chat, Schedule, Exams, Library, Progress;
+Settings at the bottom. Top bar: global search (files, exams, chats), notification bell with unread
+count, avatar menu (Profile, Settings, Sign out). Floating "Ask StudyMate" button on every page
+except Chat opens a side chat panel that sends `page_context` (e.g. `file:7`, `exam:12`).
+Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
+
+## 1. Account (ACC)
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| ACC-01 | Create account | Must | 3 | L | Unique valid email; password ≥ 8; confirm matches; bcrypt hash; opens onboarding |
+| ACC-02 | Sign in | Must | 3 | L | One generic error "Email or password is incorrect"; lock 5 min after 5 failures; opens Dashboard (or onboarding if not done) |
+| ACC-03 | Sign out | Must | 3 | L | Token deleted on server and cookie cleared; back button can't reopen private pages |
+| ACC-04 | Stay signed in / expiry | Should | 6 | L | Remember me = 7 days; else 2 h idle; unsaved chat text + exam answers kept locally and restored |
+| ACC-05 | Reset password | Should | 7 | L | Link valid 30 min, single use; same message whether email exists or not |
+| ACC-06 | Onboarding wizard | Must | 5 | M5+M2 | 4 steps: courses → paint free time → goal (target h/week) → optional upload; each skippable; ≥ 1 course needed before planning; sets `onboarding_done` |
+| ACC-07 | Edit profile | Should | 7 | L | Name, school year, study goal; email change needs password |
+| ACC-08 | Demo account | Should | 8 | L | "Try the demo" → read-only fictional student with seeded data; reset nightly (`python -m src.seed --demo`) |
+| ACC-09 | Google sign-in | Could | – | L | **Deferred (lead, 2026-10-26):** email/password accounts (ACC-01–05) are the sign-in method; Google sign-in may be added later by the team, only after email/password is stable |
+| ACC-10 | Export / delete my data | Could | – | L+M3 | ZIP (JSON + files); delete after typing "DELETE"; show what will be removed; removes chunks and logs |
+| ACC-11 | Guest account | Should | 3 | L | "Continue as guest" → new private, writable account (name "Guest", random `guest-…@guest.example.com`, unknown password) with sample courses, tasks and weekly free time; onboarding skipped; 7-day cookie; signing out ends it for good; off with `GUEST_ENABLED=false` |
+
+## 2. Dashboard (DSH)
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| DSH-01 | See today's plan | Must | 5 | M2 | Today's sessions in time order (course, task, start–end, status); empty day → "No sessions today" + Generate plan button |
+| DSH-02 | Upcoming deadlines | Must | 5 | M2 | Next 7 days, countdown "2 days 4 h", % planned hours done; red when hours left > free hours before deadline, amber when within 25 %, else green |
+| DSH-03 | "What should I study now?" | Should | 7 | M2 | Picks next task from plan + deadlines + weak quiz topics, one-line reason; no plan → suggest one; outside free time → say so |
+| DSH-04 | Deadline risk alert | Should | 6 | M2 | Banner "OOP Lab 3 is at risk: 4 h needed, 2 h free" + Replan / Ignore; only when planner finds an unmeetable deadline |
+| DSH-05 | Quick add | Should | 7 | M2+L | Plain sentence → LLM parse → confirm card (course, type, date, hours) → saved only on confirm; unclear date → one question |
+| DSH-06 | Streak + weekly ring | Could | – | M2 | Days in a row with a finished session; ring hours done vs planned; no shaming |
+
+## 3. Chat (CHT)
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| CHT-01 | Ask a study question | Must | 4 | L+M3 | Route retrieval → LLM → answer with source chips; nothing above min score → says so + general answer labelled "not from your files" |
+| CHT-02 | Plan by chat | Must | 5 | L+M2 | Parsed tasks in confirm card → plan preview card → "Add to schedule"; chat never changes schedule without a button press |
+| CHT-03 | Open a cited source | Must | 4 | M3 | Chip "file.pdf, p. 12" opens Library viewer at that page with passage highlighted; deleted file → "source no longer available" |
+| CHT-04 | Clarify a vague request | Must | 5 | L | One question with quick-reply chips (Plan my week / Find material / Explain / Quiz me); max one clarifying question, then best possible answer |
+| CHT-05 | Decline or redirect | Must | 5 | L | "Write my lab report" → polite decline + offer to explain or schedule; off-topic → list what StudyMate can do; logged as SafetyEvent |
+| CHT-06 | Quiz in chat | Should | 6 | M4 | "Quiz me on recursion" → 5 questions one at a time, buttons, instant feedback, score saved; only from user's files / shared library |
+| CHT-07 | Chat about a file | Should | 6 | M3 | Attached file indexed first ("processing…"); answer cites pages of that file only |
+| CHT-08 | Manage conversations | Should | 6 | L | Rename, search, pin, delete, new chat; deleting removes its messages from evaluation logs too |
+| CHT-09 | Rate an answer | Should | 6 | M5 | Thumbs up/down; down asks reason (wrong / not_from_files / unclear / unsafe); feeds error taxonomy |
+| CHT-10 | Explanation level | Could | – | L | Beginner / Normal / Exam-ready toggle; changes prompt style only, never sources |
+| CHT-11 | "Why this answer?" panel | Could | – | L | Route, decided_by, sources with scores, checks passed; hideable in Settings |
+| CHT-12 | Voice input | Could | – | M5 | Browser speech recognition (vi + en); text editable before send |
+| CHT-13 | Suggested prompts | Could | – | M5+M2 | 4 prompts from rules on deadlines, not from the LLM |
+
+## 4. Schedule (SCH). Main deterministic capability (R2)
+
+The planner always respects deadlines, free time and no overlaps, and **the same input always
+gives the same plan.** The exact algorithm is in [planner.md](planner.md).
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| SCH-01 | View calendar | Must | 3 | M2 | Week view default, Day/Month toggle, prev/next; today highlighted; past sessions dimmed; free = light shade, class = grey, sessions = course color, deadlines = red flag |
+| SCH-02 | Add task / deadline | Must | 4 | M2 | Course, title, type, deadline (future), est hours 0.5–100 (default by type if empty, see planner.md), priority |
+| SCH-03 | Set free time | Must | 4 | M2 | Paint weekly grid; one-off exceptions by date; slots < 30 min ignored by planner; class times can't be marked free |
+| SCH-04 | Generate plan | Must | 4 | M2 | Score = urgency × priority × hours left; fills free slots; sessions 30–120 min; none after its deadline; exam buffer day when possible; preview → Accept / Cancel |
+| SCH-05 | Plan is impossible | Must | 5 | M2 | Shows each short task + missing hours; options: add free time, lower hours, mark optional; never silently drops work |
+| SCH-06 | Mark session done/partial/missed | Must | 5 | M2 | Partial asks minutes; updates task hours_done and Progress |
+| SCH-07 | Replan after changes | Must | 5 | M2 | "Plan changed — update?" bar after missed session / new task / edited free time; past + locked sessions never move; before/after diff |
+| SCH-08 | Edit / delete task | Must | 5 | M2 | Delete asks confirmation and removes future sessions |
+| SCH-09 | Drag a session | Should | 7 | M2 | Rejected with reason if outside free time, overlapping, or after deadline |
+| SCH-10 | Lock a session | Should | 6 | M2 | Pin icon; locked sessions don't move on replan and still count toward hours |
+| SCH-11 | Why is this session here? | Should | 6 | M2 | Tooltip with `reason` + `score` from the planner |
+| SCH-12 | Focus timer | Should | 7 | M2+M5 | Pomodoro 25/5 (adjustable); survives page change; logs actual minutes, asks Done/Continue |
+| SCH-13 | Import class timetable | Could | – | M2 | Form or CSV (course, day, start, end, room); bad rows listed, not skipped silently |
+| SCH-14 | Export to calendar | Could | – | M2 | .ics of future sessions |
+
+## 5. Exams (EXM)
+
+Every generated question must trace to a page of the user's files or the shared library;
+questions without a valid `source_chunk_id` are discarded.
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| EXM-01 | Choose sources | Must | 5 | M4+M3 | ≥ 1 Ready source; too little text → warn "not enough content for N questions" (rule: < 150 words per question) |
+| EXM-02 | Set options | Must | 5 | M4 | 5–50 questions, types, difficulty, time limit 5–180 or untimed; defaults 10 mixed MC untimed |
+| EXM-03 | Generate questions | Must | 5 | M4 | Retrieve passages → LLM → checks: exactly one correct option, 4 distinct options, answer supported by source passage, no duplicates; failures regenerated once then dropped; saved as draft |
+| EXM-04 | Review / edit questions | Should | 6 | M4 | Edit text/answer, delete, regenerate one; edited → `edited=true`; can't save empty exam |
+| EXM-05 | Write own questions | Should | 7 | M4 | Same checks minus the source rule |
+| EXM-06 | Take an exam | Must | 5 | M4 | One question at a time, navigator strip, flag, timer; auto-submit at zero; confirm if unanswered |
+| EXM-07 | Resume unfinished exam | Should | 6 | M4 | Answers autosave on change; Resume offered; timed exams keep counting (warn before start) |
+| EXM-08 | Auto-grade + results | Must | 5 | M4 | MC/TF/fill-in graded by exact rules (fill-in: trim, case-fold, strip Vietnamese diacritics); score %, time, per topic, vs previous attempts |
+| EXM-09 | Grade short answers | Should | 6 | M4 | LLM + rubric → credit 0/0.5/1 + one-line reason + confidence; confidence < 0.6 → "check yourself" + reference answer |
+| EXM-10 | Review mistakes | Must | 5 | M4 | Each question: user answer, correct answer, stored explanation, source chip; no new unsourced text |
+| EXM-11 | Retry wrong answers | Should | 7 | M4 | Short shuffled exam of missed questions |
+| EXM-12 | Exam history | Should | 6 | M4 | All attempts; weak topics feed DSH-03 and planner |
+| EXM-13 | Mock exam before real exam | Could | – | M4+M2 | Proposed 2–3 days before an exam deadline; never auto-added |
+| EXM-14 | Flashcards from mistakes | Could | – | M4 | Spaced repetition 1, 3, 7 days; due cards on Dashboard |
+| EXM-15 | Create exam from chat | Should | 7 | L+M4 | LLM extracts ExamCreate → defaults filled → editable confirm card → Create; ask only if topic/file missing or unmatched (max one question); out-of-range values flagged, never silently changed |
+
+## 6. Library (LIB). Main data/retrieval capability (R3)
+
+Every file is split into chunks with metadata (course, file, page, upload date) and indexed so chat
+and exams can cite exact pages. Details in [architecture.md](architecture.md#retrieval).
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| LIB-01 | Upload files | Must | 4 | M3 | PDF/DOCX/PPTX/TXT/MD, ≤ 20 MB, choose course folder, progress bar; wrong type → clear message |
+| LIB-02 | Process + index | Must | 4 | M3 | Extract per page → chunk → metadata → index → Ready; scanned PDF → "No text found"; failure → Retry; runs in background |
+| LIB-03 | Upload safety check | Must | 5 | M3 (safeguards) | Instruction-like text flagged (`StoredFile.flagged`, `Chunk.flagged`), still usable, warning shown, SafetyEvent logged |
+| LIB-04 | Organize files | Must | 5 | M3 | Create/rename/delete folders; move files; tags; deleting folder asks what to do with files |
+| LIB-05 | Preview a file | Must | 5 | M3+M5 | Built-in viewer, jump to page, highlight cited passage; PDF direct, DOCX/PPTX as extracted text per page |
+| LIB-06 | Search files | Must | 4 | M3 | Results: file, page, passage, ranked; keyword (FTS5) + meaning (embeddings) hybrid; filter course/type/tag |
+| LIB-07 | Rename / download / delete | Must | 5 | M3 | Delete removes chunks + index; exams keep questions but show "source deleted" |
+| LIB-08 | Summary + key terms | Should | 6 | M3 | 5 bullets + 10 terms, each with page; generated once, cached in `files.summary` |
+| LIB-09 | Storage quota | Should | 6 | M3 | 200 MB/user; warn at 90 %; block at 100 % |
+| LIB-10 | Saved tests folder | Should | 7 | M4+M3 | Exams + attempts listed under Tests; open, retake, duplicate, delete |
+| LIB-11 | Shared course library | Should | 6 | M3 | Read-only for all; `user_id = None`; source, license, date shown (provenance) |
+| LIB-12 | Highlight + note | Could | – | M3 | Private, searchable notes |
+| LIB-13 | Photo of handwritten notes | Could | – | M3 | Upload PNG/JPG/WEBP → Gemini reads the text (via `src/ai/llm.py`) → indexed like any file; confidence shown, warning below 0.6; without the AI the file fails with a Retry hint |
+
+## 7. Progress (PRG)
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| PRG-01 | Planned vs actual hours | Should | 7 | M2 | Bar chart per day; weeks without data → empty state, not zeros |
+| PRG-02 | Topic mastery | Should | 7 | M2+M4 | Grid red→green by recent accuracy; needs ≥ 3 answered questions per topic; click → questions + "Practice this topic" |
+| PRG-03 | Course progress | Should | 7 | M2 | Tasks done/total, hours done/planned, next deadline; click filters Schedule |
+| PRG-04 | Weekly report | Could | – | M2 | Sunday card; suggestion from rules, wording may use LLM |
+
+## 8. Notifications (NTF)
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| NTF-01 | Session reminder | Should | 7 | M5 | `reminder_lead_minutes` before (default 10), in-app + browser (only after permission) |
+| NTF-02 | Deadline alert | Should | 7 | M5 | 3 days and 1 day before + when at risk; no duplicates (`dedupe_key`) |
+| NTF-03 | Notification center | Should | 6 | M5 | Newest first, mark read / all read, link to page, keep 30 days |
+| NTF-04 | Email digest | Could | – | M5 | **Not done (skipped by lead, 2026-10-26):** needs a mail account and a weekly scheduler the local MVP does not have. The weekly report on Progress (PRG-04) shows the same information. `NotificationPreferences.email_digest` exists but nothing reads it; the Settings switch is hidden |
+
+## 9. Settings (SET)
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| SET-01 | Manage courses | Must | 3 | M5 | Add, rename, archive (hides, keeps files/history), color, credits |
+| SET-02 | Study preferences | Should | 6 | M5+M2 | Session length 30–120, max h/day 0.5–10, break 0–30, preferred window, buffer days 0–3; all validated planner inputs |
+| SET-03 | Appearance + language | Should | 6 | M5 | Light/dark/system; vi/en UI; assistant replies in the language the user writes in |
+| SET-04 | Notification preferences | Should | 7 | M5 | Toggle per type, lead time |
+| SET-05 | Privacy controls | Should | 7 | M5 | Shows what is sent to the AI (only retrieved passages, never whole files); toggle chat history saving; link to ACC-10 |
+
+## Build order
+
+| Week | Build | Use cases |
+|---|---|---|
+| 3 | App shell, sign up/in/out, empty pages, chat stub reply | ACC-01–03, SCH-01, SET-01 |
+| 4 | Upload + index, search, tasks + free time, generate plan, chat with sources | LIB-01–02, LIB-06, SCH-02–04, CHT-01, CHT-03 |
+| 5 | All remaining Musts (exams MC only) | ACC-06, DSH-01–02, CHT-02, CHT-04–05, SCH-05–08, EXM-01–03, 06, 08, 10, LIB-03–05, LIB-07 |
+| 6–8 | Shoulds, evaluation-feeding first: CHT-09, EXM-09, SCH-11 | Should |
+| 9–10 | Coulds only if demo is stable; else polish + docs | Could |
+
+If week 4 slips, cut first: non-MC question types, drag-and-drop, onboarding step 4.
+
+Count: 33 Must, 36 Should, 15 Could = 84. (SET-01 is counted Must in the spec.)

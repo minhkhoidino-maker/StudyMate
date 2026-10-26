@@ -1,0 +1,248 @@
+# StudyMate
+
+A web study assistant for university students: it plans your study week around real deadlines,
+answers questions from your own course files with page citations, and builds practice exams from
+them. CSC10014 Computational Thinking project, HCMUS 2026 (track A: Intelligent Study Companion).
+
+> **Working on this repo (human or AI)? Read [AGENTS.md](AGENTS.md) first.** It is the contract:
+> stack, folder rules, schemas, API, AI, frontend and logbook rules.
+
+## Run it locally
+
+No database server, Docker or cloud account is needed. Everything runs on your computer.
+
+### Step 1: install the tools (once per computer)
+
+You need **Git**, **Python 3.12 or newer** and **Node.js 20 or newer** (the LTS version).
+
+**Windows**: easiest in PowerShell (it uses `winget`, which comes with Windows 10/11):
+
+```powershell
+winget install Git.Git
+winget install Python.Python.3.12
+winget install OpenJS.NodeJS.LTS
+```
+
+Or download the installers: [git-scm.com](https://git-scm.com/downloads),
+[python.org](https://www.python.org/downloads/) (**tick "Add python.exe to PATH"** on the first
+screen), [nodejs.org](https://nodejs.org/) (LTS).
+
+**macOS**: install [Homebrew](https://brew.sh), then `brew install git python@3.12 node`.
+
+**Then close and reopen the terminal** (new programs are only found in a new window) and check:
+
+```bash
+git --version      # any version
+python --version   # 3.12 or newer   (macOS: python3 --version)
+node --version     # v20 or newer
+npm --version      # comes with Node
+```
+
+### Step 2: get the code (once)
+
+```bash
+git clone <our team repo URL>
+cd Study_companion_project
+```
+
+(Or copy the project folder you were given and open a terminal inside it.)
+
+### Step 3: set up the backend (once)
+
+Run these from the project folder (the one with `README.md`):
+
+```bash
+python -m venv .venv                 # macOS: python3 -m venv .venv
+```
+
+Activate it. **Do this in every new terminal before running backend commands**; the prompt then
+starts with `(.venv)`:
+
+| Terminal | Command |
+|---|---|
+| Windows PowerShell | `.venv\Scripts\Activate.ps1` |
+| Windows cmd | `.venv\Scripts\activate.bat` |
+| Git Bash | `source .venv/Scripts/activate` |
+| macOS / Linux | `source .venv/bin/activate` |
+
+Then install the packages and create your settings file:
+
+```bash
+pip install -r requirements.txt
+copy .env.example .env               # macOS / Linux / Git Bash: cp .env.example .env
+```
+
+### Step 4: set up the frontend (once)
+
+```bash
+cd frontend
+npm install
+cd ..
+```
+
+### Step 5: run it (every time)
+
+Use **two terminals**, both in the project folder:
+
+```bash
+# Terminal 1: backend (activate .venv first, see the table above)
+uvicorn src.main:app --reload        # API docs: http://localhost:8000/docs
+
+# Terminal 2: frontend
+cd frontend
+npm run dev                          # the app: http://localhost:5173
+```
+
+Open **http://localhost:5173**. Create an account, or press **Continue as guest** to get a private
+test account with sample courses, deadlines and free time (kept 7 days). Stop a server with Ctrl+C.
+
+### After you pull teammates' changes
+
+New packages may have been added. Run both again (they are quick when nothing changed):
+
+```bash
+pip install -r requirements.txt      # with .venv active
+cd frontend && npm install && cd ..
+```
+
+New database columns are added automatically when the backend starts. If the backend still
+complains about the database, stop it and delete `data/studymate.db` (you lose only local test data).
+
+### If something goes wrong
+
+| You see | Fix |
+|---|---|
+| `python` opens the Microsoft Store, or "not recognized" | Reinstall Python with "Add python.exe to PATH" ticked, or turn off *Settings → Apps → App execution aliases → python.exe*. Reopen the terminal |
+| `npm` / `node` / `git` "not recognized" | Close and reopen the terminal (or VS Code) after installing |
+| PowerShell: "running scripts is disabled on this system" | Run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then activate again |
+| `ModuleNotFoundError` or `uvicorn` not found | `.venv` is not active in this terminal: activate it, then `pip install -r requirements.txt` |
+| `ZoneInfoNotFoundError: Asia/Ho_Chi_Minh` | `pip install -r requirements.txt` (installs `tzdata`, needed on Windows) |
+| Frontend shows "Cannot reach the server" | The backend (terminal 1) is not running or crashed; read its error |
+| `address already in use` / port 8000 or 5173 busy | Another copy is still running; close that terminal, or restart the computer |
+| `.env` problems | The file must be named exactly `.env` (not `.env.txt`) and sit next to `README.md` |
+
+## Turning on real AI answers (optional)
+
+**Do I need this?** No. Out of the box the app runs in **offline mode** (`LLM_PROVIDER=stub`):
+sign-in, routing, file search, citations, the planner and grading all work. The parts that need
+an AI to *write* fall back safely: chat answers quote the matching passages (`[stub AI] ...`),
+exam questions are simple fill-in/choice questions built from your files, summaries use key terms.
+**Photos of handwritten notes (LIB-13) can only be read with the AI on.** Turn the AI on when you work on or demo those parts.
+
+The app uses Google Gemini, which has a free tier. Each teammate uses **their own** key.
+
+**Step 1: get a key (about 2 minutes, free, no credit card)**
+1. Go to https://aistudio.google.com/apikey and sign in with a Google account.
+2. Click **Create API key** (accept the terms if asked; pick any project or let it create one).
+3. Copy the key. It is a long string starting with `AIza...`. Treat it like a password.
+
+**Step 2: put the key in `.env`**
+
+`.env` is your private settings file in the repo root. You created it with the `copy` command
+above; if not, run `copy .env.example .env` now. Open `.env` in your editor and change these two lines:
+
+```
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=AIza...paste-your-key-here
+```
+
+Save the file. `.env` is listed in `.gitignore`, so git will not upload it. **Never** paste the
+key into any other file, a commit, a chat or a screenshot. If a key leaks, delete it on the same
+page and create a new one.
+
+**Step 3: restart the backend and check**
+
+Stop `uvicorn` (Ctrl+C) and start it again. Settings are only read at startup. Then check:
+
+```bash
+# should print "llm_provider": "gemini"
+curl http://localhost:8000/api/v1/health
+
+# should print a short reply from Gemini (proves the key works)
+python -c "from src.ai.llm import get_llm; print(get_llm().generate_text('Reply with one word.', 'ping'))"
+```
+
+**If something goes wrong**
+
+| You see | Meaning | Fix |
+|---|---|---|
+| `GEMINI_API_KEY is not set in .env` | key line is empty or `.env` is not in the repo root | check the file name is exactly `.env` (not `.env.txt`) and it sits next to `README.md` |
+| `Gemini error 400` / `403` | key is wrong or disabled | copy the key again, no spaces or quotes |
+| `Gemini error 429` | free-tier limit reached (requests per minute/day) | wait a minute, or try again tomorrow |
+| `Gemini error 404` | model name retired | change `GEMINI_CHAT_MODEL` in `.env` to a current model from https://ai.google.dev/gemini-api/docs/models |
+| Chat says "The AI service is not available right now" | any AI failure; the app falls back safely | read the backend terminal for the reason |
+
+To go back to offline mode, set `LLM_PROVIDER=stub` and restart.
+
+## Running the routing benchmark (for evaluation, optional)
+
+**Do I need this?** Only if you work on the chat routing, prompts or evaluation (lead, member 5).
+The course requires measured evidence (R8), and this is how we produce it.
+
+The benchmark sends 40 test messages (`eval/cases/routing.jsonl`, 20 Vietnamese, 20 English) to the
+router and checks each one went to the right place (planner, retrieval, explain, quiz, exam,
+clarify or decline). It prints the accuracy and the misses and saves a result file in `eval/results/`.
+
+```bash
+python -m eval.run_eval --label gemini      # --label is any short name for this run
+```
+
+- With `LLM_PROVIDER=stub`, only the fixed rules route messages. The saved baseline scored **0.90**.
+- With `LLM_PROVIDER=gemini`, messages that no rule matches are routed by Gemini, so the off-topic
+  and vague cases should improve.
+
+The two result files side by side are the "before/after" comparison for the report: commit the new
+file and write both numbers in [LOGBOOK.md](LOGBOOK.md). Details:
+[docs/evaluation.md](docs/evaluation.md).
+
+## Sample data: guest, demo and shared library (optional)
+
+- **Continue as guest** (sign-in page): a private test account with sample courses, tasks and
+  free time, kept for 7 days. Nothing to install.
+- **Demo student** (read-only, ACC-08): `python -m src.seed --demo`, then "Try the demo". Run it
+  again any time to reset the demo.
+- **Shared course library** (LIB-11): `python -m src.seed --shared` loads the notes in
+  `eval/corpus/` for every user (read-only).
+- **Password reset** without a mail server: the reset link is printed in the backend terminal.
+
+Two more benchmarks work the same way: `python -m eval.run_retrieval` (finding the right page in
+`eval/corpus/`, hit@3 and MRR) and `python -m eval.run_redteam` (injection and cheating attempts,
+false positives). Results go to `eval/results/`; see docs/evaluation.md.
+
+## Everyday commands
+
+| What | Command |
+|---|---|
+| Backend tests | `pytest` |
+| Backend lint / format | `ruff check .` · `ruff format .` |
+| Routing benchmark (optional, see above) | `python -m eval.run_eval --label <name>` |
+| Frontend build / lint / format | `cd frontend && npm run build && npm run lint && npm run format` |
+| Regenerate frontend API types after a backend change | `cd frontend && npm run gen:types` |
+| Reset local database (after a schema change) | stop the backend, delete `data/studymate.db` |
+
+## Documentation
+
+| Doc | What's in it |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Rules for everyone: stack, layout, schemas, workflow |
+| [docs/use-cases.md](docs/use-cases.md) | All 85 use cases with IDs, priority, owner, acceptance rules |
+| [docs/api.md](docs/api.md) | Every endpoint, error codes, action cards |
+| [docs/architecture.md](docs/architecture.md) | Pipeline, components, failure handling, retrieval |
+| [docs/planner.md](docs/planner.md) | Exact deterministic planning algorithm + invariants |
+| [docs/database.md](docs/database.md) | Tables and database rules |
+| [docs/ai-integration.md](docs/ai-integration.md) | Where AI is used, provider, prompts, privacy |
+| [docs/frontend-design.md](docs/frontend-design.md) | Design tokens, shell, motion, design skills |
+| [docs/evaluation.md](docs/evaluation.md) | Benchmarks, metrics, error taxonomy, improvement cycle |
+| [docs/schema-changelog.md](docs/schema-changelog.md) | Every schema change and why |
+| [docs/decisions/](docs/decisions/) | Architecture decision records |
+| [LOGBOOK.md](LOGBOOK.md) | Who did what, when, with which AI tool |
+
+## Team
+
+| Role | Areas |
+|---|---|
+| Lead | Account/auth, chat + routing, orchestrator, reviews schemas |
+| Member 2 | Dashboard, Schedule (planner), Progress |
+| Member 3 | Library, parsing, indexing, search |
+| Member 4 | Exams: generation, taking, grading |
+| Member 5 | App shell, shared UI, Settings, Notifications, evaluation |

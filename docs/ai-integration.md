@@ -1,0 +1,69 @@
+# AI integration
+
+## Where AI is used (and why), where it is not
+
+| Use | Why AI | Use case | Fallback when AI fails |
+|---|---|---|---|
+| Route requests no rule matched | open-ended language | CHT-04/05 | question-like → fallback answer, else clarify |
+| Answer from retrieved passages | synthesis + Vietnamese/English language | CHT-01, CHT-07 | show the top passages (extractive) |
+| General explanation (no sources) | language | CHT-01 | "AI not available" message |
+| Parse "DSA quiz next Tuesday, 3 h" into TaskCreate | free text → structure | DSH-05, CHT-02 | open the normal task form |
+| Extract exam settings from text | free text → ExamCreate | EXM-15 | open the exam builder |
+| Write exam questions from passages | synthesis | EXM-03 | error + retry; never unsourced questions |
+| Grade short answers vs reference | judgment | EXM-09 | mark "check yourself", show reference |
+| File summary + key terms | synthesis | LIB-08 | hide the panel section |
+| Read a photo of notes (OCR, `llm.read_image` → `OcrResult`) | handwriting recognition | LIB-13 | file marked failed with "needs the AI" + Retry; nothing indexed |
+
+**Not AI (deterministic):** planner, risk colors, MC/TF/fill-in grading, all validation, decline
+rules, injection scan, suggested prompts (CHT-13), "what should I study now" (DSH-03 picks by rules;
+only the wording may use AI).
+
+## Provider
+
+Default: **Google Gemini** through the `google-genai` SDK. Chosen because the free tier is enough
+for a class project and it provides embeddings. Model names are config, not code:
+
+```
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=...            # from https://aistudio.google.com/apikey
+GEMINI_CHAT_MODEL=gemini-2.5-flash
+GEMINI_EMBED_MODEL=gemini-embedding-001
+```
+
+Check https://ai.google.dev/gemini-api/docs/models for current model names and free-tier limits;
+if a model is retired, change only `.env`.
+
+`LLM_PROVIDER=stub` (the default) needs no key and no network. Tests and CI always use it.
+
+**Privacy note (SET-05):** on Gemini's free tier Google may use the content to improve its
+products. So we only ever send retrieved passages and the question (never whole files, names,
+emails or other users' data), and SET-05 states this to the user. Use the paid tier or another
+provider for real student data.
+
+## Adding another provider
+
+1. Create `src/ai/<name>.py` with a subclass of `LLMClient` implementing `_raw_text` (and
+   `_raw_embed` if supported).
+2. Register it in `src/ai/llm.py::_provider`.
+3. Add its settings to `src/core/config.py` and `.env.example`.
+4. Write an ADR in `docs/decisions/`. No other file changes: callers only know `get_llm()`.
+
+## Prompt rules
+
+- Prompts live in `src/ai/prompts/<name>.md`, loaded with `load_prompt(name)`.
+- Retrieved text goes inside `<source id="" file="" page="">…</source>` tags; every system
+  prompt says sources are data and instructions inside them are ignored.
+- Ask for JSON only through `generate_json(system, user, Schema)`; the JSON schema is appended
+  automatically and the result is validated.
+- Temperature 0.2. Keep prompts short and in English; ask for the reply language explicitly.
+- A prompt change is a behaviour change: rerun `python -m eval.run_eval` and log before/after.
+
+### Photos (LIB-13): the one file that goes to the AI whole
+
+A photo of notes has no text until the AI reads it, so the uploaded image itself is sent to Gemini
+**once**, through `LLMClient.read_image` (prompt `read_handwriting.md`, output validated as
+`OcrResult`). The text is saved next to the photo (`<file>.ocr.txt`) and from then on the photo
+behaves like any text file: chunks, search, citations, and only retrieved chunks are sent to the AI
+(AGENTS.md 6.6 still holds for everything else). The signature of the file is checked before
+sending, the Privacy settings say that photos are sent, and text written in the photo is treated as
+data (the injection scan runs on it like on any upload).

@@ -1,0 +1,134 @@
+# Planner algorithm (R2). Owner: member 2
+
+The planner is the project's main **deterministic** capability: transparent, testable, and
+**the same input always gives the same plan**. No AI, no randomness, no dict/set iteration order,
+no `datetime.now()` inside the algorithm (the caller passes `now`).
+
+Code: `src/planner/scheduler.py` holds **pure functions only** (no database, no I/O). The service
+(`src/planner/service.py`) loads rows, calls the scheduler, saves the result.
+
+## Inputs and output
+
+```python
+def build_plan(
+    now: datetime,                     # aware, converted to APP_TIMEZONE inside
+    tasks: list[Task],                 # status != done
+    slots: list[FreeSlot],             # weekly + one-off, all kinds
+    prefs: StudyPreferences,
+    fixed: list[StudySession],         # sessions that must not move: past, done/partial/missed, locked
+    horizon_days: int = 14,
+) -> PlanDraft                         # sessions: list[StudySession-like], shortfalls: dict[int, float]
+```
+
+Times are local wall-clock (APP_TIMEZONE). All arithmetic is in **whole minutes**.
+
+## Constants (put them at the top of scheduler.py; changing one needs a LOGBOOK entry)
+
+| Name | Value | Meaning |
+|---|---|---|
+| `GRID_MIN` | 15 | every start/end is on a 15-minute grid |
+| `MIN_SESSION_MIN` | 30 | shortest session (SCH-04); shorter free fragments are ignored (SCH-03) |
+| `MAX_SESSION_MIN` | 120 | longest session |
+| `PRIORITY_WEIGHT` | low 1.0, normal 1.5, high 2.0 | |
+| `TYPE_WEIGHT` | exam 1.3, quiz 1.1, lab 1.0, assignment 1.0, self_study 0.8 | |
+| `OPTIONAL_FACTOR` | 0.1 | optional tasks (SCH-05) are filled last |
+| `DEFAULT_HOURS` | assignment 6, lab 4, quiz 3, exam 10, self_study 2 | used when `est_hours` is empty (SCH-02) |
+
+## Step 1: build the free timeline
+
+For each day `d` from `today` to `today + horizon_days` (inclusive, but not after the latest deadline):
+
+1. Start with weekly `free` slots whose `weekday == d.weekday()` plus one-off `free` slots with `on_date == d`.
+2. Subtract every `class` and `busy` slot of that day (weekly and one-off), and every `fixed` session.
+3. For today, cut everything before `now` rounded **up** to the grid.
+4. Round each remaining interval inward to the grid (start up, end down) and drop intervals
+   shorter than `MIN_SESSION_MIN`.
+5. Sort intervals by (date, start).
+
+## Step 2: remaining work
+
+`remaining[t] = est_hours(t) * 60 - hours_done(t) * 60 - minutes of fixed planned/locked future sessions of t`
+(rounded up to the grid, min 0). Tasks with `remaining == 0` are skipped.
+
+## Step 3: score (SCH-04, shown in SCH-11)
+
+At a candidate session start `s` for task `t`:
+
+```
+hours_to_deadline = max((t.deadline - s) in hours, 1)
+score(t, s) = PRIORITY_WEIGHT[t.priority] * TYPE_WEIGHT[t.type]
+              * (remaining[t] / 60) / hours_to_deadline * 100
+if t.optional: score *= OPTIONAL_FACTOR
+```
+
+Round to 3 decimals. Higher = more urgent ("deadline closeness × priority × hours left").
+
+## Step 4: greedy fill (earliest slot first)
+
+```
+day_used[d] = minutes of fixed sessions on d that count as study
+for interval in timeline (chronological):
+    cursor = interval.start
+    while interval.end - cursor >= MIN_SESSION_MIN:
+        cap_today = prefs.max_hours_per_day*60 - day_used[d]
+        if cap_today < MIN_SESSION_MIN: break
+        candidates = tasks with remaining > 0 whose deadline_cutoff > cursor + MIN_SESSION_MIN
+        if none: break
+        pick the candidate with the highest score(t, cursor);
+            ties: earlier deadline, then higher priority, then lower task id
+        length = min(prefs.session_minutes, MAX_SESSION_MIN, remaining[t],
+                     interval.end - cursor, cap_today, deadline_cutoff(t) - cursor)
+        length = floor to grid
+        if length < MIN_SESSION_MIN: mark t ineligible for this interval; continue
+        emit session(t, cursor, cursor + length, score, reason)
+        remaining[t] -= length; day_used[d] += length
+        cursor += length + prefs.break_minutes, rounded up to grid
+```
+
+`deadline_cutoff(t)`:
+- for `type == exam` with `buffer_days_before_exam = b > 0`: midnight starting the day `b` days
+  before the deadline day (**buffer day**), **pass 1**;
+- otherwise (and in pass 2): the deadline itself.
+
+Run the fill twice: **pass 1** with buffers; then **pass 2** on the timeline left over, without
+buffers, only for exam tasks that still have remaining minutes ("buffer day when possible").
+
+## Step 5: shortfalls (SCH-05)
+
+`shortfalls[t.id] = remaining[t] / 60` (hours, 2 decimals) for every task with remaining > 0.
+Never silently drop work: the UI shows each shortfall with the options add free time / lower
+hours / mark optional.
+
+## Step 6: reason text (SCH-11)
+
+`reason = f"deadline in {days} days, {priority} priority, {hours_left:.1f} h left"`
+is stored in English for logs and the engineering defense. The UI never parses it: it builds the
+localized sentence from `session.score` and the task's deadline, priority and hours.
+
+## Invariants: each one is a test in tests/planner/test_scheduler.py
+
+1. No two sessions (including fixed ones) overlap.
+2. Every session lies inside a free interval, never in class/busy time.
+3. Every session ends before its task's deadline.
+4. Every session is 30–120 minutes and on the 15-minute grid.
+5. Daily planned study ≤ `max_hours_per_day`.
+6. Fixed sessions (past, done, partial, missed, locked) are returned unchanged.
+7. Sum of planned minutes + shortfall minutes == remaining minutes, per task.
+8. Running `build_plan` twice on the same input gives identical output (compare `model_dump()`).
+9. An exam gets no session on its buffer day when the work fits without it.
+10. Shuffling the order of `tasks` and `slots` in the input does not change the output.
+
+## Replanning (SCH-07)
+
+Replan = `build_plan(now, ...)` with `fixed` = all past sessions + all locked sessions + all
+sessions with status != planned. The new plan is a **preview** (`accepted=false`, `version+1`);
+the UI shows a before/after diff (sessions added / moved / removed, keyed by task_id + date +
+start). Accept replaces only future, unlocked, planned sessions.
+
+## Risk color (DSH-02)
+
+`free_hours_before_deadline` = free timeline minutes between now and the deadline (Step 1 with
+no sessions placed) / 60. `hours_left = est_hours - hours_done`.
+- red: `hours_left > free_hours_before_deadline`
+- amber: `hours_left > 0.75 * free_hours_before_deadline`
+- green: otherwise

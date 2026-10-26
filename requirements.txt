@@ -1,0 +1,17 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic[email]>=2.8
+pydantic-settings>=2.4
+sqlalchemy>=2.0
+python-multipart>=0.0.9
+bcrypt>=4.1
+pypdf>=5.0
+python-docx>=1.1
+python-pptx>=1.0
+google-genai>=1.0
+tzdata>=2024.1  # time zone database for APP_TIMEZONE on Windows (planner)
+
+# dev
+pytest>=8.0
+httpx>=0.27
+ruff>=0.6

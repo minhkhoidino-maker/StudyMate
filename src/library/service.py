@@ -1,0 +1,436 @@
+"""Library logic: folders, upload, processing, viewer, summary, quota (LIB-01..09, LIB-11)."""
+
+import re
+import uuid
+from collections import Counter
+from pathlib import Path
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from src.ai.llm import LLMError, get_llm, load_prompt
+from src.core.config import get_settings
+from src.core.errors import AppError
+from src.db import SessionLocal
+from src.library.parsing import chunk_text, extract_pages, ocr_path
+from src.models.schemas import (
+    ALLOWED_FILE_TYPES,
+    IMAGE_FILE_TYPES,
+    MAX_FILE_BYTES,
+    FileStatus,
+    FileSummary,
+    FolderCreate,
+    OcrResult,
+    PagedItem,
+    PageText,
+    SafetyKind,
+    Source,
+    StorageUsage,
+    StoredFileUpdate,
+)
+from src.models.tables import ChunkRow, CourseRow, FolderRow, SafetyEventRow, StoredFileRow, UserRow
+from src.retrieval.search import STOPWORDS, _fold, index_chunks, remove_chunks
+from src.safeguards.injection import scan_text
+
+QUOTA_WARN_RATIO = 0.9  # LIB-09: the UI warns at 90 %
+SUMMARY_CHUNKS = 6
+_WORD = re.compile(r"[^\W\d_]{4,}", re.UNICODE)
+COMMON_WORDS = set(
+    "when then that this with from have which there their will each also into than more been "
+    "were they them what your some such only other these those where while about after before "
+    "nhung duoc khong mot cac nhieu trong khi neu thi".split()
+)
+
+
+# --- Folders (LIB-04) ---
+
+
+def _owned_folder(db: Session, user: UserRow, folder_id: int) -> FolderRow:
+    folder = db.get(FolderRow, folder_id)
+    if folder is None or folder.user_id != user.id:
+        raise AppError("NOT_FOUND", "Folder not found", 404)
+    return folder
+
+
+def _check_course(db: Session, user: UserRow, course_id: int | None) -> None:
+    if course_id is not None:
+        course = db.get(CourseRow, course_id)
+        if course is None or course.user_id != user.id:
+            raise AppError("NOT_FOUND", "Course not found", 404)
+
+
+def list_folders(db: Session, user: UserRow) -> list[FolderRow]:
+    """List the user's folders by name (LIB-04)."""
+    query = select(FolderRow).where(FolderRow.user_id == user.id)
+    return list(db.scalars(query.order_by(FolderRow.name, FolderRow.id)))
+
+
+def create_folder(db: Session, user: UserRow, body: FolderCreate) -> FolderRow:
+    """Create a folder, optionally tied to a course (LIB-04)."""
+    _check_course(db, user, body.course_id)
+    folder = FolderRow(user_id=user.id, name=body.name.strip(), course_id=body.course_id)
+    db.add(folder)
+    db.commit()
+    return folder
+
+
+def update_folder(db: Session, user: UserRow, folder_id: int, body: FolderCreate) -> FolderRow:
+    """Rename a folder or change its course (LIB-04)."""
+    folder = _owned_folder(db, user, folder_id)
+    _check_course(db, user, body.course_id)
+    folder.name, folder.course_id = body.name.strip(), body.course_id
+    db.commit()
+    return folder
+
+
+def delete_folder(db: Session, user: UserRow, folder_id: int, files: str) -> None:
+    """Delete a folder; its files move to the root or are deleted (LIB-04)."""
+    if files not in ("move_to_root", "delete"):
+        raise AppError("VALIDATION_ERROR", "files must be move_to_root or delete", 422)
+    folder = _owned_folder(db, user, folder_id)
+    for row in db.scalars(select(StoredFileRow).where(StoredFileRow.folder_id == folder.id)):
+        if files == "delete":
+            _delete_file_row(db, row)
+        else:
+            row.folder_id = None
+    db.delete(folder)
+    db.commit()
+
+
+# --- Files (LIB-01, LIB-02, LIB-04, LIB-07, LIB-11) ---
+
+
+def readable_file(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
+    """The user's own file or a shared-library file, else 404 (LIB-05, LIB-11)."""
+    row = db.get(StoredFileRow, file_id)
+    if row is None or row.user_id not in (user.id, None):
+        raise AppError("NOT_FOUND", "File not found", 404)
+    return row
+
+
+def owned_file(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
+    """The user's own file; shared files are read-only and count as not found (LIB-07)."""
+    row = db.get(StoredFileRow, file_id)
+    if row is None or row.user_id != user.id:
+        raise AppError("NOT_FOUND", "File not found", 404)
+    return row
+
+
+def list_files(
+    db: Session,
+    user: UserRow,
+    folder_id: int | None = None,
+    course_id: int | None = None,
+    tag: str | None = None,
+    shared: bool = False,
+) -> list[StoredFileRow]:
+    """List own files, or the shared course library when shared=true (LIB-04, LIB-11)."""
+    owner = StoredFileRow.user_id.is_(None) if shared else StoredFileRow.user_id == user.id
+    query = select(StoredFileRow).where(owner)
+    if folder_id is not None:
+        query = query.where(StoredFileRow.folder_id == folder_id)
+    if course_id is not None:
+        query = query.where(StoredFileRow.course_id == course_id)
+    rows = list(db.scalars(query.order_by(StoredFileRow.uploaded_at.desc(), StoredFileRow.id)))
+    return [r for r in rows if tag is None or tag in (r.tags or [])]
+
+
+def storage_usage(db: Session, user: UserRow) -> StorageUsage:
+    """Bytes used by the user's own files vs the quota (LIB-09)."""
+    used = db.scalar(
+        select(func.coalesce(func.sum(StoredFileRow.size_bytes), 0)).where(
+            StoredFileRow.user_id == user.id
+        )
+    )
+    return StorageUsage(used_bytes=used, limit_bytes=get_settings().USER_QUOTA_MB * 1024 * 1024)
+
+
+def file_type_of(name: str) -> str:
+    """Lower-case extension without the dot, or raise 415 (LIB-01)."""
+    ext = Path(name).suffix.lower().lstrip(".")
+    if ext not in ALLOWED_FILE_TYPES:
+        raise AppError(
+            "FILE_TYPE_NOT_ALLOWED",
+            "Only PDF, DOCX, PPTX, TXT, MD and photos (PNG, JPG, WEBP) are allowed",
+            415,
+        )
+    return ext
+
+
+def save_upload(
+    db: Session,
+    user: UserRow,
+    name: str,
+    data: bytes,
+    folder_id: int | None,
+    course_id: int | None,
+) -> StoredFileRow:
+    """Check type, size and quota, store the bytes, create a processing row (LIB-01, LIB-09)."""
+    settings = get_settings()
+    file_type = file_type_of(name)
+    limit = min(MAX_FILE_BYTES, settings.MAX_FILE_MB * 1024 * 1024)
+    if len(data) > limit:
+        raise AppError("FILE_TOO_LARGE", f"Files can be at most {limit // 2**20} MB", 413)
+    if not data:
+        raise AppError("VALIDATION_ERROR", "The file is empty", 422)
+    if file_type in IMAGE_FILE_TYPES and not _looks_like_image(data):
+        raise AppError(
+            "FILE_TYPE_NOT_ALLOWED", "This file is not a real PNG, JPG or WEBP image", 415
+        )
+    usage = storage_usage(db, user)
+    if usage.used_bytes + len(data) > usage.limit_bytes:
+        raise AppError("QUOTA_EXCEEDED", "Your storage is full. Delete files to upload more", 413)
+    if folder_id is not None:
+        folder = _owned_folder(db, user, folder_id)
+        course_id = course_id or folder.course_id
+    _check_course(db, user, course_id)
+
+    folder_path = settings.UPLOAD_DIR / str(user.id)
+    folder_path.mkdir(parents=True, exist_ok=True)
+    path = folder_path / f"{uuid.uuid4().hex}.{file_type}"
+    path.write_bytes(data)
+    row = StoredFileRow(
+        user_id=user.id,
+        folder_id=folder_id,
+        course_id=course_id,
+        name=Path(name).name[:255],
+        file_type=file_type,
+        size_bytes=len(data),
+        storage_path=str(path),
+        status=FileStatus.processing.value,
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def _clear_chunks(db: Session, row: StoredFileRow) -> None:
+    chunks = list(db.scalars(select(ChunkRow).where(ChunkRow.file_id == row.id)))
+    remove_chunks(db, chunks)
+    for chunk in chunks:
+        db.delete(chunk)
+    db.flush()
+
+
+MIME_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
+PHOTO_NEEDS_AI = "Reading a photo needs the AI. Set GEMINI_API_KEY in .env, then press Retry"
+PHOTO_EMPTY = "No readable text in this photo"
+
+
+def _looks_like_image(data: bytes) -> bool:
+    """Check the file signature, not just the extension, before a photo reaches the AI (R7)."""
+    return (
+        data.startswith(b"\x89PNG\r\n\x1a\n")
+        or data.startswith(b"\xff\xd8\xff")
+        or (data[:4] == b"RIFF" and data[8:12] == b"WEBP")
+    )
+
+
+def _read_photo(row: StoredFileRow) -> str | None:
+    """Ask the AI to read a photo of notes; keep the text next to it. Return an error or None
+    (LIB-13). The photo is the user's own upload and is sent to the AI only for this step."""
+    path = Path(row.storage_path)
+    try:
+        result = get_llm().read_image(
+            load_prompt("read_handwriting"), path.read_bytes(), MIME_TYPES[row.file_type], OcrResult
+        )
+    except LLMError:
+        return PHOTO_NEEDS_AI
+    row.ocr_confidence = round(result.confidence, 2)
+    if not result.text.strip():
+        return PHOTO_EMPTY
+    ocr_path(path).write_text(result.text, encoding="utf-8")
+    return None
+
+
+def process_file(file_id: int) -> None:
+    """Background job: (read photo,) extract, chunk, scan, embed, index (LIB-02, LIB-03, LIB-13)."""
+    settings = get_settings()
+    with SessionLocal() as db:
+        row = db.get(StoredFileRow, file_id)
+        if row is None:
+            return
+        try:
+            _clear_chunks(db, row)
+            if row.file_type in IMAGE_FILE_TYPES:
+                failure = _read_photo(row)
+                if failure:
+                    row.status, row.error = FileStatus.failed.value, failure
+                    db.commit()
+                    return
+            pages = extract_pages(Path(row.storage_path), row.file_type)
+            row.page_count = len(pages)
+            chunks = [
+                ChunkRow(file_id=row.id, page=page_no, chunk_index=i, text=text)
+                for page_no, page in enumerate(pages, start=1)
+                for i, text in enumerate(
+                    chunk_text(page, settings.CHUNK_CHARS, settings.CHUNK_OVERLAP)
+                )
+            ]
+            for i, chunk in enumerate(chunks):
+                chunk.chunk_index = i
+                chunk.flagged = bool(scan_text(chunk.text))
+            if not chunks:
+                row.status, row.error = FileStatus.failed.value, "No text found"
+                db.commit()
+                return
+            try:
+                vectors = get_llm().embed([c.text for c in chunks])
+            except LLMError:
+                vectors = None
+            for chunk, vector in zip(chunks, vectors or [], strict=False):
+                chunk.embedding = vector
+            db.add_all(chunks)
+            db.flush()
+            index_chunks(db, chunks)
+            row.flagged = any(c.flagged for c in chunks)
+            if row.flagged:
+                found = next(scan_text(c.text) for c in chunks if c.flagged)
+                db.add(
+                    SafetyEventRow(
+                        user_id=row.user_id,
+                        kind=SafetyKind.injection_in_file.value,
+                        detail=f"file {row.id} {row.name}: {found[0]}"[:500],
+                    )
+                )
+            row.status, row.error = FileStatus.ready.value, None
+            db.commit()
+        except Exception as exc:  # noqa: BLE001 - any parser failure becomes a retryable error
+            db.rollback()
+            row = db.get(StoredFileRow, file_id)
+            if row is not None:
+                row.status = FileStatus.failed.value
+                row.error = f"Could not read this file ({type(exc).__name__})"
+                db.commit()
+
+
+def retry_file(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
+    """Put a failed file back into processing (LIB-02)."""
+    row = owned_file(db, user, file_id)
+    row.status, row.error = FileStatus.processing.value, None
+    db.commit()
+    return row
+
+
+def update_file(db: Session, user: UserRow, file_id: int, body: StoredFileUpdate) -> StoredFileRow:
+    """Rename, move or tag a file (LIB-04, LIB-07)."""
+    row = owned_file(db, user, file_id)
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("folder_id") is not None:
+        _owned_folder(db, user, changes["folder_id"])
+    if changes.get("name"):
+        row.name = changes["name"].strip()
+    if "folder_id" in changes:
+        row.folder_id = changes["folder_id"]
+    if changes.get("tags") is not None:
+        row.tags = sorted({t.strip().lower() for t in changes["tags"] if t.strip()})
+    db.commit()
+    return row
+
+
+def _delete_file_row(db: Session, row: StoredFileRow) -> None:
+    _clear_chunks(db, row)
+    Path(row.storage_path).unlink(missing_ok=True)
+    ocr_path(Path(row.storage_path)).unlink(missing_ok=True)
+    db.delete(row)
+
+
+def delete_file(db: Session, user: UserRow, file_id: int) -> None:
+    """Delete a file, its chunks, index rows and bytes; questions keep a null source (LIB-07)."""
+    _delete_file_row(db, owned_file(db, user, file_id))
+    db.commit()
+
+
+def _ready(row: StoredFileRow) -> None:
+    if row.status != FileStatus.ready.value:
+        raise AppError("FILE_NOT_READY", "This file is still processing or failed", 409)
+
+
+def page_text(db: Session, user: UserRow, file_id: int, page: int) -> PageText:
+    """Extracted text of one page for the built-in viewer (LIB-05, CHT-03)."""
+    row = readable_file(db, user, file_id)
+    _ready(row)
+    pages = extract_pages(Path(row.storage_path), row.file_type)
+    if not 1 <= page <= len(pages):
+        raise AppError("NOT_FOUND", "Page not found", 404)
+    return PageText(file_id=row.id, page=page, page_count=len(pages), text=pages[page - 1])
+
+
+# --- Summary (LIB-08) ---
+
+
+def _summary_chunks(db: Session, row: StoredFileRow) -> list[ChunkRow]:
+    chunks = list(
+        db.scalars(
+            select(ChunkRow).where(ChunkRow.file_id == row.id).order_by(ChunkRow.chunk_index)
+        )
+    )
+    if len(chunks) <= SUMMARY_CHUNKS:
+        return chunks
+    step = len(chunks) / SUMMARY_CHUNKS  # spread over the whole file, never send it all (R7)
+    return [chunks[int(i * step)] for i in range(SUMMARY_CHUNKS)]
+
+
+def _fallback_summary(row: StoredFileRow, chunks: list[ChunkRow]) -> FileSummary:
+    """Deterministic summary when the AI is unavailable: first sentences + frequent terms."""
+    bullets = []
+    for chunk in chunks[:5]:
+        sentence = re.split(r"(?<=[.!?])\s", chunk.text.strip(), maxsplit=1)[0]
+        bullets.append(PagedItem(text=sentence[:200], page=chunk.page))
+    counts: Counter[str] = Counter()
+    first_page: dict[str, int] = {}
+    for chunk in chunks:
+        for word in _WORD.findall(chunk.text):
+            key = _fold(word)
+            if key in STOPWORDS or key in COMMON_WORDS:
+                continue
+            counts[key] += 1
+            first_page.setdefault(key, chunk.page)
+    terms = [PagedItem(text=w, page=first_page[w]) for w, _ in counts.most_common(10)]
+    return FileSummary(file_id=row.id, bullets=bullets, key_terms=terms)
+
+
+def file_summary(db: Session, user: UserRow, file_id: int) -> FileSummary:
+    """Five bullets + ten key terms with pages, generated once and cached (LIB-08)."""
+    row = readable_file(db, user, file_id)
+    _ready(row)
+    if row.summary:
+        return FileSummary.model_validate(row.summary)
+    chunks = _summary_chunks(db, row)
+    sources = "\n".join(
+        f'<source id="{c.id}" file="{row.name}" page="{c.page}">\n{c.text}\n</source>'
+        for c in chunks
+    )
+    try:
+        summary = get_llm().generate_json(
+            load_prompt("summarize_file"), f"file_id: {row.id}\n{sources}", FileSummary
+        )
+        pages = {c.page for c in chunks}
+        summary = summary.model_copy(
+            update={
+                "file_id": row.id,
+                "bullets": [b for b in summary.bullets if b.page in pages],
+                "key_terms": [t for t in summary.key_terms if t.page in pages],
+            }
+        )
+    except LLMError:
+        summary = _fallback_summary(row, chunks)
+    row.summary = summary.model_dump()
+    db.commit()
+    return summary
+
+
+def chunk_source(db: Session, user: UserRow, chunk_id: int) -> Source:
+    """File, page and passage of one chunk, for source chips on exam results (EXM-10, CHT-03)."""
+    chunk = db.get(ChunkRow, chunk_id)
+    if chunk is None:
+        raise AppError("NOT_FOUND", "Source no longer available", 404)
+    row = readable_file(db, user, chunk.file_id)
+    return Source(
+        file_id=row.id,
+        file_name=row.name,
+        page=chunk.page,
+        chunk_id=chunk.id,
+        score=1.0,
+        snippet=chunk.text[:300],
+    )

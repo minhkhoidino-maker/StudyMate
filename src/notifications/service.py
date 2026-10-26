@@ -1,0 +1,200 @@
+"""In-app notifications: session reminders, deadline alerts, risk alerts (NTF-01..03, SET-04).
+
+Notifications are created lazily when the app polls GET /notifications (about once a minute), so
+no background scheduler is needed. `dedupe_key` + a unique constraint make each alert appear once.
+"""
+
+from datetime import datetime, timedelta
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from src.db import utcnow
+from src.models.schemas import (
+    FreeSlot,
+    NotificationPreferencesUpdate,
+    NotificationType,
+    RiskLevel,
+    SessionStatus,
+    TaskStatus,
+)
+from src.models.tables import (
+    CourseRow,
+    NotificationPreferencesRow,
+    NotificationRow,
+    StudySessionRow,
+    TaskRow,
+    UserRow,
+)
+
+KEEP_DAYS = 30  # NTF-03
+ALERT_DAYS = (3, 1)  # NTF-02: alerts 3 days and 1 day before a deadline
+
+TEXT = {
+    "en": {
+        "session": "{course}: {title} starts at {start}",
+        "deadline": "{course}: {title} is due in {days} day(s)",
+        "risk": "{course}: {title} is at risk: {left:.1f} h needed, {free:.1f} h free",
+    },
+    "vi": {
+        "session": "{course}: {title} bắt đầu lúc {start}",
+        "deadline": "{course}: {title} còn {days} ngày đến hạn",
+        "risk": "{course}: {title} có nguy cơ trễ: cần {left:.1f} giờ, còn {free:.1f} giờ rảnh",
+    },
+}
+
+
+def preferences(db: Session, user: UserRow) -> NotificationPreferencesRow:
+    """The user's notification settings, created with defaults if missing (SET-04)."""
+    prefs = db.get(NotificationPreferencesRow, user.id)
+    if prefs is None:
+        prefs = NotificationPreferencesRow(user_id=user.id)
+        db.add(prefs)
+        db.commit()
+    return prefs
+
+
+def update_preferences(
+    db: Session, user: UserRow, body: NotificationPreferencesUpdate
+) -> NotificationPreferencesRow:
+    """Toggle notification types and the reminder lead time (SET-04)."""
+    prefs = preferences(db, user)
+    for field, value in body.model_dump(exclude_unset=True).items():
+        if value is not None:
+            setattr(prefs, field, value)
+    db.commit()
+    return prefs
+
+
+def _add(
+    db: Session, user: UserRow, kind: NotificationType, text: str, link: str, key: str
+) -> None:
+    exists = db.scalar(
+        select(NotificationRow.id).where(
+            NotificationRow.user_id == user.id, NotificationRow.dedupe_key == key
+        )
+    )
+    if exists is None:
+        db.add(
+            NotificationRow(
+                user_id=user.id, type=kind.value, text=text[:300], link=link, dedupe_key=key
+            )
+        )
+
+
+def refresh(db: Session, user: UserRow, now: datetime | None = None) -> None:
+    """Create due reminders and alerts, drop ones older than 30 days (NTF-01, NTF-02, NTF-03)."""
+    from src.planner import scheduler
+    from src.planner.service import current_plan_row, list_slots, local_now
+
+    prefs = preferences(db, user)
+    text = TEXT.get(user.language, TEXT["en"])
+    local = (now or utcnow()).astimezone(local_now().tzinfo)
+    courses = {
+        c.id: c.code for c in db.scalars(select(CourseRow).where(CourseRow.user_id == user.id))
+    }
+    tasks = {
+        t.id: t
+        for t in db.scalars(
+            select(TaskRow).where(
+                TaskRow.user_id == user.id, TaskRow.status != TaskStatus.done.value
+            )
+        )
+    }
+
+    plan = current_plan_row(db, user)
+    if prefs.session_reminder and plan is not None:
+        lead = timedelta(minutes=prefs.reminder_lead_minutes)
+        clock = local.replace(tzinfo=None)
+        for s in db.scalars(
+            select(StudySessionRow).where(
+                StudySessionRow.plan_id == plan.id,
+                StudySessionRow.on_date == local.date(),
+                StudySessionRow.status == SessionStatus.planned.value,
+            )
+        ):
+            start = datetime.combine(s.on_date, s.start)
+            task = tasks.get(s.task_id)
+            if task and clock <= start <= clock + lead:
+                body = text["session"].format(
+                    course=courses.get(task.course_id, ""),
+                    title=task.title,
+                    start=s.start.strftime("%H:%M"),
+                )
+                _add(
+                    db,
+                    user,
+                    NotificationType.session_reminder,
+                    body,
+                    f"/schedule?session={s.id}",
+                    f"session:{s.id}:{s.on_date}:{s.start}",
+                )
+
+    if prefs.deadline_alert:
+        slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+        for task in tasks.values():
+            left = task.deadline - local
+            if left.total_seconds() <= 0:
+                continue
+            course = courses.get(task.course_id, "")
+            for days in ALERT_DAYS:
+                if left <= timedelta(days=days):
+                    body = text["deadline"].format(course=course, title=task.title, days=days)
+                    _add(
+                        db,
+                        user,
+                        NotificationType.deadline_alert,
+                        body,
+                        f"/schedule?task={task.id}",
+                        f"deadline:{task.id}:{days}d",
+                    )
+                    break
+            if left <= timedelta(days=7):
+                hours_left = max(task.est_hours - task.hours_done, 0)
+                free = scheduler.free_hours_before(local, task.deadline, slots)
+                if scheduler.risk_level(hours_left, free) == RiskLevel.red:
+                    body = text["risk"].format(
+                        course=course, title=task.title, left=hours_left, free=free
+                    )
+                    _add(
+                        db,
+                        user,
+                        NotificationType.deadline_risk,
+                        body,
+                        f"/schedule?task={task.id}",
+                        f"risk:{task.id}:{task.deadline.date()}",
+                    )
+
+    db.execute(
+        delete(NotificationRow).where(
+            NotificationRow.user_id == user.id,
+            NotificationRow.created_at < utcnow() - timedelta(days=KEEP_DAYS),
+        )
+    )
+    db.commit()
+
+
+def list_notifications(db: Session, user: UserRow) -> list[NotificationRow]:
+    """Refresh, then return the last 30 days, newest first (NTF-03)."""
+    refresh(db, user)
+    query = select(NotificationRow).where(NotificationRow.user_id == user.id)
+    return list(
+        db.scalars(query.order_by(NotificationRow.created_at.desc(), NotificationRow.id.desc()))
+    )
+
+
+def mark_read(db: Session, user: UserRow, notification_id: int) -> None:
+    """Mark one notification read (NTF-03)."""
+    row = db.get(NotificationRow, notification_id)
+    if row is None or row.user_id != user.id:
+        from src.core.errors import AppError
+
+        raise AppError("NOT_FOUND", "Notification not found", 404)
+    row.read = True
+    db.commit()
+
+
+def mark_all_read(db: Session, user: UserRow) -> None:
+    """Mark every notification read (NTF-03)."""
+    db.execute(update(NotificationRow).where(NotificationRow.user_id == user.id).values(read=True))
+    db.commit()

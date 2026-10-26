@@ -1,0 +1,48 @@
+"""Shared fixtures. Tests run on a throwaway SQLite file with the offline stub AI."""
+
+import os
+import tempfile
+
+_TMP = tempfile.mkdtemp(prefix="studymate-test-")
+os.environ["DATABASE_URL"] = f"sqlite:///{_TMP}/test.db"
+os.environ["UPLOAD_DIR"] = f"{_TMP}/uploads"
+os.environ["LLM_PROVIDER"] = "stub"
+os.environ["APP_ENV"] = "test"
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from src.ai.stub import StubClient  # noqa: E402
+from src.core import ratelimit  # noqa: E402
+from src.db import Base, engine, init_db  # noqa: E402
+from src.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def fresh_db():
+    """Every test starts with empty tables and no stub fixtures."""
+    with engine.begin() as conn:
+        conn.exec_driver_sql("DROP TABLE IF EXISTS chunks_fts")
+    Base.metadata.drop_all(engine)
+    init_db()
+    StubClient.clear()
+    ratelimit.reset()
+    yield
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return TestClient(app)
+
+
+@pytest.fixture
+def signed_in(client: TestClient) -> TestClient:
+    """A client with a freshly created, signed-in account."""
+    body = {
+        "name": "An",
+        "email": "an@example.com",
+        "password": "secret123",
+        "confirm_password": "secret123",
+    }
+    assert client.post("/api/v1/auth/signup", json=body).status_code == 201
+    return client

@@ -1,0 +1,125 @@
+"""The only entry point to AI services (AGENTS.md section 6).
+
+Usage:
+    from src.ai.llm import get_llm, load_prompt, LLMError
+    llm = get_llm()
+    decision = llm.generate_json(load_prompt("route"), user_text, RouteDecision)
+
+Every method raises LLMError (code LLM_UNAVAILABLE or LLM_BAD_OUTPUT) instead of provider
+errors, so callers have exactly one failure type to turn into a fallback path.
+"""
+
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import TypeVar
+
+from pydantic import BaseModel, ValidationError
+
+from src.core.config import get_settings
+
+T = TypeVar("T", bound=BaseModel)
+PROMPTS_DIR = Path(__file__).parent / "prompts"
+
+
+class LLMError(Exception):
+    """AI call failed after retries. `code` is LLM_UNAVAILABLE or LLM_BAD_OUTPUT."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+class LLMClient:
+    """Provider-independent interface. Providers implement the three `_raw_*` methods."""
+
+    name = "base"
+
+    def __init__(self) -> None:
+        self.calls = 0  # counted into RequestLog.llm_calls
+
+    # --- provider hooks -------------------------------------------------------------------
+    def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        raise NotImplementedError
+
+    def _raw_embed(self, texts: list[str]) -> list[list[float]] | None:
+        return None
+
+    def _raw_image(self, system: str, image: bytes, mime_type: str) -> str:
+        raise LLMError("LLM_UNAVAILABLE", f"provider '{self.name}' cannot read images")
+
+    # --- public API -----------------------------------------------------------------------
+    def generate_text(self, system: str, user: str) -> str:
+        """Free text answer (explanations, summaries)."""
+        self.calls += 1
+        return self._raw_text(system, user, json_mode=False).strip()
+
+    def generate_json(self, system: str, user: str, schema: type[T]) -> T:
+        """Structured answer validated against a schemas.py model; one retry on bad output."""
+        instructions = (
+            f"{system}\n\nReturn ONLY one JSON object that matches this JSON schema:\n"
+            f"{json.dumps(schema.model_json_schema(), ensure_ascii=False)}"
+        )
+        last_error = ""
+        for _ in range(get_settings().LLM_MAX_RETRIES + 1):
+            self.calls += 1
+            raw = self._raw_text(instructions, user, json_mode=True)
+            try:
+                return schema.model_validate_json(_strip_fences(raw))
+            except ValidationError as exc:
+                last_error = str(exc)[:300]
+        raise LLMError("LLM_BAD_OUTPUT", f"AI output did not match {schema.__name__}: {last_error}")
+
+    def read_image(self, system: str, image: bytes, mime_type: str, schema: type[T]) -> T:
+        """Structured reading of one image (LIB-13 handwriting); same validation and retry as
+        generate_json. The image is the user's own upload and is sent only for this call."""
+        instructions = (
+            f"{system}\n\nReturn ONLY one JSON object that matches this JSON schema:\n"
+            f"{json.dumps(schema.model_json_schema(), ensure_ascii=False)}"
+        )
+        last_error = ""
+        for _ in range(get_settings().LLM_MAX_RETRIES + 1):
+            self.calls += 1
+            raw = self._raw_image(instructions, image, mime_type)
+            try:
+                return schema.model_validate_json(_strip_fences(raw))
+            except ValidationError as exc:
+                last_error = str(exc)[:300]
+        raise LLMError("LLM_BAD_OUTPUT", f"AI output did not match {schema.__name__}: {last_error}")
+
+    def embed(self, texts: list[str]) -> list[list[float]] | None:
+        """Embedding vectors, or None when the provider has none (search falls back to keywords)."""
+        if not texts:
+            return []
+        return self._raw_embed(texts)
+
+
+def _strip_fences(raw: str) -> str:
+    text = raw.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0]
+    return text.strip()
+
+
+def load_prompt(name: str) -> str:
+    """Read src/ai/prompts/<name>.md."""
+    return (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
+
+
+@lru_cache
+def _provider(name: str) -> type[LLMClient]:
+    if name == "gemini":
+        from src.ai.gemini import GeminiClient
+
+        return GeminiClient
+    if name == "stub":
+        from src.ai.stub import StubClient
+
+        return StubClient
+    raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use 'stub' or 'gemini'.")
+
+
+def get_llm() -> LLMClient:
+    """Return a fresh client for the configured provider (fresh = per-request call counter)."""
+    return _provider(get_settings().LLM_PROVIDER)()

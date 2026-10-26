@@ -1,0 +1,563 @@
+"""Schedule logic: tasks, free time, plans, sessions, today view (SCH-02..10, DSH-01, DSH-02).
+
+Loads rows, calls the pure planner in scheduler.py, saves the result.
+"""
+
+import re
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
+from src.core.config import get_settings
+from src.core.errors import AppError
+from src.db import utcnow
+from src.models.schemas import (
+    ActionCard,
+    ActionType,
+    DeadlineInfo,
+    FreeSlot,
+    FreeSlotCreate,
+    ParsedTasks,
+    SessionStatus,
+    SessionUpdate,
+    SlotKind,
+    StudyPlan,
+    StudyPreferences,
+    StudySession,
+    StudySuggestion,
+    Task,
+    TaskCreate,
+    TaskStatus,
+    TaskUpdate,
+    TodayView,
+)
+from src.models.tables import (
+    CourseRow,
+    FreeSlotRow,
+    StudyPlanRow,
+    StudyPreferencesRow,
+    StudySessionRow,
+    TaskRow,
+    UserRow,
+)
+from src.orchestrator.messages import msg
+from src.planner import quick_add, scheduler
+from src.retrieval.search import _fold
+from src.safeguards.policy import detect_language
+
+CREDITED = (SessionStatus.done.value, SessionStatus.partial.value)
+
+
+def local_now() -> datetime:
+    """Current wall-clock time in APP_TIMEZONE."""
+    return utcnow().astimezone(ZoneInfo(get_settings().APP_TIMEZONE))
+
+
+# --- Free time (SCH-03) ---
+
+
+def list_slots(db: Session, user: UserRow) -> list[FreeSlotRow]:
+    """List the user's free, class and busy slots (SCH-03)."""
+    query = select(FreeSlotRow).where(FreeSlotRow.user_id == user.id)
+    order = (FreeSlotRow.weekday, FreeSlotRow.on_date, FreeSlotRow.start, FreeSlotRow.id)
+    return list(db.scalars(query.order_by(*order)))
+
+
+def _overlaps(a: FreeSlotCreate, b: FreeSlotCreate) -> bool:
+    same_day = a.weekday == b.weekday and a.on_date == b.on_date
+    return same_day and a.start < b.end and b.start < a.end
+
+
+def _slot_row(user: UserRow, body: FreeSlotCreate) -> FreeSlotRow:
+    return FreeSlotRow(
+        user_id=user.id,
+        kind=body.kind.value,
+        weekday=body.weekday,
+        on_date=body.on_date,
+        start=body.start,
+        end=body.end,
+    )
+
+
+def replace_weekly_slots(
+    db: Session, user: UserRow, body: list[FreeSlotCreate]
+) -> list[FreeSlotRow]:
+    """Replace every weekly slot at once, as painted on the grid (SCH-03, ACC-06)."""
+    if any(slot.weekday is None for slot in body):
+        raise AppError("VALIDATION_ERROR", "Weekly slots need a weekday", 422)
+    classes = [s for s in body if s.kind == SlotKind.class_time]
+    for slot in body:
+        if slot.kind == SlotKind.free and any(_overlaps(slot, c) for c in classes):
+            raise AppError("SLOT_CONFLICT", "Class time can't be marked free", 409)
+    db.execute(
+        delete(FreeSlotRow).where(FreeSlotRow.user_id == user.id, FreeSlotRow.weekday.is_not(None))
+    )
+    db.add_all(_slot_row(user, slot) for slot in body)
+    db.commit()
+    return list_slots(db, user)
+
+
+def create_slot(db: Session, user: UserRow, body: FreeSlotCreate) -> FreeSlotRow:
+    """Add one slot, usually a one-off exception by date (SCH-03)."""
+    row = _slot_row(user, body)
+    db.add(row)
+    db.commit()
+    return row
+
+
+def delete_slot(db: Session, user: UserRow, slot_id: int) -> None:
+    """Delete one of the user's slots (SCH-03)."""
+    row = db.get(FreeSlotRow, slot_id)
+    if row is None or row.user_id != user.id:
+        raise AppError("NOT_FOUND", "Slot not found", 404)
+    db.delete(row)
+    db.commit()
+
+
+# --- Tasks (SCH-02, SCH-08) ---
+
+
+def get_owned_task(db: Session, user: UserRow, task_id: int) -> TaskRow:
+    """Return the user's task or raise 404 (SCH-08)."""
+    task = db.get(TaskRow, task_id)
+    if task is None or task.user_id != user.id:
+        raise AppError("NOT_FOUND", "Task not found", 404)
+    return task
+
+
+def list_tasks(
+    db: Session, user: UserRow, status: TaskStatus | None = None, course_id: int | None = None
+) -> list[TaskRow]:
+    """List the user's tasks, soonest deadline first (SCH-02)."""
+    query = select(TaskRow).where(TaskRow.user_id == user.id)
+    if status is not None:
+        query = query.where(TaskRow.status == status.value)
+    if course_id is not None:
+        query = query.where(TaskRow.course_id == course_id)
+    return list(db.scalars(query.order_by(TaskRow.deadline, TaskRow.id)))
+
+
+def create_task(db: Session, user: UserRow, body: TaskCreate) -> TaskRow:
+    """Add a task; empty est_hours gets the default for its type (SCH-02, DSH-05)."""
+    course = db.get(CourseRow, body.course_id)
+    if course is None or course.user_id != user.id:
+        raise AppError("NOT_FOUND", "Course not found", 404)
+    data = body.model_dump(mode="json", exclude={"deadline", "est_hours"})
+    task = TaskRow(
+        user_id=user.id,
+        deadline=body.deadline,
+        est_hours=body.est_hours or scheduler.default_hours(body.type),
+        **data,
+    )
+    db.add(task)
+    db.commit()
+    return task
+
+
+def update_task(db: Session, user: UserRow, task_id: int, body: TaskUpdate) -> TaskRow:
+    """Edit a task (SCH-08)."""
+    task = get_owned_task(db, user, task_id)
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("deadline") is not None and changes["deadline"] <= utcnow():
+        raise AppError("VALIDATION_ERROR", "Deadline must be in the future", 422)
+    for field, value in changes.items():
+        if value is not None:
+            setattr(task, field, getattr(value, "value", value))
+    db.commit()
+    return task
+
+
+def delete_task(db: Session, user: UserRow, task_id: int) -> None:
+    """Delete a task and its future planned sessions (SCH-08)."""
+    task = get_owned_task(db, user, task_id)
+    db.execute(
+        delete(StudySessionRow).where(
+            StudySessionRow.task_id == task.id,
+            StudySessionRow.status == SessionStatus.planned.value,
+            StudySessionRow.on_date >= local_now().date(),
+        )
+    )
+    db.delete(task)
+    db.commit()
+
+
+# --- Plans (SCH-04, SCH-05, SCH-07) ---
+
+
+def current_plan_row(db: Session, user: UserRow) -> StudyPlanRow | None:
+    """Latest accepted plan (SCH-01)."""
+    query = select(StudyPlanRow).where(
+        StudyPlanRow.user_id == user.id, StudyPlanRow.accepted.is_(True)
+    )
+    return db.scalar(query.order_by(StudyPlanRow.version.desc()))
+
+
+def _session_rows(db: Session, plan_id: int) -> list[StudySessionRow]:
+    query = select(StudySessionRow).where(StudySessionRow.plan_id == plan_id)
+    order = (StudySessionRow.on_date, StudySessionRow.start, StudySessionRow.id)
+    return list(db.scalars(query.order_by(*order)))
+
+
+def plan_model(db: Session, plan: StudyPlanRow) -> StudyPlan:
+    """Plan row + its sessions as the API shape."""
+    sessions = [StudySession.model_validate(s) for s in _session_rows(db, plan.id)]
+    return StudyPlan(
+        id=plan.id,
+        user_id=plan.user_id,
+        version=plan.version,
+        created_at=plan.created_at,
+        accepted=plan.accepted,
+        sessions=sessions,
+        shortfalls={int(k): v for k, v in (plan.shortfalls or {}).items()},
+    )
+
+
+def _is_fixed(s: StudySessionRow | StudySession, now: datetime) -> bool:
+    """Past, locked or already marked sessions never move (SCH-07, SCH-10)."""
+    past = datetime.combine(s.on_date, s.end) <= now.replace(tzinfo=None)
+    return past or s.locked or s.status != SessionStatus.planned.value
+
+
+def _fixed_sessions(db: Session, user: UserRow, now: datetime) -> list[StudySession]:
+    plan = current_plan_row(db, user)
+    if plan is None:
+        return []
+    return [StudySession.model_validate(s) for s in _session_rows(db, plan.id) if _is_fixed(s, now)]
+
+
+def _prefs(db: Session, user: UserRow) -> StudyPreferences:
+    return StudyPreferences.model_validate(db.get(StudyPreferencesRow, user.id))
+
+
+def _open_tasks(db: Session, user: UserRow) -> list[Task]:
+    rows = db.scalars(
+        select(TaskRow).where(TaskRow.user_id == user.id, TaskRow.status != TaskStatus.done.value)
+    )
+    return [Task.model_validate(r) for r in rows]
+
+
+def _copy_session(plan_id: int, s: StudySession) -> StudySessionRow:
+    return StudySessionRow(
+        plan_id=plan_id,
+        **s.model_dump(mode="json", exclude={"id", "plan_id", "on_date", "start", "end"}),
+        on_date=s.on_date,
+        start=s.start,
+        end=s.end,
+    )
+
+
+def generate_plan(db: Session, user: UserRow) -> StudyPlan:
+    """Build a preview plan (accepted=false, version+1) with shortfalls (SCH-04, SCH-05, SCH-07)."""
+    if (
+        db.scalar(select(func.count()).select_from(CourseRow).where(CourseRow.user_id == user.id))
+        == 0
+    ):
+        raise AppError("NO_COURSE", "Add a course before planning", 409)
+    now = local_now()
+    slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    fixed = _fixed_sessions(db, user, now)
+    sessions, shortfalls = scheduler.build_plan(
+        now, _open_tasks(db, user), slots, _prefs(db, user), fixed
+    )
+
+    db.execute(
+        delete(StudyPlanRow).where(
+            StudyPlanRow.user_id == user.id, StudyPlanRow.accepted.is_(False)
+        )
+    )
+    last = db.scalar(select(func.max(StudyPlanRow.version)).where(StudyPlanRow.user_id == user.id))
+    plan = StudyPlanRow(
+        user_id=user.id,
+        version=(last or 0) + 1,
+        accepted=False,
+        shortfalls={str(k): v for k, v in shortfalls.items()},
+    )
+    db.add(plan)
+    db.flush()
+    db.add_all(_copy_session(plan.id, s) for s in sessions)
+    db.commit()
+    return plan_model(db, plan)
+
+
+def accept_plan(db: Session, user: UserRow, plan_id: int) -> StudyPlan:
+    """Accept a preview: future unlocked planned sessions are replaced (SCH-04, SCH-07)."""
+    plan = db.get(StudyPlanRow, plan_id)
+    if plan is None or plan.user_id != user.id:
+        raise AppError("NOT_FOUND", "Plan not found", 404)
+    if not plan.accepted:
+        now = local_now()
+        # Sessions marked or locked since the preview was made win over the preview's copies.
+        for row in _session_rows(db, plan.id):
+            if _is_fixed(row, now):
+                db.delete(row)
+        db.add_all(_copy_session(plan.id, s) for s in _fixed_sessions(db, user, now))
+        plan.accepted = True
+        db.commit()
+    return plan_model(db, plan)
+
+
+def current_plan(db: Session, user: UserRow) -> StudyPlan:
+    """Latest accepted plan or 404 (SCH-01)."""
+    plan = current_plan_row(db, user)
+    if plan is None:
+        raise AppError("NOT_FOUND", "No plan yet", 404)
+    return plan_model(db, plan)
+
+
+# --- Sessions (SCH-01, SCH-06, SCH-09, SCH-10) ---
+
+
+def list_sessions(db: Session, user: UserRow, start: date, end: date) -> list[StudySessionRow]:
+    """Sessions of the current plan between two dates, inclusive (SCH-01)."""
+    plan = current_plan_row(db, user)
+    if plan is None:
+        return []
+    return [s for s in _session_rows(db, plan.id) if start <= s.on_date <= end]
+
+
+def _owned_session(db: Session, user: UserRow, session_id: int) -> StudySessionRow:
+    row = db.get(StudySessionRow, session_id)
+    plan = db.get(StudyPlanRow, row.plan_id) if row else None
+    if row is None or plan is None or plan.user_id != user.id:
+        raise AppError("NOT_FOUND", "Session not found", 404)
+    return row
+
+
+def _credit(status: str, minutes: int | None) -> int:
+    return (minutes or 0) if status in CREDITED else 0
+
+
+def update_session(
+    db: Session, user: UserRow, session_id: int, body: SessionUpdate
+) -> StudySessionRow:
+    """Mark done/partial/missed, lock, or move a session (SCH-06, SCH-09, SCH-10)."""
+    row = _owned_session(db, user, session_id)
+    task = db.get(TaskRow, row.task_id)
+    changes = body.model_dump(exclude_unset=True)
+
+    if any(k in changes for k in ("on_date", "start", "end")):
+        moved = StudySession.model_validate(row).model_copy(
+            update={k: changes[k] for k in ("on_date", "start", "end") if changes.get(k)}
+        )
+        others = [StudySession.model_validate(s) for s in _session_rows(db, row.plan_id)]
+        slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+        reason = scheduler.check_move(moved, Task.model_validate(task), slots, others)
+        if reason:
+            raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
+        row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
+
+    if "locked" in changes and changes["locked"] is not None:
+        row.locked = changes["locked"]
+
+    if changes.get("status") is not None:
+        status = changes["status"]
+        minutes = changes.get("actual_minutes")
+        if status == SessionStatus.partial and not minutes:
+            raise AppError("VALIDATION_ERROR", "Tell us how many minutes you studied", 422)
+        if status == SessionStatus.done and minutes is None:
+            minutes = scheduler.minutes_between(row.start, row.end)
+        if status in (SessionStatus.missed, SessionStatus.planned):
+            minutes = None
+        before = _credit(row.status, row.actual_minutes)
+        row.status, row.actual_minutes = status.value, minutes
+        after = _credit(row.status, minutes)
+        task.hours_done = round(max(task.hours_done + (after - before) / 60, 0), 2)
+        if task.status == TaskStatus.todo.value and task.hours_done > 0:
+            task.status = TaskStatus.in_progress.value
+    db.commit()
+    return row
+
+
+# --- Dashboard (DSH-01, DSH-02) ---
+
+
+def today_view(db: Session, user: UserRow) -> TodayView:
+    """Today's sessions and the next 7 days of deadlines with a risk color (DSH-01, DSH-02)."""
+    now = local_now()
+    today = now.date()
+    plan = current_plan_row(db, user)
+    rows = _session_rows(db, plan.id) if plan else []
+    slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    deadlines = []
+    for task in list_tasks(db, user):
+        if (
+            task.status == TaskStatus.done.value
+            or not utcnow() < task.deadline <= utcnow() + timedelta(days=7)
+        ):
+            continue
+        hours_left = max(task.est_hours - task.hours_done, 0)
+        planned = sum(
+            scheduler.minutes_between(s.start, s.end)
+            for s in rows
+            if s.task_id == task.id
+            and s.status == SessionStatus.planned.value
+            and not _is_fixed(s, now)
+        )
+        free = scheduler.free_hours_before(now, task.deadline, slots)
+        deadlines.append(
+            DeadlineInfo(
+                task_id=task.id,
+                course_id=task.course_id,
+                title=task.title,
+                deadline=task.deadline,
+                hours_left=round(hours_left, 2),
+                planned_hours_left=round(planned / 60, 2),
+                free_hours_before_deadline=free,
+                percent_done=round(min(task.hours_done / task.est_hours * 100, 100), 1),
+                risk=scheduler.risk_level(hours_left, free),
+            )
+        )
+    sessions = [StudySession.model_validate(s) for s in rows if s.on_date == today]
+    return TodayView(
+        on_date=today, sessions=sessions, deadlines=deadlines, has_plan=plan is not None
+    )
+
+
+# --- Quick add and plan by chat (DSH-05, CHT-02) ---
+
+
+def _match_course(text: str, courses: list[CourseRow]) -> CourseRow | None:
+    """Course by code, else by the most words of its name (>= 4 letters) found in the text."""
+    words = set(re.findall(r"\w+", _fold(text)))
+    for course in courses:
+        if _fold(course.code) in words:
+            return course
+    scored = []
+    for course in courses:
+        name_words = {w for w in re.findall(r"\w+", _fold(course.name)) if len(w) >= 4}
+        scored.append((len(name_words & words), course))
+    best = max((n for n, _ in scored), default=0)
+    matches = [c for n, c in scored if n == best and n > 0]
+    if len(matches) == 1:
+        return matches[0]
+    return courses[0] if len(courses) == 1 else None
+
+
+def has_task_details(text: str) -> bool:
+    """True when the text names a deadline or a duration, i.e. it describes a task (CHT-02)."""
+    fields = quick_add.parse_fields(text, local_now())
+    return fields["deadline"] is not None or fields["est_hours"] is not None
+
+
+def _parse_with_rules(text: str, courses: list[CourseRow], lang: str) -> ParsedTasks:
+    fields = quick_add.parse_fields(text, local_now())
+    course = _match_course(text, courses)
+    if course is None:
+        return ParsedTasks(question=msg("ask_course", lang))
+    if fields["deadline"] is None or fields["deadline"] <= utcnow():
+        return ParsedTasks(question=msg("ask_deadline", lang))
+    task = TaskCreate(
+        course_id=course.id,
+        title=fields["title"],
+        type=fields["type"],
+        deadline=fields["deadline"],
+        est_hours=fields["est_hours"],
+        priority=fields["priority"],
+    )
+    return ParsedTasks(tasks=[task])
+
+
+def parse_tasks(db: Session, user: UserRow, text: str, llm: LLMClient | None = None) -> ParsedTasks:
+    """Read tasks from a sentence: LLM first, rules when the AI fails; never saves (DSH-05)."""
+    courses = list(
+        db.scalars(
+            select(CourseRow)
+            .where(CourseRow.user_id == user.id, CourseRow.archived.is_(False))
+            .order_by(CourseRow.code)
+        )
+    )
+    lang = detect_language(text)
+    if not courses:
+        raise AppError("NO_COURSE", "Add a course first", 409)
+    llm = llm or get_llm()
+    course_list = "\n".join(f"- id {c.id}: {c.code} {c.name}" for c in courses)
+    request = (
+        f"now: {local_now().isoformat(timespec='minutes')} ({get_settings().APP_TIMEZONE})\n"
+        f"reply language: {lang}\ncourses:\n{course_list}\n\n<message>{text}</message>"
+    )
+    try:
+        parsed = llm.generate_json(load_prompt("parse_tasks"), request, ParsedTasks)
+        owned = {c.id for c in courses}
+        if all(t.course_id in owned for t in parsed.tasks) and (parsed.tasks or parsed.question):
+            return parsed
+    except LLMError:
+        pass
+    return _parse_with_rules(text, courses, lang)
+
+
+def task_card(parsed: ParsedTasks) -> ActionCard:
+    """Confirm card for parsed tasks; the UI saves them only on "Save" (DSH-05, CHT-02)."""
+    warnings = [
+        f"est_hours empty for '{t.title}': default {scheduler.default_hours(t.type):g} h"
+        for t in parsed.tasks
+        if t.est_hours is None
+    ]
+    payload = {"tasks": [t.model_dump(mode="json") for t in parsed.tasks], "warnings": warnings}
+    return ActionCard(type=ActionType.task_confirm, payload=payload)
+
+
+# --- "What should I study now?" (DSH-03) ---
+
+
+def _in_free_time(slots: list[FreeSlot], now: datetime) -> bool:
+    minute = now.hour * 60 + now.minute
+    free = blocked = False
+    for s in slots:
+        if s.on_date == now.date() or (s.on_date is None and s.weekday == now.weekday()):
+            inside = s.start.hour * 60 + s.start.minute <= minute < s.end.hour * 60 + s.end.minute
+            if inside and s.kind == SlotKind.free:
+                free = True
+            elif inside:
+                blocked = True
+    return free and not blocked
+
+
+def next_suggestion(db: Session, user: UserRow) -> StudySuggestion:
+    """Pick what to study now from the plan, deadlines and weak topics (DSH-03)."""
+    now = local_now()
+    plan = current_plan_row(db, user)
+    tasks = {t.id: t for t in _open_tasks(db, user)}
+    if not tasks:
+        return StudySuggestion(kind="nothing", reason="no open tasks")
+    if plan is None:
+        return StudySuggestion(kind="plan", reason="no plan yet: generate one")
+    clock = now.replace(tzinfo=None)
+    for s in _session_rows(db, plan.id):
+        start, end = datetime.combine(s.on_date, s.start), datetime.combine(s.on_date, s.end)
+        if s.status == SessionStatus.planned.value and s.task_id in tasks and end > clock:
+            if start <= clock or s.on_date == now.date():
+                return StudySuggestion(
+                    kind="session", task_id=s.task_id, session_id=s.id, reason=s.reason
+                )
+            break
+    weak = weak_topics(db, user)
+    remaining = {t.id: max(round((t.est_hours - t.hours_done) * 60), 0) for t in tasks.values()}
+    deadline = {t.id: int((t.deadline - now).total_seconds() // 60) for t in tasks.values()}
+
+    def rank(t: Task) -> tuple[float, int]:
+        bonus = 1.2 if any(w.lower() in t.title.lower() for w in weak) else 1.0
+        return scheduler.score(t, remaining[t.id], deadline[t.id], 0) * bonus, -t.id
+
+    best = max((t for t in tasks.values() if remaining[t.id] > 0), key=rank, default=None)
+    if best is None:
+        return StudySuggestion(kind="nothing", reason="all tasks have their hours done")
+    slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    kind = "task" if _in_free_time(slots, now) else "outside_free_time"
+    days = max(deadline[best.id] // (24 * 60), 0)
+    hours_left = remaining[best.id] / 60
+    reason = f"deadline in {days} days, {best.priority.value} priority, {hours_left:.1f} h left"
+    return StudySuggestion(kind=kind, task_id=best.id, reason=reason)
+
+
+def weak_topics(db: Session, user: UserRow, threshold: float = 0.6) -> list[str]:
+    """Topics with at least 3 answers and accuracy below the threshold (EXM-12, DSH-03)."""
+    from src.progress.service import topic_mastery
+
+    return [
+        t.topic
+        for t in topic_mastery(db, user)
+        if t.accuracy is not None and t.accuracy < threshold
+    ]
