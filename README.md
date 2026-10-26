@@ -41,11 +41,11 @@ npm --version      # comes with Node
 ### Step 2: get the code (once)
 
 ```bash
-git clone <our team repo URL>
-cd Study_companion_project
+git clone https://github.com/minhkhoidino-maker/StudyMate.git
+cd StudyMate
 ```
 
-(Or copy the project folder you were given and open a terminal inside it.)
+The repository is private: ask the lead to add your GitHub account as a collaborator first.
 
 ### Step 3: set up the backend (once)
 
