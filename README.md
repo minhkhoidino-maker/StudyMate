@@ -150,17 +150,42 @@ Save the file. `.env` is listed in `.gitignore`, so git will not upload it. **Ne
 key into any other file, a commit, a chat or a screenshot. If a key leaks, delete it on the same
 page and create a new one.
 
-**Step 3: restart the backend and check**
+**Step 3: restart the backend, then check**
 
-Stop `uvicorn` (Ctrl+C) and start it again. Settings are only read at startup. Then check:
+Settings are read only when the backend starts, so stop `uvicorn` (Ctrl+C) and start it again.
+Then, in a terminal with `.venv` active, from the project folder:
 
 ```bash
-# should print "llm_provider": "gemini"
-curl http://localhost:8000/api/v1/health
-
-# should print a short reply from Gemini (proves the key works)
-python -c "from src.ai.llm import get_llm; print(get_llm().generate_text('Reply with one word.', 'ping'))"
+python -m src.ai.check
 ```
+
+It tests every AI feature the app uses (one tiny request each) and never prints your key.
+**Working** looks like this:
+
+```
+Provider: gemini   chat model: gemini-3.5-flash
+  PASS  API key                set (39 characters)
+  PASS  Text (chat answers)    'Ready'
+  PASS  JSON (routing, exams)  text='5'
+  PASS  Embeddings (search)    3072 numbers per text
+  PASS  Images (photo notes)   confidence=0.0
+5/5 AI features work. LLM calls made: 3
+```
+
+If a line says `FAIL`, the text after it is the reason; look it up in the table below. If the
+first line says `Provider: stub`, `.env` still has `LLM_PROVIDER=stub`, or you edited a file other
+than `.env` in the project folder.
+
+**Check inside the app** (after the command passes):
+
+1. http://localhost:8000/api/v1/health shows `"llm_provider": "gemini"` (if it still says `stub`,
+   restart the backend).
+2. In Chat, ask a general question such as "Explain recursion with an example". With the AI on,
+   you get a real explanation. Offline answers start with `[stub AI]`.
+3. Open **Why this answer?** under a reply: for messages no rule recognises, *Decided by* shows
+   **AI router**.
+4. Exams → New exam: the questions are varied (multiple choice, true/false, …), not just
+   fill-in-the-blank sentences copied from your file.
 
 **If something goes wrong**
 
@@ -169,8 +194,11 @@ python -c "from src.ai.llm import get_llm; print(get_llm().generate_text('Reply 
 | `GEMINI_API_KEY is not set in .env` | key line is empty or `.env` is not in the repo root | check the file name is exactly `.env` (not `.env.txt`) and it sits next to `README.md` |
 | `Gemini error 400` / `403` | key is wrong or disabled | copy the key again, no spaces or quotes |
 | `Gemini error 429` | free-tier limit reached (requests per minute/day) | wait a minute, or try again tomorrow |
-| `Gemini error 404` | model name retired | change `GEMINI_CHAT_MODEL` in `.env` to a current model from https://ai.google.dev/gemini-api/docs/models |
-| Chat says "The AI service is not available right now" | any AI failure; the app falls back safely | read the backend terminal for the reason |
+| `Gemini error 404: … no longer available to new users` | Google closed that model to new keys (embeddings may still PASS) | change `GEMINI_CHAT_MODEL` in `.env` to the model the message suggests, or `gemini-3.5-flash`; restart the backend |
+| `Gemini error 503: … high demand` | Google is overloaded right now | wait a minute and try again, or use another Flash model |
+| Chat says "The AI service is not available right now" | any AI failure; the app falls back safely | run `python -m src.ai.check` to see which part fails |
+| `Gemini unreachable: ConnectTimeout` / `ConnectError` | no internet, or a network that blocks Google | check your connection; try another network |
+| Only `Images` fails with error 400 | the chat model cannot read images | set `GEMINI_CHAT_MODEL` to a current Flash model in `.env` |
 
 To go back to offline mode, set `LLM_PROVIDER=stub` and restart.
 

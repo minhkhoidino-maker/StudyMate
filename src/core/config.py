@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     # AI (docs/ai-integration.md). LLM_PROVIDER: stub | gemini
     LLM_PROVIDER: str = "stub"
     GEMINI_API_KEY: str = ""
-    GEMINI_CHAT_MODEL: str = "gemini-2.5-flash"
+    GEMINI_CHAT_MODEL: str = "gemini-3.5-flash"
     GEMINI_EMBED_MODEL: str = "gemini-embedding-001"
     LLM_TIMEOUT_S: float = 20.0
     LLM_MAX_RETRIES: int = 1
