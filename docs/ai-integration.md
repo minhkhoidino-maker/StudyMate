@@ -26,7 +26,7 @@ for a class project and it provides embeddings. Model names are config, not code
 ```
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=...            # from https://aistudio.google.com/apikey
-GEMINI_CHAT_MODEL=gemini-2.5-flash
+GEMINI_CHAT_MODEL=gemini-3.5-flash
 GEMINI_EMBED_MODEL=gemini-embedding-001
 ```
 

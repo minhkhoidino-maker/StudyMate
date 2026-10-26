@@ -1,10 +1,21 @@
 """Google Gemini provider (google-genai SDK). Set LLM_PROVIDER=gemini and GEMINI_API_KEY in .env."""
 
+import time
+
 from google import genai
 from google.genai import errors, types
 
 from src.ai.llm import LLMClient, LLMError
 from src.core.config import get_settings
+
+OVERLOADED = (500, 503)  # "high demand": usually gone within seconds
+OVERLOAD_PAUSE_S = 2.0
+
+
+def _api_error(exc: errors.APIError) -> str:
+    """Code plus Google's own explanation, e.g. a retired model and its replacement."""
+    detail = " ".join(str(exc.message or "").split())[:200]
+    return f"Gemini error {exc.code}: {detail}" if detail else f"Gemini error {exc.code}"
 
 
 class GeminiClient(LLMClient):
@@ -21,40 +32,41 @@ class GeminiClient(LLMClient):
             http_options=types.HttpOptions(timeout=int(settings.LLM_TIMEOUT_S * 1000)),
         )
 
+    def _generate(self, contents, config: types.GenerateContentConfig) -> str:
+        """One generate call; a temporary overload (500/503) is retried once after a pause."""
+        for attempt in range(2):
+            try:
+                response = self._client.models.generate_content(
+                    model=self._settings.GEMINI_CHAT_MODEL, contents=contents, config=config
+                )
+                break
+            except errors.APIError as exc:
+                if exc.code in OVERLOADED and attempt == 0:
+                    time.sleep(OVERLOAD_PAUSE_S)
+                    continue
+                raise LLMError("LLM_UNAVAILABLE", _api_error(exc)) from exc
+            except Exception as exc:  # network errors, timeouts
+                raise LLMError(
+                    "LLM_UNAVAILABLE", f"Gemini unreachable: {type(exc).__name__}"
+                ) from exc
+        if not response.text:
+            raise LLMError("LLM_BAD_OUTPUT", "Gemini returned an empty answer (maybe blocked)")
+        return response.text
+
     def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
         config = types.GenerateContentConfig(
             system_instruction=system,
             temperature=0.2,
             response_mime_type="application/json" if json_mode else "text/plain",
         )
-        try:
-            response = self._client.models.generate_content(
-                model=self._settings.GEMINI_CHAT_MODEL, contents=user, config=config
-            )
-        except errors.APIError as exc:
-            raise LLMError("LLM_UNAVAILABLE", f"Gemini error {exc.code}") from exc
-        except Exception as exc:  # network errors, timeouts
-            raise LLMError("LLM_UNAVAILABLE", f"Gemini unreachable: {type(exc).__name__}") from exc
-        if not response.text:
-            raise LLMError("LLM_BAD_OUTPUT", "Gemini returned an empty answer (maybe blocked)")
-        return response.text
+        return self._generate(user, config)
 
     def _raw_image(self, system: str, image: bytes, mime_type: str) -> str:
         config = types.GenerateContentConfig(
             system_instruction=system, temperature=0.0, response_mime_type="application/json"
         )
         contents = [types.Part.from_bytes(data=image, mime_type=mime_type), "Read this image."]
-        try:
-            response = self._client.models.generate_content(
-                model=self._settings.GEMINI_CHAT_MODEL, contents=contents, config=config
-            )
-        except errors.APIError as exc:
-            raise LLMError("LLM_UNAVAILABLE", f"Gemini error {exc.code}") from exc
-        except Exception as exc:  # network errors, timeouts
-            raise LLMError("LLM_UNAVAILABLE", f"Gemini unreachable: {type(exc).__name__}") from exc
-        if not response.text:
-            raise LLMError("LLM_BAD_OUTPUT", "Gemini returned an empty answer (maybe blocked)")
-        return response.text
+        return self._generate(contents, config)
 
     def _raw_embed(self, texts: list[str]) -> list[list[float]] | None:
         try:
