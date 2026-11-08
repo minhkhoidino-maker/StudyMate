@@ -7,7 +7,7 @@ for the team. **IDs are permanent**: reference them in branches, commits, tests 
 Priority: **Must** = MVP by week 5 (course requirements R1–R8). **Should** = weeks 6–8 once Musts
 are stable. **Could** = only after evaluation is done; drop freely.
 
-Owners: L = lead, M2 = member 2, M3 = member 3, M4 = member 4, M5 = member 5.
+Owners: L = lead, M2 = member 2, M3 = member 3, M4 = member 4, M5 = member 5, ? = not assigned yet.
 Week = planned build week (from the spec's build plan).
 
 ## Global layout (M5)
@@ -61,6 +61,7 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | CHT-11 | "Why this answer?" panel | Could | – | L | Route, decided_by, sources with scores, checks passed; hideable in Settings |
 | CHT-12 | Voice input | Could | – | M5 | Browser speech recognition (vi + en); text editable before send |
 | CHT-13 | Suggested prompts | Could | – | M5+M2 | 4 prompts from rules on deadlines, not from the LLM |
+| CHT-14 | Guided tutor mode (1-1) | Could | – | L | "Guide me" toggle; AI asks one question at a time and gives hints in steps (hint → partial step → full explanation only after the student tries); graded homework is never solved in full (same policy as CHT-05); cites the user's files when it uses them |
 
 ## 4. Schedule (SCH). Main deterministic capability (R2)
 
@@ -156,6 +157,15 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | SET-04 | Notification preferences | Should | 7 | M5 | Toggle per type, lead time |
 | SET-05 | Privacy controls | Should | 7 | M5 | Shows what is sent to the AI (only retrieved passages, never whole files); toggle chat history saving; link to ACC-10 |
 
+## 10. Wellbeing (WEL)
+
+Added 2026-10-30 (proposed by M2, approved by lead; owners not assigned yet, `?`).
+
+| ID | Use case | Pri | Wk | Owner | Accept |
+|---|---|---|---|---|---|
+| WEL-01 | Talk it out | Could | – | ? | Separate "Talk" space, not mixed with study chat; AI listens and encourages, never diagnoses or gives medical advice; fixed banner "This is an AI, not a counselor" + school counseling contact; crisis words (deterministic rule list, vi + en) → stop the normal reply, show counseling contact and emergency help, log a SafetyEvent without the message text; these chats are not saved to evaluation logs; user can delete them |
+| WEL-02 | Suggest a study spot | Could | – | ? | Places come from a curated list file in the repo (library, study rooms, cafés near campus), never invented by the LLM; filter by group size, open hours, wifi, price; each place shows its source and the date it was last checked |
+
 ## Build order
 
 | Week | Build | Use cases |
@@ -168,4 +178,4 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 
 If week 4 slips, cut first: non-MC question types, drag-and-drop, onboarding step 4.
 
-Count: 33 Must, 36 Should, 15 Could = 84. (SET-01 is counted Must in the spec.)
+Count: 33 Must, 37 Should, 18 Could = 88. (SET-01 is counted Must in the spec.)
