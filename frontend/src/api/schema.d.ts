@@ -501,7 +501,11 @@ export interface paths {
      */
     get: operations['get_sessions_api_v1_sessions_get']
     put?: never
-    post?: never
+    /**
+     * Create Session
+     * @description Manually add an individual study session (SCH-01).
+     */
+    post: operations['create_session_api_v1_sessions_post']
     delete?: never
     options?: never
     head?: never
@@ -518,7 +522,11 @@ export interface paths {
     get?: never
     put?: never
     post?: never
-    delete?: never
+    /**
+     * Delete Session
+     * @description Delete an individual study session (SCH-01).
+     */
+    delete: operations['delete_session_api_v1_sessions__session_id__delete']
     options?: never
     head?: never
     /**
@@ -2117,6 +2125,19 @@ export interface components {
       /** Decided By */
       decided_by?: string | null
     }
+    /** RestInterval */
+    RestInterval: {
+      /**
+       * Start
+       * Format: time
+       */
+      start: string
+      /**
+       * End
+       * Format: time
+       */
+      end: string
+    }
     /**
      * RiskLevel
      * @enum {string}
@@ -2147,6 +2168,31 @@ export interface components {
       snippet: string
       /** Course Id */
       course_id?: number | null
+    }
+    /** SessionCreate */
+    SessionCreate: {
+      /** Task Id */
+      task_id: number
+      /**
+       * On Date
+       * Format: date
+       */
+      on_date: string
+      /**
+       * Start
+       * Format: time
+       */
+      start: string
+      /**
+       * End
+       * Format: time
+       */
+      end: string
+      /**
+       * Locked
+       * @default true
+       */
+      locked: boolean
     }
     /**
      * SessionStatus
@@ -2306,6 +2352,13 @@ export interface components {
       preferred_start?: string | null
       /** Preferred End */
       preferred_end?: string | null
+      /**
+       * Class Buffer Hours
+       * @default 2
+       */
+      class_buffer_hours: number
+      /** Daily Rest Intervals */
+      daily_rest_intervals?: components['schemas']['RestInterval'][]
     }
     /** StudyPreferencesUpdate */
     StudyPreferencesUpdate: {
@@ -2321,6 +2374,10 @@ export interface components {
       preferred_start?: string | null
       /** Preferred End */
       preferred_end?: string | null
+      /** Class Buffer Hours */
+      class_buffer_hours?: number | null
+      /** Daily Rest Intervals */
+      daily_rest_intervals?: components['schemas']['RestInterval'][] | null
     }
     /** StudySession */
     StudySession: {
@@ -3555,6 +3612,72 @@ export interface operations {
         content: {
           'application/json': components['schemas']['StudySession'][]
         }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_session_api_v1_sessions_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SessionCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudySession']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_session_api_v1_sessions__session_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        session_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
       /** @description Validation Error */
       422: {

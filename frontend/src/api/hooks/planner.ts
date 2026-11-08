@@ -6,6 +6,7 @@ export type Task = Model<'Task'>
 export type FreeSlot = Model<'FreeSlot'>
 export type StudyPlan = Model<'StudyPlan'>
 export type StudySession = Model<'StudySession'>
+export type SessionCreate = Model<'SessionCreate'>
 export type TodayView = Model<'TodayView'>
 export type StudySuggestion = Model<'StudySuggestion'>
 export type ActionCard = Model<'ActionCard'>
@@ -158,6 +159,37 @@ export function useUpdateSession() {
   return useMutation({
     mutationFn: ({ id, body }: { id: number; body: Model<'SessionUpdate'> }) =>
       api<StudySession>(`/sessions/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sessions'] })
+      qc.invalidateQueries({ queryKey: ['tasks'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      qc.invalidateQueries({ queryKey: ['progress'] })
+      qc.invalidateQueries({ queryKey: ['plan'] })
+    },
+  })
+}
+
+/** Create a study session manually (SCH-01). */
+export function useCreateSession() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Model<'SessionCreate'>) =>
+      api<StudySession>('/sessions', { method: 'POST', body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sessions'] })
+      qc.invalidateQueries({ queryKey: ['tasks'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      qc.invalidateQueries({ queryKey: ['progress'] })
+      qc.invalidateQueries({ queryKey: ['plan'] })
+    },
+  })
+}
+
+/** Delete an individual study session (SCH-01). */
+export function useDeleteSession() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (sessionId: number) => api<void>(`/sessions/${sessionId}`, { method: 'DELETE' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sessions'] })
       qc.invalidateQueries({ queryKey: ['tasks'] })

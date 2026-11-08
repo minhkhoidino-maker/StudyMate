@@ -31,7 +31,8 @@
     "askStudyMate": "Hỏi StudyMate",
     "close": "Đóng",
     "cancel": "Hủy",
-    "save": "Lưu"
+    "save": "Lưu",
+    "delete": "Xóa"
   },
   "landing": {
     "lead": "StudyMate lên lịch học theo đúng hạn nộp của bạn, trả lời từ chính tài liệu môn học kèm số trang, và tạo bài kiểm tra luyện tập từ đó.",
@@ -292,13 +293,22 @@
     "score": "Điểm {{score}}.",
     "moveDate": "Ngày",
     "moveTime": "Thời gian bắt đầu",
-    "move": "Di chuyển"
+    "move": "Di chuyển",
+    "addSession": "Thêm buổi học",
+    "addSessionTitle": "Thêm buổi học mới",
+    "deleteSession": "Xóa buổi học",
+    "confirmDelete": "Xóa buổi học này?",
+    "selectTask": "Nhiệm vụ",
+    "sessionDate": "Ngày",
+    "sessionStart": "Giờ bắt đầu",
+    "sessionEnd": "Giờ kết thúc",
+    "noOpenTasks": "Không có nhiệm vụ nào chưa hoàn thành. Hãy tạo nhiệm vụ trước."
   },
   "freeTime": {
     "weekly": "Thời gian rảnh hàng tuần",
     "paintWith": "Vẽ bằng",
     "erase": "Xóa",
-    "help": "Click hoặc kéo trên lưới. Thời gian rảnh là nơi các buổi học được đặt; thời gian lớp học không bao giờ rảnh.",
+    "help": "Mặc định toàn bộ thời gian là rảnh. Click hoặc kéo để đánh dấu lịch học hoặc thời gian bận. Dùng Xóa để đặt lại về thời gian rảnh.",
     "kinds": {
       "free": "Rảnh",
       "class": "Lớp học",
@@ -335,7 +345,7 @@
     },
     "time": {
       "title": "Thời gian rảnh của bạn",
-      "body": "Vẽ khi bạn rảnh và khi bạn có lớp học."
+      "body": "Đánh dấu lịch học và thời gian bận của bạn (thời gian còn lại mặc định là rảnh)."
     },
     "goal": {
       "title": "Mục tiêu của bạn",
@@ -563,6 +573,16 @@
     "bufferHint": "0–3, lịch học sẽ giữ các ngày này trống nếu có thể",
     "preferredStart": "Thời gian bắt đầu ưa thích",
     "preferredEnd": "Thời gian kết thúc ưa thích",
+    "classBuffer": "Thời gian đệm cho giờ học (giờ)",
+    "classBufferHint": "0–6 giờ trước và sau các buổi học trên lớp",
+    "restIntervals": "Khoảng thời gian nghỉ ngơi hàng ngày",
+    "restIntervalsHint": "Các khoảng thời gian được loại trừ khỏi xếp lịch tự động (như giờ cơm trưa, tối)",
+    "addRestInterval": "Thêm khoảng nghỉ",
+    "resetRestIntervals": "Đặt lại mặc định",
+    "noRestIntervals": "Chưa có khoảng nghỉ nào (thuật toán có thể xếp lịch cả ngày)",
+    "restStart": "Bắt đầu",
+    "restEnd": "Kết thúc",
+    "removeRestInterval": "Xóa khoảng nghỉ",
     "sessionReminder": "Nhắc nhở buổi học",
     "deadlineAlert": "Nhắc nhở hạn chót",
     "deadlineAlertHint": "3 ngày và 1 ngày trước, và khi hạn chót đang bị đe dọa",

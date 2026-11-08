@@ -12,6 +12,7 @@ from src.models.schemas import (
     FreeSlot,
     FreeSlotCreate,
     QuickAdd,
+    SessionCreate,
     SessionUpdate,
     StudyPlan,
     StudySession,
@@ -152,6 +153,16 @@ def get_sessions(
     return service.list_sessions(db, user, start, end)
 
 
+@router.post("/sessions", response_model=StudySession, status_code=201)
+def create_session(
+    body: SessionCreate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> StudySessionRow:
+    """Manually add an individual study session (SCH-01)."""
+    return service.create_session(db, user, body)
+
+
 @router.patch("/sessions/{session_id}", response_model=StudySession)
 def update_session(
     session_id: int,
@@ -161,6 +172,16 @@ def update_session(
 ) -> StudySessionRow:
     """Mark, lock or move a session (SCH-06, SCH-09, SCH-10)."""
     return service.update_session(db, user, session_id, body)
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+def delete_session(
+    session_id: int,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Delete an individual study session (SCH-01)."""
+    service.delete_session(db, user, session_id)
 
 
 @router.get("/dashboard/today", response_model=TodayView)

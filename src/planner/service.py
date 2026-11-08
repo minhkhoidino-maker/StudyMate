@@ -4,7 +4,7 @@ Loads rows, calls the pure planner in scheduler.py, saves the result.
 """
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, func, select
@@ -21,6 +21,8 @@ from src.models.schemas import (
     FreeSlot,
     FreeSlotCreate,
     ParsedTasks,
+    RestInterval,
+    SessionCreate,
     SessionStatus,
     SessionUpdate,
     SlotKind,
@@ -339,15 +341,105 @@ def update_session(
     changes = body.model_dump(exclude_unset=True)
 
     if any(k in changes for k in ("on_date", "start", "end")):
+        now = local_now()
+        past_self = (
+            datetime.combine(row.on_date, row.end) <= now.replace(tzinfo=None)
+            or row.status != SessionStatus.planned.value
+        )
+        if past_self:
+            raise AppError("MOVE_REJECTED", "Cannot move a past or completed session", 409)
+
         moved = StudySession.model_validate(row).model_copy(
             update={k: changes[k] for k in ("on_date", "start", "end") if changes.get(k)}
         )
-        others = [StudySession.model_validate(s) for s in _session_rows(db, row.plan_id)]
+        all_plan_sessions = _session_rows(db, row.plan_id)
+        others = [StudySession.model_validate(s) for s in all_plan_sessions if s.id != row.id]
         slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
-        reason = scheduler.check_move(moved, Task.model_validate(task), slots, others)
-        if reason:
-            raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
-        row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
+
+        # Check overlapping sessions with the target move slot
+        overlapping = [
+            s
+            for s in all_plan_sessions
+            if s.id != row.id
+            and s.on_date == moved.on_date
+            and scheduler._tod(s.start) < scheduler._tod(moved.end)
+            and scheduler._tod(moved.start) < scheduler._tod(s.end)
+        ]
+
+        if len(overlapping) == 1:
+            target_row = overlapping[0]
+            target_past = (
+                datetime.combine(target_row.on_date, target_row.end) <= now.replace(tzinfo=None)
+                or target_row.status != SessionStatus.planned.value
+            )
+            if target_past:
+                raise AppError(
+                    "MOVE_REJECTED",
+                    "Cannot swap with a past or completed session",
+                    409,
+                    {"reason": "Cannot swap with a past or completed session"},
+                )
+
+            target_task = db.get(TaskRow, target_row.task_id)
+            dur_a = scheduler.minutes_between(row.start, row.end)
+            dur_b = scheduler.minutes_between(target_row.start, target_row.end)
+
+            target_start_min = scheduler._tod(target_row.start)
+            orig_start_min = scheduler._tod(row.start)
+
+            moved_a_end_min = target_start_min + dur_a
+            moved_b_end_min = orig_start_min + dur_b
+
+            if moved_a_end_min >= scheduler.DAY_MIN or moved_b_end_min >= scheduler.DAY_MIN:
+                raise AppError("MOVE_REJECTED", "Session exceeds day bounds", 409)
+
+            moved_a = moved.model_copy(
+                update={
+                    "on_date": target_row.on_date,
+                    "start": target_row.start,
+                    "end": time(moved_a_end_min // 60, moved_a_end_min % 60),
+                }
+            )
+            moved_b = StudySession.model_validate(target_row).model_copy(
+                update={
+                    "on_date": row.on_date,
+                    "start": row.start,
+                    "end": time(moved_b_end_min // 60, moved_b_end_min % 60),
+                }
+            )
+
+            others_clean = [s for s in others if s.id != target_row.id]
+
+            # Validate moved_a
+            reason_a = scheduler.check_move(
+                moved_a, Task.model_validate(task), slots, others_clean
+            )
+            if reason_a:
+                raise AppError(
+                    "MOVE_REJECTED", f"Cannot swap: {reason_a}", 409, {"reason": reason_a}
+                )
+
+            # Validate moved_b
+            reason_b = scheduler.check_move(
+                moved_b, Task.model_validate(target_task), slots, others_clean + [moved_a]
+            )
+            if reason_b:
+                raise AppError(
+                    "MOVE_REJECTED", f"Cannot swap: {reason_b}", 409, {"reason": reason_b}
+                )
+
+            # Both valid! Update both sessions
+            row.on_date, row.start, row.end = moved_a.on_date, moved_a.start, moved_a.end
+            target_row.on_date, target_row.start, target_row.end = (
+                moved_b.on_date,
+                moved_b.start,
+                moved_b.end,
+            )
+        else:
+            reason = scheduler.check_move(moved, Task.model_validate(task), slots, others)
+            if reason:
+                raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
+            row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
 
     if "locked" in changes and changes["locked"] is not None:
         row.locked = changes["locked"]
@@ -371,6 +463,73 @@ def update_session(
     return row
 
 
+def create_session(db: Session, user: UserRow, body: SessionCreate) -> StudySessionRow:
+    """Manually add an individual study session (SCH-01)."""
+    task = db.get(TaskRow, body.task_id)
+    if task is None or task.user_id != user.id:
+        raise AppError("NOT_FOUND", "Task not found", 404)
+    if task.status == TaskStatus.done.value:
+        raise AppError("TASK_DONE", "Task is already done", 400)
+
+    plan = current_plan_row(db, user)
+    if plan is None:
+        last = db.scalar(
+            select(func.max(StudyPlanRow.version)).where(StudyPlanRow.user_id == user.id)
+        )
+        plan = StudyPlanRow(
+            user_id=user.id,
+            version=(last or 0) + 1,
+            accepted=True,
+            shortfalls={},
+        )
+        db.add(plan)
+        db.flush()
+
+    others = [StudySession.model_validate(s) for s in _session_rows(db, plan.id)]
+    slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    candidate = StudySession(
+        id=0,
+        plan_id=plan.id,
+        task_id=task.id,
+        on_date=body.on_date,
+        start=body.start,
+        end=body.end,
+        status=SessionStatus.planned,
+        locked=body.locked,
+    )
+    reason = scheduler.check_move(candidate, Task.model_validate(task), slots, others)
+    if reason:
+        raise AppError("SESSION_CONFLICT", reason, 409, {"reason": reason})
+
+    row = StudySessionRow(
+        plan_id=plan.id,
+        task_id=task.id,
+        on_date=body.on_date,
+        start=body.start,
+        end=body.end,
+        status=SessionStatus.planned.value,
+        locked=body.locked,
+        reason="Manually added",
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def delete_session(db: Session, user: UserRow, session_id: int) -> None:
+    """Delete an individual study session (SCH-01)."""
+    row = _owned_session(db, user, session_id)
+    task = db.get(TaskRow, row.task_id)
+    if task and row.status in CREDITED:
+        credited = _credit(row.status, row.actual_minutes)
+        task.hours_done = round(max(task.hours_done - credited / 60, 0), 2)
+        if task.hours_done == 0 and task.status == TaskStatus.in_progress.value:
+            task.status = TaskStatus.todo.value
+    db.delete(row)
+    db.commit()
+
+
 # --- Dashboard (DSH-01, DSH-02) ---
 
 
@@ -379,6 +538,8 @@ def today_view(db: Session, user: UserRow) -> TodayView:
     now = local_now()
     today = now.date()
     plan = current_plan_row(db, user)
+    prefs_row = db.get(StudyPreferencesRow, user.id)
+    prefs = StudyPreferences.model_validate(prefs_row) if prefs_row else None
     rows = _session_rows(db, plan.id) if plan else []
     slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
     deadlines = []
@@ -396,7 +557,7 @@ def today_view(db: Session, user: UserRow) -> TodayView:
             and s.status == SessionStatus.planned.value
             and not _is_fixed(s, now)
         )
-        free = scheduler.free_hours_before(now, task.deadline, slots)
+        free = scheduler.free_hours_before(now, task.deadline, slots, prefs=prefs)
         deadlines.append(
             DeadlineInfo(
                 task_id=task.id,
@@ -502,16 +663,64 @@ def task_card(parsed: ParsedTasks) -> ActionCard:
 # --- "What should I study now?" (DSH-03) ---
 
 
-def _in_free_time(slots: list[FreeSlot], now: datetime) -> bool:
+def _in_free_time(
+    slots: list[FreeSlot], now: datetime, prefs: StudyPreferences | None = None
+) -> bool:
     minute = now.hour * 60 + now.minute
+    if prefs:
+        p_start = (
+            prefs.preferred_start.hour * 60 + prefs.preferred_start.minute
+            if prefs.preferred_start
+            else None
+        )
+        p_end = (
+            prefs.preferred_end.hour * 60 + prefs.preferred_end.minute
+            if prefs.preferred_end
+            else None
+        )
+        if p_start is not None and p_end is not None and p_start < p_end:
+            if minute < p_start or minute >= p_end:
+                return False
+        elif p_start is not None and minute < p_start:
+            return False
+        elif p_end is not None and minute >= p_end:
+            return False
+
+        rest_intervals = (
+            prefs.daily_rest_intervals
+            if prefs.daily_rest_intervals is not None
+            else [
+                RestInterval(start=time(11, 0), end=time(13, 0)),
+                RestInterval(start=time(17, 0), end=time(19, 0)),
+            ]
+        )
+        for r in rest_intervals:
+            r_start = r.start.hour * 60 + r.start.minute
+            r_end = r.end.hour * 60 + r.end.minute
+            if r_start <= minute < r_end:
+                return False
+
+    buffer_min = (
+        round(prefs.class_buffer_hours * 60)
+        if prefs and prefs.class_buffer_hours is not None
+        else scheduler.CLASS_BUFFER_MIN
+    )
     free = blocked = False
     for s in slots:
         if s.on_date == now.date() or (s.on_date is None and s.weekday == now.weekday()):
-            inside = s.start.hour * 60 + s.start.minute <= minute < s.end.hour * 60 + s.end.minute
-            if inside and s.kind == SlotKind.free:
-                free = True
-            elif inside:
-                blocked = True
+            s_start = s.start.hour * 60 + s.start.minute
+            s_end = s.end.hour * 60 + s.end.minute
+            if s.kind == SlotKind.class_time:
+                b_start = max(0, s_start - buffer_min)
+                b_end = min(24 * 60, s_end + buffer_min)
+                if b_start <= minute < b_end:
+                    blocked = True
+            else:
+                inside = s_start <= minute < s_end
+                if inside and s.kind == SlotKind.free:
+                    free = True
+                elif inside:
+                    blocked = True
     return free and not blocked
 
 
@@ -545,7 +754,9 @@ def next_suggestion(db: Session, user: UserRow) -> StudySuggestion:
     if best is None:
         return StudySuggestion(kind="nothing", reason="all tasks have their hours done")
     slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
-    kind = "task" if _in_free_time(slots, now) else "outside_free_time"
+    pref_row = db.get(StudyPreferencesRow, user.id)
+    prefs = StudyPreferences.model_validate(pref_row) if pref_row else None
+    kind = "task" if _in_free_time(slots, now, prefs) else "outside_free_time"
     days = max(deadline[best.id] // (24 * 60), 0)
     hours_left = remaining[best.id] / 60
     reason = f"deadline in {days} days, {best.priority.value} priority, {hours_left:.1f} h left"

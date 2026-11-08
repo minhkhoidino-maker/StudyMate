@@ -24,7 +24,7 @@ import {
   toMinutes,
 } from '../../lib/dates'
 
-type Kind = 'free' | 'class' | 'busy'
+type Kind = 'class' | 'busy'
 type Paint = Kind | 'erase'
 const START = 6 * 60
 const END = 24 * 60
@@ -32,13 +32,13 @@ const STEP = 30 // grid cell = 30 minutes (slots < 30 min are ignored by the pla
 const ROWS = (END - START) / STEP
 export const REPLAN_FLAG = 'studymate.freeTimeChanged'
 
-/** Grid of kinds: grid[weekday][row]. */
+/** Grid of kinds: grid[weekday][row]. null represents free time. */
 type Grid = (Kind | null)[][]
 
 function toGrid(slots: FreeSlot[]): Grid {
   const grid: Grid = Array.from({ length: 7 }, () => Array<Kind | null>(ROWS).fill(null))
-  // free first, then class/busy on top: class time can't be free (SCH-03)
-  const order: Kind[] = ['free', 'busy', 'class']
+  // only populate class and busy; unpainted (null) is treated as free time
+  const order: Kind[] = ['busy', 'class']
   for (const kind of order) {
     for (const s of slots) {
       if (s.weekday == null || s.kind !== kind) continue
@@ -59,13 +59,9 @@ function fromGrid(grid: Grid): Model<'FreeSlotCreate'>[] {
   grid.forEach((rows, weekday) => {
     let row = 0
     while (row < ROWS) {
-      const kind = rows[row]
-      if (!kind) {
-        row++
-        continue
-      }
+      const kind = (rows[row] ?? 'free') as 'free' | 'class' | 'busy'
       const first = row
-      while (row < ROWS && rows[row] === kind) row++
+      while (row < ROWS && (rows[row] ?? 'free') === kind) row++
       out.push({
         kind,
         weekday,
@@ -78,13 +74,13 @@ function fromGrid(grid: Grid): Model<'FreeSlotCreate'>[] {
   return out
 }
 
-/** Paint weekly free/class/busy time, add one-off exceptions, import a timetable (SCH-03, SCH-13). */
+/** Paint weekly class/busy time, add one-off exceptions, import a timetable (SCH-03, SCH-13). */
 export function FreeTimeEditor() {
   const { t, i18n } = useTranslation()
   const slots = useFreeSlots()
   const replace = useReplaceWeeklySlots()
   const [grid, setGrid] = useState<Grid | null>(null)
-  const [paint, setPaint] = useState<Paint>('free')
+  const [paint, setPaint] = useState<Paint>('busy')
   const [dirty, setDirty] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const painting = useRef(false)
@@ -131,7 +127,6 @@ export function FreeTimeEditor() {
 
   const monday = startOfWeek(new Date())
   const tones: Record<Kind, string> = {
-    free: 'bg-accent-soft',
     class: 'bg-surface-3',
     busy: 'bg-warn-soft',
   }
@@ -148,9 +143,8 @@ export function FreeTimeEditor() {
             value={paint}
             onChange={setPaint}
             options={[
-              { value: 'free', label: t('freeTime.kinds.free') },
-              { value: 'class', label: t('freeTime.kinds.class') },
               { value: 'busy', label: t('freeTime.kinds.busy') },
+              { value: 'class', label: t('freeTime.kinds.class') },
               { value: 'erase', label: t('freeTime.erase') },
             ]}
           />
@@ -180,7 +174,8 @@ export function FreeTimeEditor() {
                     <button
                       key={d}
                       type="button"
-                      aria-label={`${d} ${hhmm(fromMinutes(START + row * STEP))} ${kind ? t(`freeTime.kinds.${kind}`) : ''}`}
+                      aria-label={`${d} ${hhmm(fromMinutes(START + row * STEP))} ${kind ? t(`freeTime.kinds.${kind}`) : t('freeTime.kinds.free')}`}
+                      title={`${hhmm(fromMinutes(START + row * STEP))} - ${kind ? t(`freeTime.kinds.${kind}`) : t('freeTime.kinds.free')}`}
                       onPointerDown={() => {
                         painting.current = true
                         apply(d, row)
@@ -232,7 +227,7 @@ function Exceptions({ slots, lang }: { slots: FreeSlot[]; lang: string }) {
     on_date: isoDate(addDays(new Date(), 1)),
     start: '08:00',
     end: '11:00',
-    kind: 'free' as Kind,
+    kind: 'busy' as Kind,
   })
   const [error, setError] = useState<string | null>(null)
 
@@ -286,7 +281,7 @@ function Exceptions({ slots, lang }: { slots: FreeSlot[]; lang: string }) {
           value={form.kind}
           onChange={(e) => setForm({ ...form, kind: e.target.value as Kind })}
         >
-          {(['free', 'class', 'busy'] as const).map((k) => (
+          {(['busy', 'class'] as const).map((k) => (
             <option key={k} value={k}>
               {t(`freeTime.kinds.${k}`)}
             </option>

@@ -196,3 +196,149 @@ def test_other_user_cannot_touch_task(signed_in: TestClient) -> None:
     )
     assert other.patch(f"{API}/tasks/{task_id}", json={"title": "x"}).status_code == 404
     assert other.get(f"{API}/tasks").json() == []
+
+
+def test_create_and_delete_session(signed_in: TestClient) -> None:
+    course_id = _setup(signed_in)
+    task_res = signed_in.post(
+        f"{API}/tasks",
+        json={
+            "course_id": course_id,
+            "title": "Manual Study Task",
+            "type": "assignment",
+            "deadline": _soon(3),
+        },
+    )
+    task_id = task_res.json()["id"]
+    tomorrow = (datetime.now(UTC) + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    # Create session manually
+    create_res = signed_in.post(
+        f"{API}/sessions",
+        json={
+            "task_id": task_id,
+            "on_date": tomorrow,
+            "start": "14:00:00",
+            "end": "15:00:00",
+            "locked": True,
+        },
+    )
+    assert create_res.status_code == 201
+    session_data = create_res.json()
+    assert session_data["task_id"] == task_id
+    assert session_data["on_date"] == tomorrow
+    assert session_data["start"].startswith("14:00")
+    assert session_data["end"].startswith("15:00")
+    assert session_data["locked"] is True
+    session_id = session_data["id"]
+
+    # Overlapping create session is rejected
+    overlap_res = signed_in.post(
+        f"{API}/sessions",
+        json={
+            "task_id": task_id,
+            "on_date": tomorrow,
+            "start": "14:30:00",
+            "end": "15:30:00",
+        },
+    )
+    assert overlap_res.status_code == 409
+    assert overlap_res.json()["error"]["code"] == "SESSION_CONFLICT"
+
+    # Mark done and verify task hours_done
+    patch_res = signed_in.patch(
+        f"{API}/sessions/{session_id}",
+        json={"status": "done"},
+    )
+    assert patch_res.status_code == 200
+    task_res = signed_in.get(f"{API}/tasks")
+    assert task_res.json()[0]["hours_done"] == 1.0
+
+    # Delete session reverts hours_done
+    del_res = signed_in.delete(f"{API}/sessions/{session_id}")
+    assert del_res.status_code == 204
+
+    # Verify session is deleted
+    sessions_res = signed_in.get(f"{API}/sessions?start={tomorrow}&end={tomorrow}")
+    assert sessions_res.json() == []
+
+    # Verify task hours_done reverted
+    task_res = signed_in.get(f"{API}/tasks")
+    assert task_res.json()[0]["hours_done"] == 0.0
+
+
+def test_swap_sessions_on_drag(signed_in: TestClient) -> None:
+    course_id = _setup(signed_in)
+    task1 = signed_in.post(
+        f"{API}/tasks",
+        json={
+            "course_id": course_id,
+            "title": "Task A",
+            "type": "assignment",
+            "deadline": _soon(3),
+        },
+    ).json()
+    task2 = signed_in.post(
+        f"{API}/tasks",
+        json={
+            "course_id": course_id,
+            "title": "Task B",
+            "type": "assignment",
+            "deadline": _soon(3),
+        },
+    ).json()
+    tomorrow = (datetime.now(UTC) + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    # Session A: 14:00 - 15:00
+    res_a = signed_in.post(
+        f"{API}/sessions",
+        json={
+            "task_id": task1["id"],
+            "on_date": tomorrow,
+            "start": "14:00:00",
+            "end": "15:00:00",
+        },
+    )
+    assert res_a.status_code == 201
+    s_a = res_a.json()
+
+    # Session B: 16:00 - 17:00
+    res_b = signed_in.post(
+        f"{API}/sessions",
+        json={
+            "task_id": task2["id"],
+            "on_date": tomorrow,
+            "start": "16:00:00",
+            "end": "17:00:00",
+        },
+    )
+    assert res_b.status_code == 201
+    s_b = res_b.json()
+
+    # Drag session A onto session B (16:00 - 17:00)
+    move_res = signed_in.patch(
+        f"{API}/sessions/{s_a['id']}",
+        json={"on_date": tomorrow, "start": "16:00:00", "end": "17:00:00"},
+    )
+    assert move_res.status_code == 200
+
+    # Verify both sessions swapped
+    all_sessions = signed_in.get(f"{API}/sessions?start={tomorrow}&end={tomorrow}").json()
+    by_id = {s["id"]: s for s in all_sessions}
+    # Session A should now be at 16:00 - 17:00
+    assert by_id[s_a["id"]]["start"].startswith("16:00")
+    assert by_id[s_a["id"]]["end"].startswith("17:00")
+    # Session B should now be swapped into A's old slot at 14:00 - 15:00
+    assert by_id[s_b["id"]]["start"].startswith("14:00")
+    assert by_id[s_b["id"]]["end"].startswith("15:00")
+
+    # Now mark Session B as done
+    signed_in.patch(f"{API}/sessions/{s_b['id']}", json={"status": "done"})
+
+    # Try to drag Session A back to 14:00 - 15:00 (which is now Session B, marked done)
+    fail_res = signed_in.patch(
+        f"{API}/sessions/{s_a['id']}",
+        json={"on_date": tomorrow, "start": "14:00:00", "end": "15:00:00"},
+    )
+    assert fail_res.status_code == 409
+    assert fail_res.json()["error"]["message"] == "Cannot swap with a past or completed session"

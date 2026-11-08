@@ -1,9 +1,11 @@
-import { Check, Flag, Timer } from 'lucide-react'
+import { Check, Flag, Plus, Timer, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ApiError } from '../../api/client'
 import {
+  useCreateSession,
+  useDeleteSession,
   useFreeSlots,
   useSessions,
   useTasks,
@@ -12,11 +14,12 @@ import {
   type StudySession,
   type Task,
 } from '../../api/hooks/planner'
-import { useCourses, type Course } from '../../api/hooks/settings'
+import { useCourses, useStudyPrefs, type Course } from '../../api/hooks/settings'
 import { SessionActions } from '../../components/cards/SessionActions'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
+import { Select } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
 import {
   addDays,
@@ -67,7 +70,10 @@ export function CalendarView({
   const { data: slots = [] } = useFreeSlots()
   const { data: tasks = [] } = useTasks()
   const { data: courses = [] } = useCourses()
+  const { data: prefs } = useStudyPrefs()
+  const sessionMinutes = prefs?.session_minutes ?? 60
   const [open, setOpen] = useState<StudySession | null>(null)
+  const [createSlot, setCreateSlot] = useState<{ date: string; start: string } | null>(null)
 
   if (sessions.isLoading) return <Loading />
   if (sessions.isError) return <ErrorState onRetry={() => void sessions.refetch()} />
@@ -76,10 +82,28 @@ export function CalendarView({
 
   return (
     <>
+      <div className="flex items-center justify-between pb-1">
+        <Button
+          variant="secondary"
+          className="h-9 gap-1.5 px-3 text-xs"
+          onClick={() => setCreateSlot({ date: isoDate(anchor), start: '08:00' })}
+        >
+          <Plus size={15} strokeWidth={1.5} aria-hidden />
+          {t('schedule.addSession')}
+        </Button>
+      </div>
       {view === 'month' ? (
         <MonthGrid days={days} anchor={anchor} sessions={list} {...lookup} onPickDay={onPickDay} />
       ) : (
-        <TimeGrid days={days} sessions={list} slots={slots} {...lookup} onOpen={setOpen} />
+        <TimeGrid
+          days={days}
+          sessions={list}
+          slots={slots}
+          sessionMinutes={sessionMinutes}
+          {...lookup}
+          onOpen={setOpen}
+          onAddSession={(date, start) => setCreateSlot({ date, start })}
+        />
       )}
       {list.length === 0 && view !== 'month' && (
         <p className="text-sm text-muted">{t('schedule.noSessionsInRange')}</p>
@@ -87,6 +111,14 @@ export function CalendarView({
       <SessionDialog
         session={open ? (list.find((s) => s.id === open.id) ?? open) : null}
         onClose={() => setOpen(null)}
+        {...lookup}
+      />
+      <CreateSessionDialog
+        open={createSlot !== null}
+        defaultDate={createSlot?.date ?? isoDate(anchor)}
+        defaultStart={createSlot?.start ?? '08:00'}
+        defaultDuration={sessionMinutes}
+        onClose={() => setCreateSlot(null)}
         {...lookup}
       />
     </>
@@ -106,12 +138,16 @@ function TimeGrid({
   slots,
   tasks,
   courses,
+  sessionMinutes = 60,
   onOpen,
+  onAddSession,
 }: Lookup & {
   days: Date[]
   sessions: StudySession[]
   slots: FreeSlot[]
+  sessionMinutes?: number
   onOpen: (s: StudySession) => void
+  onAddSession: (date: string, start: string) => void
 }) {
   const { t, i18n } = useTranslation()
   const update = useUpdateSession()
@@ -144,12 +180,24 @@ function TimeGrid({
     let startMin = START + Math.round((e.clientY - rect.top) / PX) - grab
     startMin = Math.round(startMin / SNAP) * SNAP
     startMin = Math.max(START, Math.min(startMin, END - length))
+    const targetDayIso = isoDate(day)
+    const targetSession = sessions.find(
+      (x) =>
+        x.id !== id &&
+        x.on_date === targetDayIso &&
+        toMinutes(x.start) < startMin + length &&
+        startMin < toMinutes(x.end),
+    )
+    if (targetSession) {
+      startMin = toMinutes(targetSession.start)
+    }
+
     setError(null)
     try {
       await update.mutateAsync({
         id,
         body: {
-          on_date: isoDate(day),
+          on_date: targetDayIso,
           start: fromMinutes(startMin),
           end: fromMinutes(startMin + length),
         },
@@ -215,37 +263,48 @@ function TimeGrid({
                 aria-label={d.toDateString()}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => void onDrop(e, d)}
-                className={`relative border-l border-line/60 ${iso < todayIso ? 'opacity-60' : ''}`}
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) {
+                    const rect = e.currentTarget.getBoundingClientRect()
+                    const y = e.clientY - rect.top
+                    const min = Math.min(
+                      Math.max(Math.round(y / PX / SNAP) * SNAP + START, START),
+                      END - sessionMinutes,
+                    )
+                    onAddSession(iso, fromMinutes(min))
+                  }
+                }}
+                className={`relative border-l border-line/60 cursor-pointer ${iso < todayIso ? 'opacity-60' : ''}`}
                 style={{ height: (END - START) * PX }}
               >
                 {hours.map((h) => (
                   <div
                     key={h}
                     aria-hidden
-                    className="absolute inset-x-0 border-t border-line/40"
+                    className="absolute inset-x-0 border-t border-line/40 pointer-events-none"
                     style={{ top: (h * 60 - START) * PX }}
                   />
                 ))}
-                {slotsOn(slots, d).map((slot) => {
-                  const top = Math.max(toMinutes(slot.start), START) - START
-                  const height = toMinutes(slot.end) - Math.max(toMinutes(slot.start), START)
-                  if (height <= 0) return null
-                  return (
-                    <div
-                      key={slot.id}
-                      className={`absolute inset-x-0.5 rounded-sm ${
-                        slot.kind === 'free' ? 'bg-surface-2' : 'bg-surface-3'
-                      }`}
-                      style={{ top: top * PX, height: height * PX }}
-                    >
-                      {slot.kind !== 'free' && (
+                {slotsOn(slots, d)
+                  .filter((slot) => slot.kind !== 'free')
+                  .map((slot) => {
+                    const top = Math.max(toMinutes(slot.start), START) - START
+                    const height = toMinutes(slot.end) - Math.max(toMinutes(slot.start), START)
+                    if (height <= 0) return null
+                    return (
+                      <div
+                        key={slot.id}
+                        className={`absolute inset-x-0.5 rounded-sm pointer-events-none ${
+                          slot.kind === 'busy' ? 'bg-warn-soft' : 'bg-surface-3'
+                        }`}
+                        style={{ top: top * PX, height: height * PX }}
+                      >
                         <span className="block truncate px-1.5 pt-0.5 text-xs text-muted">
                           {t(`freeTime.kinds.${slot.kind}`)}
                         </span>
-                      )}
-                    </div>
-                  )
-                })}
+                      </div>
+                    )
+                  })}
                 {deadlines.map((task) => {
                   const local = new Date(task.deadline)
                   const minute = Math.min(
@@ -393,7 +452,7 @@ function MonthGrid({
   )
 }
 
-/** Session details: why it is here (SCH-11), actions (SCH-06/10), move by keyboard (SCH-09), timer. */
+/** Session details: why it is here (SCH-11), actions (SCH-06/10), move by keyboard (SCH-09), timer, delete. */
 function SessionDialog({
   session,
   onClose,
@@ -402,14 +461,18 @@ function SessionDialog({
 }: Lookup & { session: StudySession | null; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const update = useUpdateSession()
+  const del = useDeleteSession()
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+
   useEffect(() => {
     if (session) {
       setDate(session.on_date)
       setTime(hhmm(session.start))
       setError(null)
+      setConfirmingDelete(false)
     }
   }, [session])
   const task = tasks.find((x) => x.id === session?.task_id)
@@ -500,21 +563,196 @@ function SessionDialog({
               {t('schedule.moveRejected', { reason: error })}
             </p>
           )}
-          {session.status === 'planned' && (
-            <Button
-              variant="ghost"
-              className="self-start"
-              onClick={() => {
-                startFocus(session.id, task?.title ?? '')
-                onClose()
-              }}
-            >
-              <Timer size={16} strokeWidth={1.5} aria-hidden />
-              {t('focus.start')}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+            {session.status === 'planned' ? (
+              <Button
+                variant="ghost"
+                className="self-start"
+                onClick={() => {
+                  startFocus(session.id, task?.title ?? '')
+                  onClose()
+                }}
+              >
+                <Timer size={16} strokeWidth={1.5} aria-hidden />
+                {t('focus.start')}
+              </Button>
+            ) : (
+              <div />
+            )}
+            {confirmingDelete ? (
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-xs text-danger">{t('schedule.confirmDelete')}</span>
+                <Button
+                  variant="ghost"
+                  className="h-8 px-2 text-xs"
+                  onClick={() => setConfirmingDelete(false)}
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="h-8 px-3 text-xs text-danger hover:bg-danger-soft"
+                  onClick={async () => {
+                    await del.mutateAsync(session.id)
+                    setConfirmingDelete(false)
+                    onClose()
+                  }}
+                  disabled={del.isPending}
+                >
+                  <Trash2 size={14} strokeWidth={1.5} aria-hidden />
+                  {t('common.delete')}
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="ghost"
+                className="ml-auto h-8 px-2 text-xs text-danger hover:bg-danger-soft"
+                onClick={() => setConfirmingDelete(true)}
+              >
+                <Trash2 size={14} strokeWidth={1.5} aria-hidden />
+                {t('schedule.deleteSession')}
+              </Button>
+            )}
+          </div>
         </div>
       )}
+    </Dialog>
+  )
+}
+
+/** Dialog to manually add an individual study session (SCH-01). */
+function CreateSessionDialog({
+  open,
+  defaultDate,
+  defaultStart,
+  defaultDuration = 60,
+  tasks,
+  courses,
+  onClose,
+}: Lookup & {
+  open: boolean
+  defaultDate: string
+  defaultStart: string
+  defaultDuration?: number
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const create = useCreateSession()
+  const openTasks = useMemo(() => tasks.filter((t) => t.status !== 'done'), [tasks])
+  const [taskId, setTaskId] = useState<number>(() => openTasks[0]?.id ?? 0)
+  const [date, setDate] = useState(defaultDate)
+  const [start, setStart] = useState(defaultStart)
+  const [end, setEnd] = useState(() =>
+    fromMinutes(Math.min(toMinutes(defaultStart) + defaultDuration, END)),
+  )
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      setDate(defaultDate)
+      setStart(defaultStart)
+      setEnd(fromMinutes(Math.min(toMinutes(defaultStart) + defaultDuration, END)))
+      setTaskId(openTasks[0]?.id ?? 0)
+      setError(null)
+    }
+  }, [open, defaultDate, defaultStart, defaultDuration, openTasks])
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!taskId) return
+    setError(null)
+    try {
+      await create.mutateAsync({
+        task_id: taskId,
+        on_date: date,
+        start: start.length === 5 ? `${start}:00` : start,
+        end: end.length === 5 ? `${end}:00` : end,
+        locked: true,
+      })
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('common.error'))
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t('schedule.addSessionTitle')}
+      footer={
+        <>
+          <Button variant="ghost" type="button" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" form="create-session-form" disabled={!taskId || create.isPending}>
+            {t('schedule.addSession')}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="create-session-form"
+        onSubmit={(e) => void submit(e)}
+        className="flex flex-col gap-4"
+      >
+        {openTasks.length === 0 ? (
+          <p className="text-sm text-muted">{t('schedule.noOpenTasks')}</p>
+        ) : (
+          <Select
+            label={t('schedule.selectTask')}
+            value={taskId}
+            onChange={(e) => setTaskId(Number(e.target.value))}
+            required
+          >
+            {openTasks.map((task) => {
+              const course = courses.find((c) => c.id === task.course_id)
+              return (
+                <option key={task.id} value={task.id}>
+                  {course ? `[${course.code}] ` : ''}
+                  {task.title}
+                </option>
+              )
+            })}
+          </Select>
+        )}
+        <Field
+          label={t('schedule.sessionDate')}
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          required
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label={t('schedule.sessionStart')}
+            type="time"
+            step={900}
+            value={start}
+            onChange={(e) => {
+              setStart(e.target.value)
+              const newStart = toMinutes(e.target.value)
+              if (toMinutes(end) <= newStart) {
+                setEnd(fromMinutes(Math.min(newStart + defaultDuration, END)))
+              }
+            }}
+            required
+          />
+          <Field
+            label={t('schedule.sessionEnd')}
+            type="time"
+            step={900}
+            value={end}
+            onChange={(e) => setEnd(e.target.value)}
+            required
+          />
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+      </form>
     </Dialog>
   )
 }

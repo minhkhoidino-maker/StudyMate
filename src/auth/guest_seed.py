@@ -15,17 +15,29 @@ COURSES = [
     ("CSC10002", "Programming Techniques", 4, "#EA580C"),
 ]
 
-# (kind, weekday 0 = Monday, start hour, end hour)
+# (kind, weekday 0 = Monday, start time, end time)
+# Under the new convention, all unblocked time is free; guest has classes on Mon, Wed, Fri.
 SLOTS = [
-    (SlotKind.class_time, 0, 7, 11),
-    (SlotKind.class_time, 2, 13, 17),
-    (SlotKind.class_time, 4, 7, 11),
-    (SlotKind.free, 0, 19, 21),
-    (SlotKind.free, 1, 18, 21),
-    (SlotKind.free, 3, 19, 22),
-    (SlotKind.free, 5, 8, 11),
-    (SlotKind.free, 5, 14, 17),
-    (SlotKind.free, 6, 9, 12),
+    # Monday: class 7-11, rest free
+    (SlotKind.free, 0, time(6, 0), time(7, 0)),
+    (SlotKind.class_time, 0, time(7, 0), time(11, 0)),
+    (SlotKind.free, 0, time(11, 0), time(23, 59)),
+    # Tuesday: all day free
+    (SlotKind.free, 1, time(6, 0), time(23, 59)),
+    # Wednesday: class 13-17, rest free
+    (SlotKind.free, 2, time(6, 0), time(13, 0)),
+    (SlotKind.class_time, 2, time(13, 0), time(17, 0)),
+    (SlotKind.free, 2, time(17, 0), time(23, 59)),
+    # Thursday: all day free
+    (SlotKind.free, 3, time(6, 0), time(23, 59)),
+    # Friday: class 7-11, rest free
+    (SlotKind.free, 4, time(6, 0), time(7, 0)),
+    (SlotKind.class_time, 4, time(7, 0), time(11, 0)),
+    (SlotKind.free, 4, time(11, 0), time(23, 59)),
+    # Saturday: all day free
+    (SlotKind.free, 5, time(6, 0), time(23, 59)),
+    # Sunday: all day free
+    (SlotKind.free, 6, time(6, 0), time(23, 59)),
 ]
 
 # (course index, title, type, days from now, estimated hours, priority)
@@ -53,8 +65,8 @@ def seed_guest_data(db: Session, user: UserRow) -> None:
                 user_id=user.id,
                 kind=kind.value,
                 weekday=weekday,
-                start=time(start, 0),
-                end=time(end, 0),
+                start=start if isinstance(start, time) else time(start, 0),
+                end=end if isinstance(end, time) else time(end, 0),
             )
         )
     now = utcnow()

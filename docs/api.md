@@ -95,7 +95,9 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /plans/{id}/accept | – → StudyPlan (accepted=true; replaces future unlocked sessions) | SCH-04 | ✅ |
 | GET | /plans/current | → StudyPlan (latest accepted) or 404 | SCH-01 | ✅ |
 | GET | /sessions?start=YYYY-MM-DD&end=YYYY-MM-DD | → list[StudySession] of the current plan | SCH-01 | ✅ |
+| POST | /sessions | SessionCreate → StudySession (manually create a session) | SCH-01 | ✅ |
 | PATCH | /sessions/{id} | SessionUpdate → StudySession | SCH-06, SCH-09, SCH-10 | ✅ |
+| DELETE | /sessions/{id} | → 204 (deletes an individual study session) | SCH-01 | ✅ |
 | GET | /dashboard/today | → TodayView | DSH-01, DSH-02 | ✅ |
 | GET | /dashboard/next | → StudySuggestion (`kind`: session / task / plan / outside_free_time / nothing) | DSH-03 | ✅ |
 

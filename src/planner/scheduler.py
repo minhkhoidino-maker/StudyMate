@@ -27,6 +27,13 @@ MIN_SESSION_MIN = 30
 MAX_SESSION_MIN = 120
 DAY_MIN = 24 * 60
 HORIZON_DAYS = 14
+# Daily rest intervals automatically skipped by the planner (11-13, 17-19).
+AUTO_REST_INTERVALS: tuple[tuple[int, int], ...] = (
+    (11 * 60, 13 * 60),
+    (17 * 60, 19 * 60),
+)
+# Minimum buffer before and after class time for auto-scheduling (2 hours).
+CLASS_BUFFER_MIN = 120
 PRIORITY_WEIGHT = {Priority.low: 1.0, Priority.normal: 1.5, Priority.high: 2.0}
 TYPE_WEIGHT = {
     TaskType.exam: 1.3,
@@ -132,18 +139,47 @@ def build_timeline(
     last_day: date,
     slots: list[FreeSlot],
     fixed: list[StudySession],
+    prefs: StudyPreferences | None = None,
 ) -> list[Interval]:
-    """Free study intervals from today to last_day, minus class/busy time and fixed sessions."""
+    """Free study intervals, minus class/busy time, rest hours, and buffers (SCH-04)."""
     fixed_blocks = [_session_interval(today, s) for s in fixed]
     timeline: list[Interval] = []
     day = today
+    p_start = _tod(prefs.preferred_start) if prefs and prefs.preferred_start else None
+    p_end = _tod(prefs.preferred_end) if prefs and prefs.preferred_end else None
+    valid_window = p_start is None or p_end is None or p_start < p_end
+    rest_intervals = (
+        [(_tod(r.start), _tod(r.end)) for r in prefs.daily_rest_intervals]
+        if prefs and prefs.daily_rest_intervals is not None
+        else list(AUTO_REST_INTERVALS)
+    )
+    class_buffer_min = (
+        round(prefs.class_buffer_hours * 60)
+        if prefs and prefs.class_buffer_hours is not None
+        else CLASS_BUFFER_MIN
+    )
     while day <= last_day:
         free, blocks = [], list(fixed_blocks)
+        day_offset = (day - today).days * DAY_MIN
+        for r_start, r_end in rest_intervals:
+            blocks.append((day_offset + r_start, day_offset + r_end))
+        if valid_window:
+            if p_start is not None and p_start > 0:
+                blocks.append((day_offset, day_offset + p_start))
+            if p_end is not None and p_end < DAY_MIN:
+                blocks.append((day_offset + p_end, day_offset + DAY_MIN))
         for slot in slots:
             if not _slot_on(slot, day):
                 continue
-            span = (_abs(today, day, slot.start), _abs(today, day, slot.end))
-            (free if slot.kind == SlotKind.free else blocks).append(span)
+            if slot.kind == SlotKind.class_time:
+                s_start, s_end = _tod(slot.start), _tod(slot.end)
+                b_start = max(0, s_start - class_buffer_min)
+                b_end = min(DAY_MIN, s_end + class_buffer_min)
+                blocks.append((day_offset + b_start, day_offset + b_end))
+            elif slot.kind == SlotKind.free:
+                free.append((_abs(today, day, slot.start), _abs(today, day, slot.end)))
+            else:
+                blocks.append((_abs(today, day, slot.start), _abs(today, day, slot.end)))
         blocks.append((-DAY_MIN, _ceil_grid(now_min)))  # nothing before now (Step 1.3)
         timeline += _subtract(free, blocks)
         day += timedelta(days=1)
@@ -279,7 +315,7 @@ def build_plan(
     if tasks:
         latest = max(t.deadline.astimezone(tz).date() for t in tasks)
         last_day = min(today + timedelta(days=horizon_days), latest)
-        timeline = build_timeline(now_min, today, last_day, slots, fixed)
+        timeline = build_timeline(now_min, today, last_day, slots, fixed, prefs=prefs)
 
         day_used: dict[int, int] = {}
         for s in fixed:
@@ -313,7 +349,11 @@ def build_plan(
 
 
 def free_hours_before(
-    now: datetime, deadline: datetime, slots: list[FreeSlot], tz: tzinfo | None = None
+    now: datetime,
+    deadline: datetime,
+    slots: list[FreeSlot],
+    tz: tzinfo | None = None,
+    prefs: StudyPreferences | None = None,
 ) -> float:
     """Free study hours between now and a deadline, with no sessions placed (DSH-02)."""
     tz = _tz(tz)
@@ -324,7 +364,7 @@ def free_hours_before(
         return 0.0
     last_day = deadline.astimezone(tz).date()
     timeline = build_timeline(
-        local_now.hour * 60 + local_now.minute, today, last_day, slots, fixed=[]
+        local_now.hour * 60 + local_now.minute, today, last_day, slots, fixed=[], prefs=prefs
     )
     minutes = sum(max(0, min(b, end_min) - a) for a, b in timeline)
     return round(minutes / 60, 2)

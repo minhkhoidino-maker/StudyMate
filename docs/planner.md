@@ -33,13 +33,20 @@ Times are local wall-clock (APP_TIMEZONE). All arithmetic is in **whole minutes*
 | `TYPE_WEIGHT` | exam 1.3, quiz 1.1, lab 1.0, assignment 1.0, self_study 0.8 | |
 | `OPTIONAL_FACTOR` | 0.1 | optional tasks (SCH-05) are filled last |
 | `DEFAULT_HOURS` | assignment 6, lab 4, quiz 3, exam 10, self_study 2 | used when `est_hours` is empty (SCH-02) |
+| `AUTO_REST_INTERVALS` | 11:00–13:00, 17:00–19:00 | default daily rest windows skipped by the planner (configurable via `StudyPreferences.daily_rest_intervals`, SET-02) |
+| `CLASS_BUFFER_MIN` | 120 | default buffer before & after class times skipped by the planner (configurable via `StudyPreferences.class_buffer_hours`, SET-02) |
 
 ## Step 1: build the free timeline
 
 For each day `d` from `today` to `today + horizon_days` (inclusive, but not after the latest deadline):
 
 1. Start with weekly `free` slots whose `weekday == d.weekday()` plus one-off `free` slots with `on_date == d`.
-2. Subtract every `class` and `busy` slot of that day (weekly and one-off), and every `fixed` session.
+2. Subtract:
+   - every `busy` slot of that day (weekly and one-off), and every `fixed` session;
+   - daily rest intervals configured in `prefs.daily_rest_intervals` (defaults to 11:00–13:00, 17:00–19:00);
+   - every `class` slot expanded with `prefs.class_buffer_hours` (defaults to 2 hours before and after the class);
+   - hours before `prefs.preferred_start` and after `prefs.preferred_end` (SET-02 study window, when configured);
+   *(Note: Manual drag & drop in `check_move` still allows users to place sessions in rest/buffer hours if desired).*
 3. For today, cut everything before `now` rounded **up** to the grid.
 4. Round each remaining interval inward to the grid (start up, end down) and drop intervals
    shorter than `MIN_SESSION_MIN`.

@@ -31,7 +31,8 @@
     "askStudyMate": "Ask StudyMate",
     "close": "Close",
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "delete": "Delete"
   },
   "landing": {
     "lead": "StudyMate plans your study week around real deadlines, answers from your own course files with page citations, and builds practice exams from them.",
@@ -276,13 +277,22 @@
     "score": "Score {{score}}.",
     "moveDate": "Date",
     "moveTime": "Start time",
-    "move": "Move"
+    "move": "Move",
+    "addSession": "Add session",
+    "addSessionTitle": "Add study session",
+    "deleteSession": "Delete session",
+    "confirmDelete": "Delete this session?",
+    "selectTask": "Task",
+    "sessionDate": "Date",
+    "sessionStart": "Start time",
+    "sessionEnd": "End time",
+    "noOpenTasks": "No unfinished tasks found. Create a task first."
   },
   "freeTime": {
     "weekly": "Weekly free time",
     "paintWith": "Paint with",
     "erase": "Erase",
-    "help": "Click or drag over the grid. Free time is where sessions go; class time can never be free.",
+    "help": "All time is free by default. Click or drag over the grid to paint class or busy time. Use Erase to revert to free time.",
     "kinds": {
       "free": "Free",
       "class": "Class",
@@ -539,6 +549,16 @@
     "bufferHint": "0–3, the planner keeps these days free when possible",
     "preferredStart": "Preferred start",
     "preferredEnd": "Preferred end",
+    "classBuffer": "Class buffer (hours)",
+    "classBufferHint": "0–6 hours before and after registered classes",
+    "restIntervals": "Daily rest intervals",
+    "restIntervalsHint": "Time slots excluded from auto-planning (e.g. lunch, dinner)",
+    "addRestInterval": "Add rest interval",
+    "resetRestIntervals": "Reset to defaults",
+    "noRestIntervals": "No rest intervals set (planning can use the whole day)",
+    "restStart": "Start time",
+    "restEnd": "End time",
+    "removeRestInterval": "Remove interval",
     "sessionReminder": "Session reminders",
     "deadlineAlert": "Deadline alerts",
     "deadlineAlertHint": "3 days and 1 day before, and when a deadline is at risk",
@@ -592,7 +612,7 @@
     },
     "time": {
       "title": "Your free time",
-      "body": "Paint when you are free and when you have class."
+      "body": "Paint when you have class or are busy (all other time is free by default)."
     },
     "goal": {
       "title": "Your goal",

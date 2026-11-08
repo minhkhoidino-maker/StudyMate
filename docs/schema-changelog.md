@@ -3,6 +3,21 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.4, 2026-11-08: customizable class buffer and daily rest intervals
+
+| Change | Why (use case) |
+|---|---|
+| `RestInterval {start, end}` | Model representing customizable daily rest intervals (e.g. 11:00-13:00, 17:00-19:00) with `end > start` validation |
+| `StudyPreferences.class_buffer_hours: float` (default `2.0`, 0-6h) | Configurable buffer gap around registered class times in auto-scheduling (SET-02) |
+| `StudyPreferences.daily_rest_intervals: list[RestInterval]` | Configurable rest windows excluded from auto-planning (SET-02) |
+| `StudyPreferencesUpdate` updated with `class_buffer_hours`, `daily_rest_intervals` | PATCH body for updating study preferences (SET-02) |
+
+## v1.3, 2026-11-07: manual calendar session management
+
+| Change | Why (use case) |
+|---|---|
+| `SessionCreate {task_id, on_date, start, end, locked}` | Manually create individual study sessions directly from the calendar |
+
 ## v1.2, 2026-10-26 (lead): exam I/O and progress views
 
 Additions only; nothing renamed or removed. Marked `# v1.2` in the code.
