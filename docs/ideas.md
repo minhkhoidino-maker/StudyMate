@@ -37,7 +37,7 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 
 | ID | Title | Proposed by | Date | Status | Owner |
 |---|---|---|---|---|---|
-| [IDEA-001](#idea-001-ai-teacher-tools-context-general-questions-and-web-resources) | AI teacher: tools, context, general questions and web resources | Khôi (lead) | 2026-11-08 | Proposed | – |
+| [IDEA-001](#idea-001-ai-teacher-tools-context-general-questions-and-web-resources) | AI teacher: tools, context, general questions and web resources | Khôi (lead) | 2026-11-08 | In progress (Phase 1 of 7) | Khôi (lead) |
 
 ## How to add an idea
 
@@ -75,9 +75,9 @@ Copy this block to the end of the file, take the next ID, and add a row to the I
 |---|---|
 | Proposed by | Khôi (lead), with Claude Code |
 | Date | 2026-11-08 |
-| Status | **Proposed. Not executed: no code, schema or docs changed for it yet** |
-| Owner | – |
-| Branch | – |
+| Status | **In progress: Phase 1 (docs) done; no code or schema changed yet, the chat still behaves the old way** |
+| Owner | Khôi (lead) |
+| Branch | `lead/cht-05-general-carve-out` (Phase 1) |
 | Checked against | commit `ded13de` |
 | Affects | chat, orchestrator, safeguards, ai, library, eval; CHT-01, CHT-02, CHT-04, CHT-05, LIB-13 |
 
@@ -110,14 +110,15 @@ still needs the student's confirmation.
 
 | Date | Decision | By |
 |---|---|---|
-| 2026-11-08 | **Narrow carve-out for CHT-05.** Decline stays only for cheating, harmful requests and attempts to change the AI's instructions. Short factual or small-talk questions get a real answer plus, when natural, one line steering back to study. Needs new CHT-05 wording and an ADR | Khôi (lead) |
+| 2026-11-08 | **Narrow carve-out for CHT-05.** Decline stays only for cheating, harmful requests and attempts to change the AI's instructions. Short factual or small-talk questions get a real answer plus, when natural, one line steering back to study; large unrelated tasks are still redirected. Written up in [ADR 0006](decisions/0006-general-questions-carve-out.md) and the CHT-05 row of use-cases.md | Khôi (lead) |
 
 ### Plan
 
 Each phase is its own branch and PR (AGENTS.md section 8).
 
-- [ ] **Phase 1: ADR and CHT-05 wording.** Draft the new CHT-05 text in `docs/use-cases.md` and an ADR
-  in `docs/decisions/`. Blocks Phase 3.
+- [x] **Phase 1: ADR and CHT-05 wording.** New CHT-05 text in `docs/use-cases.md` and
+  [ADR 0006](decisions/0006-general-questions-carve-out.md). Branch `lead/cht-05-general-carve-out`,
+  PR not merged yet. Blocks Phase 3.
 - [ ] **Phase 2: context.** Pass the last N messages of the conversation and a short list of the
   student's files (names and courses only, no content) into the pipeline `Context` and the prompts.
 - [ ] **Phase 3: `general` route.** Separate `schema:` PR adding `Route.general`; new prompt
@@ -157,3 +158,4 @@ Each phase is its own branch and PR (AGENTS.md section 8).
 | Date | Who | What happened |
 |---|---|---|
 | 2026-11-08 | Khôi (lead) | Idea written down. Nothing executed |
+| 2026-11-08 | Khôi (lead) | Phase 1: CHT-05 rewritten in use-cases.md, ADR 0006 added. Docs only; the chat still declines off-topic questions until Phase 3 |
