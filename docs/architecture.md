@@ -82,6 +82,19 @@ UI  POST /chat {text, conversation_id?, page_context?}
 6. **Provenance**: every answer carries `Source(file_id, file_name, page, chunk_id, score, snippet)`;
    shared-library files carry `source` and `license` (LIB-11).
 
+## Diagrams
+
+Editable draw.io sources in [diagrams/](diagrams/) (open the `.drawio` file, or the `.png`, which
+embeds the diagram, at app.diagrams.net or in draw.io desktop):
+
+- [overall-workflow](diagrams/overall-workflow.png): frontend → API → services → storage, AI + safety layer.
+- [ai-dataflow](diagrams/ai-dataflow.png): chat pipeline (rules → LLM router → tool registry → tools →
+  verify → respond) and the other AI entry points, all through `src/ai/llm.py`.
+- [algorithm-dataflow](diagrams/algorithm-dataflow.png): the deterministic paths (planner steps 1–6,
+  risk, grading, question checks, search scoring, rule routing, progress, notifications).
+
+Update the diagram in the same PR when a flow it shows changes.
+
 ## Deployment
 
 MVP runs locally (two terminals: backend + frontend) for development and the final demo.
