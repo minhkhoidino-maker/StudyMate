@@ -242,6 +242,24 @@ class AuthSession(Schema):
     remember_me: bool = False
 
 
+class RestInterval(Schema):
+    start: time
+    end: time
+
+    @model_validator(mode="after")
+    def check_interval(self) -> "RestInterval":
+        if self.end <= self.start:
+            raise ValueError("end must be after start")
+        return self
+
+
+def _default_rest_intervals() -> list[RestInterval]:
+    return [
+        RestInterval(start=time(11, 0), end=time(13, 0)),
+        RestInterval(start=time(17, 0), end=time(19, 0)),
+    ]
+
+
 class StudyPreferences(Schema):
     user_id: int
     session_minutes: int = Field(60, ge=30, le=120)
@@ -250,6 +268,8 @@ class StudyPreferences(Schema):
     buffer_days_before_exam: int = Field(1, ge=0, le=3)
     preferred_start: time | None = None  # v1.1: SET-02 preferred study window (soft)
     preferred_end: time | None = None  # v1.1
+    class_buffer_hours: float = Field(2.0, ge=0.0, le=6.0)
+    daily_rest_intervals: list[RestInterval] = Field(default_factory=_default_rest_intervals)
 
 
 class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
@@ -259,6 +279,8 @@ class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
     buffer_days_before_exam: int | None = Field(None, ge=0, le=3)
     preferred_start: time | None = None
     preferred_end: time | None = None
+    class_buffer_hours: float | None = Field(None, ge=0.0, le=6.0)
+    daily_rest_intervals: list[RestInterval] | None = None
 
 
 class NotificationPreferences(Schema):  # v1.1: SET-04
@@ -376,6 +398,20 @@ class StudySession(Schema):
     actual_minutes: int | None = Field(None, ge=0, le=600)
     reason: str = ""  # "deadline in 2 days, high priority" (SCH-11)
     score: float | None = None  # v1.1: SCH-11 planner score shown with the reason
+
+
+class SessionCreate(Schema):
+    task_id: int
+    on_date: date
+    start: time
+    end: time
+    locked: bool = True
+
+    @model_validator(mode="after")
+    def check_times(self) -> "SessionCreate":
+        if self.end <= self.start:
+            raise ValueError("end must be after start")
+        return self
 
 
 class SessionUpdate(Schema):  # v1.1: SCH-06, SCH-09, SCH-10

@@ -119,6 +119,42 @@ def test_notifications(signed_in):
     assert all(item["read"] for item in res3.json())
 
 
+def test_study_preferences(signed_in):
+    client = signed_in
+    res = client.get(f"{API}/settings/study-preferences")
+    assert res.status_code == 200
+    assert res.json()["class_buffer_hours"] == 2.0
+    assert len(res.json()["daily_rest_intervals"]) == 2
+
+    # Update with custom buffer and rest intervals
+    res = client.patch(
+        f"{API}/settings/study-preferences",
+        json={
+            "class_buffer_hours": 1.5,
+            "daily_rest_intervals": [
+                {"start": "12:00:00", "end": "13:30:00"}
+            ],
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["class_buffer_hours"] == 1.5
+    assert len(data["daily_rest_intervals"]) == 1
+    assert data["daily_rest_intervals"][0]["start"] == "12:00:00"
+    assert data["daily_rest_intervals"][0]["end"] == "13:30:00"
+
+    # Reject invalid rest interval where end <= start
+    res = client.patch(
+        f"{API}/settings/study-preferences",
+        json={
+            "daily_rest_intervals": [
+                {"start": "13:00:00", "end": "12:00:00"}
+            ],
+        },
+    )
+    assert res.status_code == 422
+
+
 def test_notification_preferences(signed_in):
     client = signed_in
     res = client.patch(

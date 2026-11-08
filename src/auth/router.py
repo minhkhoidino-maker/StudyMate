@@ -111,7 +111,13 @@ def update_study_preferences(
 ) -> StudyPreferencesRow:
     """Change planner preferences (SET-02)."""
     prefs = db.get(StudyPreferencesRow, user.id)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    dump = body.model_dump(exclude_unset=True)
+    if "daily_rest_intervals" in dump and body.daily_rest_intervals is not None:
+        dump["daily_rest_intervals"] = [
+            {"start": r.start.isoformat(), "end": r.end.isoformat()}
+            for r in body.daily_rest_intervals
+        ]
+    for field, value in dump.items():
         setattr(prefs, field, value)
     db.commit()
     return prefs

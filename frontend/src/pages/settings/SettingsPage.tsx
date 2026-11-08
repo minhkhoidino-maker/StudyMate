@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react'
+import { Download, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -175,16 +175,53 @@ function Study() {
   const { data } = useStudyPrefs()
   const update = useUpdateStudyPrefs()
   const [form, setForm] = useState<Record<string, string> | null>(null)
+  const [restIntervals, setRestIntervals] = useState<Array<{ start: string; end: string }> | null>(
+    null
+  )
+
   if (!data) return <Loading />
+
+  const defaultIntervals = [
+    { start: '11:00', end: '13:00' },
+    { start: '17:00', end: '19:00' },
+  ]
+
   const values = form ?? {
     session_minutes: String(data.session_minutes),
     max_hours_per_day: String(data.max_hours_per_day),
     break_minutes: String(data.break_minutes),
     buffer_days_before_exam: String(data.buffer_days_before_exam),
+    class_buffer_hours: String(data.class_buffer_hours ?? 2.0),
     preferred_start: data.preferred_start?.slice(0, 5) ?? '',
     preferred_end: data.preferred_end?.slice(0, 5) ?? '',
   }
+
+  const intervals: Array<{ start: string; end: string }> =
+    restIntervals ??
+    (data.daily_rest_intervals?.map((r) => ({
+      start: r.start.slice(0, 5),
+      end: r.end.slice(0, 5),
+    })) ?? defaultIntervals)
+
   const set = (k: string, v: string) => setForm({ ...values, [k]: v })
+
+  const updateInterval = (index: number, field: 'start' | 'end', val: string) => {
+    const updated = intervals.map((item, i) => (i === index ? { ...item, [field]: val } : item))
+    setRestIntervals(updated)
+  }
+
+  const addInterval = () => {
+    setRestIntervals([...intervals, { start: '12:00', end: '13:00' }])
+  }
+
+  const removeInterval = (index: number) => {
+    setRestIntervals(intervals.filter((_, i) => i !== index))
+  }
+
+  const resetIntervals = () => {
+    setRestIntervals(defaultIntervals)
+  }
+
   return (
     <form
       onSubmit={async (e) => {
@@ -194,11 +231,16 @@ function Study() {
           max_hours_per_day: Number(values.max_hours_per_day),
           break_minutes: Number(values.break_minutes),
           buffer_days_before_exam: Number(values.buffer_days_before_exam),
+          class_buffer_hours: Number(values.class_buffer_hours),
           preferred_start: values.preferred_start ? `${values.preferred_start}:00` : null,
           preferred_end: values.preferred_end ? `${values.preferred_end}:00` : null,
+          daily_rest_intervals: intervals.map((r) => ({
+            start: r.start.length === 5 ? `${r.start}:00` : r.start,
+            end: r.end.length === 5 ? `${r.end}:00` : r.end,
+          })),
         })
       }}
-      className="grid gap-3 sm:grid-cols-2"
+      className="grid gap-4 sm:grid-cols-2"
     >
       <Field
         label={t('settings.sessionLength')}
@@ -239,17 +281,104 @@ function Study() {
         onChange={(e) => set('buffer_days_before_exam', e.target.value)}
       />
       <Field
-        label={t('settings.preferredStart')}
-        type="time"
-        value={values.preferred_start}
-        onChange={(e) => set('preferred_start', e.target.value)}
+        label={t('settings.classBuffer')}
+        hint={t('settings.classBufferHint')}
+        type="number"
+        min={0}
+        max={6}
+        step={0.5}
+        value={values.class_buffer_hours}
+        onChange={(e) => set('class_buffer_hours', e.target.value)}
       />
-      <Field
-        label={t('settings.preferredEnd')}
-        type="time"
-        value={values.preferred_end}
-        onChange={(e) => set('preferred_end', e.target.value)}
-      />
+      <div className="grid grid-cols-2 gap-2">
+        <Field
+          label={t('settings.preferredStart')}
+          type="time"
+          value={values.preferred_start}
+          onChange={(e) => set('preferred_start', e.target.value)}
+        />
+        <Field
+          label={t('settings.preferredEnd')}
+          type="time"
+          value={values.preferred_end}
+          onChange={(e) => set('preferred_end', e.target.value)}
+        />
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface/50 p-4 sm:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-medium text-ink">{t('settings.restIntervals')}</h3>
+            <p className="text-xs text-muted">{t('settings.restIntervalsHint')}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="!h-8 px-2.5 text-xs"
+              onClick={resetIntervals}
+              title={t('settings.resetRestIntervals')}
+            >
+              <RotateCcw className="size-3.5" />
+              <span>{t('settings.resetRestIntervals')}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="!h-8 px-2.5 text-xs"
+              onClick={addInterval}
+            >
+              <Plus className="size-3.5" />
+              <span>{t('settings.addRestInterval')}</span>
+            </Button>
+          </div>
+        </div>
+
+        {intervals.length === 0 ? (
+          <p className="py-2 text-sm italic text-muted">{t('settings.noRestIntervals')}</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {intervals.map((interval, idx) => (
+              <div
+                key={idx}
+                className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface p-2"
+              >
+                <div className="flex flex-1 items-center gap-2">
+                  <span className="text-xs font-medium text-muted">{t('settings.restStart')}:</span>
+                  <input
+                    type="time"
+                    required
+                    value={interval.start}
+                    onChange={(e) => updateInterval(idx, 'start', e.target.value)}
+                    className="h-9 rounded-md border border-line bg-surface px-2 text-sm text-ink"
+                  />
+                </div>
+                <div className="flex flex-1 items-center gap-2">
+                  <span className="text-xs font-medium text-muted">{t('settings.restEnd')}:</span>
+                  <input
+                    type="time"
+                    required
+                    value={interval.end}
+                    onChange={(e) => updateInterval(idx, 'end', e.target.value)}
+                    className="h-9 rounded-md border border-line bg-surface px-2 text-sm text-ink"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="!h-9 !w-9 p-0 text-danger hover:bg-danger/10"
+                  aria-label={t('settings.removeRestInterval')}
+                  title={t('settings.removeRestInterval')}
+                  onClick={() => removeInterval(idx)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {update.isError && (
         <p role="alert" className="text-sm text-danger sm:col-span-2">
           {update.error.message}

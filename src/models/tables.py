@@ -73,6 +73,14 @@ class StudyPreferencesRow(Base):
     buffer_days_before_exam: Mapped[int] = mapped_column(Integer, default=1)
     preferred_start: Mapped[time | None] = mapped_column(Time, nullable=True)
     preferred_end: Mapped[time | None] = mapped_column(Time, nullable=True)
+    class_buffer_hours: Mapped[float] = mapped_column(Float, default=2.0)
+    daily_rest_intervals: Mapped[list] = mapped_column(
+        JSON,
+        default=lambda: [
+            {"start": "11:00:00", "end": "13:00:00"},
+            {"start": "17:00:00", "end": "19:00:00"},
+        ],
+    )
 
 
 class NotificationPreferencesRow(Base):
