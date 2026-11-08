@@ -8,6 +8,9 @@ wins. If something you need is not covered, **stop and ask the lead**. Don't gue
 [docs/architecture.md](docs/architecture.md) (how it fits) → [docs/api.md](docs/api.md) → the doc
 for your area (planner.md, database.md, ai-integration.md, frontend-design.md, evaluation.md).
 
+**Ideas not built yet** live in [docs/ideas.md](docs/ideas.md). They are not part of the spec: read
+the rules at the top of that file before mentioning or building one, and update its status when you do.
+
 ---
 
 ## 1. Project in one paragraph
