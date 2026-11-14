@@ -1,9 +1,12 @@
+import re
+
 import pytest
 
+from src.ai.llm import load_prompt
 from src.exams.checks import dedupe_key, is_supported, structure_problem, support_ratio
 from src.exams.fallback import build_questions
 from src.exams.grading import grade_objective, normalize, score_percent, topic_scores
-from src.models.schemas import Answer, GeneratedQuestion, Question, QuestionType
+from src.models.schemas import Answer, Difficulty, GeneratedQuestion, Question, QuestionType
 
 
 def q(type, answer, options=(), topic="", id=1, text="What is it?"):
@@ -121,3 +124,10 @@ def test_build_questions():
     assert build_questions(
         [(7, TEXT)], 5, [QuestionType.multiple_choice, QuestionType.true_false]
     ) == build_questions([(7, TEXT)], 5, [QuestionType.multiple_choice, QuestionType.true_false])
+
+
+def test_parse_prompt_difficulties_match_schema():
+    """parse_exam.md may only offer difficulty values the schema accepts (EXM-15)."""
+    line = next(x for x in load_prompt("parse_exam").splitlines() if "settings.difficulty" in x)
+    offered = set(re.findall(r"\b(easy|medium|mixed|hard)\b", line))
+    assert offered == {d.value for d in Difficulty}

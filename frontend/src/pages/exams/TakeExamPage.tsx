@@ -36,6 +36,20 @@ export default function TakeExamPage() {
   const [now, setNow] = useState(() => Date.now())
   const loaded = useRef(false)
   const timers = useRef<Record<number, number>>({})
+  // Latest answers and saves still on the wire, so submit can wait for every answer (EXM-06)
+  const latest = useRef<Answers>({})
+  const inflight = useRef(new Set<Promise<unknown>>())
+  const finishing = useRef(false)
+
+  function send(questionId: number) {
+    window.clearTimeout(timers.current[questionId])
+    delete timers.current[questionId]
+    const value = latest.current[questionId]
+    if (!value) return
+    const request = save.mutateAsync({ question_id: questionId, ...value }).catch(() => undefined) // shown through save.isError; submit still goes ahead
+    inflight.current.add(request)
+    void request.finally(() => inflight.current.delete(request))
+  }
 
   // Resume: server answers first, then any unsent local draft (ACC-04 keeps answers locally)
   useEffect(() => {
@@ -54,7 +68,14 @@ export default function TakeExamPage() {
     } catch {
       local = {}
     }
-    setAnswers({ ...fromServer, ...local })
+    latest.current = { ...fromServer, ...local }
+    setAnswers(latest.current)
+    // Local answers the server never got are sent now, or grading would miss them (EXM-07)
+    for (const [id, value] of Object.entries(local)) {
+      const server = fromServer[Number(id)]
+      if (server?.answer !== value.answer || server?.flagged !== value.flagged) send(Number(id))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, attemptId, navigate])
 
   const limit = exam?.settings.time_limit_min
@@ -66,8 +87,17 @@ export default function TakeExamPage() {
   }, [endsAt])
 
   async function finish() {
-    Object.values(timers.current).forEach((id) => window.clearTimeout(id))
-    await submit.mutateAsync(attemptId)
+    if (finishing.current) return // timer and button can both fire while saves are flushing
+    finishing.current = true
+    // Send answers still waiting for their autosave delay, then wait for every save to land
+    Object.keys(timers.current).forEach((id) => send(Number(id)))
+    await Promise.all(inflight.current)
+    try {
+      await submit.mutateAsync(attemptId)
+    } catch {
+      finishing.current = false // let the student press Submit again
+      return
+    }
     try {
       localStorage.removeItem(draftKey(attemptId))
     } catch {
@@ -97,10 +127,9 @@ export default function TakeExamPage() {
       } catch {
         // storage blocked: the server copy still autosaves
       }
+      latest.current = next
       window.clearTimeout(timers.current[questionId])
-      timers.current[questionId] = window.setTimeout(() => {
-        save.mutate({ question_id: questionId, ...next[questionId] })
-      }, delay)
+      timers.current[questionId] = window.setTimeout(() => send(questionId), delay)
       return next
     })
   }
@@ -212,6 +241,11 @@ export default function TakeExamPage() {
       {save.isError && (
         <p role="alert" className="text-sm text-danger">
           {save.error.message}
+        </p>
+      )}
+      {submit.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {submit.error.message}
         </p>
       )}
 
