@@ -93,20 +93,30 @@ questions without a valid `source_chunk_id` are discarded.
 | ID | Use case | Pri | Wk | Owner | Accept |
 |---|---|---|---|---|---|
 | EXM-01 | Choose sources | Must | 5 | M4+M3 | ≥ 1 Ready source; too little text → warn "not enough content for N questions" (rule: < 150 words per question) |
-| EXM-02 | Set options | Must | 5 | M4 | 5–50 questions, types, difficulty, time limit 5–180 or untimed; defaults 10 mixed MC untimed |
+| EXM-02 | Set options | Must | 5 | M4 | 5–50 questions, types (cards, plus "Full test" = all types), difficulty easy / medium / hard / mixed, time limit 5–180 or untimed; defaults 10 mixed MC untimed |
 | EXM-03 | Generate questions | Must | 5 | M4 | Retrieve passages → LLM → checks: exactly one correct option, 4 distinct options, answer supported by source passage, no duplicates; failures regenerated once then dropped; saved as draft |
 | EXM-04 | Review / edit questions | Should | 6 | M4 | Edit text/answer, delete, regenerate one; edited → `edited=true`; can't save empty exam |
 | EXM-05 | Write own questions | Should | 7 | M4 | Same checks minus the source rule |
 | EXM-06 | Take an exam | Must | 5 | M4 | One question at a time, navigator strip, flag, timer; auto-submit at zero; confirm if unanswered |
 | EXM-07 | Resume unfinished exam | Should | 6 | M4 | Answers autosave on change; Resume offered; timed exams keep counting (warn before start) |
 | EXM-08 | Auto-grade + results | Must | 5 | M4 | MC/TF/fill-in graded by exact rules (fill-in: trim, case-fold, strip Vietnamese diacritics); score %, time, per topic, vs previous attempts |
-| EXM-09 | Grade short answers | Should | 6 | M4 | LLM + rubric → credit 0/0.5/1 + one-line reason + confidence; confidence < 0.6 → "check yourself" + reference answer |
+| EXM-09 | Grade short answers | Should | 6 | M4 | **Rules first** (v1.6): the exact answer, ≥ 85 % of the reference's key words (typos allowed, accents ignored) → full credit, < 20 % → none, no AI call; partial, a negation on one side only or a missing number → LLM + rubric → credit 0/0.5/1 + one-line reason + confidence; confidence < 0.6 → "check yourself" + reference answer; without AI → key-word share, "check yourself". The badge says who graded (rules / AI / key words) |
 | EXM-10 | Review mistakes | Must | 5 | M4 | Each question: user answer, correct answer, stored explanation, source chip; no new unsourced text |
 | EXM-11 | Retry wrong answers | Should | 7 | M4 | Short shuffled exam of missed questions |
 | EXM-12 | Exam history | Should | 6 | M4 | All attempts; weak topics feed DSH-03 and planner |
 | EXM-13 | Mock exam before real exam | Could | – | M4+M2 | Proposed 2–3 days before an exam deadline; never auto-added |
 | EXM-14 | Flashcards from mistakes | Could | – | M4 | Spaced repetition 1, 3, 7 days; due cards on Dashboard |
 | EXM-15 | Create exam from chat | Should | 7 | L+M4 | LLM extracts ExamCreate → defaults filled → editable confirm card → Create; ask only if topic/file missing or unmatched (max one question); out-of-range values flagged, never silently changed |
+| EXM-16 | Practice mode | Should | 9 | M2 | From [IDEA-002](ideas.md). Untimed; after each answer: right or wrong, correct answer, explanation, source sentence; a checked answer is locked; draft and unverified questions never show answers on the review page; a question seen in practice and not reported becomes verified |
+| EXM-17 | Report a wrong answer | Should | 9 | M2 | Reason (wrong answer / unclear / not in the source); the answer leaves the score; **Chat opens** (v1.6) with the question, both answers and the source file, and a panel above the conversation where the student settles it: the student fixes it ("use my answer" in one click), asks the AI to re-check it against the source passage (proposal only, applied on confirm) or drops the question; a new answer that is not found in the passage needs a second confirm; the AI's first answer is kept |
+| EXM-18 | Real exam from verified questions | Should | 9 | M2 | Only verified questions, at least one; question text reworded by the LLM and kept only if it passes the checks (same numbers, same blank, no answer leak, key words kept), else the original; order and options shuffled; timer applies; no feedback until submit |
+| EXM-19 | Sure or guess | Could | 9 | M2 | Optional mark per answer; results show sure-right, sure-wrong, guess-right, guess-wrong; sure-wrong questions are listed first as misconceptions |
+| EXM-20 | Weak-topic exam | Could | 9 | M2 | One button; topics below 70 % over their last 10 answers; picks sure-wrong, then wrong, then never-answered questions; refuses when there is not enough history |
+| EXM-21 | Open the source sentence | Could | 9 | M2+M3 | A small file icon (v1.6; file name and page on hover) opens the file viewer at the sentence of the passage that best matches the question and its answer |
+| EXM-22 | Ask why | Could | 9 | M2 | A "Why?" button under every checked answer opens a panel in place: an explanation written by the LLM from the source passage only (why the key is right, and why the student's answer is not), stored per answer so it is written once, plus the source sentence; without AI the stored explanation; "Ask more in the chat" opens Chat with the question filled in, nothing sent until Send |
+| EXM-23 | Practice: stop at 3 wrong answers | Could | 9 | M2 | A switch "Stop after 3 wrong answers" next to the Practice buttons (remembered on the device; attempt mode `survival`); questions in random order with instant feedback; ends at the third wrong answer or the last question; shows the best streak and the personal record. Was a separate "Challenge" mode, folded into Practice on 2026-11-15 to keep two modes |
+| EXM-24 | Essay questions | Should | 9 | M2 | From [IDEA-003](ideas.md). Type `essay` for theory and math: a model answer (or worked solution) and a rubric of 2–4 criteria whose weights add up to 100 (default: content 50, reasoning/steps 30, presentation 20). The AI scores each criterion 0–1, code adds them up by weight to a credit in quarters; a gap of more than 0.5 to the key-word coverage of the model answer → "check yourself". Without AI → key-word coverage only |
+| EXM-25 | Photo of a handwritten answer | Could | 9 | M2 | From IDEA-003. On an essay question, "Photo of my work" reads the photo (PNG/JPG/WEBP) into the answer box with the AI; the student checks and fixes the text, then checks the answer as usual. The photo is not stored |
 
 ## 6. Library (LIB). Main data/retrieval capability (R3)
 
@@ -137,6 +147,10 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | PRG-02 | Topic mastery | Should | 7 | M2+M4 | Grid red→green by recent accuracy; needs ≥ 3 answered questions per topic; click → questions + "Practice this topic" |
 | PRG-03 | Course progress | Should | 7 | M2 | Tasks done/total, hours done/planned, next deadline; click filters Schedule |
 | PRG-04 | Weekly report | Could | – | M2 | Sunday card; suggestion from rules, wording may use LLM |
+| PRG-05 | Exam readiness | Could | 9 | M2 | From [IDEA-002](ideas.md). Per course: mean over the course's question topics of the credit on the last 10 answers (30 days); a topic never answered counts as 0; shows the three weakest topics and the weak-topic exam button; no data → says so, no number |
+| PRG-06 | Coins and the answer streak | Could | 9 | M2 | From [IDEA-003](ideas.md). A submitted attempt with ≥ 3 answers pays 10 coins + 1 per fully right answer. Fully right answers in a row form a streak across attempts (skipped answers leave it alone, a wrong or partial one resets it); each multiple of 10 reached pays 5 × (streak ÷ 10) coins, at most 25. Coins and streak in the top bar, on the dashboard and on the result page |
+| PRG-07 | Shop and boosts | Could | 9 | M2 | Spend coins: streak shield (a wrong answer keeps the streak, used automatically, up to 3), double coins (next finished attempt, up to 3), 50/50 hint (practice only, greys out 2 wrong options, up to 5) |
+| PRG-08 | The penguin mascot and outfits | Could | 9 | M2 | "Cánh Cụt", an SVG penguin that cheers, smiles or comforts on the result page; skins bought once and worn one per slot (head, face, neck, body); limited items only on sale in their season (Christmas 1–31 Dec: Santa hat, Christmas sweater; Tết 20 Jan–28 Feb: áo dài), kept forever once bought |
 
 ## 8. Notifications (NTF)
 

@@ -38,6 +38,8 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 | ID | Title | Proposed by | Date | Status | Owner |
 |---|---|---|---|---|---|
 | [IDEA-001](#idea-001-ai-teacher-tools-context-general-questions-and-web-resources) | AI teacher: tools, context, general questions and web resources | Khôi (lead) | 2026-11-08 | In progress (Phase 1 of 7) | Khôi (lead) |
+| [IDEA-002](#idea-002-practice-to-verify-then-a-real-exam-and-seven-more-exam-features) | Practice to verify, then a real exam, and seven more exam features | Khoa (M2) | 2026-11-14 | In progress (written and tested locally, not committed) | Khoa (M2) |
+| [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M2) | 2026-11-15 | In progress (written and tested locally, not committed) | Khoa (M2) |
 
 ## How to add an idea
 
@@ -159,3 +161,126 @@ Each phase is its own branch and PR (AGENTS.md section 8).
 |---|---|---|
 | 2026-11-08 | Khôi (lead) | Idea written down. Nothing executed |
 | 2026-11-08 | Khôi (lead) | Phase 1: CHT-05 rewritten in use-cases.md, ADR 0006 added. Docs only; the chat still declines off-topic questions until Phase 3 |
+
+---
+
+## IDEA-002: Practice to verify, then a real exam, and seven more exam features
+
+| Field | Value |
+|---|---|
+| Proposed by | Khoa (M2), with Claude Code |
+| Date | 2026-11-14 |
+| Status | **In progress: backend, frontend, tests and docs written on a local branch and tried in the browser; nothing committed, pushed or reviewed yet** |
+| Owner | Khoa (M2). The exam module is member 4's area; member 4 knows Khoa is working on it |
+| Branch | `m2/exm-16-practice-verify` (local, stacked on `m2/exm-06-fix-submit-autosave`) |
+| Checked against | commit `32904ce` |
+| Affects | Exams EXM-03..12, new EXM-16..23, PRG-02, new PRG-05, CHT-06 quiz card, schemas v1.5 |
+
+### Problem
+
+- The review page showed every answer before the student took the exam, so the first attempt measured
+  nothing. Hiding the answers leaves nobody to catch a wrong answer written by the AI.
+- Editing or deleting a question changed the results of attempts that were already submitted, because
+  results were rebuilt from the live questions.
+- Exam cards showed `settings.num_questions`, not the real number of questions.
+- Results said how many answers were wrong, not which ideas the student misunderstands.
+
+### Goal
+
+One loop: **practice verifies the questions, the real exam uses only verified ones.**
+
+1. A new exam is a draft: the student sees the question texts, never the answers.
+2. **Practice** gives feedback after each question (right or wrong, explanation, source sentence). A
+   question the student has seen and did not report counts as verified.
+3. A question that looks wrong is **reported**. The student fixes the answer, asks the AI to re-check it
+   against the source passage, or drops the question. Code checks every new answer against the passage.
+4. The **real exam** asks only verified questions, reworded so the student cannot answer from memory.
+5. Results feed a weak-topic exam, a readiness score per course and the topic grid.
+
+### Decisions already made
+
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-14 | The lead told Khoa he is free to redesign the exam module (reported by Khoa) | Khôi (lead), per Khoa |
+| 2026-11-14 | Draft and unverified questions never show their answer or explanation, and cannot be edited until the student has practised them | Khoa |
+| 2026-11-14 | The real exam rewords verified questions instead of generating new ones: one AI call per 10 questions, the reworded text is stored and reused, and it must pass deterministic checks or the original text is used | Khoa |
+| 2026-11-14 | A reported question is fixed by the student or by the AI (button); the AI only proposes, the student applies | Khoa |
+| 2026-11-14 | Each attempt stores a copy of its questions, so later edits never change old results (chosen over blocking edits) | Khoa |
+
+### Plan
+
+Written as one working tree first, to be split into commits: one `schema:` commit, then one per use case.
+
+- [ ] **Schema v1.5** (`schema:` PR): `AttemptMode`, `QuestionStatus`, `ReportReason`, `ResolveAction`,
+  `Question.status / report_reason / original_answer / variants`, `Answer.sure / reported`,
+  `Attempt.mode / questions` + `AttemptPublic`, `Exam.question_count / verified_count`, and the I/O models
+  listed in [schema-changelog.md](schema-changelog.md).
+- [ ] **EXM-16 Practice mode**: `POST /attempts/{id}/check`, attempt snapshots, hidden answers.
+- [ ] **EXM-17 Report and fix**: report, AI re-check, resolve (keep / fix / reject).
+- [ ] **EXM-18 Real exam**: verified questions only, reworded, shuffled, timed.
+- [ ] **EXM-19 Sure or guess**: a mark per answer and a 2x2 result ("sure but wrong" = misconception).
+- [ ] **EXM-20 Weak-topic exam**: one button builds an exam from the topics the student gets wrong.
+- [ ] **EXM-21 Source sentence**: the source chip opens the file at the sentence that holds the answer.
+- [ ] **EXM-22 Ask why**: a panel under the answer explains why, written once by the AI from the source.
+- [ ] **EXM-23 Stop at 3 wrong answers** (a Practice switch; first "Three lives", then "Challenge"): answer until three wrong answers; best streak and personal record.
+- [ ] **PRG-05 Readiness**: a percentage per course on the Dashboard.
+- [ ] Bug fixes found in the review: the lost answer on submit (done in `m2/exm-06-fix-submit-autosave`),
+  AI failure half-way through generation throwing away good questions, one shared topic for every
+  fallback question, timed attempts that were never closed.
+
+### Open questions
+
+- Is "seen in practice and not reported" strong enough to call a question verified, or should the
+  student press a confirm button per question? (Built: no extra click.)
+- Should a real exam need a minimum number of verified questions? (Built: at least one.)
+- Flashcards (EXM-14) still live in the browser's local storage; moving them to the server is not part
+  of this idea.
+
+### Execution log
+
+| Date | Who | What happened |
+|---|---|---|
+| 2026-11-14 | Khoa (M2) | Idea written down after reviewing the exam module with Claude Code |
+| 2026-11-14 | Khoa (M2) | Schema v1.5, backend and backend tests written on the local branch |
+| 2026-11-14 | Khoa (M2) | Frontend written (exam list, review, take page with three modes, results, report dialog, Dashboard readiness, chat quiz on the new check endpoint) and tried in the browser with the offline stub AI. Rewording and the AI re-check were exercised only through test fixtures, not with Gemini. Not committed, not pushed, not reviewed |
+| 2026-11-15 | Khoa (M2) | After trying the app: A–D labels, Full test type card, meaningful Vietnamese fill-in blanks, inline "Why?" panel (EXM-22, AI text stored), exit buttons, "Copy to edit", course picker on upload and in the exam form, medium difficulty, Challenge folded into Practice as "Stop after 3 wrong answers"; the Duplicate button removed from the exam list (attempts keep their own copy now; `POST /exams/{id}/duplicate` and LIB-10 stay) |
+
+## IDEA-003: Exam feedback round: essays, rule-first grading and the penguin shop
+
+| Field | Value |
+|---|---|
+| Proposed by | Khôi (lead), feedback on the IDEA-002 report; built by Khoa (M2) with Claude Code |
+| Date | 2026-11-15 |
+| Status | **In progress: backend, frontend, tests and docs written on the IDEA-002 branch and tried in the browser with the stub AI; nothing committed, pushed or reviewed yet** |
+| Owner | Khoa (M2) |
+| Branch | `m2/exm-16-practice-verify` (local, same branch as IDEA-002) |
+| Checked against | commit `32904ce` |
+| Affects | EXM-09, EXM-17, EXM-21, new EXM-24, EXM-25, new PRG-06..08, schemas v1.6, design tokens |
+
+### Feedback from the lead and what was built
+
+| # | Feedback | Built |
+|---|---|---|
+| 1 | Reporting a wrong answer should move to the chat, where the student argues and settles it | Report → Chat opens with the question, both answers and the source file; a panel above the conversation saves the decision. The student decides, because the AI can be wrong (EXM-17) |
+| 2 | The full source name is cluttered | One file icon; name and page on hover (EXM-21) |
+| 3 | Essays, graded on how the answer is presented | `essay` type with a rubric, photo of handwritten work (EXM-24, EXM-25) |
+| 4 | A rules file for exam quality and how answers are explained | `src/ai/prompts/exam_protocol.md`, appended by code to every exam prompt |
+| 5 | The UI looks like office software | Warmer ground, rounder corners, "key" buttons that press down, fun colours for coins, streaks and rewards, the penguin mascot. **Token change: needs the lead's review** (AGENTS.md section 7) |
+| 6 | A streak of right answers, coins, a shop with boosts, a penguin mascot with outfits and holiday items | PRG-06, PRG-07, PRG-08 |
+| 7 | Grade with an algorithm so the app depends less on the AI | Rules first for short answers and essays' cross-check (EXM-09) |
+
+### Decisions
+
+- The student settles a disputed answer, not the AI: the AI's re-check is a proposal only.
+- Coins are paid once, when an attempt is submitted, from the counted answers; reported questions do
+  not count. Fewer than 3 answers pay nothing, so starting and stopping attempts earns nothing.
+- Seasonal windows repeat every year and live in `src/progress/rewards.py` with the prices, so they
+  can be tuned before the demo without a schema change.
+- The penguin is drawn in code (SVG) from tokens: no image files, works in light and dark mode.
+
+### Log
+
+| Date | Who | What |
+|---|---|---|
+| 2026-11-15 | Khoa (M2) | Written and tested locally (263 backend tests pass with the stub AI; browser check of shop, 50/50, essay, report → chat, result reward, light/dark, 375 px) |
+
