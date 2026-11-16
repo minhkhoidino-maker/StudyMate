@@ -16,12 +16,13 @@ import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Chip } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
-import { dateTime } from '../../lib/dates'
+import { dateTime, useTimeFormat } from '../../lib/dates'
 import { ExamForm } from './ExamForm'
 
 /** Exams: saved tests, create, take, history, weak topics (EXM-01..12, LIB-10). */
 export default function ExamsPage() {
   const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const navigate = useNavigate()
   const exams = useExams()
   const attempts = useAttempts()
@@ -97,7 +98,7 @@ export default function ExamsPage() {
                   <p className="truncate font-medium">{exam.title}</p>
                   <p className="text-sm text-muted tabular-nums">
                     {t('exams.meta', { count: exam.settings.num_questions })} ·{' '}
-                    {dateTime(exam.created_at, i18n.language)}
+                    {dateTime(exam.created_at, i18n.language, timeFormat)}
                     {s.length > 0 && ` · ${t('exams.lastScore', { score: s[0] })}`}
                   </p>
                 </div>
@@ -154,7 +155,7 @@ export default function ExamsPage() {
                       {exam?.title ?? `#${a.exam_id}`}
                     </span>
                     <span className="text-sm text-muted">
-                      {dateTime(a.started_at, i18n.language)}
+                      {dateTime(a.started_at, i18n.language, timeFormat)}
                     </span>
                     {a.submitted_at ? (
                       <span className="w-14 text-right font-medium tabular-nums">{a.score}%</span>

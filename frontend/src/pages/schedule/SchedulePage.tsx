@@ -16,11 +16,38 @@ import { TasksPanel } from './TasksPanel'
 
 type Tab = 'calendar' | 'tasks' | 'free'
 
+const DISMISS_KEY = 'studymate.replanDismissedAt'
+const SKIP_PROMPT_SESSION_KEY = 'studymate.skipReplanPrompt'
+
+function readSkipPrompt(): boolean {
+  try {
+    return sessionStorage.getItem(SKIP_PROMPT_SESSION_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function saveSkipPrompt(): void {
+  try {
+    sessionStorage.setItem(SKIP_PROMPT_SESSION_KEY, '1')
+  } catch {
+    // storage blocked
+  }
+}
+
 function readFlag(): boolean {
   try {
     return localStorage.getItem(REPLAN_FLAG) === '1'
   } catch {
     return false
+  }
+}
+
+function readDismissedAt(): number {
+  try {
+    return Number(localStorage.getItem(DISMISS_KEY) ?? '0') || 0
+  } catch {
+    return 0
   }
 }
 
@@ -31,29 +58,63 @@ export default function SchedulePage() {
   const [view, setView] = useState<View>('week')
   const [anchor, setAnchor] = useState(() => new Date())
   const [preview, setPreview] = useState<StudyPlan | null>(null)
+  const [askReplan, setAskReplan] = useState(false)
+  const [dontAskAgain, setDontAskAgain] = useState(false)
+  const [replanFlagTick, setReplanFlagTick] = useState(0)
   const generate = useGeneratePlan()
   const { data: plan } = useCurrentPlan()
   const { data: tasks = [] } = useTasks()
 
   // SCH-07: offer a replan after a missed session, a new task or edited free time
   const planTime = plan ? new Date(plan.created_at).getTime() : 0
-  const changed =
-    !!plan &&
-    (readFlag() ||
-      plan.sessions.some((s) => s.status === 'missed') ||
-      tasks.some((x) => new Date(x.created_at).getTime() > planTime))
+  const dismissedAt = replanFlagTick >= 0 ? readDismissedAt() : 0
+  const flagActive = replanFlagTick >= 0 && readFlag()
+  const hasNewTask = tasks.some((x) => new Date(x.created_at).getTime() > Math.max(planTime, dismissedAt))
+  const hasMissed = plan ? plan.sessions.some((s) => s.status === 'missed') : false
+  const changed = !!plan && (flagActive || hasNewTask || (hasMissed && dismissedAt === 0))
 
   async function makePlan() {
     setPreview(await generate.mutateAsync())
+  }
+
+  function notifyScheduleAffected() {
+    try {
+      localStorage.setItem(REPLAN_FLAG, '1')
+      localStorage.removeItem(DISMISS_KEY)
+    } catch {
+      // storage blocked
+    }
+    setReplanFlagTick((n) => n + 1)
+    if (plan && !readSkipPrompt()) {
+      setDontAskAgain(false)
+      setAskReplan(true)
+    }
+  }
+
+  function closeAskReplan() {
+    if (dontAskAgain) saveSkipPrompt()
+    setAskReplan(false)
+  }
+
+  function dismissBanner() {
+    try {
+      localStorage.removeItem(REPLAN_FLAG)
+      localStorage.setItem(DISMISS_KEY, String(Date.now()))
+    } catch {
+      // storage blocked
+    }
+    setReplanFlagTick((n) => n + 1)
   }
 
   function closePreview() {
     setPreview(null)
     try {
       localStorage.removeItem(REPLAN_FLAG)
+      localStorage.removeItem(DISMISS_KEY)
     } catch {
       // storage blocked
     }
+    setReplanFlagTick((n) => n + 1)
   }
 
   function shift(direction: number) {
@@ -102,9 +163,14 @@ export default function SchedulePage() {
         >
           <RefreshCw size={16} strokeWidth={1.5} className="text-accent" aria-hidden />
           <p className="flex-1">{t('schedule.changed')}</p>
-          <Button variant="secondary" className="h-8" onClick={makePlan}>
-            {t('schedule.update')}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" className="h-8" onClick={dismissBanner}>
+              {t('schedule.dismiss')}
+            </Button>
+            <Button variant="secondary" className="h-8" onClick={makePlan}>
+              {t('schedule.update')}
+            </Button>
+          </div>
         </div>
       )}
 
@@ -167,8 +233,43 @@ export default function SchedulePage() {
           />
         </div>
       )}
-      {tab === 'tasks' && <TasksPanel />}
+      {tab === 'tasks' && <TasksPanel onScheduleAffected={notifyScheduleAffected} />}
       {tab === 'free' && <FreeTimeEditor />}
+
+      <Dialog
+        open={askReplan}
+        onClose={closeAskReplan}
+        title={t('schedule.replanPromptTitle')}
+        footer={
+          <>
+            <Button variant="ghost" onClick={closeAskReplan}>
+              {t('schedule.replanLater')}
+            </Button>
+            <Button
+              disabled={generate.isPending}
+              onClick={async () => {
+                closeAskReplan()
+                await makePlan()
+              }}
+            >
+              {t('schedule.replanNow')}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted">{t('schedule.replanPromptBody')}</p>
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={dontAskAgain}
+              onChange={(e) => setDontAskAgain(e.target.checked)}
+              className="size-4 accent-(--color-accent)"
+            />
+            {t('schedule.replanDontAskSession')}
+          </label>
+        </div>
+      </Dialog>
 
       <Dialog open={preview !== null} onClose={closePreview} title={t('plan.previewTitle')} wide>
         {preview && <PlanPreview plan={preview} onDone={closePreview} onCancel={closePreview} />}

@@ -14,14 +14,17 @@ import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Segmented, Select } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
+import { TimeInput24 } from '../../components/ui/TimeInput'
 import {
   addDays,
+  formatTime,
+  formatTimeRange,
   fromMinutes,
-  hhmm,
   isoDate,
   shortDate,
   startOfWeek,
   toMinutes,
+  useTimeFormat,
 } from '../../lib/dates'
 
 type Kind = 'class' | 'busy'
@@ -77,6 +80,7 @@ function fromGrid(grid: Grid): Model<'FreeSlotCreate'>[] {
 /** Paint weekly class/busy time, add one-off exceptions, import a timetable (SCH-03, SCH-13). */
 export function FreeTimeEditor() {
   const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const slots = useFreeSlots()
   const replace = useReplaceWeeklySlots()
   const [grid, setGrid] = useState<Grid | null>(null)
@@ -166,16 +170,17 @@ export function FreeTimeEditor() {
             {Array.from({ length: ROWS }, (_, row) => (
               <div key={row} className="contents">
                 <div className="pr-2 text-right text-xs leading-4 text-muted tabular-nums">
-                  {row % 2 === 0 ? hhmm(fromMinutes(START + row * STEP)) : ''}
+                  {row % 2 === 0 ? formatTime(fromMinutes(START + row * STEP), timeFormat) : ''}
                 </div>
                 {grid.map((rows, d) => {
                   const kind = rows[row]
+                  const rowTime = formatTime(fromMinutes(START + row * STEP), timeFormat)
                   return (
                     <button
                       key={d}
                       type="button"
-                      aria-label={`${d} ${hhmm(fromMinutes(START + row * STEP))} ${kind ? t(`freeTime.kinds.${kind}`) : t('freeTime.kinds.free')}`}
-                      title={`${hhmm(fromMinutes(START + row * STEP))} - ${kind ? t(`freeTime.kinds.${kind}`) : t('freeTime.kinds.free')}`}
+                      aria-label={`${d} ${rowTime} ${kind ? t(`freeTime.kinds.${kind}`) : t('freeTime.kinds.free')}`}
+                      title={`${rowTime} - ${kind ? t(`freeTime.kinds.${kind}`) : t('freeTime.kinds.free')}`}
                       onPointerDown={() => {
                         painting.current = true
                         apply(d, row)
@@ -221,6 +226,7 @@ export function FreeTimeEditor() {
 /** One-off changes by date, e.g. "free on Saturday 8 Nov 8–12" (SCH-03). */
 function Exceptions({ slots, lang }: { slots: FreeSlot[]; lang: string }) {
   const { t } = useTranslation()
+  const timeFormat = useTimeFormat()
   const create = useCreateSlot()
   const remove = useDeleteSlot()
   const [form, setForm] = useState({
@@ -260,21 +266,19 @@ function Exceptions({ slots, lang }: { slots: FreeSlot[]; lang: string }) {
           value={form.on_date}
           onChange={(e) => setForm({ ...form, on_date: e.target.value })}
         />
-        <Field
+        <TimeInput24
           label={t('freeTime.start')}
-          type="time"
-          step={1800}
+          minuteStep={15}
           required
           value={form.start}
-          onChange={(e) => setForm({ ...form, start: e.target.value })}
+          onChange={(v) => setForm({ ...form, start: v })}
         />
-        <Field
+        <TimeInput24
           label={t('freeTime.end')}
-          type="time"
-          step={1800}
+          minuteStep={15}
           required
           value={form.end}
-          onChange={(e) => setForm({ ...form, end: e.target.value })}
+          onChange={(v) => setForm({ ...form, end: v })}
         />
         <Select
           label={t('freeTime.kind')}
@@ -306,7 +310,7 @@ function Exceptions({ slots, lang }: { slots: FreeSlot[]; lang: string }) {
               className="flex items-center gap-3 rounded-md bg-surface-2 px-4 py-2 text-sm"
             >
               <span className="flex-1 tabular-nums">
-                {shortDate(s.on_date!, lang)} · {hhmm(s.start)}–{hhmm(s.end)} ·{' '}
+                {shortDate(s.on_date!, lang)} · {formatTimeRange(s.start, s.end, timeFormat)} ·{' '}
                 {t(`freeTime.kinds.${s.kind}`)}
               </span>
               <button

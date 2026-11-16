@@ -227,7 +227,17 @@
     "shortfall": "{{title}}: {{hours}} giờ không thể đặt",
     "shortfallHelp": "Thêm thời gian rảnh, giảm giờ ước tính, hoặc đánh dấu nhiệm vụ là tùy chọn. Không có gì bị bỏ qua âm thầm.",
     "accept": "Thêm vào lịch trình",
-    "accepted": "Đã thêm vào lịch trình của bạn."
+    "accepted": "Đã thêm vào lịch trình của bạn.",
+    "viewMode": "Chế độ xem trước",
+    "views": {
+      "calendar": "Lịch tuần",
+      "list": "Danh sách"
+    },
+    "legendAdded": "Mới",
+    "legendKept": "Giữ nguyên",
+    "legendRemoved": "Bỏ",
+    "previousWeek": "Tuần trước",
+    "nextWeek": "Tuần sau"
   },
   "tasks": {
     "heading": "Nhiệm vụ và hạn chót",
@@ -293,7 +303,9 @@
     "score": "Điểm {{score}}.",
     "moveDate": "Ngày",
     "moveTime": "Thời gian bắt đầu",
-    "move": "Di chuyển",
+    "moveDuration": "Thời lượng",
+    "minutesFormat": "{{count}} phút",
+    "move": "Lưu thay đổi",
     "addSession": "Thêm buổi học",
     "addSessionTitle": "Thêm buổi học mới",
     "deleteSession": "Xóa buổi học",
@@ -302,7 +314,13 @@
     "sessionDate": "Ngày",
     "sessionStart": "Giờ bắt đầu",
     "sessionEnd": "Giờ kết thúc",
-    "noOpenTasks": "Không có nhiệm vụ nào chưa hoàn thành. Hãy tạo nhiệm vụ trước."
+    "noOpenTasks": "Không có nhiệm vụ nào chưa hoàn thành. Hãy tạo nhiệm vụ trước.",
+    "replanPromptTitle": "Cập nhật lại lịch học?",
+    "replanPromptBody": "Thay đổi ở nhiệm vụ này ảnh hưởng đến thuật toán xếp lịch. Bạn có muốn xem trước lịch học mới ngay bây giờ không?",
+    "replanLater": "Để sau",
+    "replanNow": "Cập nhật lịch",
+    "replanDontAskSession": "Không hỏi lại trong phiên này",
+    "dismiss": "Bỏ qua"
   },
   "freeTime": {
     "weekly": "Thời gian rảnh hàng tuần",
@@ -606,6 +624,11 @@
     },
     "language": "Ngôn ngữ",
     "replyLanguage": "Trợ lý sẽ trả lời bằng ngôn ngữ bạn đang sử dụng.",
+    "timeFormat": "Định dạng giờ",
+    "timeFormats": {
+      "24h": "24 giờ",
+      "12h": "12 giờ (AM/PM)"
+    },
     "aiDataTitle": "Dữ liệu được gửi đến AI",
     "aiData1": "Chỉ các đoạn văn được trích xuất cho câu hỏi của bạn, không bao giờ là toàn bộ tệp.",
     "aiData2": "Không bao giờ là mật khẩu, email hoặc dữ liệu của người dùng khác.",

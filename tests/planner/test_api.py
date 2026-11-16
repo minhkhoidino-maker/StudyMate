@@ -342,3 +342,91 @@ def test_swap_sessions_on_drag(signed_in: TestClient) -> None:
     )
     assert fail_res.status_code == 409
     assert fail_res.json()["error"]["message"] == "Cannot swap with a past or completed session"
+
+
+def test_blocking_slots_push_sessions_down(signed_in: TestClient) -> None:
+    course_id = _setup(signed_in)
+    task = signed_in.post(
+        f"{API}/tasks",
+        json={
+            "course_id": course_id,
+            "title": "Pushable Task",
+            "type": "assignment",
+            "deadline": _soon(3),
+        },
+    ).json()
+    tomorrow_dt = datetime.now(UTC) + timedelta(days=1)
+    tomorrow = tomorrow_dt.strftime("%Y-%m-%d")
+    wd = tomorrow_dt.weekday()
+
+    # Create two unlocked sessions on tomorrow: 08:00-09:00 and 09:15-10:00
+    s1 = signed_in.post(
+        f"{API}/sessions",
+        json={
+            "task_id": task["id"],
+            "on_date": tomorrow,
+            "start": "08:00:00",
+            "end": "09:00:00",
+            "locked": False,
+        },
+    ).json()
+    s2 = signed_in.post(
+        f"{API}/sessions",
+        json={
+            "task_id": task["id"],
+            "on_date": tomorrow,
+            "start": "09:15:00",
+            "end": "10:00:00",
+            "locked": False,
+        },
+    ).json()
+
+    # 1) Add a one-off busy slot 08:00 - 09:30 -> pushes s1 to 09:30-10:30,
+    # and domino-pushes s2 past 11:00-13:00 rest to 13:00-13:45.
+    slot_res = signed_in.post(
+        f"{API}/free-slots",
+        json={
+            "kind": "busy",
+            "on_date": tomorrow,
+            "start": "08:00:00",
+            "end": "09:30:00",
+        },
+    )
+    assert slot_res.status_code == 201
+    sessions = {
+        s["id"]: s
+        for s in signed_in.get(f"{API}/sessions?start={tomorrow}&end={tomorrow}").json()
+    }
+    assert sessions[s1["id"]]["start"].startswith("09:30")
+    assert sessions[s1["id"]]["end"].startswith("10:30")
+    assert sessions[s2["id"]]["start"].startswith("13:00")
+    assert sessions[s2["id"]]["end"].startswith("13:45")
+
+    # 2) Replace weekly slots with a busy block on `wd` 13:00-14:00 -> pushes s2 to 14:00-14:45
+    weekly_payload = [
+        {"kind": "free", "weekday": d, "start": "07:00:00", "end": "22:00:00"}
+        for d in range(7)
+        if d != wd
+    ] + [
+        {"kind": "free", "weekday": wd, "start": "07:00:00", "end": "13:00:00"},
+        {"kind": "busy", "weekday": wd, "start": "13:00:00", "end": "14:00:00"},
+        {"kind": "free", "weekday": wd, "start": "14:00:00", "end": "22:00:00"},
+    ]
+    put_res = signed_in.put(f"{API}/free-slots/weekly", json=weekly_payload)
+    assert put_res.status_code == 200
+    sessions2 = {
+        s["id"]: s
+        for s in signed_in.get(f"{API}/sessions?start={tomorrow}&end={tomorrow}").json()
+    }
+    assert sessions2[s2["id"]]["start"].startswith("14:00")
+    assert sessions2[s2["id"]]["end"].startswith("14:45")
+
+    # 3) Moving a session into the past (yesterday) is rejected
+    yesterday = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%d")
+    past_res = signed_in.patch(
+        f"{API}/sessions/{s2['id']}",
+        json={"on_date": yesterday, "start": "14:00:00", "end": "14:45:00"},
+    )
+    assert past_res.status_code == 409
+    assert past_res.json()["error"]["code"] == "MOVE_REJECTED"
+
