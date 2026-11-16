@@ -92,6 +92,7 @@ class QuestionType(str, Enum):
     true_false = "true_false"
     fill_blank = "fill_blank"
     short_answer = "short_answer"
+    essay = "essay"  # v1.6: EXM-24 long answer graded by rubric, typed or from a photo
 
 
 class Route(str, Enum):
@@ -118,13 +119,48 @@ class Theme(str, Enum):  # v1.1 (was a plain str)
 
 class Difficulty(str, Enum):  # v1.1 (was a plain str)
     easy = "easy"
-    mixed = "mixed"
+    medium = "medium"  # v1.5: EXM-02 four levels
     hard = "hard"
+    mixed = "mixed"
+
+
+class GradedBy(str, Enum):  # v1.6: EXM-09 who decided a free-text grade
+    rules = "rules"  # deterministic matching was sure; no AI call
+    ai = "ai"
+    fallback = "fallback"  # the AI was not available: keyword match, "check yourself"
+
+
+CREDIT_STEPS = (0, 0.25, 0.5, 0.75, 1)  # v1.6: quarters for rubric-graded essays (EXM-24)
 
 
 class ExamStatus(str, Enum):  # v1.1: EXM-03 "exam saved as draft"
     draft = "draft"
     ready = "ready"
+
+
+class AttemptMode(str, Enum):  # v1.5: EXM-16, EXM-18, EXM-23
+    practice = "practice"  # feedback after each question, untimed; verifies the questions
+    exam = "exam"  # verified questions only, reworded, timed, feedback after submit
+    survival = "survival"  # one question at a time until the third wrong answer
+
+
+class QuestionStatus(str, Enum):  # v1.5: EXM-16, EXM-17
+    unverified = "unverified"  # the student has not seen the answer yet
+    verified = "verified"  # seen in practice and not reported, fixed, or written by the student
+    reported = "reported"  # reported as wrong, waiting for the student's decision
+    rejected = "rejected"  # dropped by the student: never asked again
+
+
+class ReportReason(str, Enum):  # v1.5: EXM-17
+    wrong_answer = "wrong_answer"
+    unclear = "unclear"
+    not_in_source = "not_in_source"
+
+
+class ResolveAction(str, Enum):  # v1.5: EXM-17
+    keep = "keep"  # the stored answer was right after all
+    fix = "fix"  # replace the answer
+    reject = "reject"  # drop the question
 
 
 class MessageRole(str, Enum):  # v1.1 (was a plain str)
@@ -527,6 +563,16 @@ class Question(Schema):
     topic: str = ""  # v1.1: EXM-08 score per topic, PRG-02 topic mastery
     source_chunk_id: int | None  # required for generated questions
     edited: bool = False
+    status: QuestionStatus = QuestionStatus.unverified  # v1.5: EXM-16, EXM-17
+    report_reason: ReportReason | None = None  # v1.5: why it was reported (EXM-17)
+    original_answer: str | None = None  # v1.5: the AI's answer before a fix (EXM-17)
+    variants: list[str] = []  # v1.5: reworded texts that passed the checks (EXM-18)
+    rubric: list["RubricCriterion"] = []  # v1.6: EXM-24 essay questions only
+
+    @field_validator("variants", "rubric", mode="before")
+    @classmethod
+    def variants_default(cls, value: Any) -> Any:
+        return value or []  # a column added to an existing local database is NULL
 
     @model_validator(mode="after")
     def check_options(self) -> "Question":
@@ -549,6 +595,7 @@ class GeneratedQuestion(Schema):  # v1.1: what the LLM must return per question 
     explanation: str
     topic: str
     source_chunk_id: int
+    rubric: list["RubricCriterion"] = []  # v1.6: EXM-24 essay questions only
 
 
 class ExamCreate(Schema):  # v1.1: EXM-01, EXM-02, EXM-15
@@ -568,6 +615,8 @@ class Exam(Schema):
     source_file_ids: list[int]
     settings: ExamSettings
     created_at: datetime
+    question_count: int = 0  # v1.5: questions that can be asked (rejected ones left out)
+    verified_count: int = 0  # v1.5: of those, how many the real exam may use (EXM-18)
 
 
 class Answer(Schema):
@@ -575,32 +624,51 @@ class Answer(Schema):
     answer: str = ""
     flagged: bool = False  # v1.1: EXM-06 flag button
     correct: bool | None = None
-    credit: float = 0  # 0, 0.5 or 1
+    credit: float = 0  # 0, 0.5 or 1; v1.6: essays also 0.25 and 0.75
     grade_confidence: float | None = Field(None, ge=0, le=1)  # LLM-graded short answers
     grade_reason: str | None = None  # v1.1: EXM-09 one-line reason
+    sure: bool | None = None  # v1.5: EXM-19 True = sure, False = guessing, None = not marked
+    reported: bool = False  # v1.5: EXM-17 the question was reported; left out of the score
+    graded_by: GradedBy | None = None  # v1.6: EXM-09 rules, the AI, or the no-AI fallback
+    rubric_scores: list["RubricScore"] = []  # v1.6: EXM-24 essay: one score per criterion
+    hidden_options: list[str] = []  # v1.6: PRG-07 options a 50/50 hint greyed out
 
     @field_validator("credit")
     @classmethod
     def credit_steps(cls, value: float) -> float:
-        if value not in (0, 0.5, 1):
-            raise ValueError("credit must be 0, 0.5 or 1")
+        if value not in CREDIT_STEPS:
+            raise ValueError("credit must be 0, 0.25, 0.5, 0.75 or 1")
         return value
 
 
 class AnswerSubmit(Schema):  # v1.1: EXM-06, EXM-07 autosave
     question_id: int
-    answer: str = Field("", max_length=2000)
+    answer: str = Field("", max_length=8000)  # v1.6: was 2000; essays are longer (EXM-24)
     flagged: bool = False
+    sure: bool | None = None  # v1.5: EXM-19
 
 
-class Attempt(Schema):
+class AttemptPublic(Schema):  # v1.5: what the API returns; never holds the answers (EXM-16)
     id: int
     exam_id: int
     user_id: int
+    mode: AttemptMode = AttemptMode.practice  # v1.5
     started_at: datetime
     submitted_at: datetime | None = None
     answers: list[Answer] = []
-    score: float | None = Field(None, ge=0, le=100)  # percent
+    score: float | None = Field(None, ge=0, le=100)  # percent of the questions that count
+    reward: "AttemptReward | None" = None  # v1.6: PRG-06 coins earned when it was submitted
+
+
+class Attempt(AttemptPublic):
+    # v1.5: copy of the questions as they were asked in this attempt (order, wording, answers).
+    # Later edits never change an old result, and the real exam asks reworded text (EXM-18).
+    questions: list[Question] = []
+
+    @field_validator("questions", mode="before")
+    @classmethod
+    def questions_default(cls, value: Any) -> Any:
+        return value or []  # attempts made before v1.5 have no copy
 
 
 # ---------------------------------------------------------------------------
@@ -805,6 +873,7 @@ class QuestionUpdate(Schema):  # EXM-04
     correct_answer: str | None = None
     explanation: str | None = None
     topic: str | None = None
+    rubric: list["RubricCriterion"] | None = None  # v1.6: EXM-24
 
 
 class TopicScore(Schema):  # EXM-08, PRG-02
@@ -813,12 +882,24 @@ class TopicScore(Schema):  # EXM-08, PRG-02
     total: int
 
 
+class CertaintyMatrix(Schema):  # v1.5: EXM-19 how the "sure / guessing" marks turned out
+    sure_right: int = 0
+    sure_wrong: int = 0  # misconceptions: sure of an answer that is wrong
+    guess_right: int = 0  # lucky: worth another look
+    guess_wrong: int = 0
+    unmarked: int = 0
+
+
 class AttemptResult(Schema):  # GET /attempts/{id}/result (EXM-08, EXM-10)
-    attempt: Attempt
+    attempt: AttemptPublic  # v1.5 (was Attempt, which now also holds the question copy)
     questions: list[Question]  # full questions incl. answers, only after submit
     topic_scores: list[TopicScore]
     time_taken_s: int
-    previous_scores: list[float] = []  # earlier attempts of the same exam, oldest first
+    previous_scores: list[float] = []  # earlier attempts of the same exam and mode, oldest first
+    certainty: CertaintyMatrix = CertaintyMatrix()  # v1.5: EXM-19
+    best_streak: int = 0  # v1.5: EXM-23 longest run of fully right answers in this attempt
+    record_streak: int = 0  # v1.5: EXM-23 best streak of earlier three-lives attempts on this exam
+    lives_left: int | None = None  # v1.5: EXM-23, three-lives attempts only
 
 
 # ---------------------------------------------------------------------------
@@ -834,9 +915,10 @@ class QuestionCreate(Schema):  # v1.2: EXM-05 write own question (same checks, n
     type: QuestionType
     text: str = Field(min_length=1, max_length=2000)
     options: list[str] = []
-    correct_answer: str = Field(min_length=1, max_length=500)
+    correct_answer: str = Field(min_length=1, max_length=4000)  # v1.6: was 500; essay model
     explanation: str = Field("", max_length=2000)
     topic: str = Field("", max_length=120)
+    rubric: list["RubricCriterion"] = []  # v1.6: EXM-24 essay questions only
 
 
 class ShortAnswerGrade(Schema):  # v1.2: LLM output when grading a short answer (EXM-09)
@@ -912,3 +994,230 @@ class AccountDelete(Schema):  # v1.2: ACC-10 type "DELETE" to confirm
 class OcrResult(Schema):  # v1.2: LLM output when reading a photo of notes (LIB-13)
     text: str  # the text in reading order; empty when nothing is readable
     confidence: float = Field(ge=0, le=1)
+
+
+# ---------------------------------------------------------------------------
+# v1.5 (2026-11-14): practice mode, verified questions, real exam, readiness (IDEA-002)
+# ---------------------------------------------------------------------------
+
+
+class AttemptCreate(Schema):  # v1.5: body of POST /exams/{id}/attempts (EXM-16, EXM-18, EXM-23)
+    mode: AttemptMode = AttemptMode.practice
+
+
+class QuestionReview(Schema):  # v1.5: the owner's review list (EXM-04, EXM-16)
+    id: int
+    exam_id: int
+    position: int
+    type: QuestionType
+    text: str
+    options: list[str] = []
+    topic: str = ""
+    source_chunk_id: int | None
+    edited: bool = False
+    status: QuestionStatus
+    report_reason: ReportReason | None = None
+    correct_answer: str | None  # None while the question is unverified: not seen in practice yet
+    explanation: str | None  # hidden together with the answer
+    original_answer: str | None = None
+    rubric: list["RubricCriterion"] = []  # v1.6: EXM-24 the criteria are not secret
+
+
+class AnswerFeedback(Schema):  # v1.5: POST /attempts/{id}/check (EXM-16, EXM-23)
+    attempt: AttemptPublic  # with this answer graded and locked
+    question: Question  # the full question, shown now that the answer is locked
+    lives_left: int | None = None  # three-lives attempts only
+
+
+class QuestionReport(Schema):  # v1.5: body of POST /questions/{id}/report (EXM-17)
+    reason: ReportReason = ReportReason.wrong_answer
+    attempt_id: int | None = None  # the attempt whose score stops counting this question
+
+
+class AnswerCheck(Schema):  # v1.5: LLM output when re-checking a reported question (EXM-17)
+    answerable: bool = True  # False when the passage does not hold the answer
+    correct_answer: str = Field(max_length=500)
+    explanation: str = Field(max_length=1000)
+    confidence: float = Field(ge=0, le=1)
+
+
+class AnswerProposal(AnswerCheck):  # v1.5: POST /questions/{id}/recheck; saves nothing (EXM-17)
+    agrees: bool  # the AI's answer is the stored one
+    supported: bool  # checked by code: the answer's words are in the source passage
+
+
+class QuestionResolve(Schema):  # v1.5: body of POST /questions/{id}/resolve (EXM-17)
+    action: ResolveAction
+    correct_answer: str | None = Field(None, min_length=1, max_length=4000)  # "fix"; v1.6: was 500
+    explanation: str | None = Field(None, max_length=2000)
+    force: bool = False  # save an answer that code could not find in the source passage
+
+    @model_validator(mode="after")
+    def fix_needs_answer(self) -> "QuestionResolve":
+        if self.action == ResolveAction.fix and not (self.correct_answer or "").strip():
+            raise ValueError("a fix needs the new correct_answer")
+        return self
+
+
+class Reworded(Schema):  # v1.5: one reworded question text from the LLM (EXM-18)
+    id: int
+    text: str
+
+
+class RewordedBatch(Schema):  # v1.5: one LLM call rewords several questions (EXM-18)
+    questions: list[Reworded]
+
+
+class WeakExamCreate(Schema):  # v1.5: body of POST /exams/weak-topics (EXM-20)
+    title: str = Field("Weak topics", min_length=1, max_length=120)
+    course_id: int | None = None  # None = every course
+    num_questions: int = Field(10, ge=5, le=50)
+
+
+class CourseReadiness(Schema):  # v1.5: GET /progress/readiness (PRG-05)
+    course_id: int | None  # None = exams that have no course
+    code: str
+    name: str
+    color: str
+    percent: int | None  # None while the course has no graded answer
+    topics: int  # topics found in the course's questions
+    answered_topics: int  # of those, how many have at least one answer
+    weakest: list[TopicMastery] = []  # up to 3 answered topics, lowest first
+
+
+class WhyRequest(Schema):  # v1.5: body of POST /questions/{id}/why (EXM-22)
+    answer: str = Field("", max_length=2000)  # the student's answer; empty = explain the key only
+
+
+class WhyText(Schema):  # v1.5: LLM output when explaining an answer (EXM-22)
+    text: str = Field(max_length=1500)
+
+
+class WhyExplanation(Schema):  # v1.5: POST /questions/{id}/why (EXM-22)
+    text: str  # why the correct answer is right and, when given, why the student's is not
+    sentence: str  # the sentence of the source passage the explanation rests on; "" when gone
+    from_ai: bool  # False: the stored explanation, shown when the AI is not available
+
+
+# ---------------------------------------------------------------------------
+# v1.6 (2026-11-15): essays, rule-first grading, coins, shop and the penguin mascot (IDEA-003)
+# ---------------------------------------------------------------------------
+
+
+class RubricCriterion(Schema):  # v1.6: one line of an essay's marking scheme (EXM-24)
+    name: str = Field(min_length=1, max_length=80)  # e.g. "Correct result", "Clear steps"
+    weight: int = Field(ge=1, le=100)  # share of the question's credit, in percent
+
+
+class RubricScore(Schema):  # v1.6: how one criterion went for one essay answer (EXM-24)
+    name: str = Field(max_length=80)
+    score: float = Field(ge=0, le=1)
+    comment: str = Field("", max_length=300)
+
+
+class EssayGrade(Schema):  # v1.6: LLM output when grading an essay by its rubric (EXM-24)
+    scores: list[RubricScore]
+    reason: str = Field(max_length=400)  # overall feedback, in the student's language
+    confidence: float = Field(ge=0, le=1)
+
+
+class CoinReason(str, Enum):  # v1.6: PRG-06, PRG-07
+    attempt_done = "attempt_done"  # finished an attempt
+    streak_bonus = "streak_bonus"  # the answer streak reached a multiple of 10
+    purchase = "purchase"  # bought a shop item (negative amount)
+
+
+class ItemKind(str, Enum):  # v1.6: PRG-07, PRG-08
+    boost = "boost"  # used up: streak shield, double coins, 50/50 hint
+    skin = "skin"  # kept: something the penguin wears
+
+
+class SkinSlot(str, Enum):  # v1.6: PRG-08 the penguin wears one item per slot
+    head = "head"
+    face = "face"
+    neck = "neck"
+    body = "body"
+
+
+class ShopItem(Schema):  # v1.6: one entry of the fixed catalogue (PRG-07, PRG-08)
+    id: str
+    kind: ItemKind
+    price: int = Field(ge=0)
+    slot: SkinSlot | None = None  # skins only
+    season: str | None = None  # e.g. "christmas": only on sale inside its window
+    available_from: date | None = None  # this year's window; None = always on sale
+    available_until: date | None = None
+    on_sale: bool = True  # can be bought today
+    max_owned: int = 1  # boosts stack up to this many
+
+
+class OwnedItem(Schema):  # v1.6: PRG-07, PRG-08
+    item_id: str
+    quantity: int = Field(ge=0)
+
+
+class CoinEvent(Schema):  # v1.6: one line of the coin history (PRG-06)
+    id: int
+    amount: int  # negative for purchases
+    reason: CoinReason
+    attempt_id: int | None = None
+    item_id: str | None = None
+    created_at: datetime
+
+
+class Wallet(Schema):  # v1.6: GET /progress/wallet (PRG-06, PRG-07, PRG-08)
+    coins: int = 0
+    answer_streak: int = 0  # fully right answers in a row, across attempts
+    best_answer_streak: int = 0
+    owned: list[OwnedItem] = []
+    equipped: list[str] = []  # skin ids the penguin wears, at most one per slot
+    recent: list[CoinEvent] = []  # newest first
+
+
+class Shop(Schema):  # v1.6: GET /progress/shop (PRG-07, PRG-08)
+    items: list[ShopItem]
+    wallet: Wallet
+
+
+class PurchaseCreate(Schema):  # v1.6: body of POST /progress/shop/buy (PRG-07)
+    item_id: str = Field(min_length=1, max_length=40)
+
+
+class EquipUpdate(Schema):  # v1.6: body of PUT /progress/wallet/equipped (PRG-08)
+    equipped: list[str] = Field(default=[], max_length=4)  # one per SkinSlot
+
+
+class AttemptReward(Schema):  # v1.6: coins from one submitted attempt (PRG-06)
+    base: int = 0  # for finishing
+    right_answers: int = 0  # one coin per fully right answer
+    streak_bonus: int = 0  # every 10 in a row
+    doubled: bool = False  # a "double coins" boost was used
+    shield_used: int = 0  # wrong answers that a streak shield absorbed
+    total: int = 0
+    streak_after: int = 0  # the answer streak once this attempt is counted
+
+
+class FiftyFifty(Schema):  # v1.6: POST /attempts/{id}/fifty-fifty (PRG-07)
+    question_id: int
+    hidden: list[str]  # two wrong options to grey out
+    left: int  # 50/50 hints still owned
+
+
+class FiftyFiftyRequest(Schema):  # v1.6: body of POST /attempts/{id}/fifty-fifty (PRG-07)
+    question_id: int
+
+
+# v1.6: the models above name later classes ("RubricCriterion", "AttemptReward")
+for _model in (
+    Question,
+    GeneratedQuestion,
+    Answer,
+    AttemptPublic,
+    Attempt,
+    QuestionUpdate,
+    QuestionCreate,
+    QuestionReview,
+    AttemptResult,
+    AnswerFeedback,
+):
+    _model.model_rebuild()

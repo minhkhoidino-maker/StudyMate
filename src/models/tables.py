@@ -17,8 +17,10 @@ from sqlalchemy import (
     Text,
     Time,
     UniqueConstraint,
+    func,
+    select,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from src.db import Base, UTCDateTime, utcnow
 
@@ -244,6 +246,29 @@ class QuestionRow(Base):
         ForeignKey("chunks.id", ondelete="SET NULL"), index=True, nullable=True
     )
     edited: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(20), default="unverified")
+    report_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    original_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    variants: Mapped[list] = mapped_column(JSON, default=list)
+    # internal: AI explanations already written, keyed by the normalized student answer (EXM-22)
+    why_cache: Mapped[dict] = mapped_column(JSON, default=dict)
+    rubric: Mapped[list] = mapped_column(JSON, default=list)  # v1.6: EXM-24
+
+
+# Exam.question_count / verified_count: counted in the same SELECT that loads the exam, so an
+# exam card never shows settings.num_questions for an exam that has lost or dropped questions.
+ExamRow.question_count = column_property(
+    select(func.count(QuestionRow.id))
+    .where(QuestionRow.exam_id == ExamRow.id, QuestionRow.status != "rejected")
+    .correlate_except(QuestionRow)
+    .scalar_subquery()
+)
+ExamRow.verified_count = column_property(
+    select(func.count(QuestionRow.id))
+    .where(QuestionRow.exam_id == ExamRow.id, QuestionRow.status == "verified")
+    .correlate_except(QuestionRow)
+    .scalar_subquery()
+)
 
 
 class AttemptRow(Base):
@@ -251,10 +276,13 @@ class AttemptRow(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    mode: Mapped[str] = mapped_column(String(20), default="practice")
     started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     submitted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     answers: Mapped[list] = mapped_column(JSON, default=list)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    questions: Mapped[list] = mapped_column(JSON, default=list)  # copy asked in this attempt
+    reward: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v1.6: PRG-06
 
 
 # --- Chat, notifications, observability ---
@@ -337,3 +365,39 @@ class SafetyEventRow(Base):
     detail: Mapped[str] = mapped_column(String(500))
     ref: Mapped[str | None] = mapped_column(String(60), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+# --- Coins, shop and the penguin mascot (v1.6: PRG-06, PRG-07, PRG-08) ---
+
+
+class WalletRow(Base):
+    __tablename__ = "wallets"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    coins: Mapped[int] = mapped_column(Integer, default=0)
+    answer_streak: Mapped[int] = mapped_column(Integer, default=0)
+    best_answer_streak: Mapped[int] = mapped_column(Integer, default=0)
+    equipped: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class CoinEventRow(Base):
+    __tablename__ = "coin_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(20))
+    attempt_id: Mapped[int | None] = mapped_column(
+        ForeignKey("attempts.id", ondelete="SET NULL"), nullable=True
+    )
+    item_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class OwnedItemRow(Base):
+    __tablename__ = "owned_items"
+    __table_args__ = (UniqueConstraint("user_id", "item_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    item_id: Mapped[str] = mapped_column(String(40))
+    quantity: Mapped[int] = mapped_column(Integer, default=0)
