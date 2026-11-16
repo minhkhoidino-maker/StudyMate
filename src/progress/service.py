@@ -1,4 +1,5 @@
-"""Progress views: planned vs actual, topic mastery, course progress (PRG-01..03, DSH-06)."""
+"""Progress views: planned vs actual, topic mastery, course progress, exam readiness
+(PRG-01..03, PRG-05, DSH-06)."""
 
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from src.db import utcnow
 from src.models.schemas import (
     CourseProgress,
+    CourseReadiness,
     DayProgress,
     SessionStatus,
     TaskStatus,
@@ -16,8 +18,8 @@ from src.models.schemas import (
     WeekProgress,
 )
 from src.models.tables import (
-    AttemptRow,
     CourseRow,
+    ExamRow,
     QuestionRow,
     StudySessionRow,
     TaskRow,
@@ -78,26 +80,17 @@ def week_progress(db: Session, user: UserRow, start: date | None = None) -> Week
 
 
 def topic_mastery(db: Session, user: UserRow) -> list[TopicMastery]:
-    """Accuracy per topic over recent submitted attempts; None below 3 answers (PRG-02)."""
-    since = utcnow() - timedelta(days=MASTERY_DAYS)
-    attempts = db.scalars(
-        select(AttemptRow).where(
-            AttemptRow.user_id == user.id,
-            AttemptRow.submitted_at.is_not(None),
-            AttemptRow.submitted_at >= since,
-        )
-    )
+    """Accuracy per topic over recent submitted attempts; None below 3 answers (PRG-02).
+
+    Reported answers and dropped questions do not count (EXM-17).
+    """
+    from src.exams.service import answer_events
+
     correct: dict[str, float] = defaultdict(float)
     total: dict[str, int] = defaultdict(int)
-    topics: dict[int, str] = {}
-    for attempt in attempts:
-        for answer in attempt.answers:
-            qid = answer["question_id"]
-            if qid not in topics:
-                question = db.get(QuestionRow, qid)
-                topics[qid] = (question.topic if question else "") or "General"
-            correct[topics[qid]] += answer.get("credit", 0)
-            total[topics[qid]] += 1
+    for _, topic, credit, _, _ in answer_events(db, user, utcnow() - timedelta(days=MASTERY_DAYS)):
+        correct[topic] += credit
+        total[topic] += 1
     return [
         TopicMastery(
             topic=topic,
@@ -109,6 +102,64 @@ def topic_mastery(db: Session, user: UserRow) -> list[TopicMastery]:
         )
         for topic in sorted(total)
     ]
+
+
+def course_readiness(db: Session, user: UserRow) -> list[CourseReadiness]:
+    """How ready the student is for each course's exam, from their own answers (PRG-05). No AI.
+
+    A course's topics are the topics of its exam questions. A topic's level is the credit on
+    its latest answers (exams.mastery.RECENT, last MASTERY_DAYS days); a topic never answered
+    counts as 0, so the number only rises when the student covers the whole course.
+    percent = mean level over all topics. Exams without a course form one extra row.
+    """
+    from src.exams import mastery
+    from src.exams.service import answer_events
+
+    exams = list(db.scalars(select(ExamRow).where(ExamRow.user_id == user.id)))
+    if not exams:
+        return []
+    course_of = {exam.id: exam.course_id for exam in exams}
+    questions = db.scalars(
+        select(QuestionRow).where(
+            QuestionRow.exam_id.in_(list(course_of)), QuestionRow.status != "rejected"
+        )
+    )
+    names: dict[int | None, dict[str, str]] = defaultdict(dict)
+    for question in questions:
+        key = mastery.topic_key(question.topic)
+        names[course_of[question.exam_id]].setdefault(key, question.topic or "General")
+    events = answer_events(db, user, utcnow() - timedelta(days=MASTERY_DAYS))
+    courses = {c.id: c for c in db.scalars(select(CourseRow).where(CourseRow.user_id == user.id))}
+    result = []
+    for course_id, topics in names.items():
+        history = [(topic, credit) for _, topic, credit, _, cid in events if cid == course_id]
+        levels = {k: v for k, v in mastery.topic_levels(history).items() if k in topics}
+        percent = None
+        if levels:
+            percent = round(100 * sum(mastery.level(v) for v in levels.values()) / len(topics))
+        weakest = sorted(levels, key=lambda k: (mastery.level(levels[k]), k))[:3]
+        course = courses.get(course_id) if course_id is not None else None
+        result.append(
+            CourseReadiness(
+                course_id=course_id,
+                code=course.code if course else "",
+                name=course.name if course else "",
+                color=course.color if course else "#5a5f67",
+                percent=percent,
+                topics=len(topics),
+                answered_topics=len(levels),
+                weakest=[
+                    TopicMastery(
+                        topic=topics[k],
+                        correct=levels[k][0],
+                        total=levels[k][1],
+                        accuracy=round(mastery.level(levels[k]), 3),
+                    )
+                    for k in weakest
+                ],
+            )
+        )
+    return sorted(result, key=lambda r: (r.course_id is None, r.code))
 
 
 def course_progress(db: Session, user: UserRow) -> list[CourseProgress]:
