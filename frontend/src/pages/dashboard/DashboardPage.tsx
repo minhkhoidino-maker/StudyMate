@@ -26,7 +26,7 @@ import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Chip } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
-import { countdown, dateTime, hhmm } from '../../lib/dates'
+import { countdown, dateTime, formatTimeRange, useTimeFormat } from '../../lib/dates'
 import type { Model } from '../../api/client'
 
 const DISMISS_KEY = 'studymate.dismissedRisks'
@@ -43,6 +43,7 @@ function readDismissed(): number[] {
  * (DSH-01..06, PRG-05). */
 export default function DashboardPage() {
   const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const { data: user } = useMe()
   const today = useToday()
   const { data: courses = [] } = useCourses()
@@ -152,7 +153,7 @@ export default function DashboardPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{taskTitle(s.task_id)}</p>
                       <p className="text-sm text-muted tabular-nums">
-                        {c?.code} · {hhmm(s.start)}–{hhmm(s.end)}
+                        {c?.code} · {formatTimeRange(s.start, s.end, timeFormat)}
                       </p>
                     </div>
                     <SessionActions session={s} />
@@ -188,7 +189,7 @@ export default function DashboardPage() {
                       <Chip tone={tone}>{t(`dashboard.riskLevel.${d.risk}`)}</Chip>
                     </div>
                     <p className="text-sm text-muted tabular-nums">
-                      {course(d.course_id)?.code} · {dateTime(d.deadline, i18n.language)} ·{' '}
+                      {course(d.course_id)?.code} · {dateTime(d.deadline, i18n.language, timeFormat)} ·{' '}
                       {t('dashboard.countdown', left)}
                     </p>
                     <div

@@ -10,11 +10,12 @@ import {
   type WeekProgress,
 } from '../../api/hooks/progress'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
-import { addDays, dateTime, isoDate, parseDate, startOfWeek } from '../../lib/dates'
+import { addDays, dateTime, isoDate, parseDate, startOfWeek, useTimeFormat } from '../../lib/dates'
 
 /** Progress: planned vs actual, topic mastery, course progress, weekly report (PRG-01..04). */
 export default function ProgressPage() {
   const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const [monday, setMonday] = useState(() => startOfWeek(new Date()))
   const week = useWeekProgress(isoDate(monday))
   const topics = useTopicMastery()
@@ -142,7 +143,7 @@ export default function ProgressPage() {
                   <span className="text-sm text-muted">
                     {c.next_deadline
                       ? t('progress.nextDeadline', {
-                          when: dateTime(c.next_deadline, i18n.language),
+                          when: dateTime(c.next_deadline, i18n.language, timeFormat),
                         })
                       : t('progress.noDeadline')}
                   </span>

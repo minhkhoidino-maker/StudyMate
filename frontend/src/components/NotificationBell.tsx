@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { useMarkAllRead, useMarkRead, useNotifications } from '../api/hooks/notifications'
-import { dateTime } from '../lib/dates'
+import { dateTime, useTimeFormat } from '../lib/dates'
 
 const SHOWN_KEY = 'studymate.notified'
 
 /** Bell with unread count, dropdown center, and browser notifications after permission (NTF-01..03). */
 export function NotificationBell() {
   const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const { data = [] } = useNotifications()
   const markRead = useMarkRead()
   const markAll = useMarkAllRead()
@@ -113,7 +114,7 @@ export function NotificationBell() {
                         {n.text}
                       </span>
                       <span className="text-xs text-muted">
-                        {dateTime(n.created_at, i18n.language)}
+                        {dateTime(n.created_at, i18n.language, timeFormat)}
                       </span>
                     </button>
                   </li>

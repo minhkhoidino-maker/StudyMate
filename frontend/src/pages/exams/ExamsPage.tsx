@@ -18,7 +18,7 @@ import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Chip } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
-import { dateTime } from '../../lib/dates'
+import { dateTime, useTimeFormat } from '../../lib/dates'
 import { ExamForm } from './ExamForm'
 import { usePracticeMode } from '../../lib/practiceMode'
 import { StopToggle } from './StopToggle'
@@ -34,6 +34,7 @@ const ON_CARD = 'h-8 bg-surface! hover:bg-surface-3!'
  */
 export default function ExamsPage() {
   const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const navigate = useNavigate()
   const exams = useExams()
   const attempts = useAttempts()
@@ -181,7 +182,7 @@ export default function ExamsPage() {
                         verified: exam.verified_count,
                         total: exam.question_count,
                       })}{' '}
-                      · {dateTime(exam.created_at, i18n.language)}
+                      · {dateTime(exam.created_at, i18n.language, timeFormat)}
                       {score != null && ` · ${t('exams.lastScore', { score })}`}
                     </p>
                   </div>
@@ -244,7 +245,7 @@ export default function ExamsPage() {
                   <span className="min-w-0 flex-1 truncate">{title(a.exam_id)}</span>
                   <span className="text-sm text-muted">{t(`exams.modes.${a.mode}`)}</span>
                   <span className="text-sm text-muted tabular-nums">
-                    {dateTime(a.started_at, i18n.language)}
+                    {dateTime(a.started_at, i18n.language, timeFormat)}
                   </span>
                   {a.submitted_at ? (
                     <span className="w-14 text-right font-medium tabular-nums">{a.score}%</span>
