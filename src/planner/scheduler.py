@@ -222,6 +222,7 @@ def _fill(
     day_used: dict[int, int],
     prefs: StudyPreferences,
     today: date,
+    allow_partial: bool = True,
 ) -> list[StudySession]:
     """Greedy earliest-slot-first fill (Step 4)."""
     cap_per_day = round(prefs.max_hours_per_day * 60)
@@ -262,7 +263,9 @@ def _fill(
                     cutoff[best.id] - cursor,
                 )
             )
-            if length < MIN_SESSION_MIN:
+            desired_len = min(prefs.session_minutes, MAX_SESSION_MIN, remaining[best.id])
+            target_len = MIN_SESSION_MIN if allow_partial else max(MIN_SESSION_MIN, desired_len)
+            if length < target_len:
                 ineligible.add(best.id)
                 continue
             on_date, s_time = _to_date_time(today, cursor)
@@ -331,17 +334,56 @@ def build_plan(
                 cutoff[t.id] = (buffer_day - today).days * DAY_MIN
             else:
                 cutoff[t.id] = deadline[t.id]
-        new = _fill(timeline, tasks, remaining, cutoff, deadline, day_used, prefs, today)
+        new = _fill(
+            timeline,
+            tasks,
+            remaining,
+            cutoff,
+            deadline,
+            day_used,
+            prefs,
+            today,
+            allow_partial=False,
+        )
 
-        exams = [t for t in tasks if t.type == TaskType.exam and buffer > 0 and remaining[t.id]]
-        if exams:  # pass 2: "buffer day when possible"
+        if any(remaining[t.id] >= MIN_SESSION_MIN for t in tasks):
             used = [
-                (a, _ceil_grid(b + prefs.break_minutes))
+                (a - prefs.break_minutes, _ceil_grid(b + prefs.break_minutes))
                 for s in new
                 for a, b in [_session_interval(today, s)]
             ]
             leftover = _usable(_subtract(timeline, used))
-            new += _fill(leftover, exams, remaining, deadline, deadline, day_used, prefs, today)
+            new += _fill(
+                leftover,
+                tasks,
+                remaining,
+                cutoff,
+                deadline,
+                day_used,
+                prefs,
+                today,
+                allow_partial=True,
+            )
+
+        exams = [t for t in tasks if t.type == TaskType.exam and buffer > 0 and remaining[t.id]]
+        if exams:  # pass 3: "buffer day when possible"
+            used = [
+                (a - prefs.break_minutes, _ceil_grid(b + prefs.break_minutes))
+                for s in new
+                for a, b in [_session_interval(today, s)]
+            ]
+            leftover = _usable(_subtract(timeline, used))
+            new += _fill(
+                leftover,
+                exams,
+                remaining,
+                deadline,
+                deadline,
+                day_used,
+                prefs,
+                today,
+                allow_partial=True,
+            )
 
     sessions = sorted(fixed + new, key=lambda s: (s.on_date, s.start, s.end, s.task_id, s.id))
     shortfalls = {tid: round(m / 60, 2) for tid, m in sorted(remaining.items()) if m > 0}
@@ -414,3 +456,154 @@ def check_move(
 def minutes_between(start: time, end: time) -> int:
     """Length of a session in minutes (SCH-06 progress)."""
     return _tod(end) - _tod(start)
+
+
+def day_free_timeline(
+    day: date,
+    now: datetime,
+    slots: list[FreeSlot],
+    prefs: StudyPreferences | None = None,
+) -> list[Interval]:
+    """Local minute intervals [start, end) on `day` allowed by free slots, rest, buffers, prefs."""
+    today = now.date()
+    now_min = now.hour * 60 + now.minute
+    raw_timeline = build_timeline(
+        now_min=now_min,
+        today=today,
+        last_day=day,
+        slots=slots,
+        fixed=[],
+        prefs=prefs,
+    )
+    day_offset = (day - today).days * DAY_MIN
+    intervals: list[Interval] = []
+    for a, b in raw_timeline:
+        local_a = max(0, a - day_offset)
+        local_b = min(DAY_MIN, b - day_offset)
+        if local_b > local_a:
+            intervals.append((local_a, local_b))
+    return intervals
+
+
+def shift_overlapping_sessions(
+    modified: StudySession,
+    overlapping: list[StudySession],
+    all_sessions: list[StudySession],
+    slots: list[FreeSlot],
+    tasks: dict[int, Task],
+    prefs: StudyPreferences | None = None,
+    now: datetime | None = None,
+    tz: tzinfo | None = None,
+    after_study_session: bool = True,
+) -> tuple[list[tuple[StudySession, time, time]] | None, str | None]:
+    """Cascading shift for planned sessions displaced by resizing, moving, or new busy slots.
+
+    Finds the earliest valid slot on the same day for each displaced session, respecting
+    break_minutes between sessions, rest intervals, preferred windows, class buffers,
+    free time, grid rules, and task deadlines.
+    Returns (updates, None) where updates is a list of (session, new_start, new_end),
+    or (None, failure_reason).
+    """
+    tz = _tz(tz)
+    day = modified.on_date
+    now_dt = now or datetime.now(tz)
+    now_naive = now_dt.replace(tzinfo=None)
+    break_min = prefs.break_minutes if prefs else 10
+
+    def _is_fixed_session(s: StudySession) -> bool:
+        is_past = datetime.combine(s.on_date, s.end) <= now_naive
+        return is_past or s.locked or s.status != SessionStatus.planned
+
+    # Directly overlapping sessions must be movable
+    for s in overlapping:
+        if _is_fixed_session(s):
+            return None, "Cannot push a locked, completed, or past session"
+
+    day_free_intervals = day_free_timeline(day, now_dt, slots, prefs)
+
+    # Movable planned sessions on `day` overlapping `modified` or at/after `modified.start`
+    overlap_ids = {s.id for s in overlapping}
+    mod_start = _tod(modified.start)
+    mod_end = _tod(modified.end)
+
+    movable_after: list[StudySession] = []
+    fixed_on_day: list[Interval] = []
+    if mod_end > mod_start:
+        fixed_on_day.append((mod_start, mod_end))
+
+    for s in all_sessions:
+        if s.id == modified.id or s.on_date != day:
+            continue
+        if not _is_fixed_session(s) and (s.id in overlap_ids or _tod(s.start) >= mod_start):
+            movable_after.append(s)
+        else:
+            fixed_on_day.append((_tod(s.start), _tod(s.end)))
+
+    movable_after.sort(key=lambda s: _tod(s.start))
+    available_timeline = _subtract(day_free_intervals, fixed_on_day)
+
+    updates: list[tuple[StudySession, time, time]] = []
+    cursor_min = _ceil_grid(mod_end + break_min) if after_study_session else mod_end
+
+    for s in movable_after:
+        s_start = _tod(s.start)
+        s_end = _tod(s.end)
+        dur = s_end - s_start
+
+        # If this session wasn't directly overlapping, is >= cursor_min, and still fits in place
+        # within available_timeline, keep it where it is without creating unnecessary gaps.
+        fits_in_place = (
+            s.id not in overlap_ids
+            and s_start >= cursor_min
+            and any(a <= s_start and s_end <= b for a, b in available_timeline)
+        )
+        if fits_in_place:
+            available_timeline = _subtract(available_timeline, [(s_start, s_end)])
+            cursor_min = _ceil_grid(s_end + break_min)
+            continue
+
+        task = tasks.get(s.task_id)
+        if not task:
+            return None, "Task not found"
+
+        local_deadline = task.deadline.astimezone(tz)
+        deadline_end_min = (
+            (local_deadline.date() - day).days * DAY_MIN
+            + local_deadline.hour * 60
+            + local_deadline.minute
+        )
+
+        # If triggered by a blocking slot (e.g. busy/class), push downward from at least s_start
+        search_from = cursor_min if after_study_session else max(cursor_min, s_start)
+
+        placed = False
+        for iv_start, iv_end in available_timeline:
+            cand_start = max(iv_start, search_from)
+            if cand_start % GRID_MIN != 0:
+                cand_start = _ceil_grid(cand_start)
+
+            cand_end = cand_start + dur
+            if cand_end <= iv_end:
+                if cand_end > deadline_end_min:
+                    return None, f"Pushed session would exceed deadline for '{task.title}'"
+                if cand_end > DAY_MIN:
+                    return None, f"Pushed session for '{task.title}' exceeds day bounds"
+
+                new_start_time = time(cand_start // 60, cand_start % 60)
+                new_end_time = time(cand_end // 60, cand_end % 60)
+                if new_start_time != s.start or new_end_time != s.end:
+                    updates.append((s, new_start_time, new_end_time))
+
+                available_timeline = _subtract(available_timeline, [(cand_start, cand_end)])
+                cursor_min = _ceil_grid(cand_end + break_min)
+                placed = True
+                break
+
+        if not placed:
+            return (
+                None,
+                f"No available valid free time to push session for '{task.title}'",
+            )
+
+    return updates, None
+

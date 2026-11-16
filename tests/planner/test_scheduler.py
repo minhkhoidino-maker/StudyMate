@@ -301,7 +301,7 @@ def test_custom_class_buffer_hours():
 def test_custom_daily_rest_intervals():
     # Free slot covering 10:00 to 14:00
     slots = [slot(1, 1, 10, 14)]
-    t = task(1, 2, 2)
+    t = task(1, 3, 2)
 
     # By default, 11:00-13:00 is rest interval, leaving only 10:00-11:00 and 13:00-14:00 (1h each)
     # If custom rest interval is changed to 12:00-13:00 only:
@@ -318,3 +318,153 @@ def test_custom_daily_rest_intervals():
     # With custom rest (12-13), a session can be scheduled between 11:00 and 12:00.
     has_during_11_to_12 = any(s.start >= time(11, 0) and s.end <= time(12, 0) for s in sessions)
     assert has_during_11_to_12
+
+
+def test_shift_overlapping_sessions_skips_rest_interval():
+    from src.planner.scheduler import shift_overlapping_sessions
+
+    # Free time all day from 08:00 to 20:00
+    test_day = NOW.date() + timedelta(days=1)
+    slots = [slot(1, test_day.weekday(), 8, 20)]
+
+    # Tasks
+    t1 = task(1, 2, 5)
+    t2 = task(2, 2, 5)
+    tasks = {1: t1, 2: t2}
+
+    # Session 1 starts 10:00 to 11:00
+    # Session 2 was at 10:30 to 11:30 (or 11:00 to 12:00)
+    # If Session 1 is resized to 10:00 to 11:30, it overlaps Session 2.
+    # Note that 11:00 to 13:00 is default daily rest!
+    # So Session 2 cannot be placed between 11:00 and 13:00.
+    # It must be pushed down to 13:00 (the earliest valid slot after rest)!
+    s1_modified = StudySession(
+        id=1,
+        plan_id=1,
+        task_id=1,
+        on_date=test_day,
+        start=time(10, 0),
+        end=time(11, 30),
+        status=SessionStatus.planned,
+    )
+    s2 = StudySession(
+        id=2,
+        plan_id=1,
+        task_id=2,
+        on_date=test_day,
+        start=time(11, 0),
+        end=time(12, 0),
+        status=SessionStatus.planned,
+    )
+
+    prefs = StudyPreferences(user_id=1)
+    updates, err = shift_overlapping_sessions(
+        modified=s1_modified,
+        overlapping=[s2],
+        all_sessions=[s1_modified, s2],
+        slots=slots,
+        tasks=tasks,
+        prefs=prefs,
+        now=NOW,
+    )
+
+    assert err is None
+    assert updates is not None
+    assert len(updates) == 1
+    pushed_s, new_start, new_end = updates[0]
+    assert pushed_s.id == 2
+    # Since 11:00 - 13:00 is REST, s2 (duration 60m) must be pushed to 13:00 - 14:00
+    assert new_start == time(13, 0)
+    assert new_end == time(14, 0)
+
+
+def test_shift_overlapping_sessions_domino_respects_break_minutes():
+    from src.planner.scheduler import shift_overlapping_sessions
+
+    test_day = NOW.date() + timedelta(days=1)
+    slots = [slot(1, test_day.weekday(), 7, 20)]
+    tasks = {1: task(1, 2, 5), 2: task(2, 2, 5), 3: task(3, 2, 5)}
+
+    # s1 resized from 08:00-09:00 to 08:00-09:30 -> overlaps s2 (09:15-10:00).
+    # s3 is at 10:15-10:45 (does NOT overlap s1, but s2 pushed with 15m break collides with s3!).
+    s1_modified = StudySession(
+        id=1,
+        plan_id=1,
+        task_id=1,
+        on_date=test_day,
+        start=time(8, 0),
+        end=time(9, 30),
+        status=SessionStatus.planned,
+    )
+    s2 = StudySession(
+        id=2,
+        plan_id=1,
+        task_id=2,
+        on_date=test_day,
+        start=time(9, 15),
+        end=time(10, 0),
+        status=SessionStatus.planned,
+    )
+    s3 = StudySession(
+        id=3,
+        plan_id=1,
+        task_id=3,
+        on_date=test_day,
+        start=time(10, 15),
+        end=time(10, 45),
+        status=SessionStatus.planned,
+    )
+    # s4 is far away in the afternoon -> should stay untouched
+    s4 = StudySession(
+        id=4,
+        plan_id=1,
+        task_id=3,
+        on_date=test_day,
+        start=time(15, 0),
+        end=time(16, 0),
+        status=SessionStatus.planned,
+    )
+
+    prefs = StudyPreferences(user_id=1, break_minutes=10)
+    updates, err = shift_overlapping_sessions(
+        modified=s1_modified,
+        overlapping=[s2],
+        all_sessions=[s1_modified, s2, s3, s4],
+        slots=slots,
+        tasks=tasks,
+        prefs=prefs,
+        now=NOW,
+    )
+
+    assert err is None
+    assert updates is not None
+    by_id = {s.id: (ns, ne) for s, ns, ne in updates}
+    # 09:30 + 10m break -> ceil_grid = 09:45; s2 (45m) -> 09:45-10:30
+    assert by_id[2] == (time(9, 45), time(10, 30))
+    # 10:30 + 10m break -> 10:45; s3 (30m) hits 11:00-13:00 rest, so pushed to 13:00-13:30
+    assert by_id[3] == (time(13, 0), time(13, 30))
+    # s4 untouched
+    assert 4 not in by_id
+
+
+def test_prefers_full_session_minutes_over_30min_fragments():
+    # Day 1 has 08:00-11:00 (fits two 60m sessions + 15m break, leaving a 30m gap 10:30-11:00)
+    # Day 2 has 08:00-11:00 (plenty of room for full 60m sessions)
+    d1 = NOW.date() + timedelta(days=1)
+    d2 = NOW.date() + timedelta(days=2)
+    slots = [
+        slot(1, d1.weekday(), 8, 11),
+        slot(2, d2.weekday(), 8, 11),
+    ]
+    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=10)
+    tasks = [task(1, 2, 5), task(2, 2, 5)]  # two 2h tasks, total 4h
+
+    sessions, shortfalls = plan(tasks=tasks, slots=slots, prefs=prefs)
+    assert shortfalls == {}
+    # Every session should be a full 60-minute block (no 30-min fragment squeezed into 10:30-11:00)
+    assert len(sessions) == 4
+    for s in sessions:
+        assert (s.end.hour * 60 + s.end.minute) - (s.start.hour * 60 + s.start.minute) == 60
+
+
+

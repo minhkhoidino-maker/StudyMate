@@ -1,5 +1,5 @@
-import { Check, Flag, Plus, Timer, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState, type DragEvent } from 'react'
+import { Check, Flag, Lock, Plus, Timer, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ApiError } from '../../api/client'
@@ -21,14 +21,19 @@ import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Select } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
+import { TimeInput24 } from '../../components/ui/TimeInput'
 import {
   addDays,
+  formatHour,
+  formatTime,
+  formatTimeRange,
   fromMinutes,
   hhmm,
   isoDate,
   parseDate,
   startOfWeek,
   toMinutes,
+  useTimeFormat,
   weekday,
 } from '../../lib/dates'
 import { startFocus } from '../../lib/focusTimer'
@@ -150,6 +155,7 @@ function TimeGrid({
   onAddSession: (date: string, start: string) => void
 }) {
   const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const update = useUpdateSession()
   const [error, setError] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
@@ -160,16 +166,92 @@ function TimeGrid({
   const todayIso = isoDate(now)
   const nowMin = now.getHours() * 60 + now.getMinutes()
   const hours = Array.from({ length: (END - START) / 60 }, (_, i) => START / 60 + i)
+  const [resizing, setResizing] = useState<{ id: number; endMin: number } | null>(null)
+  const [draggingId, setDraggingId] = useState<number | null>(null)
+  const justResizedRef = useRef(false)
+
+  function startResize(e: React.PointerEvent, s: StudySession) {
+    e.stopPropagation()
+    e.preventDefault()
+    const target = e.currentTarget as HTMLElement
+    target.setPointerCapture(e.pointerId)
+    document.body.style.cursor = 'ns-resize'
+    document.body.style.userSelect = 'none'
+
+    const startMin = toMinutes(s.start)
+    const initialEndMin = toMinutes(s.end)
+    const minEndMin =
+      s.on_date === todayIso
+        ? Math.max(startMin + 30, Math.ceil(nowMin / SNAP) * SNAP)
+        : startMin + 30
+    const startY = e.clientY
+
+    let currentEndMin = initialEndMin
+    let didDrag = false
+
+    function onPointerMove(ev: PointerEvent) {
+      const deltaY = ev.clientY - startY
+      if (Math.abs(deltaY) > 2) didDrag = true
+      const deltaMin = Math.round(deltaY / PX / SNAP) * SNAP
+      const newEndMin = Math.max(
+        minEndMin,
+        Math.min(startMin + 120, Math.min(END, initialEndMin + deltaMin)),
+      )
+      currentEndMin = newEndMin
+      setResizing({ id: s.id, endMin: newEndMin })
+    }
+
+    function cleanup() {
+      target.removeEventListener('pointermove', onPointerMove)
+      target.removeEventListener('pointerup', onPointerUp)
+      target.removeEventListener('pointercancel', onPointerCancel)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      setResizing(null)
+    }
+
+    function onPointerCancel() {
+      cleanup()
+    }
+
+    async function onPointerUp() {
+      cleanup()
+      if (didDrag) {
+        justResizedRef.current = true
+        window.setTimeout(() => {
+          justResizedRef.current = false
+        }, 50)
+      }
+
+      if (currentEndMin !== initialEndMin) {
+        setError(null)
+        try {
+          await update.mutateAsync({
+            id: s.id,
+            body: { end: fromMinutes(currentEndMin) },
+          })
+        } catch (err) {
+          setError(err instanceof ApiError ? err.message : t('common.error'))
+        }
+      }
+    }
+
+    target.addEventListener('pointermove', onPointerMove)
+    target.addEventListener('pointerup', onPointerUp)
+    target.addEventListener('pointercancel', onPointerCancel)
+  }
 
   function onDragStart(e: DragEvent, s: StudySession) {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const grab = Math.round((e.clientY - rect.top) / PX)
     e.dataTransfer.setData('text/plain', JSON.stringify({ id: s.id, grab }))
     e.dataTransfer.effectAllowed = 'move'
+    setDraggingId(s.id)
   }
 
   async function onDrop(e: DragEvent, day: Date) {
     e.preventDefault()
+    setDraggingId(null)
     const raw = e.dataTransfer.getData('text/plain')
     if (!raw) return
     const { id, grab } = JSON.parse(raw) as { id: number; grab: number }
@@ -245,7 +327,7 @@ function TimeGrid({
                 className="absolute right-2 -translate-y-1/2 text-xs text-muted tabular-nums"
                 style={{ top: (h * 60 - START) * PX }}
               >
-                {String(h).padStart(2, '0')}:00
+                {formatHour(h, timeFormat)}
               </span>
             ))}
           </div>
@@ -261,7 +343,14 @@ function TimeGrid({
                 key={iso}
                 role="group"
                 aria-label={d.toDateString()}
-                onDragOver={(e) => e.preventDefault()}
+                onDragEnter={(e) => {
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'move'
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'move'
+                }}
                 onDrop={(e) => void onDrop(e, d)}
                 onClick={(e) => {
                   if (e.target === e.currentTarget) {
@@ -314,7 +403,7 @@ function TimeGrid({
                   return (
                     <div
                       key={`dl-${task.id}`}
-                      className="absolute inset-x-0.5 z-10 flex items-center gap-1 border-t-2 border-danger text-xs text-danger"
+                      className="pointer-events-none absolute inset-x-0.5 z-10 flex items-center gap-1 border-t-2 border-danger text-xs text-danger"
                       style={{ top: (minute - START) * PX }}
                     >
                       <Flag size={12} strokeWidth={1.5} aria-hidden />
@@ -323,23 +412,38 @@ function TimeGrid({
                   )
                 })}
                 {daySessions.map((s) => {
+                  const isThisResizing = resizing?.id === s.id
+                  const currentEnd = isThisResizing ? resizing.endMin : toMinutes(s.end)
                   const top = toMinutes(s.start) - START
-                  const height = toMinutes(s.end) - toMinutes(s.start)
+                  const height = currentEnd - toMinutes(s.start)
+                  const compact = height <= 35
                   const color = sessionColor(s, { tasks, courses })
                   const past = iso < todayIso || (iso === todayIso && toMinutes(s.end) <= nowMin)
                   const movable = s.status === 'planned' && !past
                   const task = tasks.find((x) => x.id === s.task_id)
+                  const ignorePointer =
+                    (draggingId !== null && draggingId !== s.id) ||
+                    (resizing !== null && !isThisResizing)
                   return (
                     <button
                       key={s.id}
                       type="button"
-                      draggable={movable}
+                      draggable={movable && !isThisResizing}
                       onDragStart={(e) => onDragStart(e, s)}
-                      onClick={() => onOpen(s)}
+                      onDragEnd={() => setDraggingId(null)}
+                      onClick={() => {
+                        if (justResizedRef.current) {
+                          justResizedRef.current = false
+                          return
+                        }
+                        onOpen(s)
+                      }}
                       title={s.reason}
-                      className={`pressable absolute inset-x-1 z-20 flex flex-col overflow-hidden rounded-md px-1.5 py-1 text-left text-xs text-ink ${
-                        past || s.status !== 'planned' ? 'opacity-60' : ''
-                      } ${movable ? 'cursor-grab' : ''}`}
+                      className={`pressable absolute inset-x-1 z-20 flex flex-col overflow-hidden rounded-md px-1.5 text-left text-xs text-ink ${
+                        compact ? 'justify-center py-0.5' : 'py-1'
+                      } ${past || s.status !== 'planned' ? 'opacity-60' : ''} ${
+                        movable ? 'cursor-grab' : ''
+                      } ${ignorePointer ? 'pointer-events-none' : ''}`}
                       style={{
                         top: top * PX,
                         height: Math.max(height * PX, 20),
@@ -347,13 +451,61 @@ function TimeGrid({
                         borderLeft: `3px solid ${color}`,
                       }}
                     >
-                      <span className="flex items-center gap-1 truncate font-medium">
-                        {s.status === 'done' && <Check size={12} strokeWidth={2} aria-hidden />}
-                        {task?.title}
-                      </span>
-                      <span className="tabular-nums text-muted">
-                        {hhmm(s.start)}–{hhmm(s.end)}
-                      </span>
+                      {compact ? (
+                        <span className="flex w-full items-center gap-1 leading-none">
+                          {s.status === 'done' && (
+                            <Check size={11} strokeWidth={2} className="shrink-0" aria-hidden />
+                          )}
+                          <span className="truncate font-medium">{task?.title}</span>
+                          <span className="ml-auto shrink-0 tabular-nums text-[11px] text-muted">
+                            {formatTimeRange(
+                              s.start,
+                              isThisResizing ? fromMinutes(currentEnd) : s.end,
+                              timeFormat,
+                            )}
+                          </span>
+                          {s.locked && (
+                            <Lock
+                              size={10}
+                              strokeWidth={2}
+                              className="shrink-0 text-muted"
+                              aria-label={t('session.lock')}
+                            />
+                          )}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="flex w-full items-center gap-1 font-medium">
+                            {s.status === 'done' && (
+                              <Check size={12} strokeWidth={2} className="shrink-0" aria-hidden />
+                            )}
+                            <span className="truncate">{task?.title}</span>
+                            {s.locked && (
+                              <Lock
+                                size={11}
+                                strokeWidth={2}
+                                className="ml-auto shrink-0 text-muted"
+                                aria-label={t('session.lock')}
+                              />
+                            )}
+                          </span>
+                          <span className="tabular-nums text-muted">
+                            {formatTimeRange(
+                              s.start,
+                              isThisResizing ? fromMinutes(currentEnd) : s.end,
+                              timeFormat,
+                            )}
+                          </span>
+                        </>
+                      )}
+                      {movable && (
+                        <span
+                          aria-hidden
+                          onPointerDown={(e) => startResize(e, s)}
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
+                        />
+                      )}
                     </button>
                   )
                 })}
@@ -388,6 +540,7 @@ function MonthGrid({
   onPickDay: (day: Date) => void
 }) {
   const { i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const todayIso = isoDate(new Date())
   const names = useMemo(
     () =>
@@ -433,7 +586,7 @@ function MonthGrid({
                   className="size-1.5 shrink-0 rounded-full"
                   style={{ background: sessionColor(s, { tasks, courses }) }}
                 />
-                {hhmm(s.start)}
+                {formatTime(s.start, timeFormat)}
               </span>
             ))}
             {daySessions.length > 3 && (
@@ -460,10 +613,12 @@ function SessionDialog({
   courses,
 }: Lookup & { session: StudySession | null; onClose: () => void }) {
   const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const update = useUpdateSession()
   const del = useDeleteSession()
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
+  const [duration, setDuration] = useState(60)
   const [error, setError] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
@@ -471,6 +626,7 @@ function SessionDialog({
     if (session) {
       setDate(session.on_date)
       setTime(hhmm(session.start))
+      setDuration(toMinutes(session.end) - toMinutes(session.start))
       setError(null)
       setConfirmingDelete(false)
     }
@@ -480,12 +636,11 @@ function SessionDialog({
 
   async function move() {
     if (!session) return
-    const length = toMinutes(session.end) - toMinutes(session.start)
     const startMin = toMinutes(time)
     try {
       await update.mutateAsync({
         id: session.id,
-        body: { on_date: date, start: fromMinutes(startMin), end: fromMinutes(startMin + length) },
+        body: { on_date: date, start: fromMinutes(startMin), end: fromMinutes(startMin + duration) },
       })
       setError(null)
     } catch (err) {
@@ -503,7 +658,7 @@ function SessionDialog({
     : 0
 
   return (
-    <Dialog open={session !== null} onClose={onClose} title={task?.title ?? ''}>
+    <Dialog open={session !== null} onClose={onClose} title={task?.title ?? ''} initialFocus="dialog">
       {session && (
         <div className="flex flex-col gap-4">
           <p className="text-muted tabular-nums">
@@ -516,7 +671,7 @@ function SessionDialog({
                 month: 'long',
               },
             )}{' '}
-            · {hhmm(session.start)}–{hhmm(session.end)}
+            · {formatTimeRange(session.start, session.end, timeFormat)}
           </p>
           {task && (
             <div className="rounded-md bg-surface-2 p-3 text-sm">
@@ -546,13 +701,23 @@ function SessionDialog({
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
               />
-              <Field
+              <TimeInput24
                 label={t('schedule.moveTime')}
-                type="time"
-                step={900}
+                minuteStep={15}
                 value={time}
-                onChange={(e) => setTime(e.target.value)}
+                onChange={setTime}
               />
+              <Select
+                label={t('schedule.moveDuration')}
+                value={duration}
+                onChange={(e) => setDuration(Number(e.target.value))}
+              >
+                {[30, 45, 60, 75, 90, 105, 120].map((mins) => (
+                  <option key={mins} value={mins}>
+                    {t('schedule.minutesFormat', { count: mins })}
+                  </option>
+                ))}
+              </Select>
               <Button type="submit" variant="secondary">
                 {t('schedule.move')}
               </Button>
@@ -724,26 +889,24 @@ function CreateSessionDialog({
           required
         />
         <div className="grid grid-cols-2 gap-3">
-          <Field
+          <TimeInput24
             label={t('schedule.sessionStart')}
-            type="time"
-            step={900}
+            minuteStep={15}
             value={start}
-            onChange={(e) => {
-              setStart(e.target.value)
-              const newStart = toMinutes(e.target.value)
+            onChange={(val) => {
+              setStart(val)
+              const newStart = toMinutes(val)
               if (toMinutes(end) <= newStart) {
                 setEnd(fromMinutes(Math.min(newStart + defaultDuration, END)))
               }
             }}
             required
           />
-          <Field
+          <TimeInput24
             label={t('schedule.sessionEnd')}
-            type="time"
-            step={900}
+            minuteStep={15}
             value={end}
-            onChange={(e) => setEnd(e.target.value)}
+            onChange={setEnd}
             required
           />
         </div>

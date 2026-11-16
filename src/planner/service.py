@@ -84,6 +84,86 @@ def _slot_row(user: UserRow, body: FreeSlotCreate) -> FreeSlotRow:
     )
 
 
+def _push_sessions_for_blocking_slots(
+    db: Session,
+    user: UserRow,
+    blocking_slots: list[FreeSlot],
+    all_slots: list[FreeSlot],
+) -> None:
+    """Push future planned sessions displaced by newly added busy/class slots."""
+    if not blocking_slots:
+        return
+    plan = current_plan_row(db, user)
+    if plan is None:
+        return
+
+    now = local_now()
+    now_naive = now.replace(tzinfo=None)
+    all_sessions = _session_rows(db, plan.id)
+    prefs = _prefs(db, user)
+    buffer_min = round(prefs.class_buffer_hours * 60) if prefs.class_buffer_hours is not None else 0
+
+    future_planned = [
+        s
+        for s in all_sessions
+        if s.status == SessionStatus.planned.value
+        and datetime.combine(s.on_date, s.end) > now_naive
+    ]
+    if not future_planned:
+        return
+
+    by_day: dict[date, list[StudySessionRow]] = {}
+    for s in future_planned:
+        s_start = scheduler._tod(s.start)
+        s_end = scheduler._tod(s.end)
+        for bs in blocking_slots:
+            if not scheduler._slot_on(bs, s.on_date):
+                continue
+            b_start = scheduler._tod(bs.start)
+            b_end = scheduler._tod(bs.end)
+            if bs.kind == SlotKind.class_time:
+                b_start = max(0, b_start - buffer_min)
+                b_end = min(scheduler.DAY_MIN, b_end + buffer_min)
+            if s_start < b_end and b_start < s_end:
+                by_day.setdefault(s.on_date, []).append(s)
+                break
+
+    if not by_day:
+        return
+
+    all_tasks = {t.id: Task.model_validate(t) for t in _open_tasks(db, user)}
+    row_map = {s.id: s for s in all_sessions}
+
+    for day, day_overlapping in sorted(by_day.items()):
+        earliest = min(day_overlapping, key=lambda s: scheduler._tod(s.start))
+        dummy_modified = StudySession(
+            id=-1,
+            plan_id=plan.id,
+            task_id=earliest.task_id,
+            on_date=day,
+            start=earliest.start,
+            end=earliest.start,
+        )
+        updates, push_err = scheduler.shift_overlapping_sessions(
+            modified=dummy_modified,
+            overlapping=[StudySession.model_validate(s) for s in day_overlapping],
+            all_sessions=[StudySession.model_validate(s) for s in all_sessions],
+            slots=all_slots,
+            tasks=all_tasks,
+            prefs=prefs,
+            now=now,
+            after_study_session=False,
+        )
+        if push_err:
+            db.rollback()
+            raise AppError("MOVE_REJECTED", push_err, 409, {"reason": push_err})
+        if updates:
+            for pushed_session, new_s, new_e in updates:
+                pushed_row = row_map.get(pushed_session.id)
+                if pushed_row:
+                    pushed_row.start, pushed_row.end = new_s, new_e
+
+
 def replace_weekly_slots(
     db: Session, user: UserRow, body: list[FreeSlotCreate]
 ) -> list[FreeSlotRow]:
@@ -97,7 +177,18 @@ def replace_weekly_slots(
     db.execute(
         delete(FreeSlotRow).where(FreeSlotRow.user_id == user.id, FreeSlotRow.weekday.is_not(None))
     )
-    db.add_all(_slot_row(user, slot) for slot in body)
+    new_rows = [_slot_row(user, slot) for slot in body]
+    db.add_all(new_rows)
+    db.flush()
+
+    all_slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    blocking = [
+        FreeSlot.model_validate(r)
+        for r in new_rows
+        if r.kind in (SlotKind.busy.value, SlotKind.class_time.value)
+    ]
+    _push_sessions_for_blocking_slots(db, user, blocking, all_slots)
+
     db.commit()
     return list_slots(db, user)
 
@@ -106,6 +197,12 @@ def create_slot(db: Session, user: UserRow, body: FreeSlotCreate) -> FreeSlotRow
     """Add one slot, usually a one-off exception by date (SCH-03)."""
     row = _slot_row(user, body)
     db.add(row)
+    db.flush()
+
+    if row.kind in (SlotKind.busy.value, SlotKind.class_time.value):
+        all_slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+        _push_sessions_for_blocking_slots(db, user, [FreeSlot.model_validate(row)], all_slots)
+
     db.commit()
     return row
 
@@ -352,6 +449,13 @@ def update_session(
         moved = StudySession.model_validate(row).model_copy(
             update={k: changes[k] for k in ("on_date", "start", "end") if changes.get(k)}
         )
+        now_naive = now.replace(tzinfo=None)
+        is_moved_slot = (moved.on_date != row.on_date) or (moved.start != row.start)
+        if (is_moved_slot and datetime.combine(moved.on_date, moved.start) < now_naive) or (
+            datetime.combine(moved.on_date, moved.end) <= now_naive
+        ):
+            raise AppError("MOVE_REJECTED", "Cannot move a session into the past", 409)
+
         all_plan_sessions = _session_rows(db, row.plan_id)
         others = [StudySession.model_validate(s) for s in all_plan_sessions if s.id != row.id]
         slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
@@ -366,7 +470,13 @@ def update_session(
             and scheduler._tod(moved.start) < scheduler._tod(s.end)
         ]
 
-        if len(overlapping) == 1:
+        dur_before = scheduler.minutes_between(row.start, row.end)
+        dur_after = scheduler.minutes_between(moved.start, moved.end)
+        is_resize = dur_after != dur_before
+        is_moved_slot = (moved.on_date != row.on_date) or (moved.start != row.start)
+
+        # 1) If exactly one overlapping session, same duration, and user moved start/date -> Swap
+        if len(overlapping) == 1 and not is_resize and is_moved_slot:
             target_row = overlapping[0]
             target_past = (
                 datetime.combine(target_row.on_date, target_row.end) <= now.replace(tzinfo=None)
@@ -435,6 +545,43 @@ def update_session(
                 moved_b.start,
                 moved_b.end,
             )
+        # 2) If overlapping sessions exist when resizing (or moving without swap), push them down!
+        elif overlapping:
+            # Check if modified session itself fits in free time (ignoring overlapping ones)
+            overlap_ids = {o.id for o in overlapping}
+            others_without_overlap = [s for s in others if s.id not in overlap_ids]
+            reason = scheduler.check_move(
+                moved, Task.model_validate(task), slots, others_without_overlap
+            )
+            if reason:
+                raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
+
+            all_tasks = {t.id: Task.model_validate(t) for t in _open_tasks(db, user)}
+            if task.id not in all_tasks:
+                all_tasks[task.id] = Task.model_validate(task)
+
+            prefs = _prefs(db, user)
+            updates, push_err = scheduler.shift_overlapping_sessions(
+                modified=moved,
+                overlapping=[StudySession.model_validate(s) for s in overlapping],
+                all_sessions=[StudySession.model_validate(s) for s in all_plan_sessions],
+                slots=slots,
+                tasks=all_tasks,
+                prefs=prefs,
+                now=now,
+            )
+            if push_err:
+                raise AppError("MOVE_REJECTED", push_err, 409, {"reason": push_err})
+
+            # Apply shift updates to database rows
+            row_map = {s.id: s for s in all_plan_sessions}
+            if updates:
+                for pushed_session, new_s, new_e in updates:
+                    pushed_row = row_map.get(pushed_session.id)
+                    if pushed_row:
+                        pushed_row.start, pushed_row.end = new_s, new_e
+
+            row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
         else:
             reason = scheduler.check_move(moved, Task.model_validate(task), slots, others)
             if reason:

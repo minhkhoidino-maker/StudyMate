@@ -17,7 +17,9 @@ import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Segmented, Toggle } from '../../components/ui/Form'
 import { Loading } from '../../components/ui/States'
+import { TimeInput24 } from '../../components/ui/TimeInput'
 import { setLanguage, type Language } from '../../i18n'
+import { setTimeFormat, useTimeFormat, type TimeFormat } from '../../lib/dates'
 import { SHOW_WHY_KEY } from '../chat/ChatThread'
 import { CoursesSection } from './CoursesSection'
 
@@ -291,17 +293,19 @@ function Study() {
         onChange={(e) => set('class_buffer_hours', e.target.value)}
       />
       <div className="grid grid-cols-2 gap-2">
-        <Field
+        <TimeInput24
           label={t('settings.preferredStart')}
-          type="time"
+          minuteStep={15}
+          allowEmpty
           value={values.preferred_start}
-          onChange={(e) => set('preferred_start', e.target.value)}
+          onChange={(v) => set('preferred_start', v)}
         />
-        <Field
+        <TimeInput24
           label={t('settings.preferredEnd')}
-          type="time"
+          minuteStep={15}
+          allowEmpty
           value={values.preferred_end}
-          onChange={(e) => set('preferred_end', e.target.value)}
+          onChange={(v) => set('preferred_end', v)}
         />
       </div>
 
@@ -345,34 +349,35 @@ function Study() {
               >
                 <div className="flex flex-1 items-center gap-2">
                   <span className="text-xs font-medium text-muted">{t('settings.restStart')}:</span>
-                  <input
-                    type="time"
+                  <TimeInput24
                     required
+                    minuteStep={5}
+                    aria-label={t('settings.restStart')}
                     value={interval.start}
-                    onChange={(e) => updateInterval(idx, 'start', e.target.value)}
-                    className="h-9 rounded-md border border-line bg-surface px-2 text-sm text-ink"
+                    onChange={(v) => updateInterval(idx, 'start', v)}
+                    selectClassName="!h-9 text-sm"
                   />
                 </div>
                 <div className="flex flex-1 items-center gap-2">
                   <span className="text-xs font-medium text-muted">{t('settings.restEnd')}:</span>
-                  <input
-                    type="time"
+                  <TimeInput24
                     required
+                    minuteStep={5}
+                    aria-label={t('settings.restEnd')}
                     value={interval.end}
-                    onChange={(e) => updateInterval(idx, 'end', e.target.value)}
-                    className="h-9 rounded-md border border-line bg-surface px-2 text-sm text-ink"
+                    onChange={(v) => updateInterval(idx, 'end', v)}
+                    selectClassName="!h-9 text-sm"
                   />
                 </div>
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  className="!h-9 !w-9 p-0 text-danger hover:bg-danger/10"
+                  className="pressable grid size-9 shrink-0 place-items-center rounded-md text-danger hover:bg-danger/10"
                   aria-label={t('settings.removeRestInterval')}
                   title={t('settings.removeRestInterval')}
                   onClick={() => removeInterval(idx)}
                 >
-                  <Trash2 className="size-4" />
-                </Button>
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
               </div>
             ))}
           </div>
@@ -450,6 +455,7 @@ function Appearance() {
   const { t, i18n } = useTranslation()
   const { data: user } = useMe()
   const update = useUpdateMe()
+  const timeFormat = useTimeFormat()
   if (!user) return <Loading />
   return (
     <div className="flex flex-col gap-6">
@@ -483,6 +489,18 @@ function Appearance() {
           ]}
         />
         <p className="text-sm text-muted">{t('settings.replyLanguage')}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="font-medium">{t('settings.timeFormat')}</p>
+        <Segmented<TimeFormat>
+          label={t('settings.timeFormat')}
+          value={timeFormat}
+          onChange={setTimeFormat}
+          options={(['24h', '12h'] as const).map((x) => ({
+            value: x,
+            label: t(`settings.timeFormats.${x}`),
+          }))}
+        />
       </div>
     </div>
   )

@@ -9,6 +9,7 @@ import { fromLocalInput, toLocalInput } from '../../lib/dates'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
 import { Select } from '../ui/Form'
+import { DateTimeInput24 } from '../ui/TimeInput'
 
 type Draft = Model<'TaskCreate'>
 const TYPES = ['assignment', 'lab', 'quiz', 'exam', 'self_study'] as const
@@ -94,13 +95,10 @@ export function TaskConfirmCard({
               </option>
             ))}
           </Select>
-          <Field
+          <DateTimeInput24
             label={t('tasks.deadline')}
-            type="datetime-local"
             value={toLocalInput(new Date(d.deadline))}
-            onChange={(e) =>
-              e.target.value && patch(i, { deadline: fromLocalInput(e.target.value) })
-            }
+            onChange={(v) => v && patch(i, { deadline: fromLocalInput(v) })}
           />
           <Field
             label={t('tasks.hours')}

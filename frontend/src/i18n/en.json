@@ -196,7 +196,17 @@
     "shortfall": "{{title}}: {{hours}} h could not be placed",
     "shortfallHelp": "Add free time, lower the estimated hours, or mark a task optional. Nothing is dropped silently.",
     "accept": "Add to schedule",
-    "accepted": "Added to your schedule."
+    "accepted": "Added to your schedule.",
+    "viewMode": "Preview mode",
+    "views": {
+      "calendar": "Week calendar",
+      "list": "List"
+    },
+    "legendAdded": "New",
+    "legendKept": "Kept",
+    "legendRemoved": "Removed",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week"
   },
   "session": {
     "done": "Done",
@@ -277,7 +287,9 @@
     "score": "Score {{score}}.",
     "moveDate": "Date",
     "moveTime": "Start time",
-    "move": "Move",
+    "moveDuration": "Duration",
+    "minutesFormat": "{{count}} min",
+    "move": "Save",
     "addSession": "Add session",
     "addSessionTitle": "Add study session",
     "deleteSession": "Delete session",
@@ -286,7 +298,13 @@
     "sessionDate": "Date",
     "sessionStart": "Start time",
     "sessionEnd": "End time",
-    "noOpenTasks": "No unfinished tasks found. Create a task first."
+    "noOpenTasks": "No unfinished tasks found. Create a task first.",
+    "replanPromptTitle": "Update study schedule?",
+    "replanPromptBody": "This task change affects how your study sessions are scheduled. Preview an updated plan now?",
+    "replanLater": "Later",
+    "replanNow": "Update schedule",
+    "replanDontAskSession": "Don't ask again this session",
+    "dismiss": "Dismiss"
   },
   "freeTime": {
     "weekly": "Weekly free time",
@@ -582,6 +600,11 @@
     },
     "language": "Language",
     "replyLanguage": "The assistant replies in the language you write in.",
+    "timeFormat": "Time format",
+    "timeFormats": {
+      "24h": "24-hour",
+      "12h": "12-hour (AM/PM)"
+    },
     "aiDataTitle": "What is sent to the AI",
     "aiData1": "Only the passages retrieved for your question, never whole files.",
     "aiData2": "Never your password, email or other users' data.",

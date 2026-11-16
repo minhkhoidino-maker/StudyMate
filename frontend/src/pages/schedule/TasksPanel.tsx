@@ -15,7 +15,8 @@ import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Chip, Select } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
-import { addDays, dateTime, fromLocalInput, toLocalInput } from '../../lib/dates'
+import { DateTimeInput24 } from '../../components/ui/TimeInput'
+import { addDays, dateTime, fromLocalInput, toLocalInput, useTimeFormat } from '../../lib/dates'
 
 const TYPES = ['assignment', 'lab', 'quiz', 'exam', 'self_study'] as const
 const PRIORITIES = ['low', 'normal', 'high'] as const
@@ -45,8 +46,9 @@ function emptyForm(courseId: number): Form {
 }
 
 /** Task list with add, edit, mark done and delete (SCH-02, SCH-05 optional, SCH-08). */
-export function TasksPanel() {
+export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => void }) {
   const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
   const tasks = useTasks()
   const { data: courses = [] } = useCourses()
   const create = useCreateTask()
@@ -93,9 +95,21 @@ export function TasksPanel() {
       optional: form.optional,
     }
     try {
-      if (editing === 'new') await create.mutateAsync({ ...common, course_id: form.course_id })
-      else if (editing) await update.mutateAsync({ id: editing.id, body: common })
-      setEditing(null)
+      if (editing === 'new') {
+        await create.mutateAsync({ ...common, course_id: form.course_id })
+        setEditing(null)
+        onScheduleAffected?.()
+      } else if (editing) {
+        const affected =
+          new Date(common.deadline).getTime() !== new Date(editing.deadline).getTime() ||
+          (common.est_hours !== null && common.est_hours !== editing.est_hours) ||
+          common.priority !== editing.priority ||
+          common.type !== editing.type ||
+          common.optional !== editing.optional
+        await update.mutateAsync({ id: editing.id, body: common })
+        setEditing(null)
+        if (affected) onScheduleAffected?.()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
     }
@@ -136,9 +150,10 @@ export function TasksPanel() {
                 type="checkbox"
                 checked={done}
                 aria-label={t('tasks.markDone', { title: task.title })}
-                onChange={() =>
-                  update.mutate({ id: task.id, body: { status: done ? 'todo' : 'done' } })
-                }
+                onChange={async () => {
+                  await update.mutateAsync({ id: task.id, body: { status: done ? 'todo' : 'done' } })
+                  onScheduleAffected?.()
+                }}
                 className="size-4 accent-(--color-accent)"
               />
               <span
@@ -152,7 +167,7 @@ export function TasksPanel() {
                 </p>
                 <p className="text-sm text-muted tabular-nums">
                   {course?.code} · {t(`tasks.types.${task.type}`)} ·{' '}
-                  {dateTime(task.deadline, i18n.language)} ·{' '}
+                  {dateTime(task.deadline, i18n.language, timeFormat)} ·{' '}
                   {t('tasks.progress', { done: task.hours_done, total: task.est_hours })}
                 </p>
               </div>
@@ -227,12 +242,11 @@ export function TasksPanel() {
               </option>
             ))}
           </Select>
-          <Field
+          <DateTimeInput24
             label={t('tasks.deadline')}
-            type="datetime-local"
             required
             value={form.deadline}
-            onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+            onChange={(v) => setForm({ ...form, deadline: v })}
           />
           <Field
             label={t('tasks.hours')}
@@ -290,8 +304,10 @@ export function TasksPanel() {
             </Button>
             <Button
               onClick={async () => {
+                const wasOpen = deleting && deleting.status !== 'done'
                 if (deleting) await remove.mutateAsync(deleting.id)
                 setDeleting(null)
+                if (wasOpen) onScheduleAffected?.()
               }}
             >
               {t('tasks.delete')}

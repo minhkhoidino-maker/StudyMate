@@ -81,6 +81,7 @@ export function useReplaceWeeklySlots() {
       api<FreeSlot[]>('/free-slots/weekly', { method: 'PUT', body }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['free-slots'] })
+      qc.invalidateQueries({ queryKey: ['sessions'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
@@ -94,6 +95,8 @@ export function useCreateSlot() {
       api<FreeSlot>('/free-slots', { method: 'POST', body }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['free-slots'] })
+      qc.invalidateQueries({ queryKey: ['sessions'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
 }
@@ -105,6 +108,8 @@ export function useDeleteSlot() {
     mutationFn: (id: number) => api<void>(`/free-slots/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['free-slots'] })
+      qc.invalidateQueries({ queryKey: ['sessions'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
 }
