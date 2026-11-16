@@ -17,6 +17,7 @@ import OnboardingPage from '../pages/onboarding/OnboardingPage'
 import ProgressPage from '../pages/progress/ProgressPage'
 import SchedulePage from '../pages/schedule/SchedulePage'
 import SettingsPage from '../pages/settings/SettingsPage'
+import ShopPage from '../pages/shop/ShopPage'
 import { AppShell } from './AppShell'
 
 /** Private pages: signed-out users go to sign-in (ACC-03: back button can't reopen them). */
@@ -59,6 +60,7 @@ export function App() {
           <Route path="/library" element={<LibraryPage />} />
           <Route path="/progress" element={<ProgressPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/shop" element={<ShopPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

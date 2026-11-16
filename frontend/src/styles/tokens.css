@@ -6,13 +6,13 @@
 
 :root {
   /* Ground, surfaces, ink. Surfaces are separated by tone steps, not lines or shadows. */
-  --color-frame: #f3f3f0; /* sidebar + top bar ground */
+  --color-frame: #f4f1ea; /* sidebar + top bar ground; v1.6 warmer (IDEA-003 playful look) */
   --color-surface: #ffffff; /* the page sheet */
-  --color-surface-2: #ecece8; /* raised blocks on the sheet, active nav pill, inputs */
-  --color-surface-3: #e2e2dd; /* hover on surface-2 */
+  --color-surface-2: #efebe3; /* raised blocks on the sheet, active nav pill, inputs */
+  --color-surface-3: #e4dfd5; /* hover on surface-2 */
   --color-ink: #16181c;
   --color-muted: #5a5f67;
-  --color-line: #d9d9d3; /* form fields and real tables only */
+  --color-line: #dcd6ca; /* form fields and real tables only */
 
   /* One accent: the primary action and the current selection. Not violet or indigo. */
   --color-accent: #1f56d6;
@@ -30,10 +30,32 @@
 
   --color-focus: #1f56d6;
 
-  /* Shape */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-sheet: 16px;
+  /* v1.6 (IDEA-003): playful extras for coins, streaks, rewards and the penguin mascot.
+     Use them for fun moments only; actions still use the accent. */
+  --color-sun: #f5b40a; /* coins */
+  --color-sun-ink: #6b4700;
+  --color-sun-soft: #fff2c7;
+  --color-coral: #f2685a; /* streak fire, limited items */
+  --color-coral-soft: #fde3df;
+  --color-mint: #1fae8c; /* boosts */
+  --color-mint-soft: #d8f4ec;
+  --color-sea: #2c7fd8; /* the mascot's world */
+  --color-sea-soft: #dcecfb;
+  --color-mascot-body: #2c3648; /* the penguin */
+  --color-mascot-belly: #ffffff;
+  --color-mascot-beak: #f6a429;
+  --color-mascot-ink: #1b1f27;
+  --color-mascot-blush: #f6a6ae;
+  /* mascot outfits (same in both themes) */
+  --color-snow: #ffffff;
+  --color-berry: #d9413b;
+  --color-pine: #2f9e5b;
+  --color-gold: #e7b23a;
+
+  /* Shape: v1.6 rounder, friendlier */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-sheet: 22px;
 
   /* Motion (emil-design-eng): ease-out, under 300ms, never ease-in */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -68,6 +90,21 @@
   --color-danger-soft: #3d1c19;
 
   --color-focus: #8daeff;
+
+  --color-sun: #ffc53d;
+  --color-sun-ink: #ffe29a;
+  --color-sun-soft: #3a2e0c;
+  --color-coral: #ff8a7d;
+  --color-coral-soft: #3d1f1b;
+  --color-mint: #4fd1ae;
+  --color-mint-soft: #13352c;
+  --color-sea: #6fb2ff;
+  --color-sea-soft: #16293f;
+  --color-mascot-body: #46536b; /* lighter than the dark ground */
+  --color-mascot-belly: #eef2f6;
+  --color-mascot-beak: #ffb340;
+  --color-mascot-ink: #161a21;
+  --color-mascot-blush: #e98d97;
 
   color-scheme: dark;
 }

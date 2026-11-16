@@ -61,12 +61,20 @@ export default function LibraryPage() {
     setParams(next)
   }
 
-  async function uploadAll(list: FileList | File[]) {
+  // Chosen files wait here until the student says which course (and folder) they belong to
+  const [pending, setPending] = useState<File[] | null>(null)
+
+  function uploadAll(list: FileList | File[]) {
+    const chosen = Array.from(list)
+    if (chosen.length) setPending(chosen)
+  }
+
+  async function sendFiles(chosen: File[], folderId: number | null, courseId: number | null) {
+    setPending(null)
     setUploadErrors([])
-    const folderId = scope.kind === 'folder' ? scope.id : null
-    for (const file of Array.from(list)) {
+    for (const file of chosen) {
       try {
-        await upload.mutateAsync({ file, folderId })
+        await upload.mutateAsync({ file, folderId, courseId })
       } catch (err) {
         setUploadErrors((prev) => [
           ...prev,
@@ -348,6 +356,13 @@ export default function LibraryPage() {
         )}
       </Dialog>
 
+      <UploadDialog
+        files={pending}
+        folders={folders.data ?? []}
+        initialFolder={scope.kind === 'folder' ? scope.id : null}
+        onCancel={() => setPending(null)}
+        onUpload={(folderId, courseId) => pending && void sendFiles(pending, folderId, courseId)}
+      />
       <EditFileDialog
         file={editing}
         folders={folders.data ?? []}
@@ -614,5 +629,110 @@ function FolderDialog({
         )}
       </div>
     </Dialog>
+  )
+}
+
+/**
+ * Asked once per upload: which course the files belong to, and optionally a folder. The course
+ * lets the exam form list a course's files without scrolling the whole library (LIB-01, EXM-01).
+ */
+function UploadDialog({
+  files,
+  folders,
+  initialFolder,
+  onCancel,
+  onUpload,
+}: {
+  files: File[] | null
+  folders: Folder[]
+  initialFolder: number | null
+  onCancel: () => void
+  onUpload: (folderId: number | null, courseId: number | null) => void
+}) {
+  const { t } = useTranslation()
+  const { data: courses = [] } = useCourses()
+  return (
+    <Dialog open={files !== null} onClose={onCancel} title={t('library.uploadTitle')}>
+      {files && (
+        <UploadForm
+          key={files.map((f) => f.name).join('|')}
+          files={files}
+          folders={folders}
+          courses={courses}
+          initialFolder={initialFolder}
+          onCancel={onCancel}
+          onUpload={onUpload}
+        />
+      )}
+    </Dialog>
+  )
+}
+
+function UploadForm({
+  files,
+  folders,
+  courses,
+  initialFolder,
+  onCancel,
+  onUpload,
+}: {
+  files: File[]
+  folders: Folder[]
+  courses: { id: number; code: string; name: string }[]
+  initialFolder: number | null
+  onCancel: () => void
+  onUpload: (folderId: number | null, courseId: number | null) => void
+}) {
+  const { t } = useTranslation()
+  const [courseId, setCourseId] = useState('')
+  const [folderId, setFolderId] = useState(initialFolder ? String(initialFolder) : '')
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onUpload(folderId ? Number(folderId) : null, courseId ? Number(courseId) : null)
+      }}
+    >
+      <ul className="flex max-h-32 flex-col gap-1 overflow-y-auto text-sm">
+        {files.map((f) => (
+          <li key={f.name} className="flex items-center gap-2">
+            <FileText size={14} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
+            <span className="truncate">{f.name}</span>
+          </li>
+        ))}
+      </ul>
+      <Select
+        label={t('library.uploadCourse')}
+        hint={t('library.uploadCourseHint')}
+        value={courseId}
+        onChange={(e) => setCourseId(e.target.value)}
+      >
+        <option value="">{t('library.noCourse')}</option>
+        {courses.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.code} · {c.name}
+          </option>
+        ))}
+      </Select>
+      <Select
+        label={t('library.folder')}
+        value={folderId}
+        onChange={(e) => setFolderId(e.target.value)}
+      >
+        <option value="">{t('library.noFolder')}</option>
+        {folders.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.name}
+          </option>
+        ))}
+      </Select>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+        <Button type="submit">{t('library.uploadConfirm', { count: files.length })}</Button>
+      </div>
+    </form>
   )
 }

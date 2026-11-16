@@ -12,6 +12,7 @@ import {
 } from '../../api/hooks/chat'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
+import { DisputeCard } from '../exams/DisputeCard'
 import { ChatThread } from './ChatThread'
 
 /** Chat with the conversation list: new, search, rename, pin, delete (CHT-01..13). */
@@ -21,6 +22,9 @@ export default function ChatPage() {
   const current = params.get('c') ? Number(params.get('c')) : null
   const fileId = params.get('file') ? Number(params.get('file')) : null
   const prompt = params.get('prompt')
+  // EXM-17: a reported question to settle beside this chat
+  const dispute = params.get('dispute') ? Number(params.get('dispute')) : null
+  const disputeExam = params.get('exam') ? Number(params.get('exam')) : null
   const [q, setQ] = useState('')
   const all = useConversations()
   const found = useSearchConversations(q)
@@ -111,12 +115,30 @@ export default function ChatPage() {
 
       <div className="flex min-h-0 flex-col gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{t('chat.title')}</h1>
+        {dispute !== null && disputeExam !== null && (
+          <DisputeCard
+            questionId={dispute}
+            examId={disputeExam}
+            mine={params.get('mine') ?? ''}
+            onClose={() => {
+              const next = new URLSearchParams(params)
+              for (const key of ['dispute', 'exam', 'mine', 'prompt']) next.delete(key)
+              setParams(next, { replace: true })
+            }}
+          />
+        )}
         <ChatThread
           key={current ?? 'new'}
           conversationId={current}
           initialFileId={fileId}
           initialText={prompt}
-          onConversation={(id) => setParams({ c: String(id) }, { replace: true })}
+          onConversation={(id) => {
+            // Keep the dispute panel open while its conversation gets an id
+            const next = new URLSearchParams(params)
+            next.set('c', String(id))
+            next.delete('prompt')
+            setParams(next, { replace: true })
+          }}
         />
       </div>
 

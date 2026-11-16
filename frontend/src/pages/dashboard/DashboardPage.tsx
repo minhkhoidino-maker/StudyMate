@@ -18,6 +18,8 @@ import { useCourses } from '../../api/hooks/settings'
 import { PlanPreview } from '../../components/cards/PlanPreview'
 import { Flashcards } from '../../components/Flashcards'
 import { MockExamHint } from '../../components/MockExamHint'
+import { Readiness } from '../../components/Readiness'
+import { MascotCard } from '../../components/MascotCard'
 import { SessionActions } from '../../components/cards/SessionActions'
 import { TaskConfirmCard } from '../../components/cards/TaskConfirmCard'
 import { Button } from '../../components/ui/Button'
@@ -37,7 +39,8 @@ function readDismissed(): number[] {
   }
 }
 
-/** Dashboard: today, deadlines, study-now, risk banner, quick add, streak (DSH-01..06). */
+/** Dashboard: today, deadlines, study-now, risk banner, quick add, streak, exam readiness
+ * (DSH-01..06, PRG-05). */
 export default function DashboardPage() {
   const { t, i18n } = useTranslation()
   const { data: user } = useMe()
@@ -163,7 +166,9 @@ export default function DashboardPage() {
         </div>
 
         <aside className="flex flex-col gap-8">
+          <MascotCard />
           <Streak />
+          <Readiness />
           <Flashcards />
           <section aria-labelledby="deadlines-h" className="flex flex-col gap-3">
             <h2 id="deadlines-h" className="text-lg font-semibold">

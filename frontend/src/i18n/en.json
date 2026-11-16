@@ -11,7 +11,8 @@
     "library": "Library",
     "progress": "Progress",
     "settings": "Settings",
-    "main": "Main navigation"
+    "main": "Main navigation",
+    "shop": "Shop"
   },
   "topbar": {
     "search": "Search files, exams and chats",
@@ -101,7 +102,13 @@
     "streak_other": "{{count}} days in a row",
     "mockHint": "{{title}} is in 2–3 days. Try a mock exam first?",
     "mockButton": "Make a mock exam",
-    "mockTitle": "Mock: {{title}}"
+    "mockTitle": "Mock: {{title}}",
+    "readiness": "Exam readiness",
+    "readinessNone": "No answers yet",
+    "readinessTopics": "{{answered}}/{{total}} topics practised",
+    "readinessWeakest": "weakest: {{topics}}",
+    "noCourse": "No course",
+    "readinessPractise": "Practise weak topics"
   },
   "chat": {
     "title": "Chat",
@@ -392,7 +399,12 @@
     "yourNote": "Your note",
     "ocrInfo": "Text read from a photo by the AI ({{pct}}% sure). Check important details against the original.",
     "ocrLow": "The AI could read only part of this photo ({{pct}}% sure). Compare with the original before relying on it.",
-    "photoChip": "Photo · {{pct}}%"
+    "photoChip": "Photo · {{pct}}%",
+    "uploadTitle": "Upload files",
+    "uploadCourse": "Course",
+    "uploadCourseHint": "Exams list a course's files together, so you do not have to search the whole library.",
+    "uploadConfirm_one": "Upload {{count}} file",
+    "uploadConfirm_other": "Upload {{count}} files"
   },
   "exams": {
     "new": "New exam",
@@ -409,7 +421,6 @@
     },
     "review": "Review",
     "take": "Take",
-    "duplicate": "Duplicate",
     "history": "History",
     "noAttempts": "No attempts yet.",
     "resume": "Resume",
@@ -426,6 +437,7 @@
     "difficulty": "Difficulty",
     "difficulties": {
       "easy": "Easy",
+      "medium": "Medium",
       "hard": "Hard",
       "mixed": "Mixed"
     },
@@ -436,7 +448,8 @@
       "multiple_choice": "Multiple choice",
       "true_false": "True / false",
       "fill_blank": "Fill in the blank",
-      "short_answer": "Short answer"
+      "short_answer": "Short answer",
+      "essay": "Essay"
     },
     "create": "Generate exam",
     "generating": "Writing questions…",
@@ -445,6 +458,7 @@
     "noQuestionsBody": "Add a question below or generate a new exam.",
     "edited": "Edited",
     "fromFiles": "From your files",
+    "sourceOf": "Source: {{file}}, {{page}}",
     "sourceDeleted": "Source deleted",
     "regenerate": "Write a new question from the same passage",
     "deleteQuestion": "Delete question",
@@ -478,7 +492,187 @@
     "reviewAnswers": "Review answers",
     "credit": "{{credit}} point",
     "noAnswer": "No answer",
-    "checkYourself": "Check this yourself"
+    "checkYourself": "Check this yourself",
+    "modes": {
+      "practice": "Practice",
+      "exam": "Real exam",
+      "survival": "Practice · stop at 3 wrong"
+    },
+    "preparing": "Preparing…",
+    "realExamLocked": "The real exam opens after practice: it only asks questions whose answers you have seen.",
+    "realExamUses_one": "The real exam will ask {{count}} verified question, reworded.",
+    "realExamUses_other": "The real exam will ask {{count}} verified questions, reworded.",
+    "verifiedOf": "{{verified}}/{{total}} verified",
+    "waitingCount_one": "{{count}} needs a decision",
+    "waitingCount_other": "{{count}} need a decision",
+    "questionStatus": {
+      "unverified": "Not practised",
+      "verified": "Verified",
+      "reported": "Needs a decision",
+      "rejected": "Dropped"
+    },
+    "hiddenTitle": "Answers are hidden until you practise",
+    "hiddenBody": "Practice shows each answer right after you answer. If an answer looks wrong, report it. Questions you saw and did not report are the ones the real exam asks.",
+    "answerHidden": "The answer shows after you practise this question.",
+    "edit": "Edit",
+    "originalAnswer": "The AI first wrote: {{answer}}",
+    "restore": "Use this question again",
+    "decideNow": "Decide",
+    "check": "Check",
+    "nextQuestion": "Next question",
+    "seeResult": "See results",
+    "finish": "Finish",
+    "right": "Correct",
+    "wrong": "Not correct",
+    "partial": "Partly correct",
+    "sureLabel": "How sure are you?",
+    "sure": "Sure",
+    "guess": "Guessing",
+    "shortcuts": {
+      "practice": "Keys: 1–4 / A–D pick an answer · Enter check or continue · ← → move · F flag",
+      "exam": "Keys: 1–4 / A–D pick an answer · ← → move · F flag",
+      "survival": "Keys: 1–4 / A–D pick an answer · Enter check or continue"
+    },
+    "lives_one": "{{count}}/{{total}} mistakes left",
+    "lives_other": "{{count}}/{{total}} mistakes left",
+    "streak": "Streak {{count}}",
+    "progressOf": "Question {{n}} of {{total}}",
+    "timeLeft5": "5 minutes left",
+    "timeLeft1": "1 minute left",
+    "confirmFinishTitle": "Finish practice?",
+    "confirmPractice_one": "{{count}} question is not checked yet. It will be graded as it is.",
+    "confirmPractice_other": "{{count}} questions are not checked yet. They will be graded as they are.",
+    "survivalOver": "Practice ended: 3 wrong answers.",
+    "survivalDone": "You reached the last question.",
+    "navState": {
+      "right": "correct",
+      "wrong": "wrong",
+      "partial": "partly correct",
+      "answered": "answered",
+      "reported": "reported"
+    },
+    "reportWrong": "Report this answer",
+    "reportedExcluded": "Reported: not counted",
+    "askWhy": "Why?",
+    "askWhyPrompt": "Explain why the answer to this question is “{{answer}}”. Question: {{question}}",
+    "openSource": "Open in the file",
+    "reportTitle": "Report a question",
+    "reportWhy": "What is wrong with it?",
+    "reasons": {
+      "wrong_answer": "The answer is wrong",
+      "unclear": "The question is unclear",
+      "not_in_source": "It is not in my files"
+    },
+    "reportSend": "Report",
+    "reportedNote": "This question no longer counts in your score, and the real exam will not ask it until you decide.",
+    "sourceSays": "Your file says",
+    "currentAnswer": "Current answer",
+    "decide": "What should happen to this question?",
+    "fixSelf": "Fix the answer",
+    "askAI": "Ask the AI to re-check",
+    "keepAnswer": "The answer was right",
+    "dropQuestion": "Drop this question",
+    "newAnswer": "Correct answer",
+    "saveAnswer": "Save answer",
+    "notSupported": "This answer was not found in the source passage. Check it once more before saving.",
+    "saveAnyway": "Save anyway",
+    "aiChecking": "The AI is reading the passage again…",
+    "aiSays": "The AI answers",
+    "aiAgrees": "Same as the current answer",
+    "aiDiffers": "Different from the current answer",
+    "aiConfidence": "Confidence {{pct}}%",
+    "aiUnsupported": "Not found in the passage",
+    "aiNotAnswerable": "The AI thinks the passage is not enough to answer this question.",
+    "aiUnavailable": "The AI is not available right now. Fix the answer yourself or drop the question.",
+    "useThisAnswer": "Use this answer",
+    "summaryWeak": "Review these topics",
+    "certaintyTitle": "Sure or guessing",
+    "certainty": {
+      "sure_right": "Sure and right",
+      "sure_wrong": "Sure but wrong",
+      "guess_right": "Guessed right",
+      "guess_wrong": "Guessed wrong"
+    },
+    "certaintyHint": {
+      "sure_right": "Solid",
+      "sure_wrong": "A misconception: review first",
+      "guess_right": "Lucky: look again",
+      "guess_wrong": "Not learned yet"
+    },
+    "filterLabel": "Show",
+    "filter": {
+      "all": "All",
+      "wrong": "Wrong",
+      "misconception": "Sure but wrong"
+    },
+    "noneInFilter": "No questions here.",
+    "streakBest": "Best streak: {{count}}",
+    "streakRecord": "Earlier record: {{count}}",
+    "newRecord": "New record",
+    "goRealExam": "Take the real exam",
+    "playAgain": "Practise again",
+    "resumeTitle": "Unfinished attempt",
+    "weakBuild": "Practise weak topics",
+    "weakTitle": "Weak topics",
+    "weakNone": "No weak topics found. Practise a few exams first, or you are doing well everywhere.",
+    "answerNow": "Answer now",
+    "answerThen": "Answer at the time",
+    "fullTest": "Full test",
+    "fullTestHint": "Every question type",
+    "whyTitle": "Why this is the answer",
+    "whyLoading": "Writing the explanation…",
+    "whyNoAi": "The AI is not available, so this is the saved explanation.",
+    "whyMore": "Ask more in the chat",
+    "saveExit": "Save and exit",
+    "exitTimed": "The timer keeps running while you are away",
+    "exitToList": "Back to exams",
+    "courseHint": "Pick a course to use all of its files; untick files to review one lecture.",
+    "allCourses": "All courses",
+    "sourcesPicked": "({{picked}} of {{total}} picked)",
+    "noCourseFiles": "No ready files in this course. Set the course of a file in the Library.",
+    "searchFiles": "Search files…",
+    "selectShown": "Select all shown",
+    "unselectShown": "Clear all shown",
+    "stopAt3": "Stop after 3 wrong answers",
+    "disputeTitle": "Settle this answer",
+    "disputeBody": "Ask the AI in the chat below, compare with the source, then decide yourself. The AI can be wrong too, so you have the last word.",
+    "disputeHint": "After the report, Chat opens so you can argue it out with the AI and update the answer yourself.",
+    "disputeOpen": "Open in Chat",
+    "disputePrompt": "I think the answer to this question may be wrong.\nQuestion: {{question}}\nCurrent answer: {{answer}}\nMy answer: {{mine}}\nPlease check it against the source.",
+    "disputeNoAnswer": "(no answer)",
+    "disputeSaved": "Question updated",
+    "disputeDropped": "Question dropped from the exam",
+    "disputeBack": "Back to the questions",
+    "essayHint": "Theory, math; a photo of your work works",
+    "essayPlaceholder": "Write your answer: key ideas, steps, conclusion…",
+    "modelAnswer": "Model answer",
+    "modelAnswerHint": "Write the key ideas or the steps. Answers are graded by a rubric.",
+    "photoButton": "Photo of my work",
+    "photoReading": "Reading the photo…",
+    "photoPrivacy": "The photo is not kept",
+    "photoNote": {
+      "ok": "The AI copied the text from the photo above. Read it and fix mistakes before you submit.",
+      "unclear": "The photo was hard to read: some words may be wrong or [?]. Check carefully before you submit.",
+      "empty": "No readable text in the photo. Try a sharper, brighter photo."
+    },
+    "rubric": "Rubric",
+    "rubricDefaultTitle": "Default rubric",
+    "rubricDefault": {
+      "content": "Correct and complete",
+      "reasoning": "Sound reasoning / steps",
+      "presentation": "Clear presentation"
+    },
+    "gradedBy": {
+      "rules": "Graded by rules",
+      "ai": "Graded by AI",
+      "fallback": "Key-word match"
+    },
+    "gradedByHint": {
+      "rules": "A clear case: code graded it, no AI call",
+      "ai": "An unclear case: the AI graded it against the reference",
+      "fallback": "The AI is not available: key words only, check yourself"
+    },
+    "useMine": "Use my answer"
   },
   "progress": {
     "hoursTitle": "Planned vs actual hours",
@@ -634,5 +828,127 @@
     "gotIt": "Got it",
     "again": "Again",
     "allDone": "All caught up. New cards come from your exam mistakes."
+  },
+  "shop": {
+    "title": "The penguin's shop",
+    "badge": "{{coins}} coins, streak of {{streak}}. Open the shop",
+    "coins": "coins",
+    "streak": "right in a row · best {{best}}",
+    "nextBonus_one": "{{count}} more right answer: +{{bonus}} coins bonus",
+    "nextBonus_other": "{{count}} more right answers: +{{bonus}} coins bonus",
+    "toBonus_one": "{{count}} more right answer to the streak bonus",
+    "toBonus_other": "{{count}} more right answers to the streak bonus",
+    "howToEarn": "+10 coins per finished attempt (3+ answers), +1 per right answer, and a bonus every 10 right answers in a row.",
+    "limited": "Limited holiday items",
+    "outfits": "Outfits",
+    "boosts": "Boosts",
+    "history": "Coin history",
+    "noHistory": "Finish an attempt to earn your first coins.",
+    "boughtItem": "Bought {{item}}",
+    "reasons": {
+      "attempt_done": "Finished an attempt",
+      "streak_bonus": "Streak bonus",
+      "purchase": "Purchase"
+    },
+    "buy": "{{price}} coins",
+    "full": "Full",
+    "comingSoon": "Coming soon",
+    "wear": "Wear",
+    "takeOff": "Take off",
+    "owned": "You have {{count}}/{{max}}",
+    "notEnough": "Not enough coins: {{missing}} more needed.",
+    "seasons": {
+      "christmas": "Christmas",
+      "tet": "Tết"
+    },
+    "items": {
+      "streak_shield": {
+        "name": "Streak shield",
+        "desc": "One wrong answer does not break your streak. Used automatically."
+      },
+      "double_coins": {
+        "name": "Double coins",
+        "desc": "Your next finished attempt pays double."
+      },
+      "fifty_fifty": {
+        "name": "50/50 hint",
+        "desc": "In practice, removes 2 wrong options of a multiple-choice question."
+      },
+      "glasses": {
+        "name": "Round glasses",
+        "desc": "Instantly wiser."
+      },
+      "bow_tie": {
+        "name": "Bow tie",
+        "desc": "Smart for exam day."
+      },
+      "scarf": {
+        "name": "Scarf",
+        "desc": "Warm through revision season."
+      },
+      "beanie": {
+        "name": "Beanie",
+        "desc": "A knit hat with a pompom."
+      },
+      "grad_cap": {
+        "name": "Graduation cap",
+        "desc": "For the hardest workers."
+      },
+      "hoodie": {
+        "name": "Hoodie",
+        "desc": "Comfy for late-night study."
+      },
+      "santa_hat": {
+        "name": "Santa hat",
+        "desc": "On sale only at Christmas."
+      },
+      "xmas_sweater": {
+        "name": "Christmas sweater",
+        "desc": "On sale only at Christmas."
+      },
+      "ao_dai": {
+        "name": "Tết áo dài",
+        "desc": "On sale only around Tết."
+      }
+    },
+    "fiftyUse": "50/50 ({{count}} left)",
+    "fiftyNone": "Buy 50/50 hints in the shop",
+    "cheer": {
+      "great": "Brilliant! The penguin is proud of you",
+      "good": "Nice work, keep going!",
+      "tryAgain": "No worries: review the wrong ones and try again"
+    },
+    "rewardBase": "Finished +{{count}}",
+    "rewardRight": "Right answers +{{count}}",
+    "rewardStreak": "Streak bonus +{{count}}",
+    "rewardDouble": "Double coins",
+    "rewardShield_one": "A shield saved your streak once",
+    "rewardShield_other": "Shields saved your streak {{count}} times",
+    "rewardNone": "Answer at least 3 questions to earn coins.",
+    "streakNow": "Current streak: {{count}}",
+    "goShop": "Go to the shop",
+    "mascotName": "Cánh Cụt the penguin",
+    "hello": "Hi there!",
+    "lines": [
+      "Hi there!",
+      "Let's keep going!",
+      "You've got this!",
+      "Every wrong answer is a lesson.",
+      "Had some water yet?",
+      "A little every day beats cramming!",
+      "One more practice round?",
+      "Your streak is waiting!",
+      "Take 5, then back to it.",
+      "You're doing great today!",
+      "Cánh Cụt believes in you!",
+      "Almost there, keep it up!"
+    ],
+    "chatLines": [
+      "Ask me anything!",
+      "Need something explained?",
+      "Stuck? Ask me.",
+      "Want a summary of your notes?",
+      "I'm here to help!"
+    ]
   }
 }

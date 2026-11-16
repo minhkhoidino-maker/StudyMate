@@ -11,7 +11,8 @@
     "library": "Thư viện",
     "progress": "Tiến độ",
     "settings": "Cài đặt",
-    "main": "Điều hướng chính"
+    "main": "Điều hướng chính",
+    "shop": "Cửa hàng"
   },
   "topbar": {
     "search": "Tìm tài liệu, bài kiểm tra và cuộc trò chuyện",
@@ -101,7 +102,13 @@
     "streak_other": "{{count}} ngày liên tiếp",
     "mockHint": "Còn 2–3 ngày nữa là đến {{title}}. Làm thử một đề thi thử nhé?",
     "mockButton": "Tạo đề thi thử",
-    "mockTitle": "Thi thử: {{title}}"
+    "mockTitle": "Thi thử: {{title}}",
+    "readiness": "Mức sẵn sàng thi",
+    "readinessNone": "Chưa có câu trả lời nào",
+    "readinessTopics": "Đã luyện {{answered}}/{{total}} chủ đề",
+    "readinessWeakest": "yếu nhất: {{topics}}",
+    "noCourse": "Chưa gắn môn",
+    "readinessPractise": "Luyện các chủ đề yếu"
   },
   "chat": {
     "title": "Trò chuyện",
@@ -416,7 +423,12 @@
     "yourNote": "Ghi chú của bạn",
     "ocrInfo": "Văn bản được AI đọc từ ảnh (độ tin cậy {{pct}}%). Hãy đối chiếu các chi tiết quan trọng với ảnh gốc.",
     "ocrLow": "AI chỉ đọc được một phần ảnh này (độ tin cậy {{pct}}%). Hãy so với ảnh gốc trước khi dùng.",
-    "photoChip": "Ảnh · {{pct}}%"
+    "photoChip": "Ảnh · {{pct}}%",
+    "uploadTitle": "Tải tệp lên",
+    "uploadCourse": "Khóa học",
+    "uploadCourseHint": "Khi tạo bài kiểm tra, tệp sẽ được gom theo khóa học, không phải lướt tìm trong cả thư viện.",
+    "uploadConfirm_one": "Tải lên {{count}} tệp",
+    "uploadConfirm_other": "Tải lên {{count}} tệp"
   },
   "exams": {
     "new": "Bài kiểm tra mới",
@@ -433,7 +445,6 @@
     },
     "review": "Xem lại",
     "take": "Làm bài",
-    "duplicate": "Nhân bản",
     "history": "Lịch sử",
     "noAttempts": "Chưa có lần làm bài nào.",
     "resume": "Tiếp tục",
@@ -450,6 +461,7 @@
     "difficulty": "Độ khó",
     "difficulties": {
       "easy": "Dễ",
+      "medium": "Trung bình",
       "hard": "Khó",
       "mixed": "Đa dạng"
     },
@@ -457,10 +469,11 @@
     "timeLimitHint": "5–180, để trống = không giới hạn thời gian",
     "types": "Loại câu hỏi",
     "typeNames": {
-      "multiple_choice": "Chọn nhiều đáp án",
+      "multiple_choice": "Trắc nghiệm",
       "true_false": "Đúng / sai",
       "fill_blank": "Điền vào chỗ trống",
-      "short_answer": "Trả lời ngắn"
+      "short_answer": "Trả lời ngắn",
+      "essay": "Tự luận"
     },
     "create": "Tạo bài kiểm tra",
     "generating": "Đang tạo câu hỏi…",
@@ -469,6 +482,7 @@
     "noQuestionsBody": "Thêm câu hỏi bên dưới hoặc tạo bài kiểm tra mới.",
     "edited": "Đã chỉnh sửa",
     "fromFiles": "Từ tệp của bạn",
+    "sourceOf": "Nguồn: {{file}}, {{page}}",
     "sourceDeleted": "Tệp nguồn đã bị xóa",
     "regenerate": "Viết lại câu hỏi mới từ đoạn văn này",
     "deleteQuestion": "Xóa câu hỏi",
@@ -482,14 +496,14 @@
     "addOwn": "Viết câu hỏi của bạn",
     "blankHint": "Đặt ___ vào vị trí từ cần điền",
     "addQuestion": "Thêm câu hỏi",
-    "submit": "Gửi",
+    "submit": "Nộp bài",
     "navigator": "Câu hỏi",
     "goTo": "Câu hỏi {{n}}",
-    "flag": "Ghi chú",
+    "flag": "Đánh dấu",
     "previous": "Trước",
     "next": "Tiếp theo",
     "yourAnswer": "Đáp án của bạn",
-    "confirmTitle": "Gửi bài ngay?",
+    "confirmTitle": "Nộp bài ngay?",
     "confirmBody_one": "{{count}} câu hỏi chưa có đáp án.",
     "confirmBody_other": "{{count}} câu hỏi chưa có đáp án.",
     "keepGoing": "Tiếp tục",
@@ -502,7 +516,187 @@
     "reviewAnswers": "Xem lại đáp án",
     "credit": "{{credit}} điểm",
     "noAnswer": "Không có đáp án",
-    "checkYourself": "Kiểm tra lại"
+    "checkYourself": "Hãy tự kiểm tra lại",
+    "modes": {
+      "practice": "Luyện tập",
+      "exam": "Thi thật",
+      "survival": "Luyện tập · dừng khi sai 3"
+    },
+    "preparing": "Đang chuẩn bị đề…",
+    "realExamLocked": "Thi thật mở sau khi bạn luyện tập: đề chỉ hỏi những câu bạn đã xem đáp án.",
+    "realExamUses_one": "Thi thật sẽ hỏi {{count}} câu đã xác nhận, được diễn đạt lại.",
+    "realExamUses_other": "Thi thật sẽ hỏi {{count}} câu đã xác nhận, được diễn đạt lại.",
+    "verifiedOf": "{{verified}}/{{total}} đã xác nhận",
+    "waitingCount_one": "{{count}} câu cần xử lý",
+    "waitingCount_other": "{{count}} câu cần xử lý",
+    "questionStatus": {
+      "unverified": "Chưa luyện",
+      "verified": "Đã xác nhận",
+      "reported": "Cần xử lý",
+      "rejected": "Đã bỏ"
+    },
+    "hiddenTitle": "Đáp án được ẩn cho tới khi bạn luyện tập",
+    "hiddenBody": "Khi luyện tập, bạn thấy đáp án ngay sau mỗi câu. Thấy đáp án sai thì báo ngay. Những câu bạn đã xem và không báo sẽ được dùng cho Thi thật.",
+    "answerHidden": "Đáp án hiện sau khi bạn luyện câu này.",
+    "edit": "Sửa",
+    "originalAnswer": "AI ghi ban đầu: {{answer}}",
+    "restore": "Dùng lại câu này",
+    "decideNow": "Xử lý",
+    "check": "Kiểm tra",
+    "nextQuestion": "Câu tiếp theo",
+    "seeResult": "Xem kết quả",
+    "finish": "Kết thúc",
+    "right": "Đúng",
+    "wrong": "Chưa đúng",
+    "partial": "Đúng một phần",
+    "sureLabel": "Bạn chắc không?",
+    "sure": "Chắc chắn",
+    "guess": "Đang đoán",
+    "shortcuts": {
+      "practice": "Phím tắt: 1–4 / A–D chọn đáp án · Enter kiểm tra hoặc sang câu · ← → chuyển câu · F đánh dấu",
+      "exam": "Phím tắt: 1–4 / A–D chọn đáp án · ← → chuyển câu · F đánh dấu",
+      "survival": "Phím tắt: 1–4 / A–D chọn đáp án · Enter kiểm tra hoặc sang câu"
+    },
+    "lives_one": "Còn {{count}}/{{total}} lượt sai",
+    "lives_other": "Còn {{count}}/{{total}} lượt sai",
+    "streak": "Chuỗi đúng {{count}}",
+    "progressOf": "Câu {{n}}/{{total}}",
+    "timeLeft5": "Còn 5 phút",
+    "timeLeft1": "Còn 1 phút",
+    "confirmFinishTitle": "Kết thúc luyện tập?",
+    "confirmPractice_one": "Còn {{count}} câu chưa kiểm tra, sẽ được chấm theo đáp án hiện có.",
+    "confirmPractice_other": "Còn {{count}} câu chưa kiểm tra, sẽ được chấm theo đáp án hiện có.",
+    "survivalOver": "Kết thúc: bạn đã sai 3 câu.",
+    "survivalDone": "Bạn đã làm tới câu cuối.",
+    "navState": {
+      "right": "đúng",
+      "wrong": "sai",
+      "partial": "đúng một phần",
+      "answered": "đã trả lời",
+      "reported": "đã báo"
+    },
+    "reportWrong": "Báo đáp án sai",
+    "reportedExcluded": "Đã báo: không tính điểm",
+    "askWhy": "Vì sao?",
+    "askWhyPrompt": "Giải thích vì sao đáp án của câu hỏi này là “{{answer}}”. Câu hỏi: {{question}}",
+    "openSource": "Mở trong tài liệu",
+    "reportTitle": "Báo câu hỏi",
+    "reportWhy": "Câu này có vấn đề gì?",
+    "reasons": {
+      "wrong_answer": "Đáp án sai",
+      "unclear": "Câu hỏi mơ hồ",
+      "not_in_source": "Không có trong tài liệu của mình"
+    },
+    "reportSend": "Báo câu này",
+    "reportedNote": "Câu này không còn tính vào điểm, và Thi thật sẽ không hỏi câu này cho tới khi bạn xử lý.",
+    "sourceSays": "Tài liệu ghi",
+    "currentAnswer": "Đáp án hiện tại",
+    "decide": "Bạn muốn xử lý câu này thế nào?",
+    "fixSelf": "Sửa đáp án",
+    "askAI": "Nhờ AI kiểm tra lại",
+    "keepAnswer": "Đáp án cũ vẫn đúng",
+    "dropQuestion": "Bỏ câu này",
+    "newAnswer": "Đáp án đúng",
+    "saveAnswer": "Lưu đáp án",
+    "notSupported": "Không tìm thấy đáp án này trong đoạn tài liệu gốc. Bạn kiểm tra lại lần nữa trước khi lưu nhé.",
+    "saveAnyway": "Vẫn lưu",
+    "aiChecking": "AI đang đọc lại tài liệu…",
+    "aiSays": "AI trả lời",
+    "aiAgrees": "Giống đáp án hiện tại",
+    "aiDiffers": "Khác đáp án hiện tại",
+    "aiConfidence": "Độ tin cậy {{pct}}%",
+    "aiUnsupported": "Không tìm thấy trong tài liệu",
+    "aiNotAnswerable": "AI cho rằng đoạn tài liệu không đủ để trả lời câu này.",
+    "aiUnavailable": "AI hiện không dùng được. Bạn có thể tự sửa đáp án hoặc bỏ câu này.",
+    "useThisAnswer": "Dùng đáp án này",
+    "summaryWeak": "Chủ đề cần ôn",
+    "certaintyTitle": "Chắc chắn hay đoán",
+    "certainty": {
+      "sure_right": "Chắc và đúng",
+      "sure_wrong": "Chắc mà sai",
+      "guess_right": "Đoán mà đúng",
+      "guess_wrong": "Đoán và sai"
+    },
+    "certaintyHint": {
+      "sure_right": "Đã vững",
+      "sure_wrong": "Hiểu nhầm: ôn trước tiên",
+      "guess_right": "Ăn may: nên xem lại",
+      "guess_wrong": "Chưa học tới"
+    },
+    "filterLabel": "Hiển thị",
+    "filter": {
+      "all": "Tất cả",
+      "wrong": "Câu sai",
+      "misconception": "Chắc mà sai"
+    },
+    "noneInFilter": "Không có câu nào.",
+    "streakBest": "Chuỗi đúng dài nhất: {{count}}",
+    "streakRecord": "Kỷ lục trước đó: {{count}}",
+    "newRecord": "Kỷ lục mới",
+    "goRealExam": "Thi thật ngay",
+    "playAgain": "Luyện lại",
+    "resumeTitle": "Bài đang làm dở",
+    "weakBuild": "Luyện các chủ đề yếu",
+    "weakTitle": "Ôn chỗ yếu",
+    "weakNone": "Chưa thấy chủ đề yếu. Hãy luyện thêm vài đề, hoặc bạn đang làm tốt ở mọi chủ đề.",
+    "answerNow": "Đáp án hiện tại",
+    "answerThen": "Đáp án lúc làm bài",
+    "fullTest": "Đề đầy đủ",
+    "fullTestHint": "Tất cả loại câu hỏi",
+    "whyTitle": "Vì sao đáp án là vậy",
+    "whyLoading": "Đang viết lời giải thích…",
+    "whyNoAi": "AI hiện không dùng được, đây là giải thích đã lưu sẵn.",
+    "whyMore": "Hỏi thêm trong chat",
+    "saveExit": "Lưu và thoát",
+    "exitTimed": "Đồng hồ vẫn chạy khi bạn thoát ra",
+    "exitToList": "Về danh sách bài kiểm tra",
+    "courseHint": "Chọn khóa học để dùng tất cả tệp của nó; bỏ chọn bớt nếu chỉ muốn ôn một bài.",
+    "allCourses": "Tất cả khóa học",
+    "sourcesPicked": "(đã chọn {{picked}}/{{total}})",
+    "noCourseFiles": "Khóa học này chưa có tệp nào sẵn sàng. Gắn khóa học cho tệp trong Thư viện.",
+    "searchFiles": "Tìm tệp…",
+    "selectShown": "Chọn tất cả tệp đang hiện",
+    "unselectShown": "Bỏ chọn tất cả tệp đang hiện",
+    "stopAt3": "Dừng khi sai 3 câu",
+    "disputeTitle": "Chốt lại đáp án câu này",
+    "disputeBody": "Hỏi AI ở khung chat bên dưới, đối chiếu với tài liệu, rồi tự quyết định. AI cũng có thể sai, nên bạn là người chốt.",
+    "disputeHint": "Sau khi báo, khung Chat sẽ mở ra để bạn tranh luận với AI và tự cập nhật đáp án.",
+    "disputeOpen": "Mở trong Chat",
+    "disputePrompt": "Mình nghĩ đáp án của câu này có thể sai.\nCâu hỏi: {{question}}\nĐáp án hiện tại: {{answer}}\nMình đã trả lời: {{mine}}\nBạn kiểm tra lại với tài liệu nguồn giúp mình nhé.",
+    "disputeNoAnswer": "(chưa trả lời)",
+    "disputeSaved": "Đã cập nhật câu hỏi",
+    "disputeDropped": "Đã bỏ câu này khỏi bài kiểm tra",
+    "disputeBack": "Về trang câu hỏi",
+    "essayHint": "Lý thuyết, toán; chụp ảnh bài làm được",
+    "essayPlaceholder": "Trình bày bài làm của bạn: ý chính, các bước, kết luận…",
+    "modelAnswer": "Bài giải mẫu",
+    "modelAnswerHint": "Viết các ý chính hoặc các bước giải. Bài được chấm theo thang tiêu chí.",
+    "photoButton": "Chụp / tải ảnh bài làm",
+    "photoReading": "Đang đọc ảnh…",
+    "photoPrivacy": "Ảnh không được lưu lại",
+    "photoNote": {
+      "ok": "AI đã chép chữ trong ảnh vào ô trên. Hãy đọc lại và sửa chỗ sai trước khi nộp.",
+      "unclear": "Ảnh hơi khó đọc: có thể có chữ bị sai hoặc [?]. Hãy kiểm tra kỹ trước khi nộp.",
+      "empty": "Không đọc được chữ trong ảnh. Thử chụp rõ hơn, đủ sáng."
+    },
+    "rubric": "Thang điểm",
+    "rubricDefaultTitle": "Thang điểm mặc định",
+    "rubricDefault": {
+      "content": "Đúng và đủ ý",
+      "reasoning": "Lập luận / các bước hợp lý",
+      "presentation": "Trình bày rõ ràng"
+    },
+    "gradedBy": {
+      "rules": "Thuật toán chấm",
+      "ai": "AI chấm",
+      "fallback": "Chấm theo từ khóa"
+    },
+    "gradedByHint": {
+      "rules": "Trường hợp rõ ràng: code tự chấm, không gọi AI",
+      "ai": "Trường hợp chưa rõ: AI chấm theo đáp án mẫu",
+      "fallback": "AI đang không dùng được: chỉ so từ khóa, hãy tự xem lại"
+    },
+    "useMine": "Dùng câu trả lời của mình"
   },
   "progress": {
     "hoursTitle": "Giờ học dự kiến vs thực tế",
@@ -634,5 +828,127 @@
     "gotIt": "Đã nhớ",
     "again": "Ôn lại",
     "allDone": "Bạn đã ôn hết. Thẻ mới được tạo từ các câu làm sai trong bài kiểm tra."
+  },
+  "shop": {
+    "title": "Cửa hàng của Cánh Cụt",
+    "badge": "{{coins}} xu, chuỗi {{streak}} câu đúng. Mở cửa hàng",
+    "coins": "xu",
+    "streak": "câu đúng liên tiếp · kỷ lục {{best}}",
+    "nextBonus_one": "Còn {{count}} câu đúng nữa: thưởng +{{bonus}} xu",
+    "nextBonus_other": "Còn {{count}} câu đúng nữa: thưởng +{{bonus}} xu",
+    "toBonus_one": "Còn {{count}} câu đúng tới thưởng chuỗi",
+    "toBonus_other": "Còn {{count}} câu đúng tới thưởng chuỗi",
+    "howToEarn": "+10 xu mỗi bài hoàn thành (từ 3 câu), +1 xu mỗi câu đúng, thưởng thêm mỗi 10 câu đúng liên tiếp.",
+    "limited": "Giới hạn mùa lễ",
+    "outfits": "Trang phục",
+    "boosts": "Vật phẩm hỗ trợ",
+    "history": "Lịch sử xu",
+    "noHistory": "Làm xong một bài để nhận xu đầu tiên.",
+    "boughtItem": "Mua {{item}}",
+    "reasons": {
+      "attempt_done": "Hoàn thành bài",
+      "streak_bonus": "Thưởng chuỗi câu đúng",
+      "purchase": "Mua vật phẩm"
+    },
+    "buy": "{{price}} xu",
+    "full": "Đã đủ",
+    "comingSoon": "Sắp mở bán",
+    "wear": "Mặc",
+    "takeOff": "Cởi ra",
+    "owned": "Đang có {{count}}/{{max}}",
+    "notEnough": "Chưa đủ xu: còn thiếu {{missing}} xu.",
+    "seasons": {
+      "christmas": "Giáng sinh",
+      "tet": "Tết"
+    },
+    "items": {
+      "streak_shield": {
+        "name": "Khiên bảo vệ chuỗi",
+        "desc": "Trả lời sai một câu mà chuỗi vẫn giữ nguyên. Tự dùng khi cần."
+      },
+      "double_coins": {
+        "name": "Nhân đôi xu",
+        "desc": "Bài tiếp theo bạn hoàn thành được gấp đôi xu."
+      },
+      "fifty_fifty": {
+        "name": "Gợi ý 50/50",
+        "desc": "Khi luyện tập, loại bớt 2 đáp án sai của câu trắc nghiệm."
+      },
+      "glasses": {
+        "name": "Kính tròn",
+        "desc": "Trông thông thái hẳn ra."
+      },
+      "bow_tie": {
+        "name": "Nơ cổ",
+        "desc": "Lịch lãm cho ngày thi."
+      },
+      "scarf": {
+        "name": "Khăn quàng",
+        "desc": "Ấm áp mùa ôn thi."
+      },
+      "beanie": {
+        "name": "Mũ len",
+        "desc": "Mũ len có quả bông tròn."
+      },
+      "grad_cap": {
+        "name": "Mũ tốt nghiệp",
+        "desc": "Dành cho học viên chăm chỉ nhất."
+      },
+      "hoodie": {
+        "name": "Áo hoodie",
+        "desc": "Áo khoác thoải mái để học thâu đêm."
+      },
+      "santa_hat": {
+        "name": "Mũ Noel",
+        "desc": "Chỉ bán trong mùa Giáng sinh."
+      },
+      "xmas_sweater": {
+        "name": "Áo len Giáng sinh",
+        "desc": "Chỉ bán trong mùa Giáng sinh."
+      },
+      "ao_dai": {
+        "name": "Áo dài Tết",
+        "desc": "Chỉ bán dịp Tết."
+      }
+    },
+    "fiftyUse": "50/50 (còn {{count}})",
+    "fiftyNone": "Mua gợi ý 50/50 trong Cửa hàng",
+    "cheer": {
+      "great": "Xuất sắc! Cánh Cụt tự hào về bạn",
+      "good": "Làm tốt lắm, tiếp tục nhé!",
+      "tryAgain": "Không sao, ôn lại câu sai rồi thử lại nhé"
+    },
+    "rewardBase": "Hoàn thành +{{count}}",
+    "rewardRight": "Câu đúng +{{count}}",
+    "rewardStreak": "Thưởng chuỗi +{{count}}",
+    "rewardDouble": "Nhân đôi xu",
+    "rewardShield_one": "Khiên đã cứu chuỗi {{count}} lần",
+    "rewardShield_other": "Khiên đã cứu chuỗi {{count}} lần",
+    "rewardNone": "Trả lời ít nhất 3 câu để nhận xu.",
+    "streakNow": "Chuỗi hiện tại: {{count}}",
+    "goShop": "Đến cửa hàng",
+    "mascotName": "Cánh Cụt",
+    "hello": "Chào bạn!",
+    "lines": [
+      "Chào bạn!",
+      "Học tiếp nào!",
+      "Bạn làm được mà!",
+      "Mỗi câu sai là một bài học đó.",
+      "Uống nước chưa đó?",
+      "Ôn ít mà đều, hơn nhồi một lần!",
+      "Làm thêm 1 bài luyện tập nha?",
+      "Chuỗi câu đúng đang chờ bạn!",
+      "Nghỉ 5 phút rồi học tiếp nha.",
+      "Hôm nay bạn giỏi lắm!",
+      "Cánh Cụt tin bạn!",
+      "Sắp tới đích rồi, cố lên!"
+    ],
+    "chatLines": [
+      "Hỏi mình nè!",
+      "Cần giải thích bài nào không?",
+      "Bí câu nào thì hỏi mình nha.",
+      "Mình tóm tắt tài liệu cho bạn nhé?",
+      "Hỏi gì cũng được nè!"
+    ]
   }
 }

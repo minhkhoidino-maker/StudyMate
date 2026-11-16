@@ -8,7 +8,7 @@ import {
   MessageCircle,
   Search,
   Settings,
-  Sparkles,
+  Store,
   type LucideIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -17,8 +17,10 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { useMe, useSignOut } from '../api/hooks/auth'
+import { CoinBadge } from '../components/CoinBadge'
 import { FocusTimer } from '../components/FocusTimer'
 import { NotificationBell } from '../components/NotificationBell'
+import { Mascot } from '../components/Mascot'
 import { ChatThread } from '../pages/chat/ChatThread'
 import { applyTheme } from './theme'
 
@@ -31,6 +33,7 @@ const NAV: NavItem[] = [
   { to: '/exams', key: 'nav.exams', icon: ClipboardCheck },
   { to: '/library', key: 'nav.library', icon: BookOpen },
   { to: '/progress', key: 'nav.progress', icon: ChartLine },
+  { to: '/shop', key: 'nav.shop', icon: Store }, // PRG-07
 ]
 
 function navClass({ isActive }: { isActive: boolean }) {
@@ -57,6 +60,7 @@ export function AppShell() {
   const location = useLocation()
   const [askOpen, setAskOpen] = useState(false)
   const onChat = location.pathname.startsWith('/chat')
+  const onShop = location.pathname.startsWith('/shop') // the shop already has the big penguin
 
   useEffect(() => {
     if (user) applyTheme(user.theme)
@@ -71,8 +75,8 @@ export function AppShell() {
     <div className="flex h-full bg-frame">
       {/* Sidebar (md and up) */}
       <aside className="hidden w-58 shrink-0 flex-col gap-6 px-3 py-4 md:flex">
-        <div className="flex items-center gap-2 px-2.5 text-base font-semibold">
-          <Sparkles size={18} strokeWidth={1.5} className="text-accent" aria-hidden />
+        <div className="flex items-center gap-1.5 px-1.5 text-base font-bold">
+          <Mascot size={30} />
           {t('app.name')}
         </div>
         <nav aria-label={t('nav.main')} className="flex flex-col gap-0.5">
@@ -120,6 +124,7 @@ export function AppShell() {
             </label>
           </form>
           <div className="ml-auto flex items-center gap-1">
+            <CoinBadge />
             <NotificationBell />
             <span className="hidden px-2 text-sm text-muted sm:inline">{user?.name}</span>
             <button
@@ -166,14 +171,27 @@ export function AppShell() {
 
       {/* Floating Ask StudyMate (every page except Chat). Page bottom padding keeps it off content. */}
       {!onChat && (
-        <button
-          type="button"
-          onClick={() => setAskOpen(true)}
-          className="pressable fixed bottom-20 right-4 z-30 flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink shadow-lg hover:bg-accent-hover md:bottom-6 md:right-6"
-        >
-          <MessageCircle size={16} strokeWidth={1.5} aria-hidden />
-          {t('common.askStudyMate')}
-        </button>
+        <div className="fixed bottom-20 right-4 z-30 md:bottom-6 md:right-6">
+          <button
+            type="button"
+            onClick={() => setAskOpen(true)}
+            className="pressable relative flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink shadow-lg hover:bg-accent-hover"
+          >
+            <MessageCircle size={16} strokeWidth={1.5} aria-hidden />
+            {t('common.askStudyMate')}
+          </button>
+          {/* Cánh Cụt sits on the button, sways, and now and then says something to ask (PRG-08) */}
+          {!onShop && (
+            <Mascot
+              size={76}
+              pose="sit"
+              greet
+              lines="shop.chatLines"
+              bubble="left"
+              className="sway pointer-events-none absolute right-2 bottom-[calc(100%-6px)]"
+            />
+          )}
+        </div>
       )}
 
       <AnimatePresence>

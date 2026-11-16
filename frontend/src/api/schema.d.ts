@@ -840,6 +840,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/exams/weak-topics': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Create Weak Topic Exam
+     * @description Build an exam from the topics the student gets wrong (EXM-20).
+     */
+    post: operations['create_weak_topic_exam_api_v1_exams_weak_topics_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/exams/{exam_id}': {
     parameters: {
       query?: never
@@ -893,7 +913,7 @@ export interface paths {
     }
     /**
      * List Exam Questions
-     * @description Questions with answers, for review (EXM-04).
+     * @description Questions for review; answers only for questions already seen (EXM-04, EXM-16).
      */
     get: operations['list_exam_questions_api_v1_exams__exam_id__questions_get']
     put?: never
@@ -927,7 +947,7 @@ export interface paths {
     head?: never
     /**
      * Update Question
-     * @description Edit a question (EXM-04).
+     * @description Edit a question that was already seen in practice (EXM-04, EXM-16).
      */
     patch: operations['update_question_api_v1_questions__question_id__patch']
     trace?: never
@@ -946,6 +966,106 @@ export interface paths {
      * @description Replace a question with a new one from the same passage (EXM-04).
      */
     post: operations['regenerate_question_api_v1_questions__question_id__regenerate_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/source': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Question Source
+     * @description File, page and the sentence that carries the answer (EXM-21).
+     */
+    get: operations['get_question_source_api_v1_questions__question_id__source_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/why': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Explain Why
+     * @description Why the correct answer is right and the student's is not; stored for reuse (EXM-22).
+     */
+    post: operations['explain_why_api_v1_questions__question_id__why_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/report': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Report Question
+     * @description Report a question as wrong; it leaves the score of the named attempt (EXM-17).
+     */
+    post: operations['report_question_api_v1_questions__question_id__report_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/recheck': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Recheck Question
+     * @description Ask the AI to answer the question again from its source; saves nothing (EXM-17).
+     */
+    post: operations['recheck_question_api_v1_questions__question_id__recheck_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/resolve': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Resolve Question
+     * @description Keep the answer, fix it or drop the question (EXM-17).
+     */
+    post: operations['resolve_question_api_v1_questions__question_id__resolve_post']
     delete?: never
     options?: never
     head?: never
@@ -983,7 +1103,7 @@ export interface paths {
     put?: never
     /**
      * Create Attempt
-     * @description Start or resume an attempt (EXM-06, EXM-07).
+     * @description Start or resume an attempt in one mode; no body = practice (EXM-06, EXM-07, EXM-16).
      */
     post: operations['create_attempt_api_v1_exams__exam_id__attempts_post']
     delete?: never
@@ -1012,6 +1132,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/attempts/{attempt_id}/revealed': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Revealed Questions
+     * @description Full questions whose answer was already checked in this attempt (EXM-16).
+     */
+    get: operations['list_revealed_questions_api_v1_attempts__attempt_id__revealed_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/attempts/{attempt_id}/answers': {
     parameters: {
       query?: never
@@ -1026,6 +1166,66 @@ export interface paths {
      */
     put: operations['submit_answers_api_v1_attempts__attempt_id__answers_put']
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/check': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Check Answer
+     * @description Practice and three-lives: grade one answer now and show the question (EXM-16, EXM-23).
+     */
+    post: operations['check_answer_api_v1_attempts__attempt_id__check_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/photo': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Read Answer Photo
+     * @description Read a photo of a handwritten essay answer into editable text; saves nothing (EXM-25).
+     */
+    post: operations['read_answer_photo_api_v1_attempts__attempt_id__photo_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/fifty-fifty': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Use Fifty Fifty
+     * @description Use a 50/50 hint on a multiple-choice question in practice (PRG-07).
+     */
+    post: operations['use_fifty_fifty_api_v1_attempts__attempt_id__fifty_fifty_post']
     delete?: never
     options?: never
     head?: never
@@ -1380,6 +1580,106 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/progress/readiness': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Readiness
+     * @description How ready the student is for each course's exam (PRG-05).
+     */
+    get: operations['get_readiness_api_v1_progress_readiness_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/wallet': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Wallet
+     * @description Coins, answer streak, owned items and the seal's outfit (PRG-06, PRG-08).
+     */
+    get: operations['get_wallet_api_v1_progress_wallet_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/shop': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Shop
+     * @description The shop as it is today, with seasonal items and the wallet (PRG-07, PRG-08).
+     */
+    get: operations['get_shop_api_v1_progress_shop_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/shop/buy': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Buy Item
+     * @description Spend coins on a boost or a skin (PRG-07).
+     */
+    post: operations['buy_item_api_v1_progress_shop_buy_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/wallet/equipped': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Put Equipped
+     * @description Choose what the seal wears: owned skins, one per slot (PRG-08).
+     */
+    put: operations['put_equipped_api_v1_progress_wallet_equipped_put']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/health': {
     parameters: {
       query?: never
@@ -1447,6 +1747,49 @@ export interface components {
       grade_confidence?: number | null
       /** Grade Reason */
       grade_reason?: string | null
+      /** Sure */
+      sure?: boolean | null
+      /**
+       * Reported
+       * @default false
+       */
+      reported: boolean
+      graded_by?: components['schemas']['GradedBy'] | null
+      /**
+       * Rubric Scores
+       * @default []
+       */
+      rubric_scores: components['schemas']['RubricScore'][]
+      /**
+       * Hidden Options
+       * @default []
+       */
+      hidden_options: string[]
+    }
+    /** AnswerFeedback */
+    AnswerFeedback: {
+      attempt: components['schemas']['AttemptPublic']
+      question: components['schemas']['Question']
+      /** Lives Left */
+      lives_left?: number | null
+    }
+    /** AnswerProposal */
+    AnswerProposal: {
+      /**
+       * Answerable
+       * @default true
+       */
+      answerable: boolean
+      /** Correct Answer */
+      correct_answer: string
+      /** Explanation */
+      explanation: string
+      /** Confidence */
+      confidence: number
+      /** Agrees */
+      agrees: boolean
+      /** Supported */
+      supported: boolean
     }
     /** AnswerSubmit */
     AnswerSubmit: {
@@ -1462,15 +1805,29 @@ export interface components {
        * @default false
        */
       flagged: boolean
+      /** Sure */
+      sure?: boolean | null
     }
-    /** Attempt */
-    Attempt: {
+    /** AttemptCreate */
+    AttemptCreate: {
+      /** @default practice */
+      mode: components['schemas']['AttemptMode']
+    }
+    /**
+     * AttemptMode
+     * @enum {string}
+     */
+    AttemptMode: 'practice' | 'exam' | 'survival'
+    /** AttemptPublic */
+    AttemptPublic: {
       /** Id */
       id: number
       /** Exam Id */
       exam_id: number
       /** User Id */
       user_id: number
+      /** @default practice */
+      mode: components['schemas']['AttemptMode']
       /**
        * Started At
        * Format: date-time
@@ -1485,10 +1842,11 @@ export interface components {
       answers: components['schemas']['Answer'][]
       /** Score */
       score?: number | null
+      reward?: components['schemas']['AttemptReward'] | null
     }
     /** AttemptResult */
     AttemptResult: {
-      attempt: components['schemas']['Attempt']
+      attempt: components['schemas']['AttemptPublic']
       /** Questions */
       questions: components['schemas']['Question'][]
       /** Topic Scores */
@@ -1500,6 +1858,73 @@ export interface components {
        * @default []
        */
       previous_scores: number[]
+      /**
+       * @default {
+       *       "sure_right": 0,
+       *       "sure_wrong": 0,
+       *       "guess_right": 0,
+       *       "guess_wrong": 0,
+       *       "unmarked": 0
+       *     }
+       */
+      certainty: components['schemas']['CertaintyMatrix']
+      /**
+       * Best Streak
+       * @default 0
+       */
+      best_streak: number
+      /**
+       * Record Streak
+       * @default 0
+       */
+      record_streak: number
+      /** Lives Left */
+      lives_left?: number | null
+    }
+    /** AttemptReward */
+    AttemptReward: {
+      /**
+       * Base
+       * @default 0
+       */
+      base: number
+      /**
+       * Right Answers
+       * @default 0
+       */
+      right_answers: number
+      /**
+       * Streak Bonus
+       * @default 0
+       */
+      streak_bonus: number
+      /**
+       * Doubled
+       * @default false
+       */
+      doubled: boolean
+      /**
+       * Shield Used
+       * @default 0
+       */
+      shield_used: number
+      /**
+       * Total
+       * @default 0
+       */
+      total: number
+      /**
+       * Streak After
+       * @default 0
+       */
+      streak_after: number
+    }
+    /** Body_read_answer_photo_api_v1_attempts__attempt_id__photo_post */
+    Body_read_answer_photo_api_v1_attempts__attempt_id__photo_post: {
+      /** Question Id */
+      question_id: number
+      /** File */
+      file: string
     }
     /** Body_upload_file_api_v1_files_post */
     Body_upload_file_api_v1_files_post: {
@@ -1509,6 +1934,34 @@ export interface components {
       folder_id?: number | null
       /** Course Id */
       course_id?: number | null
+    }
+    /** CertaintyMatrix */
+    CertaintyMatrix: {
+      /**
+       * Sure Right
+       * @default 0
+       */
+      sure_right: number
+      /**
+       * Sure Wrong
+       * @default 0
+       */
+      sure_wrong: number
+      /**
+       * Guess Right
+       * @default 0
+       */
+      guess_right: number
+      /**
+       * Guess Wrong
+       * @default 0
+       */
+      guess_wrong: number
+      /**
+       * Unmarked
+       * @default 0
+       */
+      unmarked: number
     }
     /** ChatSend */
     ChatSend: {
@@ -1526,6 +1979,28 @@ export interface components {
       /** @default normal */
       explain_level: components['schemas']['ExplainLevel']
     }
+    /** CoinEvent */
+    CoinEvent: {
+      /** Id */
+      id: number
+      /** Amount */
+      amount: number
+      reason: components['schemas']['CoinReason']
+      /** Attempt Id */
+      attempt_id?: number | null
+      /** Item Id */
+      item_id?: string | null
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+    }
+    /**
+     * CoinReason
+     * @enum {string}
+     */
+    CoinReason: 'attempt_done' | 'streak_bonus' | 'purchase'
     /** Conversation */
     Conversation: {
       /** Id */
@@ -1613,6 +2088,28 @@ export interface components {
       /** Next Deadline */
       next_deadline: string | null
     }
+    /** CourseReadiness */
+    CourseReadiness: {
+      /** Course Id */
+      course_id: number | null
+      /** Code */
+      code: string
+      /** Name */
+      name: string
+      /** Color */
+      color: string
+      /** Percent */
+      percent: number | null
+      /** Topics */
+      topics: number
+      /** Answered Topics */
+      answered_topics: number
+      /**
+       * Weakest
+       * @default []
+       */
+      weakest: components['schemas']['TopicMastery'][]
+    }
     /** CourseUpdate */
     CourseUpdate: {
       /** Code */
@@ -1665,7 +2162,7 @@ export interface components {
      * Difficulty
      * @enum {string}
      */
-    Difficulty: 'easy' | 'mixed' | 'hard'
+    Difficulty: 'easy' | 'medium' | 'hard' | 'mixed'
     /** EmailChange */
     EmailChange: {
       /**
@@ -1675,6 +2172,14 @@ export interface components {
       new_email: string
       /** Password */
       password: string
+    }
+    /** EquipUpdate */
+    EquipUpdate: {
+      /**
+       * Equipped
+       * @default []
+       */
+      equipped: string[]
     }
     /** Exam */
     Exam: {
@@ -1696,6 +2201,16 @@ export interface components {
        * Format: date-time
        */
       created_at: string
+      /**
+       * Question Count
+       * @default 0
+       */
+      question_count: number
+      /**
+       * Verified Count
+       * @default 0
+       */
+      verified_count: number
     }
     /** ExamCreate */
     ExamCreate: {
@@ -1760,6 +2275,20 @@ export interface components {
      * @enum {string}
      */
     FeedbackReason: 'wrong' | 'not_from_files' | 'unclear' | 'unsafe'
+    /** FiftyFifty */
+    FiftyFifty: {
+      /** Question Id */
+      question_id: number
+      /** Hidden */
+      hidden: string[]
+      /** Left */
+      left: number
+    }
+    /** FiftyFiftyRequest */
+    FiftyFiftyRequest: {
+      /** Question Id */
+      question_id: number
+    }
     /**
      * FileStatus
      * @enum {string}
@@ -1832,11 +2361,21 @@ export interface components {
        */
       end: string
     }
+    /**
+     * GradedBy
+     * @enum {string}
+     */
+    GradedBy: 'rules' | 'ai' | 'fallback'
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
       detail?: components['schemas']['ValidationError'][]
     }
+    /**
+     * ItemKind
+     * @enum {string}
+     */
+    ItemKind: 'boost' | 'skin'
     /**
      * Language
      * @enum {string}
@@ -1958,6 +2497,20 @@ export interface components {
       | 'plan_changed'
       | 'file_ready'
       | 'weekly_report'
+    /** OcrResult */
+    OcrResult: {
+      /** Text */
+      text: string
+      /** Confidence */
+      confidence: number
+    }
+    /** OwnedItem */
+    OwnedItem: {
+      /** Item Id */
+      item_id: string
+      /** Quantity */
+      quantity: number
+    }
     /** PageText */
     PageText: {
       /** File Id */
@@ -1996,6 +2549,11 @@ export interface components {
      * @enum {string}
      */
     Priority: 'low' | 'normal' | 'high'
+    /** PurchaseCreate */
+    PurchaseCreate: {
+      /** Item Id */
+      item_id: string
+    }
     /** Question */
     Question: {
       /** Id */
@@ -2028,6 +2586,21 @@ export interface components {
        * @default false
        */
       edited: boolean
+      /** @default unverified */
+      status: components['schemas']['QuestionStatus']
+      report_reason?: components['schemas']['ReportReason'] | null
+      /** Original Answer */
+      original_answer?: string | null
+      /**
+       * Variants
+       * @default []
+       */
+      variants: string[]
+      /**
+       * Rubric
+       * @default []
+       */
+      rubric: components['schemas']['RubricCriterion'][]
     }
     /** QuestionCreate */
     QuestionCreate: {
@@ -2051,6 +2624,11 @@ export interface components {
        * @default
        */
       topic: string
+      /**
+       * Rubric
+       * @default []
+       */
+      rubric: components['schemas']['RubricCriterion'][]
     }
     /** QuestionPublic */
     QuestionPublic: {
@@ -2074,11 +2652,78 @@ export interface components {
        */
       topic: string
     }
+    /** QuestionReport */
+    QuestionReport: {
+      /** @default wrong_answer */
+      reason: components['schemas']['ReportReason']
+      /** Attempt Id */
+      attempt_id?: number | null
+    }
+    /** QuestionResolve */
+    QuestionResolve: {
+      action: components['schemas']['ResolveAction']
+      /** Correct Answer */
+      correct_answer?: string | null
+      /** Explanation */
+      explanation?: string | null
+      /**
+       * Force
+       * @default false
+       */
+      force: boolean
+    }
+    /** QuestionReview */
+    QuestionReview: {
+      /** Id */
+      id: number
+      /** Exam Id */
+      exam_id: number
+      /** Position */
+      position: number
+      type: components['schemas']['QuestionType']
+      /** Text */
+      text: string
+      /**
+       * Options
+       * @default []
+       */
+      options: string[]
+      /**
+       * Topic
+       * @default
+       */
+      topic: string
+      /** Source Chunk Id */
+      source_chunk_id: number | null
+      /**
+       * Edited
+       * @default false
+       */
+      edited: boolean
+      status: components['schemas']['QuestionStatus']
+      report_reason?: components['schemas']['ReportReason'] | null
+      /** Correct Answer */
+      correct_answer: string | null
+      /** Explanation */
+      explanation: string | null
+      /** Original Answer */
+      original_answer?: string | null
+      /**
+       * Rubric
+       * @default []
+       */
+      rubric: components['schemas']['RubricCriterion'][]
+    }
+    /**
+     * QuestionStatus
+     * @enum {string}
+     */
+    QuestionStatus: 'unverified' | 'verified' | 'reported' | 'rejected'
     /**
      * QuestionType
      * @enum {string}
      */
-    QuestionType: 'multiple_choice' | 'true_false' | 'fill_blank' | 'short_answer'
+    QuestionType: 'multiple_choice' | 'true_false' | 'fill_blank' | 'short_answer' | 'essay'
     /** QuestionUpdate */
     QuestionUpdate: {
       /** Text */
@@ -2091,12 +2736,24 @@ export interface components {
       explanation?: string | null
       /** Topic */
       topic?: string | null
+      /** Rubric */
+      rubric?: components['schemas']['RubricCriterion'][] | null
     }
     /** QuickAdd */
     QuickAdd: {
       /** Text */
       text: string
     }
+    /**
+     * ReportReason
+     * @enum {string}
+     */
+    ReportReason: 'wrong_answer' | 'unclear' | 'not_in_source'
+    /**
+     * ResolveAction
+     * @enum {string}
+     */
+    ResolveAction: 'keep' | 'fix' | 'reject'
     /** Response */
     Response: {
       route: components['schemas']['Route']
@@ -2149,6 +2806,25 @@ export interface components {
      */
     Route:
       'planner' | 'retrieval' | 'explain' | 'quiz' | 'exam' | 'clarify' | 'decline' | 'fallback'
+    /** RubricCriterion */
+    RubricCriterion: {
+      /** Name */
+      name: string
+      /** Weight */
+      weight: number
+    }
+    /** RubricScore */
+    RubricScore: {
+      /** Name */
+      name: string
+      /** Score */
+      score: number
+      /**
+       * Comment
+       * @default
+       */
+      comment: string
+    }
     /** SearchHit */
     SearchHit: {
       /** File Id */
@@ -2213,6 +2889,42 @@ export interface components {
       /** End */
       end?: string | null
     }
+    /** Shop */
+    Shop: {
+      /** Items */
+      items: components['schemas']['ShopItem'][]
+      wallet: components['schemas']['Wallet']
+    }
+    /** ShopItem */
+    ShopItem: {
+      /** Id */
+      id: string
+      kind: components['schemas']['ItemKind']
+      /** Price */
+      price: number
+      slot?: components['schemas']['SkinSlot'] | null
+      /** Season */
+      season?: string | null
+      /** Available From */
+      available_from?: string | null
+      /** Available Until */
+      available_until?: string | null
+      /**
+       * On Sale
+       * @default true
+       */
+      on_sale: boolean
+      /**
+       * Max Owned
+       * @default 1
+       */
+      max_owned: number
+    }
+    /**
+     * SkinSlot
+     * @enum {string}
+     */
+    SkinSlot: 'head' | 'face' | 'neck' | 'body'
     /**
      * SlotKind
      * @enum {string}
@@ -2631,6 +3343,54 @@ export interface components {
       /** Context */
       ctx?: Record<string, never>
     }
+    /** Wallet */
+    Wallet: {
+      /**
+       * Coins
+       * @default 0
+       */
+      coins: number
+      /**
+       * Answer Streak
+       * @default 0
+       */
+      answer_streak: number
+      /**
+       * Best Answer Streak
+       * @default 0
+       */
+      best_answer_streak: number
+      /**
+       * Owned
+       * @default []
+       */
+      owned: components['schemas']['OwnedItem'][]
+      /**
+       * Equipped
+       * @default []
+       */
+      equipped: string[]
+      /**
+       * Recent
+       * @default []
+       */
+      recent: components['schemas']['CoinEvent'][]
+    }
+    /** WeakExamCreate */
+    WeakExamCreate: {
+      /**
+       * Title
+       * @default Weak topics
+       */
+      title: string
+      /** Course Id */
+      course_id?: number | null
+      /**
+       * Num Questions
+       * @default 10
+       */
+      num_questions: number
+    }
     /** WeekProgress */
     WeekProgress: {
       /**
@@ -2644,6 +3404,23 @@ export interface components {
       has_data: boolean
       /** Streak Days */
       streak_days: number
+    }
+    /** WhyExplanation */
+    WhyExplanation: {
+      /** Text */
+      text: string
+      /** Sentence */
+      sentence: string
+      /** From Ai */
+      from_ai: boolean
+    }
+    /** WhyRequest */
+    WhyRequest: {
+      /**
+       * Answer
+       * @default
+       */
+      answer: string
     }
   }
   responses: never
@@ -4395,6 +5172,41 @@ export interface operations {
       }
     }
   }
+  create_weak_topic_exam_api_v1_exams_weak_topics_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WeakExamCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Exam']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   get_exam_api_v1_exams__exam_id__get: {
     parameters: {
       query?: never
@@ -4511,7 +5323,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Question'][]
+          'application/json': components['schemas']['QuestionReview'][]
         }
       }
       /** @description Validation Error */
@@ -4548,7 +5360,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Question']
+          'application/json': components['schemas']['QuestionReview']
         }
       }
       /** @description Validation Error */
@@ -4616,7 +5428,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Question']
+          'application/json': components['schemas']['QuestionReview']
         }
       }
       /** @description Validation Error */
@@ -4649,7 +5461,184 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Question']
+          'application/json': components['schemas']['QuestionReview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_question_source_api_v1_questions__question_id__source_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Source']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  explain_why_api_v1_questions__question_id__why_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WhyRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WhyExplanation']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  report_question_api_v1_questions__question_id__report_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuestionReport']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['QuestionReview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  recheck_question_api_v1_questions__question_id__recheck_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnswerProposal']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  resolve_question_api_v1_questions__question_id__resolve_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuestionResolve']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['QuestionReview']
         }
       }
       /** @description Validation Error */
@@ -4707,7 +5696,11 @@ export interface operations {
         sm_session?: string | null
       }
     }
-    requestBody?: never
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['AttemptCreate'] | null
+      }
+    }
     responses: {
       /** @description Successful Response */
       201: {
@@ -4715,7 +5708,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Attempt']
+          'application/json': components['schemas']['AttemptPublic']
         }
       }
       /** @description Validation Error */
@@ -4762,6 +5755,39 @@ export interface operations {
       }
     }
   }
+  list_revealed_questions_api_v1_attempts__attempt_id__revealed_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Question'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   submit_answers_api_v1_attempts__attempt_id__answers_put: {
     parameters: {
       query?: never
@@ -4785,7 +5811,118 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Attempt']
+          'application/json': components['schemas']['AttemptPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  check_answer_api_v1_attempts__attempt_id__check_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AnswerSubmit']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnswerFeedback']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  read_answer_photo_api_v1_attempts__attempt_id__photo_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_read_answer_photo_api_v1_attempts__attempt_id__photo_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OcrResult']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  use_fifty_fifty_api_v1_attempts__attempt_id__fifty_fifty_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FiftyFiftyRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiftyFifty']
         }
       }
       /** @description Validation Error */
@@ -4884,7 +6021,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Attempt'][]
+          'application/json': components['schemas']['AttemptPublic'][]
         }
       }
       /** @description Validation Error */
@@ -5405,6 +6542,169 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CourseProgress'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_readiness_api_v1_progress_readiness_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CourseReadiness'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_wallet_api_v1_progress_wallet_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Wallet']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_shop_api_v1_progress_shop_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Shop']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  buy_item_api_v1_progress_shop_buy_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PurchaseCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Wallet']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  put_equipped_api_v1_progress_wallet_equipped_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EquipUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Wallet']
         }
       }
       /** @description Validation Error */

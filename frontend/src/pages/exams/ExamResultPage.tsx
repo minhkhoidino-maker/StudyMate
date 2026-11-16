@@ -1,58 +1,91 @@
-import { FileText } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { api, type Model } from '../../api/client'
-import { useAttemptResult, useRetryWrong, useStartAttempt } from '../../api/hooks/exams'
+import {
+  useAttemptResult,
+  useExam,
+  useQuestions,
+  useRetryWrong,
+  useStartAttempt,
+  type AttemptMode,
+  type Question,
+} from '../../api/hooks/exams'
 import { Button } from '../../components/ui/Button'
-import { Chip } from '../../components/ui/Form'
+import { Chip, Segmented } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
+import { shownAnswer } from '../../lib/exams'
+import { AnswerFeedback } from './AnswerFeedback'
+import { ReportDialog } from './ReportDialog'
+import { RewardCard } from './RewardCard'
 
-/** Source chip for a question's passage; "source deleted" when it is gone (EXM-10, LIB-07). */
-function SourceChip({ chunkId }: { chunkId: number | null }) {
-  const { t } = useTranslation()
-  const source = useQuery({
-    queryKey: ['chunk', chunkId],
-    queryFn: () => api<Model<'Source'>>(`/chunks/${chunkId}`),
-    enabled: chunkId !== null,
-    retry: false,
-  })
-  if (chunkId === null || source.isError) return <Chip>{t('exams.sourceDeleted')}</Chip>
-  if (!source.data) return null
-  const s = source.data
-  return (
-    <Link
-      to={`/library?file=${s.file_id}&page=${s.page}&hl=${encodeURIComponent(s.snippet.slice(0, 160))}`}
-      className="pressable inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-sm hover:bg-surface-3"
-    >
-      <FileText size={14} strokeWidth={1.5} aria-hidden />
-      {s.file_name}, {t('chat.page', { page: s.page })}
-    </Link>
-  )
-}
+type Filter = 'all' | 'wrong' | 'misconception'
+const CELLS = ['sure_right', 'sure_wrong', 'guess_right', 'guess_wrong'] as const
 
-/** Score, per-topic results, review of every answer, retry wrong answers (EXM-08..11). */
+/**
+ * Results: the summary first (score, what to review, sure-versus-guess), then every answer with
+ * its explanation, source sentence, "ask why" and the report button
+ * (EXM-08..11, EXM-17, EXM-19, EXM-21..23).
+ */
 export default function ExamResultPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const attemptId = Number(useParams().attemptId)
   const result = useAttemptResult(attemptId)
+  const exam = useExam(result.data?.attempt.exam_id ?? null)
+  const live = useQuestions(result.data?.attempt.exam_id ?? null)
   const retry = useRetryWrong()
   const start = useStartAttempt()
+  const [params, setParams] = useSearchParams()
+  const show = params.get('show')
+  const filter: Filter = show === 'wrong' || show === 'misconception' ? show : 'all'
+  const setFilter = (next: Filter) =>
+    setParams(next === 'all' ? {} : { show: next }, { replace: true })
+  const [reporting, setReporting] = useState<Question | null>(null)
 
   if (result.isLoading) return <Loading />
   if (result.isError) return <ErrorState message={result.error.message} />
   const r = result.data!
+  const mode = r.attempt.mode
   const byId = new Map(r.attempt.answers.map((a) => [a.question_id, a]))
-  const wrong = r.attempt.answers.filter((a) => a.credit < 1).length
+  const counted = r.attempt.answers.filter((a) => !a.reported)
+  const wrong = counted.filter((a) => a.credit < 1).length
   const minutes = Math.floor(r.time_taken_s / 60)
+  const marked = CELLS.reduce((sum, cell) => sum + r.certainty[cell], 0)
+  const review = r.topic_scores
+    .filter((ts) => ts.total > 0 && ts.correct < ts.total)
+    .sort((a, b) => a.correct / a.total - b.correct / b.total)
+    .slice(0, 3)
+  const canExam = mode === 'practice' && (exam.data?.verified_count ?? 0) > 0
+  const shown = r.questions.filter((q) => {
+    const a = byId.get(q.id)
+    if (filter === 'wrong') return !a || a.credit < 1
+    if (filter === 'misconception') return Boolean(a?.sure) && (a?.credit ?? 0) < 1
+    return true
+  })
+
+  async function begin(examId: number, next: AttemptMode) {
+    try {
+      const attempt = await start.mutateAsync({ examId, mode: next })
+      navigate(`/exams/take/${attempt.id}`)
+    } catch {
+      // shown through start.isError
+    }
+  }
 
   async function retryWrong() {
-    const exam = await retry.mutateAsync(attemptId)
-    const attempt = await start.mutateAsync(exam.id)
-    navigate(`/exams/take/${attempt.id}`)
+    try {
+      const copy = await retry.mutateAsync(attemptId)
+      await begin(copy.id, 'practice')
+    } catch {
+      // shown through retry.isError
+    }
   }
+
+  // One main action: the real exam after practice, playing again after three lives,
+  // otherwise the wrong answers.
+  const main = mode === 'survival' ? 'again' : canExam ? 'exam' : wrong > 0 ? 'retry' : null
+  const busy = retry.isPending || start.isPending
 
   return (
     <section className="flex flex-col gap-8">
@@ -61,26 +94,121 @@ export default function ExamResultPage() {
           ← {t('pages.exams')}
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight">{t('exams.resultTitle')}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip tone="accent">{t(`exams.modes.${mode}`)}</Chip>
+          {exam.data && (
+            <Link
+              to={`/exams/${exam.data.id}`}
+              className="text-sm text-muted underline-offset-4 hover:text-ink hover:underline"
+            >
+              {exam.data.title}
+            </Link>
+          )}
+        </div>
       </header>
 
-      <div className="flex flex-wrap items-end gap-8">
+      <RewardCard reward={r.attempt.reward} score={r.attempt.score ?? 0} />
+
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
         <div>
-          <p className="text-5xl font-semibold tabular-nums">{r.attempt.score}%</p>
+          <p className="text-4xl font-semibold tabular-nums">{r.attempt.score}%</p>
           <p className="text-muted tabular-nums">
             {t('exams.timeTaken', { minutes, seconds: r.time_taken_s % 60 })}
           </p>
         </div>
+        {mode === 'survival' && (
+          <div className="tabular-nums">
+            <p className="font-medium">
+              {t('exams.streakBest', { count: r.best_streak })}
+              {r.best_streak > r.record_streak && r.record_streak > 0 && (
+                <span className="ml-2 text-ok">{t('exams.newRecord')}</span>
+              )}
+            </p>
+            <p className="text-muted">
+              {t('exams.streakRecord', { count: r.record_streak })} ·{' '}
+              {t('exams.lives', { count: r.lives_left ?? 0, total: 3 })}
+            </p>
+          </div>
+        )}
         {r.previous_scores.length > 0 && (
           <p className="text-muted tabular-nums">
             {t('exams.previousScores')}: {r.previous_scores.map((s) => `${s}%`).join(' → ')}
           </p>
         )}
-        {wrong > 0 && (
-          <Button className="ml-auto" onClick={() => void retryWrong()} disabled={retry.isPending}>
-            {t('exams.retryWrong', { count: wrong })}
-          </Button>
-        )}
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Link
+            to="/exams"
+            className="pressable inline-flex h-10 items-center rounded-md px-4 text-sm font-medium hover:bg-surface-2"
+          >
+            {t('exams.exitToList')}
+          </Link>
+          {wrong > 0 && main !== 'retry' && (
+            <Button variant="secondary" onClick={() => void retryWrong()} disabled={busy}>
+              {t('exams.retryWrong', { count: wrong })}
+            </Button>
+          )}
+          {main === 'retry' && (
+            <Button onClick={() => void retryWrong()} disabled={busy}>
+              {t('exams.retryWrong', { count: wrong })}
+            </Button>
+          )}
+          {main === 'exam' && (
+            <Button onClick={() => void begin(r.attempt.exam_id, 'exam')} disabled={busy}>
+              {start.isPending ? t('exams.preparing') : t('exams.goRealExam')}
+            </Button>
+          )}
+          {main === 'again' && (
+            <Button onClick={() => void begin(r.attempt.exam_id, 'survival')} disabled={busy}>
+              {t('exams.playAgain')}
+            </Button>
+          )}
+        </div>
       </div>
+      {(start.isError || retry.isError) && (
+        <ErrorState message={(start.error ?? retry.error)?.message} />
+      )}
+
+      {review.length > 0 && (
+        <section aria-labelledby="review-topics-h" className="flex flex-col gap-2">
+          <h2 id="review-topics-h" className="text-lg font-semibold">
+            {t('exams.summaryWeak')}
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {review.map((ts) => (
+              <li key={ts.topic}>
+                <Chip tone="warn">
+                  {ts.topic} · {ts.correct}/{ts.total}
+                </Chip>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {marked > 0 && (
+        <section aria-labelledby="certainty-h" className="flex flex-col gap-3">
+          <h2 id="certainty-h" className="text-lg font-semibold">
+            {t('exams.certaintyTitle')}
+          </h2>
+          <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {CELLS.map((cell) => {
+              const alarm = cell === 'sure_wrong' && r.certainty[cell] > 0
+              return (
+                <div
+                  key={cell}
+                  className={`flex flex-col gap-0.5 rounded-md p-4 ${
+                    alarm ? 'bg-danger-soft' : 'bg-surface-2'
+                  }`}
+                >
+                  <dt className="text-sm font-medium">{t(`exams.certainty.${cell}`)}</dt>
+                  <dd className="text-2xl font-semibold tabular-nums">{r.certainty[cell]}</dd>
+                  <dd className="text-sm text-muted">{t(`exams.certaintyHint.${cell}`)}</dd>
+                </div>
+              )
+            })}
+          </dl>
+        </section>
+      )}
 
       <section aria-labelledby="topics-h" className="flex flex-col gap-3">
         <h2 id="topics-h" className="text-lg font-semibold">
@@ -104,54 +232,61 @@ export default function ExamResultPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="review-h" className="flex flex-col gap-3">
-        <h2 id="review-h" className="text-lg font-semibold">
-          {t('exams.reviewAnswers')}
-        </h2>
-        <ol className="flex flex-col gap-3">
-          {r.questions.map((q, i) => {
+      <section aria-labelledby="review-h" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="review-h" className="text-lg font-semibold">
+            {t('exams.reviewAnswers')}
+          </h2>
+          <Segmented<Filter>
+            label={t('exams.filterLabel')}
+            value={filter}
+            onChange={setFilter}
+            options={(['all', 'wrong', 'misconception'] as const)
+              .filter((f) => f !== 'misconception' || marked > 0)
+              .map((f) => ({ value: f, label: t(`exams.filter.${f}`) }))}
+          />
+        </div>
+        {shown.length === 0 && <p className="text-muted">{t('exams.noneInFilter')}</p>}
+        <ol className="flex flex-col gap-6">
+          {shown.map((q) => {
             const a = byId.get(q.id)
-            const tone = !a || a.credit === 0 ? 'danger' : a.credit < 1 ? 'warn' : 'ok'
             return (
-              <li key={q.id} className="flex flex-col gap-2 rounded-md bg-surface-2 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="font-medium">
-                    <span className="text-muted tabular-nums">{i + 1}. </span>
-                    {q.text}
-                  </p>
-                  <Chip tone={tone}>{t('exams.credit', { credit: a?.credit ?? 0 })}</Chip>
-                </div>
-                <p className="text-sm">
-                  <span className="text-muted">{t('exams.yourAnswer')}: </span>
-                  {a?.answer?.trim() ? (
-                    a.answer
-                  ) : (
-                    <em className="text-muted">{t('exams.noAnswer')}</em>
-                  )}
+              <li key={q.id} className="flex flex-col gap-2">
+                <p className="font-medium">
+                  <span className="text-muted tabular-nums">{r.questions.indexOf(q) + 1}. </span>
+                  {q.text}
                 </p>
-                <p className="text-sm">
-                  <span className="text-muted">{t('exams.correct')}: </span>
-                  {q.type === 'true_false'
-                    ? t(`exams.${q.correct_answer}`)
-                    : q.correct_answer.split('|')[0]}
-                </p>
-                {q.explanation && <p className="text-sm text-muted">{q.explanation}</p>}
-                {a?.grade_reason && (
-                  <p className="text-sm">
-                    {a.grade_reason}
-                    {a.grade_confidence != null && a.grade_confidence < 0.6 && (
-                      <span className="ml-2 font-medium text-warn">{t('exams.checkYourself')}</span>
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  <span>
+                    <span className="text-muted">{t('exams.yourAnswer')}: </span>
+                    {a?.answer?.trim() ? (
+                      shownAnswer(q, a.answer, t)
+                    ) : (
+                      <em className="text-muted">{t('exams.noAnswer')}</em>
                     )}
-                  </p>
+                  </span>
+                  {a?.sure != null && <Chip>{a.sure ? t('exams.sure') : t('exams.guess')}</Chip>}
+                </p>
+                {a && (
+                  <AnswerFeedback
+                    question={q}
+                    answer={a}
+                    current={live.data?.find((x) => x.id === q.id)?.correct_answer}
+                    onReport={() => setReporting(q)}
+                  />
                 )}
-                <div>
-                  <SourceChip chunkId={q.source_chunk_id} />
-                </div>
               </li>
             )
           })}
         </ol>
       </section>
+
+      <ReportDialog
+        question={reporting}
+        attemptId={attemptId}
+        mine={reporting ? (byId.get(reporting.id)?.answer ?? '') : ''}
+        onClose={() => setReporting(null)}
+      />
     </section>
   )
 }

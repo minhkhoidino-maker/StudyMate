@@ -1,16 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
 import { Check, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
-import { api, type Model } from '../../api/client'
+import type { Model } from '../../api/client'
 import {
+  useAttemptQuestions,
+  useCheckAnswer,
   usePublishExam,
-  useSaveAnswer,
   useStartAttempt,
   useSubmitAttempt,
-  type Question,
+  type AnswerFeedback,
 } from '../../api/hooks/exams'
 import { useGeneratePlan, type ActionCard, type StudyPlan } from '../../api/hooks/planner'
 import { PlanPreview } from '../../components/cards/PlanPreview'
@@ -75,7 +75,7 @@ function ExamCard({
   const [created, setCreated] = useState<{ examId: number; attemptId: number | null } | null>(null)
 
   if (created && quiz && created.attemptId) {
-    return <InlineQuiz examId={created.examId} attemptId={created.attemptId} />
+    return <InlineQuiz attemptId={created.attemptId} />
   }
   if (created) {
     return (
@@ -104,18 +104,18 @@ function ExamCard({
   )
 }
 
-/** One question at a time with instant feedback; the score is saved as an attempt (CHT-06). */
-function InlineQuiz({ examId, attemptId }: { examId: number; attemptId: number }) {
+/**
+ * One question at a time with instant feedback; the score is saved as a practice attempt
+ * (CHT-06, EXM-16). The server grades each answer, so short answers get a real grade too.
+ */
+function InlineQuiz({ attemptId }: { attemptId: number }) {
   const { t } = useTranslation()
-  const questions = useQuery({
-    queryKey: ['questions', examId],
-    queryFn: () => api<Question[]>(`/exams/${examId}/questions`),
-  })
-  const save = useSaveAnswer(attemptId)
+  const questions = useAttemptQuestions(attemptId)
+  const check = useCheckAnswer(attemptId)
   const submit = useSubmitAttempt()
   const [index, setIndex] = useState(0)
   const [value, setValue] = useState('')
-  const [checked, setChecked] = useState<boolean | null>(null)
+  const [feedback, setFeedback] = useState<AnswerFeedback | null>(null)
   const [score, setScore] = useState<number | null>(null)
   const list = questions.data ?? []
   const q = list[index]
@@ -132,11 +132,9 @@ function InlineQuiz({ examId, attemptId }: { examId: number; attemptId: number }
     )
   }
 
-  const correct = (answer: string) => {
-    const norm = (s: string) =>
-      s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd')
-    return q.correct_answer.split('|').some((alt) => norm(alt) === norm(answer))
-  }
+  const graded = feedback?.attempt.answers.find((a) => a.question_id === q.id)
+  const right = graded?.credit === 1
+  const answer = feedback?.question.correct_answer ?? ''
 
   return (
     <div className="flex flex-col gap-3 rounded-md bg-surface-2 p-4">
@@ -144,29 +142,47 @@ function InlineQuiz({ examId, attemptId }: { examId: number; attemptId: number }
         {t('chat.quizProgress', { n: index + 1, total: list.length })}
       </p>
       <p className="font-medium">{q.text}</p>
-      <QuestionInput question={q} value={value} onChange={setValue} disabled={checked !== null} />
-      {checked !== null && (
-        <p className={`flex items-start gap-2 text-sm ${checked ? 'text-ok' : 'text-danger'}`}>
-          {checked ? (
+      <QuestionInput
+        question={q}
+        value={value}
+        onChange={setValue}
+        disabled={feedback !== null || check.isPending}
+        reveal={feedback ? answer : null}
+      />
+      {feedback && (
+        <p className={`flex items-start gap-2 text-sm ${right ? 'text-ok' : 'text-danger'}`}>
+          {right ? (
             <Check size={16} strokeWidth={1.5} aria-hidden />
           ) : (
             <X size={16} strokeWidth={1.5} aria-hidden />
           )}
           <span>
-            {checked
+            {right
               ? t('chat.quizRight')
-              : t('chat.quizWrong', { answer: q.correct_answer.split('|')[0] })}{' '}
-            {q.explanation}
+              : t('chat.quizWrong', {
+                  answer: q.type === 'true_false' ? t(`exams.${answer}`) : answer.split('|')[0],
+                })}{' '}
+            {feedback.question.explanation}
           </span>
         </p>
       )}
-      {checked === null ? (
+      {check.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {check.error.message}
+        </p>
+      )}
+      {feedback === null ? (
         <Button
           className="self-start"
-          disabled={!value.trim()}
-          onClick={() => {
-            save.mutate({ question_id: q.id, answer: value, flagged: false })
-            setChecked(q.type === 'short_answer' ? true : correct(value))
+          disabled={!value.trim() || check.isPending}
+          onClick={async () => {
+            try {
+              setFeedback(
+                await check.mutateAsync({ question_id: q.id, answer: value, flagged: false }),
+              )
+            } catch {
+              // shown through check.isError
+            }
           }}
         >
           {t('chat.quizCheck')}
@@ -174,11 +190,12 @@ function InlineQuiz({ examId, attemptId }: { examId: number; attemptId: number }
       ) : (
         <Button
           className="self-start"
+          disabled={submit.isPending}
           onClick={async () => {
             if (index + 1 < list.length) {
               setIndex(index + 1)
               setValue('')
-              setChecked(null)
+              setFeedback(null)
             } else {
               const result = await submit.mutateAsync(attemptId)
               setScore(result.attempt.score ?? 0)
