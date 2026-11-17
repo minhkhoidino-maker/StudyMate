@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api } from '../api/client'
-import { useAttempts, type Question } from '../api/hooks/exams'
+import { useAttempts, type QuestionReview } from '../api/hooks/exams'
 import { Button } from './ui/Button'
 import { Dialog } from './ui/Dialog'
 
@@ -44,7 +44,7 @@ export function Flashcards() {
     for (const a of attempts) {
       if (!a.submitted_at) continue
       for (const ans of a.answers) {
-        if (ans.credit < 1 && !out.has(ans.question_id)) {
+        if (ans.credit < 1 && !ans.reported && !out.has(ans.question_id)) {
           out.set(ans.question_id, { examId: a.exam_id, since: new Date(a.submitted_at).getTime() })
         }
       }
@@ -56,10 +56,17 @@ export function Flashcards() {
   const questionLists = useQueries({
     queries: examIds.map((id) => ({
       queryKey: ['questions', id],
-      queryFn: () => api<Question[]>(`/exams/${id}/questions`),
+      queryFn: () => api<QuestionReview[]>(`/exams/${id}/questions`),
     })),
   })
-  const questions = questionLists.flatMap((q) => q.data ?? [])
+  // A missed question was shown in its result, so its answer is no longer hidden (EXM-16)
+  const questions = questionLists
+    .flatMap((q) => q.data ?? [])
+    .flatMap((q) =>
+      q.correct_answer === null || q.status === 'rejected'
+        ? []
+        : [{ ...q, correct_answer: q.correct_answer }],
+    )
   const now = Date.now()
   const due = questions.filter((q) => {
     const w = wrong.get(q.id)

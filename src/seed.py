@@ -26,6 +26,7 @@ from src.models.tables import (
     ChunkRow,
     CourseRow,
     NotificationPreferencesRow,
+    QuestionRow,
     StoredFileRow,
     StudyPreferencesRow,
     UserRow,
@@ -126,7 +127,11 @@ def seed_demo() -> None:
             exam = exams.create_exam(db, user, body)
             exams.publish_exam(db, user, exam.id)
             attempt = exams.start_attempt(db, user, exam.id)
-            first = exams.list_questions(db, user, exam.id)[0]
+            first = db.scalars(
+                select(QuestionRow)
+                .where(QuestionRow.exam_id == exam.id)
+                .order_by(QuestionRow.position)
+            ).first()
             from src.models.schemas import AnswerSubmit
 
             exams.save_answer(

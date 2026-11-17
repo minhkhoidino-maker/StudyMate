@@ -46,6 +46,13 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | EXAM_EMPTY | 409 | Publishing an exam with 0 questions (EXM-04) |
 | ATTEMPT_SUBMITTED | 409 | Changing a submitted attempt (also when a timed attempt ran out) |
 | ATTEMPT_NOT_SUBMITTED | 409 | Result or retry requested before submit |
+| QUESTION_HIDDEN | 409 | Editing, reporting, re-checking or opening the source of a question whose answer the student has not seen yet (EXM-16) |
+| ANSWER_LOCKED | 409 | Changing an answer that practice already checked (EXM-16) |
+| NO_FEEDBACK | 409 | `check` on a real-exam attempt: answers show after submit (EXM-18) |
+| NOT_VERIFIED | 409 | Real exam on an exam with no verified question (EXM-18) |
+| ANSWER_NOT_SUPPORTED | 409 | A fix whose answer is not found in the source passage; send it again with `force=true` (EXM-17) |
+| NO_SOURCE | 409 | AI re-check of a question whose source passage is gone (EXM-17) |
+| NO_WEAK_TOPICS | 409 | Weak-topic exam with no weak topic in the answer history (EXM-20) |
 | RATE_LIMITED | 429 | Too many guest sign-ups from one address (`GUEST_PER_HOUR`) or chat messages per minute (`CHAT_PER_MINUTE`); `details.retry_after_s` |
 | LLM_UNAVAILABLE | 503 | AI timeout/quota/network after retry (UI shows fallback message) |
 | LLM_BAD_OUTPUT | 502 | AI output invalid after retry |
@@ -126,24 +133,34 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
-| GET | /exams | → list[Exam] | EXM-12 | ✅ |
-| POST | /exams | ExamCreate → Exam 201 (status=draft, questions generated) | EXM-01–03, EXM-15 | ✅ |
+| GET | /exams | → list[Exam] (`question_count`, `verified_count` are counted, not from settings) | EXM-12 | ✅ |
+| POST | /exams | ExamCreate → Exam 201 (status=draft, questions generated, all unverified) | EXM-01–03, EXM-15 | ✅ |
+| POST | /exams/weak-topics | WeakExamCreate → Exam 201 (ready; copies of existing questions from topics under 70 % over their last 10 answers, 30 days; `NO_WEAK_TOPICS` without history). No AI | EXM-20 | ✅ |
 | GET | /exams/{id} | → Exam | EXM-04 | ✅ |
 | DELETE | /exams/{id} | → 204 | LIB-10 | ✅ |
-| POST | /exams/{id}/duplicate | – → Exam 201 (copy with questions) | LIB-10 | ✅ |
-| POST | /exams/{id}/questions | QuestionCreate → Question 201 (own question, edited=true) | EXM-05 | ✅ |
-| POST | /questions/{id}/regenerate | – → Question (new question from the same passage) | EXM-04 | ✅ |
-| GET | /exams/{id}/questions | → list[Question] (owner review, includes answers) | EXM-04 | ✅ |
-| PATCH | /questions/{id} | QuestionUpdate → Question (sets edited=true) | EXM-04 | ✅ |
+| POST | /exams/{id}/duplicate | – → Exam 201 (copy with the questions that were not dropped) | LIB-10 | ✅ |
+| POST | /exams/{id}/questions | QuestionCreate → QuestionReview 201 (own question, edited=true, status=verified) | EXM-05 | ✅ |
+| POST | /questions/{id}/regenerate | – → QuestionReview (new question from the same passage, unverified again) | EXM-04 | ✅ |
+| GET | /exams/{id}/questions | → list[QuestionReview] (owner review; `correct_answer` and `explanation` are null while `status=unverified`) | EXM-04, EXM-16 | ✅ |
+| PATCH | /questions/{id} | QuestionUpdate → QuestionReview (sets edited=true; `QUESTION_HIDDEN` while unverified) | EXM-04, EXM-16 | ✅ |
 | DELETE | /questions/{id} | → 204 | EXM-04 | ✅ |
+| GET | /questions/{id}/source | → Source (`snippet` = the one sentence of the passage that best matches the question and its answer) | EXM-21 | ✅ |
+| POST | /questions/{id}/why | WhyRequest `{answer}` → WhyExplanation (`text`: why the key is right and the student's answer is not, written by the AI from the source passage and stored per answer; `sentence`; `from_ai=false` → the stored explanation when the AI is down) | EXM-22 | ✅ |
+| POST | /questions/{id}/report | QuestionReport → QuestionReview (status=reported; with `attempt_id` that attempt stops counting the question and its score is recounted) | EXM-17 | ✅ |
+| POST | /questions/{id}/recheck | – → AnswerProposal (the AI answers again from the source passage without seeing the stored answer; `agrees`, `supported` are computed by code; saves nothing; 503 without AI) | EXM-17 | ✅ |
+| POST | /questions/{id}/resolve | QuestionResolve → QuestionReview (`keep` → verified; `fix` → new answer, first answer kept in `original_answer`, verified; `reject` → never asked again) | EXM-17 | ✅ |
 | POST | /exams/{id}/publish | – → Exam (status=ready; EXAM_EMPTY if none) | EXM-04 | ✅ |
-| POST | /exams/{id}/attempts | – → Attempt 201 (returns the open attempt if one exists: resume) | EXM-06, EXM-07 | ✅ |
-| GET | /attempts/{id}/questions | → list[QuestionPublic] (**no answers**) | EXM-06 | ✅ |
-| PUT | /attempts/{id}/answers | AnswerSubmit → Attempt (autosave one answer) | EXM-06, EXM-07 | ✅ |
-| POST | /attempts/{id}/submit | – → AttemptResult (grades) | EXM-08 | ✅ |
+| POST | /exams/{id}/attempts | AttemptCreate (optional, default `practice`) → AttemptPublic 201 (returns the open attempt of that mode: resume; publishes a draft). `exam` asks only verified questions, reworded and shuffled (`NOT_VERIFIED` if none); `survival` shuffles | EXM-06, EXM-07, EXM-16, EXM-18, EXM-23 | ✅ |
+| GET | /attempts/{id}/questions | → list[QuestionPublic] (**no answers**; the attempt's own copy, in the order asked) | EXM-06 | ✅ |
+| GET | /attempts/{id}/revealed | → list[Question] (only questions already checked in this attempt, for resuming practice) | EXM-16 | ✅ |
+| PUT | /attempts/{id}/answers | AnswerSubmit → AttemptPublic (autosave one answer and its `sure` mark; `ANSWER_LOCKED` once checked) | EXM-06, EXM-07, EXM-19 | ✅ |
+| POST | /attempts/{id}/check | AnswerSubmit → AnswerFeedback (practice and survival: grades and locks one answer, returns the full question; the question becomes verified; survival closes itself at the third wrong answer) | EXM-16, EXM-23 | ✅ |
+| POST | /attempts/{id}/photo | multipart `question_id`, `file` (PNG/JPG/WEBP ≤ 8 MB) → OcrResult (an essay answer read from a photo, for the student to check; nothing saved; `UNSUPPORTED_FILE` 415, `FILE_TOO_LARGE` 413, `AI_UNAVAILABLE` 503) | EXM-25 | ✅ |
+| POST | /attempts/{id}/fifty-fifty | FiftyFiftyRequest → FiftyFifty (greys out 2 wrong options of a multiple-choice question; uses one owned hint, asking again for the same question is free; `NO_ITEM`, `NO_HINTS` in the real exam) | PRG-07 | ✅ |
+| POST | /attempts/{id}/submit | – → AttemptResult (grades what is not graded yet; `attempt.reward` = coins paid) | EXM-08, PRG-06 | ✅ |
 | POST | /attempts/{id}/retry | – → Exam 201 (missed questions, shuffled) | EXM-11 | ✅ |
-| GET | /attempts?exam_id= | → list[Attempt] | EXM-12 | ✅ |
-| GET | /attempts/{id}/result | → AttemptResult (only after submit) | EXM-10 | ✅ |
+| GET | /attempts?exam_id= | → list[AttemptPublic] (a timed real exam left open past its limit is closed here) | EXM-12 | ✅ |
+| GET | /attempts/{id}/result | → AttemptResult (only after submit; from the attempt's own copy of the questions, so later edits do not change it; `certainty`, `best_streak`, `record_streak`, `lives_left`) | EXM-10, EXM-19, EXM-23 | ✅ |
 
 ## Chat (owner: lead)
 
@@ -167,7 +184,7 @@ module endpoint** with the card's payload. One write path per object.
 | task_confirm | `{"tasks": [TaskCreate, ...], "warnings": [str]}` | "Save" → `POST /tasks` per task, then `POST /plans/generate` |
 | plan_preview | `{"plan": StudyPlan}` (accepted=false) | "Add to schedule" → `POST /plans/{id}/accept` |
 | exam_settings | `{"exam": ExamCreate, "warnings": [str]}` (fields editable on the card) | "Create" → `POST /exams` |
-| exam_settings + `"quiz": true` | `{"exam": ExamCreate (5 questions), "warnings": [], "quiz": true}` | "Start" → `POST /exams`, `POST /exams/{id}/publish`, `POST /exams/{id}/attempts`; questions shown one at a time in chat (CHT-06) |
+| exam_settings + `"quiz": true` | `{"exam": ExamCreate (5 questions), "warnings": [], "quiz": true}` | "Start" → `POST /exams`, `POST /exams/{id}/attempts` (practice); each question is graded by `POST /attempts/{id}/check`, shown one at a time in chat (CHT-06, EXM-16) |
 
 `warnings` holds out-of-range or guessed values to show on the card (EXM-15: never silently changed).
 
@@ -184,8 +201,13 @@ module endpoint** with the card's payload. One write path per object.
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
 | GET | /progress/week?start=YYYY-MM-DD | → WeekProgress (Monday first, `has_data`, `streak_days`) | PRG-01, DSH-06 | ✅ |
-| GET | /progress/topics | → list[TopicMastery] (`accuracy` null below 3 answers, last 30 days) | PRG-02 | ✅ |
+| GET | /progress/topics | → list[TopicMastery] (`accuracy` null below 3 answers, last 30 days; reported answers and dropped questions are left out) | PRG-02 | ✅ |
 | GET | /progress/courses | → list[CourseProgress] | PRG-03 | ✅ |
+| GET | /progress/readiness | → list[CourseReadiness] (per course with exams: `percent` = mean level over the course's question topics, a topic without answers counts 0; null before the first answer; `weakest` = up to 3 answered topics; exams without a course form the last row) | PRG-05 | ✅ |
+| GET | /progress/wallet | → Wallet (coins, answer streak, owned items, `equipped` skins, last 10 coin events) | PRG-06, PRG-08 | ✅ |
+| GET | /progress/shop | → Shop (catalogue as it is today: seasonal items carry `available_from/until` and `on_sale`) | PRG-07, PRG-08 | ✅ |
+| POST | /progress/shop/buy | PurchaseCreate → Wallet (`NOT_ENOUGH_COINS` with `details.missing`, `ALREADY_OWNED`, `NOT_ON_SALE`) | PRG-07 | ✅ |
+| PUT | /progress/wallet/equipped | EquipUpdate → Wallet (owned skins, one per slot; else 422) | PRG-08 | ✅ |
 
 ## System
 

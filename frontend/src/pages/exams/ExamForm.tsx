@@ -10,8 +10,8 @@ import { Field } from '../../components/ui/Field'
 import { Select } from '../../components/ui/Form'
 
 type ExamCreate = Model<'ExamCreate'>
-const TYPES = ['multiple_choice', 'true_false', 'fill_blank', 'short_answer'] as const
-const DIFFICULTIES = ['easy', 'hard', 'mixed'] as const
+const TYPES = ['multiple_choice', 'true_false', 'fill_blank', 'short_answer', 'essay'] as const
+const DIFFICULTIES = ['easy', 'medium', 'hard', 'mixed'] as const
 
 export const DEFAULT_EXAM: ExamCreate = {
   title: '',
@@ -46,6 +46,33 @@ export function ExamForm({
   const [exam, setExam] = useState<ExamCreate>(initial)
   const settings = exam.settings ?? DEFAULT_EXAM.settings!
   const ready = [...(own.data ?? []), ...(shared.data ?? [])].filter((f) => f.status === 'ready')
+  const [search, setSearch] = useState('')
+  // Course first: its files are listed and picked together; search narrows to one lecture
+  const ofCourse =
+    exam.course_id === null ? ready : ready.filter((f) => f.course_id === exam.course_id)
+  const visible = ofCourse.filter((f) => f.name.toLowerCase().includes(search.trim().toLowerCase()))
+  const allVisible = visible.length > 0 && visible.every((f) => exam.source_file_ids.includes(f.id))
+
+  function chooseCourse(courseId: number | null) {
+    const files = ready.filter((f) => courseId === null || f.course_id === courseId)
+    setSearch('')
+    setExam({
+      ...exam,
+      course_id: courseId,
+      // a course picks all of its files at once; "no course" keeps the current choice
+      source_file_ids: courseId === null ? exam.source_file_ids : files.map((f) => f.id),
+    })
+  }
+
+  function toggleVisible() {
+    const ids = visible.map((f) => f.id)
+    setExam({
+      ...exam,
+      source_file_ids: allVisible
+        ? exam.source_file_ids.filter((id) => !ids.includes(id))
+        : [...new Set([...exam.source_file_ids, ...ids])],
+    })
+  }
 
   function setSettings(change: Partial<NonNullable<ExamCreate['settings']>>) {
     setExam({ ...exam, settings: { ...settings, ...change } })
@@ -63,11 +90,53 @@ export function ExamForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
+      <Select
+        label={t('tasks.course')}
+        hint={t('exams.courseHint')}
+        value={exam.course_id ?? ''}
+        onChange={(e) => chooseCourse(e.target.value ? Number(e.target.value) : null)}
+      >
+        <option value="">{t('exams.allCourses')}</option>
+        {courses.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.code} · {c.name}
+          </option>
+        ))}
+      </Select>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">{t('exams.sources')}</legend>
+        <legend className="mb-1 text-sm font-medium">
+          {t('exams.sources')}{' '}
+          <span className="font-normal text-muted tabular-nums">
+            {t('exams.sourcesPicked', { picked: exam.source_file_ids.length, total: ready.length })}
+          </span>
+        </legend>
         {ready.length === 0 && <p className="text-sm text-muted">{t('exams.noReadyFiles')}</p>}
+        {ofCourse.length === 0 && ready.length > 0 && (
+          <p className="text-sm text-muted">{t('exams.noCourseFiles')}</p>
+        )}
+        {ofCourse.length > 5 && (
+          <input
+            type="search"
+            name="file-search"
+            autoComplete="off"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('exams.searchFiles')}
+            aria-label={t('exams.searchFiles')}
+            className="h-9 rounded-md border border-line bg-surface px-3 text-sm placeholder:text-muted"
+          />
+        )}
+        {visible.length > 1 && (
+          <button
+            type="button"
+            onClick={toggleVisible}
+            className="pressable self-start rounded-md px-2 py-1 text-sm font-medium text-accent hover:bg-surface-2"
+          >
+            {allVisible ? t('exams.unselectShown') : t('exams.selectShown')}
+          </button>
+        )}
         <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-          {ready.map((f) => (
+          {visible.map((f) => (
             <label
               key={f.id}
               className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-2"
@@ -101,20 +170,6 @@ export function ExamForm({
           maxLength={120}
           onChange={(e) => setExam({ ...exam, topic: e.target.value || null })}
         />
-        <Select
-          label={t('tasks.course')}
-          value={exam.course_id ?? ''}
-          onChange={(e) =>
-            setExam({ ...exam, course_id: e.target.value ? Number(e.target.value) : null })
-          }
-        >
-          <option value="">{t('library.noCourse')}</option>
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.code} · {c.name}
-            </option>
-          ))}
-        </Select>
         <Field
           label={t('exams.count')}
           hint={t('exams.countHint')}
@@ -149,21 +204,36 @@ export function ExamForm({
           }
         />
       </div>
-      <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-        <legend className="mb-1 w-full text-sm font-medium">{t('exams.types')}</legend>
-        {TYPES.map((type) => (
-          <label key={type} className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-medium">{t('exams.types')}</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {/* Full test: every question type at once (Quizlet-style option card) */}
+          <TypeCard
+            label={t('exams.fullTest')}
+            hint={t('exams.fullTestHint')}
+            checked={TYPES.every((x) => (settings.types ?? []).includes(x))}
+            onToggle={() =>
+              setSettings({
+                // A second click on Full test goes back to the default single type
+                types: TYPES.every((x) => (settings.types ?? []).includes(x))
+                  ? ['multiple_choice']
+                  : [...TYPES],
+              })
+            }
+          />
+          {TYPES.map((type) => (
+            <TypeCard
+              key={type}
+              label={t(`exams.typeNames.${type}`)}
+              hint={type === 'essay' ? t('exams.essayHint') : undefined}
               checked={(settings.types ?? []).includes(type)}
-              onChange={() => {
+              onToggle={() => {
                 const next = toggle(settings.types ?? [], type)
                 if (next.length) setSettings({ types: next })
               }}
             />
-            {t(`exams.typeNames.${type}`)}
-          </label>
-        ))}
+          ))}
+        </div>
       </fieldset>
       {warnings.length > 0 && (
         <ul className="flex flex-col gap-1 rounded-md bg-warn-soft p-3 text-sm text-warn">
@@ -185,5 +255,32 @@ export function ExamForm({
         {create.isPending ? t('exams.generating') : (submitLabel ?? t('exams.create'))}
       </Button>
     </form>
+  )
+}
+
+/** A whole card that toggles one question type: the box around the name is the click target. */
+function TypeCard({
+  label,
+  hint,
+  checked,
+  onToggle,
+}: {
+  label: string
+  hint?: string
+  checked: boolean
+  onToggle: () => void
+}) {
+  return (
+    <label
+      className={`pressable flex min-h-14 cursor-pointer flex-col justify-center gap-0.5 rounded-md border px-3 py-2 text-sm has-focus-visible:outline-2 has-focus-visible:outline-(--color-focus) ${
+        checked
+          ? 'border-accent bg-accent-soft font-medium text-accent'
+          : 'border-line bg-surface hover:bg-surface-2'
+      }`}
+    >
+      <input type="checkbox" checked={checked} onChange={onToggle} className="sr-only" />
+      <span>{label}</span>
+      {hint && <span className="text-xs font-normal text-muted">{hint}</span>}
+    </label>
   )
 }

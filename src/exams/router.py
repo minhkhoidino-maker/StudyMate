@@ -1,23 +1,37 @@
 """Exam API routes. Owner: member 4. Contract: docs/api.md."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy.orm import Session
 
 from src.auth.deps import current_user, writable_user
 from src.db import get_db
 from src.exams import service
 from src.models.schemas import (
+    AnswerFeedback,
+    AnswerProposal,
     AnswerSubmit,
-    Attempt,
+    AttemptCreate,
+    AttemptMode,
+    AttemptPublic,
     AttemptResult,
     Exam,
     ExamCreate,
+    FiftyFifty,
+    FiftyFiftyRequest,
+    OcrResult,
     Question,
     QuestionCreate,
     QuestionPublic,
+    QuestionReport,
+    QuestionResolve,
+    QuestionReview,
     QuestionUpdate,
+    Source,
+    WeakExamCreate,
+    WhyExplanation,
+    WhyRequest,
 )
-from src.models.tables import AttemptRow, ExamRow, QuestionRow, UserRow
+from src.models.tables import AttemptRow, ExamRow, UserRow
 
 router = APIRouter(tags=["exams"])
 
@@ -36,6 +50,14 @@ def create_exam(
 ) -> ExamRow:
     """Generate a draft exam from the chosen files (EXM-01..03, EXM-15)."""
     return service.create_exam(db, user, body)
+
+
+@router.post("/exams/weak-topics", response_model=Exam, status_code=201)
+def create_weak_topic_exam(
+    body: WeakExamCreate, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> ExamRow:
+    """Build an exam from the topics the student gets wrong (EXM-20)."""
+    return service.weak_topic_exam(db, user, body)
 
 
 @router.get("/exams/{exam_id}", response_model=Exam)
@@ -62,40 +84,40 @@ def duplicate_exam(
     return service.duplicate_exam(db, user, exam_id)
 
 
-@router.get("/exams/{exam_id}/questions", response_model=list[Question])
+@router.get("/exams/{exam_id}/questions", response_model=list[QuestionReview])
 def list_exam_questions(
     exam_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
-) -> list[QuestionRow]:
-    """Questions with answers, for review (EXM-04)."""
+) -> list[QuestionReview]:
+    """Questions for review; answers only for questions already seen (EXM-04, EXM-16)."""
     return service.list_questions(db, user, exam_id)
 
 
-@router.post("/exams/{exam_id}/questions", response_model=Question, status_code=201)
+@router.post("/exams/{exam_id}/questions", response_model=QuestionReview, status_code=201)
 def add_question(
     exam_id: int,
     body: QuestionCreate,
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
-) -> QuestionRow:
+) -> QuestionReview:
     """Write an own question (EXM-05)."""
     return service.add_question(db, user, exam_id, body)
 
 
-@router.patch("/questions/{question_id}", response_model=Question)
+@router.patch("/questions/{question_id}", response_model=QuestionReview)
 def update_question(
     question_id: int,
     body: QuestionUpdate,
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
-) -> QuestionRow:
-    """Edit a question (EXM-04)."""
+) -> QuestionReview:
+    """Edit a question that was already seen in practice (EXM-04, EXM-16)."""
     return service.update_question(db, user, question_id, body)
 
 
-@router.post("/questions/{question_id}/regenerate", response_model=Question)
+@router.post("/questions/{question_id}/regenerate", response_model=QuestionReview)
 def regenerate_question(
     question_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
-) -> QuestionRow:
+) -> QuestionReview:
     """Replace a question with a new one from the same passage (EXM-04)."""
     return service.regenerate_question(db, user, question_id)
 
@@ -108,6 +130,55 @@ def delete_question(
     service.delete_question(db, user, question_id)
 
 
+@router.get("/questions/{question_id}/source", response_model=Source)
+def get_question_source(
+    question_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> Source:
+    """File, page and the sentence that carries the answer (EXM-21)."""
+    return service.question_source(db, user, question_id)
+
+
+@router.post("/questions/{question_id}/why", response_model=WhyExplanation)
+def explain_why(
+    question_id: int,
+    body: WhyRequest,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> WhyExplanation:
+    """Why the correct answer is right and the student's is not; stored for reuse (EXM-22)."""
+    return service.explain_why(db, user, question_id, body)
+
+
+@router.post("/questions/{question_id}/report", response_model=QuestionReview)
+def report_question(
+    question_id: int,
+    body: QuestionReport,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> QuestionReview:
+    """Report a question as wrong; it leaves the score of the named attempt (EXM-17)."""
+    return service.report_question(db, user, question_id, body)
+
+
+@router.post("/questions/{question_id}/recheck", response_model=AnswerProposal)
+def recheck_question(
+    question_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> AnswerProposal:
+    """Ask the AI to answer the question again from its source; saves nothing (EXM-17)."""
+    return service.recheck_question(db, user, question_id)
+
+
+@router.post("/questions/{question_id}/resolve", response_model=QuestionReview)
+def resolve_question(
+    question_id: int,
+    body: QuestionResolve,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> QuestionReview:
+    """Keep the answer, fix it or drop the question (EXM-17)."""
+    return service.resolve_question(db, user, question_id, body)
+
+
 @router.post("/exams/{exam_id}/publish", response_model=Exam)
 def publish_exam(
     exam_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
@@ -116,12 +187,16 @@ def publish_exam(
     return service.publish_exam(db, user, exam_id)
 
 
-@router.post("/exams/{exam_id}/attempts", response_model=Attempt, status_code=201)
+@router.post("/exams/{exam_id}/attempts", response_model=AttemptPublic, status_code=201)
 def create_attempt(
-    exam_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+    exam_id: int,
+    body: AttemptCreate | None = None,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
 ) -> AttemptRow:
-    """Start or resume an attempt (EXM-06, EXM-07)."""
-    return service.start_attempt(db, user, exam_id)
+    """Start or resume an attempt in one mode; no body = practice (EXM-06, EXM-07, EXM-16)."""
+    mode = body.mode if body else AttemptMode.practice
+    return service.start_attempt(db, user, exam_id, mode)
 
 
 @router.get("/attempts/{attempt_id}/questions", response_model=list[QuestionPublic])
@@ -132,7 +207,15 @@ def list_attempt_questions(
     return service.attempt_questions(db, user, attempt_id)
 
 
-@router.put("/attempts/{attempt_id}/answers", response_model=Attempt)
+@router.get("/attempts/{attempt_id}/revealed", response_model=list[Question])
+def list_revealed_questions(
+    attempt_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> list[Question]:
+    """Full questions whose answer was already checked in this attempt (EXM-16)."""
+    return service.revealed_questions(db, user, attempt_id)
+
+
+@router.put("/attempts/{attempt_id}/answers", response_model=AttemptPublic)
 def submit_answers(
     attempt_id: int,
     body: AnswerSubmit,
@@ -141,6 +224,43 @@ def submit_answers(
 ) -> AttemptRow:
     """Autosave one answer (EXM-06, EXM-07)."""
     return service.save_answer(db, user, attempt_id, body)
+
+
+@router.post("/attempts/{attempt_id}/check", response_model=AnswerFeedback)
+def check_answer(
+    attempt_id: int,
+    body: AnswerSubmit,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> AnswerFeedback:
+    """Practice and three-lives: grade one answer now and show the question (EXM-16, EXM-23)."""
+    return service.check_answer(db, user, attempt_id, body)
+
+
+@router.post("/attempts/{attempt_id}/photo", response_model=OcrResult)
+async def read_answer_photo(
+    attempt_id: int,
+    question_id: int = Form(...),
+    file: UploadFile = File(...),
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> OcrResult:
+    """Read a photo of a handwritten essay answer into editable text; saves nothing (EXM-25)."""
+    data = await file.read()
+    return service.read_answer_photo(
+        db, user, attempt_id, question_id, data, file.content_type or ""
+    )
+
+
+@router.post("/attempts/{attempt_id}/fifty-fifty", response_model=FiftyFifty)
+def use_fifty_fifty(
+    attempt_id: int,
+    body: FiftyFiftyRequest,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> FiftyFifty:
+    """Use a 50/50 hint on a multiple-choice question in practice (PRG-07)."""
+    return service.fifty_fifty(db, user, attempt_id, body.question_id)
 
 
 @router.post("/attempts/{attempt_id}/submit", response_model=AttemptResult)
@@ -159,7 +279,7 @@ def retry_wrong(
     return service.retry_wrong(db, user, attempt_id)
 
 
-@router.get("/attempts", response_model=list[Attempt])
+@router.get("/attempts", response_model=list[AttemptPublic])
 def list_attempts(
     exam_id: int | None = None,
     user: UserRow = Depends(current_user),

@@ -1,13 +1,18 @@
-"""Exam logic: generate, review, take, grade, retry (EXM-01..12, LIB-10).
+"""Exam logic: generate, review, practise, verify, take, grade, retry (EXM-01..23, LIB-10).
 
 Questions come from retrieved chunks of the user's files; the LLM writes them, deterministic
 checks keep only valid, source-supported ones, and grading of MC/TF/fill-in is pure code.
+
+The loop since schemas v1.5 (docs/ideas.md IDEA-002): a new question is *unverified* and its
+answer stays hidden. Practice shows the answer after each question; a question the student saw
+and did not report becomes *verified*. The real exam asks only verified questions, reworded.
+Every attempt keeps its own copy of the questions, so later edits never change an old result.
 """
 
 import math
 import random
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import select
@@ -17,24 +22,46 @@ from src.ai.llm import LLMError, get_llm, load_prompt
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.db import utcnow
-from src.exams import checks, fallback, grading
+from src.exams import checks, fallback, grading, mastery
+from src.library.service import _looks_like_image as looks_like_image
 from src.library.service import readable_file
 from src.models.schemas import (
     Answer,
+    AnswerCheck,
+    AnswerFeedback,
+    AnswerProposal,
     AnswerSubmit,
-    Attempt,
+    AttemptMode,
+    AttemptPublic,
     AttemptResult,
+    EssayGrade,
     ExamCreate,
     ExamStatus,
+    FiftyFifty,
     FileStatus,
     GeneratedQuestion,
     GeneratedQuestionBatch,
+    GradedBy,
+    OcrResult,
     Question,
     QuestionCreate,
     QuestionPublic,
+    QuestionReport,
+    QuestionResolve,
+    QuestionReview,
+    QuestionStatus,
     QuestionType,
     QuestionUpdate,
+    ResolveAction,
+    RewordedBatch,
+    RubricCriterion,
+    RubricScore,
     ShortAnswerGrade,
+    Source,
+    WeakExamCreate,
+    WhyExplanation,
+    WhyRequest,
+    WhyText,
 )
 from src.models.tables import (
     AttemptRow,
@@ -45,12 +72,42 @@ from src.models.tables import (
     StoredFileRow,
     UserRow,
 )
+from src.progress import rewards, shop
 from src.retrieval.search import _fold, search
 
 WORDS_PER_QUESTION = 150  # EXM-01: fewer words than this per question -> warn
 QUESTIONS_PER_CALL = 5
 LOW_CONFIDENCE = 0.6  # EXM-09: below this the UI says "check yourself"
 TIME_GRACE_S = 60  # timed attempts accept saves this long after the limit (network delay)
+LIVES = 3  # EXM-23: a three-lives attempt ends at the third wrong answer
+REWORD_PER_CALL = 10  # EXM-18: questions reworded by one LLM call
+HISTORY_DAYS = 30  # EXM-20: answers older than this do not make a topic weak
+
+UNVERIFIED = QuestionStatus.unverified.value
+VERIFIED = QuestionStatus.verified.value
+REPORTED = QuestionStatus.reported.value
+REJECTED = QuestionStatus.rejected.value
+# What a copied question keeps (duplicate, retry, weak-topic exam)
+COPIED = (
+    "type",
+    "text",
+    "options",
+    "correct_answer",
+    "explanation",
+    "topic",
+    "source_chunk_id",
+    "edited",
+    "status",
+    "report_reason",
+    "original_answer",
+    "variants",
+)
+
+
+def _prompt(name: str) -> str:
+    """An exam prompt with the shared exam protocol appended: one place for the quality rules of
+    writing, grading and explaining (src/ai/prompts/exam_protocol.md)."""
+    return "\n\n---\n\n".join((load_prompt(name), load_prompt("exam_protocol")))
 
 
 # --- Ownership helpers ---
@@ -80,8 +137,10 @@ def owned_attempt(db: Session, user: UserRow, attempt_id: int) -> AttemptRow:
     return row
 
 
-def _questions(db: Session, exam_id: int) -> list[QuestionRow]:
+def _questions(db: Session, exam_id: int, askable: bool = False) -> list[QuestionRow]:
     query = select(QuestionRow).where(QuestionRow.exam_id == exam_id)
+    if askable:  # a dropped question is never asked again (EXM-17)
+        query = query.where(QuestionRow.status != REJECTED)
     return list(db.scalars(query.order_by(QuestionRow.position, QuestionRow.id)))
 
 
@@ -136,7 +195,7 @@ def _ask_llm(
         f"difficulty: {body.settings.difficulty.value}\n"
         f"topic: {body.topic or 'any'}\n\n{_source_block(chunks, names)}"
     )
-    batch = llm.generate_json(load_prompt("generate_questions"), request, GeneratedQuestionBatch)
+    batch = llm.generate_json(_prompt("generate_questions"), request, GeneratedQuestionBatch)
     return batch.questions
 
 
@@ -156,7 +215,8 @@ def generate_questions(
     db: Session, chunks: list[ChunkRow], body: ExamCreate
 ) -> list[GeneratedQuestion]:
     """LLM writes questions from batches of retrieved chunks; checks filter; one retry round,
-    then drop; deterministic cloze questions when the AI is unavailable (EXM-03)."""
+    then drop. When the AI fails, the questions that already passed are kept and deterministic
+    cloze questions fill the rest (EXM-03)."""
     wanted = body.settings.num_questions
     top_k = get_settings().RETRIEVAL_TOP_K
     by_id = {c.id: c for c in chunks}
@@ -185,7 +245,11 @@ def generate_questions(
                 break
     except LLMError:
         passages = [(c.id, c.text) for c in chunks]
-        kept = fallback.build_questions(passages, wanted, body.settings.types)
+        for q in fallback.build_questions(passages, wanted, body.settings.types):
+            key = checks.dedupe_key(q.text)
+            if len(kept) < wanted and key not in seen:
+                seen.add(key)
+                kept.append(q)
     return kept
 
 
@@ -217,7 +281,7 @@ def create_exam(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
     return exam
 
 
-# --- Review (EXM-04, EXM-05, LIB-10) ---
+# --- Review (EXM-04, EXM-05, EXM-16, LIB-10) ---
 
 
 def list_exams(db: Session, user: UserRow) -> list[ExamRow]:
@@ -232,10 +296,27 @@ def delete_exam(db: Session, user: UserRow, exam_id: int) -> None:
     db.commit()
 
 
-def list_questions(db: Session, user: UserRow, exam_id: int) -> list[QuestionRow]:
-    """Questions with answers, for the owner's review screen (EXM-04)."""
+def _review(row: QuestionRow) -> QuestionReview:
+    """A question as its owner may see it: no answer until it was seen in practice (EXM-16)."""
+    review = QuestionReview.model_validate(row)
+    if row.status == UNVERIFIED:
+        return review.model_copy(update={"correct_answer": None, "explanation": None})
+    return review
+
+
+def _must_be_seen(row: QuestionRow) -> None:
+    if row.status == UNVERIFIED:
+        raise AppError(
+            "QUESTION_HIDDEN",
+            "Practise this question first: its answer stays hidden until you have seen it",
+            409,
+        )
+
+
+def list_questions(db: Session, user: UserRow, exam_id: int) -> list[QuestionReview]:
+    """Questions for the owner's review screen; unverified ones without answers (EXM-04, EXM-16)."""
     owned_exam(db, user, exam_id)
-    return _questions(db, exam_id)
+    return [_review(row) for row in _questions(db, exam_id)]
 
 
 def _validated(row: QuestionRow, changes: dict) -> None:
@@ -245,7 +326,12 @@ def _validated(row: QuestionRow, changes: dict) -> None:
     except ValueError as exc:
         raise AppError("VALIDATION_ERROR", "This question is not valid", 422, str(exc)) from exc
     probe = GeneratedQuestion(
-        **merged.model_dump(exclude={"id", "exam_id", "position", "edited", "source_chunk_id"}),
+        type=merged.type,
+        text=merged.text,
+        options=merged.options,
+        correct_answer=merged.correct_answer,
+        explanation=merged.explanation,
+        topic=merged.topic,
         source_chunk_id=0,
     )
     problem = checks.structure_problem(probe)
@@ -253,18 +339,35 @@ def _validated(row: QuestionRow, changes: dict) -> None:
         raise AppError("VALIDATION_ERROR", f"This question is not valid: {problem}", 422)
 
 
-def update_question(
-    db: Session, user: UserRow, question_id: int, body: QuestionUpdate
-) -> QuestionRow:
-    """Edit a question; it is marked edited (EXM-04)."""
-    row = _owned_question(db, user, question_id)
-    changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-    _validated(row, changes)
+def _apply(row: QuestionRow, changes: dict) -> None:
+    """Write validated changes; a new answer keeps the AI's first one, new wording drops the
+    reworded texts made from the old one (EXM-17, EXM-18)."""
+    new_answer = changes.get("correct_answer", row.correct_answer)
+    if new_answer != row.correct_answer and row.original_answer is None:
+        if row.source_chunk_id is not None:  # written by the AI, not by the student
+            row.original_answer = row.correct_answer
+    if any(f in changes and changes[f] != getattr(row, f) for f in ("text", "options")):
+        row.variants = []
+    if new_answer != row.correct_answer:
+        row.variants = []
+    if any(f in changes for f in ("text", "options", "correct_answer", "explanation")):
+        row.why_cache = {}  # explanations written for the old wording or answer
     for field, value in changes.items():
         setattr(row, field, value)
     row.edited = True
+
+
+def update_question(
+    db: Session, user: UserRow, question_id: int, body: QuestionUpdate
+) -> QuestionReview:
+    """Edit a question the student has already seen; it is marked edited (EXM-04, EXM-16)."""
+    row = _owned_question(db, user, question_id)
+    _must_be_seen(row)
+    changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
+    _validated(row, changes)
+    _apply(row, changes)
     db.commit()
-    return row
+    return _review(row)
 
 
 def delete_question(db: Session, user: UserRow, question_id: int) -> None:
@@ -273,8 +376,9 @@ def delete_question(db: Session, user: UserRow, question_id: int) -> None:
     db.commit()
 
 
-def add_question(db: Session, user: UserRow, exam_id: int, body: QuestionCreate) -> QuestionRow:
-    """Write an own question: same checks, no source rule (EXM-05)."""
+def add_question(db: Session, user: UserRow, exam_id: int, body: QuestionCreate) -> QuestionReview:
+    """Write an own question: same checks, no source rule; the author knows the answer, so it
+    starts verified (EXM-05, EXM-16)."""
     exam = owned_exam(db, user, exam_id)
     probe = GeneratedQuestion(**body.model_dump(), source_chunk_id=0)
     problem = checks.structure_problem(probe)
@@ -288,6 +392,7 @@ def add_question(db: Session, user: UserRow, exam_id: int, body: QuestionCreate)
         position=(existing[-1].position + 1) if existing else 0,
         source_chunk_id=None,
         edited=True,
+        status=VERIFIED,
         **body.model_dump(mode="json"),
     )
     try:
@@ -304,11 +409,11 @@ def add_question(db: Session, user: UserRow, exam_id: int, body: QuestionCreate)
         raise AppError("VALIDATION_ERROR", "This question is not valid", 422, str(exc)) from exc
     db.add(row)
     db.commit()
-    return row
+    return _review(row)
 
 
-def regenerate_question(db: Session, user: UserRow, question_id: int) -> QuestionRow:
-    """Write a new question from the same source passage (EXM-04)."""
+def regenerate_question(db: Session, user: UserRow, question_id: int) -> QuestionReview:
+    """Write a new question from the same source passage; it starts unverified (EXM-04)."""
     row = _owned_question(db, user, question_id)
     exam = db.get(ExamRow, row.exam_id)
     chunk = db.get(ChunkRow, row.source_chunk_id) if row.source_chunk_id else None
@@ -337,81 +442,225 @@ def regenerate_question(db: Session, user: UserRow, question_id: int) -> Questio
     for field, value in new.model_dump(mode="json").items():
         setattr(row, field, value)
     row.edited = False
+    row.status = UNVERIFIED
+    row.report_reason = None
+    row.original_answer = None
+    row.variants = []
+    row.why_cache = {}
     db.commit()
-    return row
+    return _review(row)
 
 
 def publish_exam(db: Session, user: UserRow, exam_id: int) -> ExamRow:
     """Mark the exam ready to take; empty exams are refused (EXM-04)."""
     exam = owned_exam(db, user, exam_id)
-    if not _questions(db, exam.id):
+    if not _questions(db, exam.id, askable=True):
         raise AppError("EXAM_EMPTY", "Add at least one question first", 409)
     exam.status = ExamStatus.ready.value
     db.commit()
     return exam
 
 
-def _copy_exam(
-    db: Session, user: UserRow, exam: ExamRow, title: str, questions: list[QuestionRow]
+def _exam_of(
+    db: Session,
+    user: UserRow,
+    title: str,
+    questions: list[QuestionRow],
+    course_id: int | None,
+    source_file_ids: list[int],
+    settings: dict,
+    topic: str | None,
 ) -> ExamRow:
+    """A ready exam made of copies of existing questions (LIB-10, EXM-11, EXM-20)."""
     copy = ExamRow(
         user_id=user.id,
-        course_id=exam.course_id,
+        course_id=course_id,
         title=title[:120],
         status=ExamStatus.ready.value,
-        source_file_ids=list(exam.source_file_ids),
-        settings={**exam.settings, "num_questions": max(5, min(50, len(questions)))},
-        topic=exam.topic,
+        source_file_ids=source_file_ids,
+        settings={**settings, "num_questions": max(5, min(50, len(questions)))},
+        topic=topic,
     )
     db.add(copy)
     db.flush()
     for position, q in enumerate(questions):
-        data = Question.model_validate(q).model_dump(
-            mode="json", exclude={"id", "exam_id", "position"}
-        )
+        data = {field: getattr(q, field) for field in COPIED}
+        data["options"] = list(q.options or [])
+        data["variants"] = list(q.variants or [])
         db.add(QuestionRow(exam_id=copy.id, position=position, **data))
     db.commit()
     return copy
 
 
+def _copy_exam(
+    db: Session, user: UserRow, exam: ExamRow, title: str, questions: list[QuestionRow]
+) -> ExamRow:
+    return _exam_of(
+        db,
+        user,
+        title,
+        questions,
+        exam.course_id,
+        list(exam.source_file_ids),
+        dict(exam.settings),
+        exam.topic,
+    )
+
+
 def duplicate_exam(db: Session, user: UserRow, exam_id: int) -> ExamRow:
-    """Copy an exam with all its questions (LIB-10)."""
+    """Copy an exam with every question that can still be asked (LIB-10)."""
     exam = owned_exam(db, user, exam_id)
-    return _copy_exam(db, user, exam, f"{exam.title} (copy)", _questions(db, exam.id))
+    questions = _questions(db, exam.id, askable=True)
+    label = "bản sao" if user.language == "vi" else "copy"  # the copy is named in the UI language
+    return _copy_exam(db, user, exam, f"{exam.title} ({label})", questions)
 
 
-# --- Taking an exam (EXM-06, EXM-07) ---
+# --- Taking an exam (EXM-06, EXM-07, EXM-16, EXM-18, EXM-23) ---
 
 
-def start_attempt(db: Session, user: UserRow, exam_id: int) -> AttemptRow:
-    """Start an attempt, or resume the unfinished one (EXM-06, EXM-07)."""
+def _reword(db: Session, rows: list[QuestionRow]) -> None:
+    """Give each question one reworded text for the real exam (EXM-18).
+
+    One LLM call rewords up to REWORD_PER_CALL questions. A reworded text is kept only when it
+    passes checks.reword_problem; it is stored on the question, so later exams reuse it without
+    another call. When the AI is down the exam simply asks the original wording.
+    """
+    need = [row for row in rows if not row.variants]
+    if not need:
+        return
+    llm = get_llm()
+    prompt = _prompt("reword_questions")
+    for start in range(0, len(need), REWORD_PER_CALL):
+        batch = need[start : start + REWORD_PER_CALL]
+        request = "\n".join(
+            f'<question id="{row.id}" type="{row.type}">{row.text}</question>' for row in batch
+        )
+        try:
+            result = llm.generate_json(prompt, request, RewordedBatch)
+        except LLMError:
+            return
+        texts = {item.id: item.text.strip() for item in result.questions}
+        for row in batch:
+            text = texts.get(row.id, "")
+            problem = checks.reword_problem(
+                row.text, text, QuestionType(row.type), row.correct_answer
+            )
+            if text and problem is None:
+                row.variants = [text]
+
+
+def _asked(rows: list[QuestionRow], mode: AttemptMode, seed: int) -> list[dict]:
+    """The copy of the questions one attempt asks (EXM-16).
+
+    Practice keeps the exam's order and wording. The real exam uses a reworded text when one
+    exists and shuffles the options; the real exam and three-lives shuffle the order. The seed
+    is the attempt id, so reopening an attempt shows the same paper.
+    """
+    rng = random.Random(seed)
+    asked = []
+    for row in rows:
+        q = Question.model_validate(row).model_copy(update={"variants": []})
+        if mode == AttemptMode.exam:
+            if row.variants:
+                q = q.model_copy(update={"text": rng.choice(list(row.variants))})
+            if q.type == QuestionType.multiple_choice:
+                options = list(q.options)
+                rng.shuffle(options)
+                q = q.model_copy(update={"options": options})
+        asked.append(q)
+    if mode != AttemptMode.practice:
+        rng.shuffle(asked)
+    return [
+        q.model_copy(update={"position": position}).model_dump(mode="json")
+        for position, q in enumerate(asked)
+    ]
+
+
+def _asked_questions(db: Session, attempt: AttemptRow) -> list[Question]:
+    """The attempt's own questions; attempts made before v1.5 fall back to the live ones."""
+    if attempt.questions:
+        return [Question.model_validate(q) for q in attempt.questions]
+    return [Question.model_validate(q) for q in _questions(db, attempt.exam_id)]
+
+
+def _answers(attempt: AttemptRow) -> dict[int, Answer]:
+    return {a["question_id"]: Answer.model_validate(a) for a in attempt.answers or []}
+
+
+def _store(attempt: AttemptRow, answers: dict[int, Answer]) -> None:
+    ordered = sorted(answers.values(), key=lambda a: a.question_id)
+    attempt.answers = [a.model_dump() for a in ordered]
+
+
+def _in_order(questions: list[Question], answers: dict[int, Answer]) -> list[Answer]:
+    """Answers in the order the questions were asked."""
+    return [answers[q.id] for q in questions if q.id in answers]
+
+
+def start_attempt(
+    db: Session, user: UserRow, exam_id: int, mode: AttemptMode = AttemptMode.practice
+) -> AttemptRow:
+    """Start an attempt in one mode, or resume the unfinished one of that mode.
+
+    Practice and three-lives ask every question that was not dropped. The real exam asks only
+    verified questions, reworded, and needs at least one. Starting also publishes a draft
+    (EXM-06, EXM-07, EXM-16, EXM-18, EXM-23).
+    """
     exam = owned_exam(db, user, exam_id)
-    if not _questions(db, exam.id):
+    rows = _questions(db, exam.id, askable=True)
+    if not rows:
         raise AppError("EXAM_EMPTY", "This exam has no questions", 409)
     open_attempt = db.scalar(
         select(AttemptRow).where(
             AttemptRow.exam_id == exam.id,
             AttemptRow.user_id == user.id,
+            AttemptRow.mode == mode.value,
             AttemptRow.submitted_at.is_(None),
         )
     )
     if open_attempt is not None:
         if not _expired(db, open_attempt):
             return open_attempt
-        submit_attempt(db, user, open_attempt.id)
-    attempt = AttemptRow(exam_id=exam.id, user_id=user.id, answers=[])
+        _close(db, open_attempt)
+    if mode == AttemptMode.exam:
+        rows = [row for row in rows if row.status == VERIFIED]
+        if not rows:
+            raise AppError(
+                "NOT_VERIFIED",
+                "Practise this exam first: the real exam only asks questions you have verified",
+                409,
+            )
+        _reword(db, rows)
+    attempt = AttemptRow(exam_id=exam.id, user_id=user.id, mode=mode.value, answers=[])
     db.add(attempt)
+    db.flush()  # the id seeds the shuffle
+    attempt.questions = _asked(rows, mode, attempt.id)
+    exam.status = ExamStatus.ready.value
     db.commit()
     return attempt
 
 
 def attempt_questions(db: Session, user: UserRow, attempt_id: int) -> list[QuestionPublic]:
-    """Questions without answers or explanations (EXM-06)."""
+    """The attempt's questions without answers or explanations (EXM-06)."""
     attempt = owned_attempt(db, user, attempt_id)
-    return [QuestionPublic.model_validate(q) for q in _questions(db, attempt.exam_id)]
+    return [QuestionPublic.model_validate(q) for q in _asked_questions(db, attempt)]
+
+
+def revealed_questions(db: Session, user: UserRow, attempt_id: int) -> list[Question]:
+    """Full questions whose answer is already graded in this attempt, so a resumed practice
+    can show its feedback again (EXM-16)."""
+    attempt = owned_attempt(db, user, attempt_id)
+    answers = _answers(attempt)
+    return [
+        q
+        for q in _asked_questions(db, attempt)
+        if q.id in answers and answers[q.id].correct is not None
+    ]
 
 
 def _expired(db: Session, attempt: AttemptRow) -> bool:
+    if attempt.mode != AttemptMode.exam.value:  # only the real exam is timed (EXM-18)
+        return False
     limit = (db.get(ExamRow, attempt.exam_id).settings or {}).get("time_limit_min")
     if not limit:
         return False
@@ -419,38 +668,88 @@ def _expired(db: Session, attempt: AttemptRow) -> bool:
     return utcnow() > deadline
 
 
-def save_answer(db: Session, user: UserRow, attempt_id: int, body: AnswerSubmit) -> AttemptRow:
-    """Autosave one answer; timed attempts close when time is up (EXM-06, EXM-07)."""
+def _open_attempt(db: Session, user: UserRow, attempt_id: int) -> AttemptRow:
     attempt = owned_attempt(db, user, attempt_id)
     if attempt.submitted_at is not None:
         raise AppError("ATTEMPT_SUBMITTED", "This attempt is already submitted", 409)
     if _expired(db, attempt):
-        submit_attempt(db, user, attempt.id)
+        _close(db, attempt)
+        db.commit()
         raise AppError("ATTEMPT_SUBMITTED", "Time is up; your answers were submitted", 409)
-    if body.question_id not in {q.id for q in _questions(db, attempt.exam_id)}:
+    return attempt
+
+
+def _locked() -> AppError:
+    return AppError("ANSWER_LOCKED", "This answer was already checked and cannot change", 409)
+
+
+def save_answer(db: Session, user: UserRow, attempt_id: int, body: AnswerSubmit) -> AttemptRow:
+    """Autosave one answer; timed attempts close when time is up; an answer that was already
+    checked in practice is locked (EXM-06, EXM-07, EXM-16)."""
+    attempt = _open_attempt(db, user, attempt_id)
+    if body.question_id not in {q.id for q in _asked_questions(db, attempt)}:
         raise AppError("NOT_FOUND", "Question not found", 404)
-    answers = [a for a in attempt.answers if a["question_id"] != body.question_id]
-    answers.append(
-        Answer(question_id=body.question_id, answer=body.answer, flagged=body.flagged).model_dump()
+    answers = _answers(attempt)
+    previous = answers.get(body.question_id)
+    if previous is not None and previous.correct is not None:
+        raise _locked()
+    answers[body.question_id] = Answer(
+        question_id=body.question_id,
+        answer=body.answer,
+        flagged=body.flagged,
+        sure=body.sure,
+        reported=previous.reported if previous else False,
+        hidden_options=previous.hidden_options if previous else [],
     )
-    attempt.answers = sorted(answers, key=lambda a: a["question_id"])
+    _store(attempt, answers)
     db.commit()
     return attempt
 
 
-# --- Grading (EXM-08, EXM-09) ---
+# --- Grading (EXM-08, EXM-09, EXM-16) ---
+
+
+def _no_answer(question: Question, answer: str) -> Answer:
+    return Answer(
+        question_id=question.id,
+        answer=answer,
+        correct=False,
+        credit=0,
+        grade_confidence=1.0,
+        grade_reason="No answer",
+        graded_by=GradedBy.rules,
+    )
+
+
+def _rule_reason(credit: float, share: float, vietnamese: bool) -> str:
+    if vietnamese:
+        if credit == 1:
+            return f"Có đủ các ý chính của đáp án mẫu ({share:.0%} từ khóa)."
+        return f"Thiếu gần hết ý chính của đáp án mẫu ({share:.0%} từ khóa)."
+    if credit == 1:
+        return f"Covers the key ideas of the reference answer ({share:.0%} of key words)."
+    return f"Misses most key ideas of the reference answer ({share:.0%} of key words)."
 
 
 def grade_short_answer(question: Question, answer: str) -> Answer:
-    """LLM grades against the reference answer; keyword overlap when the AI is down (EXM-09)."""
+    """Rules first, the AI only for unclear cases, keyword overlap when the AI is down (EXM-09).
+
+    Clear cases (the exact answer, nearly all key words, or almost none) are graded by code with
+    no AI call. Partial matches, a negation on one side only, or a missing number go to the AI.
+    """
     if not answer.strip():
+        return _no_answer(question, answer)
+    vietnamese = grading.is_vietnamese(question.text + question.correct_answer)
+    credit, share = grading.rule_grade(question.correct_answer, answer)
+    if credit is not None:
         return Answer(
             question_id=question.id,
             answer=answer,
-            correct=False,
-            credit=0,
-            grade_confidence=1.0,
-            grade_reason="No answer",
+            correct=credit == 1,
+            credit=credit,
+            grade_confidence=grading.RULE_CONFIDENCE,
+            grade_reason=_rule_reason(credit, share, vietnamese),
+            graded_by=GradedBy.rules,
         )
     request = (
         f"<question>{question.text}</question>\n"
@@ -458,16 +757,13 @@ def grade_short_answer(question: Question, answer: str) -> Answer:
         f"<student_answer>{answer}</student_answer>"
     )
     try:
-        grade = get_llm().generate_json(
-            load_prompt("grade_short_answer"), request, ShortAnswerGrade
-        )
+        grade = get_llm().generate_json(_prompt("grade_short_answer"), request, ShortAnswerGrade)
         credit = min((0, 0.5, 1), key=lambda step: abs(step - grade.credit))
-        reason, confidence = grade.reason, grade.confidence
+        reason, confidence, by = grade.reason, grade.confidence, GradedBy.ai
     except LLMError:
-        ratio = checks.support_ratio(question.correct_answer, answer)
-        credit = 1 if ratio >= 0.8 else 0.5 if ratio >= 0.5 else 0
-        reason = f"Keyword match with the reference answer: {ratio:.0%}"
-        confidence = 0.3  # always "check yourself" without the AI
+        credit = 1 if share >= 0.8 else 0.5 if share >= 0.5 else 0
+        reason = f"Keyword match with the reference answer: {share:.0%}"
+        confidence, by = 0.3, GradedBy.fallback  # always "check yourself" without the AI
     return Answer(
         question_id=question.id,
         answer=answer,
@@ -475,6 +771,243 @@ def grade_short_answer(question: Question, answer: str) -> Answer:
         credit=credit,
         grade_confidence=confidence,
         grade_reason=reason,
+        graded_by=by,
+    )
+
+
+def _essay_request(question: Question, rubric: list[RubricCriterion], answer: str) -> str:
+    criteria = "\n".join(f"- {c.name} ({c.weight}%)" for c in rubric)
+    return (
+        f"<question>{question.text}</question>\n"
+        f"<model_answer>{question.correct_answer}</model_answer>\n"
+        f"<rubric>\n{criteria}\n</rubric>\n"
+        f"<student_answer>{answer}</student_answer>"
+    )
+
+
+def _matched_scores(rubric: list[RubricCriterion], scores: list[RubricScore]) -> list[RubricScore]:
+    """The AI's scores in rubric order; a criterion it skipped scores 0 (EXM-24)."""
+    by_name = {grading.normalize(s.name): s for s in scores}
+    matched = []
+    for criterion in rubric:
+        score = by_name.get(grading.normalize(criterion.name))
+        matched.append(
+            RubricScore(
+                name=criterion.name,
+                score=score.score if score else 0,
+                comment=score.comment if score else "",
+            )
+        )
+    return matched
+
+
+def grade_essay(question: Question, answer: str) -> Answer:
+    """Grade an essay by its rubric: the AI scores each criterion, code adds them up by weight
+    and checks the result against key-word coverage of the model answer (EXM-24).
+
+    A big gap between the two lowers the confidence, so the UI says "check yourself". Without the
+    AI the grade is the coverage alone, with low confidence.
+    """
+    if not answer.strip():
+        return _no_answer(question, answer)
+    vietnamese = grading.is_vietnamese(question.text + question.correct_answer)
+    rubric = question.rubric or grading.default_rubric(vietnamese)
+    share = grading.coverage(question.correct_answer, answer)
+    try:
+        grade = get_llm().generate_json(
+            _prompt("grade_essay"), _essay_request(question, rubric, answer), EssayGrade
+        )
+    except LLMError:
+        credit = grading.to_step(share)
+        reason = (
+            f"Chưa có AI: chấm theo từ khóa của bài mẫu ({share:.0%}). Hãy tự xem lại."
+            if vietnamese
+            else f"No AI: graded by key words of the model answer ({share:.0%}). Check yourself."
+        )
+        return Answer(
+            question_id=question.id,
+            answer=answer,
+            correct=credit == 1,
+            credit=credit,
+            grade_confidence=0.3,
+            grade_reason=reason,
+            graded_by=GradedBy.fallback,
+        )
+    scores = _matched_scores(rubric, grade.scores)
+    credit = grading.weighted_credit(rubric, scores)
+    confidence = grade.confidence
+    if abs(credit - share) > grading.ESSAY_GAP:
+        confidence = min(confidence, LOW_CONFIDENCE - 0.1)
+    return Answer(
+        question_id=question.id,
+        answer=answer,
+        correct=credit == 1,
+        credit=credit,
+        grade_confidence=confidence,
+        grade_reason=grade.reason,
+        graded_by=GradedBy.ai,
+        rubric_scores=scores,
+    )
+
+
+def _grade(question: Question, given: Answer) -> Answer:
+    """Grade one answer, keeping the student's own marks (flag, sure, reported)."""
+    if question.type == QuestionType.short_answer:
+        graded = grade_short_answer(question, given.answer)
+    elif question.type == QuestionType.essay:
+        graded = grade_essay(question, given.answer)
+    else:
+        credit = grading.grade_objective(question, given.answer)
+        graded = Answer(
+            question_id=question.id, answer=given.answer, correct=credit == 1, credit=credit
+        )
+    return graded.model_copy(
+        update={
+            "flagged": given.flagged,
+            "sure": given.sure,
+            "reported": given.reported,
+            "hidden_options": given.hidden_options,
+        }
+    )
+
+
+def _mark_seen(db: Session, question_ids: list[int]) -> None:
+    """The student has now seen these answers: unverified questions become verified (EXM-16)."""
+    if not question_ids:
+        return
+    rows = db.scalars(
+        select(QuestionRow).where(
+            QuestionRow.id.in_(question_ids), QuestionRow.status == UNVERIFIED
+        )
+    )
+    for row in rows:
+        row.status = VERIFIED
+
+
+def _close(db: Session, attempt: AttemptRow) -> None:
+    """Grade what is not graded yet, store the score and close the attempt (EXM-08).
+
+    A three-lives attempt keeps only the questions it reached. Reported questions stay in the
+    answers but not in the score (EXM-17).
+    """
+    answers = _answers(attempt)
+    graded: dict[int, Answer] = {}
+    for q in _asked_questions(db, attempt):
+        given = answers.get(q.id)
+        if given is not None and given.correct is not None:
+            graded[q.id] = given  # already checked in practice
+        elif attempt.mode != AttemptMode.survival.value:
+            graded[q.id] = _grade(q, given or Answer(question_id=q.id))
+    _store(attempt, graded)
+    counted = grading.counted(list(graded.values()))
+    attempt.score = grading.score_percent(counted, len(counted))
+    attempt.submitted_at = utcnow()
+    _mark_seen(db, list(graded))
+    reward = shop.reward_attempt(db, attempt.user_id, attempt.id, counted)
+    attempt.reward = reward.model_dump(mode="json")
+
+
+def check_answer(db: Session, user: UserRow, attempt_id: int, body: AnswerSubmit) -> AnswerFeedback:
+    """Practice and three-lives: grade one answer now, lock it and show the full question.
+
+    Seeing the answer verifies the question unless the student reports it. A three-lives
+    attempt closes itself at the third wrong answer or after the last question
+    (EXM-16, EXM-23).
+    """
+    attempt = _open_attempt(db, user, attempt_id)
+    if attempt.mode == AttemptMode.exam.value:
+        raise AppError("NO_FEEDBACK", "The real exam shows the answers after you submit", 409)
+    questions = _asked_questions(db, attempt)
+    question = next((q for q in questions if q.id == body.question_id), None)
+    if question is None:
+        raise AppError("NOT_FOUND", "Question not found", 404)
+    if not body.answer.strip():
+        raise AppError("VALIDATION_ERROR", "Answer the question before checking it", 422)
+    answers = _answers(attempt)
+    previous = answers.get(question.id)
+    if previous is not None and previous.correct is not None:
+        raise _locked()
+    given = Answer(
+        question_id=question.id,
+        answer=body.answer,
+        flagged=body.flagged,
+        sure=body.sure,
+        reported=previous.reported if previous else False,
+        hidden_options=previous.hidden_options if previous else [],
+    )
+    answers[question.id] = _grade(question, given)
+    _store(attempt, answers)
+    _mark_seen(db, [question.id])
+    lives = None
+    if attempt.mode == AttemptMode.survival.value:
+        checked = [a for a in answers.values() if a.correct is not None]
+        lives = grading.lives_left(checked, LIVES)
+        if lives == 0 or len(checked) == len(questions):
+            _close(db, attempt)
+    db.commit()
+    return AnswerFeedback(
+        attempt=AttemptPublic.model_validate(attempt), question=question, lives_left=lives
+    )
+
+
+PHOTO_TYPES = {"image/png", "image/jpeg", "image/webp"}
+MAX_PHOTO_MB = 8
+
+
+def read_answer_photo(
+    db: Session, user: UserRow, attempt_id: int, question_id: int, data: bytes, mime_type: str
+) -> OcrResult:
+    """Read a photo of a handwritten essay answer into text the student can check and correct
+    before grading (EXM-25). Nothing is saved; the photo goes to the AI only for this call."""
+    attempt = _open_attempt(db, user, attempt_id)
+    question = next((q for q in _asked_questions(db, attempt) if q.id == question_id), None)
+    if question is None:
+        raise AppError("NOT_FOUND", "Question not found", 404)
+    if question.type != QuestionType.essay:
+        raise AppError("VALIDATION_ERROR", "Photos are for essay questions", 422)
+    if mime_type not in PHOTO_TYPES or not looks_like_image(data):
+        raise AppError("UNSUPPORTED_FILE", "Use a PNG, JPG or WEBP photo", 415)
+    if len(data) > MAX_PHOTO_MB * 1024 * 1024:
+        raise AppError("FILE_TOO_LARGE", f"Photos up to {MAX_PHOTO_MB} MB", 413)
+    try:
+        return get_llm().read_image(load_prompt("read_handwriting"), data, mime_type, OcrResult)
+    except LLMError as exc:
+        raise AppError(
+            "AI_UNAVAILABLE", "Reading a photo needs the AI; type the answer", 503
+        ) from exc
+
+
+def fifty_fifty(db: Session, user: UserRow, attempt_id: int, question_id: int) -> FiftyFifty:
+    """Use a 50/50 hint: grey out two wrong options of a multiple-choice question (PRG-07).
+
+    Practice and three-lives only. Asking again for the same question costs nothing.
+    """
+    attempt = _open_attempt(db, user, attempt_id)
+    if attempt.mode == AttemptMode.exam.value:
+        raise AppError("NO_HINTS", "Hints are not allowed in the real exam", 409)
+    question = next((q for q in _asked_questions(db, attempt) if q.id == question_id), None)
+    if question is None:
+        raise AppError("NOT_FOUND", "Question not found", 404)
+    if question.type != QuestionType.multiple_choice:
+        raise AppError("VALIDATION_ERROR", "50/50 is for multiple-choice questions", 422)
+    answers = _answers(attempt)
+    given = answers.get(question_id) or Answer(question_id=question_id)
+    if given.correct is not None:
+        raise _locked()
+    if not given.hidden_options:
+        if shop.owned_count(db, user.id, rewards.FIFTY) == 0:
+            raise AppError("NO_ITEM", "Buy a 50/50 hint in the shop first", 409)
+        wrong = [o for o in question.options if o != question.correct_answer]
+        hidden = random.Random(attempt.id * 100_003 + question_id).sample(wrong, 2)
+        answers[question_id] = given.model_copy(update={"hidden_options": hidden})
+        _store(attempt, answers)
+        shop.use_item(db, user.id, rewards.FIFTY)
+        db.commit()
+        given = answers[question_id]
+    return FiftyFifty(
+        question_id=question_id,
+        hidden=given.hidden_options,
+        left=shop.owned_count(db, user.id, rewards.FIFTY),
     )
 
 
@@ -482,58 +1015,72 @@ def submit_attempt(db: Session, user: UserRow, attempt_id: int) -> AttemptResult
     """Grade every question and store the score (EXM-08, EXM-09)."""
     attempt = owned_attempt(db, user, attempt_id)
     if attempt.submitted_at is None:
-        given = {a["question_id"]: Answer.model_validate(a) for a in attempt.answers}
-        graded = []
-        for row in _questions(db, attempt.exam_id):
-            q = Question.model_validate(row)
-            prev = given.get(q.id, Answer(question_id=q.id))
-            if q.type == QuestionType.short_answer:
-                result = grade_short_answer(q, prev.answer)
-            else:
-                credit = grading.grade_objective(q, prev.answer)
-                result = Answer(
-                    question_id=q.id, answer=prev.answer, correct=credit == 1, credit=credit
-                )
-            graded.append(result.model_copy(update={"flagged": prev.flagged}))
-        attempt.answers = [a.model_dump() for a in graded]
-        attempt.score = grading.score_percent(graded, len(graded))
-        attempt.submitted_at = utcnow()
+        _close(db, attempt)
         db.commit()
     return attempt_result(db, user, attempt.id)
 
 
+def _earlier(db: Session, attempt: AttemptRow) -> list[AttemptRow]:
+    """Submitted attempts of the same exam and mode before this one, oldest first."""
+    return list(
+        db.scalars(
+            select(AttemptRow)
+            .where(
+                AttemptRow.exam_id == attempt.exam_id,
+                AttemptRow.user_id == attempt.user_id,
+                AttemptRow.mode == attempt.mode,
+                AttemptRow.submitted_at.is_not(None),
+                AttemptRow.submitted_at < attempt.submitted_at,
+            )
+            .order_by(AttemptRow.submitted_at)
+        )
+    )
+
+
 def attempt_result(db: Session, user: UserRow, attempt_id: int) -> AttemptResult:
-    """Score, per-topic results, answers with explanations, earlier scores (EXM-08, EXM-10)."""
+    """Score, per-topic results, answers with explanations, earlier scores, the sure/guess
+    matrix and the streak (EXM-08, EXM-10, EXM-19, EXM-23)."""
     attempt = owned_attempt(db, user, attempt_id)
     if attempt.submitted_at is None:
         raise AppError("ATTEMPT_NOT_SUBMITTED", "Submit the attempt to see results", 409)
-    questions = [Question.model_validate(q) for q in _questions(db, attempt.exam_id)]
-    answers = [Answer.model_validate(a) for a in attempt.answers]
-    previous = db.scalars(
-        select(AttemptRow.score)
-        .where(
-            AttemptRow.exam_id == attempt.exam_id,
-            AttemptRow.user_id == user.id,
-            AttemptRow.submitted_at.is_not(None),
-            AttemptRow.submitted_at < attempt.submitted_at,
-        )
-        .order_by(AttemptRow.submitted_at)
-    )
+    answers = _answers(attempt)
+    questions = [q for q in _asked_questions(db, attempt) if q.id in answers]
+    ordered = _in_order(questions, answers)
+    counted = grading.counted(ordered)
+    counted_ids = {a.question_id for a in counted}
+    earlier = _earlier(db, attempt)
+    survival = attempt.mode == AttemptMode.survival.value
+    record = 0
+    if survival:
+        for old in earlier:
+            streak = grading.best_streak(_in_order(_asked_questions(db, old), _answers(old)))
+            record = max(record, streak)
     return AttemptResult(
-        attempt=Attempt.model_validate(attempt),
+        attempt=AttemptPublic.model_validate(attempt),
         questions=questions,
-        topic_scores=grading.topic_scores(questions, answers),
+        topic_scores=grading.topic_scores([q for q in questions if q.id in counted_ids], counted),
         time_taken_s=int((attempt.submitted_at - attempt.started_at).total_seconds()),
-        previous_scores=[s for s in previous if s is not None],
+        previous_scores=[old.score for old in earlier if old.score is not None],
+        certainty=grading.certainty_matrix(ordered),
+        best_streak=grading.best_streak(ordered),
+        record_streak=record,
+        lives_left=grading.lives_left(ordered, LIVES) if survival else None,
     )
 
 
 def list_attempts(db: Session, user: UserRow, exam_id: int | None) -> list[AttemptRow]:
-    """Attempt history, newest first (EXM-12)."""
+    """Attempt history, newest first; a timed attempt left open past its limit is closed here,
+    so it shows up with its score instead of staying "in progress" forever (EXM-12)."""
     query = select(AttemptRow).where(AttemptRow.user_id == user.id)
     if exam_id is not None:
         query = query.where(AttemptRow.exam_id == exam_id)
-    return list(db.scalars(query.order_by(AttemptRow.started_at.desc(), AttemptRow.id.desc())))
+    rows = list(db.scalars(query.order_by(AttemptRow.started_at.desc(), AttemptRow.id.desc())))
+    stale = [row for row in rows if row.submitted_at is None and _expired(db, row)]
+    for row in stale:
+        _close(db, row)
+    if stale:
+        db.commit()
+    return rows
 
 
 def retry_wrong(db: Session, user: UserRow, attempt_id: int) -> ExamRow:
@@ -541,13 +1088,343 @@ def retry_wrong(db: Session, user: UserRow, attempt_id: int) -> ExamRow:
     attempt = owned_attempt(db, user, attempt_id)
     if attempt.submitted_at is None:
         raise AppError("ATTEMPT_NOT_SUBMITTED", "Submit the attempt first", 409)
-    missed = {a["question_id"] for a in attempt.answers if a.get("credit", 0) < 1}
-    questions = [q for q in _questions(db, attempt.exam_id) if q.id in missed]
+    missed = {
+        a["question_id"]
+        for a in attempt.answers
+        if a.get("credit", 0) < 1 and not a.get("reported")
+    }
+    questions = [q for q in _questions(db, attempt.exam_id, askable=True) if q.id in missed]
     if not questions:
         raise AppError("EXAM_EMPTY", "No wrong answers to retry", 409)
     random.Random(attempt.id).shuffle(questions)  # seeded: the same attempt gives the same order
     exam = db.get(ExamRow, attempt.exam_id)
     return _copy_exam(db, user, exam, f"Retry: {exam.title}", questions)
+
+
+# --- Report, re-check and fix a question (EXM-17, EXM-21) ---
+
+
+def _answer_key(row: QuestionRow, proposed: str) -> str:
+    """The proposed answer in the exact form this question stores, or 422 (EXM-17)."""
+    if row.type == QuestionType.multiple_choice.value:
+        wanted = grading.normalize(proposed)
+        match = next((o for o in row.options if grading.normalize(o) == wanted), None)
+        if match is None:
+            raise AppError("VALIDATION_ERROR", "The answer must be one of the options", 422)
+        return match
+    if row.type == QuestionType.true_false.value:
+        value = grading.normalize(proposed)
+        if value not in ("true", "false"):
+            raise AppError("VALIDATION_ERROR", "The answer must be true or false", 422)
+        return value
+    return proposed.strip()
+
+
+def _same_answer(row: QuestionRow, answer: str) -> bool:
+    if row.type in (QuestionType.short_answer.value, QuestionType.essay.value):
+        return checks.support_ratio(row.correct_answer, answer) >= 0.6
+    accepted = [grading.normalize(a) for a in row.correct_answer.split("|")]
+    return grading.normalize(answer) in accepted
+
+
+def _passage(db: Session, row: QuestionRow) -> ChunkRow | None:
+    return db.get(ChunkRow, row.source_chunk_id) if row.source_chunk_id else None
+
+
+def _supported(row: QuestionRow, answer: str, passage: str) -> bool:
+    probe = GeneratedQuestion(
+        type=row.type,
+        text=row.text,
+        options=list(row.options or []),
+        correct_answer=answer,
+        explanation="",
+        topic="",
+        source_chunk_id=0,
+    )
+    return checks.is_supported(probe, passage)
+
+
+def question_source(db: Session, user: UserRow, question_id: int) -> Source:
+    """File, page and the one sentence of the passage that carries the answer (EXM-21)."""
+    row = _owned_question(db, user, question_id)
+    _must_be_seen(row)
+    chunk = _passage(db, row)
+    if chunk is None:
+        raise AppError("NOT_FOUND", "The source of this question was deleted", 404)
+    file = readable_file(db, user, chunk.file_id)
+    answer = "" if row.type == QuestionType.true_false.value else row.correct_answer.split("|")[0]
+    return Source(
+        file_id=file.id,
+        file_name=file.name,
+        page=chunk.page,
+        chunk_id=chunk.id,
+        score=1.0,
+        snippet=checks.best_sentence(chunk.text, row.text, answer),
+    )
+
+
+def _drop_from_score(db: Session, attempt: AttemptRow, question_id: int) -> None:
+    """Stop counting one question in an attempt's score (EXM-17)."""
+    if question_id not in {q.id for q in _asked_questions(db, attempt)}:
+        raise AppError("NOT_FOUND", "This question is not part of that attempt", 404)
+    answers = _answers(attempt)
+    given = answers.get(question_id) or Answer(question_id=question_id)
+    answers[question_id] = given.model_copy(update={"reported": True})
+    _store(attempt, answers)
+    if attempt.submitted_at is not None:
+        counted = grading.counted(list(answers.values()))
+        attempt.score = grading.score_percent(counted, len(counted))
+
+
+def report_question(
+    db: Session, user: UserRow, question_id: int, body: QuestionReport
+) -> QuestionReview:
+    """Report a question the student has seen: it waits for a decision, the real exam stops
+    asking it, and the named attempt stops counting it (EXM-17)."""
+    row = _owned_question(db, user, question_id)
+    _must_be_seen(row)
+    if body.attempt_id is not None:
+        _drop_from_score(db, owned_attempt(db, user, body.attempt_id), row.id)
+    if row.status != REJECTED:
+        row.status = REPORTED
+        row.report_reason = body.reason.value
+    db.commit()
+    return _review(row)
+
+
+def recheck_question(db: Session, user: UserRow, question_id: int) -> AnswerProposal:
+    """Ask the AI to answer a seen question again from its source passage only.
+
+    The AI is not told the stored answer, so agreeing means something. Code then checks the
+    proposal: it must be one of the options (or true/false), and `supported` says whether its
+    words are in the passage. Nothing is saved; the student applies it with resolve (EXM-17).
+    """
+    row = _owned_question(db, user, question_id)
+    _must_be_seen(row)
+    chunk = _passage(db, row)
+    if chunk is None:
+        raise AppError("NO_SOURCE", "The source passage is gone, so the AI cannot re-check it", 409)
+    file = db.get(StoredFileRow, chunk.file_id)
+    options = "".join(f"\n<option>{o}</option>" for o in row.options or [])
+    request = (
+        f'<source id="{chunk.id}" file="{file.name if file else ""}" page="{chunk.page}">\n'
+        f"{chunk.text}\n</source>\n"
+        f'<question type="{row.type}">{row.text}</question>{options}'
+    )
+    try:
+        check = get_llm().generate_json(_prompt("recheck_answer"), request, AnswerCheck)
+    except LLMError as exc:
+        status = 503 if exc.code == "LLM_UNAVAILABLE" else 502
+        raise AppError(exc.code, "The AI could not re-check this question", status) from exc
+    try:
+        answer = _answer_key(row, check.correct_answer)
+    except AppError as exc:
+        raise AppError("LLM_BAD_OUTPUT", "The AI did not pick one of the options", 502) from exc
+    return AnswerProposal(
+        answerable=check.answerable,
+        correct_answer=answer,
+        explanation=check.explanation,
+        confidence=check.confidence,
+        agrees=_same_answer(row, answer),
+        supported=_supported(row, answer, chunk.text),
+    )
+
+
+def resolve_question(
+    db: Session, user: UserRow, question_id: int, body: QuestionResolve
+) -> QuestionReview:
+    """Decide a seen question: keep its answer, fix it or drop the question (EXM-17).
+
+    A fix whose answer code cannot find in the source passage is refused once
+    (ANSWER_NOT_SUPPORTED) and saved when sent again with force=true: the student has the last
+    word, but never by accident. The AI's first answer is kept in original_answer.
+    """
+    row = _owned_question(db, user, question_id)
+    _must_be_seen(row)
+    if body.action == ResolveAction.reject:
+        row.status = REJECTED
+    elif body.action == ResolveAction.keep:
+        row.status = VERIFIED
+        row.report_reason = None
+    else:
+        answer = _answer_key(row, body.correct_answer or "")
+        chunk = _passage(db, row)
+        if chunk is not None and not body.force and not _supported(row, answer, chunk.text):
+            raise AppError(
+                "ANSWER_NOT_SUPPORTED",
+                "This answer was not found in the source passage",
+                409,
+                {"correct_answer": answer},
+            )
+        changes: dict = {"correct_answer": answer}
+        if body.explanation is not None:
+            changes["explanation"] = body.explanation
+        _validated(row, changes)
+        _apply(row, changes)
+        row.status = VERIFIED
+        row.report_reason = None
+    db.commit()
+    return _review(row)
+
+
+WHY_CACHE_MAX = 20  # explanations kept per question (one per distinct wrong answer)
+
+
+def explain_why(db: Session, user: UserRow, question_id: int, body: WhyRequest) -> WhyExplanation:
+    """Why the correct answer is right and, when the student answered, why theirs is not (EXM-22).
+
+    The AI may use only the question's source passage. Its text is stored on the question per
+    student answer, so opening the same explanation again costs no AI call. Without the AI the
+    stored explanation and the source sentence are shown instead, and nothing is stored.
+    """
+    row = _owned_question(db, user, question_id)
+    _must_be_seen(row)
+    chunk = _passage(db, row)
+    key_answer = (
+        "" if row.type == QuestionType.true_false.value else row.correct_answer.split("|")[0]
+    )
+    sentence = checks.best_sentence(chunk.text, row.text, key_answer) if chunk else ""
+    given = body.answer.strip()
+    if given and _same_answer(row, given):
+        given = ""  # a right answer needs no "why is mine wrong"
+    cache_key = grading.normalize(given)[:200]
+    cached = (row.why_cache or {}).get(cache_key)
+    if cached:
+        return WhyExplanation(text=cached, sentence=sentence, from_ai=True)
+    parts = []
+    if chunk is not None:
+        parts += [f'<source id="{chunk.id}" page="{chunk.page}">', chunk.text, "</source>"]
+    parts.append(f'<question type="{row.type}">{row.text}</question>')
+    parts += [f"<option>{o}</option>" for o in row.options or []]
+    parts.append(f"<correct_answer>{row.correct_answer.split('|')[0]}</correct_answer>")
+    parts.append(f"<student_answer>{given}</student_answer>")
+    request = "\n".join(parts)
+    try:
+        why = get_llm().generate_json(_prompt("explain_why"), request, WhyText)
+    except LLMError:
+        return WhyExplanation(text=row.explanation or "", sentence=sentence, from_ai=False)
+    text = why.text.strip()
+    cache = dict(row.why_cache or {})
+    if len(cache) >= WHY_CACHE_MAX:
+        cache.pop(next(iter(cache)))
+    cache[cache_key] = text
+    row.why_cache = cache
+    db.commit()
+    return WhyExplanation(text=text, sentence=sentence, from_ai=True)
+
+
+# --- Answer history and the weak-topic exam (EXM-20, PRG-02, PRG-05) ---
+
+
+def answer_events(
+    db: Session, user: UserRow, since: datetime | None = None
+) -> list[tuple[int, str, float, bool | None, int | None]]:
+    """Every graded answer that counts, oldest first, as
+    (question_id, topic, credit, sure, course_id) (EXM-20, PRG-02, PRG-05).
+
+    Left out: reported answers and answers to questions the student dropped. The topic comes
+    from the attempt's own copy of the question, so renaming or deleting a question later does
+    not move old answers to another topic.
+    """
+    query = select(AttemptRow).where(
+        AttemptRow.user_id == user.id, AttemptRow.submitted_at.is_not(None)
+    )
+    if since is not None:
+        query = query.where(AttemptRow.submitted_at >= since)
+    attempts = list(db.scalars(query.order_by(AttemptRow.submitted_at, AttemptRow.id)))
+    exam_ids = {a.exam_id for a in attempts}
+    course_of = {
+        e.id: e.course_id for e in db.scalars(select(ExamRow).where(ExamRow.id.in_(list(exam_ids))))
+    }
+    asked_exams = select(QuestionRow).where(QuestionRow.exam_id.in_(list(exam_ids)))
+    live = {q.id: q for q in db.scalars(asked_exams)}
+    events = []
+    for attempt in attempts:
+        asked = {q["id"]: q.get("topic") or "" for q in attempt.questions or []}
+        for answer in attempt.answers or []:
+            question_id = answer["question_id"]
+            row = live.get(question_id)
+            if answer.get("reported") or (row is not None and row.status == REJECTED):
+                continue
+            topic = asked.get(question_id) or (row.topic if row else "") or "General"
+            events.append(
+                (
+                    question_id,
+                    topic,
+                    answer.get("credit", 0),
+                    answer.get("sure"),
+                    course_of.get(attempt.exam_id),
+                )
+            )
+    return events
+
+
+def weak_topic_exam(db: Session, user: UserRow, body: WeakExamCreate) -> ExamRow:
+    """Build a ready exam from the topics the student gets wrong (EXM-20). No AI.
+
+    Weak = under mastery.WEAK_BELOW over the topic's latest answers in the last HISTORY_DAYS
+    days. Questions are existing ones from those topics; copies of the same text (retry and
+    duplicated exams) count once. Order: sure-but-wrong, wrong, never answered, then right.
+    """
+    exams_query = select(ExamRow).where(ExamRow.user_id == user.id)
+    if body.course_id is not None:
+        course = db.get(CourseRow, body.course_id)
+        if course is None or course.user_id != user.id:
+            raise AppError("NOT_FOUND", "Course not found", 404)
+        exams_query = exams_query.where(ExamRow.course_id == body.course_id)
+    exams = {e.id: e for e in db.scalars(exams_query)}
+    events = answer_events(db, user, utcnow() - timedelta(days=HISTORY_DAYS))
+    events = [e for e in events if body.course_id is None or e[4] == body.course_id]
+    levels = mastery.topic_levels([(topic, credit) for _, topic, credit, _, _ in events])
+    weak = mastery.weak_topics(levels)
+    rows = list(
+        db.scalars(
+            select(QuestionRow)
+            .where(QuestionRow.exam_id.in_(list(exams)), QuestionRow.status != REJECTED)
+            .order_by(QuestionRow.id)
+        )
+    )
+    rows = [row for row in rows if mastery.topic_key(row.topic) in weak]
+    if not weak or not rows:
+        raise AppError(
+            "NO_WEAK_TOPICS",
+            "No weak topics found: practise a few exams first, or you are doing well everywhere",
+            409,
+        )
+    last = {
+        question_id: (credit, sure, position)
+        for position, (question_id, _, credit, sure, _) in enumerate(events)
+    }
+    groups: dict[str, list[QuestionRow]] = {}
+    for row in rows:
+        groups.setdefault(checks.dedupe_key(row.text), []).append(row)
+    chosen: dict[int, QuestionRow] = {}
+    state: dict[int, tuple[float, bool | None, int]] = {}
+    for members in groups.values():
+        pick = min(members, key=lambda m: (m.status != VERIFIED, m.id))
+        chosen[pick.id] = pick
+        seen = [last[m.id] for m in members if m.id in last]
+        if seen:
+            state[pick.id] = max(seen, key=lambda entry: entry[2])
+    order = mastery.review_order(
+        [(row.id, mastery.topic_key(row.topic)) for row in chosen.values()], state, levels
+    )
+    questions = [chosen[question_id] for question_id in order[: body.num_questions]]
+    names = {mastery.topic_key(q.topic): q.topic or "General" for q in reversed(questions)}
+    return _exam_of(
+        db,
+        user,
+        body.title.strip(),
+        questions,
+        body.course_id,
+        sorted({fid for q in questions for fid in exams[q.exam_id].source_file_ids}),
+        {
+            "types": sorted({q.type for q in questions}),
+            "difficulty": "mixed",
+            "time_limit_min": None,
+        },
+        ", ".join(names[key] for key in weak if key in names)[:120] or None,
+    )
 
 
 # --- Exam / quiz from chat (EXM-15, CHT-06) ---
@@ -556,7 +1433,8 @@ TYPE_WORDS = [
     (QuestionType.multiple_choice, r"multiple[ -]choice|mcq|trắc nghiệm"),
     (QuestionType.true_false, r"true[ /-]?false|đúng[ /-]?sai"),
     (QuestionType.fill_blank, r"fill[ -]?in|fill the blank|điền"),
-    (QuestionType.short_answer, r"short[ -]answer|tự luận|câu hỏi ngắn"),
+    (QuestionType.short_answer, r"short[ -]answer|câu hỏi ngắn|trả lời ngắn"),
+    (QuestionType.essay, r"essay|tự luận"),
 ]
 TOPIC_RX = re.compile(r"\b(?:on|about|về|chủ đề)\s+(.{3,80}?)(?:[.?!,]|$)", re.IGNORECASE)
 

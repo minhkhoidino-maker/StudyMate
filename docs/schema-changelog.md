@@ -3,6 +3,49 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.6, 2026-11-15 (Khoa, M2): essays, rule-first grading, coins, shop and the penguin mascot
+
+From [IDEA-003](ideas.md), the lead's feedback on IDEA-002. Additions only, except two wider
+limits (`AnswerSubmit.answer` 2000 → 8000, `QuestionCreate.correct_answer` and
+`QuestionResolve.correct_answer` 500 → 4000) and `Answer.credit`, which now also allows 0.25 and 0.75.
+Marked `# v1.6` in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `QuestionType.essay`; `RubricCriterion {name, weight}`; `Question.rubric`, `GeneratedQuestion.rubric`, `QuestionCreate.rubric`, `QuestionUpdate.rubric`, `QuestionReview.rubric` (+ column `questions.rubric`) | Essay questions with a marking scheme (EXM-24) |
+| `CREDIT_STEPS` (0, 0.25, 0.5, 0.75, 1) for `Answer.credit` | Rubric-weighted essay credit (EXM-24) |
+| `RubricScore`, `Answer.rubric_scores`, `EssayGrade` (LLM output) | Score per criterion; code adds them up by weight (EXM-24) |
+| `GradedBy` (rules / ai / fallback), `Answer.graded_by` | Show who decided a free-text grade; rules first, AI only for unclear cases (EXM-09) |
+| `Answer.hidden_options`, `FiftyFifty`, `FiftyFiftyRequest` | 50/50 hint in practice (PRG-07) |
+| `CoinReason`, `ItemKind`, `SkinSlot`, `ShopItem`, `OwnedItem`, `CoinEvent`, `Wallet`, `Shop`, `PurchaseCreate`, `EquipUpdate`; tables `wallets`, `coin_events`, `owned_items` | Coins, answer streak, shop, penguin outfits (PRG-06, PRG-07, PRG-08) |
+| `AttemptReward`, `AttemptPublic.reward` (+ column `attempts.reward`) | Coins earned by one submitted attempt (PRG-06) |
+
+## v1.5, 2026-11-14 (Khoa, M2): practice mode, verified questions, real exam, readiness
+
+From [IDEA-002](ideas.md). Additions only, except `AttemptResult.attempt`, which is now `AttemptPublic`.
+Marked `# v1.5` in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `AttemptMode` (practice / exam / survival), `Attempt.mode` (+ column `attempts.mode`, default practice) | Three ways to take an exam (EXM-16, EXM-18, EXM-23) |
+| `Attempt.questions` (+ column `attempts.questions`), new `AttemptPublic` without it; every endpoint returns `AttemptPublic` | Each attempt keeps its own copy of the questions, so edits never change an old result and the real exam can ask reworded text; the copy holds answers, so it never leaves the server (EXM-16, EXM-18) |
+| `QuestionStatus` (unverified / verified / reported / rejected), `Question.status` (+ column) | Answers stay hidden until seen in practice; the real exam asks only verified questions (EXM-16, EXM-17) |
+| `ReportReason`, `Question.report_reason`, `Question.original_answer` (+ columns) | Why a question was reported; the first answer is kept when it is fixed (EXM-17) |
+| `Question.variants` (+ column) | Reworded texts that passed the checks, reused by later real exams (EXM-18) |
+| `Answer.sure`, `AnswerSubmit.sure` | Sure or guessing mark (EXM-19) |
+| `Answer.reported` | A reported question is left out of the score (EXM-17) |
+| `Exam.question_count`, `Exam.verified_count` (computed in SQL, no column) | Exam cards showed `settings.num_questions`, which is wrong after deletes and for retry exams |
+| `QuestionReview` | Review list: `correct_answer` and `explanation` are null while a question is unverified (EXM-16) |
+| `AttemptCreate {mode}` | Body of POST /exams/{id}/attempts |
+| `AnswerFeedback {attempt, question, lives_left}` | POST /attempts/{id}/check (EXM-16, EXM-23) |
+| `QuestionReport`, `ResolveAction`, `QuestionResolve`, `AnswerCheck`, `AnswerProposal` | Report, AI re-check (LLM output + response) and resolve (EXM-17) |
+| `Reworded`, `RewordedBatch` | Validated LLM output when rewording questions (EXM-18) |
+| `CertaintyMatrix`; `AttemptResult.certainty / best_streak / record_streak / lives_left` | Sure/guess result and three-lives streaks (EXM-19, EXM-23) |
+| `WeakExamCreate` | Body of POST /exams/weak-topics (EXM-20) |
+| `CourseReadiness` | GET /progress/readiness (PRG-05) |
+| `Difficulty.medium` (order now easy, medium, hard, mixed) | Four difficulty levels in the exam form (EXM-02) |
+| `WhyRequest`, `WhyText` (LLM output), `WhyExplanation`; internal column `questions.why_cache` (not in the schema, cleared when the question's text, options, answer or explanation change) | "Why?" answered in place, each explanation written once (EXM-22) |
+
 ## v1.4, 2026-11-08: customizable class buffer and daily rest intervals
 
 | Change | Why (use case) |
