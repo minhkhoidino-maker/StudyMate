@@ -7,7 +7,7 @@ comes from a script run whose result file is committed in `eval/results/`.** No 
 
 | Benchmark | File | Metric | Script | Status |
 |---|---|---|---|---|
-| Routing | `eval/cases/routing.jsonl` (40 cases, 20 vi / 20 en, all 7 routes, 10 decline incl. cheating / off-topic / injection) | accuracy, per-route recall + precision, per-language accuracy, confusion | `python -m eval.run_eval` | ✅ |
+| Routing | `eval/cases/routing.jsonl` (45 cases, 21 vi / 24 en, all 8 routes; 9 decline incl. cheating / large off-topic tasks / injection, 6 general since ADR 0006) | accuracy, per-route recall + precision, per-language accuracy, confusion | `python -m eval.run_eval` | ✅ |
 | Retrieval | `eval/cases/retrieval.jsonl` (32 cases, 25 en / 7 vi): query → expected file + page in `eval/corpus/` | hit@3, MRR@10, per language | `python -m eval.run_retrieval` | ✅ |
 | Planner | `tests/planner/test_scheduler.py`: the 10 invariants of planner.md + impossible-plan shortfall | invariants pass 100 %, shortfall correct | `pytest tests/planner` | ✅ |
 | Exam generation | 5 source files × 10 questions | % passing checks (one correct, 4 distinct, answer in source, no duplicates), % with valid source | to add (M4) | ⬜ |

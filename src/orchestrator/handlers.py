@@ -5,11 +5,14 @@ passed, e.g. "grounded" (answer built only from retrieved sources). Handlers mar
 owned by the member named in the docstring.
 """
 
+from datetime import datetime
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
 
 from src.ai.llm import LLMError, load_prompt
 from src.core.config import get_settings
 from src.core.errors import AppError
+from src.db import utcnow
 from src.models.schemas import (
     ActionCard,
     ActionType,
@@ -21,6 +24,7 @@ from src.models.schemas import (
 )
 from src.models.tables import StoredFileRow
 from src.orchestrator.messages import QUICK_REPLIES, msg
+from src.orchestrator.rules import DATE_REASON
 from src.retrieval.search import search
 
 EXTRACT_CHARS = 220  # characters per passage in the offline (no-AI) answer
@@ -97,6 +101,52 @@ def decline(ctx: "Context") -> Response:
     """Politely refuse cheating or off-topic requests and offer what StudyMate can do (CHT-05)."""
     key = "decline_cheating" if "integrity" in ctx.decision.reason else "decline_off_topic"
     return Response(route=Route.decline, text=msg(key, ctx.lang), checks_passed=["policy"])
+
+
+GENERAL_MAX_WORDS = 120  # the prompt asks for 80; this is the hard cap if the model runs long
+WEEKDAYS = {
+    "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    "vi": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"],
+}
+
+
+def local_now() -> datetime:
+    """Now in APP_TIMEZONE (the student's wall clock)."""
+    return utcnow().astimezone(ZoneInfo(get_settings().APP_TIMEZONE))
+
+
+def _date_line(now: datetime, lang: str) -> str:
+    day = WEEKDAYS["vi" if lang == "vi" else "en"][now.weekday()]
+    if lang == "vi":
+        return f"{day}, {now:%d/%m/%Y}, {now:%H:%M}"
+    return f"{day}, {now.day} {now:%B %Y}, {now:%H:%M}"
+
+
+def _cap_words(text: str, limit: int = GENERAL_MAX_WORDS) -> str:
+    words = text.split()
+    return text if len(words) <= limit else " ".join(words[:limit]) + "…"
+
+
+def general(ctx: "Context") -> Response:
+    """Briefly answer a short harmless general question; date and time by code (CHT-05, ADR 0006).
+
+    Never cites files and never changes data. Live data (weather, scores) is not available, so
+    the prompt makes the model say so.
+    """
+    now = local_now()
+    if ctx.decision.reason == DATE_REASON:
+        text = msg("general_date", ctx.lang, when=_date_line(now, ctx.lang))
+        return Response(route=Route.general, text=text, checks_passed=["policy", "rules_answer"])
+    language = "Vietnamese" if ctx.lang == "vi" else "English"
+    user = (
+        f"Now: {_date_line(now, 'en')} ({get_settings().APP_TIMEZONE}). Reply in {language}.\n"
+        f"<question>{ctx.request.text}</question>"
+    )
+    try:
+        answer = ctx.llm.generate_text(load_prompt("general_knowledge"), user)
+    except LLMError:
+        return Response(route=Route.general, text=msg("general_unavailable", ctx.lang))
+    return Response(route=Route.general, text=_cap_words(answer), checks_passed=["policy", "short"])
 
 
 def plan_by_chat(ctx: "Context") -> Response:

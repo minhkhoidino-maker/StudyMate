@@ -25,6 +25,15 @@ MESSAGES: dict[str, dict[str, str]] = {
             "tài liệu của bạn, giải thích khái niệm, và tạo bài kiểm tra luyện tập."
         ),
     },
+    "general_date": {
+        "en": "It's {when}. Want me to check what's due today?",
+        "vi": "Hôm nay là {when}. Bạn muốn mình xem hôm nay có hạn nộp nào không?",
+    },
+    "general_unavailable": {
+        "en": "I can't answer that right now. Ask me about your courses, schedule or exams.",
+        "vi": "Mình chưa trả lời được câu này lúc này. Bạn cứ hỏi mình về môn học, lịch học "
+        "hoặc bài kiểm tra nhé.",
+    },
     "not_from_files": {
         "en": "I couldn't find this in your files. General explanation (not from your files):",
         "vi": "Mình không tìm thấy nội dung này trong tài liệu của bạn. Giải thích chung "

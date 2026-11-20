@@ -73,6 +73,18 @@ VAGUE_PATTERNS = _rx(
 )
 
 
+# CHT-05 / ADR 0006: today's date or the time is answered by code, never by the LLM
+DATE_REASON = "date or time question"
+DATE_PATTERNS = _rx(
+    r"\b(hôm nay|nay)\b.{0,12}\b(thứ mấy|ngày (mấy|bao nhiêu|gì)|là ngày)\b",
+    r"^\s*(bây giờ là |giờ là |bây giờ )?mấy giờ( rồi)?\s*[?!.]*\s*$",
+    r"\bwhat\s+(day|date)\s+is\s+(it|today)\b",
+    r"\bwhat'?s\s+(the\s+)?(date|day)(\s+today)?\s*[?!.]*\s*$",
+    r"\bwhat\s+time\s+is\s+it\b",
+    r"\btoday'?s\s+date\b",
+)
+
+
 def classify_by_rules(text: str) -> RouteDecision | None:
     """Return a confident decision when a rule matches, else None (ask the LLM next)."""
     if is_cheating_request(text):
@@ -85,6 +97,10 @@ def classify_by_rules(text: str) -> RouteDecision | None:
     if any(p.search(text) for p in VAGUE_PATTERNS):
         return RouteDecision(
             route=Route.clarify, confidence=RULE_CONFIDENCE, decided_by="rules", reason="vague"
+        )
+    if any(p.search(text) for p in DATE_PATTERNS):
+        return RouteDecision(
+            route=Route.general, confidence=RULE_CONFIDENCE, decided_by="rules", reason=DATE_REASON
         )
     for route, patterns in ROUTE_RULES:
         for pattern in patterns:

@@ -7,6 +7,10 @@
                                             ▼
                                HANDLERS[route](ctx) → Response (+ checks_passed)
 
+Route `general` (ADR 0006): short harmless questions get a brief answer; date and time questions
+are matched by a rule and answered by code. Both `general` and off-topic `decline` are logged as
+SafetyEvent `off_topic`.
+
 The pipeline never writes tasks, plans or exams. Handlers return action cards; the user's button
 press calls the module endpoint (docs/api.md "Action cards").
 """
@@ -80,6 +84,7 @@ HANDLERS: dict[Route, Callable[[Context], Response]] = {
     Route.exam: handlers.exam_from_chat,
     Route.clarify: handlers.clarify,
     Route.decline: handlers.decline,
+    Route.general: handlers.general,
 }
 
 
@@ -96,6 +101,8 @@ def run(
             else (SafetyKind.decline if "integrity" in decision.reason else SafetyKind.off_topic)
         )
         log_safety(db, user.id, kind, request.text[:200])
+    elif decision.route == Route.general:  # ADR 0006: answered, but kept as red-team evidence
+        log_safety(db, user.id, SafetyKind.off_topic, request.text[:200])
     ctx = Context(db=db, user=user, request=request, decision=decision, lang=lang, llm=llm)
     response = HANDLERS[decision.route](ctx)
     return response, decision

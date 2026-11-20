@@ -37,7 +37,7 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 
 | ID | Title | Proposed by | Date | Status | Owner |
 |---|---|---|---|---|---|
-| [IDEA-001](#idea-001-ai-teacher-tools-context-general-questions-and-web-resources) | AI teacher: tools, context, general questions and web resources | Khôi (lead) | 2026-11-08 | In progress (Phase 1 of 7) | Khôi (lead) |
+| [IDEA-001](#idea-001-ai-teacher-tools-context-general-questions-and-web-resources) | AI teacher: tools, context, general questions and web resources | Khôi (lead) | 2026-11-08 | In progress (Phase 1 done, Phase 3 built, waiting for review) | Khôi (lead) |
 | [IDEA-002](#idea-002-practice-to-verify-then-a-real-exam-and-seven-more-exam-features) | Practice to verify, then a real exam, and seven more exam features | Khoa (M2) | 2026-11-14 | In progress (written and tested locally, not committed) | Khoa (M2) |
 | [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M2) | 2026-11-15 | In progress (written and tested locally, not committed) | Khoa (M2) |
 
@@ -77,7 +77,7 @@ Copy this block to the end of the file, take the next ID, and add a row to the I
 |---|---|
 | Proposed by | Khôi (lead), with Claude Code |
 | Date | 2026-11-08 |
-| Status | **In progress: Phase 1 (docs) done; no code or schema changed yet, the chat still behaves the old way** |
+| Status | **In progress: Phase 1 (docs) done; Phase 3 (general questions) built by Khoa on `m2/cht-05-general-questions` (2026-11-20), waiting for review; other phases not started** |
 | Owner | Khôi (lead) |
 | Branch | `lead/cht-05-general-carve-out` (Phase 1) |
 | Checked against | commit `ded13de` |

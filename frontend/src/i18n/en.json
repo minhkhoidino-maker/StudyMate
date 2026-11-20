@@ -169,6 +169,7 @@
       "exam": "Exam",
       "clarify": "Clarifying question",
       "decline": "Declined",
+      "general": "General question",
       "fallback": "Best-effort answer"
     },
     "decidedBy": {
