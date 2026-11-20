@@ -253,7 +253,7 @@ false positives). Results go to `eval/results/`; see docs/evaluation.md.
 | Doc | What's in it |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Rules for everyone: stack, layout, schemas, workflow |
-| [docs/use-cases.md](docs/use-cases.md) | All 85 use cases with IDs, priority, owner, acceptance rules |
+| [docs/use-cases.md](docs/use-cases.md) | All 102 use cases with IDs, priority, owner, acceptance rules, and the build status of each |
 | [docs/api.md](docs/api.md) | Every endpoint, error codes, action cards |
 | [docs/architecture.md](docs/architecture.md) | Pipeline, components, failure handling, retrieval |
 | [docs/planner.md](docs/planner.md) | Exact deterministic planning algorithm + invariants |
@@ -263,14 +263,18 @@ false positives). Results go to `eval/results/`; see docs/evaluation.md.
 | [docs/evaluation.md](docs/evaluation.md) | Benchmarks, metrics, error taxonomy, improvement cycle |
 | [docs/schema-changelog.md](docs/schema-changelog.md) | Every schema change and why |
 | [docs/decisions/](docs/decisions/) | Architecture decision records |
-| [LOGBOOK.md](LOGBOOK.md) | Who did what, when, with which AI tool |
+| [LOGBOOK.md](LOGBOOK.md) | Who did what, when, with which AI tool; weekly summaries and allocations |
 
 ## Team
 
-| Role | Areas |
-|---|---|
-| Lead | Account/auth, chat + routing, orchestrator, reviews schemas |
-| Member 2 | Dashboard, Schedule (planner), Progress |
-| Member 3 | Library, parsing, indexing, search |
-| Member 4 | Exams: generation, taking, grading |
-| Member 5 | App shell, shared UI, Settings, Notifications, evaluation |
+Roles confirmed by the lead on 2026-11-20. Status as of that date; per use case see
+[docs/use-cases.md › Build status](docs/use-cases.md#build-status), per session see
+[LOGBOOK.md](LOGBOOK.md).
+
+| Role | Name | Areas | Built so far |
+|---|---|---|---|
+| Lead | Khôi | Account/auth, chat + routing, orchestrator, reviews schemas | Scaffold, rules and schemas; the first working version of every area, backend and frontend; benchmarks (routing, retrieval, red team); ADRs 0001–0006; diagrams; ideas backlog (LOGBOOK rows 1–11, 13–16) |
+| Member 2 | Phong | Dashboard, Schedule (planner), Progress | Busy/class painting with free as default; planner rest windows, class buffers, study window, two-pass fill; add/delete, drag, swap, resize and ripple-shift sessions; replan prompts; 24/12-hour time; plan preview calendar (SCH-01–10, SET-02, SET-03, DSH-02, DSH-03; rows 17–41) |
+| Member 3 | (name to add) | Library, parsing, indexing, search | Nothing committed yet |
+| Member 4 | Khoa | Exams: generation, taking, grading | Lost-answer fix; practice → verified → real exam; report and fix; sure/guess; weak-topic exam; essays with rubric and photo answers; rule-first grading; readiness; coins, streak, shop and penguin mascot (EXM-06, EXM-09, EXM-16–25, PRG-05–08; rows 12, 42–45) |
+| Member 5 | (name to add) | App shell, shared UI, Settings, Notifications, evaluation | Nothing committed yet |

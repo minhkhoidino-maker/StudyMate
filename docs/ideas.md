@@ -37,9 +37,9 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 
 | ID | Title | Proposed by | Date | Status | Owner |
 |---|---|---|---|---|---|
-| [IDEA-001](#idea-001-ai-teacher-tools-context-general-questions-and-web-resources) | AI teacher: tools, context, general questions and web resources | Khôi (lead) | 2026-11-08 | In progress (Phase 1 of 7) | Khôi (lead) |
-| [IDEA-002](#idea-002-practice-to-verify-then-a-real-exam-and-seven-more-exam-features) | Practice to verify, then a real exam, and seven more exam features | Khoa (M2) | 2026-11-14 | In progress (written and tested locally, not committed) | Khoa (M2) |
-| [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M2) | 2026-11-15 | In progress (written and tested locally, not committed) | Khoa (M2) |
+| [IDEA-001](#idea-001-ai-teacher-tools-context-general-questions-and-web-resources) | AI teacher: tools, context, general questions and web resources | Khôi (lead) | 2026-11-08 | In progress (Phase 1 of 7 merged in PR #5; Phases 2–7 not started) | Khôi (lead) |
+| [IDEA-002](#idea-002-practice-to-verify-then-a-real-exam-and-seven-more-exam-features) | Practice to verify, then a real exam, and seven more exam features | Khoa (M4) | 2026-11-14 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
+| [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M4) | 2026-11-15 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
 
 ## How to add an idea
 
@@ -77,7 +77,7 @@ Copy this block to the end of the file, take the next ID, and add a row to the I
 |---|---|
 | Proposed by | Khôi (lead), with Claude Code |
 | Date | 2026-11-08 |
-| Status | **In progress: Phase 1 (docs) done; no code or schema changed yet, the chat still behaves the old way** |
+| Status | **In progress: Phase 1 (docs) merged in PR #5 on 2026-11-08; Phases 2–7 not started, no code or schema changed yet, the chat still behaves the old way (checked 2026-11-20)** |
 | Owner | Khôi (lead) |
 | Branch | `lead/cht-05-general-carve-out` (Phase 1) |
 | Checked against | commit `ded13de` |
@@ -120,7 +120,7 @@ Each phase is its own branch and PR (AGENTS.md section 8).
 
 - [x] **Phase 1: ADR and CHT-05 wording.** New CHT-05 text in `docs/use-cases.md` and
   [ADR 0006](decisions/0006-general-questions-carve-out.md). Branch `lead/cht-05-general-carve-out`,
-  PR not merged yet. Blocks Phase 3.
+  merged in PR #5 on 2026-11-08. Blocks Phase 3.
 - [ ] **Phase 2: context.** Pass the last N messages of the conversation and a short list of the
   student's files (names and courses only, no content) into the pipeline `Context` and the prompts.
 - [ ] **Phase 3: `general` route.** Separate `schema:` PR adding `Route.general`; new prompt
@@ -161,6 +161,8 @@ Each phase is its own branch and PR (AGENTS.md section 8).
 |---|---|---|
 | 2026-11-08 | Khôi (lead) | Idea written down. Nothing executed |
 | 2026-11-08 | Khôi (lead) | Phase 1: CHT-05 rewritten in use-cases.md, ADR 0006 added. Docs only; the chat still declines off-topic questions until Phase 3 |
+| 2026-11-08 | Khôi (lead) | Phase 1 merged in PR #5 |
+| 2026-11-20 | Khôi (lead) | Review: Phases 2–7 not started. In the browser the chat had no memory of the previous message and still declined "What holiday is today?" |
 
 ---
 
@@ -168,11 +170,11 @@ Each phase is its own branch and PR (AGENTS.md section 8).
 
 | Field | Value |
 |---|---|
-| Proposed by | Khoa (M2), with Claude Code |
+| Proposed by | Khoa (M4), with Claude Code |
 | Date | 2026-11-14 |
-| Status | **In progress: backend, frontend, tests and docs written on a local branch and tried in the browser; nothing committed, pushed or reviewed yet** |
-| Owner | Khoa (M2). The exam module is member 4's area; member 4 knows Khoa is working on it |
-| Branch | `m2/exm-16-practice-verify` (local, stacked on `m2/exm-06-fix-submit-autosave`) |
+| Status | **Done: merged to `main` in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9) on 2026-11-17 (commits `8da9891` schema, `48f152f` progress, `c0fee87` exams, `fc260d5` frontend, `2f71545` docs). Schema v1.5 is still marked "Not reviewed yet" in schema-changelog.md** |
+| Owner | Khoa (M4, exams; the role was written as M2 until the lead confirmed it on 2026-11-20) |
+| Branch | `m2/exm-16-practice-verify` (merged in PR #9) |
 | Checked against | commit `32904ce` |
 | Affects | Exams EXM-03..12, new EXM-16..23, PRG-02, new PRG-05, CHT-06 quiz card, schemas v1.5 |
 
@@ -211,22 +213,26 @@ One loop: **practice verifies the questions, the real exam uses only verified on
 
 Written as one working tree first, to be split into commits: one `schema:` commit, then one per use case.
 
-- [ ] **Schema v1.5** (`schema:` PR): `AttemptMode`, `QuestionStatus`, `ReportReason`, `ResolveAction`,
+- [x] **Schema v1.5** (`schema:` PR): `AttemptMode`, `QuestionStatus`, `ReportReason`, `ResolveAction`,
   `Question.status / report_reason / original_answer / variants`, `Answer.sure / reported`,
   `Attempt.mode / questions` + `AttemptPublic`, `Exam.question_count / verified_count`, and the I/O models
   listed in [schema-changelog.md](schema-changelog.md).
-- [ ] **EXM-16 Practice mode**: `POST /attempts/{id}/check`, attempt snapshots, hidden answers.
-- [ ] **EXM-17 Report and fix**: report, AI re-check, resolve (keep / fix / reject).
-- [ ] **EXM-18 Real exam**: verified questions only, reworded, shuffled, timed.
-- [ ] **EXM-19 Sure or guess**: a mark per answer and a 2x2 result ("sure but wrong" = misconception).
-- [ ] **EXM-20 Weak-topic exam**: one button builds an exam from the topics the student gets wrong.
-- [ ] **EXM-21 Source sentence**: the source chip opens the file at the sentence that holds the answer.
-- [ ] **EXM-22 Ask why**: a panel under the answer explains why, written once by the AI from the source.
-- [ ] **EXM-23 Stop at 3 wrong answers** (a Practice switch; first "Three lives", then "Challenge"): answer until three wrong answers; best streak and personal record.
-- [ ] **PRG-05 Readiness**: a percentage per course on the Dashboard.
-- [ ] Bug fixes found in the review: the lost answer on submit (done in `m2/exm-06-fix-submit-autosave`),
+- [x] **EXM-16 Practice mode**: `POST /attempts/{id}/check`, attempt snapshots, hidden answers.
+- [x] **EXM-17 Report and fix**: report, AI re-check, resolve (keep / fix / reject).
+- [x] **EXM-18 Real exam**: verified questions only, reworded, shuffled, timed.
+- [x] **EXM-19 Sure or guess**: a mark per answer and a 2x2 result ("sure but wrong" = misconception).
+- [x] **EXM-20 Weak-topic exam**: one button builds an exam from the topics the student gets wrong.
+- [x] **EXM-21 Source sentence**: the source chip opens the file at the sentence that holds the answer.
+- [x] **EXM-22 Ask why**: a panel under the answer explains why, written once by the AI from the source.
+- [x] **EXM-23 Stop at 3 wrong answers** (a Practice switch; first "Three lives", then "Challenge"): answer until three wrong answers; best streak and personal record.
+- [x] **PRG-05 Readiness**: a percentage per course on the Dashboard.
+- [x] Bug fixes found in the review: the lost answer on submit (done in `m2/exm-06-fix-submit-autosave`),
   AI failure half-way through generation throwing away good questions, one shared topic for every
   fallback question, timed attempts that were never closed.
+
+All items were merged together in PR #9; the schema change was its own commit, not a separate
+`schema:` PR. The 2026-11-20 browser check (Gemini quota used up, so the offline fallback wrote the
+questions) still gave all five questions from one file the same topic, "base case".
 
 ### Open questions
 
@@ -244,16 +250,18 @@ Written as one working tree first, to be split into commits: one `schema:` commi
 | 2026-11-14 | Khoa (M2) | Schema v1.5, backend and backend tests written on the local branch |
 | 2026-11-14 | Khoa (M2) | Frontend written (exam list, review, take page with three modes, results, report dialog, Dashboard readiness, chat quiz on the new check endpoint) and tried in the browser with the offline stub AI. Rewording and the AI re-check were exercised only through test fixtures, not with Gemini. Not committed, not pushed, not reviewed |
 | 2026-11-15 | Khoa (M2) | After trying the app: A–D labels, Full test type card, meaningful Vietnamese fill-in blanks, inline "Why?" panel (EXM-22, AI text stored), exit buttons, "Copy to edit", course picker on upload and in the exam form, medium difficulty, Challenge folded into Practice as "Stop after 3 wrong answers"; the Duplicate button removed from the exam list (attempts keep their own copy now; `POST /exams/{id}/duplicate` and LIB-10 stay) |
+| 2026-11-16 | Khoa (M4) | Committed in five commits on `m2/exm-16-practice-verify`, merged `main` into it, opened PR #9 |
+| 2026-11-17 | Khôi (lead) | Merged PR #9 into `main`. Status set to Done on 2026-11-20 |
 
 ## IDEA-003: Exam feedback round: essays, rule-first grading and the penguin shop
 
 | Field | Value |
 |---|---|
-| Proposed by | Khôi (lead), feedback on the IDEA-002 report; built by Khoa (M2) with Claude Code |
+| Proposed by | Khôi (lead), feedback on the IDEA-002 report; built by Khoa (M4) with Claude Code |
 | Date | 2026-11-15 |
-| Status | **In progress: backend, frontend, tests and docs written on the IDEA-002 branch and tried in the browser with the stub AI; nothing committed, pushed or reviewed yet** |
-| Owner | Khoa (M2) |
-| Branch | `m2/exm-16-practice-verify` (local, same branch as IDEA-002) |
+| Status | **Done: merged to `main` with IDEA-002 in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9) on 2026-11-17. Still open: schema v1.6 marked "Not reviewed yet" in schema-changelog.md, and the token change (row 5 below) waits for the lead's review** |
+| Owner | Khoa (M4; written as M2 until the lead confirmed the role on 2026-11-20) |
+| Branch | `m2/exm-16-practice-verify` (merged in PR #9, same branch as IDEA-002) |
 | Checked against | commit `32904ce` |
 | Affects | EXM-09, EXM-17, EXM-21, new EXM-24, EXM-25, new PRG-06..08, schemas v1.6, design tokens |
 
@@ -283,4 +291,6 @@ Written as one working tree first, to be split into commits: one `schema:` commi
 | Date | Who | What |
 |---|---|---|
 | 2026-11-15 | Khoa (M2) | Written and tested locally (263 backend tests pass with the stub AI; browser check of shop, 50/50, essay, report → chat, result reward, light/dark, 375 px) |
+| 2026-11-17 | Khôi (lead) | Merged with IDEA-002 in PR #9. Status set to Done on 2026-11-20 |
+| 2026-11-20 | Khôi (lead) | Review: on a 360 px phone the penguin and the Ask StudyMate button cover the dashboard's Quick add button |
 
