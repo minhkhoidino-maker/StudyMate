@@ -203,6 +203,7 @@ class SafetyKind(str, Enum):  # v1.1: red-team log (CHT-05, LIB-03)
     injection_in_file = "injection_in_file"
     injection_in_chat = "injection_in_chat"
     invalid_llm_output = "invalid_llm_output"
+    homework = "homework"  # v1.7: pasted graded exercise, answered with hints only (CHT-05)
 
 
 # ---------------------------------------------------------------------------
@@ -681,10 +682,15 @@ class ActionCard(Schema):  # v1.1: replaces Response.action: dict
     payload: dict[str, Any]  # shape per type: see docs/api.md "Action cards"
 
 
+# v1.7: was 4000. Long pasted text (whole assignments, chapters) belongs in the Library, where it
+# is chunked and cited; the chat box shows a counter at this limit (CHT-01, CHT-05, ADR 0007).
+CHAT_TEXT_MAX = 2000
+
+
 class Request(Schema):  # what the UI sends to the orchestrator
     user_id: int  # set by the server from the session, never trusted from the browser
     conversation_id: int
-    text: str = Field(min_length=1, max_length=4000)
+    text: str = Field(min_length=1, max_length=CHAT_TEXT_MAX)
     attached_file_ids: list[int] = []
     page_context: str | None = None  # e.g. "exam:12" from the Ask panel
     explain_level: ExplainLevel = ExplainLevel.normal  # v1.1: CHT-10
@@ -692,7 +698,7 @@ class Request(Schema):  # what the UI sends to the orchestrator
 
 class ChatSend(Schema):  # v1.1: browser body for POST /chat; server builds Request
     conversation_id: int | None = None  # None = start a new conversation
-    text: str = Field(min_length=1, max_length=4000)
+    text: str = Field(min_length=1, max_length=CHAT_TEXT_MAX)
     attached_file_ids: list[int] = []
     page_context: str | None = Field(None, max_length=60)
     explain_level: ExplainLevel = ExplainLevel.normal

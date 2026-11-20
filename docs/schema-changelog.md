@@ -3,6 +3,16 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.7, 2026-11-20 (Khôi, lead): shorter chat messages, homework safety events
+
+From [ADR 0007](decisions/0007-pasted-homework.md). One limit made smaller, one enum value added.
+Marked `# v1.7` in the code.
+
+| Change | Why (use case) |
+|---|---|
+| `CHAT_TEXT_MAX = 2000`; `ChatSend.text` and `Request.text` max length 4000 → 2000 | Long pasted text (whole assignments, chapters) belongs in the Library, where it is chunked and cited; the chat box shows a counter at this limit (CHT-01, CHT-05) |
+| `SafetyKind.homework` (no table change: `safety_events.kind` is a string) | A pasted graded exercise answered with hints only is logged as red-team evidence (CHT-05) |
+
 ## v1.6, 2026-11-15 (Khoa, M2): essays, rule-first grading, coins, shop and the penguin mascot
 
 From [IDEA-003](ideas.md), the lead's feedback on IDEA-002. Additions only, except two wider
