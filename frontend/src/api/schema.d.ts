@@ -1721,7 +1721,15 @@ export interface components {
      * ActionType
      * @enum {string}
      */
-    ActionType: 'task_confirm' | 'plan_preview' | 'exam_settings' | 'quiz'
+    ActionType:
+      | 'task_confirm'
+      | 'plan_preview'
+      | 'exam_settings'
+      | 'quiz'
+      | 'task_update'
+      | 'task_delete'
+      | 'session_change'
+      | 'task_pick'
     /** Answer */
     Answer: {
       /** Question Id */

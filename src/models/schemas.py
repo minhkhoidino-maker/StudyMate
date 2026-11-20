@@ -190,6 +190,20 @@ class ActionType(str, Enum):  # v1.1: typed action cards in chat
     plan_preview = "plan_preview"  # CHT-02: plan preview with "Add to schedule"
     exam_settings = "exam_settings"  # EXM-15: editable exam settings card
     quiz = "quiz"  # CHT-06: one question with answer buttons
+    task_update = "task_update"  # v1.8: CHT-02 mark done / new deadline / priority, confirm first
+    task_delete = "task_delete"  # v1.8: CHT-02, SCH-08 delete a task, confirm first
+    session_change = "session_change"  # v1.8: CHT-02 move or skip a study session, confirm first
+    task_pick = "task_pick"  # v1.8: CHT-02 several tasks match: the student picks one
+
+
+class ChatActionOp(str, Enum):  # v1.8: what a chat message asks to change (CHT-02)
+    task_done = "task_done"
+    task_deadline = "task_deadline"
+    task_priority = "task_priority"
+    task_delete = "task_delete"
+    session_move = "session_move"
+    session_skip = "session_skip"
+    progress = "progress"  # read only: "how much did I study this week?"
 
 
 class ExplainLevel(str, Enum):  # v1.1: CHT-10
@@ -967,6 +981,14 @@ class QuickAdd(Schema):  # v1.2: body of POST /tasks/parse (DSH-05)
 class ParsedTasks(Schema):  # v1.2: LLM/rule output for quick add and plan by chat (DSH-05, CHT-02)
     tasks: list[TaskCreate] = []
     question: str | None = None  # one clarifying question when something is unclear
+
+
+class ChatTaskIntent(Schema):  # v1.8: rule/LLM output for chat actions on tasks/sessions (CHT-02)
+    op: ChatActionOp | None = None  # None: not an action on existing tasks or sessions
+    target: str = Field("", max_length=120)  # words naming the task or session, e.g. "lab 3"
+    deadline: datetime | None = None  # task_deadline: the new deadline
+    on_date: date | None = None  # session_move: the day to move to
+    priority: Priority | None = None  # task_priority: the new priority
 
 
 class StudySuggestion(Schema):  # v1.2: GET /dashboard/next (DSH-03)
