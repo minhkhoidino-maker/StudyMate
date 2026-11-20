@@ -83,6 +83,17 @@ provider for real student data.
 3. Add its settings to `src/core/config.py` and `.env.example`.
 4. Write an ADR in `docs/decisions/`. No other file changes: callers only know `get_llm()`.
 
+## Chat protocol (CHT-10)
+
+`src/ai/prompts/chat_protocol.md` is appended to `answer_with_sources.md` and `explain_general.md`
+by `handlers.compose_answer`. It says what every chat explanation must do (correct, cited, no
+graded work, Markdown without HTML) and holds a **pass table per explanation level**
+(beginner needs an example and a closing check question; normal needs structure; exam_ready needs
+key points and an "Exam tip" line; all levels need the right language, length and citations).
+`src/safeguards/answer_quality.check_answer` checks the table in code; a failing answer is
+rewritten once with the failed rules named, and only a passing answer gets `protocol` in
+`checks_passed`. Change the rules in both files together, then rerun `python -m eval.run_quality`.
+
 ## Prompt rules
 
 - Prompts live in `src/ai/prompts/<name>.md`, loaded with `load_prompt(name)`.

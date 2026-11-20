@@ -57,7 +57,7 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | CHT-07 | Chat about a file | Should | 6 | M3 | Attached file indexed first ("processing…"); answer cites pages of that file only |
 | CHT-08 | Manage conversations | Should | 6 | L | Rename, search, pin, delete, new chat; deleting removes its messages from evaluation logs too |
 | CHT-09 | Rate an answer | Should | 6 | M5 | Thumbs up/down; down asks reason (wrong / not_from_files / unclear / unsafe); feeds error taxonomy |
-| CHT-10 | Explanation level | Could | – | L | Beginner / Normal / Exam-ready toggle; changes prompt style only, never sources |
+| CHT-10 | Explanation level | Could | – | L | Beginner / Normal / Exam-ready toggle; changes prompt style only, never sources; each level has a pass table in `chat_protocol.md`, checked in code, one rewrite on failure (2026-11-20) |
 | CHT-11 | "Why this answer?" panel | Could | – | L | Route, decided_by, sources with scores, checks passed; hideable in Settings |
 | CHT-12 | Voice input | Could | – | M5 | Browser speech recognition (vi + en); text editable before send |
 | CHT-13 | Suggested prompts | Could | – | M5+M2 | 4 prompts from rules on deadlines, not from the LLM |

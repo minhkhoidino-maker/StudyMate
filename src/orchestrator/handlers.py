@@ -26,10 +26,12 @@ from src.models.tables import StoredFileRow
 from src.orchestrator.messages import QUICK_REPLIES, msg
 from src.orchestrator.rules import DATE_REASON
 from src.retrieval.search import search
+from src.safeguards.answer_quality import check_answer
 
 EXTRACT_CHARS = 220  # characters per passage in the offline (no-AI) answer
 
 if TYPE_CHECKING:
+    from src.ai.llm import LLMClient
     from src.orchestrator.pipeline import Context
 
 
@@ -64,13 +66,8 @@ def answer_question(ctx: "Context") -> Response:
     route = ctx.decision.route
     level = ctx.request.explain_level.value
     if hits:
-        user_prompt = (
-            f"Explanation level: {level}\nReply in language: {ctx.lang}\n\n"
-            f"{_sources_block(hits)}\n\nQuestion: {ctx.request.text}"
-        )
         try:
-            text = ctx.llm.generate_text(load_prompt("answer_with_sources"), user_prompt)
-            checks = ["grounded", "sources_attached"]
+            text, checks = compose_answer(ctx.llm, ctx.request.text, level, ctx.lang, hits)
         except LLMError:
             quotes = "\n".join(
                 f"> {h.snippet[:EXTRACT_CHARS].strip()}… [{h.file_name}, p. {h.page}]"
@@ -81,13 +78,65 @@ def answer_question(ctx: "Context") -> Response:
         return Response(route=route, text=text, sources=_as_sources(hits), checks_passed=checks)
     label = msg("not_from_files", ctx.lang)
     try:
-        general = ctx.llm.generate_text(
-            load_prompt("explain_general"),
-            f"Explanation level: {level}\nReply in language: {ctx.lang}\n\n{ctx.request.text}",
-        )
-        return Response(route=route, text=f"{label}\n\n{general}", checks_passed=["labelled"])
+        general, checks = compose_answer(ctx.llm, ctx.request.text, level, ctx.lang, [])
+        return Response(route=route, text=f"{label}\n\n{general}", checks_passed=checks)
     except LLMError:
         return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))
+
+
+def _tidy(text: str) -> str:
+    """Some models cite with full-width brackets 【file, p. 1】; use the protocol's [file, p. 1]."""
+    return text.replace("【", "[").replace("】", "]").strip()
+
+
+def _with_protocol(name: str) -> str:
+    """A chat prompt with the shared chat protocol appended (src/ai/prompts/chat_protocol.md)."""
+    return "\n\n---\n\n".join((load_prompt(name), load_prompt("chat_protocol")))
+
+
+def compose_answer(
+    llm: "LLMClient",
+    question: str,
+    level: str,
+    lang: str,
+    hits: list[SearchHit],
+    protocol: bool = True,
+) -> tuple[str, list[str]]:
+    """Write an answer from sources (or a general explanation when `hits` is empty) and check it
+    against the chat protocol's pass table; a failing answer is rewritten once (CHT-01, CHT-10).
+
+    Returns the text and the checks it passed ("protocol" when it meets its level's table).
+    `protocol=False` is the old behaviour, kept for the before/after benchmark. Raises LLMError.
+    """
+    if hits:
+        name, checks = "answer_with_sources", ["grounded", "sources_attached"]
+        user = (
+            f"Explanation level: {level}\nReply in language: {lang}\n\n"
+            f"{_sources_block(hits)}\n\nQuestion: {question}"
+        )
+    else:
+        name, checks = "explain_general", ["labelled"]
+        user = f"Explanation level: {level}\nReply in language: {lang}\n\n{question}"
+    if not protocol:
+        return llm.generate_text(load_prompt(name), user), checks
+    system = _with_protocol(name)
+    text = _tidy(llm.generate_text(system, user))
+    failed = check_answer(text, level, lang, bool(hits))
+    if failed:
+        retry = (
+            f"{user}\n\n<previous_answer>\n{text}\n</previous_answer>\n"
+            f"The previous answer failed these protocol rules: {', '.join(failed)}. "
+            f"Rewrite it so it passes every rule for level {level}. Keep the facts"
+            f"{' and the citations' if hits else ''}. Reply with the new answer only."
+        )
+        try:
+            second = _tidy(llm.generate_text(system, retry))
+        except LLMError:
+            second = ""
+        failed_again = check_answer(second, level, lang, bool(hits)) if second else failed
+        if len(failed_again) < len(failed):
+            text, failed = second, failed_again
+    return text, checks + ([] if failed else ["protocol"])
 
 
 def clarify(ctx: "Context") -> Response:
