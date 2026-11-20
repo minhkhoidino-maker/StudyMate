@@ -7,8 +7,14 @@ for the team. **IDs are permanent**: reference them in branches, commits, tests 
 Priority: **Must** = MVP by week 5 (course requirements R1–R8). **Should** = weeks 6–8 once Musts
 are stable. **Could** = only after evaluation is done; drop freely.
 
-Owners: L = lead, M2 = member 2, M3 = member 3, M4 = member 4, M5 = member 5, ? = not assigned yet.
-Week = planned build week (from the spec's build plan).
+Owners: L = lead (Khôi), M2 = member 2 (Phong), M3 = member 3, M4 = member 4 (Khoa), M5 = member 5,
+? = not assigned yet. Names confirmed by the lead on 2026-11-20; the names of member 3 and member 5
+are not written here yet. Owner = who is responsible now; who actually built each use case is in
+[Build status](#build-status) at the end of this file.
+
+Wk = the course's planned build week (from the spec's build plan), not a logbook week. Course week 3
+was the logbook's First week (25–31 Oct), so course week N is logbook week N − 2 (see the week table
+at the top of [LOGBOOK.md](../LOGBOOK.md)).
 
 ## Global layout (M5)
 Left sidebar (bottom tab bar on phones): Dashboard, Chat, Schedule, Exams, Library, Progress;
@@ -107,16 +113,16 @@ questions without a valid `source_chunk_id` are discarded.
 | EXM-13 | Mock exam before real exam | Could | – | M4+M2 | Proposed 2–3 days before an exam deadline; never auto-added |
 | EXM-14 | Flashcards from mistakes | Could | – | M4 | Spaced repetition 1, 3, 7 days; due cards on Dashboard |
 | EXM-15 | Create exam from chat | Should | 7 | L+M4 | LLM extracts ExamCreate → defaults filled → editable confirm card → Create; ask only if topic/file missing or unmatched (max one question); out-of-range values flagged, never silently changed |
-| EXM-16 | Practice mode | Should | 9 | M2 | From [IDEA-002](ideas.md). Untimed; after each answer: right or wrong, correct answer, explanation, source sentence; a checked answer is locked; draft and unverified questions never show answers on the review page; a question seen in practice and not reported becomes verified |
-| EXM-17 | Report a wrong answer | Should | 9 | M2 | Reason (wrong answer / unclear / not in the source); the answer leaves the score; **Chat opens** (v1.6) with the question, both answers and the source file, and a panel above the conversation where the student settles it: the student fixes it ("use my answer" in one click), asks the AI to re-check it against the source passage (proposal only, applied on confirm) or drops the question; a new answer that is not found in the passage needs a second confirm; the AI's first answer is kept |
-| EXM-18 | Real exam from verified questions | Should | 9 | M2 | Only verified questions, at least one; question text reworded by the LLM and kept only if it passes the checks (same numbers, same blank, no answer leak, key words kept), else the original; order and options shuffled; timer applies; no feedback until submit |
-| EXM-19 | Sure or guess | Could | 9 | M2 | Optional mark per answer; results show sure-right, sure-wrong, guess-right, guess-wrong; sure-wrong questions are listed first as misconceptions |
-| EXM-20 | Weak-topic exam | Could | 9 | M2 | One button; topics below 70 % over their last 10 answers; picks sure-wrong, then wrong, then never-answered questions; refuses when there is not enough history |
-| EXM-21 | Open the source sentence | Could | 9 | M2+M3 | A small file icon (v1.6; file name and page on hover) opens the file viewer at the sentence of the passage that best matches the question and its answer |
-| EXM-22 | Ask why | Could | 9 | M2 | A "Why?" button under every checked answer opens a panel in place: an explanation written by the LLM from the source passage only (why the key is right, and why the student's answer is not), stored per answer so it is written once, plus the source sentence; without AI the stored explanation; "Ask more in the chat" opens Chat with the question filled in, nothing sent until Send |
-| EXM-23 | Practice: stop at 3 wrong answers | Could | 9 | M2 | A switch "Stop after 3 wrong answers" next to the Practice buttons (remembered on the device; attempt mode `survival`); questions in random order with instant feedback; ends at the third wrong answer or the last question; shows the best streak and the personal record. Was a separate "Challenge" mode, folded into Practice on 2026-11-15 to keep two modes |
-| EXM-24 | Essay questions | Should | 9 | M2 | From [IDEA-003](ideas.md). Type `essay` for theory and math: a model answer (or worked solution) and a rubric of 2–4 criteria whose weights add up to 100 (default: content 50, reasoning/steps 30, presentation 20). The AI scores each criterion 0–1, code adds them up by weight to a credit in quarters; a gap of more than 0.5 to the key-word coverage of the model answer → "check yourself". Without AI → key-word coverage only |
-| EXM-25 | Photo of a handwritten answer | Could | 9 | M2 | From IDEA-003. On an essay question, "Photo of my work" reads the photo (PNG/JPG/WEBP) into the answer box with the AI; the student checks and fixes the text, then checks the answer as usual. The photo is not stored |
+| EXM-16 | Practice mode | Should | 9 | M4 | From [IDEA-002](ideas.md). Untimed; after each answer: right or wrong, correct answer, explanation, source sentence; a checked answer is locked; draft and unverified questions never show answers on the review page; a question seen in practice and not reported becomes verified |
+| EXM-17 | Report a wrong answer | Should | 9 | M4 | Reason (wrong answer / unclear / not in the source); the answer leaves the score; **Chat opens** (v1.6) with the question, both answers and the source file, and a panel above the conversation where the student settles it: the student fixes it ("use my answer" in one click), asks the AI to re-check it against the source passage (proposal only, applied on confirm) or drops the question; a new answer that is not found in the passage needs a second confirm; the AI's first answer is kept |
+| EXM-18 | Real exam from verified questions | Should | 9 | M4 | Only verified questions, at least one; question text reworded by the LLM and kept only if it passes the checks (same numbers, same blank, no answer leak, key words kept), else the original; order and options shuffled; timer applies; no feedback until submit |
+| EXM-19 | Sure or guess | Could | 9 | M4 | Optional mark per answer; results show sure-right, sure-wrong, guess-right, guess-wrong; sure-wrong questions are listed first as misconceptions |
+| EXM-20 | Weak-topic exam | Could | 9 | M4 | One button; topics below 70 % over their last 10 answers; picks sure-wrong, then wrong, then never-answered questions; refuses when there is not enough history |
+| EXM-21 | Open the source sentence | Could | 9 | M4+M3 | A small file icon (v1.6; file name and page on hover) opens the file viewer at the sentence of the passage that best matches the question and its answer |
+| EXM-22 | Ask why | Could | 9 | M4 | A "Why?" button under every checked answer opens a panel in place: an explanation written by the LLM from the source passage only (why the key is right, and why the student's answer is not), stored per answer so it is written once, plus the source sentence; without AI the stored explanation; "Ask more in the chat" opens Chat with the question filled in, nothing sent until Send |
+| EXM-23 | Practice: stop at 3 wrong answers | Could | 9 | M4 | A switch "Stop after 3 wrong answers" next to the Practice buttons (remembered on the device; attempt mode `survival`); questions in random order with instant feedback; ends at the third wrong answer or the last question; shows the best streak and the personal record. Was a separate "Challenge" mode, folded into Practice on 2026-11-15 to keep two modes |
+| EXM-24 | Essay questions | Should | 9 | M4 | From [IDEA-003](ideas.md). Type `essay` for theory and math: a model answer (or worked solution) and a rubric of 2–4 criteria whose weights add up to 100 (default: content 50, reasoning/steps 30, presentation 20). The AI scores each criterion 0–1, code adds them up by weight to a credit in quarters; a gap of more than 0.5 to the key-word coverage of the model answer → "check yourself". Without AI → key-word coverage only |
+| EXM-25 | Photo of a handwritten answer | Could | 9 | M4 | From IDEA-003. On an essay question, "Photo of my work" reads the photo (PNG/JPG/WEBP) into the answer box with the AI; the student checks and fixes the text, then checks the answer as usual. The photo is not stored |
 
 ## 6. Library (LIB). Main data/retrieval capability (R3)
 
@@ -147,10 +153,10 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | PRG-02 | Topic mastery | Should | 7 | M2+M4 | Grid red→green by recent accuracy; needs ≥ 3 answered questions per topic; click → questions + "Practice this topic" |
 | PRG-03 | Course progress | Should | 7 | M2 | Tasks done/total, hours done/planned, next deadline; click filters Schedule |
 | PRG-04 | Weekly report | Could | – | M2 | Sunday card; suggestion from rules, wording may use LLM |
-| PRG-05 | Exam readiness | Could | 9 | M2 | From [IDEA-002](ideas.md). Per course: mean over the course's question topics of the credit on the last 10 answers (30 days); a topic never answered counts as 0; shows the three weakest topics and the weak-topic exam button; no data → says so, no number |
-| PRG-06 | Coins and the answer streak | Could | 9 | M2 | From [IDEA-003](ideas.md). A submitted attempt with ≥ 3 answers pays 10 coins + 1 per fully right answer. Fully right answers in a row form a streak across attempts (skipped answers leave it alone, a wrong or partial one resets it); each multiple of 10 reached pays 5 × (streak ÷ 10) coins, at most 25. Coins and streak in the top bar, on the dashboard and on the result page |
-| PRG-07 | Shop and boosts | Could | 9 | M2 | Spend coins: streak shield (a wrong answer keeps the streak, used automatically, up to 3), double coins (next finished attempt, up to 3), 50/50 hint (practice only, greys out 2 wrong options, up to 5) |
-| PRG-08 | The penguin mascot and outfits | Could | 9 | M2 | "Cánh Cụt", an SVG penguin that cheers, smiles or comforts on the result page; skins bought once and worn one per slot (head, face, neck, body); limited items only on sale in their season (Christmas 1–31 Dec: Santa hat, Christmas sweater; Tết 20 Jan–28 Feb: áo dài), kept forever once bought |
+| PRG-05 | Exam readiness | Could | 9 | M4 | From [IDEA-002](ideas.md). Per course: mean over the course's question topics of the credit on the last 10 answers (30 days); a topic never answered counts as 0; shows the three weakest topics and the weak-topic exam button; no data → says so, no number |
+| PRG-06 | Coins and the answer streak | Could | 9 | M4 | From [IDEA-003](ideas.md). A submitted attempt with ≥ 3 answers pays 10 coins + 1 per fully right answer. Fully right answers in a row form a streak across attempts (skipped answers leave it alone, a wrong or partial one resets it); each multiple of 10 reached pays 5 × (streak ÷ 10) coins, at most 25. Coins and streak in the top bar, on the dashboard and on the result page |
+| PRG-07 | Shop and boosts | Could | 9 | M4 | Spend coins: streak shield (a wrong answer keeps the streak, used automatically, up to 3), double coins (next finished attempt, up to 3), 50/50 hint (practice only, greys out 2 wrong options, up to 5) |
+| PRG-08 | The penguin mascot and outfits | Could | 9 | M4 | "Cánh Cụt", an SVG penguin that cheers, smiles or comforts on the result page; skins bought once and worn one per slot (head, face, neck, body); limited items only on sale in their season (Christmas 1–31 Dec: Santa hat, Christmas sweater; Tết 20 Jan–28 Feb: áo dài), kept forever once bought |
 
 ## 8. Notifications (NTF)
 
@@ -173,7 +179,7 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 
 ## 10. Wellbeing (WEL)
 
-Added 2026-10-30 (proposed by M2, approved by lead; owners not assigned yet, `?`).
+Added 2026-10-30 (proposed by Khoa (M4), approved by lead; owners not assigned yet, `?`).
 
 | ID | Use case | Pri | Wk | Owner | Accept |
 |---|---|---|---|---|---|
@@ -192,4 +198,123 @@ Added 2026-10-30 (proposed by M2, approved by lead; owners not assigned yet, `?`
 
 If week 4 slips, cut first: non-MC question types, drag-and-drop, onboarding step 4.
 
-Count: 33 Must, 37 Should, 18 Could = 88. (SET-01 is counted Must in the spec.)
+Count: 33 Must, 41 Should, 28 Could = 102 (counted 2026-11-20, after EXM-16–25 and PRG-05–08 were
+added). SET-01 is counted Must in the spec.
+
+## Build status
+
+Checked by Khôi (lead) with Claude Code on 2026-11-20 against the code at `4b63a48` (after PR #9),
+with `pytest` (267 passed) and a browser run of every page. "Built by" names the people and the
+[LOGBOOK.md](../LOGBOOK.md) rows (r1 = row 1); the first version of almost every use case came from
+the lead's scaffold sessions (rows 1–11). Member 3 and member 5 have built nothing yet. Update a row
+in the same PR that changes the status.
+
+✅ works in the review (this is not the full "done" definition of AGENTS.md section 8) ·
+🟡 partly: an acceptance rule fails or is missing · ⬜ not built · ⏸ deferred or skipped by the lead
+
+Totals: ✅ 91 · 🟡 6 · ⬜ 3 · ⏸ 2 = 102.
+
+| ID | Status | Built by | Notes from the 2026-11-20 check |
+|---|---|---|---|
+| ACC-01 | ✅ | Khôi (r1) | |
+| ACC-02 | ✅ | Khôi (r1) | |
+| ACC-03 | 🟡 | Khôi (r1, r5) | After sign-out, Back can bring back the previous page with the old user's name, files and coins (browser back-forward cache; 401s are not handled globally) |
+| ACC-04 | ✅ | Khôi (r5) | |
+| ACC-05 | ✅ | Khôi (r4, r5) | Reset link is printed in the server log (no mail server) |
+| ACC-06 | 🟡 | Khôi (r5) | Step 2 says all time is free by default, but nothing is saved unless the grid is painted: a new student has 0 free hours and every plan is empty |
+| ACC-07 | ✅ | Khôi (r4, r5) | |
+| ACC-08 | ✅ | Khôi (r4, r5) | Without `python -m src.seed --demo` the landing button shows a developer message |
+| ACC-09 | ⏸ | – | Deferred by the lead (2026-10-26) |
+| ACC-10 | ✅ | Khôi (r4, r5) | |
+| ACC-11 | ✅ | Khôi (r3); Phong (r18) | |
+| DSH-01 | ✅ | Khôi (r5) | |
+| DSH-02 | ✅ | Khôi (r5); Phong (r19, r21, r25) | |
+| DSH-03 | ✅ | Khôi (r4, r5); Phong (r21, r25) | |
+| DSH-04 | ✅ | Khôi (r5) | |
+| DSH-05 | ✅ | Khôi (r4, r5) | With real Gemini the parse took about 20 s and fell back to the rules; the fallback title is the whole sentence |
+| DSH-06 | ✅ | Khôi (r4, r5) | |
+| CHT-01 | ✅ | Khôi (r1, r4, r5) | Real Gemini answers took 30–60 s, over the 20 s timeout, so students got the quoted-passages fallback; Markdown is shown raw; the AI is given only the first 300 characters of each passage; no memory of earlier messages |
+| CHT-02 | ✅ | Khôi (r4, r5) | |
+| CHT-03 | ✅ | Khôi (r1, r5, r9) | |
+| CHT-04 | ✅ | Khôi (r1) | |
+| CHT-05 | 🟡 | Khôi (r1; r15 docs) | Code still declines short general questions ("What holiday is today?"); the new rule waits for IDEA-001 Phase 3. A pasted homework question without "do it for me" wording ("Bài 1 (2 điểm): Viết hàm…") passes every rule and can be answered in full: `explain_general.md` has no graded-work rule (fix approved 2026-11-20) |
+| CHT-06 | ✅ | Khôi (r4, r5); Khoa (r43) | |
+| CHT-07 | ✅ | Khôi (r4, r5) | |
+| CHT-08 | ✅ | Khôi (r5) | |
+| CHT-09 | ✅ | Khôi (r5) | |
+| CHT-10 | ✅ | Khôi (r4, r5) | |
+| CHT-11 | ✅ | Khôi (r5) | |
+| CHT-12 | ✅ | Khôi (r5) | |
+| CHT-13 | ✅ | Khôi (r4, r5) | Prompts follow the account language (default Vietnamese), not the UI language |
+| CHT-14 | ⬜ | Use case written by Khoa (r12) | Not built |
+| SCH-01 | ✅ | Khôi (r5); Phong (r17, r22, r24, r37, r38) | |
+| SCH-02 | ✅ | Khôi (r4, r5); Phong (r30, r32–36) | |
+| SCH-03 | ✅ | Khôi (r4, r5); Phong (r17, r26, r27) | Default free time is never saved for an untouched grid (see ACC-06); grid cells are read out as "0 06:00" |
+| SCH-04 | ✅ | Khôi (r4); Phong (r19–21, r25, r29, r40) | With no study window set, plans start at 06:00 |
+| SCH-05 | ✅ | Khôi (r4, r5); Phong (r40) | |
+| SCH-06 | ✅ | Khôi (r4, r5); Phong (r22, r26, r27) | |
+| SCH-07 | ✅ | Khôi (r4, r5); Phong (r30, r31, r40, r41) | |
+| SCH-08 | ✅ | Khôi (r4, r5); Phong (r30) | |
+| SCH-09 | ✅ | Khôi (r5); Phong (r19, r23, r26–29) | |
+| SCH-10 | ✅ | Khôi (r4, r5); Phong (r28) | |
+| SCH-11 | ✅ | Khôi (r4, r5) | |
+| SCH-12 | ✅ | Khôi (r5) | |
+| SCH-13 | ✅ | Khôi (r5) | |
+| SCH-14 | ✅ | Khôi (r5) | |
+| EXM-01 | ✅ | Khôi (r4, r5); Khoa (r44) | |
+| EXM-02 | ✅ | Khôi (r4, r5); Khoa (r44) | |
+| EXM-03 | ✅ | Khôi (r4); Khoa (r43) | When the AI is unavailable the student is not told the questions are offline fill-in-the-blank ones, and all of them got the same topic |
+| EXM-04 | ✅ | Khôi (r4, r5); Khoa (r43) | |
+| EXM-05 | ✅ | Khôi (r4, r5) | |
+| EXM-06 | ✅ | Khôi (r5); Khoa (r42) | |
+| EXM-07 | ✅ | Khôi (r5); Khoa (r42) | |
+| EXM-08 | ✅ | Khôi (r4); Khoa (r43) | |
+| EXM-09 | ✅ | Khôi (r4); Khoa (r44) | |
+| EXM-10 | ✅ | Khôi (r4, r5) | |
+| EXM-11 | ✅ | Khôi (r4, r5) | |
+| EXM-12 | 🟡 | Khôi (r4, r5); Khoa (r43) | Weak topics feed DSH-03 only, not the planner |
+| EXM-13 | ✅ | Khôi (r6) | |
+| EXM-14 | ✅ | Khôi (r6) | Cards are kept in the browser only |
+| EXM-15 | ✅ | Khôi (r4, r5); Khoa (r42) | |
+| EXM-16 | ✅ | Khoa (r43) | |
+| EXM-17 | ✅ | Khoa (r43, r44) | |
+| EXM-18 | ✅ | Khoa (r43) | Rewording not yet tried with real Gemini (r43) |
+| EXM-19 | ✅ | Khoa (r43) | |
+| EXM-20 | ✅ | Khoa (r43) | |
+| EXM-21 | ✅ | Khoa (r43, r44) | |
+| EXM-22 | ✅ | Khoa (r44) | |
+| EXM-23 | ✅ | Khoa (r43, r44) | |
+| EXM-24 | ✅ | Khoa (r44) | Essay grading not yet tried with real Gemini (r44) |
+| EXM-25 | ✅ | Khoa (r44) | |
+| LIB-01 | ✅ | Khôi (r4, r5); Khoa (r44) | |
+| LIB-02 | ✅ | Khôi (r4) | Chunks can start in the middle of a word ("ase and recursive case") |
+| LIB-03 | ✅ | Khôi (r1, r4) | |
+| LIB-04 | ✅ | Khôi (r4, r5) | |
+| LIB-05 | ✅ | Khôi (r5, r9) | |
+| LIB-06 | ✅ | Khôi (r4, r6) | Vietnamese queries on English notes: hit@3 0.00 offline; the top-bar search does nothing while the Library is open, and it never searches exams or chats |
+| LIB-07 | ✅ | Khôi (r4, r5) | |
+| LIB-08 | ✅ | Khôi (r4, r5) | Good summary with real Gemini, but it took 91 s |
+| LIB-09 | ✅ | Khôi (r4, r5) | |
+| LIB-10 | ✅ | Khôi (r4, r5); Khoa (r44) | |
+| LIB-11 | ✅ | Khôi (r4) | |
+| LIB-12 | 🟡 | Khôi (r6) | Notes are kept in the browser only; the student cannot highlight text (only cited passages are highlighted) |
+| LIB-13 | ✅ | Khôi (r7) | |
+| PRG-01 | ✅ | Khôi (r4, r5) | |
+| PRG-02 | ✅ | Khôi (r4, r5); Khoa (r43) | |
+| PRG-03 | 🟡 | Khôi (r4, r5) | The course card opens the Schedule but does not filter it by course |
+| PRG-04 | ✅ | Khôi (r5) | |
+| PRG-05 | ✅ | Khoa (r43) | |
+| PRG-06 | ✅ | Khoa (r44) | |
+| PRG-07 | ✅ | Khoa (r44) | |
+| PRG-08 | ✅ | Khoa (r44, r45) | On a 360 px screen the penguin and the Ask button cover the Quick add button |
+| NTF-01 | ✅ | Khôi (r4, r5) | |
+| NTF-02 | ✅ | Khôi (r4) | |
+| NTF-03 | ✅ | Khôi (r5) | Texts follow the account language, not the UI language |
+| NTF-04 | ⏸ | – | Skipped by the lead (r8) |
+| SET-01 | ✅ | Khôi (r1, r5) | The same course code can be added twice; colour buttons are read out as hex codes |
+| SET-02 | ✅ | Khôi (r5); Phong (r21, r24, r25) | |
+| SET-03 | ✅ | Khôi (r5); Phong (r38) | The language chosen on the landing page is not saved to the account |
+| SET-04 | ✅ | Khôi (r4, r5) | |
+| SET-05 | ✅ | Khôi (r5) | |
+| WEL-01 | ⬜ | Use case written by Khoa (r12) | Not built, no owner |
+| WEL-02 | ⬜ | Use case written by Khoa (r12) | Not built, no owner |
