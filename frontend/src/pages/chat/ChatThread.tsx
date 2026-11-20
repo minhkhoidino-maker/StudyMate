@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 
 import type { Model } from '../../api/client'
 import {
+  isMissingConversation,
   useFeedback,
   useMessages,
   useSendMessage,
@@ -29,6 +30,8 @@ type Props = {
   compact?: boolean
   conversationId?: number | null
   onConversation?: (id: number) => void
+  /** The conversation no longer exists for this user; the thread already started a new one. */
+  onMissingConversation?: () => void
   initialFileId?: number | null
   initialText?: string | null
 }
@@ -62,6 +65,7 @@ export function ChatThread({
   compact = false,
   conversationId: initialId = null,
   onConversation,
+  onMissingConversation,
   initialFileId = null,
   initialText = null,
 }: Props) {
@@ -73,6 +77,7 @@ export function ChatThread({
   const [attached, setAttached] = useState<number[]>(initialFileId ? [initialFileId] : [])
   const [picking, setPicking] = useState(false)
   const [listening, setListening] = useState(false)
+  const [gone, setGone] = useState(false) // CHT-08: the opened conversation no longer exists
   const recognizer = useRef<SpeechRecognitionLike | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const send = useSendMessage()
@@ -85,6 +90,17 @@ export function ChatThread({
     setConversationId(initialId)
     setTurns([])
   }, [initialId])
+
+  // An old link (another account, or a deleted chat): start a new conversation instead of
+  // failing on every message (CHT-08)
+  useEffect(() => {
+    if (!isMissingConversation(history.error)) return
+    setConversationId(null)
+    setTurns([])
+    setGone(true)
+    onMissingConversation?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history.error])
 
   // Reopening a chat: rebuild turns (and cards) from stored messages (CHT-08)
   useEffect(() => {
@@ -130,13 +146,28 @@ export function ChatThread({
     if (!trimmed || send.isPending) return
     setText('')
     setTurns((prev) => [...prev, { role: 'user', text: trimmed }])
-    const res = await send.mutateAsync({
+    const body = {
       text: trimmed,
       conversation_id: conversationId,
       page_context: pageContext,
       attached_file_ids: attached,
       explain_level: level,
-    })
+    }
+    let res: ChatResponse
+    try {
+      res = await send.mutateAsync(body)
+    } catch (error) {
+      // The conversation was deleted meanwhile (e.g. in another tab): resend once as a new
+      // chat, so the student's message is not lost (CHT-08)
+      if (!conversationId || !isMissingConversation(error)) return
+      setGone(true)
+      onMissingConversation?.()
+      try {
+        res = await send.mutateAsync({ ...body, conversation_id: null })
+      } catch {
+        return // shown by the error state below
+      }
+    }
     if (res.conversation_id && res.conversation_id !== conversationId) {
       setConversationId(res.conversation_id)
       onConversation?.(res.conversation_id)
@@ -204,6 +235,11 @@ export function ChatThread({
         className={`flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto ${compact ? 'px-4' : ''}`}
         aria-live="polite"
       >
+        {gone && (
+          <p role="status" className="rounded-md bg-surface-2 px-3 py-2 text-sm text-muted">
+            {t('chat.conversationGone')}
+          </p>
+        )}
         {turns.length === 0 && !history.isLoading && (
           <div className="flex flex-col gap-3 py-4">
             <p className="text-muted">{t('chat.empty')}</p>
@@ -297,7 +333,9 @@ export function ChatThread({
             {t('chat.thinking')}
           </p>
         )}
-        {send.isError && <ErrorState message={send.error.message} />}
+        {send.isError && !isMissingConversation(send.error) && (
+          <ErrorState message={send.error.message} />
+        )}
         <div ref={bottom} />
       </div>
 

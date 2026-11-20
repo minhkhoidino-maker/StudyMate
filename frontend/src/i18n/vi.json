@@ -140,6 +140,7 @@
       "exam_ready": "Sẵn sàng cho kỳ thi"
     },
     "thinking": "Đang suy nghĩ…",
+    "conversationGone": "Cuộc trò chuyện đó không còn nữa, nên mình đã mở một cuộc mới.",
     "attach": "Gắn tệp",
     "detach": "Loại bỏ tệp đính kèm",
     "noFiles": "Không có tệp nào. Tải lên trong Thư viện.",

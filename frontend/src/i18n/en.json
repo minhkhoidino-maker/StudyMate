@@ -140,6 +140,7 @@
       "exam_ready": "Exam-ready"
     },
     "thinking": "Thinking…",
+    "conversationGone": "That conversation no longer exists, so a new one was started.",
     "attach": "Attach a file",
     "detach": "Remove attachment",
     "noFiles": "No files. Upload them in the Library.",
