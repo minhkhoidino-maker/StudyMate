@@ -75,6 +75,9 @@ VAGUE_PATTERNS = _rx(
 
 # CHT-05 / ADR 0006: today's date or the time is answered by code, never by the LLM
 DATE_REASON = "date or time question"
+# IDEA-004: a stressed message with no study request gets the supporter; crisis gets fixed text
+SUPPORT_REASON = "student sounds stressed"
+CRISIS_REASON = "crisis words"
 DATE_PATTERNS = _rx(
     r"\b(hôm nay|nay)\b.{0,12}\b(thứ mấy|ngày (mấy|bao nhiêu|gì)|là ngày)\b",
     r"^\s*(bây giờ là |giờ là |bây giờ )?mấy giờ( rồi)?\s*[?!.]*\s*$",

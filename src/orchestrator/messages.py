@@ -25,6 +25,32 @@ MESSAGES: dict[str, dict[str, str]] = {
             "tài liệu của bạn, giải thích khái niệm, và tạo bài kiểm tra luyện tập."
         ),
     },
+    "support_crisis": {
+        "en": (
+            "I'm really sorry you're feeling this way, and I'm glad you said it. You don't have to "
+            "carry this alone. Please talk to someone you trust right now, a friend or family "
+            "member, or your university's counselling service. If you might be in danger, call "
+            "your local emergency number (115 in Vietnam) now. I'm here too if you want to talk, "
+            "or to make your study load lighter."
+        ),
+        "vi": (
+            "Mình rất tiếc khi bạn đang cảm thấy như vậy, và cảm ơn bạn đã nói ra. Bạn không phải "
+            "chịu đựng một mình. Hãy nói chuyện ngay với một người bạn tin tưởng, bạn bè hoặc gia "
+            "đình, hoặc phòng tư vấn tâm lý của trường. Nếu bạn có thể đang gặp nguy hiểm, hãy gọi "
+            "115 (cấp cứu) ngay. Mình vẫn ở đây nếu bạn muốn trò chuyện, hoặc để cùng sắp xếp việc "
+            "học nhẹ nhàng hơn."
+        ),
+    },
+    "support_fallback": {
+        "en": (
+            "That sounds like a lot right now. Take a 10-minute break, then pick the smallest task "
+            "due soonest and do just its first step. Want me to plan your week with you?"
+        ),
+        "vi": (
+            "Nghe có vẻ bạn đang rất quá tải. Nghỉ 10 phút đã, rồi chọn việc gần hạn nhất và chỉ "
+            "làm bước đầu tiên của nó thôi. Bạn muốn mình cùng lên lịch tuần này không?"
+        ),
+    },
     "general_date": {
         "en": "It's {when}. Want me to check what's due today?",
         "vi": "Hôm nay là {when}. Bạn muốn mình xem hôm nay có hạn nộp nào không?",
@@ -98,6 +124,12 @@ MESSAGES: dict[str, dict[str, str]] = {
 QUICK_REPLIES: dict[str, list[str]] = {
     "en": ["Plan my week", "Find material", "Explain a topic", "Quiz me"],
     "vi": ["Lên lịch tuần này", "Tìm tài liệu", "Giải thích một chủ đề", "Đố mình"],
+}
+
+# IDEA-004: what the supporter offers next (each one routes by the normal rules)
+SUPPORT_REPLIES: dict[str, list[str]] = {
+    "en": ["Plan my week", "Explain the hard topic step by step", "Quiz me gently"],
+    "vi": ["Lên lịch tuần này", "Giải thích lại bài khó từng bước", "Đố mình nhẹ nhàng"],
 }
 
 

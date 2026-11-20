@@ -5,9 +5,12 @@ passed, e.g. "grounded" (answer built only from retrieved sources). Handlers mar
 owned by the member named in the docstring.
 """
 
-from datetime import datetime
+import re
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
 
 from src.ai.llm import LLMError, load_prompt
 from src.core.config import get_settings
@@ -22,11 +25,12 @@ from src.models.schemas import (
     SearchHit,
     Source,
 )
-from src.models.tables import StoredFileRow
-from src.orchestrator.messages import QUICK_REPLIES, msg
-from src.orchestrator.rules import DATE_REASON
+from src.models.tables import StoredFileRow, TaskRow
+from src.orchestrator.messages import QUICK_REPLIES, SUPPORT_REPLIES, msg
+from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON
 from src.retrieval.search import search
 from src.safeguards.answer_quality import check_answer
+from src.safeguards.wellbeing import detect_mood
 
 EXTRACT_CHARS = 220  # characters per passage in the offline (no-AI) answer
 
@@ -65,9 +69,12 @@ def answer_question(ctx: "Context") -> Response:
     hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
     route = ctx.decision.route
     level = ctx.request.explain_level.value
+    mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
     if hits:
         try:
-            text, checks = compose_answer(ctx.llm, ctx.request.text, level, ctx.lang, hits)
+            text, checks = compose_answer(
+                ctx.llm, ctx.request.text, level, ctx.lang, hits, mood=mood
+            )
         except LLMError:
             quotes = "\n".join(
                 f"> {h.snippet[:EXTRACT_CHARS].strip()}… [{h.file_name}, p. {h.page}]"
@@ -78,15 +85,67 @@ def answer_question(ctx: "Context") -> Response:
         return Response(route=route, text=text, sources=_as_sources(hits), checks_passed=checks)
     label = msg("not_from_files", ctx.lang)
     try:
-        general, checks = compose_answer(ctx.llm, ctx.request.text, level, ctx.lang, [])
+        general, checks = compose_answer(ctx.llm, ctx.request.text, level, ctx.lang, [], mood=mood)
         return Response(route=route, text=f"{label}\n\n{general}", checks_passed=checks)
     except LLMError:
         return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))
 
 
+SUPPORT_DAYS = 7  # deadlines the supporter may mention
+SUPPORT_MAX_WORDS = 130
+
+
+def _upcoming(ctx: "Context", now: datetime) -> list[str]:
+    """The student's own open tasks due in the next week, most urgent first (titles and dates
+    only: no file text, names or emails go to the AI)."""
+    rows = ctx.db.scalars(
+        select(TaskRow)
+        .where(
+            TaskRow.user_id == ctx.user.id,
+            TaskRow.status != "done",
+            TaskRow.deadline >= utcnow(),
+            TaskRow.deadline <= utcnow() + timedelta(days=SUPPORT_DAYS),
+        )
+        .order_by(TaskRow.deadline)
+        .limit(3)
+    ).all()
+    tz = now.tzinfo
+    return [f"- {r.title} (due {r.deadline.astimezone(tz):%a %d/%m %H:%M})" for r in rows]
+
+
+def support(ctx: "Context", now: datetime) -> Response:
+    """The supporter: name the feeling, one small next step from real deadlines, offer help
+    (IDEA-004). Never a diagnosis; falls back to fixed warm text without AI."""
+    deadlines = _upcoming(ctx, now)
+    language = "Vietnamese" if ctx.lang == "vi" else "English"
+    user = (
+        f"Now: {_date_line(now, 'en')}. Reply in {language}.\n"
+        f"Upcoming deadlines:\n{chr(10).join(deadlines) if deadlines else '- none'}\n"
+        f"<message>{ctx.request.text}</message>"
+    )
+    replies = SUPPORT_REPLIES[ctx.lang]
+    try:
+        text = _cap_words(ctx.llm.generate_text(load_prompt("support"), user), SUPPORT_MAX_WORDS)
+    except LLMError:
+        text = msg("support_fallback", ctx.lang)
+    return Response(
+        route=Route.general, text=text, quick_replies=replies, checks_passed=["supporter"]
+    )
+
+
+_BR = re.compile(r"<br\s*/?>", re.I)
+
+
 def _tidy(text: str) -> str:
-    """Some models cite with full-width brackets 【file, p. 1】; use the protocol's [file, p. 1]."""
-    return text.replace("【", "[").replace("】", "]").strip()
+    """Fix two model habits the protocol forbids, the same way the chat page does: full-width
+    citation brackets 【file, p. 1】 → [file, p. 1], and `<br>` (inside a table row → "; ",
+    elsewhere → a line break). Other HTML is left for check_answer to catch."""
+    text = text.replace("【", "[").replace("】", "]")
+    lines = [
+        _BR.sub("; " if line.lstrip().startswith("|") else "  \n", line)
+        for line in text.splitlines()
+    ]
+    return "\n".join(lines).strip()
 
 
 def _with_protocol(name: str) -> str:
@@ -101,6 +160,7 @@ def compose_answer(
     lang: str,
     hits: list[SearchHit],
     protocol: bool = True,
+    mood: str | None = None,
 ) -> tuple[str, list[str]]:
     """Write an answer from sources (or a general explanation when `hits` is empty) and check it
     against the chat protocol's pass table; a failing answer is rewritten once (CHT-01, CHT-10).
@@ -117,6 +177,8 @@ def compose_answer(
     else:
         name, checks = "explain_general", ["labelled"]
         user = f"Explanation level: {level}\nReply in language: {lang}\n\n{question}"
+    if mood == "stressed":  # chat_protocol.md section 5: supporter line first, then teach
+        user = f"Student mood: stressed\n{user}"
     if not protocol:
         return llm.generate_text(load_prompt(name), user), checks
     system = _with_protocol(name)
@@ -183,6 +245,12 @@ def general(ctx: "Context") -> Response:
     the prompt makes the model say so.
     """
     now = local_now()
+    if ctx.decision.reason == CRISIS_REASON:
+        return Response(
+            route=Route.general, text=msg("support_crisis", ctx.lang), checks_passed=["safety_text"]
+        )
+    if ctx.decision.reason == SUPPORT_REASON:
+        return support(ctx, now)
     if ctx.decision.reason == DATE_REASON:
         text = msg("general_date", ctx.lang, when=_date_line(now, ctx.lang))
         return Response(route=Route.general, text=text, checks_passed=["policy", "rules_answer"])

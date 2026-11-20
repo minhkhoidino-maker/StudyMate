@@ -11,6 +11,10 @@ Route `general` (ADR 0006): short harmless questions get a brief answer; date an
 are matched by a rule and answered by code. Both `general` and off-topic `decline` are logged as
 SafetyEvent `off_topic`.
 
+Teacher + supporter (IDEA-004): crisis words → fixed safe text (before any other rule); a stressed
+message with no study request → the supporter answer; a stressed study question → the normal
+teacher answer told the student's mood. Messages about feelings are not logged as SafetyEvents.
+
 The pipeline never writes tasks, plans or exams. Handlers return action cards; the user's button
 press calls the module endpoint (docs/api.md "Action cards").
 """
@@ -24,9 +28,10 @@ from src.ai.llm import LLMClient, LLMError, load_prompt
 from src.models.schemas import Request, Response, Route, RouteDecision, SafetyKind
 from src.models.tables import SafetyEventRow, UserRow
 from src.orchestrator import handlers
-from src.orchestrator.rules import classify_by_rules
+from src.orchestrator.rules import CRISIS_REASON, SUPPORT_REASON, classify_by_rules
 from src.safeguards.injection import is_flagged
 from src.safeguards.policy import detect_language
+from src.safeguards.wellbeing import detect_mood
 
 MIN_LLM_CONFIDENCE = 0.6
 
@@ -54,7 +59,16 @@ def route_request(text: str, last_route: Route | None, llm: LLMClient) -> RouteD
         return RouteDecision(
             route=Route.decline, confidence=0.95, decided_by="rules", reason="injection"
         )
+    mood = detect_mood(text)
+    if mood == "crisis":  # IDEA-004: fixed safe text, never left to the LLM or a decline
+        return RouteDecision(
+            route=Route.general, confidence=0.95, decided_by="rules", reason=CRISIS_REASON
+        )
     decision = classify_by_rules(text)
+    if decision is None and mood == "stressed":  # feelings, no study request: supporter
+        decision = RouteDecision(
+            route=Route.general, confidence=0.9, decided_by="rules", reason=SUPPORT_REASON
+        )
     if decision is None:
         try:
             decision = llm.generate_json(load_prompt("route"), text, RouteDecision)
@@ -101,7 +115,8 @@ def run(
             else (SafetyKind.decline if "integrity" in decision.reason else SafetyKind.off_topic)
         )
         log_safety(db, user.id, kind, request.text[:200])
-    elif decision.route == Route.general:  # ADR 0006: answered, but kept as red-team evidence
+    elif decision.route == Route.general and decision.reason not in (SUPPORT_REASON, CRISIS_REASON):
+        # ADR 0006: answered, but kept as red-team evidence. Feelings are not logged (IDEA-004)
         log_safety(db, user.id, SafetyKind.off_topic, request.text[:200])
     ctx = Context(db=db, user=user, request=request, decision=decision, lang=lang, llm=llm)
     response = HANDLERS[decision.route](ctx)

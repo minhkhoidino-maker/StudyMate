@@ -94,6 +94,12 @@ key points and an "Exam tip" line; all levels need the right language, length an
 rewritten once with the failed rules named, and only a passing answer gets `protocol` in
 `checks_passed`. Change the rules in both files together, then rerun `python -m eval.run_quality`.
 
+Section 5 of the protocol makes the chat AI a **teacher and a supporter** (IDEA-004).
+`src/safeguards/wellbeing.detect_mood` (keywords, no AI) decides: crisis words get fixed safe
+text from `messages.support_crisis` before any other rule; a stressed message with no study request
+goes to `handlers.support` with `support.md` and the student's own upcoming deadlines; a stressed
+study question is answered normally with "Student mood: stressed" added to the prompt.
+
 ## Prompt rules
 
 - Prompts live in `src/ai/prompts/<name>.md`, loaded with `load_prompt(name)`.

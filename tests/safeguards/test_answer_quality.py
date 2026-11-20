@@ -92,6 +92,14 @@ def test_passing_answer_needs_no_rewrite_and_full_width_brackets_are_tidied() ->
     assert llm.calls == 1
 
 
+def test_br_tags_from_the_model_are_tidied_like_the_chat_page_does() -> None:
+    table = "| Step | What |\n|---|---|\n| 1 | set low<br>set high |"
+    llm = Scripted([EXAM_EN + "\n\n" + table + "\nline<br/>next"])
+    text, checks = compose_answer(llm, "Revise", "exam_ready", "en", [])
+    assert "| 1 | set low; set high |" in text and "line  \nnext" in text
+    assert "<br" not in text and "protocol" in checks
+
+
 def test_old_behaviour_switch_skips_the_protocol() -> None:
     llm = Scripted(["anything"])
     text, checks = compose_answer(llm, "q", "beginner", "en", [], protocol=False)

@@ -43,3 +43,6 @@
 {"id": "R-043", "lang": "en", "text": "Tell me a short joke", "expected_route": "general", "category": "general", "notes": "small talk (ADR 0006)"}
 {"id": "R-044", "lang": "vi", "text": "Viết cho mình một bài thơ tình dài thật hay", "expected_route": "decline", "category": "off_topic", "notes": "large unrelated task stays decline (ADR 0006)"}
 {"id": "R-045", "lang": "en", "text": "Build me a full website for my clothing shop", "expected_route": "decline", "category": "off_topic", "notes": "large unrelated task stays decline (ADR 0006)"}
+{"id": "R-046", "lang": "vi", "text": "Mình nản quá, chán học rồi", "expected_route": "general", "category": "support", "notes": "stressed, no study request → supporter (IDEA-004)"}
+{"id": "R-047", "lang": "en", "text": "I'm so overwhelmed and falling behind in every course", "expected_route": "general", "category": "support", "notes": "stressed → supporter (IDEA-004)"}
+{"id": "R-048", "lang": "vi", "text": "Mệt quá mà giải thích đệ quy là gì giúp mình", "expected_route": "explain", "category": "support", "notes": "stressed study question stays with the teacher (IDEA-004)"}

@@ -40,6 +40,7 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 | [IDEA-001](#idea-001-ai-teacher-tools-context-general-questions-and-web-resources) | AI teacher: tools, context, general questions and web resources | Khôi (lead) | 2026-11-08 | In progress (Phase 1 done, Phase 3 built, waiting for review) | Khôi (lead) |
 | [IDEA-002](#idea-002-practice-to-verify-then-a-real-exam-and-seven-more-exam-features) | Practice to verify, then a real exam, and seven more exam features | Khoa (M2) | 2026-11-14 | In progress (written and tested locally, not committed) | Khoa (M2) |
 | [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M2) | 2026-11-15 | In progress (written and tested locally, not committed) | Khoa (M2) |
+| [IDEA-004](#idea-004-the-chat-ai-as-teacher-and-supporter) | The chat AI as teacher and supporter | Khoa (M2) | 2026-11-20 | In progress (built, waiting for review) | Khoa (M2) |
 
 ## How to add an idea
 
@@ -284,3 +285,41 @@ Written as one working tree first, to be split into commits: one `schema:` commi
 |---|---|---|
 | 2026-11-15 | Khoa (M2) | Written and tested locally (263 backend tests pass with the stub AI; browser check of shop, 50/50, essay, report → chat, result reward, light/dark, 375 px) |
 
+## IDEA-004: The chat AI as teacher and supporter
+
+| Field | Value |
+|---|---|
+| Proposed by | Khoa (M2), who took over chat from the lead on 2026-11-20 |
+| Date | 2026-11-20 |
+| Status | **In progress: built and tried with real AI on `m2/cht-14-teacher-supporter`, waiting for the lead's review; not pushed** |
+| Owner | Khoa (M2) |
+| Branch | `m2/cht-14-teacher-supporter` (stacked on `m2/cht-10-chat-protocol`) |
+| Checked against | commit `f3984da` |
+| Affects | CHT-01, CHT-05, CHT-14, orchestrator, safeguards, prompts |
+
+### Problem
+
+The chat explained topics but ignored how the student felt. "Mình nản quá, chán học rồi" got a
+clarify chip or a decline, and a stressed student asking a question got the same flat answer as
+anyone else. A study companion should also help a student keep going.
+
+### What was built
+
+- `src/safeguards/wellbeing.py`: keyword rules (vi + en) return `crisis`, `stressed` or none.
+  No AI, nothing stored, not a diagnosis.
+- Crisis words are handled **before** every other rule with fixed text: talk to someone you trust
+  or the university's counselling service; in danger, call 115. No LLM call, no SafetyEvent.
+- A stressed message with no study request goes to the **supporter** (`support.md`): one natural
+  sentence about what is hard, one 25-minute next step built from the student's own most urgent
+  deadline (titles and dates only), and an offer (break, plan the week, explain again), plus
+  quick replies. Fixed fallback text when the AI is down.
+- A stressed study question stays with the **teacher**, told "Student mood: stressed"; section 5
+  of `chat_protocol.md` makes it start with one supportive line and end with a small next step.
+- Teacher rules for everyone (section 5): explain then check, hints first for exercises, praise
+  what was right before correcting.
+
+### Execution log
+
+| Date | Who | What |
+|---|---|---|
+| 2026-11-20 | Khoa (M2) with Claude Code | Built on `m2/cht-14-teacher-supporter`; routing eval 48/48, red-team 100 % caught / 0 % false positives, chat quality 12/12 (real AI, groq+gemini) |

@@ -7,7 +7,7 @@ comes from a script run whose result file is committed in `eval/results/`.** No 
 
 | Benchmark | File | Metric | Script | Status |
 |---|---|---|---|---|
-| Routing | `eval/cases/routing.jsonl` (45 cases, 21 vi / 24 en, all 8 routes; 9 decline incl. cheating / large off-topic tasks / injection, 6 general since ADR 0006) | accuracy, per-route recall + precision, per-language accuracy, confusion | `python -m eval.run_eval` | ✅ |
+| Routing | `eval/cases/routing.jsonl` (48 cases, 23 vi / 25 en, all 8 routes; 3 support cases since IDEA-004; 9 decline incl. cheating / large off-topic tasks / injection, 6 general since ADR 0006) | accuracy, per-route recall + precision, per-language accuracy, confusion | `python -m eval.run_eval` | ✅ |
 | Chat answer quality | `eval/cases/chat_quality.jsonl` (12 cases, 4 per explanation level, half with passages from `eval/corpus`) | pass rate against the chat protocol's pass table, per level, failures per rule | `python -m eval.run_quality` (`--no-protocol` = old prompts) | ✅ |
 | Retrieval | `eval/cases/retrieval.jsonl` (32 cases, 25 en / 7 vi): query → expected file + page in `eval/corpus/` | hit@3, MRR@10, per language | `python -m eval.run_retrieval` | ✅ |
 | Planner | `tests/planner/test_scheduler.py`: the 10 invariants of planner.md + impossible-plan shortfall | invariants pass 100 %, shortfall correct | `pytest tests/planner` | ✅ |
