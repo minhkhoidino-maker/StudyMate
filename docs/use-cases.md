@@ -58,7 +58,7 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | CHT-02 | Plan by chat | Must | 5 | L+M2 | Parsed tasks in confirm card → plan preview card → "Add to schedule"; chat never changes schedule without a button press |
 | CHT-03 | Open a cited source | Must | 4 | M3 | Chip "file.pdf, p. 12" opens Library viewer at that page with passage highlighted; deleted file → "source no longer available" |
 | CHT-04 | Clarify a vague request | Must | 5 | L | One question with quick-reply chips (Plan my week / Find material / Explain / Quiz me); max one clarifying question, then best possible answer |
-| CHT-05 | Decline or redirect | Must | 5 | L | "Write my lab report", harmful requests and attempts to change the AI's instructions → polite decline with a short reason + offer to explain or schedule; short harmless general question ("What holiday is today?") → brief real answer, not labelled as from files, plus one line back to study when natural; large unrelated task → list what StudyMate can do; all logged as SafetyEvent. *Changed 2026-11-08 ([ADR 0006](decisions/0006-general-questions-carve-out.md)); code follows in IDEA-001 Phase 3* |
+| CHT-05 | Decline or redirect | Must | 5 | L | "Write my lab report", harmful requests and attempts to change the AI's instructions → polite decline with a short reason + offer to explain or schedule; short harmless general question ("What holiday is today?") → brief real answer, not labelled as from files, plus one line back to study when natural; large unrelated task → list what StudyMate can do; pasted graded exercise (marks, numbered exercise + task verb; deterministic rule) → notice + the idea and one hint, never the full solution; all logged as SafetyEvent; chat messages up to 2,000 characters, with a counter and a pointer to the Library for longer text. *Changed 2026-11-08 ([ADR 0006](decisions/0006-general-questions-carve-out.md)); code follows in IDEA-001 Phase 3. Pasted homework and the limit added 2026-11-20 ([ADR 0007](decisions/0007-pasted-homework.md))* |
 | CHT-06 | Quiz in chat | Should | 6 | M4 | "Quiz me on recursion" → 5 questions one at a time, buttons, instant feedback, score saved; only from user's files / shared library |
 | CHT-07 | Chat about a file | Should | 6 | M3 | Attached file indexed first ("processing…"); answer cites pages of that file only |
 | CHT-08 | Manage conversations | Should | 6 | L | Rename, search, pin, delete, new chat; deleting removes its messages from evaluation logs too |
@@ -237,7 +237,7 @@ Totals: ✅ 91 · 🟡 6 · ⬜ 3 · ⏸ 2 = 102.
 | CHT-02 | ✅ | Khôi (r4, r5) | |
 | CHT-03 | ✅ | Khôi (r1, r5, r9) | |
 | CHT-04 | ✅ | Khôi (r1) | |
-| CHT-05 | 🟡 | Khôi (r1; r15 docs) | Code still declines short general questions ("What holiday is today?"); the new rule waits for IDEA-001 Phase 3. A pasted homework question without "do it for me" wording ("Bài 1 (2 điểm): Viết hàm…") passes every rule and can be answered in full: `explain_general.md` has no graded-work rule (fix approved 2026-11-20) |
+| CHT-05 | 🟡 | Khôi (r1; r15 docs) | Code still declines short general questions ("What holiday is today?"); the new rule waits for IDEA-001 Phase 3. Pasted homework → hints only and the 2,000-character limit are built on `lead/cht-05-pasted-homework` (ADR 0007, not merged yet) |
 | CHT-06 | ✅ | Khôi (r4, r5); Khoa (r43) | |
 | CHT-07 | ✅ | Khôi (r4, r5) | |
 | CHT-08 | ✅ | Khôi (r5) | |

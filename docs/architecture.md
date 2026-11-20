@@ -37,7 +37,9 @@ UI  POST /chat {text, conversation_id?, page_context?}
      1. store user Message
      2. pipeline.route_request
           a. injection scan (safeguards.injection) ── flagged ──► decline + SafetyEvent
-          b. rules.classify_by_rules (cheating, vague, exam, quiz, planner, retrieval, explain)
+          b. rules.classify_by_rules (cheating, pasted homework, vague, exam, quiz, planner,
+             retrieval, explain); pasted homework → handlers.guide_homework: hints only +
+             SafetyEvent (ADR 0007)
           c. no rule → LLM generate_json(RouteDecision); confidence < 0.6 → clarify
           d. LLM down → question-like → fallback, else clarify
           e. clarify twice in a row → fallback (max one clarifying question, CHT-04)

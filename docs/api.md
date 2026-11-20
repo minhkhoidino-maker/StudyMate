@@ -166,7 +166,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
-| POST | /chat | ChatSend → Response (incl. `decided_by`) | CHT-01–07, CHT-10, EXM-15 | ✅ |
+| POST | /chat | ChatSend (`text` 1–2,000 characters, else 422 `VALIDATION_ERROR`) → Response (incl. `decided_by`; a pasted graded exercise gets a hint-only answer with `checks_passed` containing `homework_guard`, ADR 0007) | CHT-01–07, CHT-10, EXM-15 | ✅ |
 | GET | /chat/suggestions | → list[str] (4 prompts from rules, not the LLM) | CHT-13 | ✅ |
 | GET | /conversations?q= | → list[Conversation] (pinned first, newest first) | CHT-08 | ✅ |
 | GET | /conversations/{id}/messages | → list[Message] | CHT-08 | ✅ |

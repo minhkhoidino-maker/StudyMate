@@ -25,6 +25,39 @@ MESSAGES: dict[str, dict[str, str]] = {
             "tài liệu của bạn, giải thích khái niệm, và tạo bài kiểm tra luyện tập."
         ),
     },
+    "homework_notice": {
+        "en": (
+            "This looks like a graded exercise, so I won't write the solution. "
+            "Here is the idea behind it and a first step to try."
+        ),
+        "vi": (
+            "Đây có vẻ là bài tập được chấm điểm, nên mình sẽ không làm lời giải thay bạn. "
+            "Dưới đây là ý chính và bước đầu tiên để bạn thử."
+        ),
+    },
+    "homework_offline": {
+        "en": (
+            "The AI is not available right now. Read the passages below, try the first part "
+            "yourself, then send me your attempt and I will check it with you. I can also "
+            "schedule time for this exercise."
+        ),
+        "vi": (
+            "AI tạm thời không khả dụng. Hãy đọc các đoạn tài liệu bên dưới, tự làm thử phần "
+            "đầu, rồi gửi bài làm để mình cùng kiểm tra. Mình cũng có thể xếp lịch cho bài này."
+        ),
+    },
+    "homework_offline_no_hits": {
+        "en": (
+            "The AI is not available right now and nothing in your files matched. Upload the "
+            "lecture notes for this topic, try the first part yourself, then send me your "
+            "attempt and I will check it with you."
+        ),
+        "vi": (
+            "AI tạm thời không khả dụng và không có nội dung phù hợp trong tài liệu của bạn. "
+            "Hãy tải bài giảng của chủ đề này lên, tự làm thử phần đầu, rồi gửi bài làm để "
+            "mình cùng kiểm tra."
+        ),
+    },
     "not_from_files": {
         "en": "I couldn't find this in your files. General explanation (not from your files):",
         "vi": "Mình không tìm thấy nội dung này trong tài liệu của bạn. Giải thích chung "

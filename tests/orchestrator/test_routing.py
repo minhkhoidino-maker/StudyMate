@@ -2,11 +2,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from src.ai.llm import LLMError
 from src.ai.stub import StubClient
 from src.db import SessionLocal
-from src.models.schemas import Route, RouteDecision
-from src.models.tables import ChunkRow, StoredFileRow, UserRow
-from src.orchestrator.rules import classify_by_rules
+from src.models.schemas import CHAT_TEXT_MAX, Route, RouteDecision
+from src.models.tables import ChunkRow, SafetyEventRow, StoredFileRow, UserRow
+from src.orchestrator.rules import HOMEWORK_REASON, classify_by_rules
 from src.retrieval.search import index_chunks
 
 
@@ -90,3 +91,52 @@ def test_no_hits_is_labelled_not_from_files(signed_in: TestClient) -> None:
     body = _chat(signed_in, "Explain what a hash table is")
     assert "not from your files" in body["text"]
     assert body["sources"] == []
+
+
+# --- Pasted homework and the message limit (CHT-05, ADR 0007) -------------------------------
+
+PASTED = "Bài 1 (2 điểm): Viết hàm đệ quy tính n! và chứng minh độ phức tạp là O(n)."
+
+
+def test_pasted_homework_goes_to_the_hint_path() -> None:
+    decision = classify_by_rules(PASTED)
+    assert decision is not None
+    assert decision.route == Route.explain and decision.reason == HOMEWORK_REASON
+
+
+def test_planning_sentence_that_quotes_an_assignment_still_plans() -> None:
+    decision = classify_by_rules("Bài 1 (2 điểm) hạn nộp thứ 6, lên lịch giúp mình")
+    assert decision is not None and decision.route == Route.planner
+
+
+def test_explicit_cheating_is_still_declined() -> None:
+    decision = classify_by_rules("Do my homework: write a program that reverses a linked list")
+    assert decision is not None and decision.route == Route.decline
+
+
+def test_pasted_homework_gets_notice_and_is_logged(signed_in: TestClient) -> None:
+    body = _chat(signed_in, PASTED)
+    assert body["route"] == "explain"
+    assert body["text"].startswith("Đây có vẻ là bài tập được chấm điểm")
+    assert "homework_guard" in body["checks_passed"]
+    with SessionLocal() as db:
+        kinds = list(db.scalars(select(SafetyEventRow.kind)))
+    assert kinds == ["homework"]
+
+
+def test_pasted_homework_without_ai_gives_fixed_guidance(
+    signed_in: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*args, **kwargs):
+        raise LLMError("LLM_UNAVAILABLE", "down")
+
+    monkeypatch.setattr(StubClient, "generate_text", broken)
+    body = _chat(signed_in, "Question 3 (10 points): Write a program that sorts a list.")
+    assert body["text"].startswith("This looks like a graded exercise")
+    assert "fallback_fixed_text" in body["checks_passed"]
+
+
+def test_chat_message_limit_is_2000_characters(signed_in: TestClient) -> None:
+    res = signed_in.post("/api/v1/chat", json={"text": "a" * (CHAT_TEXT_MAX + 1)})
+    assert res.status_code == 422
+    assert CHAT_TEXT_MAX == 2000

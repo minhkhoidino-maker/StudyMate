@@ -5,6 +5,7 @@
 | Use | Why AI | Use case | Fallback when AI fails |
 |---|---|---|---|
 | Route requests no rule matched | open-ended language | CHT-04/05 | question-like → fallback answer, else clarify |
+| Guide a pasted graded exercise (`guide_homework.md`: the idea and one hint, never the solution; the rule that spots it is deterministic, ADR 0007) | language | CHT-05 | fixed bilingual message pointing to the cited pages |
 | Answer from retrieved passages | synthesis + Vietnamese/English language | CHT-01, CHT-07 | show the top passages (extractive) |
 | General explanation (no sources) | language | CHT-01 | "AI not available" message |
 | Parse "DSA quiz next Tuesday, 3 h" into TaskCreate | free text → structure | DSH-05, CHT-02 | open the normal task form |
@@ -23,7 +24,7 @@
 (seen in practice and not reported), the checks on reworded questions and on fixed answers, the
 sure/guess matrix, the weak-topic exam, exam readiness (PRG-05), the clear cases of short-answer grading and the essay total
 (EXM-09, EXM-24), coins, streaks and the shop (PRG-06..08), all validation, decline
-rules, injection scan, suggested prompts (CHT-13), "what should I study now" (DSH-03 picks by rules;
+rules, the pasted-homework rule (ADR 0007), injection scan, suggested prompts (CHT-13), "what should I study now" (DSH-03 picks by rules;
 only the wording may use AI).
 
 ## Provider

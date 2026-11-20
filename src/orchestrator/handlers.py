@@ -86,6 +86,34 @@ def answer_question(ctx: "Context") -> Response:
         return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))
 
 
+HOMEWORK_SOURCES = 3  # passages shown with a homework hint: where to read, not the answer
+
+
+def guide_homework(ctx: "Context") -> Response:
+    """Pasted graded exercise: explain the idea and give a first hint, never the full solution
+    (CHT-05, ADR 0007). A fixed notice always comes first, so the student knows why."""
+    settings = get_settings()
+    hits = search(ctx.db, ctx.user.id, ctx.request.text, top_k=settings.RETRIEVAL_TOP_K)
+    hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE][:HOMEWORK_SOURCES]
+    notice = msg("homework_notice", ctx.lang)
+    user_prompt = (
+        f"Explanation level: {ctx.request.explain_level.value}\nReply in language: {ctx.lang}\n\n"
+        f"{_sources_block(hits)}\n\nExercise: {ctx.request.text}"
+    )
+    try:
+        guide = ctx.llm.generate_text(load_prompt("guide_homework"), user_prompt)
+        checks = ["homework_guard"] + (["sources_attached"] if hits else [])
+    except LLMError:
+        guide = msg("homework_offline" if hits else "homework_offline_no_hits", ctx.lang)
+        checks = ["homework_guard", "fallback_fixed_text"]
+    return Response(
+        route=ctx.decision.route,
+        text=f"{notice}\n\n{guide}",
+        sources=_as_sources(hits),
+        checks_passed=checks,
+    )
+
+
 def clarify(ctx: "Context") -> Response:
     """Ask one question with quick-reply chips (CHT-04)."""
     return Response(

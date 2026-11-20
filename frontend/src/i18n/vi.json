@@ -182,7 +182,10 @@
     "quizWrong": "Không chính xác. Đáp án: {{answer}}.",
     "quizFinish": "Kết thúc",
     "quizScore": "Hoàn thành bài kiểm tra: {{score}}%.",
-    "quizReview": "Xem lại câu trả lời"
+    "quizReview": "Xem lại câu trả lời",
+    "length": "{{n}} / {{max}} ký tự.",
+    "tooLong": "Tin nhắn quá dài: hãy rút gọn, hoặc tải văn bản dài lên Thư viện rồi hỏi về nó ở đó.",
+    "openLibrary": "Mở Thư viện"
   },
   "pages": {
     "schedule": "Lịch học",

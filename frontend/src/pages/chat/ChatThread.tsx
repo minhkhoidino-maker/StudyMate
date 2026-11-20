@@ -1,6 +1,6 @@
 import { FileText, Info, Mic, Paperclip, Send, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -34,6 +34,9 @@ type Props = {
 }
 
 const DRAFT_KEY = 'studymate.chatDraft'
+/** Same as CHAT_TEXT_MAX in src/models/schemas.py. Longer text belongs in the Library (ADR 0007). */
+const CHAT_MAX_CHARS = 2000
+const COUNTER_FROM = 0.75 // show the counter once a message reaches 75 % of the limit
 export const SHOW_WHY_KEY = 'studymate.showWhy'
 
 function readPref(key: string, fallback: string): string {
@@ -80,6 +83,9 @@ export function ChatThread({
   const suggestions = useSuggestions()
   const files = useFiles({})
   const showWhy = readPref(SHOW_WHY_KEY, '1') === '1'
+  const lengthId = useId()
+  const tooLong = text.length > CHAT_MAX_CHARS
+  const showLength = text.length >= CHAT_MAX_CHARS * COUNTER_FROM
 
   useEffect(() => {
     setConversationId(initialId)
@@ -127,7 +133,7 @@ export function ChatThread({
 
   async function submit(value: string) {
     const trimmed = value.trim()
-    if (!trimmed || send.isPending) return
+    if (!trimmed || send.isPending || trimmed.length > CHAT_MAX_CHARS) return
     setText('')
     setTurns((prev) => [...prev, { role: 'user', text: trimmed }])
     const res = await send.mutateAsync({
@@ -372,7 +378,8 @@ export function ChatThread({
               }
             }}
             rows={2}
-            maxLength={4000}
+            aria-invalid={tooLong || undefined}
+            aria-describedby={showLength ? lengthId : undefined}
             placeholder={t('chat.placeholder')}
             className="w-full resize-none rounded-md border border-line bg-surface px-3 py-2 placeholder:text-muted"
           />
@@ -394,13 +401,34 @@ export function ChatThread({
         )}
         <button
           type="submit"
-          disabled={!text.trim() || send.isPending}
+          disabled={!text.trim() || send.isPending || tooLong}
           aria-label={t('chat.send')}
           className="pressable grid size-10 shrink-0 place-items-center rounded-md bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-50"
         >
           <Send size={16} strokeWidth={1.5} aria-hidden />
         </button>
       </form>
+      {showLength && (
+        <p
+          id={lengthId}
+          aria-live="polite"
+          className={`-mt-1 pb-3 text-sm ${compact ? 'px-4' : ''} ${tooLong ? 'text-danger' : 'text-muted'}`}
+        >
+          {t('chat.length', {
+            n: text.length.toLocaleString(i18n.language),
+            max: CHAT_MAX_CHARS.toLocaleString(i18n.language),
+          })}
+          {tooLong && (
+            <>
+              {' '}
+              {t('chat.tooLong')}{' '}
+              <Link to="/library" className="font-medium text-accent underline">
+                {t('chat.openLibrary')}
+              </Link>
+            </>
+          )}
+        </p>
+      )}
     </div>
   )
 }

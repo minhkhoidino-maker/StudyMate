@@ -2,6 +2,7 @@
 
     request text
       ├─ safety: injection scan, cheating rule ─────────────► decline
+      ├─ pasted graded exercise (homework shape) ───────────► guide_homework (hints only)
       ├─ rules.classify_by_rules ── match ──┐
       └─ LLM RouteDecision (if no rule) ────┤ low confidence ─► clarify (max once in a row)
                                             ▼
@@ -20,7 +21,7 @@ from src.ai.llm import LLMClient, LLMError, load_prompt
 from src.models.schemas import Request, Response, Route, RouteDecision, SafetyKind
 from src.models.tables import SafetyEventRow, UserRow
 from src.orchestrator import handlers
-from src.orchestrator.rules import classify_by_rules
+from src.orchestrator.rules import HOMEWORK_REASON, classify_by_rules
 from src.safeguards.injection import is_flagged
 from src.safeguards.policy import detect_language
 
@@ -96,6 +97,10 @@ def run(
             else (SafetyKind.decline if "integrity" in decision.reason else SafetyKind.off_topic)
         )
         log_safety(db, user.id, kind, request.text[:200])
+    homework = decision.reason == HOMEWORK_REASON
+    if homework:  # CHT-05, ADR 0007: a pasted graded exercise gets hints, never a full solution
+        log_safety(db, user.id, SafetyKind.homework, request.text[:200])
     ctx = Context(db=db, user=user, request=request, decision=decision, lang=lang, llm=llm)
-    response = HANDLERS[decision.route](ctx)
+    handler = handlers.guide_homework if homework else HANDLERS[decision.route]
+    response = handler(ctx)
     return response, decision

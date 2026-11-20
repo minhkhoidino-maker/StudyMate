@@ -182,7 +182,10 @@
     "quizWrong": "Not quite. Answer: {{answer}}.",
     "quizFinish": "Finish",
     "quizScore": "Quiz done: {{score}}%.",
-    "quizReview": "Review answers"
+    "quizReview": "Review answers",
+    "length": "{{n}} / {{max}} characters.",
+    "tooLong": "Too long for one message: shorten it, or upload long text to the Library and ask about it there.",
+    "openLibrary": "Open the Library"
   },
   "pages": {
     "schedule": "Schedule",

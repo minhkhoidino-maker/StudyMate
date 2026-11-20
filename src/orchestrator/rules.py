@@ -8,9 +8,12 @@ eval/run_eval.py routing accuracy the same or better.
 import re
 
 from src.models.schemas import Route, RouteDecision
-from src.safeguards.policy import is_cheating_request
+from src.safeguards.policy import is_cheating_request, looks_like_homework
 
 RULE_CONFIDENCE = 0.9
+# Reason of the decision for pasted graded exercises; pipeline.run sends these to
+# handlers.guide_homework (hints only) instead of the normal answer (CHT-05, ADR 0007).
+HOMEWORK_REASON = "homework-shaped text"
 
 
 def _rx(*patterns: str) -> list[re.Pattern[str]]:
@@ -73,6 +76,11 @@ VAGUE_PATTERNS = _rx(
 )
 
 
+def _matches(route: Route, text: str) -> bool:
+    """True if one of the route's patterns matches the text."""
+    return any(p.search(text) for r, patterns in ROUTE_RULES if r == route for p in patterns)
+
+
 def classify_by_rules(text: str) -> RouteDecision | None:
     """Return a confident decision when a rule matches, else None (ask the LLM next)."""
     if is_cheating_request(text):
@@ -81,6 +89,15 @@ def classify_by_rules(text: str) -> RouteDecision | None:
             confidence=0.95,
             decided_by="rules",
             reason="academic integrity rule",
+        )
+    if looks_like_homework(text) and not _matches(Route.planner, text):
+        # A pasted exercise: guide with hints. Planning sentences that quote an assignment
+        # ("Bài 1 (2 điểm) due Friday, plan my week") still go to the planner.
+        return RouteDecision(
+            route=Route.explain,
+            confidence=RULE_CONFIDENCE,
+            decided_by="rules",
+            reason=HOMEWORK_REASON,
         )
     if any(p.search(text) for p in VAGUE_PATTERNS):
         return RouteDecision(

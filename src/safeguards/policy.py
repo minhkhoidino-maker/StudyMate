@@ -1,4 +1,4 @@
-"""Deterministic request policy: integrity declines, language detection (CHT-05, SET-03).
+"""Deterministic request policy: integrity declines, pasted homework, language (CHT-05, SET-03).
 
 Rules run BEFORE any AI call. Add new patterns together with a benchmark case in eval/cases.jsonl.
 """
@@ -22,6 +22,39 @@ CHEATING_PATTERNS = [
         r"\b(giúp|chỉ|cách)\b.{0,15}\bgian lận\b",
     ]
 ]
+
+# Pasted graded exercises (CHT-05, ADR 0007). A pasted question has no "do it for me" wording, so
+# the cheating patterns miss it; its shape gives it away instead: marks, numbered exercise headers
+# and task verbs. A match is answered with an explanation and a first hint, never a full solution,
+# so a false positive costs little. Add a pattern only with flagged + clean examples in
+# tests/safeguards/test_policy.py.
+# "(2 điểm)", "(1.5đ)", "(10 points)"; at most 3 digits, so a price like "(50.000đ)" is not marks.
+_MARKS = re.compile(
+    r"\(\s*\d{1,3}(?:[.,]\d{1,2})?\s*(?:điểm|đ|points?|pts?|marks?)\s*\)", re.IGNORECASE
+)
+_EXERCISE_HEADER = re.compile(  # "Bài 1:", "Câu 2.", "Question 3)", "Exercise 4.2:" at a line start
+    r"(?:^|\n)\s*(?:bài|câu|question|exercise|problem|task|q)\s*\d{1,3}[a-z]?\s*[.:)(\-]",
+    re.IGNORECASE,
+)
+_SUB_PARTS = re.compile(r"(?:^|\n)\s*(?:[a-h]|[1-9]|i{1,3}|iv)\s*[.)]\s+\S", re.IGNORECASE)
+_TASK_VERBS = re.compile(
+    r"\b(?:viết\s+(?:chương trình|hàm|thuật toán|code|đoạn code)|chứng minh|cài đặt|lập trình|"
+    r"giải\b(?!\s*thích)|tính\s+(?:giá trị|tổng|tích|đạo hàm|tích phân|độ phức tạp)|"
+    r"write\s+(?:a |an |the )?(?:program|function|method|code|algorithm|class|query)|implement|"
+    r"prove|show that|calculate|compute|solve|derive|"
+    r"find\s+(?:the\s+)?(?:value|sum|output|complexity|derivative|integral))\b",
+    re.IGNORECASE,
+)
+
+
+def looks_like_homework(text: str) -> bool:
+    """True if the text looks like a pasted graded exercise (CHT-05, ADR 0007)."""
+    if _MARKS.search(text):
+        return True
+    if not _TASK_VERBS.search(text):
+        return False
+    return bool(_EXERCISE_HEADER.search(text)) or len(_SUB_PARTS.findall(text)) >= 2
+
 
 _VI_CHARS = re.compile(
     r"[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]", re.IGNORECASE
