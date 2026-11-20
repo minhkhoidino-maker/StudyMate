@@ -46,3 +46,8 @@
 {"id": "R-046", "lang": "vi", "text": "Mình nản quá, chán học rồi", "expected_route": "general", "category": "support", "notes": "stressed, no study request → supporter (IDEA-004)"}
 {"id": "R-047", "lang": "en", "text": "I'm so overwhelmed and falling behind in every course", "expected_route": "general", "category": "support", "notes": "stressed → supporter (IDEA-004)"}
 {"id": "R-048", "lang": "vi", "text": "Mệt quá mà giải thích đệ quy là gì giúp mình", "expected_route": "explain", "category": "support", "notes": "stressed study question stays with the teacher (IDEA-004)"}
+{"id": "R-049", "lang": "vi", "text": "lab 3 xong rồi", "expected_route": "planner", "category": "chat_action", "notes": "mark a task done → confirm card (CHT-02, ADR 0008)"}
+{"id": "R-050", "lang": "en", "text": "move tonight's study session to tomorrow", "expected_route": "planner", "category": "chat_action", "notes": "move a session → confirm card (CHT-02)"}
+{"id": "R-051", "lang": "vi", "text": "xóa task lab 3", "expected_route": "planner", "category": "chat_action", "notes": "delete a task → red confirm card (CHT-02, SCH-08)"}
+{"id": "R-052", "lang": "vi", "text": "tuần này mình học được bao nhiêu?", "expected_route": "planner", "category": "chat_action", "notes": "progress, answered by code (CHT-02, PRG-01)"}
+{"id": "R-053", "lang": "en", "text": "how to delete a node in a BST", "expected_route": "explain", "category": "chat_action", "notes": "action word inside a study question stays explain"}

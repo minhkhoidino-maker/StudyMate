@@ -19,11 +19,14 @@ from src.db import utcnow
 from src.models.schemas import (
     ActionCard,
     ActionType,
+    ChatActionOp,
+    ChatTaskIntent,
     FileStatus,
     Response,
     Route,
     SearchHit,
     Source,
+    TaskStatus,
 )
 from src.models.tables import StoredFileRow, TaskRow
 from src.orchestrator.messages import QUICK_REPLIES, SUPPORT_REPLIES, msg
@@ -272,7 +275,15 @@ def plan_by_chat(ctx: "Context") -> Response:
     Nothing is saved: tasks are saved by the card's Save button, and a preview plan is
     accepted only by "Add to schedule".
     """
+    from src.planner import chat_actions as actions
     from src.planner import service as planner
+
+    now = planner.local_now()
+    intent = actions.detect_intent(ctx.request.text, now)
+    if intent is None and actions.looks_like_action(ctx.request.text):
+        intent = actions.intent_with_llm(ctx.llm, ctx.request.text, now, ctx.lang)
+    if intent is not None and intent.op is not None:
+        return chat_action(ctx, intent)
 
     try:
         parsed = planner.parse_tasks(ctx.db, ctx.user, ctx.request.text, ctx.llm)
@@ -301,6 +312,124 @@ def plan_by_chat(ctx: "Context") -> Response:
         )
     text = parsed.question or msg("no_tasks_to_plan", ctx.lang)
     return Response(route=Route.planner, text=text)
+
+
+def _confirm(ctx: "Context", key: str, card: ActionCard) -> Response:
+    return Response(
+        route=Route.planner,
+        text=msg(key, ctx.lang),
+        action=card,
+        checks_passed=["parsed", "needs_confirm"],
+    )
+
+
+def chat_action(ctx: "Context", intent: "ChatTaskIntent") -> Response:
+    """Change an existing task or session through a confirm card, or report progress (CHT-02)."""
+    from src.planner import chat_actions as actions
+    from src.planner import service as planner
+
+    op = intent.op
+    if op == ChatActionOp.progress:
+        return progress_answer(ctx)
+    target = intent.target or ctx.request.text
+    now = planner.local_now()
+    tasks = planner.list_tasks(ctx.db, ctx.user)
+    titles = {t.id: t.title for t in tasks}
+
+    if op in (ChatActionOp.session_move, ChatActionOp.session_skip):
+        rows = actions.find_sessions(ctx.db, ctx.user, target, now)
+        if not rows:
+            return Response(route=Route.planner, text=msg("action_no_session", ctx.lang))
+        key = "action_session_move" if op == ChatActionOp.session_move else "action_session_skip"
+        cards = [
+            (
+                actions.session_label(r, titles.get(r.task_id, "")),
+                actions.session_card(intent, r, titles.get(r.task_id, ""), ctx.db, ctx.user),
+            )
+            for r in rows[: actions.MAX_OPTIONS]
+        ]
+        if len(cards) == 1:
+            return _confirm(ctx, key, cards[0][1])
+        return _confirm(ctx, "action_pick", actions.pick_card(op, cards))
+
+    if op != ChatActionOp.task_delete:
+        tasks = [t for t in tasks if t.status != TaskStatus.done.value]
+    if not tasks:
+        return Response(route=Route.planner, text=msg("action_no_tasks", ctx.lang))
+    codes = actions._course_codes(ctx.db, ctx.user)
+    matches = actions.match_tasks(target, tasks, codes)
+    if not matches:
+        names = ", ".join(f'"{t.title}"' for t in tasks[: actions.MAX_OPTIONS])
+        return Response(route=Route.planner, text=msg("action_no_task", ctx.lang, tasks=names))
+    if op == ChatActionOp.task_deadline and (
+        intent.deadline is None or intent.deadline <= utcnow()
+    ):
+        return Response(route=Route.planner, text=msg("action_need_deadline", ctx.lang))
+    if op == ChatActionOp.task_priority and intent.priority is None:
+        return Response(route=Route.planner, text=msg("action_need_priority", ctx.lang))
+    key = {
+        ChatActionOp.task_done: "action_task_done",
+        ChatActionOp.task_deadline: "action_task_deadline",
+        ChatActionOp.task_priority: "action_task_priority",
+        ChatActionOp.task_delete: "action_task_delete",
+    }[op]
+    cards = [
+        (actions.task_label(t, codes), actions.task_card(intent, t, ctx.db))
+        for t in matches[: actions.MAX_OPTIONS]
+    ]
+    if len(cards) == 1:
+        return _confirm(ctx, key, cards[0][1])
+    return _confirm(ctx, "action_pick", actions.pick_card(op, cards))
+
+
+def progress_answer(ctx: "Context") -> Response:
+    """This week's planned vs actual hours, streak, courses and next deadline; no AI (PRG-01)."""
+    from src.planner import service as planner
+    from src.progress import service as progress
+
+    week = progress.week_progress(ctx.db, ctx.user)
+    if not week.has_data:
+        return Response(
+            route=Route.planner,
+            text=msg("progress_empty", ctx.lang),
+            checks_passed=["rules_answer"],
+        )
+    planned = sum(d.planned_minutes for d in week.days) / 60
+    actual = sum(d.actual_minutes for d in week.days) / 60
+    lines = [
+        msg(
+            "progress_summary",
+            ctx.lang,
+            actual=f"{actual:.1f}",
+            planned=f"{planned:.1f}",
+            streak=str(week.streak_days),
+        ),
+        "",
+    ]
+    for c in progress.course_progress(ctx.db, ctx.user):
+        if c.tasks_total:
+            lines.append(
+                msg(
+                    "progress_course",
+                    ctx.lang,
+                    code=c.code,
+                    done=str(c.tasks_done),
+                    total=str(c.tasks_total),
+                    hours=f"{c.hours_done:g}",
+                )
+            )
+    open_tasks = [
+        t
+        for t in planner.list_tasks(ctx.db, ctx.user)
+        if t.status != TaskStatus.done.value and t.deadline > utcnow()
+    ]
+    if open_tasks:
+        first = open_tasks[0]
+        when = first.deadline.astimezone(planner.local_now().tzinfo).strftime("%Y-%m-%d %H:%M")
+        lines += ["", msg("progress_next", ctx.lang, title=first.title, when=when)]
+    return Response(
+        route=Route.planner, text="\n".join(lines).strip(), checks_passed=["rules_answer"]
+    )
 
 
 def _exam_card(ctx: "Context", quiz: bool) -> Response:

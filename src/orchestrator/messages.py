@@ -119,6 +119,80 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "This feature is not built yet ({use_case}).",
         "vi": "Tính năng này chưa được xây dựng ({use_case}).",
     },
+    # CHT-02 chat actions (ADR 0008): nothing changes until the card's button is pressed
+    "action_task_done": {
+        "en": "Mark this task as done? Press Confirm to save it.",
+        "vi": "Đánh dấu việc này là đã xong? Bấm Xác nhận để lưu.",
+    },
+    "action_task_deadline": {
+        "en": "Here is the new deadline. Press Confirm to save it.",
+        "vi": "Đây là hạn mới. Bấm Xác nhận để lưu.",
+    },
+    "action_task_priority": {
+        "en": "Here is the new priority. Press Confirm to save it.",
+        "vi": "Đây là độ ưu tiên mới. Bấm Xác nhận để lưu.",
+    },
+    "action_task_delete": {
+        "en": "Delete this task? Its future study sessions are removed too. This cannot be undone.",
+        "vi": "Xóa việc này? Các buổi học sắp tới của nó cũng bị xóa. Không thể hoàn tác.",
+    },
+    "action_session_move": {
+        "en": "I found a free time for this session. Change it if you like, then press Move.",
+        "vi": "Mình đã tìm giờ trống cho buổi học này. Bạn có thể đổi giờ rồi bấm Dời.",
+    },
+    "action_session_skip": {
+        "en": "Skip this study session? You can update the plan right after.",
+        "vi": "Bỏ buổi học này? Bạn có thể xếp lại lịch ngay sau đó.",
+    },
+    "action_pick": {
+        "en": "Several items match. Which one do you mean?",
+        "vi": "Có nhiều mục khớp. Bạn muốn nói tới mục nào?",
+    },
+    "action_no_task": {
+        "en": "I could not find that task. Your open tasks: {tasks}.",
+        "vi": "Mình không tìm thấy việc đó. Các việc đang mở: {tasks}.",
+    },
+    "action_no_tasks": {
+        "en": "You have no tasks yet.",
+        "vi": "Bạn chưa có việc nào.",
+    },
+    "action_no_session": {
+        "en": "I could not find an upcoming study session for that. Open Schedule to check.",
+        "vi": "Mình không tìm thấy buổi học sắp tới nào khớp. Mở Lịch học để xem kế hoạch.",
+    },
+    "action_need_deadline": {
+        "en": 'Which new deadline? For example "move the lab 3 deadline to Saturday".',
+        "vi": 'Hạn mới là ngày nào? Ví dụ "dời hạn lab 3 sang thứ 7".',
+    },
+    "action_need_priority": {
+        "en": "Which priority: high, normal or low?",
+        "vi": "Độ ưu tiên nào: cao, bình thường hay thấp?",
+    },
+    "progress_summary": {
+        "en": (
+            "This week you studied **{actual} h** of **{planned} h** planned. "
+            "Streak: **{streak}** day(s) in a row."
+        ),
+        "vi": (
+            "Tuần này bạn đã học **{actual} giờ** trên **{planned} giờ** dự kiến. "
+            "Chuỗi học: **{streak}** ngày liên tiếp."
+        ),
+    },
+    "progress_course": {
+        "en": "- {code}: {done}/{total} tasks done, {hours} h studied",
+        "vi": "- {code}: xong {done}/{total} việc, đã học {hours} giờ",
+    },
+    "progress_next": {
+        "en": "Next deadline: **{title}** on {when}.",
+        "vi": "Hạn gần nhất: **{title}** vào {when}.",
+    },
+    "progress_empty": {
+        "en": "No study sessions recorded this week yet. Mark a session done in Schedule to start.",
+        "vi": (
+            "Tuần này chưa có buổi học nào được ghi lại. "
+            "Đánh dấu một buổi xong trong Lịch học để bắt đầu."
+        ),
+    },
 }
 
 QUICK_REPLIES: dict[str, list[str]] = {

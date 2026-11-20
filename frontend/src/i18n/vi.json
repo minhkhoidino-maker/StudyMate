@@ -189,7 +189,30 @@
     "quizWrong": "Không chính xác. Đáp án: {{answer}}.",
     "quizFinish": "Kết thúc",
     "quizScore": "Hoàn thành bài kiểm tra: {{score}}%.",
-    "quizReview": "Xem lại câu trả lời"
+    "quizReview": "Xem lại câu trả lời",
+    "actions": {
+      "confirm": "Xác nhận",
+      "saved": "Đã lưu.",
+      "deleted": "Đã xóa.",
+      "status": "Trạng thái",
+      "statuses": {
+        "todo": "Chưa làm",
+        "in_progress": "Đang làm",
+        "done": "Đã xong"
+      },
+      "sessionsRemoved_one": "{{count}} buổi học sắp tới cũng bị xóa.",
+      "sessionsRemoved_other": "{{count}} buổi học sắp tới cũng bị xóa.",
+      "move": "Dời",
+      "moved": "Đã dời buổi học.",
+      "skip": "Bỏ buổi này",
+      "skipped": "Đã bỏ buổi học.",
+      "newDay": "Ngày mới",
+      "newStart": "Giờ bắt đầu mới",
+      "noFreeTime": "Ngày đó không còn giờ trống vừa. Bạn tự chọn giờ bắt đầu nhé.",
+      "replan": "Xếp lại lịch",
+      "pick": "Bạn muốn nói tới mục nào?",
+      "gone": "Mục này không còn nữa. Có thể nó đã được sửa ở nơi khác."
+    }
   },
   "pages": {
     "schedule": "Lịch học",

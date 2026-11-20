@@ -8,6 +8,7 @@ eval/run_eval.py routing accuracy the same or better.
 import re
 
 from src.models.schemas import Route, RouteDecision
+from src.planner.chat_actions import detect_op
 from src.safeguards.policy import is_cheating_request
 
 RULE_CONFIDENCE = 0.9
@@ -78,6 +79,8 @@ DATE_REASON = "date or time question"
 # IDEA-004: a stressed message with no study request gets the supporter; crisis gets fixed text
 SUPPORT_REASON = "student sounds stressed"
 CRISIS_REASON = "crisis words"
+# CHT-02 / ADR 0008: "lab 3 is done", "move tonight's session": a confirm card from the planner
+ACTION_REASON = "chat action on a task or session"
 DATE_PATTERNS = _rx(
     r"\b(hôm nay|nay)\b.{0,12}\b(thứ mấy|ngày (mấy|bao nhiêu|gì)|là ngày)\b",
     r"^\s*(bây giờ là |giờ là |bây giờ )?mấy giờ( rồi)?\s*[?!.]*\s*$",
@@ -104,6 +107,13 @@ def classify_by_rules(text: str) -> RouteDecision | None:
     if any(p.search(text) for p in DATE_PATTERNS):
         return RouteDecision(
             route=Route.general, confidence=RULE_CONFIDENCE, decided_by="rules", reason=DATE_REASON
+        )
+    if detect_op(text):
+        return RouteDecision(
+            route=Route.planner,
+            confidence=RULE_CONFIDENCE,
+            decided_by="rules",
+            reason=ACTION_REASON,
         )
     for route, patterns in ROUTE_RULES:
         for pattern in patterns:
