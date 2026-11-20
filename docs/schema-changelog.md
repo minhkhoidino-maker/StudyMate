@@ -3,6 +3,16 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.7, 2026-11-20 (Khoa, M2): `Route.general` for short general questions
+
+From [ADR 0006](decisions/0006-general-questions-carve-out.md) / IDEA-001 Phase 3. One addition,
+no table change (routes are stored as their string value in `messages.route` and
+`request_logs.route`). Marked `# v1.7` in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `Route.general` | A short, harmless question that is not about studying ("what day is it?") gets a brief real answer instead of a decline; cheating and harmful requests still use `decline` (CHT-05) |
+
 ## v1.6, 2026-11-15 (Khoa, M2): essays, rule-first grading, coins, shop and the penguin mascot
 
 From [IDEA-003](ideas.md), the lead's feedback on IDEA-002. Additions only, except two wider

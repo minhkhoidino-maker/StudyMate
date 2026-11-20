@@ -1609,7 +1609,7 @@ export interface paths {
     }
     /**
      * Get Wallet
-     * @description Coins, answer streak, owned items and the seal's outfit (PRG-06, PRG-08).
+     * @description Coins, answer streak, owned items and the penguin's outfit (PRG-06, PRG-08).
      */
     get: operations['get_wallet_api_v1_progress_wallet_get']
     put?: never
@@ -1670,7 +1670,7 @@ export interface paths {
     get?: never
     /**
      * Put Equipped
-     * @description Choose what the seal wears: owned skins, one per slot (PRG-08).
+     * @description Choose what the penguin wears: owned skins, one per slot (PRG-08).
      */
     put: operations['put_equipped_api_v1_progress_wallet_equipped_put']
     post?: never
@@ -2805,7 +2805,15 @@ export interface components {
      * @enum {string}
      */
     Route:
-      'planner' | 'retrieval' | 'explain' | 'quiz' | 'exam' | 'clarify' | 'decline' | 'fallback'
+      | 'planner'
+      | 'retrieval'
+      | 'explain'
+      | 'quiz'
+      | 'exam'
+      | 'clarify'
+      | 'decline'
+      | 'fallback'
+      | 'general'
     /** RubricCriterion */
     RubricCriterion: {
       /** Name */
