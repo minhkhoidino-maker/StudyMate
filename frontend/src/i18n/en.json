@@ -140,6 +140,11 @@
       "exam_ready": "Exam-ready"
     },
     "thinking": "Thinking…",
+    "greetingName": "Hi {{name}}, what are we studying today?",
+    "disclaimer": "StudyMate can make mistakes. Check important points against your course files.",
+    "copyAnswer": "Copy answer",
+    "copyCode": "Copy code",
+    "copied": "Copied",
     "conversationGone": "That conversation no longer exists, so a new one was started.",
     "attach": "Attach a file",
     "detach": "Remove attachment",

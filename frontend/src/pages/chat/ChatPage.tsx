@@ -114,7 +114,7 @@ export default function ChatPage() {
         </ul>
       </aside>
 
-      <div className="flex min-h-0 flex-col gap-4">
+      <div className="flex min-h-0 min-w-0 flex-col gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{t('chat.title')}</h1>
         {dispute !== null && disputeExam !== null && (
           <DisputeCard
