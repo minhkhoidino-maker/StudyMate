@@ -3,6 +3,18 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.8, 2026-11-20 (Khoa, M2): chat actions on tasks and study sessions
+
+From the CHT-02 extension (ADR 0008): the chat can propose changes to existing tasks and
+sessions, always as a card the student confirms. Additions only, no table change (action cards
+are stored inside `messages.action` as JSON, `ChatTaskIntent` is never stored). Marked `# v1.8`
+in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `ActionType.task_update`, `task_delete`, `session_change`, `task_pick` | Confirm cards for "lab 3 is done", "move the deadline", "delete the task", "move/skip tonight's session", and a picker when several tasks match (CHT-02, SCH-06, SCH-08, SCH-09) |
+| `ChatActionOp`, `ChatTaskIntent {op, target, deadline, on_date, priority}` | What a message asks to change, from rules first and `generate_json` only for unclear messages (CHT-02, R5) |
+
 ## v1.7, 2026-11-20 (Khoa, M2): `Route.general` for short general questions
 
 From [ADR 0006](decisions/0006-general-questions-carve-out.md) / IDEA-001 Phase 3. One addition,
