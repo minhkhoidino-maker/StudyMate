@@ -104,6 +104,7 @@ class Route(str, Enum):
     clarify = "clarify"
     decline = "decline"
     fallback = "fallback"
+    general = "general"  # v1.7: short harmless general question (CHT-05, ADR 0006)
 
 
 class Language(str, Enum):  # v1.1 (was a plain str)
