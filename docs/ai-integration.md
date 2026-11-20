@@ -43,8 +43,35 @@ if a model is retired, change only `.env`.
 
 `LLM_PROVIDER=stub` (the default) needs no key and no network. Tests and CI always use it.
 
-**Privacy note (SET-05):** on Gemini's free tier Google may use the content to improve its
-products. So we only ever send retrieved passages and the question (never whole files, names,
+### Several providers, tried in order ([ADR 0007](decisions/0007-provider-fallback.md))
+
+Gemini's free quota is small, so `LLM_PROVIDER` may list several providers. The first one that
+answers wins; when one hits its quota (429), errors or times out, the next one is tried and the
+failed one goes to the back of the line for `LLM_COOLDOWN_S` seconds.
+
+```
+LLM_PROVIDER=groq,mistral,gemini
+GROQ_API_KEY=...              # free: https://console.groq.com/keys
+GROQ_MODEL=openai/gpt-oss-120b
+MISTRAL_API_KEY=...           # free Experiment plan: https://console.mistral.ai/api-keys
+MISTRAL_MODEL=mistral-small-latest
+GEMINI_API_KEY=...            # still used for images and embeddings
+```
+
+| Provider | File | Text + JSON | Images | Embeddings |
+|---|---|---|---|---|
+| `gemini` | `gemini.py` | yes | yes | yes |
+| `groq`, `mistral` | `openai_compat.py` | yes | no | no |
+| `openai` (OpenRouter, OmniRoute, Ollama: set `OPENAI_BASE_URL`, `OPENAI_MODEL`) | `openai_compat.py` | yes | no | no |
+
+- Images (photo notes, handwritten answers) are sent only to providers that read images.
+- Embeddings always come from the first provider that has them and never fall back to another
+  one: vectors from two providers cannot be compared. If it fails, search uses keywords.
+- A provider without a key is skipped. `python -m src.ai.check` shows which providers and which
+  features work.
+
+**Privacy note (SET-05):** on Gemini's and Mistral's free tiers the provider may use the content
+to improve its products. So we only ever send retrieved passages and the question (never whole files, names,
 emails or other users' data), and SET-05 states this to the user. Use the paid tier or another
 provider for real student data.
 

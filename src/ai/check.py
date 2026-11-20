@@ -2,16 +2,17 @@
 
     python -m src.ai.check
 
-Prints PASS / FAIL for: settings, plain text (chat answers), structured JSON (routing, exams,
-quick add), embeddings (meaning search) and image reading (photos of notes, LIB-13). Never prints
-the API key. Each check is one small request, so it costs almost nothing of the free quota.
+Prints PASS / FAIL for: each provider in LLM_PROVIDER, then plain text (chat answers),
+structured JSON (routing, exams, quick add), embeddings (meaning search) and image reading
+(photos of notes, LIB-13). Never prints the API key. Each check is one small request, so it
+costs almost nothing of the free quota.
 """
 
 import struct
 import sys
 import zlib
 
-from src.ai.llm import LLMError, get_llm
+from src.ai.llm import LLMError, _provider, get_llm, provider_names
 from src.core.config import get_settings
 from src.models.schemas import OcrResult, QuickAdd
 
@@ -41,16 +42,31 @@ def _line(ok: bool, name: str, detail: str) -> bool:
     return ok
 
 
+def _check_providers(names: list[str]) -> int:
+    """One tiny text request per provider, so you see which keys work. Returns how many work."""
+    working = 0
+    for name in names:
+        try:
+            client = _provider(name)()
+            text = client.generate_text("Reply with exactly one word.", "Say: ready")
+            model = getattr(client, "model", "")
+            working += _line(True, f"Provider {name}", f"{model} replied {text[:20]!r}".strip())
+        except LLMError as exc:
+            _line(False, f"Provider {name}", str(exc))
+    return working
+
+
 def main() -> int:
     """Run every check; exit code 0 when all pass."""
-    settings = get_settings()
-    key = settings.GEMINI_API_KEY
-    print(f"Provider: {settings.LLM_PROVIDER}   chat model: {settings.GEMINI_CHAT_MODEL}")
-    if settings.LLM_PROVIDER != "gemini":
-        print("  Offline mode (LLM_PROVIDER=stub): no AI is used. Set LLM_PROVIDER=gemini in .env.")
+    names = [n for n in provider_names() if n != "stub"]
+    print(f"Providers, in order: {get_settings().LLM_PROVIDER}")
+    if not names:
+        print(
+            "  Offline mode (LLM_PROVIDER=stub): no AI is used.\n"
+            "  Set for example LLM_PROVIDER=groq,mistral,gemini and their keys in .env."
+        )
         return 1
-    key_detail = f"set ({len(key)} characters)" if key else "missing in .env"
-    if not _line(bool(key), "API key", key_detail):
+    if not _check_providers(names):
         return 1
     try:
         llm = get_llm()
@@ -58,6 +74,7 @@ def main() -> int:
         _line(False, "Connect", str(exc))
         return 1
 
+    print("Features (each one uses the first provider that answers):")
     results = []
     try:
         text = llm.generate_text("Reply with exactly one word.", "Say: ready")

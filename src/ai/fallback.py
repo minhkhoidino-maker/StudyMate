@@ -1,0 +1,88 @@
+"""Try several AI providers in order (ADR 0007). Set e.g. LLM_PROVIDER=groq,mistral,gemini.
+
+- Text and JSON: the first provider that answers wins. A provider that fails (quota 429, server
+  error, timeout, wrong key) rests for LLM_COOLDOWN_S seconds, so later requests start with the
+  next one instead of waiting on the same error again.
+- Images: only providers that can read images (Gemini) are tried.
+- Embeddings: always the first provider that has them, never a fallback. Vectors from two
+  providers cannot be compared, so mixing them would break search; on failure, search uses keywords.
+- A provider without a key in .env is left out when the client is built; when none has a key,
+  the offline stub answers (labelled "[stub AI]"), so the app keeps working.
+"""
+
+import logging
+import time
+
+from src.ai.llm import LLMClient, LLMError, _provider
+from src.core.config import get_settings
+
+log = logging.getLogger("studymate.ai")
+
+
+def _has(client: LLMClient, hook: str) -> bool:
+    """True when the provider implements `hook` itself instead of the base class default."""
+    return getattr(type(client), hook) is not getattr(LLMClient, hook)
+
+
+class FallbackClient(LLMClient):
+    name = "fallback"
+    _resting_until: dict[str, float] = {}  # provider name → monotonic time; shared by requests
+
+    def __init__(self, names: list[str]) -> None:
+        super().__init__()
+        self.clients: list[LLMClient] = []
+        missing = []
+        for name in names:
+            try:
+                self.clients.append(_provider(name)())
+            except LLMError as exc:  # usually a missing key: skip it, keep the others
+                missing.append(str(exc))
+        for reason in missing:
+            log.warning("AI provider left out: %s", reason)
+        if not self.clients:  # no key set at all: answer offline instead of failing every request
+            log.warning("No AI provider has a key; using the offline stub")
+            self.clients.append(_provider("stub")())
+        self.answered_by = ""  # name of the provider that gave the last answer
+
+    @classmethod
+    def reset(cls) -> None:
+        """Forget which providers are resting (tests)."""
+        cls._resting_until = {}
+
+    def _ordered(self, clients: list[LLMClient]) -> list[LLMClient]:
+        """Ready providers first, resting ones last (still tried when nothing else is left)."""
+        now = time.monotonic()
+        ready = [c for c in clients if self._resting_until.get(c.name, 0.0) <= now]
+        return ready + [c for c in clients if c not in ready]
+
+    def _first_answer(self, clients: list[LLMClient], hook: str, *args):
+        errors = []
+        for attempt, client in enumerate(self._ordered(clients)):
+            if attempt:
+                self.calls += 1  # each extra provider tried is one more LLM call
+            try:
+                result = getattr(client, hook)(*args)
+            except LLMError as exc:
+                errors.append(f"{client.name}: {exc}")
+                if exc.code == "LLM_UNAVAILABLE":
+                    rest = get_settings().LLM_COOLDOWN_S
+                    self._resting_until[client.name] = time.monotonic() + rest
+                log.warning("AI provider %s failed (%s); trying the next one", client.name, exc)
+                continue
+            self._resting_until.pop(client.name, None)
+            self.answered_by = client.name
+            return result
+        raise LLMError("LLM_UNAVAILABLE", "All AI providers failed. " + " | ".join(errors))
+
+    def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        return self._first_answer(self.clients, "_raw_text", system, user, json_mode)
+
+    def _raw_image(self, system: str, image: bytes, mime_type: str) -> str:
+        readers = [c for c in self.clients if _has(c, "_raw_image")]
+        if not readers:
+            return super()._raw_image(system, image, mime_type)
+        return self._first_answer(readers, "_raw_image", system, image, mime_type)
+
+    def _raw_embed(self, texts: list[str]) -> list[list[float]] | None:
+        embedder = next((c for c in self.clients if _has(c, "_raw_embed")), None)
+        return embedder._raw_embed(texts) if embedder else None

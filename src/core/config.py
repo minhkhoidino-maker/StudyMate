@@ -31,13 +31,23 @@ class Settings(BaseSettings):
     CHUNK_CHARS: int = 800
     CHUNK_OVERLAP: int = 100
 
-    # AI (docs/ai-integration.md). LLM_PROVIDER: stub | gemini
+    # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral | openai,
+    # or several separated by commas, tried in order (ADR 0007), e.g. "groq,mistral,gemini"
     LLM_PROVIDER: str = "stub"
     GEMINI_API_KEY: str = ""
     GEMINI_CHAT_MODEL: str = "gemini-3.5-flash"
     GEMINI_EMBED_MODEL: str = "gemini-embedding-001"
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
+    MISTRAL_API_KEY: str = ""
+    MISTRAL_MODEL: str = "mistral-small-latest"
+    # any other OpenAI-compatible endpoint (OpenRouter, OmniRoute, Ollama...)
+    OPENAI_BASE_URL: str = ""
+    OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = ""
     LLM_TIMEOUT_S: float = 20.0
     LLM_MAX_RETRIES: int = 1
+    LLM_COOLDOWN_S: float = 60.0  # a failed provider is tried last for this long
     RETRIEVAL_TOP_K: int = 6
     RETRIEVAL_MIN_SCORE: float = 0.25
 
