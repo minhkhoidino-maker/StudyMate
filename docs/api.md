@@ -35,6 +35,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | DEMO_READ_ONLY | 403 | Write attempt on demo account |
 | GUEST_DISABLED | 403 | Guest sign-in while `GUEST_ENABLED=false` |
 | NO_COURSE | 409 | Planning/task creation with no course (ACC-06) |
+| COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
 | INVALID_TOKEN | 400 | Password reset link unknown, used or expired (ACC-05) |
 | MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09) |
@@ -70,7 +71,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | PATCH | /auth/me | UserUpdate → UserPublic | ACC-07, SET-03 | ✅ |
 | POST | /auth/password/forgot *public* | PasswordForgot → 202 (always the same answer; link written to the server log, no mail server in the MVP) | ACC-05 | ✅ |
 | POST | /auth/password/reset *public* | PasswordReset → 204 (single use, 30 min; signs out every session) | ACC-05 | ✅ |
-| POST | /auth/demo *public* | – → UserPublic + cookie (read-only demo student; 404 until `python -m src.seed --demo`) | ACC-08 | ✅ |
+| POST | /auth/demo *public* | – → UserPublic + cookie (read-only demo student; 404 "not available right now" until `python -m src.seed --demo`, the command is written to the server log, not shown to visitors) | ACC-08 | ✅ |
 | POST | /auth/email | EmailChange → UserPublic (needs the password) | ACC-07 | ✅ |
 | GET | /account/export | → application/zip (data.json + original files) | ACC-10 | ✅ |
 | POST | /account/delete | AccountDelete `{"confirm": "DELETE"}` → 204, cookie cleared; removes files, chunks, index rows, logs | ACC-10 | ✅ |
@@ -82,8 +83,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
 | GET | /courses?include_archived=false | → list[Course] | SET-01 | ✅ |
-| POST | /courses | CourseCreate → Course 201 | SET-01, ACC-06 | ✅ |
-| PATCH | /courses/{id} | CourseUpdate → Course | SET-01 | ✅ |
+| POST | /courses | CourseCreate → Course 201 (`COURSE_CODE_TAKEN` if an active course has this code) | SET-01, ACC-06 | ✅ |
+| PATCH | /courses/{id} | CourseUpdate → Course (`COURSE_CODE_TAKEN` when a new code or unarchiving clashes with an active course) | SET-01 | ✅ |
 
 ## Schedule & dashboard (owner: member 2)
 
