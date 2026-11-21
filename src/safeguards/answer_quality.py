@@ -14,7 +14,7 @@ LIMITS = {"beginner": (40, 260), "normal": (60, 380), "exam_ready": (30, 260)}
 
 REQUIRED: dict[str, tuple[str, ...]] = {
     "beginner": ("example", "check_question"),
-    "normal": ("structure",),
+    "normal": ("structure", "check_question"),  # 2026-11-21: check understanding at normal too
     "exam_ready": ("key_points", "exam_tip"),
 }
 

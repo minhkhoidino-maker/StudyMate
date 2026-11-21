@@ -24,13 +24,13 @@ EXAM_EN = (
 def test_good_answers_pass_their_level() -> None:
     assert check_answer(BEGINNER_VI, "beginner", "vi", has_sources=False) == []
     assert check_answer(EXAM_EN, "exam_ready", "en", has_sources=False) == []
-    assert check_answer(EXAM_EN, "normal", "en", has_sources=False) == ["length"]  # ~50 < 60
+    assert check_answer(EXAM_EN, "normal", "en", has_sources=False) == ["length", "check_question"]
 
 
 def test_each_level_has_its_own_required_rules() -> None:
     plain = "Recursion means a function calls itself. " * 12
     assert set(check_answer(plain, "beginner", "en", False)) == {"example", "check_question"}
-    assert check_answer(plain, "normal", "en", False) == ["structure"]
+    assert set(check_answer(plain, "normal", "en", False)) == {"structure", "check_question"}
     assert set(check_answer(plain, "exam_ready", "en", False)) == {"key_points", "exam_tip"}
 
 
