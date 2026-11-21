@@ -68,6 +68,13 @@ def list_slots(db: Session, user: UserRow) -> list[FreeSlotRow]:
     return list(db.scalars(query.order_by(*order)))
 
 
+def planner_slots(db: Session, user: UserRow) -> list[FreeSlot]:
+    """Slots the planner works with: the saved ones, plus the default week (every day
+    06:00–23:59 free) until the student saves a grid, so a first plan is never empty (ACC-06)."""
+    saved = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    return scheduler.with_default_free(saved, user.id)
+
+
 def _overlaps(a: FreeSlotCreate, b: FreeSlotCreate) -> bool:
     same_day = a.weekday == b.weekday and a.on_date == b.on_date
     return same_day and a.start < b.end and b.start < a.end
@@ -181,7 +188,7 @@ def replace_weekly_slots(
     db.add_all(new_rows)
     db.flush()
 
-    all_slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    all_slots = planner_slots(db, user)
     blocking = [
         FreeSlot.model_validate(r)
         for r in new_rows
@@ -200,7 +207,7 @@ def create_slot(db: Session, user: UserRow, body: FreeSlotCreate) -> FreeSlotRow
     db.flush()
 
     if row.kind in (SlotKind.busy.value, SlotKind.class_time.value):
-        all_slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+        all_slots = planner_slots(db, user)
         _push_sessions_for_blocking_slots(db, user, [FreeSlot.model_validate(row)], all_slots)
 
     db.commit()
@@ -356,7 +363,7 @@ def generate_plan(db: Session, user: UserRow) -> StudyPlan:
     ):
         raise AppError("NO_COURSE", "Add a course before planning", 409)
     now = local_now()
-    slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    slots = planner_slots(db, user)
     fixed = _fixed_sessions(db, user, now)
     sessions, shortfalls = scheduler.build_plan(
         now, _open_tasks(db, user), slots, _prefs(db, user), fixed
@@ -458,7 +465,7 @@ def update_session(
 
         all_plan_sessions = _session_rows(db, row.plan_id)
         others = [StudySession.model_validate(s) for s in all_plan_sessions if s.id != row.id]
-        slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+        slots = planner_slots(db, user)
 
         # Check overlapping sessions with the target move slot
         overlapping = [
@@ -633,7 +640,7 @@ def create_session(db: Session, user: UserRow, body: SessionCreate) -> StudySess
         db.flush()
 
     others = [StudySession.model_validate(s) for s in _session_rows(db, plan.id)]
-    slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    slots = planner_slots(db, user)
     candidate = StudySession(
         id=0,
         plan_id=plan.id,
@@ -688,7 +695,7 @@ def today_view(db: Session, user: UserRow) -> TodayView:
     prefs_row = db.get(StudyPreferencesRow, user.id)
     prefs = StudyPreferences.model_validate(prefs_row) if prefs_row else None
     rows = _session_rows(db, plan.id) if plan else []
-    slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    slots = planner_slots(db, user)
     deadlines = []
     for task in list_tasks(db, user):
         if (
@@ -900,7 +907,7 @@ def next_suggestion(db: Session, user: UserRow) -> StudySuggestion:
     best = max((t for t in tasks.values() if remaining[t.id] > 0), key=rank, default=None)
     if best is None:
         return StudySuggestion(kind="nothing", reason="all tasks have their hours done")
-    slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+    slots = planner_slots(db, user)
     pref_row = db.get(StudyPreferencesRow, user.id)
     prefs = StudyPreferences.model_validate(pref_row) if pref_row else None
     kind = "task" if _in_free_time(slots, now, prefs) else "outside_free_time"

@@ -118,5 +118,14 @@ def chunk_text(text: str, size: int, overlap: int) -> list[str]:
             chunks.append(chunk)
         if end == len(text):
             break
-        start = max(end - overlap, start + 1)
+        start = _word_start(text, max(end - overlap, start + 1), end)
     return chunks
+
+
+def _word_start(text: str, pos: int, limit: int) -> int:
+    """Move a chunk start forward to the beginning of a word, so the overlap never begins in the
+    middle of one ("ase and recursive case"); keep pos when no space comes before `limit`."""
+    if pos == 0 or text[pos - 1].isspace():
+        return pos
+    spaces = [i for i in (text.find(" ", pos, limit), text.find("\n", pos, limit)) if i != -1]
+    return min(spaces) + 1 if spaces else pos

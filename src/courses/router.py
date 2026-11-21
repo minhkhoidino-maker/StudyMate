@@ -21,6 +21,21 @@ def get_owned_course(db: Session, user: UserRow, course_id: int) -> CourseRow:
     return course
 
 
+def check_code_free(db: Session, user: UserRow, code: str, except_id: int | None = None) -> None:
+    """Refuse a second active course with the same code, ignoring case and spaces (SET-01).
+    Archived courses don't count, so a code can be reused after archiving."""
+    wanted = code.strip().lower()
+    query = select(CourseRow).where(CourseRow.user_id == user.id, CourseRow.archived.is_(False))
+    for other in db.scalars(query):
+        if other.id != except_id and other.code.strip().lower() == wanted:
+            raise AppError(
+                "COURSE_CODE_TAKEN",
+                f"You already have a course with the code {other.code}",
+                409,
+                {"course_id": other.id},
+            )
+
+
 @router.get("/courses", response_model=list[Course])
 def list_courses(
     include_archived: bool = False,
@@ -39,6 +54,7 @@ def create_course(
     body: CourseCreate, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
 ) -> CourseRow:
     """Add a course (SET-01, ACC-06)."""
+    check_code_free(db, user, body.code)
     course = CourseRow(user_id=user.id, **body.model_dump())
     db.add(course)
     db.commit()
@@ -54,7 +70,11 @@ def update_course(
 ) -> CourseRow:
     """Rename, recolor or archive a course (SET-01)."""
     course = get_owned_course(db, user, course_id)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    archived = changes.get("archived", course.archived)
+    if not archived and ("code" in changes or "archived" in changes):
+        check_code_free(db, user, changes.get("code", course.code), except_id=course.id)
+    for field, value in changes.items():
         setattr(course, field, value)
     db.commit()
     return course

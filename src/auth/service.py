@@ -18,9 +18,18 @@ from src.models.tables import (
     StudyPreferencesRow,
     UserRow,
 )
+from src.planner.scheduler import DEFAULT_STUDY_END, DEFAULT_STUDY_START
 
 GENERIC_LOGIN_ERROR = "Email or password is incorrect"
 GUEST_EMAIL_DOMAIN = "guest.example.com"  # reserved domain: never a real inbox
+
+
+def new_preferences(user_id: int) -> StudyPreferencesRow:
+    """Study preferences of a new account, with a 08:00–22:00 study window so the first plan
+    doesn't start at 06:00; the student can change it in Settings (SET-02)."""
+    return StudyPreferencesRow(
+        user_id=user_id, preferred_start=DEFAULT_STUDY_START, preferred_end=DEFAULT_STUDY_END
+    )
 
 
 def create_user(db: Session, body: UserCreate) -> UserRow:
@@ -31,7 +40,7 @@ def create_user(db: Session, body: UserCreate) -> UserRow:
     user = UserRow(name=body.name.strip(), email=email, password_hash=hash_password(body.password))
     db.add(user)
     db.flush()
-    db.add(StudyPreferencesRow(user_id=user.id))
+    db.add(new_preferences(user.id))
     db.add(NotificationPreferencesRow(user_id=user.id))
     db.commit()
     return user
@@ -49,7 +58,7 @@ def create_guest(db: Session) -> UserRow:
     )
     db.add(user)
     db.flush()
-    db.add(StudyPreferencesRow(user_id=user.id))
+    db.add(new_preferences(user.id))
     db.add(NotificationPreferencesRow(user_id=user.id))
     seed_guest_data(db, user)
     db.commit()

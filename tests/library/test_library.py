@@ -140,3 +140,14 @@ def test_other_user_cannot_read_file(signed_in: TestClient):
     res = other.get(f"{API}/search", params={"q": "recursion"})
     assert res.status_code == 200
     assert res.json() == []
+
+
+def test_chunks_start_on_a_whole_word() -> None:
+    """LIB-02: the overlap of the next chunk never starts in the middle of a word."""
+    from src.library.parsing import chunk_text
+
+    text = " ".join(f"word{i:03d}" for i in range(400))  # 3,199 characters, no sentence ends
+    chunks = chunk_text(text, size=800, overlap=100)
+    assert len(chunks) > 3
+    assert all(len(c) <= 800 for c in chunks)
+    assert all(c.split()[0].startswith("word") and len(c.split()[0]) == 7 for c in chunks)

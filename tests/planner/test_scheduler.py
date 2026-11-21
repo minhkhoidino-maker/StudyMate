@@ -467,4 +467,21 @@ def test_prefers_full_session_minutes_over_30min_fragments():
         assert (s.end.hour * 60 + s.end.minute) - (s.start.hour * 60 + s.start.minute) == 60
 
 
+# --- Default weekly free time until a grid is saved (SCH-03, ACC-06) ---
 
+
+def test_default_free_week_when_nothing_saved() -> None:
+    from src.planner.scheduler import DEFAULT_FREE_END, DEFAULT_FREE_START, with_default_free
+
+    slots = with_default_free([], user_id=7)
+    assert [s.weekday for s in slots] == list(range(7))
+    assert all(s.start == DEFAULT_FREE_START and s.end == DEFAULT_FREE_END for s in slots)
+    assert all(s.id < 0 for s in slots)  # never stored
+
+
+def test_saved_weekly_slot_turns_the_default_off() -> None:
+    from src.models.schemas import FreeSlot, SlotKind
+    from src.planner.scheduler import with_default_free
+
+    busy = FreeSlot(id=1, user_id=7, kind=SlotKind.busy, weekday=0, start="08:00", end="10:00")
+    assert with_default_free([busy], user_id=7) == [busy]

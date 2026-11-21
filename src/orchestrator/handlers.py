@@ -39,7 +39,16 @@ def _sources_block(hits: list[SearchHit]) -> str:
 
 
 def _as_sources(hits: list[SearchHit]) -> list[Source]:
-    return [Source(**h.model_dump(exclude={"course_id"})) for h in hits]
+    """One source chip per file page: several passages from the same page show one chip, the
+    best-ranked one (hits come sorted by score)."""
+    seen: set[tuple[int, int]] = set()
+    sources = []
+    for h in hits:
+        if (h.file_id, h.page) in seen:
+            continue
+        seen.add((h.file_id, h.page))
+        sources.append(Source(**h.model_dump(exclude={"course_id"})))
+    return sources
 
 
 def answer_question(ctx: "Context") -> Response:
