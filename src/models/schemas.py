@@ -703,6 +703,7 @@ class Request(Schema):  # what the UI sends to the orchestrator
     attached_file_ids: list[int] = []
     page_context: str | None = None  # e.g. "exam:12" from the Ask panel
     explain_level: ExplainLevel = ExplainLevel.normal  # v1.1: CHT-10
+    guided: bool = False  # v1.9: CHT-14 guided tutor mode: one step at a time, recent history
 
 
 class ChatSend(Schema):  # v1.1: browser body for POST /chat; server builds Request
@@ -711,6 +712,7 @@ class ChatSend(Schema):  # v1.1: browser body for POST /chat; server builds Requ
     attached_file_ids: list[int] = []
     page_context: str | None = Field(None, max_length=60)
     explain_level: ExplainLevel = ExplainLevel.normal
+    guided: bool = False  # v1.9: CHT-14 guided tutor mode: one step at a time, recent history
 
 
 class RouteDecision(Schema):  # v1.1: output of the router step (R5)

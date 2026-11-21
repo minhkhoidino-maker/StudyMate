@@ -1986,6 +1986,11 @@ export interface components {
       page_context?: string | null
       /** @default normal */
       explain_level: components['schemas']['ExplainLevel']
+      /**
+       * Guided
+       * @default false
+       */
+      guided: boolean
     }
     /** CoinEvent */
     CoinEvent: {
