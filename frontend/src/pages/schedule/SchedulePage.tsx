@@ -10,8 +10,9 @@ import { Segmented } from '../../components/ui/Form'
 import { ErrorState } from '../../components/ui/States'
 import { addDays, startOfWeek } from '../../lib/dates'
 import { downloadIcs } from '../../lib/ics'
+import { planOutdated, REPLAN_FLAG } from '../../lib/replan'
 import { CalendarView, type View } from './CalendarView'
-import { FreeTimeEditor, REPLAN_FLAG } from './FreeTimeEditor'
+import { FreeTimeEditor } from './FreeTimeEditor'
 import { TasksPanel } from './TasksPanel'
 
 type Tab = 'calendar' | 'tasks' | 'free'
@@ -66,12 +67,10 @@ export default function SchedulePage() {
   const { data: tasks = [] } = useTasks()
 
   // SCH-07: offer a replan after a missed session, a new task or edited free time
-  const planTime = plan ? new Date(plan.created_at).getTime() : 0
-  const dismissedAt = replanFlagTick >= 0 ? readDismissedAt() : 0
-  const flagActive = replanFlagTick >= 0 && readFlag()
-  const hasNewTask = tasks.some((x) => new Date(x.created_at).getTime() > Math.max(planTime, dismissedAt))
-  const hasMissed = plan ? plan.sessions.some((s) => s.status === 'missed') : false
-  const changed = !!plan && (flagActive || hasNewTask || (hasMissed && dismissedAt === 0))
+  // (replanFlagTick re-reads the storage values after Dismiss, Update or a task change)
+  const changed =
+    replanFlagTick >= 0 &&
+    planOutdated(plan, tasks, { flag: readFlag(), dismissedAt: readDismissedAt() })
 
   async function makePlan() {
     setPreview(await generate.mutateAsync())

@@ -93,6 +93,7 @@ def test_delete_account(signed_in):
 def test_demo_not_seeded(client):
     res = client.post(f"{API}/auth/demo")
     assert res.status_code == 404
+    assert "seed" not in res.json()["error"]["message"]  # no developer command for visitors
 
 
 def test_notifications(signed_in):

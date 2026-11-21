@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 
+import { ApiError } from '../../api/client'
 import { useGuest } from '../../api/hooks/auth'
 import { useDemo } from '../../api/hooks/settings'
 import { setLanguage } from '../../i18n'
@@ -59,7 +60,11 @@ export default function LandingPage() {
           <button
             type="button"
             onClick={async () => {
-              await demo.mutateAsync()
+              try {
+                await demo.mutateAsync()
+              } catch {
+                return // the message below says what to do instead
+              }
               navigate('/dashboard', { replace: true })
             }}
             disabled={demo.isPending}
@@ -71,7 +76,9 @@ export default function LandingPage() {
         <p className="max-w-xl text-sm text-muted">{t('auth.guestHint')}</p>
         {demo.isError && (
           <p role="alert" className="text-sm text-danger">
-            {demo.error.message}
+            {demo.error instanceof ApiError && demo.error.status === 404
+              ? t('landing.demoUnavailable')
+              : demo.error.message}
           </p>
         )}
         {guest.isError && (

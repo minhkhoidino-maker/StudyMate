@@ -34,6 +34,14 @@ AUTO_REST_INTERVALS: tuple[tuple[int, int], ...] = (
 )
 # Minimum buffer before and after class time for auto-scheduling (2 hours).
 CLASS_BUFFER_MIN = 120
+# Weekly free time a student has until they save a free-time grid: every day 06:00–23:59, the
+# range of the grid, where unpainted time counts as free (SCH-03, ACC-06).
+DEFAULT_FREE_START = time(6, 0)
+DEFAULT_FREE_END = time(23, 59)
+# Study window written into new accounts' preferences so plans don't start at 06:00; the student
+# can change or clear it in Settings (SET-02).
+DEFAULT_STUDY_START = time(8, 0)
+DEFAULT_STUDY_END = time(22, 0)
 PRIORITY_WEIGHT = {Priority.low: 1.0, Priority.normal: 1.5, Priority.high: 2.0}
 TYPE_WEIGHT = {
     TaskType.exam: 1.3,
@@ -57,6 +65,26 @@ Interval = tuple[int, int]  # (start minute, end minute) on the planner timeline
 def default_hours(task_type: TaskType) -> float:
     """Estimated hours used when a task is created without est_hours (SCH-02)."""
     return DEFAULT_HOURS[task_type]
+
+
+def with_default_free(slots: list[FreeSlot], user_id: int) -> list[FreeSlot]:
+    """Add the default week (every day 06:00–23:59 free) when no weekly slot was ever saved
+    (SCH-03, ACC-06). Saving the grid replaces it: every weekly cell is then stored."""
+    if any(s.weekday is not None for s in slots):
+        return slots
+    default = [
+        FreeSlot(
+            id=-(day + 1),  # not stored: negative ids never clash with real rows
+            user_id=user_id,
+            kind=SlotKind.free,
+            weekday=day,
+            on_date=None,
+            start=DEFAULT_FREE_START,
+            end=DEFAULT_FREE_END,
+        )
+        for day in range(7)
+    ]
+    return default + slots
 
 
 def _tz(tz: tzinfo | None) -> tzinfo:

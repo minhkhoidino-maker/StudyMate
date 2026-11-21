@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from src.db import utcnow
 from src.models.schemas import (
-    FreeSlot,
     NotificationPreferencesUpdate,
     NotificationType,
     RiskLevel,
@@ -85,7 +84,7 @@ def _add(
 def refresh(db: Session, user: UserRow, now: datetime | None = None) -> None:
     """Create due reminders and alerts, drop ones older than 30 days (NTF-01, NTF-02, NTF-03)."""
     from src.planner import scheduler
-    from src.planner.service import current_plan_row, list_slots, local_now
+    from src.planner.service import current_plan_row, local_now, planner_slots
 
     prefs = preferences(db, user)
     text = TEXT.get(user.language, TEXT["en"])
@@ -131,7 +130,7 @@ def refresh(db: Session, user: UserRow, now: datetime | None = None) -> None:
                 )
 
     if prefs.deadline_alert:
-        slots = [FreeSlot.model_validate(s) for s in list_slots(db, user)]
+        slots = planner_slots(db, user)
         for task in tasks.values():
             left = task.deadline - local
             if left.total_seconds() <= 0:

@@ -35,10 +35,16 @@ Times are local wall-clock (APP_TIMEZONE). All arithmetic is in **whole minutes*
 | `DEFAULT_HOURS` | assignment 6, lab 4, quiz 3, exam 10, self_study 2 | used when `est_hours` is empty (SCH-02) |
 | `AUTO_REST_INTERVALS` | 11:00–13:00, 17:00–19:00 | default daily rest windows skipped by the planner (configurable via `StudyPreferences.daily_rest_intervals`, SET-02) |
 | `CLASS_BUFFER_MIN` | 120 | default buffer before & after class times skipped by the planner (configurable via `StudyPreferences.class_buffer_hours`, SET-02) |
+| `DEFAULT_FREE_START`, `DEFAULT_FREE_END` | 06:00, 23:59 | weekly free time used until the student saves a free-time grid: every day, the grid's range, where unpainted time counts as free (`with_default_free`, ACC-06) |
+| `DEFAULT_STUDY_START`, `DEFAULT_STUDY_END` | 08:00, 22:00 | `preferred_start` / `preferred_end` written into a new account's preferences (signup, guest, demo), so plans don't start at 06:00; the student can change them in Settings (SET-02) |
 
 ## Step 1: build the free timeline
 
 For each day `d` from `today` to `today + horizon_days` (inclusive, but not after the latest deadline):
+
+*If the student has never saved a weekly grid (no weekly slot of any kind), the service uses the
+default week instead: every day `DEFAULT_FREE_START`–`DEFAULT_FREE_END` free (`planner_slots`). Saving
+the grid stores every weekly cell, so the default no longer applies.*
 
 1. Start with weekly `free` slots whose `weekday == d.weekday()` plus one-off `free` slots with `on_date == d`.
 2. Subtract:

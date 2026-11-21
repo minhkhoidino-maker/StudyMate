@@ -16,6 +16,7 @@ from sqlalchemy import select
 
 from src.auth.account import DEMO_EMAIL
 from src.auth.guest_seed import seed_guest_data
+from src.auth.service import new_preferences
 from src.core.config import get_settings
 from src.core.security import hash_password, new_token
 from src.db import SessionLocal, init_db
@@ -28,7 +29,6 @@ from src.models.tables import (
     NotificationPreferencesRow,
     QuestionRow,
     StoredFileRow,
-    StudyPreferencesRow,
     UserRow,
 )
 from src.planner import service as planner
@@ -92,7 +92,7 @@ def seed_demo() -> None:
         )
         db.add(user)
         db.flush()
-        db.add(StudyPreferencesRow(user_id=user.id))
+        db.add(new_preferences(user.id))
         db.add(NotificationPreferencesRow(user_id=user.id))
         seed_guest_data(db, user)
         db.commit()

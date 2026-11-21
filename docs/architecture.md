@@ -68,7 +68,8 @@ UI  POST /chat {text, conversation_id?, page_context?}
 1. **Parse** (LIB-02, M3): PDF → one text per page (`pypdf`); PPTX → one per slide; DOCX → split
    every ~3000 characters as "pages"; TXT/MD → page 1..n every ~3000 characters.
 2. **Chunk**: per page, windows of `CHUNK_CHARS=800` characters with `CHUNK_OVERLAP=100`, cut at
-   the nearest sentence end or whitespace. Each chunk stores file_id, page, chunk_index, text,
+   the nearest sentence end or whitespace; the next chunk's overlap starts at the beginning of a
+   word, never inside one. Each chunk stores file_id, page, chunk_index, text,
    flagged. Metadata course/upload date come from the file row.
 3. **Index**: `retrieval.search.index_chunks` adds chunks to FTS5 (`unicode61 remove_diacritics 2`,
    so "đệ quy" matches "de quy"). Embeddings (Gemini `GEMINI_EMBED_MODEL`) stored in
@@ -79,7 +80,8 @@ UI  POST /chat {text, conversation_id?, page_context?}
    embedding, chunk embedding)` over the top 30 FTS candidates plus top 30 by cosine. Keep the
    keyword-only path as the fallback when embeddings are missing. Measure before/after with a
    retrieval benchmark (eval/cases/retrieval.jsonl: query → expected file + page).
-6. **Provenance**: every answer carries `Source(file_id, file_name, page, chunk_id, score, snippet)`;
+6. **Provenance**: every answer carries `Source(file_id, file_name, page, chunk_id, score, snippet)`,
+   one per file page (several passages from one page show one chip);
    shared-library files carry `source` and `license` (LIB-11).
 
 ## Diagrams

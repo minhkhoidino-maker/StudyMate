@@ -82,6 +82,9 @@ data/                  runtime only: SQLite db + uploads. Git-ignored. Never com
   Conversation → lead; Course/FreeSlot/Task/StudySession/StudyPlan → member 2;
   Folder/StoredFile/Chunk/Source → member 3; Exam*/Question/Answer/Attempt → member 4;
   Feedback/Notification → member 5.
+- Who is who (confirmed by the lead 2026-11-20): lead = Khôi, member 2 = Phong, member 4 = Khoa.
+  Member 3 and member 5: names not written here yet; the lead adds them. Use these roles in branch
+  prefixes (`lead/`, `m2/` …) and in LOGBOOK rows.
 
 ## 5. Backend rules
 
@@ -146,9 +149,16 @@ data/                  runtime only: SQLite db + uploads. Git-ignored. Never com
 - One PR = one use case (or one schema change). PR description uses the template in
   `.github/pull_request_template.md`.
 - Before opening a PR: `ruff check .`, `pytest`, and (frontend) `npm run lint && npm run build` all pass.
-- **Every work session that changes the repo adds one row to [LOGBOOK.md](LOGBOOK.md)**: who,
-  which AI tool, what, which files, how it was verified. AI tools: write the row for the human you
-  are working for; ask them their name if you don't know it.
+- **Every work session that changes the repo adds one row to [LOGBOOK.md](LOGBOOK.md)**: week,
+  who, which AI tool, what, which files, how it was verified. AI tools: write the row for the human
+  you are working for; ask them their name if you don't know it.
+- **Weeks in the logbook are counted from the project start, Sunday 2026-10-25,** in 7-day blocks
+  (Sunday to Saturday) and written as words: First (25–31 Oct), Second (1–7 Nov), Third (8–14 Nov),
+  Fourth (15–21 Nov), Fifth (22–28 Nov), and so on. Never write the course's week numbers there.
+  The table and the formula are at the top of LOGBOOK.md.
+- New logbook rows go **only at the bottom of the Entries table**; never put headings, notes or
+  other tables between rows, and write `\|` for a `|` inside a cell. Weekly summaries and
+  allocations go in the "Weekly plans and summaries" section at the end of the file.
 - Important design decisions → a short ADR in `docs/decisions/NNNN-title.md`.
 - A use case is "done" only when: code + tests + docs/api.md updated + LOGBOOK row + (if UI)
   both languages and both themes checked.

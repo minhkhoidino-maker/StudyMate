@@ -93,6 +93,40 @@ def _find_hours(low: str) -> float | None:
     return value if 0.5 <= value <= 100 else None
 
 
+# Where the "when / how long" part of a sentence starts: the title is the text before it.
+_TITLE_END = re.compile(
+    r"(?<!\w)(?:due|deadline|by|before|hạn(?:\s*nộp)?|trước|nộp vào|in \d{1,3} days?|"
+    r"\d{1,3} ngày|next week|tuần sau|tuần tới|"
+    + "|".join(p for p, _ in RELATIVE)
+    + "|"
+    + "|".join(WEEKDAYS)
+    + r"|about|around|khoảng|tầm|~|need|needs|cần|takes?|mất)(?!\w)"
+    r"|\d{4}-\d{1,2}-\d{1,2}|(?<![\d:])\d{1,2}[/-]\d{1,2}|\d{1,2}[:h]\d{2}"
+    r"|\d+(?:[.,]\d+)?\s*(?:h|hours?|hrs?|giờ|tiếng)(?![\w\d])"
+    r"|(?<!\w)(?:" + HIGH_WORDS + "|" + LOW_WORDS + r")(?!\w)",
+    re.IGNORECASE,
+)
+_TRAILING = re.compile(
+    r"(?:[\s,;:–(-]|(?<!\w)(?:on|at|this|next|coming|vào|lúc|ngày|is|là)(?!\w))+$", re.I
+)
+_LEADING_VERB = re.compile(r"^(?:submit|finish|do|nộp|làm|hoàn thành)\s+", re.IGNORECASE)
+TITLE_MAX = 120
+
+
+def short_title(text: str) -> str:
+    """Task title for the rules fallback: the words before the deadline, time or hours, e.g.
+    "OOP lab 3 due Friday 23:59, about 4 hours" → "OOP lab 3" (DSH-05). Falls back to the
+    whole sentence when that leaves too little."""
+    full = text.strip().rstrip(".")
+    match = _TITLE_END.search(full)
+    title = full[: match.start()] if match else full
+    title = _TRAILING.sub("", title).strip()
+    title = _LEADING_VERB.sub("", title).strip()
+    if len(title) < 3:
+        return full[:TITLE_MAX]
+    return (title[0].upper() + title[1:])[:TITLE_MAX]
+
+
 def parse_fields(text: str, now: datetime) -> dict:
     """Return deadline, est_hours, type, priority and title found in the text (DSH-05)."""
     low = text.lower()
@@ -110,5 +144,5 @@ def parse_fields(text: str, now: datetime) -> dict:
         "est_hours": _find_hours(low),
         "type": task_type,
         "priority": priority,
-        "title": text.strip().rstrip(".")[:120],
+        "title": short_title(text),
     }

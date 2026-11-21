@@ -12,7 +12,8 @@ Use case(s): <!-- e.g. SCH-04 -->
 ## Contract updates
 - [ ] docs/api.md updated for new/changed endpoints
 - [ ] schemas.py unchanged, or this is a schema-only PR with docs/schema-changelog.md updated
-- [ ] LOGBOOK.md row added (who, AI tool, what, files, how verified)
+- [ ] LOGBOOK.md row added at the bottom of the Entries table (week as First, Second… since
+      Sun 2026-10-25, who, AI tool, what, files, how verified)
 
 ## AI tools used
 <!-- Tool + model, what it generated, what you changed and checked yourself. -->
