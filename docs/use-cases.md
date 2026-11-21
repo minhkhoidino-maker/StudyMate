@@ -237,7 +237,7 @@ Totals: ✅ 93 · 🟡 4 · ⬜ 3 · ⏸ 2 = 102 (after the 2026-11-21 fixes, ro
 | CHT-02 | ✅ | Khôi (r4, r5) | |
 | CHT-03 | ✅ | Khôi (r1, r5, r9); Khôi (r49) | One source chip per file page since r49 (several passages from one page showed repeated chips) |
 | CHT-04 | ✅ | Khôi (r1) | |
-| CHT-05 | 🟡 | Khôi (r1; r15 docs) | Code still declines short general questions ("What holiday is today?"); the new rule waits for IDEA-001 Phase 3. A pasted homework question without "do it for me" wording ("Bài 1 (2 điểm): Viết hàm…") passes every rule and can be answered in full: `explain_general.md` has no graded-work rule (fix approved 2026-11-20) |
+| CHT-05 | 🟡 | Khôi (r1; r15 docs) | Code still declines short general questions ("What holiday is today?"); the new rule waits for IDEA-001 Phase 3. A pasted homework question without "do it for me" wording ("Bài 1 (2 điểm): Viết hàm…") passes every rule and can be answered in full: `explain_general.md` has no graded-work rule (a fix was built in PRs #11 and #12 but closed without merging on 2026-11-21) |
 | CHT-06 | ✅ | Khôi (r4, r5); Khoa (r43) | |
 | CHT-07 | ✅ | Khôi (r4, r5) | |
 | CHT-08 | ✅ | Khôi (r5) | |
