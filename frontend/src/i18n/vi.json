@@ -212,7 +212,10 @@
       "replan": "Xếp lại lịch",
       "pick": "Bạn muốn nói tới mục nào?",
       "gone": "Mục này không còn nữa. Có thể nó đã được sửa ở nơi khác."
-    }
+    },
+    "guided": "Học từng bước",
+    "guidedHint": "Gia sư từng bước: mỗi lượt một bước nhỏ kèm một câu hỏi. Lời giải đầy đủ chỉ có sau khi bạn thử.",
+    "guidedPrivate": "Chat riêng tư: chế độ từng bước không nhớ được các tin trước."
   },
   "pages": {
     "schedule": "Lịch học",

@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   FileText,
+  Footprints,
   GraduationCap,
   Info,
   Mic,
@@ -54,6 +55,28 @@ const DRAFT_KEY = 'studymate.chatDraft'
 // Answers received in this tab, by message id. A new chat remounts the thread once it gets its
 // id (?c=), and stored messages have no quick replies or checks, so keep the live ones here.
 const liveResponses = new Map<number, ChatResponse>()
+// CHT-14: guided tutor mode stays on for the whole conversation (this tab only)
+const GUIDED_KEY = 'studymate.guided.'
+// The next-step button "Học … từng bước" / "Teach me … step by step" turns guided mode on
+const STEP_BY_STEP = /^(Học .+ từng bước|Teach me .+ step by step)$/
+
+function readGuided(id: number | null): boolean {
+  try {
+    return id !== null && sessionStorage.getItem(GUIDED_KEY + id) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeGuided(id: number | null, on: boolean) {
+  if (id === null) return
+  try {
+    if (on) sessionStorage.setItem(GUIDED_KEY + id, '1')
+    else sessionStorage.removeItem(GUIDED_KEY + id)
+  } catch {
+    // storage blocked: the toggle still works until the page reloads
+  }
+}
 export const SHOW_WHY_KEY = 'studymate.showWhy'
 
 function readPref(key: string, fallback: string): string {
@@ -91,6 +114,7 @@ export function ChatThread({
   const [turns, setTurns] = useState<Turn[]>([])
   const [text, setText] = useState(() => initialText ?? readPref(DRAFT_KEY, ''))
   const [level, setLevel] = useState<Level>('normal')
+  const [guided, setGuided] = useState(() => readGuided(initialId))
   const [attached, setAttached] = useState<number[]>(initialFileId ? [initialFileId] : [])
   const [picking, setPicking] = useState(false)
   const [listening, setListening] = useState(false)
@@ -167,7 +191,12 @@ export function ChatThread({
     bottom.current?.scrollIntoView({ block: 'end' })
   }, [turns.length, send.isPending])
 
-  async function submit(value: string) {
+  function toggleGuided(on: boolean) {
+    setGuided(on)
+    writeGuided(conversationId, on)
+  }
+
+  async function submit(value: string, guidedNow = guided) {
     const trimmed = value.trim()
     if (!trimmed || send.isPending) return
     setText('')
@@ -178,6 +207,7 @@ export function ChatThread({
       page_context: pageContext,
       attached_file_ids: attached,
       explain_level: level,
+      guided: guidedNow,
     }
     let res: ChatResponse
     try {
@@ -196,6 +226,7 @@ export function ChatThread({
     }
     if (res.message_id) liveResponses.set(res.message_id, res)
     if (res.conversation_id && res.conversation_id !== conversationId) {
+      writeGuided(res.conversation_id, guidedNow) // the remounted thread keeps the mode
       setConversationId(res.conversation_id)
       onConversation?.(res.conversation_id)
     }
@@ -344,7 +375,12 @@ export function ChatThread({
                           <button
                             key={reply}
                             type="button"
-                            onClick={() => void submit(reply)}
+                            onClick={() => {
+                              if (STEP_BY_STEP.test(reply)) {
+                                toggleGuided(true)
+                                void submit(reply, true)
+                              } else void submit(reply)
+                            }}
                             className="pressable rounded-full bg-accent-soft px-3 py-1.5 text-sm hover:bg-surface-3"
                           >
                             {reply}
@@ -505,6 +541,20 @@ export function ChatThread({
                 </select>
               </label>
               <button
+                type="button"
+                aria-pressed={guided}
+                onClick={() => toggleGuided(!guided)}
+                title={t('chat.guidedHint')}
+                className={`pressable flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm ${
+                  guided
+                    ? 'bg-accent-soft font-semibold text-accent'
+                    : 'text-muted hover:bg-surface-2 hover:text-ink'
+                }`}
+              >
+                <Footprints size={16} strokeWidth={1.5} aria-hidden />
+                <span className={compact ? 'sr-only' : 'max-sm:sr-only'}>{t('chat.guided')}</span>
+              </button>
+              <button
                 type="submit"
                 disabled={!text.trim() || send.isPending}
                 aria-label={t('chat.send')}
@@ -514,6 +564,11 @@ export function ChatThread({
               </button>
             </div>
           </form>
+          {guided && me.data && !me.data.save_chat_history && (
+            <p role="status" className="pt-2 text-center text-xs text-warn">
+              {t('chat.guidedPrivate')}
+            </p>
+          )}
           {!compact && (
             <p className="pt-2 text-center text-xs text-muted">{t('chat.disclaimer')}</p>
           )}

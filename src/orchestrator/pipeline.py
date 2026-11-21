@@ -28,7 +28,13 @@ from src.ai.llm import LLMClient, LLMError, load_prompt
 from src.models.schemas import Request, Response, Route, RouteDecision, SafetyKind
 from src.models.tables import SafetyEventRow, UserRow
 from src.orchestrator import handlers
-from src.orchestrator.rules import CRISIS_REASON, SUPPORT_REASON, classify_by_rules
+from src.orchestrator.rules import (
+    CRISIS_REASON,
+    DATE_REASON,
+    GUIDED_REASON,
+    SUPPORT_REASON,
+    classify_by_rules,
+)
 from src.safeguards.injection import is_flagged
 from src.safeguards.policy import detect_language
 from src.safeguards.wellbeing import detect_mood
@@ -53,8 +59,16 @@ def log_safety(db: Session, user_id: int | None, kind: SafetyKind, detail: str) 
     db.add(SafetyEventRow(user_id=user_id, kind=kind.value, detail=detail[:500]))
 
 
-def route_request(text: str, last_route: Route | None, llm: LLMClient) -> RouteDecision:
-    """Pick the capability for a request: rules first, then the LLM, then safe defaults (R5)."""
+def route_request(
+    text: str, last_route: Route | None, llm: LLMClient, guided: bool = False
+) -> RouteDecision:
+    """Pick the capability for a request: rules first, then the LLM, then safe defaults (R5).
+
+    In guided tutor mode (CHT-14) a message routed to clarify, general (not a date or crisis) or
+    fallback is a step of the lesson ("cho mình gợi ý", an attempt at an answer) and goes to
+    `explain`. The LLM router still runs first, so cheating and off-topic requests that only the
+    LLM catches are still declined.
+    """
     if is_flagged(text):
         return RouteDecision(
             route=Route.decline, confidence=0.95, decided_by="rules", reason="injection"
@@ -82,6 +96,13 @@ def route_request(text: str, last_route: Route | None, llm: LLMClient) -> RouteD
     low_confidence = decision.decided_by == "llm" and decision.confidence < MIN_LLM_CONFIDENCE
     if low_confidence and decision.route != Route.decline:
         decision.route = Route.clarify
+    lesson_step = decision.route in (Route.clarify, Route.fallback) or (
+        decision.route == Route.general and decision.reason != DATE_REASON
+    )
+    if guided and lesson_step:
+        decision.route = Route.explain
+        decision.reason = f"{GUIDED_REASON} ({decision.reason})"
+        return decision
     # CHT-04: at most one clarifying question in a row, then give the best possible answer.
     if decision.route == Route.clarify and last_route == Route.clarify:
         decision.route = Route.fallback
@@ -107,7 +128,7 @@ def run(
 ) -> tuple[Response, RouteDecision]:
     """Run one request through the pipeline and return the response and the routing decision."""
     lang = detect_language(request.text)
-    decision = route_request(request.text, last_route, llm)
+    decision = route_request(request.text, last_route, llm, guided=request.guided)
     if decision.route == Route.decline:
         kind = (
             SafetyKind.injection_in_chat

@@ -28,11 +28,13 @@ from src.models.schemas import (
     Source,
     TaskStatus,
 )
-from src.models.tables import StoredFileRow, TaskRow
-from src.orchestrator.messages import QUICK_REPLIES, SUPPORT_REPLIES, msg
+from src.models.tables import MessageRow, StoredFileRow, TaskRow
+from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REPLIES, msg
+from src.orchestrator.next_steps import teacher_replies
 from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON
 from src.retrieval.search import search
-from src.safeguards.answer_quality import check_answer
+from src.safeguards.answer_quality import check_answer, check_guided
+from src.safeguards.policy import detect_language
 from src.safeguards.wellbeing import detect_mood, detect_situation
 
 EXTRACT_CHARS = 220  # characters per passage in the offline (no-AI) answer
@@ -73,6 +75,9 @@ def answer_question(ctx: "Context") -> Response:
     route = ctx.decision.route
     level = ctx.request.explain_level.value
     mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
+    if ctx.request.guided:
+        return guided_answer(ctx, hits, mood)
+    replies = teacher_replies(ctx.request.text, ctx.lang)  # next steps, built by code
     if hits:
         try:
             text, checks = compose_answer(
@@ -85,11 +90,22 @@ def answer_question(ctx: "Context") -> Response:
             )
             text = f"{msg('ai_unavailable', ctx.lang)}\n\n{quotes}"
             checks = ["fallback_extractive", "sources_attached"]
-        return Response(route=route, text=text, sources=_as_sources(hits), checks_passed=checks)
+        return Response(
+            route=route,
+            text=text,
+            sources=_as_sources(hits),
+            checks_passed=checks,
+            quick_replies=replies,
+        )
     label = msg("not_from_files", ctx.lang)
     try:
         general, checks = compose_answer(ctx.llm, ctx.request.text, level, ctx.lang, [], mood=mood)
-        return Response(route=route, text=f"{label}\n\n{general}", checks_passed=checks)
+        return Response(
+            route=route,
+            text=f"{label}\n\n{general}",
+            checks_passed=checks,
+            quick_replies=replies,
+        )
     except LLMError:
         return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))
 
@@ -214,6 +230,111 @@ def compose_answer(
         if len(failed_again) < len(failed):
             text, failed = second, failed_again
     return text, checks + ([] if failed else ["protocol"])
+
+
+GUIDED_HISTORY = 6  # CHT-14: messages of this conversation the tutor may read
+REVEAL = re.compile(
+    r"(xem\s+lời\s+giải|cho\s+(mình|tôi|em)\s+(xem\s+)?(đáp\s+án|lời\s+giải)|giải\s+luôn|"
+    r"show\s+(me\s+)?the\s+(full\s+)?(solution|answer)|just\s+tell\s+me|full\s+solution)",
+    re.IGNORECASE,
+)
+
+
+def _lesson_history(ctx: "Context") -> list[tuple[str, str]]:
+    """The last GUIDED_HISTORY messages before this one, oldest first, as (role, text).
+
+    Private chats (SET-05) store no texts, so they have no history.
+    """
+    rows = ctx.db.scalars(
+        select(MessageRow)
+        .where(MessageRow.conversation_id == ctx.request.conversation_id)
+        .order_by(MessageRow.id.desc())
+        .limit(GUIDED_HISTORY + 1)
+    ).all()
+    if rows and rows[0].role == "user" and rows[0].text == ctx.request.text:
+        rows = rows[1:]  # the message being answered, already added by the chat service
+    return [(r.role, r.text) for r in reversed(rows[:GUIDED_HISTORY])]
+
+
+def _history_block(history: list[tuple[str, str]]) -> str:
+    if not history:
+        return "<history>\n(none: this is the start of the lesson)\n</history>"
+    turns = "\n".join(
+        f'<turn role="{"student" if role == "user" else "tutor"}">{text[:1500]}</turn>'
+        for role, text in history
+    )
+    return f"<history>\n{turns}\n</history>"
+
+
+def compose_guided(
+    llm: "LLMClient",
+    message: str,
+    lang: str,
+    hits: list[SearchHit],
+    history: list[tuple[str, str]],
+    mood: str | None = None,
+) -> tuple[str, list[str]]:
+    """One guided tutor turn (CHT-14), checked by `check_guided`; rewritten once if it fails.
+
+    Returns the text and the checks it passed ("guided" when every rule holds). Raises LLMError.
+    """
+    language = "Vietnamese" if lang == "vi" else "English"
+    parts = [
+        f"Reply in {language}.",
+        f"Student asked for the full solution: {'yes' if REVEAL.search(message) else 'no'}",
+    ]
+    if mood == "stressed":
+        parts.append("Student mood: stressed")
+    parts.append(_history_block(history))
+    if hits:
+        parts.append(_sources_block(hits))
+    parts.append(f"<message>{message}</message>")
+    user = "\n".join(parts)
+    system = load_prompt("guided_tutor")
+    text = _tidy(llm.generate_text(system, user))
+    failed = check_guided(text, lang, bool(hits))
+    if failed:
+        retry = (
+            f"{user}\n\n<previous_answer>\n{text}\n</previous_answer>\n"
+            f"The previous answer failed these rules: {', '.join(failed)}. Rewrite it so it passes "
+            "every rule. Reply with the new answer only."
+        )
+        try:
+            second = _tidy(llm.generate_text(system, retry))
+        except LLMError:
+            second = ""
+        failed_again = check_guided(second, lang, bool(hits)) if second else failed
+        if len(failed_again) < len(failed):
+            text, failed = second, failed_again
+    checks = ["guided"] + (["sources_attached"] if hits else [])
+    if history:
+        checks.append("history")
+    return text, checks if not failed else [c for c in checks if c != "guided"]
+
+
+def lesson_language(text: str, history: list[tuple[str, str]], default: str) -> str:
+    """The lesson's language from everything the student wrote, not just this message: a reply
+    that is only code ("if n == 1: return 1") must not switch a Vietnamese lesson to English."""
+    student = [t for role, t in history if role == "user"] + [text]
+    return detect_language(" ".join(student)) if history else default
+
+
+def guided_answer(ctx: "Context", hits: list[SearchHit], mood: str | None) -> Response:
+    """Guided tutor mode (CHT-14): one step, one question, full solution only after a try."""
+    history = _lesson_history(ctx)
+    lang = lesson_language(ctx.request.text, history, ctx.lang)
+    replies = GUIDED_REPLIES[lang]
+    try:
+        text, checks = compose_guided(ctx.llm, ctx.request.text, lang, hits, history, mood)
+    except LLMError:
+        return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", lang))
+    return Response(
+        route=ctx.decision.route,
+        text=text,
+        sources=_as_sources(hits),
+        checks_passed=checks,
+        quick_replies=replies,
+    )
 
 
 def clarify(ctx: "Context") -> Response:

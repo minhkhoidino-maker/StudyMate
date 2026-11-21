@@ -81,6 +81,8 @@ SUPPORT_REASON = "student sounds stressed"
 CRISIS_REASON = "crisis words"
 # CHT-02 / ADR 0008: "lab 3 is done", "move tonight's session": a confirm card from the planner
 ACTION_REASON = "chat action on a task or session"
+# CHT-14: guided tutor mode, a message that no rule sends elsewhere is a step of the lesson
+GUIDED_REASON = "guided tutor step"
 DATE_PATTERNS = _rx(
     r"\b(hôm nay|nay)\b.{0,12}\b(thứ mấy|ngày (mấy|bao nhiêu|gì)|là ngày)\b",
     r"^\s*(bây giờ là |giờ là |bây giờ )?mấy giờ( rồi)?\s*[?!.]*\s*$",

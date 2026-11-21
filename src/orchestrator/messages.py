@@ -210,3 +210,10 @@ SUPPORT_REPLIES: dict[str, list[str]] = {
 def msg(key: str, lang: str, **values: str) -> str:
     """Return the fixed text for key in lang ("vi" or "en")."""
     return MESSAGES[key].get(lang, MESSAGES[key]["en"]).format(**values)
+
+
+# CHT-14: guided tutor mode, under every step
+GUIDED_REPLIES: dict[str, list[str]] = {
+    "en": ["Give me a hint", "Show me the full solution", "Got it, next step"],
+    "vi": ["Cho mình gợi ý", "Cho mình xem lời giải", "Hiểu rồi, tiếp đi"],
+}

@@ -61,7 +61,7 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | CHT-11 | "Why this answer?" panel | Could | – | L | Route, decided_by, sources with scores, checks passed; hideable in Settings |
 | CHT-12 | Voice input | Could | – | M5 | Browser speech recognition (vi + en); text editable before send |
 | CHT-13 | Suggested prompts | Could | – | M5+M2 | 4 prompts from rules on deadlines, not from the LLM |
-| CHT-14 | Guided tutor mode (1-1) | Could | – | L | "Guide me" toggle; AI asks one question at a time and gives hints in steps (hint → partial step → full explanation only after the student tries); graded homework is never solved in full (same policy as CHT-05); cites the user's files when it uses them; *2026-11-20: teacher rules (hints first, check understanding) and the supporter role built without a toggle, see IDEA-004* |
+| CHT-14 | Guided tutor mode (1-1) | Could | – | L | "Guide me" toggle; AI asks one question at a time and gives hints in steps (hint → partial step → full explanation only after the student tries); graded homework is never solved in full (same policy as CHT-05); cites the user's files when it uses them; *2026-11-20: teacher rules (hints first, check understanding) and the supporter role built without a toggle, see IDEA-004*; *2026-11-21: built as the "Học từng bước" toggle (asks first, one step + one question per turn, the last 6 messages as memory, full solution only when asked or after two attempts), see ADR 0009* |
 
 ## 4. Schedule (SCH). Main deterministic capability (R2)
 

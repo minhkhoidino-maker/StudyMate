@@ -166,7 +166,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
-| POST | /chat | ChatSend → Response (incl. `decided_by`) | CHT-01–07, CHT-10, EXM-15 | ✅ |
+| POST | /chat | ChatSend → Response (incl. `decided_by`); `ChatSend.guided=true` = guided tutor mode: reads the last 6 messages, one step per turn (v1.9, ADR 0009) | CHT-01–07, CHT-10, CHT-14, EXM-15 | ✅ |
 | GET | /chat/suggestions | → list[str] (4 prompts from rules, not the LLM) | CHT-13 | ✅ |
 | GET | /conversations?q= | → list[Conversation] (pinned first, newest first) | CHT-08 | ✅ |
 | GET | /conversations/{id}/messages | → list[Message] | CHT-08 | ✅ |

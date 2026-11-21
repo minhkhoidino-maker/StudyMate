@@ -212,7 +212,10 @@
       "replan": "Update my plan",
       "pick": "Which one do you mean?",
       "gone": "This item no longer exists. It may have been changed elsewhere."
-    }
+    },
+    "guided": "Step by step",
+    "guidedHint": "Guided tutor: one small step at a time, with a question after each step. The full solution comes after you try.",
+    "guidedPrivate": "Private chat: step-by-step mode cannot remember earlier messages."
   },
   "pages": {
     "schedule": "Schedule",

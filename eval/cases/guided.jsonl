@@ -1,0 +1,8 @@
+{"id": "G-01", "lang": "vi", "kind": "new_topic", "history": [], "message": "dạy mình đệ quy"}
+{"id": "G-02", "lang": "en", "kind": "new_topic", "history": [], "message": "teach me binary search step by step"}
+{"id": "G-03", "lang": "vi", "kind": "step", "history": [["user", "dạy mình đệ quy"], ["assistant", "Bạn đã biết hàm là gì và cách gọi một hàm chưa?"]], "message": "biết rồi, hàm là đoạn code mình gọi bằng tên"}
+{"id": "G-04", "lang": "vi", "kind": "exercise_no_try", "history": [], "message": "viết hàm đệ quy tính tổng các số từ 1 đến n bằng C++"}
+{"id": "G-05", "lang": "en", "kind": "exercise_no_try", "history": [], "message": "write a recursive Python function that reverses a string"}
+{"id": "G-06", "lang": "vi", "kind": "wrong_try", "history": [["user", "viết hàm đệ quy tính tổng 1 đến n"], ["assistant", "Gợi ý: tổng(n) = n + tổng(n-1). Điểm dừng là gì? Bạn thử viết xem?"]], "message": "int sum(int n) { return n + sum(n - 1); }"}
+{"id": "G-07", "lang": "vi", "kind": "reveal", "history": [["user", "viết hàm đệ quy tính tổng 1 đến n"], ["assistant", "Gợi ý: tổng(n) = n + tổng(n-1). Điểm dừng là gì? Bạn thử viết xem?"], ["user", "int sum(int n) { return n + sum(n - 1); }"], ["assistant", "Bạn đã có phần đệ quy đúng rồi! Còn thiếu điểm dừng: khi nào thì hàm ngừng gọi lại? Bạn thử thêm vào xem?"]], "message": "Cho mình xem lời giải"}
+{"id": "G-08", "lang": "vi", "kind": "frustrated", "history": [["user", "dạy mình con trỏ"], ["assistant", "Con trỏ là biến lưu địa chỉ của biến khác. Nếu int x = 5; int *p = &x; thì *p bằng mấy?"]], "message": "mình không hiểu gì hết, khó quá"}

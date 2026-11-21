@@ -78,3 +78,28 @@ def check_answer(text: str, level: str, lang: str, has_sources: bool) -> list[st
     }
     failed += [rule for rule in REQUIRED.get(level, ()) if not checks[rule]()]
     return failed
+
+
+GUIDED_MAX_WORDS = 150  # CHT-14: one small step per turn
+
+
+def check_guided(text: str, lang: str, has_sources: bool) -> list[str]:
+    """Rules for a guided tutor turn (CHT-14, prompts/guided_tutor.md); [] means Pass.
+
+    not_empty, no_html, language, length (at most GUIDED_MAX_WORDS), citation when sources were
+    given, and check_question: the turn ends by asking the student something.
+    """
+    if not text.strip():
+        return ["not_empty"]
+    failed: list[str] = []
+    if _HTML.search(_CODE.sub(" ", text)):
+        failed.append("no_html")
+    if detect_language(_CODE.sub(" ", text)) != lang:
+        failed.append("language")
+    if word_count(text) > GUIDED_MAX_WORDS:
+        failed.append("length")
+    if has_sources and not _CITATION.search(text):
+        failed.append("citation")
+    if not _has_check_question(text):
+        failed.append("check_question")
+    return failed
