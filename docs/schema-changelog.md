@@ -3,6 +3,16 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.9, 2026-11-21 (Khoa, M2): guided tutor mode flag
+
+From CHT-14 / [ADR 0009](decisions/0009-guided-tutor.md). One field on two request shapes, no
+table change (the flag is not stored; the chat page keeps the toggle). Marked `# v1.9` in the
+code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `ChatSend.guided`, `Request.guided` (bool, default false) | "Học từng bước" toggle: the answer teaches one step at a time, asks before revealing a full solution, and may read the last 6 messages of the conversation (CHT-14) |
+
 ## v1.8, 2026-11-20 (Khoa, M2): chat actions on tasks and study sessions
 
 From the CHT-02 extension (ADR 0008): the chat can propose changes to existing tasks and
