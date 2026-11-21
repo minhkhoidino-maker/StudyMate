@@ -36,7 +36,15 @@ export default function LibraryPage() {
   const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
   const [scope, setScope] = useState<Scope>({ kind: 'all' })
-  const [query, setQuery] = useState(params.get('q') ?? '')
+  const urlQuery = params.get('q') ?? ''
+  const [query, setQuery] = useState(urlQuery)
+  // LIB-06: the top-bar search sets ?q= also while the Library is already open, so follow a new
+  // ?q= here. Opening a file drops ?q= from the URL; that must not clear the search box.
+  const [lastUrlQuery, setLastUrlQuery] = useState(urlQuery)
+  if (urlQuery !== lastUrlQuery) {
+    setLastUrlQuery(urlQuery)
+    if (urlQuery) setQuery(urlQuery)
+  }
   const [tag, setTag] = useState<string | null>(null)
   const folders = useFolders()
   const files = useFiles({

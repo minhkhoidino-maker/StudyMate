@@ -1,10 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import i18n, { setLanguage, type Language } from '../../i18n'
 import { api, ApiError, type Model } from '../client'
 
 export type User = Model<'UserPublic'>
 
 export const meKey = ['auth', 'me'] as const
+
+/**
+ * SET-03: a new account takes the language the student picked on the landing page. The server
+ * writes notifications and chat suggestions in the account language, so they now match the UI
+ * instead of defaulting to Vietnamese. If saving fails, the account keeps its default.
+ */
+async function adoptUiLanguage(user: User): Promise<User> {
+  const ui = i18n.language as Language
+  if (user.language === ui) return user
+  try {
+    return await api<User>('/auth/me', { method: 'PATCH', body: { language: ui } })
+  } catch {
+    return user
+  }
+}
 
 /** The signed-in user, or null when signed out (ACC-02). */
 export function useMe() {
@@ -27,14 +43,18 @@ export function useSignIn() {
   return useMutation({
     mutationFn: (body: Model<'LoginRequest'>) =>
       api<User>('/auth/signin', { method: 'POST', body }),
-    onSuccess: (user) => qc.setQueryData(meKey, user),
+    onSuccess: (user) => {
+      setLanguage(user.language as Language) // SET-03: an existing account keeps its language
+      qc.setQueryData(meKey, user)
+    },
   })
 }
 
 export function useSignUp() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: Model<'UserCreate'>) => api<User>('/auth/signup', { method: 'POST', body }),
+    mutationFn: async (body: Model<'UserCreate'>) =>
+      adoptUiLanguage(await api<User>('/auth/signup', { method: 'POST', body })),
     onSuccess: (user) => qc.setQueryData(meKey, user),
   })
 }
@@ -63,7 +83,7 @@ export function useUpdateMe() {
 export function useGuest() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => api<User>('/auth/guest', { method: 'POST' }),
+    mutationFn: async () => adoptUiLanguage(await api<User>('/auth/guest', { method: 'POST' })),
     onSuccess: (user) => {
       qc.clear()
       qc.setQueryData(meKey, user)
