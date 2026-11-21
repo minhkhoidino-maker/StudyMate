@@ -19,12 +19,33 @@ STRESSED = re.compile(
     r"falling behind|too much work)",
     re.IGNORECASE,
 )
+# What happened, so the supporter answers that instead of guessing (IDEA-004)
+BAD_GRADE = re.compile(
+    r"(điểm\s+(kém|thấp|tệ|xấu)|bị\s+\d+([.,]\d+)?\s+điểm|được\s+(có\s+)?\d+([.,]\d+)?\s+điểm|"
+    r"rớt\s+môn|trượt\s+môn|thi\s+(rớt|trượt|tạch)|tạch\s+môn|"
+    r"bad\s+(grade|mark|score)|low\s+(grade|mark|score)|failed\s+(my|the|a)\s+\w+)",
+    re.IGNORECASE,
+)
+WORKLOAD = re.compile(
+    r"(nhiều\s+deadline|deadline\s+dồn|nhiều\s+bài|quá\s+tải|không\s+theo\s+kịp|"
+    r"too\s+much\s+work|so\s+many\s+deadlines|can'?t\s+keep\s+up|falling\s+behind)",
+    re.IGNORECASE,
+)
 
 
 def detect_mood(text: str) -> str | None:
-    """Return "crisis", "stressed" or None (IDEA-004)."""
+    """Return "crisis", "stressed" or None (IDEA-004). A bad grade counts as stressed."""
     if CRISIS.search(text):
         return "crisis"
-    if STRESSED.search(text):
+    if STRESSED.search(text) or BAD_GRADE.search(text):
         return "stressed"
     return None
+
+
+def detect_situation(text: str) -> str:
+    """What the stress is about: "bad_grade", "workload" or "unclear" (IDEA-004)."""
+    if BAD_GRADE.search(text):
+        return "bad_grade"
+    if WORKLOAD.search(text):
+        return "workload"
+    return "unclear"

@@ -51,6 +51,9 @@ type Props = {
 }
 
 const DRAFT_KEY = 'studymate.chatDraft'
+// Answers received in this tab, by message id. A new chat remounts the thread once it gets its
+// id (?c=), and stored messages have no quick replies or checks, so keep the live ones here.
+const liveResponses = new Map<number, ChatResponse>()
 export const SHOW_WHY_KEY = 'studymate.showWhy'
 
 function readPref(key: string, fallback: string): string {
@@ -129,7 +132,8 @@ export function ChatThread({
         response:
           m.role === 'user'
             ? undefined
-            : ({
+            : (liveResponses.get(m.id) ??
+              ({
                 route: m.route ?? 'fallback',
                 text: m.text,
                 sources: m.sources,
@@ -137,7 +141,7 @@ export function ChatThread({
                 quick_replies: [],
                 checks_passed: [],
                 message_id: m.id,
-              } as ChatResponse),
+              } as ChatResponse)),
       })),
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -190,6 +194,7 @@ export function ChatThread({
         return // shown by the error state below
       }
     }
+    if (res.message_id) liveResponses.set(res.message_id, res)
     if (res.conversation_id && res.conversation_id !== conversationId) {
       setConversationId(res.conversation_id)
       onConversation?.(res.conversation_id)

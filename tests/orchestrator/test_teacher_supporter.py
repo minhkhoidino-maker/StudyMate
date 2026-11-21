@@ -10,9 +10,9 @@ from src.ai.llm import LLMClient
 from src.ai.stub import StubClient
 from src.db import SessionLocal
 from src.models.tables import RequestLogRow, SafetyEventRow
-from src.orchestrator.handlers import compose_answer
+from src.orchestrator.handlers import compose_answer, support_request
 from src.orchestrator.messages import SUPPORT_REPLIES
-from src.safeguards.wellbeing import detect_mood
+from src.safeguards.wellbeing import detect_mood, detect_situation
 
 API = "/api/v1"
 
@@ -110,3 +110,30 @@ def test_teacher_is_told_the_mood() -> None:
     calm = Recorder()
     compose_answer(calm, "What is recursion?", "normal", "en", [])
     assert "Student mood" not in calm.users[0]
+
+
+@pytest.mark.parametrize(
+    "text,situation",
+    [
+        ("hôm nay mình nản quá, mình bị điểm kém", "bad_grade"),
+        ("giữa kỳ mình được có 3 điểm", "bad_grade"),
+        ("I failed my midterm", "bad_grade"),
+        ("tuần này nhiều deadline quá", "workload"),
+        ("too much work, I can't keep up", "workload"),
+        ("mình mệt mỏi quá", "unclear"),
+    ],
+)
+def test_detect_situation(text: str, situation: str) -> None:
+    assert detect_situation(text) == situation
+
+
+def test_a_bad_grade_alone_gets_the_supporter() -> None:
+    assert detect_mood("mình bị điểm kém môn toán") == "stressed"
+
+
+def test_support_request_carries_situation_and_weak_topics() -> None:
+    now = datetime(2026, 11, 21, 10, 0, tzinfo=UTC)
+    user = support_request("mình bị điểm kém", "vi", now, ["- Lab 3 (due Mon)"], ["recursion"])
+    assert "Situation (from code): bad_grade" in user
+    assert "Weak topics from recent practice: recursion" in user
+    assert "- Lab 3 (due Mon)" in user and "<message>mình bị điểm kém</message>" in user

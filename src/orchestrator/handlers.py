@@ -33,7 +33,7 @@ from src.orchestrator.messages import QUICK_REPLIES, SUPPORT_REPLIES, msg
 from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON
 from src.retrieval.search import search
 from src.safeguards.answer_quality import check_answer
-from src.safeguards.wellbeing import detect_mood
+from src.safeguards.wellbeing import detect_mood, detect_situation
 
 EXTRACT_CHARS = 220  # characters per passage in the offline (no-AI) answer
 
@@ -116,15 +116,27 @@ def _upcoming(ctx: "Context", now: datetime) -> list[str]:
     return [f"- {r.title} (due {r.deadline.astimezone(tz):%a %d/%m %H:%M})" for r in rows]
 
 
+def support_request(
+    text: str, lang: str, now: datetime, deadlines: list[str], weak: list[str]
+) -> str:
+    """What the supporter model sees: the student's own deadlines and weak topics (names only)."""
+    language = "Vietnamese" if lang == "vi" else "English"
+    return (
+        f"Now: {_date_line(now, 'en')}. Reply in {language}.\n"
+        f"Upcoming deadlines:\n{chr(10).join(deadlines) if deadlines else '- none'}\n"
+        f"Weak topics from recent practice: {', '.join(weak) if weak else 'none'}\n"
+        f"Situation (from code): {detect_situation(text)}\n"
+        f"<message>{text}</message>"
+    )
+
+
 def support(ctx: "Context", now: datetime) -> Response:
     """The supporter: name the feeling, one small next step from real deadlines, offer help
     (IDEA-004). Never a diagnosis; falls back to fixed warm text without AI."""
-    deadlines = _upcoming(ctx, now)
-    language = "Vietnamese" if ctx.lang == "vi" else "English"
-    user = (
-        f"Now: {_date_line(now, 'en')}. Reply in {language}.\n"
-        f"Upcoming deadlines:\n{chr(10).join(deadlines) if deadlines else '- none'}\n"
-        f"<message>{ctx.request.text}</message>"
+    from src.planner.service import weak_topics
+
+    user = support_request(
+        ctx.request.text, ctx.lang, now, _upcoming(ctx, now), weak_topics(ctx.db, ctx.user)[:3]
     )
     replies = SUPPORT_REPLIES[ctx.lang]
     try:
