@@ -371,3 +371,19 @@ def test_why_needs_a_seen_question(signed_in: TestClient):
     qid = next(iter(answer_key(exam["id"])))
     res = signed_in.post(f"{API}/questions/{qid}/why", json={"answer": "x"})
     assert res.status_code == 409
+
+
+def test_review_list_reads_old_questions_without_a_rubric(signed_in: TestClient) -> None:
+    """A question made before schema v1.6 has rubric = NULL in an upgraded database (EXM-04)."""
+    from sqlalchemy import update
+
+    from src.db import SessionLocal
+    from src.models.tables import QuestionRow
+
+    exam = make_exam(signed_in)
+    with SessionLocal() as db:
+        db.execute(update(QuestionRow).where(QuestionRow.exam_id == exam["id"]).values(rubric=None))
+        db.commit()
+    res = signed_in.get(f"{API}/exams/{exam['id']}/questions")
+    assert res.status_code == 200, res.text
+    assert all(q["rubric"] == [] for q in res.json())

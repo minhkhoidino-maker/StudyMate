@@ -297,8 +297,14 @@ def delete_exam(db: Session, user: UserRow, exam_id: int) -> None:
 
 
 def _review(row: QuestionRow) -> QuestionReview:
-    """A question as its owner may see it: no answer until it was seen in practice (EXM-16)."""
-    review = QuestionReview.model_validate(row)
+    """A question as its owner may see it: no answer until it was seen in practice (EXM-16).
+
+    Questions created before schema v1.6 have rubric = NULL in an upgraded local database
+    (the column was added without a default); they are read as "no rubric" instead of failing.
+    """
+    data = {name: getattr(row, name) for name in QuestionReview.model_fields}
+    data["rubric"] = data["rubric"] or []
+    review = QuestionReview.model_validate(data)
     if row.status == UNVERIFIED:
         return review.model_copy(update={"correct_answer": None, "explanation": None})
     return review
