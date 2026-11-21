@@ -212,18 +212,18 @@ in the same PR that changes the status.
 ✅ works in the review (this is not the full "done" definition of AGENTS.md section 8) ·
 🟡 partly: an acceptance rule fails or is missing · ⬜ not built · ⏸ deferred or skipped by the lead
 
-Totals: ✅ 91 · 🟡 6 · ⬜ 3 · ⏸ 2 = 102.
+Totals: ✅ 93 · 🟡 4 · ⬜ 3 · ⏸ 2 = 102 (after the 2026-11-21 fixes, row 49).
 
 | ID | Status | Built by | Notes from the 2026-11-20 check |
 |---|---|---|---|
 | ACC-01 | ✅ | Khôi (r1) | |
 | ACC-02 | ✅ | Khôi (r1) | |
-| ACC-03 | 🟡 | Khôi (r1, r5) | After sign-out, Back can bring back the previous page with the old user's name, files and coins (browser back-forward cache; 401s are not handled globally) |
+| ACC-03 | ✅ | Khôi (r1, r5); Khôi (r49) | Fixed 2026-11-21 (r49): any 401 clears cached pages and signs the student out in the app, and a page restored by Back is checked again, so Back after sign-out lands on sign-in |
 | ACC-04 | ✅ | Khôi (r5) | |
 | ACC-05 | ✅ | Khôi (r4, r5) | Reset link is printed in the server log (no mail server) |
-| ACC-06 | 🟡 | Khôi (r5) | Step 2 says all time is free by default, but nothing is saved unless the grid is painted: a new student has 0 free hours and every plan is empty |
+| ACC-06 | ✅ | Khôi (r5); Khôi (r49) | Fixed 2026-11-21 (r49): until a grid is saved, the planner uses every day 06:00–23:59 as free time, so the first plan is not empty |
 | ACC-07 | ✅ | Khôi (r4, r5) | |
-| ACC-08 | ✅ | Khôi (r4, r5) | Without `python -m src.seed --demo` the landing button shows a developer message |
+| ACC-08 | ✅ | Khôi (r4, r5); Khôi (r49) | Fixed 2026-11-21 (r49): without `python -m src.seed --demo`, visitors see "not available right now" and a pointer to Try as guest; the command goes to the server log |
 | ACC-09 | ⏸ | – | Deferred by the lead (2026-10-26) |
 | ACC-10 | ✅ | Khôi (r4, r5) | |
 | ACC-11 | ✅ | Khôi (r3); Phong (r18) | |
@@ -231,11 +231,11 @@ Totals: ✅ 91 · 🟡 6 · ⬜ 3 · ⏸ 2 = 102.
 | DSH-02 | ✅ | Khôi (r5); Phong (r19, r21, r25) | |
 | DSH-03 | ✅ | Khôi (r4, r5); Phong (r21, r25) | |
 | DSH-04 | ✅ | Khôi (r5) | |
-| DSH-05 | ✅ | Khôi (r4, r5) | With real Gemini the parse took about 20 s and fell back to the rules; the fallback title is the whole sentence |
+| DSH-05 | ✅ | Khôi (r4, r5); Khôi (r49) | With real Gemini the parse took about 20 s and fell back to the rules; the fallback title is short since r49 ("OOP lab 3", not the whole sentence) |
 | DSH-06 | ✅ | Khôi (r4, r5) | |
-| CHT-01 | ✅ | Khôi (r1, r4, r5) | Real Gemini answers took 30–60 s, over the 20 s timeout, so students got the quoted-passages fallback; Markdown is shown raw; the AI is given only the first 300 characters of each passage; no memory of earlier messages |
+| CHT-01 | ✅ | Khôi (r1, r4, r5); Khôi (r49) | Real Gemini answers took 30–60 s, over the 20 s timeout, so students got the quoted-passages fallback; the AI is given only the first 300 characters of each passage; no memory of earlier messages. Markdown is rendered since r49 |
 | CHT-02 | ✅ | Khôi (r4, r5) | |
-| CHT-03 | ✅ | Khôi (r1, r5, r9) | |
+| CHT-03 | ✅ | Khôi (r1, r5, r9); Khôi (r49) | One source chip per file page since r49 (several passages from one page showed repeated chips) |
 | CHT-04 | ✅ | Khôi (r1) | |
 | CHT-05 | 🟡 | Khôi (r1; r15 docs) | Code still declines short general questions ("What holiday is today?"); the new rule waits for IDEA-001 Phase 3. A pasted homework question without "do it for me" wording ("Bài 1 (2 điểm): Viết hàm…") passes every rule and can be answered in full: `explain_general.md` has no graded-work rule (fix approved 2026-11-20) |
 | CHT-06 | ✅ | Khôi (r4, r5); Khoa (r43) | |
@@ -245,15 +245,15 @@ Totals: ✅ 91 · 🟡 6 · ⬜ 3 · ⏸ 2 = 102.
 | CHT-10 | ✅ | Khôi (r4, r5) | |
 | CHT-11 | ✅ | Khôi (r5) | |
 | CHT-12 | ✅ | Khôi (r5) | |
-| CHT-13 | ✅ | Khôi (r4, r5) | Prompts follow the account language (default Vietnamese), not the UI language |
+| CHT-13 | ✅ | Khôi (r4, r5); Khôi (r49) | Fixed 2026-11-21 (r49): a new account takes the language chosen on the landing page, and signing in switches the UI to the account language |
 | CHT-14 | ⬜ | Use case written by Khoa (r12) | Not built |
 | SCH-01 | ✅ | Khôi (r5); Phong (r17, r22, r24, r37, r38) | |
 | SCH-02 | ✅ | Khôi (r4, r5); Phong (r30, r32–36) | |
-| SCH-03 | ✅ | Khôi (r4, r5); Phong (r17, r26, r27) | Default free time is never saved for an untouched grid (see ACC-06); grid cells are read out as "0 06:00" |
-| SCH-04 | ✅ | Khôi (r4); Phong (r19–21, r25, r29, r40) | With no study window set, plans start at 06:00 |
+| SCH-03 | ✅ | Khôi (r4, r5); Phong (r17, r26, r27); Khôi (r49) | Fixed 2026-11-21 (r49): the untouched grid now counts as free time (see ACC-06); grid cells are read out with the day name ("Monday 06:00 Free") |
+| SCH-04 | ✅ | Khôi (r4); Phong (r19–21, r25, r29, r40); Khôi (r49) | Fixed 2026-11-21 (r49): new accounts get a 08:00–22:00 study window, so plans no longer start at 06:00 (editable in Settings) |
 | SCH-05 | ✅ | Khôi (r4, r5); Phong (r40) | |
 | SCH-06 | ✅ | Khôi (r4, r5); Phong (r22, r26, r27) | |
-| SCH-07 | ✅ | Khôi (r4, r5); Phong (r30, r31, r40, r41) | |
+| SCH-07 | ✅ | Khôi (r4, r5, r50); Phong (r30, r31, r40, r41) | Fixed 2026-11-21 (r50): the "Your plan changed" bar no longer comes back after Update plan; marking a session missed raises it once, and old missed sessions kept in every new plan no longer count |
 | SCH-08 | ✅ | Khôi (r4, r5); Phong (r30) | |
 | SCH-09 | ✅ | Khôi (r5); Phong (r19, r23, r26–29) | |
 | SCH-10 | ✅ | Khôi (r4, r5); Phong (r28) | |
@@ -287,11 +287,11 @@ Totals: ✅ 91 · 🟡 6 · ⬜ 3 · ⏸ 2 = 102.
 | EXM-24 | ✅ | Khoa (r44) | Essay grading not yet tried with real Gemini (r44) |
 | EXM-25 | ✅ | Khoa (r44) | |
 | LIB-01 | ✅ | Khôi (r4, r5); Khoa (r44) | |
-| LIB-02 | ✅ | Khôi (r4) | Chunks can start in the middle of a word ("ase and recursive case") |
+| LIB-02 | ✅ | Khôi (r4); Khôi (r49) | Fixed 2026-11-21 (r49): a chunk's overlap starts at the beginning of a word |
 | LIB-03 | ✅ | Khôi (r1, r4) | |
 | LIB-04 | ✅ | Khôi (r4, r5) | |
 | LIB-05 | ✅ | Khôi (r5, r9) | |
-| LIB-06 | ✅ | Khôi (r4, r6) | Vietnamese queries on English notes: hit@3 0.00 offline; the top-bar search does nothing while the Library is open, and it never searches exams or chats |
+| LIB-06 | ✅ | Khôi (r4, r6); Khôi (r49) | Vietnamese queries on English notes: hit@3 0.00 offline; the top-bar search never searches exams or chats. The top-bar search works while the Library is open since r49 |
 | LIB-07 | ✅ | Khôi (r4, r5) | |
 | LIB-08 | ✅ | Khôi (r4, r5) | Good summary with real Gemini, but it took 91 s |
 | LIB-09 | ✅ | Khôi (r4, r5) | |
@@ -306,14 +306,14 @@ Totals: ✅ 91 · 🟡 6 · ⬜ 3 · ⏸ 2 = 102.
 | PRG-05 | ✅ | Khoa (r43) | |
 | PRG-06 | ✅ | Khoa (r44) | |
 | PRG-07 | ✅ | Khoa (r44) | |
-| PRG-08 | ✅ | Khoa (r44, r45) | On a 360 px screen the penguin and the Ask button cover the Quick add button |
+| PRG-08 | ✅ | Khoa (r44, r45); Khôi (r49) | Fixed 2026-11-21 (r49): on phones the penguin is hidden and the Ask button is a small round icon, so Quick add is no longer covered |
 | NTF-01 | ✅ | Khôi (r4, r5) | |
 | NTF-02 | ✅ | Khôi (r4) | |
-| NTF-03 | ✅ | Khôi (r5) | Texts follow the account language, not the UI language |
+| NTF-03 | ✅ | Khôi (r5); Khôi (r49) | Fixed 2026-11-21 (r49): texts follow the account language, which now matches the UI (see CHT-13) |
 | NTF-04 | ⏸ | – | Skipped by the lead (r8) |
-| SET-01 | ✅ | Khôi (r1, r5) | The same course code can be added twice; colour buttons are read out as hex codes |
+| SET-01 | ✅ | Khôi (r1, r5); Khôi (r49) | Fixed 2026-11-21 (r49): an active course code can't be added twice (warning while typing, `COURSE_CODE_TAKEN` from the server); colour buttons have names |
 | SET-02 | ✅ | Khôi (r5); Phong (r21, r24, r25) | |
-| SET-03 | ✅ | Khôi (r5); Phong (r38) | The language chosen on the landing page is not saved to the account |
+| SET-03 | ✅ | Khôi (r5); Phong (r38); Khôi (r49) | Fixed 2026-11-21 (r49): the landing-page language is saved to a new account |
 | SET-04 | ✅ | Khôi (r4, r5) | |
 | SET-05 | ✅ | Khôi (r5) | |
 | WEL-01 | ⬜ | Use case written by Khoa (r12) | Not built, no owner |

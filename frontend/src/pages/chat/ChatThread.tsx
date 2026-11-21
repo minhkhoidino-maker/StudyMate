@@ -14,6 +14,7 @@ import {
 } from '../../api/hooks/chat'
 import { useFiles } from '../../api/hooks/library'
 import { Segmented } from '../../components/ui/Form'
+import { Markdown } from '../../components/ui/Markdown'
 import { ErrorState } from '../../components/ui/States'
 import { ActionCardView } from './ActionCards'
 
@@ -232,13 +233,16 @@ export function ChatThread({
             <span className="sr-only">
               {turn.role === 'user' ? t('chat.you') : t('chat.assistant')}
             </span>
-            <p
-              className={`max-w-[42rem] whitespace-pre-wrap rounded-md px-3.5 py-2.5 ${
-                turn.role === 'user' ? 'bg-accent-soft' : 'bg-surface-2'
-              }`}
-            >
-              {turn.text}
-            </p>
+            {turn.role === 'user' ? (
+              <p className="max-w-[42rem] whitespace-pre-wrap rounded-md bg-accent-soft px-3.5 py-2.5">
+                {turn.text}
+              </p>
+            ) : (
+              <Markdown
+                text={turn.text}
+                className="max-w-[42rem] rounded-md bg-surface-2 px-3.5 py-2.5"
+              />
+            )}
             {turn.response && turn.response.sources.length > 0 && (
               <ul aria-label={t('chat.sources')} className="flex flex-wrap gap-2">
                 {turn.response.sources.map((s) => (

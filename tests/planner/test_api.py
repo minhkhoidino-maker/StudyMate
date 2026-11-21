@@ -430,3 +430,47 @@ def test_blocking_slots_push_sessions_down(signed_in: TestClient) -> None:
     assert past_res.status_code == 409
     assert past_res.json()["error"]["code"] == "MOVE_REJECTED"
 
+
+# --- First plan without a saved free-time grid (ACC-06) and the default study window (SET-02) ---
+
+
+def _course_and_task(client: TestClient, days: int = 3, hours: float = 4) -> int:
+    course = client.post(f"{API}/courses", json={"code": "CSC2", "name": "Data"}).json()
+    task = client.post(
+        f"{API}/tasks",
+        json={
+            "course_id": course["id"],
+            "title": "Lab",
+            "type": "lab",
+            "deadline": _soon(days),
+            "est_hours": hours,
+        },
+    )
+    assert task.status_code == 201
+    return task.json()["id"]
+
+
+def test_new_account_gets_a_study_window(signed_in: TestClient) -> None:
+    prefs = signed_in.get(f"{API}/settings/study-preferences").json()
+    assert prefs["preferred_start"].startswith("08:00")
+    assert prefs["preferred_end"].startswith("22:00")
+
+
+def test_first_plan_without_saved_free_time_is_not_empty(signed_in: TestClient) -> None:
+    _course_and_task(signed_in)
+    assert signed_in.get(f"{API}/free-slots").json() == []  # nothing saved, the grid shows free
+    plan = signed_in.post(f"{API}/plans/generate", json={}).json()
+    assert plan["sessions"], plan.get("shortfalls")
+    assert all("08:00:00" <= s["start"] and s["end"] <= "22:00:00" for s in plan["sessions"])
+    deadline = signed_in.get(f"{API}/dashboard/today").json()["deadlines"][0]
+    assert deadline["risk"] != "red"
+
+
+def test_saved_grid_replaces_the_default_free_time(signed_in: TestClient) -> None:
+    _course_and_task(signed_in)
+    all_busy = [
+        {"kind": "busy", "weekday": d, "start": "06:00:00", "end": "23:59:00"} for d in range(7)
+    ]
+    assert signed_in.put(f"{API}/free-slots/weekly", json=all_busy).status_code == 200
+    plan = signed_in.post(f"{API}/plans/generate", json={}).json()
+    assert plan["sessions"] == [] and plan["shortfalls"]

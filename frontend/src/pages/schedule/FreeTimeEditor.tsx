@@ -26,6 +26,7 @@ import {
   toMinutes,
   useTimeFormat,
 } from '../../lib/dates'
+import { markPlanChanged } from '../../lib/replan'
 
 type Kind = 'class' | 'busy'
 type Paint = Kind | 'erase'
@@ -33,7 +34,6 @@ const START = 6 * 60
 const END = 24 * 60
 const STEP = 30 // grid cell = 30 minutes (slots < 30 min are ignored by the planner)
 const ROWS = (END - START) / STEP
-export const REPLAN_FLAG = 'studymate.freeTimeChanged'
 
 /** Grid of kinds: grid[weekday][row]. null represents free time. */
 type Grid = (Kind | null)[][]
@@ -115,11 +115,7 @@ export function FreeTimeEditor() {
     try {
       await replace.mutateAsync(fromGrid(grid))
       setDirty(false)
-      try {
-        localStorage.setItem(REPLAN_FLAG, '1')
-      } catch {
-        // storage blocked: no replan reminder
-      }
+      markPlanChanged()
       setMessage({ ok: true, text: t('freeTime.saved') })
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : t('common.error') })
@@ -179,7 +175,10 @@ export function FreeTimeEditor() {
                     <button
                       key={d}
                       type="button"
-                      aria-label={`${d} ${rowTime} ${kind ? t(`freeTime.kinds.${kind}`) : t('freeTime.kinds.free')}`}
+                      aria-label={`${addDays(monday, d).toLocaleDateString(
+                        i18n.language === 'vi' ? 'vi-VN' : 'en-GB',
+                        { weekday: 'long' },
+                      )} ${rowTime} ${kind ? t(`freeTime.kinds.${kind}`) : t('freeTime.kinds.free')}`}
                       title={`${rowTime} - ${kind ? t(`freeTime.kinds.${kind}`) : t('freeTime.kinds.free')}`}
                       onPointerDown={() => {
                         painting.current = true
@@ -247,7 +246,7 @@ function Exceptions({ slots, lang }: { slots: FreeSlot[]; lang: string }) {
         start: `${form.start}:00`,
         end: `${form.end}:00`,
       })
-      localStorage.setItem(REPLAN_FLAG, '1')
+      markPlanChanged()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
     }

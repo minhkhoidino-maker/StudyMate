@@ -90,3 +90,35 @@ def test_no_hits_is_labelled_not_from_files(signed_in: TestClient) -> None:
     body = _chat(signed_in, "Explain what a hash table is")
     assert "not from your files" in body["text"]
     assert body["sources"] == []
+
+
+def test_one_source_chip_per_page(signed_in: TestClient) -> None:
+    """Two passages from the same page give one chip, not two (CHT-03)."""
+    with SessionLocal() as db:
+        user_id = db.scalar(select(UserRow.id))
+        file = StoredFileRow(
+            user_id=user_id,
+            name="Recursion.md",
+            file_type="md",
+            size_bytes=10,
+            storage_path="x",
+            status="ready",
+        )
+        db.add(file)
+        db.flush()
+        chunks = [
+            ChunkRow(file_id=file.id, page=1, chunk_index=i, text=text)
+            for i, text in enumerate(
+                [
+                    "A recursive function has a base case that stops the recursion.",
+                    "The recursive case calls the function again; the base case ends it.",
+                ]
+            )
+        ]
+        db.add_all(chunks)
+        db.flush()
+        index_chunks(db, chunks)
+        db.commit()
+    body = _chat(signed_in, "What does my lecture say about the recursion base case?")
+    assert body["route"] == "retrieval"
+    assert [(s["file_name"], s["page"]) for s in body["sources"]] == [("Recursion.md", 1)]

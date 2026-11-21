@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { markPlanChanged } from '../../lib/replan'
 import { api, ApiError, type Model } from '../client'
 
 export type Task = Model<'Task'>
@@ -164,7 +165,8 @@ export function useUpdateSession() {
   return useMutation({
     mutationFn: ({ id, body }: { id: number; body: Model<'SessionUpdate'> }) =>
       api<StudySession>(`/sessions/${id}`, { method: 'PATCH', body }),
-    onSuccess: () => {
+    onSuccess: (_session, { body }) => {
+      if (body.status === 'missed') markPlanChanged() // SCH-07: offer a replan
       qc.invalidateQueries({ queryKey: ['sessions'] })
       qc.invalidateQueries({ queryKey: ['tasks'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })

@@ -172,24 +172,29 @@ export function AppShell() {
       {/* Floating Ask StudyMate (every page except Chat). Page bottom padding keeps it off content. */}
       {!onChat && (
         <div className="fixed bottom-20 right-4 z-30 md:bottom-6 md:right-6">
+          {/* Phones: a round icon button, so it covers as little of the page as possible */}
           <button
             type="button"
             onClick={() => setAskOpen(true)}
-            className="pressable relative flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-accent-ink shadow-lg hover:bg-accent-hover"
+            aria-label={t('common.askStudyMate')}
+            className="pressable relative flex size-11 items-center justify-center gap-2 rounded-full bg-accent text-sm font-medium text-accent-ink shadow-lg hover:bg-accent-hover md:w-auto md:px-4"
           >
             <MessageCircle size={16} strokeWidth={1.5} aria-hidden />
-            {t('common.askStudyMate')}
+            <span className="hidden md:inline">{t('common.askStudyMate')}</span>
           </button>
-          {/* Cánh Cụt sits on the button, sways, and now and then says something to ask (PRG-08) */}
+          {/* Cánh Cụt sits on the button, sways, and now and then says something to ask (PRG-08).
+              Not on phones: with its speech bubble it covered page content at 360 px. */}
           {!onShop && (
-            <Mascot
-              size={76}
-              pose="sit"
-              greet
-              lines="shop.chatLines"
-              bubble="left"
-              className="sway pointer-events-none absolute right-2 bottom-[calc(100%-6px)]"
-            />
+            <span className="hidden md:block">
+              <Mascot
+                size={76}
+                pose="sit"
+                greet
+                lines="shop.chatLines"
+                bubble="left"
+                className="sway pointer-events-none absolute right-2 bottom-[calc(100%-6px)]"
+              />
+            </span>
           )}
         </div>
       )}

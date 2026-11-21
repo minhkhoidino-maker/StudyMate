@@ -40,7 +40,8 @@
     "signIn": "Sign in",
     "createAccount": "Create account",
     "tryGuest": "Try as guest",
-    "tryDemo": "Try the demo"
+    "tryDemo": "Try the demo",
+    "demoUnavailable": "The demo is not available right now. Try as guest instead: you get your own sample account."
   },
   "auth": {
     "signInTitle": "Sign in to StudyMate",
@@ -748,6 +749,16 @@
     "creditsCount_one": "{{count}} credit",
     "creditsCount_other": "{{count}} credits",
     "color": "Color",
+    "colors": {
+      "blue": "Blue",
+      "green": "Green",
+      "orange": "Orange",
+      "pink": "Pink",
+      "teal": "Teal",
+      "yellow": "Yellow",
+      "slate": "Slate grey"
+    },
+    "codeTaken": "You already have a course with the code {{code}}. Archive it first, or use another code.",
     "archived": "Archived",
     "archive": "Archive (hide, keep files and history)",
     "unarchive": "Restore",

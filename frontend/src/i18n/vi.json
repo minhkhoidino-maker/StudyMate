@@ -40,7 +40,8 @@
     "signIn": "Đăng nhập",
     "createAccount": "Tạo tài khoản",
     "tryGuest": "Dùng thử với tư cách khách",
-    "tryDemo": "Thử dùng bản demo"
+    "tryDemo": "Thử dùng bản demo",
+    "demoUnavailable": "Bản demo hiện chưa sẵn sàng. Hãy dùng thử với tư cách khách: bạn sẽ có một tài khoản mẫu riêng."
   },
   "auth": {
     "signInTitle": "Đăng nhập StudyMate",
@@ -95,9 +96,9 @@
     "openSchedule": "Mở lịch trình",
     "quickAdd": "Thêm nhanh",
     "quickAddPlaceholder": "Ví dụ: Bài thực hành OOP 3, hạn thứ Sáu 23:59, khoảng 4 giờ",
-    "quickAddButton": "Đọc tiếp",
+    "quickAddButton": "Phân tích",
     "week": "Tuần này",
-    "ring": "{{done}} giờ trong tổng số {{planned}} giờ này tuần",
+    "ring": "{{done}} / {{planned}} giờ trong tuần này",
     "streak_one": "{{count}} ngày liên tiếp",
     "streak_other": "{{count}} ngày liên tiếp",
     "mockHint": "Còn 2–3 ngày nữa là đến {{title}}. Làm thử một đề thi thử nhé?",
@@ -210,7 +211,7 @@
   },
   "session": {
     "done": "Hoàn thành",
-    "partial": "Phần nào",
+    "partial": "Một phần",
     "missed": "Bỏ lỡ",
     "undo": "Hoàn tác",
     "minutesStudied": "Phút học",
@@ -772,6 +773,16 @@
     "creditsCount_one": "{{count}} tín chỉ",
     "creditsCount_other": "{{count}} tín chỉ",
     "color": "Màu sắc",
+    "colors": {
+      "blue": "Xanh dương",
+      "green": "Xanh lá",
+      "orange": "Cam",
+      "pink": "Hồng",
+      "teal": "Xanh ngọc",
+      "yellow": "Vàng",
+      "slate": "Xám"
+    },
+    "codeTaken": "Bạn đã có môn học mã {{code}}. Hãy lưu trữ môn đó trước, hoặc dùng mã khác.",
     "archived": "Đã lưu trữ",
     "archive": "Lưu trữ (ẩn, giữ lại tệp và lịch sử)",
     "unarchive": "Khôi phục",

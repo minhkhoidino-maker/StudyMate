@@ -122,7 +122,11 @@ def demo_user(db: Session) -> UserRow:
     """The read-only demo student created by `python -m src.seed --demo` (ACC-08)."""
     user = db.scalar(select(UserRow).where(UserRow.is_demo.is_(True)))
     if user is None:
-        raise AppError("NOT_FOUND", "The demo is not set up. Run: python -m src.seed --demo", 404)
+        # The command is for the team, in the server log; visitors get a plain message.
+        logging.getLogger("studymate").warning(
+            "Demo requested but not set up: python -m src.seed --demo"
+        )
+        raise AppError("NOT_FOUND", "The demo is not available right now", 404)
     return user
 
 

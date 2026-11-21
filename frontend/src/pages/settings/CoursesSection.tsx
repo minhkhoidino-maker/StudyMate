@@ -2,12 +2,23 @@ import { Archive, ArchiveRestore } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ApiError } from '../../api/client'
 import { useCourses, useCreateCourse, useUpdateCourse, type Course } from '../../api/hooks/settings'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Chip } from '../../components/ui/Form'
 
-const SWATCHES = ['#4C6FFF', '#16A34A', '#EA580C', '#DB2777', '#0891B2', '#CA8A04', '#64748B']
+/** Course colours with a name each, so screen readers say "Blue", not "#4C6FFF". */
+const SWATCH_NAMES: Record<string, string> = {
+  '#4C6FFF': 'blue',
+  '#16A34A': 'green',
+  '#EA580C': 'orange',
+  '#DB2777': 'pink',
+  '#0891B2': 'teal',
+  '#CA8A04': 'yellow',
+  '#64748B': 'slate',
+}
+const SWATCHES = Object.keys(SWATCH_NAMES)
 
 /** Add, rename, recolor and archive courses (SET-01, ACC-06 step 1). */
 export function CoursesSection({ compact = false }: { compact?: boolean }) {
@@ -16,10 +27,24 @@ export function CoursesSection({ compact = false }: { compact?: boolean }) {
   const { data: courses = [] } = useCourses(showArchived)
   const create = useCreateCourse()
   const [form, setForm] = useState({ code: '', name: '', credits: 3, color: SWATCHES[0] })
+  // SET-01: warn while typing when an active course already uses this code (the server refuses it)
+  const wanted = form.code.trim().toLowerCase()
+  const sameCode = wanted
+    ? courses.find((c) => !c.archived && c.code.trim().toLowerCase() === wanted)
+    : undefined
+  const createError =
+    create.error instanceof ApiError && create.error.code === 'COURSE_CODE_TAKEN'
+      ? t('settings.codeTaken', { code: form.code.trim() })
+      : create.error?.message
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    await create.mutateAsync({ ...form, code: form.code.trim(), name: form.name.trim() })
+    if (sameCode) return
+    try {
+      await create.mutateAsync({ ...form, code: form.code.trim(), name: form.name.trim() })
+    } catch {
+      return // shown below the form; the typed values stay
+    }
     setForm({
       code: '',
       name: '',
@@ -73,16 +98,21 @@ export function CoursesSection({ compact = false }: { compact?: boolean }) {
           />
         </div>
         <ColorPicker value={form.color} onChange={(color) => setForm({ ...form, color })} />
-        {create.isError && (
+        {sameCode && (
+          <p role="alert" className="text-sm text-warn">
+            {t('settings.codeTaken', { code: sameCode.code })}
+          </p>
+        )}
+        {create.isError && !sameCode && (
           <p role="alert" className="text-sm text-danger">
-            {create.error.message}
+            {createError}
           </p>
         )}
         <Button
           type="submit"
           variant="secondary"
           className="self-start"
-          disabled={create.isPending}
+          disabled={create.isPending || Boolean(sameCode)}
         >
           {t('settings.addCourse')}
         </Button>
@@ -101,7 +131,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
           type="button"
           role="radio"
           aria-checked={value === c}
-          aria-label={c}
+          aria-label={t(`settings.colors.${SWATCH_NAMES[c]}`)}
           onClick={() => onChange(c)}
           className={`pressable size-7 rounded-full ${value === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`}
           style={{ background: c }}

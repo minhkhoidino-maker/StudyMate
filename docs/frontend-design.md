@@ -25,6 +25,8 @@ AI tools without skill support: open the `SKILL.md` file and follow it as instru
 - Phones (< 768px): sidebar becomes a bottom tab bar (icons + aria-labels); the sheet goes full width.
 - Floating "Ask StudyMate" button bottom-right on every page except Chat. Pages keep `pb-20` so it
   never covers content.
+  On phones (< 768px) it is a round icon button with an `aria-label`, and the penguin mascot that
+  sits on it on laptops is hidden, so neither covers content at 360px.
 
 ## Tokens (`frontend/src/styles/tokens.css`)
 
