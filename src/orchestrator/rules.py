@@ -81,6 +81,8 @@ SUPPORT_REASON = "student sounds stressed"
 CRISIS_REASON = "crisis words"
 # CHT-02 / ADR 0008: "lab 3 is done", "move tonight's session": a confirm card from the planner
 ACTION_REASON = "chat action on a task or session"
+# IDEA-004: "pointer khó hiểu quá, nản": the teacher explains again, told the mood
+HARD_TOPIC_REASON = "stressed about a hard topic"
 # CHT-14: guided tutor mode, a message that no rule sends elsewhere is a step of the lesson
 GUIDED_REASON = "guided tutor step"
 DATE_PATTERNS = _rx(

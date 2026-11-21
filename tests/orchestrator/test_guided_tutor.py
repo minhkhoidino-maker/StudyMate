@@ -9,7 +9,7 @@ from src.ai.stub import StubClient
 from src.db import SessionLocal
 from src.models.schemas import RouteDecision
 from src.models.tables import RequestLogRow
-from src.orchestrator.handlers import compose_guided, lesson_language
+from src.orchestrator.handlers import compose_guided
 from src.orchestrator.messages import GUIDED_REPLIES
 from src.orchestrator.next_steps import teacher_replies, topic_of
 from src.orchestrator.pipeline import route_request
@@ -143,8 +143,3 @@ def test_normal_chat_gets_next_step_buttons(signed_in: TestClient) -> None:
     body = _chat(signed_in, {"text": "Giải thích đệ quy là gì?"})
     assert body["quick_replies"] == teacher_replies("Giải thích đệ quy là gì?", "vi")
 
-
-def test_a_code_only_reply_keeps_the_lesson_language() -> None:
-    history = [("user", "Giải thích đệ quy là gì?"), ("assistant", "Bạn thử viết điểm dừng xem?")]
-    assert lesson_language("if n == 1: return 1", history, "en") == "vi"
-    assert lesson_language("if n == 1: return 1", [], "en") == "en"

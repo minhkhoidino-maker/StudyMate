@@ -104,3 +104,9 @@ def test_old_behaviour_switch_skips_the_protocol() -> None:
     llm = Scripted(["anything"])
     text, checks = compose_answer(llm, "q", "beginner", "en", [], protocol=False)
     assert (text, checks) == ("anything", ["labelled"])
+
+
+def test_a_citation_after_the_check_question_still_counts() -> None:
+    answer = BEGINNER_VI.replace("là gì?", "là gì? [pt-recursion.md, p. 1]")
+    assert answer.endswith("[pt-recursion.md, p. 1]")
+    assert check_answer(answer, "beginner", "vi", has_sources=True) == []

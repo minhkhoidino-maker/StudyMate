@@ -28,13 +28,19 @@ from src.models.schemas import (
     Source,
     TaskStatus,
 )
-from src.models.tables import MessageRow, StoredFileRow, TaskRow
+from src.models.tables import StoredFileRow, TaskRow
+from src.orchestrator.memory import (
+    GUIDED_CHARS,
+    History,
+    history_block,
+    last_answer,
+    last_student_texts,
+)
 from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REPLIES, msg
-from src.orchestrator.next_steps import teacher_replies
+from src.orchestrator.next_steps import teacher_replies, topic_of
 from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON
 from src.retrieval.search import search
-from src.safeguards.answer_quality import check_answer, check_guided
-from src.safeguards.policy import detect_language
+from src.safeguards.answer_quality import REPEAT_LIMIT, check_answer, check_guided, word_overlap
 from src.safeguards.wellbeing import detect_mood, detect_situation
 
 EXTRACT_CHARS = 220  # characters per passage in the offline (no-AI) answer
@@ -64,10 +70,14 @@ def answer_question(ctx: "Context") -> Response:
         row = ctx.db.get(StoredFileRow, file_id)
         if row and row.user_id in (ctx.user.id, None) and row.status == FileStatus.processing.value:
             return Response(route=ctx.decision.route, text=msg("file_processing", ctx.lang))
+    query = ctx.request.text
+    earlier = last_student_texts(ctx.history)
+    if earlier and len(query.split()) < FOLLOW_UP_WORDS:  # "giảng kỹ hơn đi" searches the topic
+        query = f"{earlier[0]} {query}"
     hits = search(
         ctx.db,
         ctx.user.id,
-        ctx.request.text,
+        query,
         top_k=settings.RETRIEVAL_TOP_K,
         file_ids=ctx.request.attached_file_ids or None,
     )
@@ -77,11 +87,11 @@ def answer_question(ctx: "Context") -> Response:
     mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
     if ctx.request.guided:
         return guided_answer(ctx, hits, mood)
-    replies = teacher_replies(ctx.request.text, ctx.lang)  # next steps, built by code
+    replies = teacher_replies(ctx.request.text, ctx.lang, ctx.history)  # next steps, by code
     if hits:
         try:
             text, checks = compose_answer(
-                ctx.llm, ctx.request.text, level, ctx.lang, hits, mood=mood
+                ctx.llm, ctx.request.text, level, ctx.lang, hits, mood=mood, history=ctx.history
             )
         except LLMError:
             quotes = "\n".join(
@@ -99,7 +109,9 @@ def answer_question(ctx: "Context") -> Response:
         )
     label = msg("not_from_files", ctx.lang)
     try:
-        general, checks = compose_answer(ctx.llm, ctx.request.text, level, ctx.lang, [], mood=mood)
+        general, checks = compose_answer(
+            ctx.llm, ctx.request.text, level, ctx.lang, [], mood=mood, history=ctx.history
+        )
         return Response(
             route=route,
             text=f"{label}\n\n{general}",
@@ -110,6 +122,7 @@ def answer_question(ctx: "Context") -> Response:
         return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))
 
 
+FOLLOW_UP_WORDS = 6  # a shorter message is searched together with the previous question
 SUPPORT_DAYS = 7  # deadlines the supporter may mention
 SUPPORT_MAX_WORDS = 130
 
@@ -133,7 +146,12 @@ def _upcoming(ctx: "Context", now: datetime) -> list[str]:
 
 
 def support_request(
-    text: str, lang: str, now: datetime, deadlines: list[str], weak: list[str]
+    text: str,
+    lang: str,
+    now: datetime,
+    deadlines: list[str],
+    weak: list[str],
+    history: History | None = None,
 ) -> str:
     """What the supporter model sees: the student's own deadlines and weak topics (names only)."""
     language = "Vietnamese" if lang == "vi" else "English"
@@ -142,6 +160,7 @@ def support_request(
         f"Upcoming deadlines:\n{chr(10).join(deadlines) if deadlines else '- none'}\n"
         f"Weak topics from recent practice: {', '.join(weak) if weak else 'none'}\n"
         f"Situation (from code): {detect_situation(text)}\n"
+        f"{history_block(history or [])}\n"
         f"<message>{text}</message>"
     )
 
@@ -152,7 +171,12 @@ def support(ctx: "Context", now: datetime) -> Response:
     from src.planner.service import weak_topics
 
     user = support_request(
-        ctx.request.text, ctx.lang, now, _upcoming(ctx, now), weak_topics(ctx.db, ctx.user)[:3]
+        ctx.request.text,
+        ctx.lang,
+        now,
+        _upcoming(ctx, now),
+        weak_topics(ctx.db, ctx.user)[:3],
+        ctx.history,
     )
     replies = SUPPORT_REPLIES[ctx.lang]
     try:
@@ -192,6 +216,7 @@ def compose_answer(
     hits: list[SearchHit],
     protocol: bool = True,
     mood: str | None = None,
+    history: History | None = None,
 ) -> tuple[str, list[str]]:
     """Write an answer from sources (or a general explanation when `hits` is empty) and check it
     against the chat protocol's pass table; a failing answer is rewritten once (CHT-01, CHT-10).
@@ -208,13 +233,21 @@ def compose_answer(
     else:
         name, checks = "explain_general", ["labelled"]
         user = f"Explanation level: {level}\nReply in language: {lang}\n\n{question}"
+    previous = last_answer(history or [])
+    if history:  # chat_protocol.md section 1: answer the new message in this context
+        user = f"{history_block(history)}\n\n{user}"
+        if previous and _asks_again(question, history):
+            user += (
+                "\n\nNote (from code): you already explained this topic in your last answer and "
+                "the student is asking again. Explain it a different way, as the protocol says."
+            )
     if mood == "stressed":  # chat_protocol.md section 5: supporter line first, then teach
         user = f"Student mood: stressed\n{user}"
     if not protocol:
         return llm.generate_text(load_prompt(name), user), checks
     system = _with_protocol(name)
     text = _tidy(llm.generate_text(system, user))
-    failed = check_answer(text, level, lang, bool(hits))
+    failed = _failed_rules(text, level, lang, hits, previous)  # no_repeat: same as last time
     if failed:
         retry = (
             f"{user}\n\n<previous_answer>\n{text}\n</previous_answer>\n"
@@ -222,17 +255,40 @@ def compose_answer(
             f"Rewrite it so it passes every rule for level {level}. Keep the facts"
             f"{' and the citations' if hits else ''}. Reply with the new answer only."
         )
+        if "no_repeat" in failed:
+            retry += (
+                " no_repeat: it is almost the same as your last answer in the conversation. Start "
+                "with one short line saying you will explain it another way, then use a different "
+                "angle: an everyday analogy, smaller steps, or a different example."
+            )
         try:
             second = _tidy(llm.generate_text(system, retry))
         except LLMError:
             second = ""
-        failed_again = check_answer(second, level, lang, bool(hits)) if second else failed
+        failed_again = _failed_rules(second, level, lang, hits, previous) if second else failed
         if len(failed_again) < len(failed):
             text, failed = second, failed_again
     return text, checks + ([] if failed else ["protocol"])
 
 
-GUIDED_HISTORY = 6  # CHT-14: messages of this conversation the tutor may read
+def _failed_rules(
+    text: str, level: str, lang: str, hits: list[SearchHit], previous: str
+) -> list[str]:
+    """The protocol rules this answer fails, plus no_repeat when it repeats the last answer."""
+    failed = check_answer(text, level, lang, bool(hits))
+    if previous and word_overlap(text, previous) > REPEAT_LIMIT:
+        failed.append("no_repeat")
+    return failed
+
+
+def _asks_again(question: str, history: History) -> bool:
+    """The student asks about the topic just explained: no topic of their own ("giảng cho mình
+    đc chứ"), or the same topic again ("c++ pointer" after a pointer question)."""
+    topic = topic_of(question)
+    earlier = " ".join(last_student_texts(history)).lower()
+    return not topic or topic.lower() in earlier
+
+
 REVEAL = re.compile(
     r"(xem\s+lời\s+giải|cho\s+(mình|tôi|em)\s+(xem\s+)?(đáp\s+án|lời\s+giải)|giải\s+luôn|"
     r"show\s+(me\s+)?the\s+(full\s+)?(solution|answer)|just\s+tell\s+me|full\s+solution)",
@@ -240,30 +296,12 @@ REVEAL = re.compile(
 )
 
 
-def _lesson_history(ctx: "Context") -> list[tuple[str, str]]:
-    """The last GUIDED_HISTORY messages before this one, oldest first, as (role, text).
-
-    Private chats (SET-05) store no texts, so they have no history.
-    """
-    rows = ctx.db.scalars(
-        select(MessageRow)
-        .where(MessageRow.conversation_id == ctx.request.conversation_id)
-        .order_by(MessageRow.id.desc())
-        .limit(GUIDED_HISTORY + 1)
-    ).all()
-    if rows and rows[0].role == "user" and rows[0].text == ctx.request.text:
-        rows = rows[1:]  # the message being answered, already added by the chat service
-    return [(r.role, r.text) for r in reversed(rows[:GUIDED_HISTORY])]
-
-
-def _history_block(history: list[tuple[str, str]]) -> str:
+def _history_block(history: History) -> str:
     if not history:
         return "<history>\n(none: this is the start of the lesson)\n</history>"
-    turns = "\n".join(
-        f'<turn role="{"student" if role == "user" else "tutor"}">{text[:1500]}</turn>'
-        for role, text in history
+    return history_block(history, "history", GUIDED_CHARS).replace(
+        'role="assistant"', 'role="tutor"'
     )
-    return f"<history>\n{turns}\n</history>"
 
 
 def compose_guided(
@@ -312,22 +350,13 @@ def compose_guided(
     return text, checks if not failed else [c for c in checks if c != "guided"]
 
 
-def lesson_language(text: str, history: list[tuple[str, str]], default: str) -> str:
-    """The lesson's language from everything the student wrote, not just this message: a reply
-    that is only code ("if n == 1: return 1") must not switch a Vietnamese lesson to English."""
-    student = [t for role, t in history if role == "user"] + [text]
-    return detect_language(" ".join(student)) if history else default
-
-
 def guided_answer(ctx: "Context", hits: list[SearchHit], mood: str | None) -> Response:
     """Guided tutor mode (CHT-14): one step, one question, full solution only after a try."""
-    history = _lesson_history(ctx)
-    lang = lesson_language(ctx.request.text, history, ctx.lang)
-    replies = GUIDED_REPLIES[lang]
+    replies = GUIDED_REPLIES[ctx.lang]
     try:
-        text, checks = compose_guided(ctx.llm, ctx.request.text, lang, hits, history, mood)
+        text, checks = compose_guided(ctx.llm, ctx.request.text, ctx.lang, hits, ctx.history, mood)
     except LLMError:
-        return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", lang))
+        return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))
     return Response(
         route=ctx.decision.route,
         text=text,
@@ -393,6 +422,7 @@ def general(ctx: "Context") -> Response:
     language = "Vietnamese" if ctx.lang == "vi" else "English"
     user = (
         f"Now: {_date_line(now, 'en')} ({get_settings().APP_TIMEZONE}). Reply in {language}.\n"
+        f"{history_block(ctx.history)}\n"
         f"<question>{ctx.request.text}</question>"
     )
     try:

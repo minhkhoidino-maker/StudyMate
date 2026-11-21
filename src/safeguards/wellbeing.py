@@ -13,7 +13,9 @@ CRISIS = re.compile(
     re.IGNORECASE,
 )
 STRESSED = re.compile(
-    r"(mệt quá|mệt mỏi|kiệt sức|nản|chán học|áp lực|căng thẳng|stress|lo lắng|lo quá|"
+    r"(buồn(?!\s*(ngủ|cười|tẻ))|tệ quá|chán quá|chán ghê|chán nản|tuyệt vọng|"
+    r"sad\b|feel(ing)?\s+(so\s+)?down|upset|"
+    r"mệt quá|mệt mỏi|kiệt sức|nản|chán học|áp lực|căng thẳng|stress|lo lắng|lo quá|"
     r"sợ trượt|sợ rớt|muốn bỏ cuộc|bỏ cuộc|không theo kịp|học không vô|học không nổi|quá tải|"
     r"burn ?out|overwhelm|exhausted|so tired|anxious|worried|give up|can'?t keep up|"
     r"falling behind|too much work)",
@@ -24,6 +26,11 @@ BAD_GRADE = re.compile(
     r"(điểm\s+(kém|thấp|tệ|xấu)|bị\s+\d+([.,]\d+)?\s+điểm|được\s+(có\s+)?\d+([.,]\d+)?\s+điểm|"
     r"rớt\s+môn|trượt\s+môn|thi\s+(rớt|trượt|tạch)|tạch\s+môn|"
     r"bad\s+(grade|mark|score)|low\s+(grade|mark|score)|failed\s+(my|the|a)\s+\w+)",
+    re.IGNORECASE,
+)
+HARD_TOPIC = re.compile(
+    r"(khó\s+hiểu|không\s+hiểu|ko\s+hiểu|hông\s+hiểu|chưa\s+hiểu|bối\s+rối|rối\s+quá|"
+    r"confus\w*|don'?t\s+(get|understand)|hard\s+to\s+understand|makes?\s+no\s+sense)",
     re.IGNORECASE,
 )
 WORKLOAD = re.compile(
@@ -43,9 +50,39 @@ def detect_mood(text: str) -> str | None:
 
 
 def detect_situation(text: str) -> str:
-    """What the stress is about: "bad_grade", "workload" or "unclear" (IDEA-004)."""
+    """What the stress is about: "bad_grade", "hard_topic", "workload" or "unclear" (IDEA-004)."""
     if BAD_GRADE.search(text):
         return "bad_grade"
+    if HARD_TOPIC.search(text):
+        return "hard_topic"
     if WORKLOAD.search(text):
         return "workload"
     return "unclear"
+
+
+# Words that never name a study topic, so "mình không hiểu gì hết, nản quá" names none
+_NOT_TOPIC = set(
+    "mình tôi em tao bạn bài này đó cái quá lắm ghê thật nên vì mà thì là gì hết cả luôn nữa "
+    "rồi đang bị hơi rất chẳng chả mấy với và nay hôm i im i'm am so really too very it this "
+    "that the a about all anything nothing and but because me my".split()
+)
+
+
+_FEELING_WORDS = re.compile(
+    rf"\w*(?:{STRESSED.pattern}|{HARD_TOPIC.pattern})\w*", re.IGNORECASE
+)  # whole words, so "stressed" leaves no "ed"
+
+
+def topic_words(text: str) -> str:
+    """What is left of a message without feeling words and filler: the topic, or ''.
+
+    "bài c++ pointer khó hiểu quá nên mình nản" -> "c++ pointer".
+    """
+    rest = _FEELING_WORDS.sub(" ", text)
+    words = [w.strip(",.!?;:") for w in rest.split()]
+    return " ".join(w for w in words if w and w.lower() not in _NOT_TOPIC)
+
+
+def names_a_topic(text: str) -> bool:
+    """True when a stressed message names what is hard ("c++ pointer khó hiểu quá, nản")."""
+    return bool(topic_words(text))

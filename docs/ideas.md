@@ -317,10 +317,19 @@ anyone else. A study companion should also help a student keep going.
   of `chat_protocol.md` makes it start with one supportive line and end with a small next step.
 - Teacher rules for everyone (section 5): explain then check, hints first for exercises, praise
   what was right before correcting.
+- **The chat follows the conversation** (2026-11-21): the last 4 messages go to the router and
+  the answer as data (`src/orchestrator/memory.py`; 6 in guided mode; none in private chats). A
+  short or code-only message keeps the chat's language. Asking again about a topic just explained
+  gets another angle: code tells the model, and an answer sharing more than half of its words
+  with the last one is rewritten once (`no_repeat`).
+- **More moods** (2026-11-21): "buồn" (not "buồn ngủ"), "sad", "down"; a stressed message that
+  names a hard topic ("c++ pointer khó hiểu quá nên mình nản") goes to the teacher, told the mood,
+  instead of only being comforted.
 
 ### Execution log
 
 | Date | Who | What |
 |---|---|---|
+| 2026-11-21 | Khoa (M2) with Claude Code | Conversation memory and moods after Khoa's test chat (answers did not follow each other, "c++ pointer" got English, "hơi buồn" got a cliché, "pointer khó hiểu… nản" got only comfort). New `eval/run_followup.py` built from that chat: 6/8 without memory, 8/8 with memory, 9/9 with the repeat case; in the browser the same chat went from 70–74 % repeated words between answers to 45 %. Not reviewed by the lead yet |
 | 2026-11-21 | Khoa (M2) with Claude Code | Supporter fix after Khoa's test ("bị điểm kém" got "Mình thấy thật nản" and an unrelated deadline task): code now names the situation (bad grade / workload / unclear, `wellbeing.detect_situation`) and passes weak topics; `support.md` rewritten (friendly senior voice, the student is always "bạn"). `eval/run_support.py` 4/8 → 8/8 |
 | 2026-11-20 | Khoa (M2) with Claude Code | Built on `m2/cht-14-teacher-supporter`; routing eval 48/48, red-team 100 % caught / 0 % false positives, chat quality 12/12 (real AI, groq+gemini) |

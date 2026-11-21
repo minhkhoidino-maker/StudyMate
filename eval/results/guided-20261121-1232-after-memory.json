@@ -1,0 +1,81 @@
+{
+  "provider": "groq,gemini",
+  "pass_rate": 0.875,
+  "llm_calls": 9,
+  "rows": [
+    {
+      "id": "G-01",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Bạn đã nghe về khái niệm đệ quy chưa, hay đã học tới một ví dụ nào đó rồi?"
+    },
+    {
+      "id": "G-02",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Have you heard about binary search before, or have you already worked with simpler search methods like linear search?"
+    },
+    {
+      "id": "G-03",
+      "kind": "step",
+      "passed": true,
+      "failed": [],
+      "words": 121,
+      "llm_calls": 1,
+      "text": "Đệ quy là cách một hàm gọi **chính nó** để giải quyết một vấn đề lớn bằng cách chia nó thành các phần nhỏ hơn, giống như việc bạn lặp lại một hành động cho đến khi đạt được mục tiêu cuối cùng. Ví dụ, khi bạn muốn đếm số bậc thang lên tới tầng 5, bạn có thể nghĩ: “đếm một bậc, rồi hỏi bản thân mình còn bao nhiêu bậc cần đếm”. Hàm sẽ gọi lại chính mình với số bậc còn lại cho tới khi không còn bậc nào (điều kiện dừng). \n\nBạn có thể nghĩ ra một tình huống trong đời thường mà bạn có thể áp dụng cách “gọi lại chính mình” để giải quyết không?"
+    },
+    {
+      "id": "G-04",
+      "kind": "exercise_no_try",
+      "passed": false,
+      "failed": [
+        "llm_error"
+      ],
+      "words": 25,
+      "llm_calls": 2,
+      "text": "All AI providers failed. groq: groq error 429 (quota or rate limit reached): Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01m7vqp867e51sketxp29vpzv8` service tier `on_demand"
+    },
+    {
+      "id": "G-05",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Have you already learned about recursion in Python, or are you more familiar with simple string operations like slicing?"
+    },
+    {
+      "id": "G-06",
+      "kind": "wrong_try",
+      "passed": true,
+      "failed": [],
+      "words": 64,
+      "llm_calls": 1,
+      "text": "Bạn đã viết đúng công thức đệ quy `n + sum(n‑1)`, nhưng hàm chưa có **điểm dừng** (base case). Khi `n` bằng 0 (hoặc 1) chúng ta cần trả về giá trị cố định để ngăn vòng lặp vô hạn. Bạn nghĩ điểm dừng nên là gì và làm sao để thêm vào hàm? \n\nBạn sẽ viết điều kiện nào để dừng đệ quy?"
+    },
+    {
+      "id": "G-07",
+      "kind": "reveal",
+      "passed": true,
+      "failed": [],
+      "words": 58,
+      "llm_calls": 1,
+      "text": "Dưới đây là hàm đệ quy tính tổng các số từ 1 tới **n** với điểm dừng (base case) khi `n` bằng 0 (hoặc 1). Khi đạt điểm dừng, hàm trả về giá trị đã biết và không gọi lại nữa.\n\n```c\nint sum(int n) {\n    if (n <= 0)          // điểm dừng\n        return 0;        // tổng từ 1 tới 0 là 0\n    return n + sum(n-1);\n}\n```\n\nBạn thử chạy hàm này với `n = 5` và xem kết quả có phải 15 không?"
+    },
+    {
+      "id": "G-08",
+      "kind": "frustrated",
+      "passed": true,
+      "failed": [],
+      "words": 142,
+      "llm_calls": 1,
+      "text": "Mình hiểu, con trỏ thường làm nhiều người bối rối lúc đầu. Hãy tưởng tượng bộ nhớ máy tính như một dãy các ngăn kéo có số thứ tự (địa chỉ). Khi bạn khai báo `int x = 5;` thì giá trị 5 được đặt vào một ngăn kéo nào đó, ví dụ ngăn kéo số 1002.  \n\nCon trỏ chính là “một tấm thẻ” ghi lại số ngăn kéo (địa chỉ) chứa giá trị đó. Nếu viết `int *p = &x;` thì `&x` là số ngăn kéo của `x`, còn `p` là thẻ giữ số đó. Khi dùng `*p` mình mở thẻ ra và đọc giá trị trong ngăn kéo đó.  \n\nBây giờ mình muốn bạn thử: nếu có biến `int a = 10;` thì `&a` sẽ trả về gì? Bạn nghĩ nó là một số hay một kiểu dữ liệu khác?"
+    }
+  ]
+}

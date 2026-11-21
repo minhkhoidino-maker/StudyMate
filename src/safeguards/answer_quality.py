@@ -21,6 +21,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
 _CODE = re.compile(r"```.*?```", re.S)
 _HTML = re.compile(r"</?(br|div|span|p|table|tr|td|th|b|i|ul|li|script|style)\b[^>]*>", re.I)
 _CITATION = re.compile(r"\[[^\]\n]+,\s*(p|tr|trang)\.?\s*\d+\]", re.I)
+_TRAILING_CITATIONS = re.compile(r"(\s*\[[^\]\n]+,\s*(p|tr|trang)\.?\s*\d+\])+\s*$", re.I)
 _EXAMPLE = re.compile(r"(ví dụ|chẳng hạn|giả sử|for example|for instance|e\.g\.|imagine)", re.I)
 _LIST = re.compile(r"^\s*([-*+]|\d+[.)])\s+\S", re.M)
 _TABLE = re.compile(r"^\s*\|.+\|\s*$", re.M)
@@ -36,10 +37,26 @@ def word_count(text: str) -> int:
     return len(_CODE.sub(" ", text).split())
 
 
+REPEAT_LIMIT = 0.5  # an answer sharing more of its words with the last one is "the same again"
+
+
+def word_overlap(a: str, b: str) -> float:
+    """Shared distinct words / distinct words of the smaller text: 0 = nothing shared, 1 = same."""
+    wa, wb = set(re.findall(r"\w+", a.lower())), set(re.findall(r"\w+", b.lower()))
+    return len(wa & wb) / max(1, min(len(wa), len(wb)))
+
+
 def _has_check_question(text: str) -> bool:
-    """A question to the student near the end: one of the last three non-empty lines ends in '?'."""
+    """A question to the student near the end: one of the last three non-empty lines ends in '?'.
+
+    A citation after the question ("... chưa? [notes.md, p. 1]") does not hide it.
+    """
     prose = _CODE.sub(" ", text)
-    lines = [line.strip().rstrip("*_ ") for line in prose.splitlines() if line.strip()]
+    lines = [
+        _TRAILING_CITATIONS.sub("", line.strip()).rstrip("*_ ")
+        for line in prose.splitlines()
+        if line.strip()
+    ]
     return any(line.endswith("?") for line in lines[-3:])
 
 
