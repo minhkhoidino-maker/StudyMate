@@ -2426,6 +2426,11 @@ export interface components {
       sources: components['schemas']['Source'][]
       action?: components['schemas']['ActionCard'] | null
       /**
+       * Web Sources
+       * @default []
+       */
+      web_sources: components['schemas']['WebSource'][]
+      /**
        * Created At
        * Format: date-time
        */
@@ -2794,6 +2799,11 @@ export interface components {
       message_id?: number | null
       /** Decided By */
       decided_by?: string | null
+      /**
+       * Web Sources
+       * @default []
+       */
+      web_sources: components['schemas']['WebSource'][]
     }
     /** RestInterval */
     RestInterval: {
@@ -2827,6 +2837,7 @@ export interface components {
       | 'decline'
       | 'fallback'
       | 'general'
+      | 'web'
     /** RubricCriterion */
     RubricCriterion: {
       /** Name */
@@ -3411,6 +3422,18 @@ export interface components {
        * @default 10
        */
       num_questions: number
+    }
+    /** WebSource */
+    WebSource: {
+      /** Title */
+      title: string
+      /** Url */
+      url: string
+      /**
+       * Snippet
+       * @default
+       */
+      snippet: string
     }
     /** WeekProgress */
     WeekProgress: {

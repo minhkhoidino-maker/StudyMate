@@ -3,6 +3,19 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.10, 2026-11-23 (Khoa, M4): web search answers
+
+From IDEA-001 Phase 5 / [ADR 0011](decisions/0011-web-search.md). Additions only. One new
+nullable JSON column `messages.web_sources`, added by `init_db` on start; rows saved before have
+NULL, read as `[]`. Marked `# v1.10` in the code. **Not reviewed yet** (`Route` and `Message` are
+the lead's).
+
+| Change | Why (use case) |
+|---|---|
+| `Route.web` | "tìm trên mạng / search online …" is answered from web search results, not refused or sent to another handler (IDEA-001 Phase 5) |
+| `WebSource {title, url, snippet}` | One web result shown as a link chip under the answer, kept apart from file `Source` chips (file id and page) |
+| `Response.web_sources`, `Message.web_sources` + `MessageRow.web_sources` (JSON) | Send the links with the answer and show them again when a chat is reopened |
+
 ## v1.9, 2026-11-21 (Khoa, M2): guided tutor mode flag
 
 From CHT-14 / [ADR 0009](decisions/0009-guided-tutor.md). One field on two request shapes, no

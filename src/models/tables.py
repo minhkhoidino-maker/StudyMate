@@ -308,6 +308,7 @@ class MessageRow(Base):
     route: Mapped[str | None] = mapped_column(String(50), nullable=True)
     sources: Mapped[list] = mapped_column(JSON, default=list)
     action: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    web_sources: Mapped[list] = mapped_column(JSON, default=list)  # v1.10 (IDEA-001 Phase 5)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
