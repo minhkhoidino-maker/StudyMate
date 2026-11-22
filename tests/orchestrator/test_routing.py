@@ -86,10 +86,73 @@ def test_answer_cites_indexed_file(signed_in: TestClient) -> None:
     assert body["sources"][0]["page"] == 12
 
 
-def test_no_hits_is_labelled_not_from_files(signed_in: TestClient) -> None:
-    body = _chat(signed_in, "Explain what a hash table is")
+def _avl_file() -> None:
+    """One ready file of the signed-in student about AVL trees, indexed for search."""
+    with SessionLocal() as db:
+        user_id = db.scalar(select(UserRow.id))
+        file = StoredFileRow(
+            user_id=user_id,
+            name="DSA_Chapter4.pdf",
+            file_type="pdf",
+            size_bytes=10,
+            storage_path="x",
+            status="ready",
+        )
+        db.add(file)
+        db.flush()
+        chunk = ChunkRow(
+            file_id=file.id,
+            page=12,
+            chunk_index=0,
+            text="An AVL tree is a self-balancing binary search tree.",
+        )
+        db.add(chunk)
+        db.flush()
+        index_chunks(db, [chunk])
+        db.commit()
+
+
+def test_file_question_with_no_hits_is_labelled_not_from_files(signed_in: TestClient) -> None:
+    body = _chat(signed_in, "What do my notes say about hash tables?")
     assert "not from your files" in body["text"]
     assert body["sources"] == []
+
+
+def test_general_question_does_not_search_files(signed_in: TestClient) -> None:
+    """CHT-07: with no attached file and no "my notes", the library is not used as the source."""
+    _avl_file()
+    body = _chat(signed_in, "Explain AVL tree balancing")
+    assert body["sources"] == []
+    assert "not from your files" not in body["text"]
+    assert body["quick_replies"][-1] == "Tìm AVL tree balancing trong tài liệu của mình"
+    again = _chat(signed_in, body["quick_replies"][-1], body["conversation_id"])
+    assert again["route"] == "retrieval"
+    assert again["sources"][0]["file_name"] == "DSA_Chapter4.pdf"
+
+
+def test_no_search_button_without_files(signed_in: TestClient) -> None:
+    body = _chat(signed_in, "Explain what a hash table is")
+    assert body["sources"] == [] and "not from your files" not in body["text"]
+    assert all("my files" not in r for r in body["quick_replies"])
+
+
+def test_attached_file_is_searched(signed_in: TestClient) -> None:
+    _avl_file()
+    with SessionLocal() as db:
+        file_id = db.scalar(select(StoredFileRow.id))
+    res = signed_in.post(
+        "/api/v1/chat", json={"text": "Explain AVL tree balancing", "attached_file_ids": [file_id]}
+    )
+    assert res.json()["sources"][0]["page"] == 12
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Tìm cây AVL trong tài liệu của mình", "Find AVL trees in my files", "Search my files"],
+)
+def test_search_button_text_routes_to_retrieval(text: str) -> None:
+    decision = classify_by_rules(text)
+    assert decision is not None and decision.route == Route.retrieval
 
 
 def test_one_source_chip_per_page(signed_in: TestClient) -> None:

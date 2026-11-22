@@ -54,7 +54,7 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 
 | ID | Use case | Pri | Wk | Owner | Accept |
 |---|---|---|---|---|---|
-| CHT-01 | Ask a study question | Must | 4 | L+M3 | Route retrieval → LLM → answer with source chips; nothing above min score → says so + general answer labelled "not from your files" |
+| CHT-01 | Ask a study question | Must | 4 | L+M3 | Route retrieval → LLM → answer with source chips; nothing above min score → says so + general answer labelled "not from your files". Since ADR 0010 the files are searched only when attached or named ("trong slide", "my notes"); other questions get a general answer and a "Find … in my files" button |
 | CHT-02 | Plan by chat | Must | 5 | L+M2 | Parsed tasks in confirm card → plan preview card → "Add to schedule"; chat never changes schedule without a button press; *2026-11-20: also changes existing tasks and sessions (done, deadline, priority, delete, move, skip) and answers "how much did I study", each through a confirm card, see ADR 0008* |
 | CHT-03 | Open a cited source | Must | 4 | M3 | Chip "file.pdf, p. 12" opens Library viewer at that page with passage highlighted; deleted file → "source no longer available" |
 | CHT-04 | Clarify a vague request | Must | 5 | L | One question with quick-reply chips (Plan my week / Find material / Explain / Quiz me); max one clarifying question, then best possible answer |
@@ -239,7 +239,7 @@ Totals: ✅ 93 · 🟡 4 · ⬜ 3 · ⏸ 2 = 102 (after the 2026-11-21 fixes, ro
 | CHT-04 | ✅ | Khôi (r1) | |
 | CHT-05 | 🟡 | Khôi (r1; r15 docs) | Code still declines short general questions ("What holiday is today?"); the new rule waits for IDEA-001 Phase 3. A pasted homework question without "do it for me" wording ("Bài 1 (2 điểm): Viết hàm…") passes every rule and can be answered in full: `explain_general.md` has no graded-work rule (a fix was built in PRs #11 and #12 but closed without merging on 2026-11-21) |
 | CHT-06 | ✅ | Khôi (r4, r5); Khoa (r43) | |
-| CHT-07 | ✅ | Khôi (r4, r5) | |
+| CHT-07 | ✅ | Khôi (r4, r5); Khoa (r67) | Since r67 (ADR 0010) the library is used only when a file is attached or named in the question |
 | CHT-08 | ✅ | Khôi (r5) | |
 | CHT-09 | ✅ | Khôi (r5) | |
 | CHT-10 | ✅ | Khôi (r4, r5) | |

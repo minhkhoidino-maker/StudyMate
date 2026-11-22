@@ -99,7 +99,7 @@ def test_the_answer_uses_the_conversation_and_its_language(
     ).json()
     assert '<turn role="student">con trỏ trong c++ là gì</turn>' in sent[-1]
     assert "Reply in language: vi" in sent[-1]  # "c++ pointer" alone would have been English
-    assert second["text"].startswith("Không tìm thấy") or "tài liệu" in second["text"]
+    assert "not from your files" not in second["text"]  # no English text in a Vietnamese chat
 
 
 class Scripted(LLMClient):
