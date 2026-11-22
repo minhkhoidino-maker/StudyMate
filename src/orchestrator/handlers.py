@@ -28,7 +28,7 @@ from src.models.schemas import (
     Source,
     TaskStatus,
 )
-from src.models.tables import StoredFileRow, TaskRow
+from src.models.tables import RequestLogRow, StoredFileRow, TaskRow
 from src.orchestrator.memory import (
     GUIDED_BUDGET,
     GUIDED_CHARS,
@@ -41,6 +41,7 @@ from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REP
 from src.orchestrator.next_steps import teacher_replies, topic_of, topic_with_history
 from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON, asks_for_files
 from src.retrieval.search import search
+from src.retrieval.web import WebSearchError, search_web, web_block, web_query
 from src.safeguards.answer_quality import REPEAT_LIMIT, check_answer, check_guided, word_overlap
 from src.safeguards.wellbeing import detect_mood, detect_situation
 
@@ -444,6 +445,73 @@ def _date_line(now: datetime, lang: str) -> str:
 def _cap_words(text: str, limit: int = GENERAL_MAX_WORDS) -> str:
     words = text.split()
     return text if len(words) <= limit else " ".join(words[:limit]) + "…"
+
+
+def _web_searches_today(ctx: "Context") -> int:
+    """Web answers this student got in the last 24 hours (IDEA-001 Phase 5)."""
+    since = utcnow() - timedelta(days=1)
+    rows = ctx.db.scalars(
+        select(RequestLogRow.id).where(
+            RequestLogRow.user_id == ctx.user.id,
+            RequestLogRow.route == Route.web.value,
+            RequestLogRow.created_at >= since,
+        )
+    ).all()
+    return len(rows)
+
+
+def _general_instead(ctx: "Context", key: str, checks: list[str]) -> Response:
+    """Say why the web was not used, then a general answer (IDEA-001 Phase 5)."""
+    note = msg(key, ctx.lang)
+    level = ctx.request.explain_level.value
+    try:
+        general, passed = compose_answer(
+            ctx.llm, ctx.request.text, level, ctx.lang, [], history=ctx.history
+        )
+    except LLMError:
+        return Response(route=Route.web, text=note.rstrip(":") + ".", checks_passed=checks)
+    return Response(route=Route.web, text=f"{note}\n\n{general}", checks_passed=checks + passed)
+
+
+def answer_from_web(ctx: "Context") -> Response:
+    """Answer "tìm trên mạng ..." from web search results with [W1] links (IDEA-001 Phase 5,
+    ADR 0011). Only the topic is sent to the search service; results are untrusted data."""
+    settings = get_settings()
+    query = web_query(ctx.request.text)
+    if len(query.split()) < 2:  # "tìm trên mạng đi": search the topic of the chat
+        query = " ".join(f"{topic_with_history('', ctx.history)} {query}".split())
+    if not query:
+        return Response(route=Route.clarify, text=msg("web_what", ctx.lang))
+    if not settings.TAVILY_API_KEY:
+        return _general_instead(ctx, "web_off", ["web_off"])
+    if _web_searches_today(ctx) >= settings.WEB_SEARCH_PER_DAY:
+        return _general_instead(ctx, "web_limit", ["web_limit"])
+    try:
+        results = search_web(query)
+    except WebSearchError:
+        return _general_instead(ctx, "web_failed", ["web_failed"])
+    if not results:
+        return _general_instead(ctx, "web_none", ["web_none"])
+    user = (
+        f"Explanation level: {ctx.request.explain_level.value}\nReply in language: {ctx.lang}\n\n"
+        f"{web_block(results)}\n\nQuestion: {ctx.request.text}"
+    )
+    if ctx.history:
+        user = f"{history_block(ctx.history)}\n\n{user}"
+    label = msg("from_web", ctx.lang)
+    try:
+        answer = _tidy(ctx.llm.generate_text(load_prompt("web_answer"), user))
+        text, checks = f"{label}\n\n{answer}", ["web_sources_attached", "labelled"]
+    except LLMError:  # the links still help without the AI
+        links = "\n".join(f"- [{r.title}]({r.url})" for r in results)
+        text, checks = f"{msg('web_links_only', ctx.lang)}\n\n{links}", ["fallback_links"]
+    return Response(
+        route=Route.web,
+        text=text,
+        web_sources=results,
+        checks_passed=checks,
+        quick_replies=teacher_replies(query, ctx.lang, ctx.history),  # the topic, not "tìm..."
+    )
 
 
 def general(ctx: "Context") -> Response:

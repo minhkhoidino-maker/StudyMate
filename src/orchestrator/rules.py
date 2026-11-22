@@ -20,6 +20,17 @@ def _rx(*patterns: str) -> list[re.Pattern[str]]:
 
 # Order matters: the first route whose pattern matches wins.
 ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
+    (  # v1.10, IDEA-001 Phase 5: the student asks for the web by name, so it goes first
+        Route.web,
+        _rx(
+            r"\b(tìm|tìm kiếm|tra|tra cứu|kiếm|search|look up|find)\b.{0,40}"
+            r"\b(trên|lên)\s+(mạng|internet|google|web)\b",
+            r"\b(trên|lên)\s+(mạng|internet|google|web)\b.{0,15}\b(tìm|tra|kiếm|xem)\b",
+            r"\b(search|look up|find|google)\b.{0,40}\b(online|on the (web|internet)|the web|"
+            r"the internet)\b",
+            r"\b(search the web|web search|search online|google giúp|tra google)\b",
+        ),
+    ),
     (
         Route.exam,
         _rx(

@@ -121,6 +121,8 @@
     "suggest3": "Đố mình về các thuật toán sắp xếp",
     "suggest4": "Tạo bài kiểm tra 10 câu từ slide DSA của mình",
     "sources": "Nguồn",
+    "webSources": "Nguồn trên mạng",
+    "webLink": "Mở {{title}} (tab mới)",
     "page": "tr. {{page}}",
     "you": "Bạn",
     "assistant": "StudyMate",

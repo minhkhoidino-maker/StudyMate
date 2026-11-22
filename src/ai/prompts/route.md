@@ -9,6 +9,8 @@ Classify the student's message into exactly one route:
 - quiz: a quick quiz in the chat ("quiz me on recursion").
 - exam: create a practice exam with settings (number of questions, time, topic or file).
 - clarify: too vague to act on.
+- web: the student asks you to search the internet / the web / Google / online for something
+  ("tìm trên mạng về ...", "search online for ...", "tra google giúp mình ...").
 - general: a short, harmless question or small talk that is not about studying, answerable in a
   few sentences (today's date, a holiday, a fun fact, a joke, "how are you", the weather or a
   match score).

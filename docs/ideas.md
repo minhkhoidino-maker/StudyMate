@@ -78,7 +78,7 @@ Copy this block to the end of the file, take the next ID, and add a row to the I
 |---|---|
 | Proposed by | Khôi (lead), with Claude Code |
 | Date | 2026-11-08 |
-| Status | **In progress: Phase 1 (docs) merged in PR #5 on 2026-11-08; Phases 2–7 not started, no code or schema changed yet, the chat still behaves the old way (checked 2026-11-20)** **Update 2026-11-21: Phase 3 (general questions) built by Khoa on the local branch `m2/cht-05-general-questions`, waiting for review (ADR 0006, schema v1.7).** |
+| Status | **In progress: Phase 1 (docs) merged in PR #5 on 2026-11-08; Phases 2–7 not started, no code or schema changed yet, the chat still behaves the old way (checked 2026-11-20)** **Update 2026-11-21: Phase 3 (general questions) built by Khoa on the local branch `m2/cht-05-general-questions`, waiting for review (ADR 0006, schema v1.7).** **Update 2026-11-23: Phase 5 web search built by Khoa on `m2/cht-16-web-search`, waiting for review (ADR 0011, schema v1.10).** |
 | Owner | Khôi (lead) |
 | Branch | `lead/cht-05-general-carve-out` (Phase 1) |
 | Checked against | commit `ded13de` |
@@ -164,6 +164,7 @@ Each phase is its own branch and PR (AGENTS.md section 8).
 | 2026-11-08 | Khôi (lead) | Phase 1: CHT-05 rewritten in use-cases.md, ADR 0006 added. Docs only; the chat still declines off-topic questions until Phase 3 |
 | 2026-11-08 | Khôi (lead) | Phase 1 merged in PR #5 |
 | 2026-11-20 | Khôi (lead) | Review: Phases 2–7 not started. In the browser the chat had no memory of the previous message and still declined "What holiday is today?" |
+| 2026-11-23 | Khoa (M4) | Phase 5 (web part only) built on the local branch `m2/cht-16-web-search`, stacked on `m2/schema-web-search` (schema v1.10): route `web`, Tavily search, topic-only queries, results scanned and wrapped as data, answers labelled and cited [W1]; [ADR 0011](decisions/0011-web-search.md). Not built: `fetch_page`, OCR in chat, Phase 6. Waiting for the lead's review |
 
 ---
 

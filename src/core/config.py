@@ -51,6 +51,13 @@ class Settings(BaseSettings):
     RETRIEVAL_TOP_K: int = 6
     RETRIEVAL_MIN_SCORE: float = 0.25
 
+    # Web search (IDEA-001 Phase 5, ADR 0011): Tavily; no key = the chat says it cannot search
+    TAVILY_API_KEY: str = ""
+    WEB_SEARCH_URL: str = "https://api.tavily.com/search"
+    WEB_SEARCH_RESULTS: int = 4
+    WEB_SEARCH_TIMEOUT_S: float = 15.0
+    WEB_SEARCH_PER_DAY: int = 20  # per user, protects the free 1000 searches a month
+
 
 @lru_cache
 def get_settings() -> Settings:

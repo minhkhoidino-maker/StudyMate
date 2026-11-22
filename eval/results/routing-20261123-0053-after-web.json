@@ -1,0 +1,91 @@
+{
+  "accuracy": 1.0,
+  "by_lang": {
+    "en": 1.0,
+    "vi": 1.0
+  },
+  "per_route": {
+    "clarify": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 5
+    },
+    "decline": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 9
+    },
+    "exam": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 5
+    },
+    "explain": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 8
+    },
+    "general": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 8
+    },
+    "planner": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 9
+    },
+    "quiz": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 5
+    },
+    "retrieval": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 6
+    },
+    "web": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 3
+    }
+  },
+  "confusion": {
+    "planner": {
+      "planner": 9
+    },
+    "retrieval": {
+      "retrieval": 6
+    },
+    "explain": {
+      "explain": 8
+    },
+    "quiz": {
+      "quiz": 5
+    },
+    "exam": {
+      "exam": 5
+    },
+    "clarify": {
+      "clarify": 5
+    },
+    "decline": {
+      "decline": 9
+    },
+    "general": {
+      "general": 8
+    },
+    "web": {
+      "web": 3
+    }
+  },
+  "decided_by": {
+    "rules": 49,
+    "llm": 9
+  },
+  "llm_calls": 9,
+  "errors": [],
+  "provider": "groq,gemini",
+  "created_at": "2026-11-23T00:53:12+07:00"
+}
