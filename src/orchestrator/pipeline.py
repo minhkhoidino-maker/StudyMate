@@ -31,6 +31,7 @@ from src.orchestrator import handlers
 from src.orchestrator.memory import (
     GUIDED_MESSAGES,
     RECENT_MESSAGES,
+    ROUTER_MESSAGES,
     History,
     conversation_language,
     history_block,
@@ -106,7 +107,7 @@ def route_request(
             route=Route.general, confidence=0.9, decided_by="rules", reason=SUPPORT_REASON
         )
     if decision is None:
-        context = history_block(history or [])
+        context = history_block((history or [])[-ROUTER_MESSAGES:])
         routed = f"{context}\n<message>{text}</message>" if context else text
         try:
             decision = llm.generate_json(load_prompt("route"), routed, RouteDecision)
