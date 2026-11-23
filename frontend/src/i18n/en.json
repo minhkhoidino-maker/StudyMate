@@ -151,7 +151,7 @@
     "conversationGone": "That conversation no longer exists, so a new one was started.",
     "attach": "Attach a file",
     "detach": "Remove attachment",
-    "noFiles": "No files. Upload them in the Library.",
+    "noFiles": "Your Library has no files yet.",
     "voice": "Speak",
     "stopVoice": "Stop listening",
     "helpful": "Helpful",
@@ -218,7 +218,11 @@
     },
     "guided": "Step by step",
     "guidedHint": "Guided tutor: one small step at a time, with a question after each step. The full solution comes after you try.",
-    "guidedPrivate": "Private chat: step-by-step mode cannot remember earlier messages."
+    "guidedPrivate": "Private chat: step-by-step mode cannot remember earlier messages.",
+    "uploadNew": "Upload a new file (to the Library)",
+    "uploading": "Uploading to the Library…",
+    "fileProcessing": "processing…",
+    "fileFailed": "could not be read: remove it and upload a PDF or DOCX copy"
   },
   "pages": {
     "schedule": "Schedule",
@@ -1051,6 +1055,7 @@
       "groq": "Groq",
       "mistral": "Mistral",
       "deepseek": "DeepSeek"
-    }
+    },
+    "deleteConfirm": "Click again to remove the key"
   }
 }
