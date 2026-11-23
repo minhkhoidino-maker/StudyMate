@@ -5,6 +5,7 @@ Plain HTTP through httpx, so no extra SDK is needed. Text and JSON only: no embe
 from different providers cannot be mixed in one index) and no images (Gemini keeps those).
 """
 
+import time
 from functools import lru_cache
 
 import httpx
@@ -90,8 +91,36 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1"
 FREE_TRIES = 5  # models tried in rank order before a provider is left out
 GITHUB_MODELS_URL = "https://models.github.ai/inference"
 GITHUB_CATALOG_URL = "https://models.github.ai/catalog/models"
+# Used when the catalog cannot be read (on 2026-11-23 it answered a plain "OK"); each id answered
+# a real call that day. The picker still tests them, so a retired id is simply skipped
+GITHUB_FALLBACK_MODELS = [
+    "openai/gpt-5-mini",
+    "openai/gpt-4.1",
+    "openai/gpt-4o",
+    "deepseek/DeepSeek-V3-0324",
+    "openai/gpt-4.1-mini",
+    "meta/Llama-3.3-70B-Instruct",
+]
 SAMBANOVA_URL = "https://api.sambanova.ai/v1"
 CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
+
+
+_PICK_FAILED: dict[tuple[str, str], float] = {}  # (provider, key) -> monotonic time to retry
+
+
+def _model_for(provider: str, api_key: str, free_only: bool = False) -> str:
+    """`_working_model`, but a failed pick is remembered for LLM_COOLDOWN_S seconds, so a
+    provider that is down costs no extra calls on every chat message meanwhile (ADR 0007)."""
+    until = _PICK_FAILED.get((provider, api_key), 0.0)
+    if time.monotonic() < until:
+        raise LLMError(
+            "LLM_UNAVAILABLE", f"{provider}: no working model (resting after a failed pick)"
+        )
+    try:
+        return _working_model(provider, api_key, free_only)
+    except LLMError:
+        _PICK_FAILED[(provider, api_key)] = time.monotonic() + get_settings().LLM_COOLDOWN_S
+        raise
 
 
 @lru_cache(maxsize=8)
@@ -103,7 +132,12 @@ def _working_model(provider: str, api_key: str, free_only: bool = False) -> str:
     first FREE_TRIES answers."""
     from src.ai.model_rank import rank_models
 
-    names = list_models(provider, api_key)
+    try:
+        names = list_models(provider, api_key)
+    except LLMError:
+        if provider != "github":
+            raise
+        names = GITHUB_FALLBACK_MODELS
     if free_only:
         names = [m for m in names if m.endswith(":free")]
     ranked = rank_models(names)
@@ -130,7 +164,7 @@ class OpenRouterClient(OpenAICompatClient):
         s = get_settings()
         model = s.OPENROUTER_MODEL
         if s.OPENROUTER_API_KEY and not model:
-            model = _working_model("openrouter", s.OPENROUTER_API_KEY, free_only=True)
+            model = _model_for("openrouter", s.OPENROUTER_API_KEY, free_only=True)
         return OPENROUTER_URL, s.OPENROUTER_API_KEY, model
 
 
@@ -160,7 +194,7 @@ class GitHubModelsClient(OpenAICompatClient):
         s = get_settings()
         model = s.GITHUB_MODELS_MODEL
         if s.GITHUB_MODELS_TOKEN and not model:
-            model = _working_model("github", s.GITHUB_MODELS_TOKEN)
+            model = _model_for("github", s.GITHUB_MODELS_TOKEN)
         return GITHUB_MODELS_URL, s.GITHUB_MODELS_TOKEN, model
 
 
@@ -173,7 +207,7 @@ class SambaNovaClient(OpenAICompatClient):
         s = get_settings()
         model = s.SAMBANOVA_MODEL
         if s.SAMBANOVA_API_KEY and not model:
-            model = _working_model("sambanova", s.SAMBANOVA_API_KEY)
+            model = _model_for("sambanova", s.SAMBANOVA_API_KEY)
         return SAMBANOVA_URL, s.SAMBANOVA_API_KEY, model
 
 

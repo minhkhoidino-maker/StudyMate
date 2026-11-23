@@ -22,6 +22,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list:
     """Fake OpenRouter / Cloudflare: lists models and answers "hi"; records every request."""
     seen: list = []
     openai_compat._working_model.cache_clear()
+    openai_compat._PICK_FAILED.clear()
     FallbackClient.reset()
     models = [
         "openai/gpt-4o",
@@ -94,6 +95,7 @@ def test_a_busy_free_model_is_skipped(calls: list, monkeypatch) -> None:
 def test_github_models_reads_the_catalog_and_picks_the_strongest(monkeypatch) -> None:
     """GitHub's catalog is a plain JSON array at its own URL (not {"data": [...]})."""
     openai_compat._working_model.cache_clear()
+    openai_compat._PICK_FAILED.clear()
     seen: list = []
 
     def get(url: str, headers: dict, timeout: float) -> _Res:
@@ -118,3 +120,42 @@ def test_sambanova_picks_a_listed_model(calls: list, monkeypatch) -> None:
     client = _provider("sambanova")()
     assert client.model == "openai/gpt-4o"  # strongest name in the list (no ":free" filter here)
     assert calls[0] == ("GET", "https://api.sambanova.ai/v1/models")
+
+
+def test_github_uses_known_models_when_the_catalog_is_unreadable(monkeypatch) -> None:
+    """On 2026-11-23 the catalog URL answered a plain "OK" instead of JSON."""
+    openai_compat._working_model.cache_clear()
+    openai_compat._PICK_FAILED.clear()
+
+    class _Text(_Res):
+        def json(self) -> dict:
+            raise ValueError("not JSON")
+
+    monkeypatch.setattr(openai_compat.httpx, "get", lambda *a, **k: _Text(200, {}))
+    monkeypatch.setattr(
+        openai_compat.httpx,
+        "post",
+        lambda *a, **k: _Res(200, {"choices": [{"message": {"content": "OK"}}]}),
+    )
+    monkeypatch.setattr(get_settings(), "GITHUB_MODELS_TOKEN", "github_pat_test")
+    assert _provider("github")().model == "openai/gpt-5-mini"
+
+
+def test_a_failed_pick_rests_instead_of_retrying_every_message(monkeypatch) -> None:
+    openai_compat._working_model.cache_clear()
+    openai_compat._PICK_FAILED.clear()
+    posts: list = []
+    monkeypatch.setattr(
+        openai_compat.httpx, "get", lambda *a, **k: _Res(200, {"data": [{"id": "x/model-a"}]})
+    )
+
+    def post(*a, **k) -> _Res:
+        posts.append(1)
+        return _Res(503, {"error": {"message": "down"}})
+
+    monkeypatch.setattr(openai_compat.httpx, "post", post)
+    monkeypatch.setattr(get_settings(), "SAMBANOVA_API_KEY", "sn-test")
+    for _ in range(3):  # three chat messages in a row
+        with pytest.raises(LLMError):
+            _provider("sambanova")()
+    assert len(posts) == 1  # one test call, then the provider rests
