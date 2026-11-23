@@ -118,7 +118,6 @@ PROVIDERS = (
     "openrouter",
     "cloudflare",
     "github",
-    "sambanova",
     "openai",
 )
 
@@ -133,7 +132,7 @@ def _provider(name: str) -> type[LLMClient]:
         from src.ai.stub import StubClient
 
         return StubClient
-    if name in ("groq", "mistral", "openrouter", "cloudflare", "github", "sambanova", "openai"):
+    if name in ("groq", "mistral", "openrouter", "cloudflare", "github", "openai"):
         from src.ai import openai_compat
 
         return {
@@ -142,7 +141,6 @@ def _provider(name: str) -> type[LLMClient]:
             "openrouter": openai_compat.OpenRouterClient,
             "cloudflare": openai_compat.CloudflareClient,
             "github": openai_compat.GitHubModelsClient,
-            "sambanova": openai_compat.SambaNovaClient,
             "openai": openai_compat.OpenAICompatClient,
         }[name]
     raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use one or more of: {', '.join(PROVIDERS)}.")

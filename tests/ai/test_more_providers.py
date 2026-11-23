@@ -115,13 +115,6 @@ def test_github_models_reads_the_catalog_and_picks_the_strongest(monkeypatch) ->
     assert seen[-1][0] == "https://models.github.ai/inference/chat/completions"
 
 
-def test_sambanova_picks_a_listed_model(calls: list, monkeypatch) -> None:
-    monkeypatch.setattr(get_settings(), "SAMBANOVA_API_KEY", "sn-test")
-    client = _provider("sambanova")()
-    assert client.model == "openai/gpt-4o"  # strongest name in the list (no ":free" filter here)
-    assert calls[0] == ("GET", "https://api.sambanova.ai/v1/models")
-
-
 def test_github_uses_known_models_when_the_catalog_is_unreadable(monkeypatch) -> None:
     """On 2026-11-23 the catalog URL answered a plain "OK" instead of JSON."""
     openai_compat._working_model.cache_clear()
@@ -146,7 +139,7 @@ def test_a_failed_pick_rests_instead_of_retrying_every_message(monkeypatch) -> N
     openai_compat._PICK_FAILED.clear()
     posts: list = []
     monkeypatch.setattr(
-        openai_compat.httpx, "get", lambda *a, **k: _Res(200, {"data": [{"id": "x/model-a"}]})
+        openai_compat.httpx, "get", lambda *a, **k: _Res(200, {"data": [{"id": "x/model-a:free"}]})
     )
 
     def post(*a, **k) -> _Res:
@@ -154,8 +147,8 @@ def test_a_failed_pick_rests_instead_of_retrying_every_message(monkeypatch) -> N
         return _Res(503, {"error": {"message": "down"}})
 
     monkeypatch.setattr(openai_compat.httpx, "post", post)
-    monkeypatch.setattr(get_settings(), "SAMBANOVA_API_KEY", "sn-test")
+    monkeypatch.setattr(get_settings(), "OPENROUTER_API_KEY", "sk-or-test")
     for _ in range(3):  # three chat messages in a row
         with pytest.raises(LLMError):
-            _provider("sambanova")()
+            _provider("openrouter")()
     assert len(posts) == 1  # one test call, then the provider rests

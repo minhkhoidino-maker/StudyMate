@@ -101,7 +101,6 @@ GITHUB_FALLBACK_MODELS = [
     "openai/gpt-4.1-mini",
     "meta/Llama-3.3-70B-Instruct",
 ]
-SAMBANOVA_URL = "https://api.sambanova.ai/v1"
 CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
 
 
@@ -198,19 +197,6 @@ class GitHubModelsClient(OpenAICompatClient):
         return GITHUB_MODELS_URL, s.GITHUB_MODELS_TOKEN, model
 
 
-class SambaNovaClient(OpenAICompatClient):
-    """SambaNova Cloud; SAMBANOVA_MODEL empty = the strongest listed model that answers."""
-
-    name = "sambanova"
-
-    def _config(self) -> tuple[str, str, str]:
-        s = get_settings()
-        model = s.SAMBANOVA_MODEL
-        if s.SAMBANOVA_API_KEY and not model:
-            model = _model_for("sambanova", s.SAMBANOVA_API_KEY)
-        return SAMBANOVA_URL, s.SAMBANOVA_API_KEY, model
-
-
 def _http_error(name: str, reply: httpx.Response) -> str:
     """Status plus the provider's own short message (never the key or the prompt)."""
     try:
@@ -237,7 +223,6 @@ USER_KEY_URLS = {
     "deepseek": "https://api.deepseek.com/v1",
     # team providers only (not offered in Settings): used to test their models
     "github": "https://models.github.ai/inference",
-    "sambanova": "https://api.sambanova.ai/v1",
 }
 MODELS_TIMEOUT_S = 15.0
 

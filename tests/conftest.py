@@ -16,8 +16,6 @@ for _name in (
     "CLOUDFLARE_ACCOUNT_ID",
     "GITHUB_MODELS_TOKEN",
     "GITHUB_MODELS_MODEL",
-    "SAMBANOVA_API_KEY",
-    "SAMBANOVA_MODEL",
 ):
     os.environ[_name] = ""  # tests never use the team's real keys (they set fakes themselves)
 
