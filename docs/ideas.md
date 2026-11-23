@@ -42,6 +42,7 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 | [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M4) | 2026-11-15 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
 | [IDEA-004](#idea-004-the-chat-ai-as-teacher-and-supporter) | The chat AI as teacher and supporter | Khoa (M4) | 2026-11-20 | In progress (built, waiting for review) | Khoa (M4) |
 | [IDEA-005](#idea-005-the-students-own-ai-key) | The student's own AI key | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (built, waiting for review) | Khoa (M4) |
+| [IDEA-006](#idea-006-canh-cut-everywhere-livelier-pages-and-a-bigger-shop) | Cánh Cụt everywhere, livelier pages and a bigger shop | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (Phase 1 built, waiting for review; Phases 2–5 after the demo) | Khoa (M4) |
 
 ## How to add an idea
 
@@ -397,3 +398,61 @@ team can see which model is smarter.
 |---|---|---|
 | 2026-11-23 | Khoa (M4) with Claude Code | Idea written down; Phase 1 (schema v1.11) built on `m2/schema-user-ai-key` |
 | 2026-11-23 | Khoa (M4) with Claude Code | Phases 2 and 3 built on `m2/set-06-user-ai-key`: endpoints, ranking, encryption, chat uses the key first, Settings tab "AI", `eval/run_models.py`. Benchmark on the team's keys: gemini-3.5-flash-lite 12/12; gpt-oss-120b 5/5 answered (7 hit Groq's per-minute limit); gemini-3.5-flash 0 answered (quota, timeouts). Waiting for review |
+
+---
+
+## IDEA-006: Cánh Cụt everywhere, livelier pages and a bigger shop
+
+| Field | Value |
+|---|---|
+| Proposed by | Team meeting of 2026-11-21 (the lead: "like Duolingo, the mascot must appear everywhere and do something"; a shop with many items like Wayground), written by Khoa (M4) with Claude Code |
+| Date | 2026-11-23 |
+| Status | **In progress: Phase 1 built on `m2/prg-08-mascot-everywhere`, waiting for review. Phases 2–5 planned for after the demo** |
+| Owner | Khoa (M4) (Progress / PRG-08 owns the mascot and the shop) |
+| Branch | `m2/prg-08-mascot-everywhere` (Phase 1) |
+| Checked against | commit `5bc3cd6` |
+| Affects | frontend (all pages), progress (shop, rewards); PRG-06..08 |
+
+### Problem
+Cánh Cụt (PRG-08) shows up only on the Dashboard, in the chat and in the shop, and does little
+there; the pages feel "office-like". The shop has 3 boosts and about 8 skins
+(`src/progress/rewards.py`), so there is little to save coins for.
+
+### Goal
+The penguin is part of every page and reacts to what the student does, the app moves a little
+(without slowing anyone down), and the shop gives reasons to keep studying. Study comes first:
+nothing here may hide content, block a click or play sound by default.
+
+### Decisions already made
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-23 | CSS keyframes on the existing SVG penguin first (no new animation library; Motion is already in the stack for page-level moves). Every animation stops under `prefers-reduced-motion`; durations follow docs/frontend-design.md | Khoa (M4) |
+| 2026-11-23 | Mascot props describe what it does (`holding`, `pose`, `mood`), so each page adds one prop instead of a new drawing | Khoa (M4) |
+
+### Plan
+- [ ] **Phase 1 (before the demo): one action.** `Mascot holding="telescope"`: while the chat
+  waits for the AI, the penguin looks through a telescope that sweeps slowly. Built.
+- [ ] **Phase 2: one action per page** (after the demo, about 1 week). Schedule: holds a clock and
+  points at the "now" line; Library: reads a book while a file is processed; Exams: holds a
+  pencil while grading, cheers or comforts on the result (moods already exist); Progress: waters a
+  plant that grows with the weekly streak; empty states: a penguin with a hint instead of plain
+  text. Each is one prop + one keyframe, checked at 360 px, light and dark.
+- [ ] **Phase 3: livelier pages.** Page enter (fade + 8 px slide, 180 ms), list items appearing
+  in a short stagger, a small burst when a task or session is marked done. Only `transform` and
+  `opacity`; nothing on typing or keyboard-repeated actions (emil-design-eng rules).
+- [ ] **Phase 4: a bigger shop** (Wayground-style variety; needs a `schema:` PR for item kinds):
+  backgrounds and chat themes, avatar frames, penguin poses and emotes, more power-ups for
+  practice (extra time, hint, skip one question), and seasonal sets (Tết, Halloween, exam season).
+  Prices balanced against `BASE_COINS` and streak bonuses so a week of study buys one item.
+- [ ] **Phase 5: evaluation.** Ask 5 classmates before/after which pages feel livelier and
+  whether anything gets in the way; check page load time does not grow by more than 10 %.
+
+### Open questions
+- Who draws new skins and poses (same flat SVG style)? Team members, or generated and redrawn?
+- Should coins buy anything that affects grades in practice (power-ups), or only looks?
+- Sound effects: off by default; worth adding at all?
+
+### Execution log
+| Date | Who | What happened |
+|---|---|---|
+| 2026-11-23 | Khoa (M4) with Claude Code | Idea written down; Phase 1 (telescope while the chat thinks) built on `m2/prg-08-mascot-everywhere` |

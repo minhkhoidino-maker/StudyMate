@@ -427,7 +427,7 @@ export function ChatThread({
           {send.isPending && (
             <div role="status" className="flex gap-3">
               <span aria-hidden className="shrink-0">
-                <Mascot size={compact ? 28 : 32} mood="think" />
+                <Mascot size={compact ? 32 : 40} mood="think" holding="telescope" />
               </span>
               <p className="flex items-center gap-2 text-sm text-muted">
                 <span className="inline-flex gap-1" aria-hidden>

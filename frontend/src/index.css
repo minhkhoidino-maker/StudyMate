@@ -176,9 +176,25 @@ body {
     transform: rotate(4deg);
   }
 }
+/* IDEA-006: the telescope sweeps while the AI looks for an answer (Mascot holding="telescope") */
+.mascot-scan {
+  transform-box: view-box;
+  transform-origin: 120px 84px; /* the eye */
+  animation: scan 2.4s ease-in-out infinite;
+}
+@keyframes scan {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .mascot-waving .mascot-wing,
-  .sway {
+  .sway,
+  .mascot-scan {
     animation: none;
   }
 }
