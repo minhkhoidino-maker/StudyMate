@@ -75,3 +75,17 @@ def test_cloudflare_without_account_id_is_left_out(calls: list, monkeypatch) -> 
         _provider("cloudflare")()
     chain = FallbackClient(["cloudflare", "stub"])
     assert [c.name for c in chain.clients] == ["stub"]
+
+
+def test_a_busy_free_model_is_skipped(calls: list, monkeypatch) -> None:
+    """Popular free models often answer 429; the next free one that answers is used."""
+    monkeypatch.setattr(get_settings(), "OPENROUTER_API_KEY", "sk-or-test")
+
+    def post(url: str, json: dict, headers: dict, timeout: float) -> _Res:
+        calls.append(("POST", url, json))
+        if json["model"].startswith("meta-llama"):
+            return _Res(429, {"error": {"message": "Provider returned error"}})
+        return _Res(200, {"choices": [{"message": {"content": "OK"}}]})
+
+    monkeypatch.setattr(openai_compat.httpx, "post", post)
+    assert _provider("openrouter")().model == "google/gemma-3-4b-it:free"

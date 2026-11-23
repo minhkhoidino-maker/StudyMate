@@ -40,4 +40,5 @@ Two more named providers, so the team can add free quota without using the singl
 model by name, read once per key) and `cloudflare` (Workers AI, `CLOUDFLARE_API_TOKEN` +
 `CLOUDFLARE_ACCOUNT_ID`, default `@cf/meta/llama-3.3-70b-instruct-fp8-fast`; no `response_format`,
 the prompt asks for JSON and the answer is still validated by Pydantic). OpenRouter stays a
-fallback, not the main provider, for the reason above. Not yet run against the real services.
+fallback, not the main provider, for the reason above. Checked with real keys on 2026-11-23: popular
+free models often answer 429, so the free model is picked by rank **and** a test call (up to 5 tried).

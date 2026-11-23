@@ -87,20 +87,32 @@ class MistralClient(OpenAICompatClient):
 
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
+FREE_TRIES = 5  # free models tried in rank order before OpenRouter is left out
 CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
 
 
 @lru_cache(maxsize=4)
 def _free_openrouter_model(api_key: str) -> str:
-    """The strongest free OpenRouter model (id ending in ":free"), ranked by name; read once per
-    key and cached (team providers, ADR 0007). Raises LLMError when the list cannot be read."""
+    """The strongest free OpenRouter model (id ending in ":free") that answers right now: ranked
+    by name, then tried in that order with one tiny call, because popular free models are often
+    busy (429). Read once per key and cached (team providers, ADR 0007). Raises LLMError when
+    the list cannot be read or none of the first FREE_TRIES answers."""
     from src.ai.model_rank import rank_models
 
     free = [m for m in list_models("openrouter", api_key) if m.endswith(":free")]
     ranked = rank_models(free)
     if not ranked:
         raise LLMError("LLM_UNAVAILABLE", "OpenRouter lists no free chat model for this key")
-    return ranked[0].id
+    errors = []
+    for option in ranked[:FREE_TRIES]:
+        try:
+            UserKeyClient("openrouter", api_key, option.id).generate_text(
+                "Reply with the single word OK.", "ping"
+            )
+            return option.id
+        except LLMError as error:
+            errors.append(f"{option.id}: {error}")
+    raise LLMError("LLM_UNAVAILABLE", "No free OpenRouter model answered. " + " | ".join(errors))
 
 
 class OpenRouterClient(OpenAICompatClient):
