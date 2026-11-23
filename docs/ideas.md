@@ -41,6 +41,7 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 | [IDEA-002](#idea-002-practice-to-verify-then-a-real-exam-and-seven-more-exam-features) | Practice to verify, then a real exam, and seven more exam features | Khoa (M4) | 2026-11-14 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
 | [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M4) | 2026-11-15 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
 | [IDEA-004](#idea-004-the-chat-ai-as-teacher-and-supporter) | The chat AI as teacher and supporter | Khoa (M4) | 2026-11-20 | In progress (built, waiting for review) | Khoa (M4) |
+| [IDEA-005](#idea-005-the-students-own-ai-key) | The student's own AI key | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (built, waiting for review) | Khoa (M4) |
 
 ## How to add an idea
 
@@ -349,3 +350,49 @@ anyone else. A study companion should also help a student keep going.
 | 2026-11-21 | Khoa (M4) with Claude Code | Conversation memory and moods after Khoa's test chat (answers did not follow each other, "c++ pointer" got English, "hơi buồn" got a cliché, "pointer khó hiểu… nản" got only comfort). New `eval/run_followup.py` built from that chat: 6/8 without memory, 8/8 with memory, 9/9 with the repeat case; in the browser the same chat went from 70–74 % repeated words between answers to 45 %. Not reviewed by the lead yet |
 | 2026-11-21 | Khoa (M4) with Claude Code | Supporter fix after Khoa's test ("bị điểm kém" got "Mình thấy thật nản" and an unrelated deadline task): code now names the situation (bad grade / workload / unclear, `wellbeing.detect_situation`) and passes weak topics; `support.md` rewritten (friendly senior voice, the student is always "bạn"). `eval/run_support.py` 4/8 → 8/8 |
 | 2026-11-20 | Khoa (M4) with Claude Code | Built on `m2/cht-14-teacher-supporter`; routing eval 48/48, red-team 100 % caught / 0 % false positives, chat quality 12/12 (real AI, groq+gemini) |
+
+---
+
+## IDEA-005: The student's own AI key
+
+| Field | Value |
+|---|---|
+| Proposed by | Team meeting of 2026-11-21 (the lead asked for it; Khoa and Hà to build it), written by Khoa (M4) with Claude Code |
+| Date | 2026-11-23 |
+| Status | **In progress: built on local branches, waiting for review** |
+| Owner | Khoa (M4) |
+| Branch | `m2/schema-user-ai-key` (schema v1.11), then `m2/set-06-user-ai-key` |
+| Checked against | commit `48229f3` |
+| Affects | settings, ai, chat; CHT-01, SET-05 |
+
+### Problem
+The team's free AI keys run out during demos and tests (Groq: 8000 tokens a minute; the free
+OpenRouter list lasted 37 minutes in the lead's test). Smarter paid models are not affordable for
+the whole team, but a student who already has a key (ChatGPT, Claude, Gemini, OpenRouter...) could
+use it.
+
+### Goal
+In Settings a student pastes their own key, StudyMate checks it, picks the strongest model the key
+can use (or the one the student chooses), and the chat tries that key first, falling back to the
+team's providers when it fails. A small benchmark compares models on the chat-quality cases, so the
+team can see which model is smarter.
+
+### Decisions already made
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-21 | Users may enter their own key; a ranking table by model name puts the smarter models first; a test table compares them | Team meeting (lead) |
+| 2026-11-23 | Only OpenAI-compatible endpoints (one client); key encrypted with Fernet; chat only for now ([ADR 0012](decisions/0012-user-ai-key.md)) | Khoa (M4) |
+
+### Plan
+- [ ] Phase 1: schema v1.11 (`AiKey*`, table `user_ai_keys`), separate PR for the lead
+- [ ] Phase 2: `/settings/ai-key` endpoints, model ranking, key encryption, chat uses the key first, Settings tab "AI"
+- [ ] Phase 3: `eval/run_models.py` benchmark table; later, exams and other AI features may use the key too
+
+### Open questions
+- Should exams and file summaries also use the student's key? (Now: chat only.)
+- Default to the strongest model may cost the student money: is a "cheapest good model" option needed?
+
+### Execution log
+| Date | Who | What happened |
+|---|---|---|
+| 2026-11-23 | Khoa (M4) with Claude Code | Idea written down; Phase 1 (schema v1.11) built on `m2/schema-user-ai-key` |
