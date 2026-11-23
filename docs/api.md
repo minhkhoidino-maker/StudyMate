@@ -34,6 +34,9 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | NOT_FOUND | 404 | Missing or not yours |
 | DEMO_READ_ONLY | 403 | Write attempt on demo account |
 | GUEST_DISABLED | 403 | Guest sign-in while `GUEST_ENABLED=false` |
+| AI_KEY_INVALID | 400 | The student's own AI key was refused or its test call failed (`message` = the service's short reason; IDEA-005) |
+| AI_KEY_MODEL_UNKNOWN | 400 | The chosen model is not in the key's model list (IDEA-005) |
+| AI_KEY_NO_MODEL | 400 | The key's model list has no chat model (IDEA-005) |
 | NO_COURSE | 409 | Planning/task creation with no course (ACC-06) |
 | COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
@@ -76,6 +79,11 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | GET | /account/export | → application/zip (data.json + original files) | ACC-10 | ✅ |
 | POST | /account/delete | AccountDelete `{"confirm": "DELETE"}` → 204, cookie cleared; removes files, chunks, index rows, logs | ACC-10 | ✅ |
 | GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences | SET-02 | ✅ |
+| GET | /settings/ai-key | → AiKeyPublic or `null` (never the key; `key_hint` = last 4 characters) | IDEA-005 | ✅ |
+| PUT | /settings/ai-key | AiKeyCreate → AiKeyPublic. Reads the key's model list, picks `model` or the strongest one (`ai.model_rank`), makes one test call, then stores the key encrypted; a failing key is not stored (`AI_KEY_INVALID`, `AI_KEY_MODEL_UNKNOWN`, `AI_KEY_NO_MODEL`) | IDEA-005 | ✅ |
+| PATCH | /settings/ai-key | AiKeyUpdate → AiKeyPublic (another model of the saved key, tested first) | IDEA-005 | ✅ |
+| POST | /settings/ai-key/test | → AiKeyPublic with `status` ok / failed and the reason | IDEA-005 | ✅ |
+| DELETE | /settings/ai-key | → 204 | IDEA-005 | ✅ |
 | GET / PATCH | /settings/notification-preferences | – / NotificationPreferencesUpdate → NotificationPreferences | SET-04 | ✅ |
 
 ## Courses (owner: member 5)

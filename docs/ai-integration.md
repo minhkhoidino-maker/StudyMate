@@ -76,6 +76,16 @@ to improve its products. So we only ever send retrieved passages and the questio
 emails or other users' data), and SET-05 states this to the user. Use the paid tier or another
 provider for real student data.
 
+### The student's own key ([ADR 0012](decisions/0012-user-ai-key.md), IDEA-005)
+
+A student can save their own key in Settings → AI (OpenRouter, OpenAI, Anthropic, Gemini, Groq,
+Mistral, DeepSeek: all through their OpenAI-compatible endpoints and `openai_compat.UserKeyClient`).
+The key is tested before it is stored, stored encrypted (Fernet, key derived from `SECRET_KEY`),
+and never returned. `ai.model_rank` ranks the key's models by name and the strongest is used
+unless the student picks another. In the chat, `get_llm(user_key=...)` puts that client first in
+the `FallbackClient`; the team's providers follow, so a failing or empty key costs one extra try.
+Only the chat uses the student's key for now.
+
 ## Adding another provider
 
 1. Create `src/ai/<name>.py` with a subclass of `LLMClient` implementing `_raw_text` (and

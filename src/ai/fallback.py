@@ -28,9 +28,10 @@ class FallbackClient(LLMClient):
     name = "fallback"
     _resting_until: dict[str, float] = {}  # provider name → monotonic time; shared by requests
 
-    def __init__(self, names: list[str]) -> None:
+    def __init__(self, names: list[str], first: list[LLMClient] | None = None) -> None:
         super().__init__()
-        self.clients: list[LLMClient] = []
+        self.clients: list[LLMClient] = list(first or [])  # IDEA-005: the student's own key
+        own = len(self.clients)
         missing = []
         for name in names:
             try:
@@ -39,7 +40,7 @@ class FallbackClient(LLMClient):
                 missing.append(str(exc))
         for reason in missing:
             log.warning("AI provider left out: %s", reason)
-        if not self.clients:  # no key set at all: answer offline instead of failing every request
+        if len(self.clients) == own:  # no team key: answer offline instead of failing every request
             log.warning("No AI provider has a key; using the offline stub")
             self.clients.append(_provider("stub")())
         self.answered_by = ""  # name of the provider that gave the last answer

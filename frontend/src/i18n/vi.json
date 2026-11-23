@@ -789,6 +789,7 @@
       "study": "Học tập",
       "notifications": "Thông báo",
       "appearance": "Giao diện",
+      "ai": "AI",
       "privacy": "Bảo mật"
     },
     "saved": "Đã lưu.",
@@ -1019,5 +1020,37 @@
       "Mình tóm tắt tài liệu cho bạn nhé?",
       "Hỏi gì cũng được nè!"
     ]
+  },
+  "aiKey": {
+    "title": "Khóa AI của bạn",
+    "intro": "Nếu bạn có API key của một dịch vụ AI, dán vào đây. Chat sẽ dùng key của bạn trước (thường thông minh hơn), và quay về AI của StudyMate khi key lỗi hoặc hết lượt.",
+    "add": "Thêm key",
+    "replace": "Thay key khác",
+    "provider": "Dịch vụ",
+    "key": "API key",
+    "keyHint": "Key chỉ được gửi tới dịch vụ bạn chọn và được mã hóa khi lưu. StudyMate không bao giờ hiện lại key.",
+    "save": "Kiểm tra và lưu",
+    "checking": "Đang kiểm tra key…",
+    "model": "Model đang dùng",
+    "modelHint": "Xếp từ mạnh nhất. Điểm là ước lượng theo tên model, không phải điểm thi thật.",
+    "modelOption": "{{id}} ({{score}})",
+    "test": "Kiểm tra lại",
+    "testing": "Đang kiểm tra…",
+    "delete": "Xóa key",
+    "checked": "Kiểm tra lúc {{when}}",
+    "status": {
+      "ok": "Hoạt động",
+      "failed": "Lỗi"
+    },
+    "privacy": "Dùng key riêng có thể tốn tiền trong tài khoản của bạn ở dịch vụ đó. Bạn có thể xóa key bất cứ lúc nào.",
+    "providers": {
+      "openrouter": "OpenRouter",
+      "openai": "OpenAI (ChatGPT)",
+      "anthropic": "Anthropic (Claude)",
+      "gemini": "Google Gemini",
+      "groq": "Groq",
+      "mistral": "Mistral",
+      "deepseek": "DeepSeek"
+    }
   }
 }

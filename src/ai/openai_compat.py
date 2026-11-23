@@ -86,10 +86,60 @@ class MistralClient(OpenAICompatClient):
 def _http_error(name: str, reply: httpx.Response) -> str:
     """Status plus the provider's own short message (never the key or the prompt)."""
     try:
-        detail = reply.json().get("error", {})
-        detail = detail.get("message", "") if isinstance(detail, dict) else str(detail)
+        body = reply.json()
     except ValueError:
-        detail = ""
+        body = {}
+    if isinstance(body, list):  # Gemini's OpenAI-compatible endpoint wraps the error in a list
+        body = body[0] if body and isinstance(body[0], dict) else {}
+    detail = body.get("error", {}) if isinstance(body, dict) else ""
+    detail = detail.get("message", "") if isinstance(detail, dict) else str(detail)
     detail = " ".join(str(detail).split())[:200]
     hint = " (quota or rate limit reached)" if reply.status_code == 429 else ""
     return f"{name} error {reply.status_code}{hint}: {detail}".rstrip(": ")
+
+
+# IDEA-005: a student's own key. Every listed service has an OpenAI-compatible endpoint
+USER_KEY_URLS = {
+    "openai": "https://api.openai.com/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
+    "anthropic": "https://api.anthropic.com/v1",
+    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "groq": GROQ_URL,
+    "mistral": MISTRAL_URL,
+    "deepseek": "https://api.deepseek.com/v1",
+}
+MODELS_TIMEOUT_S = 15.0
+
+
+class UserKeyClient(OpenAICompatClient):
+    """The student's own key (IDEA-005). `name` carries the user id, so a failing key rests only
+    for that student in FallbackClient, never for the others."""
+
+    def __init__(self, provider: str, api_key: str, model: str, user_id: int = 0) -> None:
+        self.name = f"user{user_id}-{provider}"
+        self._settings = (USER_KEY_URLS[provider], api_key, model)
+        super().__init__()
+
+    def _config(self) -> tuple[str, str, str]:
+        return self._settings
+
+
+def list_models(provider: str, api_key: str) -> list[str]:
+    """Model ids the key can use, from the service's /models list (IDEA-005). Raises LLMError
+    with the service's short message when the key is refused or the service is down."""
+    url = USER_KEY_URLS[provider] + "/models"
+    headers = {"Authorization": f"Bearer {api_key}"}
+    if provider == "anthropic":  # its /models wants these headers instead of a Bearer token
+        headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+    try:
+        reply = httpx.get(url, headers=headers, timeout=MODELS_TIMEOUT_S)
+    except httpx.HTTPError as exc:
+        raise LLMError("LLM_UNAVAILABLE", f"{provider} unreachable: {type(exc).__name__}") from exc
+    if reply.status_code != 200:
+        raise LLMError("LLM_UNAVAILABLE", _http_error(provider, reply))
+    try:
+        data = reply.json().get("data", [])
+        ids = [str(m["id"]) for m in data if isinstance(m, dict) and m.get("id")]
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise LLMError("LLM_BAD_OUTPUT", f"{provider} returned an unexpected model list") from exc
+    return [i.removeprefix("models/") for i in ids]  # Gemini lists "models/gemini-..."

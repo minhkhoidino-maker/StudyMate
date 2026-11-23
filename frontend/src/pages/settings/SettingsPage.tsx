@@ -21,15 +21,25 @@ import { TimeInput24 } from '../../components/ui/TimeInput'
 import { setLanguage, type Language } from '../../i18n'
 import { setTimeFormat, useTimeFormat, type TimeFormat } from '../../lib/dates'
 import { SHOW_WHY_KEY } from '../chat/ChatThread'
+import { AiKeySection } from './AiKeySection'
 import { CoursesSection } from './CoursesSection'
 
-type Tab = 'profile' | 'courses' | 'study' | 'notifications' | 'appearance' | 'privacy'
+type Tab = 'profile' | 'courses' | 'study' | 'notifications' | 'appearance' | 'ai' | 'privacy'
 
-/** Settings: profile, courses, study, notifications, appearance, privacy (SET-01..05, ACC-07, ACC-10). */
+/** Settings: profile, courses, study, notifications, appearance, own AI key, privacy
+ * (SET-01..05, ACC-07, ACC-10, IDEA-005). */
 export default function SettingsPage() {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('profile')
-  const tabs: Tab[] = ['profile', 'courses', 'study', 'notifications', 'appearance', 'privacy']
+  const tabs: Tab[] = [
+    'profile',
+    'courses',
+    'study',
+    'notifications',
+    'appearance',
+    'ai',
+    'privacy',
+  ]
   return (
     <section className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">{t('pages.settings')}</h1>
@@ -47,6 +57,7 @@ export default function SettingsPage() {
         {tab === 'study' && <Study />}
         {tab === 'notifications' && <Notifications />}
         {tab === 'appearance' && <Appearance />}
+        {tab === 'ai' && <AiKeySection />}
         {tab === 'privacy' && <Privacy />}
       </div>
     </section>
@@ -178,7 +189,7 @@ function Study() {
   const update = useUpdateStudyPrefs()
   const [form, setForm] = useState<Record<string, string> | null>(null)
   const [restIntervals, setRestIntervals] = useState<Array<{ start: string; end: string }> | null>(
-    null
+    null,
   )
 
   if (!data) return <Loading />
@@ -200,10 +211,11 @@ function Study() {
 
   const intervals: Array<{ start: string; end: string }> =
     restIntervals ??
-    (data.daily_rest_intervals?.map((r) => ({
+    data.daily_rest_intervals?.map((r) => ({
       start: r.start.slice(0, 5),
       end: r.end.slice(0, 5),
-    })) ?? defaultIntervals)
+    })) ??
+    defaultIntervals
 
   const set = (k: string, v: string) => setForm({ ...values, [k]: v })
 
