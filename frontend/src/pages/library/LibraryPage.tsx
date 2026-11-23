@@ -7,7 +7,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { useState, type DragEvent } from 'react'
+import { useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 
@@ -64,6 +64,7 @@ export default function LibraryPage() {
   const upload = useUploadFile()
   const [uploadErrors, setUploadErrors] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0)
   const [editing, setEditing] = useState<StoredFile | null>(null)
   const [deleting, setDeleting] = useState<StoredFile | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set())
@@ -108,10 +109,35 @@ export default function LibraryPage() {
     }
   }
 
+  function hasDraggedFiles(e: DragEvent) {
+    return Array.from(e.dataTransfer.types).includes('Files')
+  }
+
+  function onDragEnter(e: DragEvent) {
+    if (readOnly || !hasDraggedFiles(e)) return
+    e.preventDefault()
+    dragDepth.current += 1
+    setDragging(true)
+  }
+
+  function onDragOver(e: DragEvent) {
+    if (readOnly || !hasDraggedFiles(e)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+    if (!dragging) setDragging(true)
+  }
+
+  function onDragLeave(e: DragEvent) {
+    if (readOnly || !hasDraggedFiles(e)) return
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDragging(false)
+  }
+
   function onDrop(e: DragEvent) {
     e.preventDefault()
+    dragDepth.current = 0
     setDragging(false)
-    if (e.dataTransfer.files.length) void uploadAll(e.dataTransfer.files)
+    if (!readOnly && e.dataTransfer.files.length) void uploadAll(e.dataTransfer.files)
   }
 
   const allTags = [...new Set((files.data ?? []).flatMap((f) => f.tags))].sort()
@@ -162,13 +188,11 @@ export default function LibraryPage() {
 
   return (
     <section
-      className="flex flex-col gap-6"
-      onDragOver={(e) => {
-        e.preventDefault()
-        if (!readOnly) setDragging(true)
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={readOnly ? undefined : onDrop}
+      className="relative flex flex-col gap-6"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t('pages.library')}</h1>
@@ -193,8 +217,14 @@ export default function LibraryPage() {
       <StorageBar />
 
       {dragging && (
-        <div className="grid h-24 place-items-center rounded-md bg-accent-soft text-accent">
-          {t('library.dropHere')}
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-4 z-30 grid place-items-center rounded-sheet border-2 border-dashed border-accent bg-accent-soft/90 text-base font-medium text-accent backdrop-blur-xs"
+        >
+          <div className="flex items-center gap-2.5 rounded-md bg-surface/90 px-5 py-3 shadow-sm">
+            <Upload size={18} strokeWidth={1.75} aria-hidden />
+            <span>{t('library.dropHere')}</span>
+          </div>
         </div>
       )}
       {upload.isPending && (
