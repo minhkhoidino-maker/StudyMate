@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     CHUNK_OVERLAP: int = 100
 
     # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral |
-    # openrouter | cloudflare | openai,
+    # openrouter | cloudflare | github | sambanova | openai,
     # or several separated by commas, tried in order (ADR 0007), e.g. "groq,mistral,gemini"
     LLM_PROVIDER: str = "stub"
     GEMINI_API_KEY: str = ""
@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     CLOUDFLARE_API_TOKEN: str = ""
     CLOUDFLARE_ACCOUNT_ID: str = ""
     CLOUDFLARE_MODEL: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    # GitHub Models: fine-grained token with "Models: read"; empty model = best that answers
+    GITHUB_MODELS_TOKEN: str = ""
+    GITHUB_MODELS_MODEL: str = ""
+    # SambaNova Cloud: key from cloud.sambanova.ai; empty model = best that answers
+    SAMBANOVA_API_KEY: str = ""
+    SAMBANOVA_MODEL: str = ""
     # any other OpenAI-compatible endpoint (OpenRouter, OmniRoute, Ollama...)
     OPENAI_BASE_URL: str = ""
     OPENAI_API_KEY: str = ""

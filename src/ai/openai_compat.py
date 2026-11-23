@@ -87,32 +87,38 @@ class MistralClient(OpenAICompatClient):
 
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
-FREE_TRIES = 5  # free models tried in rank order before OpenRouter is left out
+FREE_TRIES = 5  # models tried in rank order before a provider is left out
+GITHUB_MODELS_URL = "https://models.github.ai/inference"
+GITHUB_CATALOG_URL = "https://models.github.ai/catalog/models"
+SAMBANOVA_URL = "https://api.sambanova.ai/v1"
 CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
 
 
-@lru_cache(maxsize=4)
-def _free_openrouter_model(api_key: str) -> str:
-    """The strongest free OpenRouter model (id ending in ":free") that answers right now: ranked
-    by name, then tried in that order with one tiny call, because popular free models are often
-    busy (429). Read once per key and cached (team providers, ADR 0007). Raises LLMError when
-    the list cannot be read or none of the first FREE_TRIES answers."""
+@lru_cache(maxsize=8)
+def _working_model(provider: str, api_key: str, free_only: bool = False) -> str:
+    """The strongest model of a team provider that answers right now: the provider's model list
+    ranked by name (ai/model_rank), then tried in that order with one tiny call, because popular
+    free models are often busy (429). Read once per key and cached (ADR 0007). `free_only` keeps
+    OpenRouter's ":free" models. Raises LLMError when the list cannot be read or none of the
+    first FREE_TRIES answers."""
     from src.ai.model_rank import rank_models
 
-    free = [m for m in list_models("openrouter", api_key) if m.endswith(":free")]
-    ranked = rank_models(free)
+    names = list_models(provider, api_key)
+    if free_only:
+        names = [m for m in names if m.endswith(":free")]
+    ranked = rank_models(names)
     if not ranked:
-        raise LLMError("LLM_UNAVAILABLE", "OpenRouter lists no free chat model for this key")
+        raise LLMError("LLM_UNAVAILABLE", f"{provider} lists no chat model for this key")
     errors = []
     for option in ranked[:FREE_TRIES]:
         try:
-            UserKeyClient("openrouter", api_key, option.id).generate_text(
+            UserKeyClient(provider, api_key, option.id).generate_text(
                 "Reply with the single word OK.", "ping"
             )
             return option.id
         except LLMError as error:
             errors.append(f"{option.id}: {error}")
-    raise LLMError("LLM_UNAVAILABLE", "No free OpenRouter model answered. " + " | ".join(errors))
+    raise LLMError("LLM_UNAVAILABLE", f"No {provider} model answered. " + " | ".join(errors))
 
 
 class OpenRouterClient(OpenAICompatClient):
@@ -124,7 +130,7 @@ class OpenRouterClient(OpenAICompatClient):
         s = get_settings()
         model = s.OPENROUTER_MODEL
         if s.OPENROUTER_API_KEY and not model:
-            model = _free_openrouter_model(s.OPENROUTER_API_KEY)
+            model = _working_model("openrouter", s.OPENROUTER_API_KEY, free_only=True)
         return OPENROUTER_URL, s.OPENROUTER_API_KEY, model
 
 
@@ -142,6 +148,33 @@ class CloudflareClient(OpenAICompatClient):
             return "", s.CLOUDFLARE_API_TOKEN, s.CLOUDFLARE_MODEL
         url = CLOUDFLARE_URL.format(account=s.CLOUDFLARE_ACCOUNT_ID)
         return url, s.CLOUDFLARE_API_TOKEN, s.CLOUDFLARE_MODEL
+
+
+class GitHubModelsClient(OpenAICompatClient):
+    """GitHub Models (free with a GitHub account): a fine-grained token with "Models: read".
+    GITHUB_MODELS_MODEL empty = the strongest catalog model that answers."""
+
+    name = "github"
+
+    def _config(self) -> tuple[str, str, str]:
+        s = get_settings()
+        model = s.GITHUB_MODELS_MODEL
+        if s.GITHUB_MODELS_TOKEN and not model:
+            model = _working_model("github", s.GITHUB_MODELS_TOKEN)
+        return GITHUB_MODELS_URL, s.GITHUB_MODELS_TOKEN, model
+
+
+class SambaNovaClient(OpenAICompatClient):
+    """SambaNova Cloud; SAMBANOVA_MODEL empty = the strongest listed model that answers."""
+
+    name = "sambanova"
+
+    def _config(self) -> tuple[str, str, str]:
+        s = get_settings()
+        model = s.SAMBANOVA_MODEL
+        if s.SAMBANOVA_API_KEY and not model:
+            model = _working_model("sambanova", s.SAMBANOVA_API_KEY)
+        return SAMBANOVA_URL, s.SAMBANOVA_API_KEY, model
 
 
 def _http_error(name: str, reply: httpx.Response) -> str:
@@ -168,6 +201,9 @@ USER_KEY_URLS = {
     "groq": GROQ_URL,
     "mistral": MISTRAL_URL,
     "deepseek": "https://api.deepseek.com/v1",
+    # team providers only (not offered in Settings): used to test their models
+    "github": "https://models.github.ai/inference",
+    "sambanova": "https://api.sambanova.ai/v1",
 }
 MODELS_TIMEOUT_S = 15.0
 
@@ -188,7 +224,7 @@ class UserKeyClient(OpenAICompatClient):
 def list_models(provider: str, api_key: str) -> list[str]:
     """Model ids the key can use, from the service's /models list (IDEA-005). Raises LLMError
     with the service's short message when the key is refused or the service is down."""
-    url = USER_KEY_URLS[provider] + "/models"
+    url = GITHUB_CATALOG_URL if provider == "github" else USER_KEY_URLS[provider] + "/models"
     headers = {"Authorization": f"Bearer {api_key}"}
     if provider == "anthropic":  # its /models wants these headers instead of a Bearer token
         headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
@@ -199,7 +235,8 @@ def list_models(provider: str, api_key: str) -> list[str]:
     if reply.status_code != 200:
         raise LLMError("LLM_UNAVAILABLE", _http_error(provider, reply))
     try:
-        data = reply.json().get("data", [])
+        body = reply.json()
+        data = body if isinstance(body, list) else body.get("data", [])  # GitHub: a plain list
         ids = [str(m["id"]) for m in data if isinstance(m, dict) and m.get("id")]
     except (ValueError, AttributeError, TypeError) as exc:
         raise LLMError("LLM_BAD_OUTPUT", f"{provider} returned an unexpected model list") from exc

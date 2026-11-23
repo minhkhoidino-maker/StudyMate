@@ -21,7 +21,7 @@ class _Res:
 def calls(monkeypatch: pytest.MonkeyPatch) -> list:
     """Fake OpenRouter / Cloudflare: lists models and answers "hi"; records every request."""
     seen: list = []
-    openai_compat._free_openrouter_model.cache_clear()
+    openai_compat._working_model.cache_clear()
     FallbackClient.reset()
     models = [
         "openai/gpt-4o",
@@ -89,3 +89,32 @@ def test_a_busy_free_model_is_skipped(calls: list, monkeypatch) -> None:
 
     monkeypatch.setattr(openai_compat.httpx, "post", post)
     assert _provider("openrouter")().model == "google/gemma-3-4b-it:free"
+
+
+def test_github_models_reads_the_catalog_and_picks_the_strongest(monkeypatch) -> None:
+    """GitHub's catalog is a plain JSON array at its own URL (not {"data": [...]})."""
+    openai_compat._working_model.cache_clear()
+    seen: list = []
+
+    def get(url: str, headers: dict, timeout: float) -> _Res:
+        seen.append(url)
+        return _Res(200, [{"id": "openai/gpt-4.1-mini"}, {"id": "openai/gpt-4.1"}])  # type: ignore[arg-type]
+
+    def post(url: str, json: dict, headers: dict, timeout: float) -> _Res:
+        seen.append((url, json["model"]))
+        return _Res(200, {"choices": [{"message": {"content": "OK"}}]})
+
+    monkeypatch.setattr(openai_compat.httpx, "get", get)
+    monkeypatch.setattr(openai_compat.httpx, "post", post)
+    monkeypatch.setattr(get_settings(), "GITHUB_MODELS_TOKEN", "github_pat_test")
+    client = _provider("github")()
+    assert client.model == "openai/gpt-4.1"
+    assert seen[0] == "https://models.github.ai/catalog/models"
+    assert seen[-1][0] == "https://models.github.ai/inference/chat/completions"
+
+
+def test_sambanova_picks_a_listed_model(calls: list, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "SAMBANOVA_API_KEY", "sn-test")
+    client = _provider("sambanova")()
+    assert client.model == "openai/gpt-4o"  # strongest name in the list (no ":free" filter here)
+    assert calls[0] == ("GET", "https://api.sambanova.ai/v1/models")

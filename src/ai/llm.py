@@ -110,7 +110,17 @@ def load_prompt(name: str) -> str:
     return (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
 
 
-PROVIDERS = ("stub", "gemini", "groq", "mistral", "openrouter", "cloudflare", "openai")
+PROVIDERS = (
+    "stub",
+    "gemini",
+    "groq",
+    "mistral",
+    "openrouter",
+    "cloudflare",
+    "github",
+    "sambanova",
+    "openai",
+)
 
 
 @lru_cache
@@ -123,7 +133,7 @@ def _provider(name: str) -> type[LLMClient]:
         from src.ai.stub import StubClient
 
         return StubClient
-    if name in ("groq", "mistral", "openrouter", "cloudflare", "openai"):
+    if name in ("groq", "mistral", "openrouter", "cloudflare", "github", "sambanova", "openai"):
         from src.ai import openai_compat
 
         return {
@@ -131,6 +141,8 @@ def _provider(name: str) -> type[LLMClient]:
             "mistral": openai_compat.MistralClient,
             "openrouter": openai_compat.OpenRouterClient,
             "cloudflare": openai_compat.CloudflareClient,
+            "github": openai_compat.GitHubModelsClient,
+            "sambanova": openai_compat.SambaNovaClient,
             "openai": openai_compat.OpenAICompatClient,
         }[name]
     raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use one or more of: {', '.join(PROVIDERS)}.")
