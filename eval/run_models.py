@@ -7,7 +7,8 @@ Each model answers the 12 cases of eval/cases/chat_quality.jsonl through the sam
 uses (handlers.compose_answer, protocol on, one rewrite) and is scored by
 safeguards.answer_quality.check_answer. The table also shows the name-based score of
 ai.model_rank, to see whether that estimate matches real answers. Keys come from the team's .env
-(GROQ_API_KEY, GEMINI_API_KEY, MISTRAL_API_KEY, OPENAI_API_KEY) or, with --key-env, from another
+(GROQ_API_KEY, GEMINI_API_KEY, MISTRAL_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY) or, with
+--key-env, from another
 environment variable; keys are never written to the results. Writes
 eval/results/models-<date>-<label>.json. Never edit result files by hand.
 """
@@ -28,7 +29,12 @@ from src.orchestrator.handlers import compose_answer
 from src.safeguards.answer_quality import check_answer
 
 RESULTS = Path(__file__).parent / "results"
-TEAM_KEYS = {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY", "mistral": "MISTRAL_API_KEY"}
+TEAM_KEYS = {
+    "groq": "GROQ_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "mistral": "MISTRAL_API_KEY",
+    "openrouter": "OPENROUTER_API_KEY",
+}
 
 
 def _key(provider: str, key_env: str | None) -> str:

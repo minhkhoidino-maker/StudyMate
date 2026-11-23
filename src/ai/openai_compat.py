@@ -5,6 +5,8 @@ Plain HTTP through httpx, so no extra SDK is needed. Text and JSON only: no embe
 from different providers cannot be mixed in one index) and no images (Gemini keeps those).
 """
 
+from functools import lru_cache
+
 import httpx
 
 from src.ai.llm import LLMClient, LLMError
@@ -18,6 +20,7 @@ class OpenAICompatClient(LLMClient):
     """Subclasses set `name` and `_config()`; everything else is shared."""
 
     name = "openai"
+    json_mode = True  # sends response_format for JSON; off where the service rejects it
 
     def __init__(self) -> None:
         super().__init__()
@@ -48,7 +51,7 @@ class OpenAICompatClient(LLMClient):
                 {"role": "user", "content": user},
             ],
         }
-        if json_mode:
+        if json_mode and self.json_mode:
             body["response_format"] = {"type": "json_object"}
         try:
             reply = httpx.post(self._url, json=body, headers=self._headers, timeout=self._timeout)
@@ -81,6 +84,52 @@ class MistralClient(OpenAICompatClient):
     def _config(self) -> tuple[str, str, str]:
         s = get_settings()
         return MISTRAL_URL, s.MISTRAL_API_KEY, s.MISTRAL_MODEL
+
+
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
+
+
+@lru_cache(maxsize=4)
+def _free_openrouter_model(api_key: str) -> str:
+    """The strongest free OpenRouter model (id ending in ":free"), ranked by name; read once per
+    key and cached (team providers, ADR 0007). Raises LLMError when the list cannot be read."""
+    from src.ai.model_rank import rank_models
+
+    free = [m for m in list_models("openrouter", api_key) if m.endswith(":free")]
+    ranked = rank_models(free)
+    if not ranked:
+        raise LLMError("LLM_UNAVAILABLE", "OpenRouter lists no free chat model for this key")
+    return ranked[0].id
+
+
+class OpenRouterClient(OpenAICompatClient):
+    """OpenRouter as a team provider; OPENROUTER_MODEL empty = the best free model."""
+
+    name = "openrouter"
+
+    def _config(self) -> tuple[str, str, str]:
+        s = get_settings()
+        model = s.OPENROUTER_MODEL
+        if s.OPENROUTER_API_KEY and not model:
+            model = _free_openrouter_model(s.OPENROUTER_API_KEY)
+        return OPENROUTER_URL, s.OPENROUTER_API_KEY, model
+
+
+class CloudflareClient(OpenAICompatClient):
+    """Cloudflare Workers AI through its OpenAI-compatible endpoint (needs the account id)."""
+
+    name = "cloudflare"
+    json_mode = (
+        False  # not every Workers AI model accepts response_format; the prompt asks for JSON
+    )
+
+    def _config(self) -> tuple[str, str, str]:
+        s = get_settings()
+        if not s.CLOUDFLARE_ACCOUNT_ID:
+            return "", s.CLOUDFLARE_API_TOKEN, s.CLOUDFLARE_MODEL
+        url = CLOUDFLARE_URL.format(account=s.CLOUDFLARE_ACCOUNT_ID)
+        return url, s.CLOUDFLARE_API_TOKEN, s.CLOUDFLARE_MODEL
 
 
 def _http_error(name: str, reply: httpx.Response) -> str:
