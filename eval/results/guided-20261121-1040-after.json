@@ -1,0 +1,79 @@
+{
+  "provider": "groq,gemini",
+  "pass_rate": 1.0,
+  "llm_calls": 9,
+  "rows": [
+    {
+      "id": "G-01",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Bạn đã nghe về khái niệm “đệ quy” chưa, hay đã học tới một ví dụ nào đó rồi?"
+    },
+    {
+      "id": "G-02",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Have you heard about binary search before, or have you already worked with simpler search methods like linear search?"
+    },
+    {
+      "id": "G-03",
+      "kind": "step",
+      "passed": true,
+      "failed": [],
+      "words": 108,
+      "llm_calls": 1,
+      "text": "Đệ quy là cách một hàm gọi **chính nó** để giải quyết một phần của bài toán, rồi kết hợp kết quả lại.  \nBạn có thể tưởng tượng như việc mở một hộp quà: trong mỗi hộp lại có một hộp nhỏ hơn, và bạn mở liên tục cho tới khi gặp hộp cuối cùng không còn hộp bên trong.  \nTrong lập trình, hàm sẽ gọi lại chính mình cho tới khi đạt được một **điều kiện dừng** (base case) để ngừng vòng lặp vô hạn.  \n\nBạn có thể nghĩ ra một ví dụ thực tế nào mà mình có thể “gọi lại chính mình” để giải quyết?"
+    },
+    {
+      "id": "G-04",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 20,
+      "llm_calls": 1,
+      "text": "Bạn đã nghe về hàm đệ quy chưa, hay đã học tới cách dùng vòng lặp để tính tổng rồi?"
+    },
+    {
+      "id": "G-05",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 13,
+      "llm_calls": 1,
+      "text": "Have you already learned what recursion is or written a recursive function before?"
+    },
+    {
+      "id": "G-06",
+      "kind": "wrong_try",
+      "passed": true,
+      "failed": [],
+      "words": 86,
+      "llm_calls": 1,
+      "text": "Bạn đã viết đúng công thức đệ quy `n + sum(n‑1)`, nhưng hàm chưa có **điểm dừng** (base case). Nếu không có điều kiện dừng, hàm sẽ gọi mình vô hạn và gây lỗi stack overflow, giống như việc bạn cứ lặp lại một công việc mà không bao giờ dừng lại. Hãy nghĩ xem khi nào tổng từ 1 đến n sẽ dừng lại – giá trị n nhỏ nhất có thể là bao nhiêu? Bạn sẽ thêm điều kiện nào để dừng đệ quy?"
+    },
+    {
+      "id": "G-07",
+      "kind": "reveal",
+      "passed": true,
+      "failed": [],
+      "words": 82,
+      "llm_calls": 2,
+      "text": "Bạn đã làm rất sát rồi! Hàm của bạn đã tính được `n + sum(n - 1)`. \n\nĐiểm dừng (cơ sở) của đệ quy chính là khi `n` giảm về 0 (hoặc 1), lúc đó ta không cần cộng thêm gì nữa mà trả về luôn giá trị đó. Dưới đây là lời giải hoàn chỉnh bằng C++:\n\n```cpp\nint sum(int n) {\n    if (n <= 0) {\n        return 0; // Điểm dừng\n    }\n    return n + sum(n - 1); // Phần đệ quy\n}\n```\n\nBạn thử tự tracing (chạy tay) với `n = 3` để xem các bước hàm gọi lại và cộng dồn như thế nào nhé?"
+    },
+    {
+      "id": "G-08",
+      "kind": "frustrated",
+      "passed": true,
+      "failed": [],
+      "words": 121,
+      "llm_calls": 1,
+      "text": "Đừng lo nha bạn, phần con trỏ này ai mới học cũng thấy rối và khó hết đó, không phải một mình bạn đâu. Mình đi chậm lại từ đầu nhé.\n\nBạn hãy tưởng tượng mỗi biến trong máy tính giống như một ngôi nhà có một địa chỉ số nhà riêng (ví dụ nhà số 5). Khi tạo biến `int x = 5;`, tức là ta cất số 5 vào nhà `x`. Còn con trỏ là một chiếc \"giấy ghi chú\" chuyên để ghi lại địa chỉ của ngôi nhà đó thôi.\n\nBây giờ, nếu bạn có một hộp quà đựng số 10 trong phòng, theo bạn thì \"địa chỉ nhà\" của cái hộp đó dùng để làm gì nhỉ?"
+    }
+  ]
+}

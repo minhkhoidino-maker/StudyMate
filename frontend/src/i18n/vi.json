@@ -141,6 +141,12 @@
       "exam_ready": "Sẵn sàng cho kỳ thi"
     },
     "thinking": "Đang suy nghĩ…",
+    "greetingName": "Chào {{name}}, hôm nay mình học gì nhỉ?",
+    "disclaimer": "StudyMate có thể sai. Hãy đối chiếu ý quan trọng với tài liệu môn học.",
+    "copyAnswer": "Sao chép câu trả lời",
+    "copyCode": "Sao chép code",
+    "copied": "Đã sao chép",
+    "conversationGone": "Cuộc trò chuyện đó không còn nữa, nên mình đã mở một cuộc mới.",
     "attach": "Gắn tệp",
     "detach": "Loại bỏ tệp đính kèm",
     "noFiles": "Không có tệp nào. Tải lên trong Thư viện.",
@@ -169,6 +175,7 @@
       "exam": "Kỳ thi",
       "clarify": "Câu hỏi làm rõ",
       "decline": "Từ chối",
+      "general": "Câu hỏi chung",
       "fallback": "Đáp án cố gắng tốt nhất"
     },
     "decidedBy": {
@@ -183,7 +190,33 @@
     "quizWrong": "Không chính xác. Đáp án: {{answer}}.",
     "quizFinish": "Kết thúc",
     "quizScore": "Hoàn thành bài kiểm tra: {{score}}%.",
-    "quizReview": "Xem lại câu trả lời"
+    "quizReview": "Xem lại câu trả lời",
+    "actions": {
+      "confirm": "Xác nhận",
+      "saved": "Đã lưu.",
+      "deleted": "Đã xóa.",
+      "status": "Trạng thái",
+      "statuses": {
+        "todo": "Chưa làm",
+        "in_progress": "Đang làm",
+        "done": "Đã xong"
+      },
+      "sessionsRemoved_one": "{{count}} buổi học sắp tới cũng bị xóa.",
+      "sessionsRemoved_other": "{{count}} buổi học sắp tới cũng bị xóa.",
+      "move": "Dời",
+      "moved": "Đã dời buổi học.",
+      "skip": "Bỏ buổi này",
+      "skipped": "Đã bỏ buổi học.",
+      "newDay": "Ngày mới",
+      "newStart": "Giờ bắt đầu mới",
+      "noFreeTime": "Ngày đó không còn giờ trống vừa. Bạn tự chọn giờ bắt đầu nhé.",
+      "replan": "Xếp lại lịch",
+      "pick": "Bạn muốn nói tới mục nào?",
+      "gone": "Mục này không còn nữa. Có thể nó đã được sửa ở nơi khác."
+    },
+    "guided": "Học từng bước",
+    "guidedHint": "Gia sư từng bước: mỗi lượt một bước nhỏ kèm một câu hỏi. Lời giải đầy đủ chỉ có sau khi bạn thử.",
+    "guidedPrivate": "Chat riêng tư: chế độ từng bước không nhớ được các tin trước."
   },
   "pages": {
     "schedule": "Lịch học",

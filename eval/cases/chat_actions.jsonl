@@ -1,0 +1,22 @@
+{"id": "A-01", "lang": "vi", "text": "lab 3 xong rồi", "op": "task_done"}
+{"id": "A-02", "lang": "vi", "text": "Mình đã nộp báo cáo OOP", "op": "task_done"}
+{"id": "A-03", "lang": "en", "text": "I'm done with lab 3", "op": "task_done"}
+{"id": "A-04", "lang": "en", "text": "I handed in the OOP report this morning", "op": "task_done", "notes": "no rule word; 'handed in' needs the AI"}
+{"id": "A-05", "lang": "vi", "text": "dời hạn lab 3 sang thứ 7", "op": "task_deadline"}
+{"id": "A-06", "lang": "en", "text": "extend the report deadline to Monday", "op": "task_deadline"}
+{"id": "A-07", "lang": "vi", "text": "thầy cho lùi lab 4 tới 30/11", "op": "task_deadline", "notes": "no deadline word; AI reads it"}
+{"id": "A-08", "lang": "vi", "text": "đặt lab 3 là ưu tiên cao", "op": "task_priority"}
+{"id": "A-09", "lang": "en", "text": "set the report to low priority", "op": "task_priority"}
+{"id": "A-10", "lang": "vi", "text": "xóa task lab 3", "op": "task_delete"}
+{"id": "A-11", "lang": "en", "text": "delete the OOP report task", "op": "task_delete"}
+{"id": "A-12", "lang": "vi", "text": "bỏ luôn đồ án nhóm đi, thầy hủy rồi", "op": "task_delete", "notes": "'bỏ' without a session word; AI reads it"}
+{"id": "A-13", "lang": "vi", "text": "tối nay bận, dời buổi học sang mai", "op": "session_move"}
+{"id": "A-14", "lang": "en", "text": "move tonight's study session to tomorrow", "op": "session_move"}
+{"id": "A-15", "lang": "vi", "text": "bỏ buổi học tối nay", "op": "session_skip"}
+{"id": "A-16", "lang": "en", "text": "skip my next study session", "op": "session_skip"}
+{"id": "A-17", "lang": "vi", "text": "tuần này mình học được bao nhiêu?", "op": "progress"}
+{"id": "A-18", "lang": "en", "text": "how much did I study this week?", "op": "progress"}
+{"id": "A-19", "lang": "vi", "text": "Lab OOP nộp thứ 6, 4 tiếng", "op": null, "notes": "a new task, not an action"}
+{"id": "A-20", "lang": "en", "text": "how to delete a node in a BST", "op": null, "notes": "explain question with an action word"}
+{"id": "A-21", "lang": "vi", "text": "giải thích đệ quy", "op": null}
+{"id": "A-22", "lang": "en", "text": "plan my week", "op": null}

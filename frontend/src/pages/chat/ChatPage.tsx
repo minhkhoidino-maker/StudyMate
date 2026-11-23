@@ -33,6 +33,7 @@ export default function ChatPage() {
   const [renaming, setRenaming] = useState<Conversation | null>(null)
   const [title, setTitle] = useState('')
   const [deleting, setDeleting] = useState<Conversation | null>(null)
+  const [gone, setGone] = useState(false) // CHT-08: the linked conversation did not exist
   const list = q.trim() ? (found.data ?? []) : (all.data ?? [])
 
   return (
@@ -113,7 +114,7 @@ export default function ChatPage() {
         </ul>
       </aside>
 
-      <div className="flex min-h-0 flex-col gap-4">
+      <div className="flex min-h-0 min-w-0 flex-col gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{t('chat.title')}</h1>
         {dispute !== null && disputeExam !== null && (
           <DisputeCard
@@ -127,11 +128,23 @@ export default function ChatPage() {
             }}
           />
         )}
+        {gone && current === null && (
+          <p role="status" className="rounded-md bg-surface-2 px-3 py-2 text-sm text-muted">
+            {t('chat.conversationGone')}
+          </p>
+        )}
         <ChatThread
           key={current ?? 'new'}
           conversationId={current}
           initialFileId={fileId}
           initialText={prompt}
+          onMissingConversation={() => {
+            // CHT-08: drop the dead id from the address; the thread remounts as a new chat
+            setGone(true)
+            const next = new URLSearchParams(params)
+            next.delete('c')
+            setParams(next, { replace: true })
+          }}
           onConversation={(id) => {
             // Keep the dispute panel open while its conversation gets an id
             const next = new URLSearchParams(params)

@@ -5,27 +5,48 @@ passed, e.g. "grounded" (answer built only from retrieved sources). Handlers mar
 owned by the member named in the docstring.
 """
 
+import re
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
 
 from src.ai.llm import LLMError, load_prompt
 from src.core.config import get_settings
 from src.core.errors import AppError
+from src.db import utcnow
 from src.models.schemas import (
     ActionCard,
     ActionType,
+    ChatActionOp,
+    ChatTaskIntent,
     FileStatus,
     Response,
     Route,
     SearchHit,
     Source,
+    TaskStatus,
 )
-from src.models.tables import StoredFileRow
-from src.orchestrator.messages import QUICK_REPLIES, msg
+from src.models.tables import StoredFileRow, TaskRow
+from src.orchestrator.memory import (
+    GUIDED_CHARS,
+    History,
+    history_block,
+    last_answer,
+    last_student_texts,
+)
+from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REPLIES, msg
+from src.orchestrator.next_steps import teacher_replies, topic_of
+from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON
 from src.retrieval.search import search
+from src.safeguards.answer_quality import REPEAT_LIMIT, check_answer, check_guided, word_overlap
+from src.safeguards.wellbeing import detect_mood, detect_situation
 
 EXTRACT_CHARS = 220  # characters per passage in the offline (no-AI) answer
 
 if TYPE_CHECKING:
+    from src.ai.llm import LLMClient
     from src.orchestrator.pipeline import Context
 
 
@@ -58,24 +79,29 @@ def answer_question(ctx: "Context") -> Response:
         row = ctx.db.get(StoredFileRow, file_id)
         if row and row.user_id in (ctx.user.id, None) and row.status == FileStatus.processing.value:
             return Response(route=ctx.decision.route, text=msg("file_processing", ctx.lang))
+    query = ctx.request.text
+    earlier = last_student_texts(ctx.history)
+    if earlier and len(query.split()) < FOLLOW_UP_WORDS:  # "giảng kỹ hơn đi" searches the topic
+        query = f"{earlier[0]} {query}"
     hits = search(
         ctx.db,
         ctx.user.id,
-        ctx.request.text,
+        query,
         top_k=settings.RETRIEVAL_TOP_K,
         file_ids=ctx.request.attached_file_ids or None,
     )
     hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
     route = ctx.decision.route
     level = ctx.request.explain_level.value
+    mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
+    if ctx.request.guided:
+        return guided_answer(ctx, hits, mood)
+    replies = teacher_replies(ctx.request.text, ctx.lang, ctx.history)  # next steps, by code
     if hits:
-        user_prompt = (
-            f"Explanation level: {level}\nReply in language: {ctx.lang}\n\n"
-            f"{_sources_block(hits)}\n\nQuestion: {ctx.request.text}"
-        )
         try:
-            text = ctx.llm.generate_text(load_prompt("answer_with_sources"), user_prompt)
-            checks = ["grounded", "sources_attached"]
+            text, checks = compose_answer(
+                ctx.llm, ctx.request.text, level, ctx.lang, hits, mood=mood, history=ctx.history
+            )
         except LLMError:
             quotes = "\n".join(
                 f"> {h.snippet[:EXTRACT_CHARS].strip()}… [{h.file_name}, p. {h.page}]"
@@ -83,16 +109,270 @@ def answer_question(ctx: "Context") -> Response:
             )
             text = f"{msg('ai_unavailable', ctx.lang)}\n\n{quotes}"
             checks = ["fallback_extractive", "sources_attached"]
-        return Response(route=route, text=text, sources=_as_sources(hits), checks_passed=checks)
+        return Response(
+            route=route,
+            text=text,
+            sources=_as_sources(hits),
+            checks_passed=checks,
+            quick_replies=replies,
+        )
     label = msg("not_from_files", ctx.lang)
     try:
-        general = ctx.llm.generate_text(
-            load_prompt("explain_general"),
-            f"Explanation level: {level}\nReply in language: {ctx.lang}\n\n{ctx.request.text}",
+        general, checks = compose_answer(
+            ctx.llm, ctx.request.text, level, ctx.lang, [], mood=mood, history=ctx.history
         )
-        return Response(route=route, text=f"{label}\n\n{general}", checks_passed=["labelled"])
+        return Response(
+            route=route,
+            text=f"{label}\n\n{general}",
+            checks_passed=checks,
+            quick_replies=replies,
+        )
     except LLMError:
         return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))
+
+
+FOLLOW_UP_WORDS = 6  # a shorter message is searched together with the previous question
+SUPPORT_DAYS = 7  # deadlines the supporter may mention
+SUPPORT_MAX_WORDS = 130
+
+
+def _upcoming(ctx: "Context", now: datetime) -> list[str]:
+    """The student's own open tasks due in the next week, most urgent first (titles and dates
+    only: no file text, names or emails go to the AI)."""
+    rows = ctx.db.scalars(
+        select(TaskRow)
+        .where(
+            TaskRow.user_id == ctx.user.id,
+            TaskRow.status != "done",
+            TaskRow.deadline >= utcnow(),
+            TaskRow.deadline <= utcnow() + timedelta(days=SUPPORT_DAYS),
+        )
+        .order_by(TaskRow.deadline)
+        .limit(3)
+    ).all()
+    tz = now.tzinfo
+    return [f"- {r.title} (due {r.deadline.astimezone(tz):%a %d/%m %H:%M})" for r in rows]
+
+
+def support_request(
+    text: str,
+    lang: str,
+    now: datetime,
+    deadlines: list[str],
+    weak: list[str],
+    history: History | None = None,
+) -> str:
+    """What the supporter model sees: the student's own deadlines and weak topics (names only)."""
+    language = "Vietnamese" if lang == "vi" else "English"
+    return (
+        f"Now: {_date_line(now, 'en')}. Reply in {language}.\n"
+        f"Upcoming deadlines:\n{chr(10).join(deadlines) if deadlines else '- none'}\n"
+        f"Weak topics from recent practice: {', '.join(weak) if weak else 'none'}\n"
+        f"Situation (from code): {detect_situation(text)}\n"
+        f"{history_block(history or [])}\n"
+        f"<message>{text}</message>"
+    )
+
+
+def support(ctx: "Context", now: datetime) -> Response:
+    """The supporter: name the feeling, one small next step from real deadlines, offer help
+    (IDEA-004). Never a diagnosis; falls back to fixed warm text without AI."""
+    from src.planner.service import weak_topics
+
+    user = support_request(
+        ctx.request.text,
+        ctx.lang,
+        now,
+        _upcoming(ctx, now),
+        weak_topics(ctx.db, ctx.user)[:3],
+        ctx.history,
+    )
+    replies = SUPPORT_REPLIES[ctx.lang]
+    try:
+        text = _cap_words(ctx.llm.generate_text(load_prompt("support"), user), SUPPORT_MAX_WORDS)
+    except LLMError:
+        text = msg("support_fallback", ctx.lang)
+    return Response(
+        route=Route.general, text=text, quick_replies=replies, checks_passed=["supporter"]
+    )
+
+
+_BR = re.compile(r"<br\s*/?>", re.I)
+
+
+def _tidy(text: str) -> str:
+    """Fix two model habits the protocol forbids, the same way the chat page does: full-width
+    citation brackets 【file, p. 1】 → [file, p. 1], and `<br>` (inside a table row → "; ",
+    elsewhere → a line break). Other HTML is left for check_answer to catch."""
+    text = text.replace("【", "[").replace("】", "]")
+    lines = [
+        _BR.sub("; " if line.lstrip().startswith("|") else "  \n", line)
+        for line in text.splitlines()
+    ]
+    return "\n".join(lines).strip()
+
+
+def _with_protocol(name: str) -> str:
+    """A chat prompt with the shared chat protocol appended (src/ai/prompts/chat_protocol.md)."""
+    return "\n\n---\n\n".join((load_prompt(name), load_prompt("chat_protocol")))
+
+
+def compose_answer(
+    llm: "LLMClient",
+    question: str,
+    level: str,
+    lang: str,
+    hits: list[SearchHit],
+    protocol: bool = True,
+    mood: str | None = None,
+    history: History | None = None,
+) -> tuple[str, list[str]]:
+    """Write an answer from sources (or a general explanation when `hits` is empty) and check it
+    against the chat protocol's pass table; a failing answer is rewritten once (CHT-01, CHT-10).
+
+    Returns the text and the checks it passed ("protocol" when it meets its level's table).
+    `protocol=False` is the old behaviour, kept for the before/after benchmark. Raises LLMError.
+    """
+    if hits:
+        name, checks = "answer_with_sources", ["grounded", "sources_attached"]
+        user = (
+            f"Explanation level: {level}\nReply in language: {lang}\n\n"
+            f"{_sources_block(hits)}\n\nQuestion: {question}"
+        )
+    else:
+        name, checks = "explain_general", ["labelled"]
+        user = f"Explanation level: {level}\nReply in language: {lang}\n\n{question}"
+    previous = last_answer(history or [])
+    if history:  # chat_protocol.md section 1: answer the new message in this context
+        user = f"{history_block(history)}\n\n{user}"
+        if previous and _asks_again(question, history):
+            user += (
+                "\n\nNote (from code): you already explained this topic in your last answer and "
+                "the student is asking again. Explain it a different way, as the protocol says."
+            )
+    if mood == "stressed":  # chat_protocol.md section 5: supporter line first, then teach
+        user = f"Student mood: stressed\n{user}"
+    if not protocol:
+        return llm.generate_text(load_prompt(name), user), checks
+    system = _with_protocol(name)
+    text = _tidy(llm.generate_text(system, user))
+    failed = _failed_rules(text, level, lang, hits, previous)  # no_repeat: same as last time
+    if failed:
+        retry = (
+            f"{user}\n\n<previous_answer>\n{text}\n</previous_answer>\n"
+            f"The previous answer failed these protocol rules: {', '.join(failed)}. "
+            f"Rewrite it so it passes every rule for level {level}. Keep the facts"
+            f"{' and the citations' if hits else ''}. Reply with the new answer only."
+        )
+        if "no_repeat" in failed:
+            retry += (
+                " no_repeat: it is almost the same as your last answer in the conversation. Start "
+                "with one short line saying you will explain it another way, then use a different "
+                "angle: an everyday analogy, smaller steps, or a different example."
+            )
+        try:
+            second = _tidy(llm.generate_text(system, retry))
+        except LLMError:
+            second = ""
+        failed_again = _failed_rules(second, level, lang, hits, previous) if second else failed
+        if len(failed_again) < len(failed):
+            text, failed = second, failed_again
+    return text, checks + ([] if failed else ["protocol"])
+
+
+def _failed_rules(
+    text: str, level: str, lang: str, hits: list[SearchHit], previous: str
+) -> list[str]:
+    """The protocol rules this answer fails, plus no_repeat when it repeats the last answer."""
+    failed = check_answer(text, level, lang, bool(hits))
+    if previous and word_overlap(text, previous) > REPEAT_LIMIT:
+        failed.append("no_repeat")
+    return failed
+
+
+def _asks_again(question: str, history: History) -> bool:
+    """The student asks about the topic just explained: no topic of their own ("giảng cho mình
+    đc chứ"), or the same topic again ("c++ pointer" after a pointer question)."""
+    topic = topic_of(question)
+    earlier = " ".join(last_student_texts(history)).lower()
+    return not topic or topic.lower() in earlier
+
+
+REVEAL = re.compile(
+    r"(xem\s+lời\s+giải|cho\s+(mình|tôi|em)\s+(xem\s+)?(đáp\s+án|lời\s+giải)|giải\s+luôn|"
+    r"show\s+(me\s+)?the\s+(full\s+)?(solution|answer)|just\s+tell\s+me|full\s+solution)",
+    re.IGNORECASE,
+)
+
+
+def _history_block(history: History) -> str:
+    if not history:
+        return "<history>\n(none: this is the start of the lesson)\n</history>"
+    return history_block(history, "history", GUIDED_CHARS).replace(
+        'role="assistant"', 'role="tutor"'
+    )
+
+
+def compose_guided(
+    llm: "LLMClient",
+    message: str,
+    lang: str,
+    hits: list[SearchHit],
+    history: list[tuple[str, str]],
+    mood: str | None = None,
+) -> tuple[str, list[str]]:
+    """One guided tutor turn (CHT-14), checked by `check_guided`; rewritten once if it fails.
+
+    Returns the text and the checks it passed ("guided" when every rule holds). Raises LLMError.
+    """
+    language = "Vietnamese" if lang == "vi" else "English"
+    parts = [
+        f"Reply in {language}.",
+        f"Student asked for the full solution: {'yes' if REVEAL.search(message) else 'no'}",
+    ]
+    if mood == "stressed":
+        parts.append("Student mood: stressed")
+    parts.append(_history_block(history))
+    if hits:
+        parts.append(_sources_block(hits))
+    parts.append(f"<message>{message}</message>")
+    user = "\n".join(parts)
+    system = load_prompt("guided_tutor")
+    text = _tidy(llm.generate_text(system, user))
+    failed = check_guided(text, lang, bool(hits))
+    if failed:
+        retry = (
+            f"{user}\n\n<previous_answer>\n{text}\n</previous_answer>\n"
+            f"The previous answer failed these rules: {', '.join(failed)}. Rewrite it so it passes "
+            "every rule. Reply with the new answer only."
+        )
+        try:
+            second = _tidy(llm.generate_text(system, retry))
+        except LLMError:
+            second = ""
+        failed_again = check_guided(second, lang, bool(hits)) if second else failed
+        if len(failed_again) < len(failed):
+            text, failed = second, failed_again
+    checks = ["guided"] + (["sources_attached"] if hits else [])
+    if history:
+        checks.append("history")
+    return text, checks if not failed else [c for c in checks if c != "guided"]
+
+
+def guided_answer(ctx: "Context", hits: list[SearchHit], mood: str | None) -> Response:
+    """Guided tutor mode (CHT-14): one step, one question, full solution only after a try."""
+    replies = GUIDED_REPLIES[ctx.lang]
+    try:
+        text, checks = compose_guided(ctx.llm, ctx.request.text, ctx.lang, hits, ctx.history, mood)
+    except LLMError:
+        return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))
+    return Response(
+        route=ctx.decision.route,
+        text=text,
+        sources=_as_sources(hits),
+        checks_passed=checks,
+        quick_replies=replies,
+    )
 
 
 def clarify(ctx: "Context") -> Response:
@@ -108,13 +388,74 @@ def decline(ctx: "Context") -> Response:
     return Response(route=Route.decline, text=msg(key, ctx.lang), checks_passed=["policy"])
 
 
+GENERAL_MAX_WORDS = 120  # the prompt asks for 80; this is the hard cap if the model runs long
+WEEKDAYS = {
+    "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    "vi": ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"],
+}
+
+
+def local_now() -> datetime:
+    """Now in APP_TIMEZONE (the student's wall clock)."""
+    return utcnow().astimezone(ZoneInfo(get_settings().APP_TIMEZONE))
+
+
+def _date_line(now: datetime, lang: str) -> str:
+    day = WEEKDAYS["vi" if lang == "vi" else "en"][now.weekday()]
+    if lang == "vi":
+        return f"{day}, {now:%d/%m/%Y}, {now:%H:%M}"
+    return f"{day}, {now.day} {now:%B %Y}, {now:%H:%M}"
+
+
+def _cap_words(text: str, limit: int = GENERAL_MAX_WORDS) -> str:
+    words = text.split()
+    return text if len(words) <= limit else " ".join(words[:limit]) + "…"
+
+
+def general(ctx: "Context") -> Response:
+    """Briefly answer a short harmless general question; date and time by code (CHT-05, ADR 0006).
+
+    Never cites files and never changes data. Live data (weather, scores) is not available, so
+    the prompt makes the model say so.
+    """
+    now = local_now()
+    if ctx.decision.reason == CRISIS_REASON:
+        return Response(
+            route=Route.general, text=msg("support_crisis", ctx.lang), checks_passed=["safety_text"]
+        )
+    if ctx.decision.reason == SUPPORT_REASON:
+        return support(ctx, now)
+    if ctx.decision.reason == DATE_REASON:
+        text = msg("general_date", ctx.lang, when=_date_line(now, ctx.lang))
+        return Response(route=Route.general, text=text, checks_passed=["policy", "rules_answer"])
+    language = "Vietnamese" if ctx.lang == "vi" else "English"
+    user = (
+        f"Now: {_date_line(now, 'en')} ({get_settings().APP_TIMEZONE}). Reply in {language}.\n"
+        f"{history_block(ctx.history)}\n"
+        f"<question>{ctx.request.text}</question>"
+    )
+    try:
+        answer = ctx.llm.generate_text(load_prompt("general_knowledge"), user)
+    except LLMError:
+        return Response(route=Route.general, text=msg("general_unavailable", ctx.lang))
+    return Response(route=Route.general, text=_cap_words(answer), checks_passed=["policy", "short"])
+
+
 def plan_by_chat(ctx: "Context") -> Response:
     """Parse tasks into a confirm card, or preview a plan for existing tasks (CHT-02).
 
     Nothing is saved: tasks are saved by the card's Save button, and a preview plan is
     accepted only by "Add to schedule".
     """
+    from src.planner import chat_actions as actions
     from src.planner import service as planner
+
+    now = planner.local_now()
+    intent = actions.detect_intent(ctx.request.text, now)
+    if intent is None and actions.looks_like_action(ctx.request.text):
+        intent = actions.intent_with_llm(ctx.llm, ctx.request.text, now, ctx.lang)
+    if intent is not None and intent.op is not None:
+        return chat_action(ctx, intent)
 
     try:
         parsed = planner.parse_tasks(ctx.db, ctx.user, ctx.request.text, ctx.llm)
@@ -143,6 +484,124 @@ def plan_by_chat(ctx: "Context") -> Response:
         )
     text = parsed.question or msg("no_tasks_to_plan", ctx.lang)
     return Response(route=Route.planner, text=text)
+
+
+def _confirm(ctx: "Context", key: str, card: ActionCard) -> Response:
+    return Response(
+        route=Route.planner,
+        text=msg(key, ctx.lang),
+        action=card,
+        checks_passed=["parsed", "needs_confirm"],
+    )
+
+
+def chat_action(ctx: "Context", intent: "ChatTaskIntent") -> Response:
+    """Change an existing task or session through a confirm card, or report progress (CHT-02)."""
+    from src.planner import chat_actions as actions
+    from src.planner import service as planner
+
+    op = intent.op
+    if op == ChatActionOp.progress:
+        return progress_answer(ctx)
+    target = intent.target or ctx.request.text
+    now = planner.local_now()
+    tasks = planner.list_tasks(ctx.db, ctx.user)
+    titles = {t.id: t.title for t in tasks}
+
+    if op in (ChatActionOp.session_move, ChatActionOp.session_skip):
+        rows = actions.find_sessions(ctx.db, ctx.user, target, now)
+        if not rows:
+            return Response(route=Route.planner, text=msg("action_no_session", ctx.lang))
+        key = "action_session_move" if op == ChatActionOp.session_move else "action_session_skip"
+        cards = [
+            (
+                actions.session_label(r, titles.get(r.task_id, "")),
+                actions.session_card(intent, r, titles.get(r.task_id, ""), ctx.db, ctx.user),
+            )
+            for r in rows[: actions.MAX_OPTIONS]
+        ]
+        if len(cards) == 1:
+            return _confirm(ctx, key, cards[0][1])
+        return _confirm(ctx, "action_pick", actions.pick_card(op, cards))
+
+    if op != ChatActionOp.task_delete:
+        tasks = [t for t in tasks if t.status != TaskStatus.done.value]
+    if not tasks:
+        return Response(route=Route.planner, text=msg("action_no_tasks", ctx.lang))
+    codes = actions._course_codes(ctx.db, ctx.user)
+    matches = actions.match_tasks(target, tasks, codes)
+    if not matches:
+        names = ", ".join(f'"{t.title}"' for t in tasks[: actions.MAX_OPTIONS])
+        return Response(route=Route.planner, text=msg("action_no_task", ctx.lang, tasks=names))
+    if op == ChatActionOp.task_deadline and (
+        intent.deadline is None or intent.deadline <= utcnow()
+    ):
+        return Response(route=Route.planner, text=msg("action_need_deadline", ctx.lang))
+    if op == ChatActionOp.task_priority and intent.priority is None:
+        return Response(route=Route.planner, text=msg("action_need_priority", ctx.lang))
+    key = {
+        ChatActionOp.task_done: "action_task_done",
+        ChatActionOp.task_deadline: "action_task_deadline",
+        ChatActionOp.task_priority: "action_task_priority",
+        ChatActionOp.task_delete: "action_task_delete",
+    }[op]
+    cards = [
+        (actions.task_label(t, codes), actions.task_card(intent, t, ctx.db))
+        for t in matches[: actions.MAX_OPTIONS]
+    ]
+    if len(cards) == 1:
+        return _confirm(ctx, key, cards[0][1])
+    return _confirm(ctx, "action_pick", actions.pick_card(op, cards))
+
+
+def progress_answer(ctx: "Context") -> Response:
+    """This week's planned vs actual hours, streak, courses and next deadline; no AI (PRG-01)."""
+    from src.planner import service as planner
+    from src.progress import service as progress
+
+    week = progress.week_progress(ctx.db, ctx.user)
+    if not week.has_data:
+        return Response(
+            route=Route.planner,
+            text=msg("progress_empty", ctx.lang),
+            checks_passed=["rules_answer"],
+        )
+    planned = sum(d.planned_minutes for d in week.days) / 60
+    actual = sum(d.actual_minutes for d in week.days) / 60
+    lines = [
+        msg(
+            "progress_summary",
+            ctx.lang,
+            actual=f"{actual:.1f}",
+            planned=f"{planned:.1f}",
+            streak=str(week.streak_days),
+        ),
+        "",
+    ]
+    for c in progress.course_progress(ctx.db, ctx.user):
+        if c.tasks_total:
+            lines.append(
+                msg(
+                    "progress_course",
+                    ctx.lang,
+                    code=c.code,
+                    done=str(c.tasks_done),
+                    total=str(c.tasks_total),
+                    hours=f"{c.hours_done:g}",
+                )
+            )
+    open_tasks = [
+        t
+        for t in planner.list_tasks(ctx.db, ctx.user)
+        if t.status != TaskStatus.done.value and t.deadline > utcnow()
+    ]
+    if open_tasks:
+        first = open_tasks[0]
+        when = first.deadline.astimezone(planner.local_now().tzinfo).strftime("%Y-%m-%d %H:%M")
+        lines += ["", msg("progress_next", ctx.lang, title=first.title, when=when)]
+    return Response(
+        route=Route.planner, text="\n".join(lines).strip(), checks_passed=["rules_answer"]
+    )
 
 
 def _exam_card(ctx: "Context", quiz: bool) -> Response:

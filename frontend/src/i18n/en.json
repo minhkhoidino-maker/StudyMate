@@ -141,6 +141,12 @@
       "exam_ready": "Exam-ready"
     },
     "thinking": "Thinking…",
+    "greetingName": "Hi {{name}}, what are we studying today?",
+    "disclaimer": "StudyMate can make mistakes. Check important points against your course files.",
+    "copyAnswer": "Copy answer",
+    "copyCode": "Copy code",
+    "copied": "Copied",
+    "conversationGone": "That conversation no longer exists, so a new one was started.",
     "attach": "Attach a file",
     "detach": "Remove attachment",
     "noFiles": "No files. Upload them in the Library.",
@@ -169,6 +175,7 @@
       "exam": "Exam",
       "clarify": "Clarifying question",
       "decline": "Declined",
+      "general": "General question",
       "fallback": "Best-effort answer"
     },
     "decidedBy": {
@@ -183,7 +190,33 @@
     "quizWrong": "Not quite. Answer: {{answer}}.",
     "quizFinish": "Finish",
     "quizScore": "Quiz done: {{score}}%.",
-    "quizReview": "Review answers"
+    "quizReview": "Review answers",
+    "actions": {
+      "confirm": "Confirm",
+      "saved": "Saved.",
+      "deleted": "Deleted.",
+      "status": "Status",
+      "statuses": {
+        "todo": "To do",
+        "in_progress": "In progress",
+        "done": "Done"
+      },
+      "sessionsRemoved_one": "{{count}} upcoming study session is removed too.",
+      "sessionsRemoved_other": "{{count}} upcoming study sessions are removed too.",
+      "move": "Move",
+      "moved": "Session moved.",
+      "skip": "Skip session",
+      "skipped": "Session skipped.",
+      "newDay": "New day",
+      "newStart": "New start time",
+      "noFreeTime": "No free time fits that day. Pick a start time yourself.",
+      "replan": "Update my plan",
+      "pick": "Which one do you mean?",
+      "gone": "This item no longer exists. It may have been changed elsewhere."
+    },
+    "guided": "Step by step",
+    "guidedHint": "Guided tutor: one small step at a time, with a question after each step. The full solution comes after you try.",
+    "guidedPrivate": "Private chat: step-by-step mode cannot remember earlier messages."
   },
   "pages": {
     "schedule": "Schedule",

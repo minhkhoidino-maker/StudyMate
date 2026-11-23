@@ -1,0 +1,322 @@
+import { ArrowRight, CalendarClock, Check, Trash2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { ApiError } from '../../api/client'
+import {
+  useDeleteSession,
+  useDeleteTask,
+  useGeneratePlan,
+  useUpdateSession,
+  useUpdateTask,
+  type ActionCard,
+  type StudyPlan,
+  type StudySession,
+  type Task,
+} from '../../api/hooks/planner'
+import { PlanPreview } from '../../components/cards/PlanPreview'
+import { Button } from '../../components/ui/Button'
+import { Field } from '../../components/ui/Field'
+import { TimeInput24 } from '../../components/ui/TimeInput'
+import { dateTime, formatTimeRange, fromMinutes, hhmm, shortDate, toMinutes } from '../../lib/dates'
+
+type Changes = { status?: string; deadline?: string | null; priority?: string | null }
+type Move = { on_date: string; start: string | null; end: string | null }
+
+/** Turns a failed call into one line; a 404 means the task or session is already gone. */
+function useErrorText() {
+  const { t } = useTranslation()
+  return (e: unknown) =>
+    e instanceof ApiError && e.status === 404
+      ? t('chat.actions.gone')
+      : e instanceof Error
+        ? e.message
+        : t('common.error')
+}
+
+/** Shared frame: what changes, the buttons, then a status line once it is done. */
+function Frame({
+  tone = 'normal',
+  icon,
+  title,
+  children,
+  done,
+  error,
+  footer,
+}: {
+  tone?: 'normal' | 'danger'
+  icon: ReactNode
+  title: string
+  children: ReactNode
+  done?: string | null
+  error?: string | null
+  footer: ReactNode
+}) {
+  const ring = tone === 'danger' ? 'border-danger/40' : 'border-line'
+  return (
+    <div className={`flex flex-col gap-3 rounded-xl border ${ring} bg-surface p-4`}>
+      <p
+        className={`flex items-center gap-2 text-sm font-semibold ${tone === 'danger' ? 'text-danger' : 'text-ink'}`}
+      >
+        {icon}
+        {title}
+      </p>
+      <div className="flex min-w-0 flex-col gap-2 text-sm">{children}</div>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {done ? (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-md bg-ok-soft px-3 py-2 text-sm text-ok"
+        >
+          <Check size={16} strokeWidth={1.5} aria-hidden />
+          {done}
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">{footer}</div>
+      )}
+    </div>
+  )
+}
+
+/** "Before → after" row. */
+function Change({ label, before, after }: { label: string; before: string; after: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="text-muted">{label}</span>
+      <span className="text-muted line-through">{before}</span>
+      <ArrowRight size={14} strokeWidth={1.5} className="text-muted" aria-hidden />
+      <span className="font-semibold text-ink">{after}</span>
+    </div>
+  )
+}
+
+/** CHT-02: mark done, new deadline or new priority. Saved only by "Confirm". */
+export function TaskUpdateCard({ task, changes }: { task: Task; changes: Changes }) {
+  const { t, i18n } = useTranslation()
+  const update = useUpdateTask()
+  const errorText = useErrorText()
+  const [done, setDone] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const lang = i18n.language
+
+  async function confirm() {
+    setError(null)
+    try {
+      await update.mutateAsync({ id: task.id, body: changes as never })
+      setDone(true)
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  return (
+    <Frame
+      icon={<Check size={16} strokeWidth={1.5} aria-hidden />}
+      title={task.title}
+      done={done ? t('chat.actions.saved') : null}
+      error={error}
+      footer={
+        <Button onClick={confirm} disabled={update.isPending}>
+          {t('chat.actions.confirm')}
+        </Button>
+      }
+    >
+      {changes.status && (
+        <Change
+          label={t('chat.actions.status')}
+          before={t(`chat.actions.statuses.${task.status}`)}
+          after={t('chat.actions.statuses.done')}
+        />
+      )}
+      {changes.deadline && (
+        <Change
+          label={t('tasks.deadline')}
+          before={dateTime(task.deadline, lang)}
+          after={dateTime(changes.deadline, lang)}
+        />
+      )}
+      {changes.priority && (
+        <Change
+          label={t('tasks.priority')}
+          before={t(`tasks.priorities.${task.priority}`)}
+          after={t(`tasks.priorities.${changes.priority}`)}
+        />
+      )}
+    </Frame>
+  )
+}
+
+/** CHT-02, SCH-08: delete a task and its future sessions. Red card, nothing until "Delete". */
+export function TaskDeleteCard({ task, sessions }: { task: Task; sessions: number }) {
+  const { t, i18n } = useTranslation()
+  const remove = useDeleteTask()
+  const errorText = useErrorText()
+  const [done, setDone] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function confirm() {
+    setError(null)
+    try {
+      await remove.mutateAsync(task.id)
+      setDone(true)
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  return (
+    <Frame
+      tone="danger"
+      icon={<Trash2 size={16} strokeWidth={1.5} aria-hidden />}
+      title={task.title}
+      done={done ? t('chat.actions.deleted') : null}
+      error={error}
+      footer={
+        <Button
+          onClick={confirm}
+          disabled={remove.isPending}
+          className="bg-danger text-accent-ink hover:bg-danger [--chunky-edge:var(--color-danger)]"
+        >
+          {t('common.delete')}
+        </Button>
+      }
+    >
+      <p className="text-muted">
+        {t('tasks.deadline')}: {dateTime(task.deadline, i18n.language)}
+      </p>
+      <p>{t('chat.actions.sessionsRemoved', { count: sessions })}</p>
+    </Frame>
+  )
+}
+
+/** CHT-02, SCH-09: move a session (time proposed by the server, editable) or skip it. */
+export function SessionChangeCard({
+  op,
+  session,
+  taskTitle,
+  move,
+}: {
+  op: 'session_move' | 'session_skip'
+  session: StudySession
+  taskTitle: string
+  move: Move | null
+}) {
+  const { t, i18n } = useTranslation()
+  const update = useUpdateSession()
+  const remove = useDeleteSession()
+  const generate = useGeneratePlan()
+  const errorText = useErrorText()
+  const length = toMinutes(session.end) - toMinutes(session.start)
+  const [day, setDay] = useState(move?.on_date ?? session.on_date)
+  const [start, setStart] = useState(move?.start ?? '')
+  const [done, setDone] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [plan, setPlan] = useState<StudyPlan | null>(null)
+  const lang = i18n.language
+  const end = start ? fromMinutes(toMinutes(start) + length) : ''
+  const when = `${shortDate(session.on_date, lang)}, ${formatTimeRange(session.start, session.end)}`
+
+  async function confirm() {
+    setError(null)
+    try {
+      if (op === 'session_move') {
+        await update.mutateAsync({
+          id: session.id,
+          body: { on_date: day, start: hhmm(start), end: hhmm(end) },
+        })
+        setDone(t('chat.actions.moved'))
+      } else {
+        await remove.mutateAsync(session.id)
+        setDone(t('chat.actions.skipped'))
+      }
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  async function replan() {
+    setError(null)
+    try {
+      setPlan(await generate.mutateAsync())
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Frame
+        icon={<CalendarClock size={16} strokeWidth={1.5} aria-hidden />}
+        title={taskTitle}
+        done={done}
+        error={error}
+        footer={
+          <Button
+            onClick={confirm}
+            disabled={update.isPending || remove.isPending || (op === 'session_move' && !start)}
+          >
+            {op === 'session_move' ? t('chat.actions.move') : t('chat.actions.skip')}
+          </Button>
+        }
+      >
+        <p className="text-muted">{when}</p>
+        {op === 'session_move' && !done && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              label={t('chat.actions.newDay')}
+              type="date"
+              value={day}
+              onChange={(e) => e.target.value && setDay(e.target.value)}
+            />
+            <TimeInput24 label={t('chat.actions.newStart')} value={start} onChange={setStart} />
+            {!move?.start && (
+              <p className="text-warn sm:col-span-2">{t('chat.actions.noFreeTime')}</p>
+            )}
+          </div>
+        )}
+      </Frame>
+      {done && op === 'session_skip' && !plan && (
+        <div>
+          <Button variant="secondary" onClick={replan} disabled={generate.isPending}>
+            {t('chat.actions.replan')}
+          </Button>
+        </div>
+      )}
+      {plan && <PlanPreview plan={plan} />}
+    </div>
+  )
+}
+
+/** CHT-02: several tasks or sessions match; each button opens its own confirm card. */
+export function PickCard({
+  options,
+  render,
+}: {
+  options: { label: string; card: ActionCard }[]
+  render: (card: ActionCard) => ReactNode
+}) {
+  const { t } = useTranslation()
+  const [chosen, setChosen] = useState<number | null>(null)
+  if (chosen !== null) return <>{render(options[chosen].card)}</>
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+      <p className="text-sm text-muted">{t('chat.actions.pick')}</p>
+      <div className="flex flex-col gap-2">
+        {options.map((o, i) => (
+          <Button
+            key={o.label}
+            variant="secondary"
+            className="h-auto min-h-10 justify-start py-2 text-left"
+            onClick={() => setChosen(i)}
+          >
+            <span className="min-w-0 break-words">{o.label}</span>
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}

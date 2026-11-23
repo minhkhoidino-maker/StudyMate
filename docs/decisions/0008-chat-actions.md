@@ -1,0 +1,36 @@
+# 0008. Chat actions on existing tasks and sessions, always through a confirm card
+
+Date: 2026-11-20 · Status: proposed (Khoa, chat owner since 2026-11-20) · Decider: lead
+
+## Context
+Plan by chat (CHT-02) could add tasks and preview a plan, but "lab 3 is done", "move the lab 3
+deadline to Saturday" or "I'm busy tonight, move my session to tomorrow" got a new-task card or a
+clarify chip. Students had to leave the chat for Schedule to make small changes. A free
+"AI calls tools" agent would fix that, but it breaks AGENTS.md 6.9 (no data change without a button)
+and is hard to test and grade (the rubric rewards explicit routing and deterministic logic).
+
+## Decision
+- The chat proposes, the student confirms. New card types (schema v1.8): `task_update` (done, new
+  deadline, new priority), `task_delete`, `session_change` (move or skip) and `task_pick` (several
+  tasks or sessions match: one button each, the chosen card shows next). Every button calls the
+  normal endpoint (`PATCH /tasks/{id}`, `DELETE /tasks/{id}`, `PATCH /sessions/{id}`,
+  `DELETE /sessions/{id}`), so the planner's own checks still apply.
+- **Rules first, AI second.** `src/planner/chat_actions.py` reads the action with keyword rules
+  (vi + en) and the new values with the quick-add date parser. Only a message with action words but
+  no sure rule ("bỏ luôn đồ án nhóm đi") goes to `generate_json(chat_intent.md, ChatTaskIntent)`.
+- **Code finds the task**: word overlap between the message and task titles + course codes;
+  ties become a picker. Moving a session: code proposes the same time on the new day if it fits,
+  else the first free start of the same length (`scheduler.check_move`); the student can edit it.
+- "How much did I study this week?" is answered by code from `progress.week_progress` and
+  `course_progress`: no AI, no card.
+- "Skip" deletes a future planned session (it is not "missed"); the card then offers "Update my
+  plan" (`POST /plans/generate` → the usual preview).
+
+## Consequences
+- Small changes from chat in one tap, with the same validation as Schedule.
+- Messages are routed to `planner` by a rule before the other route rules; delete needs a task word
+  ("delete a node in a BST" stays `explain`). Routing eval 53/53 after the change.
+- `eval/run_actions.py`: rules alone 19/22 (86.4 %), rules + AI 22/22 with 5 LLM calls; no message
+  that is not an action became one.
+- Not covered: marking a session done/partial from chat (Schedule does it), several changes in one
+  message, undo after confirming.

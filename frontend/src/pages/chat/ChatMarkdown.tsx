@@ -1,0 +1,109 @@
+import { Check, Copy } from 'lucide-react'
+import { memo, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import Markdown, { type Components } from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+
+import { cleanAnswer } from '../../lib/chat'
+
+function CodeBlock({ children, code }: { children: ReactNode; code: string }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="group/code relative my-3">
+      <pre className="overflow-x-auto rounded-md bg-surface-2 p-3.5 pr-12 text-[13px] leading-relaxed">
+        {children}
+      </pre>
+      <button
+        type="button"
+        aria-label={copied ? t('chat.copied') : t('chat.copyCode')}
+        onClick={() => {
+          void navigator.clipboard?.writeText(code).then(() => {
+            setCopied(true)
+            window.setTimeout(() => setCopied(false), 1500)
+          })
+        }}
+        className="pressable absolute top-2 right-2 grid size-7 place-items-center rounded-md text-muted hover:bg-surface-3 hover:text-ink"
+      >
+        {copied ? (
+          <Check size={14} strokeWidth={1.5} aria-hidden />
+        ) : (
+          <Copy size={14} strokeWidth={1.5} aria-hidden />
+        )}
+      </button>
+    </div>
+  )
+}
+
+function textOf(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  if (node && typeof node === 'object' && 'props' in node) {
+    return textOf((node as { props: { children?: ReactNode } }).props.children)
+  }
+  return ''
+}
+
+const components: Components = {
+  p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
+  strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
+  ul: ({ children }) => (
+    <ul className="my-2 list-disc space-y-1 pl-5 marker:text-muted">{children}</ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="my-2 list-decimal space-y-1 pl-5 marker:text-muted">{children}</ol>
+  ),
+  li: ({ children }) => <li className="pl-1">{children}</li>,
+  h1: ({ children }) => <h3 className="mt-4 mb-2 text-lg font-semibold">{children}</h3>,
+  h2: ({ children }) => <h3 className="mt-4 mb-2 text-lg font-semibold">{children}</h3>,
+  h3: ({ children }) => <h4 className="mt-3 mb-1.5 font-semibold">{children}</h4>,
+  h4: ({ children }) => <h4 className="mt-3 mb-1.5 font-semibold">{children}</h4>,
+  a: ({ href, children }) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-accent underline underline-offset-2"
+    >
+      {children}
+    </a>
+  ),
+  blockquote: ({ children }) => (
+    <blockquote className="my-2 rounded-md bg-surface-2 px-3.5 py-2 text-muted">
+      {children}
+    </blockquote>
+  ),
+  hr: () => <hr className="my-4 border-line" />,
+  pre: ({ children }) => (
+    <CodeBlock code={textOf(children).replace(/\n$/, '')}>{children}</CodeBlock>
+  ),
+  code: ({ className, children }) =>
+    className ? (
+      <code className={`font-mono ${className}`}>{children}</code>
+    ) : (
+      <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.9em]">{children}</code>
+    ),
+  table: ({ children }) => (
+    <div className="my-3 overflow-x-auto">
+      <table className="w-full border-collapse text-sm">{children}</table>
+    </div>
+  ),
+  th: ({ children }) => (
+    <th className="border-b border-line px-3 py-2 text-left align-bottom font-semibold">
+      {children}
+    </th>
+  ),
+  td: ({ children }) => <td className="border-b border-line px-3 py-2 align-top">{children}</td>,
+}
+
+/** An assistant answer as Markdown: lists, tables, code with a copy button. Raw HTML is never
+ * rendered, so text from files or the model cannot inject markup (CHT-01, R7). */
+export const ChatMarkdown = memo(function ChatMarkdown({ text }: { text: string }) {
+  return (
+    <div className="chat-markdown leading-relaxed break-words">
+      <Markdown remarkPlugins={[remarkGfm]} components={components} skipHtml>
+        {cleanAnswer(text)}
+      </Markdown>
+    </div>
+  )
+})

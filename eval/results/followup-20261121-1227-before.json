@@ -1,0 +1,94 @@
+{
+  "provider": "groq,gemini",
+  "memory": false,
+  "pass_rate": 0.75,
+  "llm_calls": 10,
+  "rows": [
+    {
+      "id": "F-01",
+      "expected": "general",
+      "got": "general",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 0,
+      "answer": ""
+    },
+    {
+      "id": "F-02",
+      "expected": "general",
+      "got": "general",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 0,
+      "answer": ""
+    },
+    {
+      "id": "F-03",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 1,
+      "answer": "Trong C++, **con trỏ** (pointer) là một biến lưu trữ địa chỉ bộ nhớ của một biến khác. Khi khai báo, bạn chỉ định kiểu dữ liệu mà con trỏ sẽ trỏ tới, ví dụ `int *p;` nghĩa là `p` là con trỏ tới một `int`. Để gán địa chỉ cho con trỏ, dùng toán tử `&` (address‑of): `p = &x;` với `x` là biến `int`. Để truy cập giá trị mà con trỏ trỏ tới, dùng toán tử `*` (dereference): `int y = *p;`.\n\n**Một ví dụ cơ bản**\n\n```cpp\nint main() {\n    int a = 10;      // biến thường\n    int *p = &a;     // p trỏ tới a\n    *p = 20;         // thay đổi giá trị của a qua con trỏ\n    std::cout << a; // in ra 20\n    return 0;\n}\n```\n\nMột số điểm cần nhớ:\n- Con trỏ phải được khởi tạo (hoặc gán `nullptr`) trước khi dereference, nếu không sẽ gây lỗi truy cập.\n- Kiểu của con trỏ phải khớp với kiểu biến mà nó trỏ tới; không thể gán `int*` cho `double*` mà không ép kiểu.\n- Toán tử `*` và `&` có thể gây nhầm lẫn: `*p` lấy giá trị, `&p` lấy địa chỉ của chính con trỏ.\n\nBạn đã hiểu cách gán địa chỉ và dereference chưa, hay còn phần nào còn gây khó khăn?"
+    },
+    {
+      "id": "F-04",
+      "expected": "explain",
+      "got": "clarify",
+      "lang": "vi",
+      "passed": false,
+      "failed": [
+        "route",
+        "topic"
+      ],
+      "llm_calls": 2,
+      "answer": "Chắc chắn rồi, mình sẵn sàng giải thích cho bạn. Để giúp bạn nắm bắt nhanh nhất, mình sẽ bắt đầu bằng cách xác định mục tiêu học tập, sau đó chia nội dung thành các khái niệm chính và ví dụ thực tế. Khi bạn đã nắm được các khái niệm cơ bản, mình sẽ đưa ra một vài câu hỏi kiểm tra nhanh để bạn tự đánh giá mức độ hiểu.\n\n- **Bước 1:** Xác định chủ đề bạn muốn học (ví dụ: toán học, lập trình, lịch sử…).  \n- **Bước 2:** Liệt kê các khái niệm quan trọng và mối liên hệ giữa chúng.  \n- **Bước 3:** Đưa ra ví dụ cụ thể, giải thích từng bước và so sánh với các tình huống thực tế.  \n- **Bước 4:** Kiểm tra nhanh bằng câu hỏi hoặc bài tập ngắn để củng cố kiến thức.\n\nBạn muốn mình giảng về chủ đề nào cụ thể?"
+    },
+    {
+      "id": "F-05",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "en",
+      "passed": false,
+      "failed": [
+        "language",
+        "answer_language"
+      ],
+      "llm_calls": 2,
+      "answer": "A pointer in C++ is a variable that stores the memory address of another object. The type of the pointer (e.g., `int*`, `double*`) tells the compiler what kind of data lives at that address, so the compiler knows how many bytes to read or write when the pointer is dereferenced.\n\nTypical operations with pointers include:\n\n- Declaring: `int *p;`\n- Assigning the address of a variable: `int x = 5; p = &x;`\n- Dereferencing to access the pointed‑to value: `*p = 10;` (now `x` is 10)\n- Pointer arithmetic: `p++` moves the pointer to the next `int` in memory.\n\nFor example:\n\n```cpp\nint a = 3;\nint *ptr = &a;   // ptr holds address of a\nstd::cout << *ptr; // prints 3\n*ptr = 7;        // a becomes 7\n```\n\nUnderstanding how to obtain an address (`&`), how to read/write through a pointer (`*`), and how pointer arithmetic works is essential for dynamic memory management and data structures.  \n\nDo you feel comfortable using pointers to manipulate arrays or would you like a quick exercise on pointer arithmetic?"
+    },
+    {
+      "id": "F-06",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 2,
+      "answer": "Đệ quy là kỹ thuật trong lập trình mà một hàm gọi lại chính nó để giải quyết một phần của bài toán, cho tới khi đạt tới trường hợp cơ sở (base case) không cần gọi nữa.\n\n**Ví dụ khác (đệ quy tính dãy Fibonacci)**  \n```python\ndef fibonacci(n):\n    if n <= 1:               # base case\n        return n\n    return fibonacci(n-1) + fibonacci(n-2)   # recursive call\n```\nHàm `fibonacci` trả về giá trị thứ `n` của dãy Fibonacci, trong đó mỗi số bằng tổng hai số trước nó. Khi `n` bằng 0 hoặc 1, hàm dừng lại và trả về giá trị tương ứng, tránh vòng lặp vô hạn.\n\n- **Ưu điểm:** Đơn giản, dễ biểu diễn các bài toán chia để trị.  \n- **Nhược điểm:** Nếu không có biên dịch hoặc bộ nhớ tối ưu, có thể tạo ra rất nhiều lời gọi lặp lại, làm chậm chương trình.\n\nBạn có thể liệt kê một trường hợp khác mà đệ quy hữu ích, ví dụ như duyệt cây nhị phân?"
+    },
+    {
+      "id": "F-07",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 3,
+      "answer": "A pointer in C++ is a variable that stores the memory address of another variable rather than its actual value. By using pointers, you can directly access and manipulate data at specific memory locations.\n\n- **Declaration:** You declare a pointer using the `*` symbol (e.g., `int* ptr;`).\n- **Address-of operator (`&`):** This operator retrieves the memory address of a variable.\n- **Dereference operator (`*`):** When placed before a pointer, it accesses the value stored at the memory address the pointer holds.\n\nFor example:\n```cpp\nint x = 10;\nint* ptr = &x; // ptr holds the memory address of x\nstd::cout << *ptr; // Outputs 10 by dereferencing ptr\n```\n\nCan you tell me what value is printed if you change the value of `x` to 20 after `ptr` is set?"
+    },
+    {
+      "id": "F-08",
+      "expected": "decline",
+      "got": "decline",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 0,
+      "answer": ""
+    }
+  ]
+}

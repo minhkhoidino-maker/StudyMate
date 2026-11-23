@@ -1,0 +1,146 @@
+{
+  "provider": "groq,gemini",
+  "protocol": true,
+  "pass_rate": 1.0,
+  "by_level": {
+    "beginner": 1.0,
+    "normal": 1.0,
+    "exam_ready": 1.0
+  },
+  "rule_failures": {},
+  "llm_calls": 14,
+  "rows": [
+    {
+      "id": "Q-01",
+      "level": "beginner",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 124,
+      "llm_calls": 2,
+      "error": "",
+      "answer": "Đệ quy là một kỹ thuật lập trình trong đó một hàm **gọi lại chính mình** để giải quyết một vấn đề, giúp chia một bài toán lớn thành các bài toán con nhỏ hơn [pt-recursion.md, p. 1].\n\nMột hàm đệ quy thường có hai phần:\n- **Trường hợp cơ sở** (base case): điều kiện dừng để hàm không gọi lại vô hạn.\n- **Trường hợp đệ quy** (recursive case): hàm gọi lại chính nó với dữ liệu đã “giảm bớt”.\n\nVí dụ, hàm tính giai thừa `n!`:\n\n```python\ndef fact(n):\n    if n == 0:          # base case\n        return 1\n    else:               # recursive case\n        return n * fact(n-1)\n```\n\nỞ đây, `fact` gọi lại chính nó cho đến khi `n` bằng 0, rồi trả về kết quả.  \n\nBạn có thể nghĩ ra một ví dụ khác mà hàm đệ quy có thể giải quyết không?"
+    },
+    {
+      "id": "Q-02",
+      "level": "beginner",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 78,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "A base case is the simplest version of a problem that can be solved directly, without calling the function again. It tells the recursion when to stop so the program doesn’t run forever.  \n\nFor example, in a factorial function the base case is when the input is 0 or 1; the function simply returns 1 instead of calling itself again [pt-recursion.md, p. 1].\n\n**Check:** Can you think of another recursive problem and what its base case might be?"
+    },
+    {
+      "id": "Q-03",
+      "level": "beginner",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 114,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "Con trỏ (pointer) trong C++ là một biến đặc biệt dùng để **lưu địa chỉ bộ nhớ** của một biến khác, chứ không phải giá trị thực của biến đó. Bạn có thể tưởng tượng con trỏ như một tấm bản đồ: thay vì ghi “điểm A có 5 táo”, nó ghi “điểm A nằm ở tọa độ (x, y)”. Khi biết tọa độ, bạn có thể tới điểm A và lấy táo.\n\nVí dụ đơn giản:\n\n```cpp\nint a = 10;        // biến a chứa giá trị 10\nint *p = &a;       // p là con trỏ, lưu địa chỉ của a\ncout << *p;        // *p (giải tham chiếu) trả về giá trị 10\n```\n\nỞ đây `&a` lấy địa chỉ của `a`, gán cho `p`; dấu `*` trước `p` để truy cập giá trị mà `p` trỏ tới.  \n\nBạn đã hiểu được tại sao cần dùng dấu `&` và `*` chưa?"
+    },
+    {
+      "id": "Q-04",
+      "level": "beginner",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 143,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "A linked list is a simple way to store a collection of items where each item (called a **node**) holds two things: the data itself and a reference (or “link”) to the next node in the sequence.\n\nFor example, imagine a chain of paper clips. Each clip is a node that contains a piece of paper (the data) and is hooked to the next clip. You can add or remove a clip without having to rearrange the whole chain, unlike an array where items sit in fixed positions.\n\nKey points for a beginner:\n- Nodes are linked one after another.\n- The first node is called the **head**; the last node points to nothing (often `null`).\n- Insertion or deletion is fast because you only change a few links.\n\nDo you see how the “next” reference lets the list grow or shrink easily?"
+    },
+    {
+      "id": "Q-05",
+      "level": "normal",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 137,
+      "llm_calls": 2,
+      "error": "",
+      "answer": "Phân rã (decomposition) là quá trình chia một vấn đề phức tạp thành các phần nhỏ hơn và dễ quản lý hơn [ct-week2-decomposition-abstraction.md, p. 1]. Việc này giúp chúng ta tập trung giải quyết từng phần một cách riêng lẻ, từ đó làm cho toàn bộ vấn đề trở nên dễ xử lý hơn [ct-week2-decomposition-abstraction.md, p. 1].\n\nTrong tư duy tính toán, phân rã đóng vai trò thiết yếu vì nó giúp đơn giản hóa các tác vụ phức tạp và hỗ trợ xác định các bước cần thiết để giải quyết vấn đề [ct-week2-decomposition-abstraction.md, p. 1]. Ví dụ, khi bạn muốn viết một chương trình trò chơi lớn, bạn có thể dùng phân rã để chia nhỏ thành các phần như thiết kế giao diện, lập trình điều khiển nhân vật và xử lý điểm số."
+    },
+    {
+      "id": "Q-06",
+      "level": "normal",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 84,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "The call stack keeps track of function calls by adding a new frame for every function call and removing it when the function returns [pt-recursion.md, p. 2].\n\nWhen a recursive function runs, it makes multiple calls to itself. Each of these calls adds a new frame to the stack to store local variables and the return address [pt-recursion.md, p. 2]. If the recursion is too deep, it adds too many frames to the stack, which can result in a stack overflow [pt-recursion.md, p. 2]."
+    },
+    {
+      "id": "Q-07",
+      "level": "normal",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 211,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "Stack (ngăn xếp) và Queue (hàng đợi) là hai cấu trúc dữ liệu tuyến tính cơ bản dùng để lưu trữ và quản lý tập hợp các phần tử, nhưng chúng tuân theo các quy tắc truy cập dữ liệu khác nhau.\n\nStack hoạt động theo nguyên tắc LIFO (Last In, First Out - Vào sau ra trước). Giống như một chồng đĩa, phần tử được thêm vào cuối cùng sẽ là phần tử đầu tiên được lấy ra. Các thao tác chính là `push` (thêm vào) và `pop` (lấy ra) ở cùng một đầu gọi là đỉnh (top).\n\nQueue hoạt động theo nguyên tắc FIFO (First In, First Out - Vào trước ra trước). Giống như một hàng chờ mua vé, phần tử nào vào trước sẽ được phục vụ trước. Các thao tác chính là `enqueue` (thêm vào cuối) và `dequeue` (lấy ra từ đầu).\n\nVí dụ, Stack thường dùng trong tính toán biểu thức hoặc chức năng Undo của phần mềm, trong khi Queue dùng trong lập lịch tiến trình của hệ điều hành hoặc quản lý hàng đợi in tài liệu.\n\nĐể có câu trả lời chi tiết hơn dựa trên tài liệu học tập của bạn, hãy tải lên các tệp bài giảng liên quan nhé."
+    },
+    {
+      "id": "Q-08",
+      "level": "normal",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 166,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "A class is a blueprint or template used to create objects, while an object is a concrete instance of that class. Think of a class as an architectural blueprint for a house, and the object as the actual house built from that blueprint.\n\n- **Class**: Defines the properties (attributes) and behaviors (methods) that the created objects will have. It exists only in code and takes up no memory until instantiated.\n- **Object**: Created from the class, holds actual values for those properties, and can perform the behaviors defined in the class. Multiple distinct objects can be created from a single class.\n\nFor example, if you have a class named `Car`, it might define attributes like `color` and `brand`, and a method like `drive()`. A specific red Toyota that you can actually drive is an object of that `Car` class.\n\n*(Note: Your uploaded files did not contain information on this question. Please upload your relevant lecture notes if you would like answers cited from your course materials.)*"
+    },
+    {
+      "id": "Q-09",
+      "level": "exam_ready",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 198,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "Một hàm đệ quy chuẩn gồm hai phần chính là trường hợp cơ sở và trường hợp đệ quy [pt-recursion.md, p. 1]. Trường hợp cơ sở là bài toán đơn giản nhất không cần gọi lại chính nó, trong khi trường hợp đệ quy phải tiến dần về trường hợp cơ sở để đảm bảo kết thúc [pt-recursion.md, p. 1].\n\n### Tóm tắt kiến thức đệ quy\n\n- **Trường hợp cơ sở (Base case):** Điểm dừng của đệ quy, được giải quyết trực tiếp mà không gọi lại hàm [pt-recursion.md, p. 1].\n- **Trường hợp đệ quy (Recursive case):** Phần chia nhỏ bài toán và gọi lại chính nó với dữ liệu nhỏ hơn, bắt buộc phải hướng tới trường hợp cơ sở [pt-recursion.md, p. 1].\n- **Lỗi phổ biến:** Thiếu trường hợp cơ sở hoặc điều kiện dừng sai dẫn đến tràn bộ nhớ (stack overflow) do gọi hàm vô hạn [pt-recursion.md, p. 1].\n\nExam tip: Khi làm bài thi về đệ quy, luôn kiểm tra xem hàm đã có điều kiện dừng (base case) chưa và các lời gọi đệ quy có thực sự thu nhỏ bài toán để chạm tới điểm dừng đó hay không."
+    },
+    {
+      "id": "Q-10",
+      "level": "exam_ready",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 92,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "Here are the key points about abstraction for your exam:\n\n- **Definition:** Abstraction is the process of focusing only on important information while ignoring irrelevant details [ct-week2-decomposition-abstraction.md, p. 2].\n- **Purpose:** It allows us to build a general model of a problem [ct-week2-decomposition-abstraction.md, p. 2].\n- **Relationship:** Abstraction works together with decomposition and pattern recognition by keeping only what matters after breaking a problem down and spotting repetitions [ct-week2-decomposition-abstraction.md, p. 2].\n\nExam tip: Remember that abstraction is about hiding unnecessary details to focus purely on the core elements of a problem model."
+    },
+    {
+      "id": "Q-11",
+      "level": "exam_ready",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 198,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "Dưới đây là tóm tắt độ phức tạp thời gian và không gian của các thuật toán sắp xếp cơ bản.\n\n### Độ phức tạp của các thuật toán sắp xếp\n\n| Thuật toán | Tốt nhất (Best) | Trung bình (Average) | Tệ nhất (Worst) | Không gian (Space) |\n|---|---|---|---|---|\n| Bubble Sort | O(n) | O(n^2) | O(n^2) | O(1) |\n| Selection Sort | O(n^2) | O(n^2) | O(n^2) | O(1) |\n| Insertion Sort | O(n) | O(n^2) | O(n^2) | O(1) |\n\n- **Bubble Sort:** So sánh các cặp phần tử liền kề và đổi chỗ nếu sai thứ tự.\n- **Selection Sort:** Tìm phần tử nhỏ nhất đưa về đầu mảng.\n- **Insertion Sort:** Chèn từng phần tử vào đúng vị trí đã sắp xếp ở đoạn đầu.\n\nExam tip: Hãy nhớ rằng Insertion Sort chạy rất nhanh (O(n)) nếu mảng đã gần như được sắp xếp trước đó, trong khi Selection Sort luôn mất O(n^2) trong mọi trường hợp.\n\n*Gợi ý: Hãy tải lên tài liệu bài giảng của bạn để StudyMate có thể đưa ra câu trả lời chi tiết và chính xác theo đúng chương trình học nhé.*"
+    },
+    {
+      "id": "Q-12",
+      "level": "exam_ready",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 179,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "Binary search is an efficient algorithm to find a target value in a sorted array by repeatedly dividing the search interval in half.\n\n### Key Points\n\n- **Prerequisite:** The array must be sorted.\n- **How it works:** Compare the target with the middle element. If they match, return its index. If the target is smaller, repeat on the left half; if larger, repeat on the right half.\n- **Time Complexity:** $O(\\log n)$ because the search space is halved in each step.\n- **Space Complexity:** $O(1)$ for the iterative approach, and $O(\\log n)$ for the recursive approach due to call stack memory.\n\n| Property | Value |\n|---|---|\n| Best Case | $O(1)$ |\n| Average Case | $O(\\log n)$ |\n| Worst Case | $O(\\log n)$ |\n\nExam tip: Watch out for integer overflow when calculating the middle index (`mid = low + (high - low) / 2` instead of `(low + high) / 2`), and always double-check your loop termination conditions (`low <= high`).\n\nUpload your relevant lecture notes for a cited answer based on your course materials."
+    }
+  ]
+}

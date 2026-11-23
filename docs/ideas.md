@@ -40,6 +40,7 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 | [IDEA-001](#idea-001-ai-teacher-tools-context-general-questions-and-web-resources) | AI teacher: tools, context, general questions and web resources | Khôi (lead) | 2026-11-08 | In progress (Phase 1 of 7 merged in PR #5; Phases 2–7 not started) | Khôi (lead) |
 | [IDEA-002](#idea-002-practice-to-verify-then-a-real-exam-and-seven-more-exam-features) | Practice to verify, then a real exam, and seven more exam features | Khoa (M4) | 2026-11-14 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
 | [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M4) | 2026-11-15 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
+| [IDEA-004](#idea-004-the-chat-ai-as-teacher-and-supporter) | The chat AI as teacher and supporter | Khoa (M4) | 2026-11-20 | In progress (built, waiting for review) | Khoa (M4) |
 
 ## How to add an idea
 
@@ -77,7 +78,7 @@ Copy this block to the end of the file, take the next ID, and add a row to the I
 |---|---|
 | Proposed by | Khôi (lead), with Claude Code |
 | Date | 2026-11-08 |
-| Status | **In progress: Phase 1 (docs) merged in PR #5 on 2026-11-08; Phases 2–7 not started, no code or schema changed yet, the chat still behaves the old way (checked 2026-11-20)** |
+| Status | **In progress: Phase 1 (docs) merged in PR #5 on 2026-11-08; Phases 2–7 not started, no code or schema changed yet, the chat still behaves the old way (checked 2026-11-20)** **Update 2026-11-21: Phase 3 (general questions) built by Khoa on the local branch `m2/cht-05-general-questions`, waiting for review (ADR 0006, schema v1.7).** |
 | Owner | Khôi (lead) |
 | Branch | `lead/cht-05-general-carve-out` (Phase 1) |
 | Checked against | commit `ded13de` |
@@ -246,10 +247,10 @@ questions) still gave all five questions from one file the same topic, "base cas
 
 | Date | Who | What happened |
 |---|---|---|
-| 2026-11-14 | Khoa (M2) | Idea written down after reviewing the exam module with Claude Code |
-| 2026-11-14 | Khoa (M2) | Schema v1.5, backend and backend tests written on the local branch |
-| 2026-11-14 | Khoa (M2) | Frontend written (exam list, review, take page with three modes, results, report dialog, Dashboard readiness, chat quiz on the new check endpoint) and tried in the browser with the offline stub AI. Rewording and the AI re-check were exercised only through test fixtures, not with Gemini. Not committed, not pushed, not reviewed |
-| 2026-11-15 | Khoa (M2) | After trying the app: A–D labels, Full test type card, meaningful Vietnamese fill-in blanks, inline "Why?" panel (EXM-22, AI text stored), exit buttons, "Copy to edit", course picker on upload and in the exam form, medium difficulty, Challenge folded into Practice as "Stop after 3 wrong answers"; the Duplicate button removed from the exam list (attempts keep their own copy now; `POST /exams/{id}/duplicate` and LIB-10 stay) |
+| 2026-11-14 | Khoa (M4) | Idea written down after reviewing the exam module with Claude Code |
+| 2026-11-14 | Khoa (M4) | Schema v1.5, backend and backend tests written on the local branch |
+| 2026-11-14 | Khoa (M4) | Frontend written (exam list, review, take page with three modes, results, report dialog, Dashboard readiness, chat quiz on the new check endpoint) and tried in the browser with the offline stub AI. Rewording and the AI re-check were exercised only through test fixtures, not with Gemini. Not committed, not pushed, not reviewed |
+| 2026-11-15 | Khoa (M4) | After trying the app: A–D labels, Full test type card, meaningful Vietnamese fill-in blanks, inline "Why?" panel (EXM-22, AI text stored), exit buttons, "Copy to edit", course picker on upload and in the exam form, medium difficulty, Challenge folded into Practice as "Stop after 3 wrong answers"; the Duplicate button removed from the exam list (attempts keep their own copy now; `POST /exams/{id}/duplicate` and LIB-10 stay) |
 | 2026-11-16 | Khoa (M4) | Committed in five commits on `m2/exm-16-practice-verify`, merged `main` into it, opened PR #9 |
 | 2026-11-17 | Khôi (lead) | Merged PR #9 into `main`. Status set to Done on 2026-11-20 |
 
@@ -290,7 +291,55 @@ questions) still gave all five questions from one file the same topic, "base cas
 
 | Date | Who | What |
 |---|---|---|
-| 2026-11-15 | Khoa (M2) | Written and tested locally (263 backend tests pass with the stub AI; browser check of shop, 50/50, essay, report → chat, result reward, light/dark, 375 px) |
+| 2026-11-15 | Khoa (M4) | Written and tested locally (263 backend tests pass with the stub AI; browser check of shop, 50/50, essay, report → chat, result reward, light/dark, 375 px) |
 | 2026-11-17 | Khôi (lead) | Merged with IDEA-002 in PR #9. Status set to Done on 2026-11-20 |
 | 2026-11-20 | Khôi (lead) | Review: on a 360 px phone the penguin and the Ask StudyMate button cover the dashboard's Quick add button |
 
+## IDEA-004: The chat AI as teacher and supporter
+
+| Field | Value |
+|---|---|
+| Proposed by | Khoa (M4), who took over chat from the lead on 2026-11-20 |
+| Date | 2026-11-20 |
+| Status | **In progress: built and tried with real AI on `m2/cht-14-teacher-supporter`, waiting for the lead's review; not pushed** |
+| Owner | Khoa (M4) |
+| Branch | `m2/cht-14-teacher-supporter` (stacked on `m2/cht-10-chat-protocol`) |
+| Checked against | commit `f3984da` |
+| Affects | CHT-01, CHT-05, CHT-14, orchestrator, safeguards, prompts |
+
+### Problem
+
+The chat explained topics but ignored how the student felt. "Mình nản quá, chán học rồi" got a
+clarify chip or a decline, and a stressed student asking a question got the same flat answer as
+anyone else. A study companion should also help a student keep going.
+
+### What was built
+
+- `src/safeguards/wellbeing.py`: keyword rules (vi + en) return `crisis`, `stressed` or none.
+  No AI, nothing stored, not a diagnosis.
+- Crisis words are handled **before** every other rule with fixed text: talk to someone you trust
+  or the university's counselling service; in danger, call 115. No LLM call, no SafetyEvent.
+- A stressed message with no study request goes to the **supporter** (`support.md`): one natural
+  sentence about what is hard, one 25-minute next step built from the student's own most urgent
+  deadline (titles and dates only), and an offer (break, plan the week, explain again), plus
+  quick replies. Fixed fallback text when the AI is down.
+- A stressed study question stays with the **teacher**, told "Student mood: stressed"; section 5
+  of `chat_protocol.md` makes it start with one supportive line and end with a small next step.
+- Teacher rules for everyone (section 5): explain then check, hints first for exercises, praise
+  what was right before correcting.
+- **The chat follows the conversation** (2026-11-21): the last 4 messages go to the router and
+  the answer as data (`src/orchestrator/memory.py`; 6 in guided mode; none in private chats). A
+  short or code-only message keeps the chat's language. Asking again about a topic just explained
+  gets another angle: code tells the model, and an answer sharing more than half of its words
+  with the last one is rewritten once (`no_repeat`).
+- **More moods** (2026-11-21): "buồn" (not "buồn ngủ"), "sad", "down"; a stressed message that
+  names a hard topic ("c++ pointer khó hiểu quá nên mình nản") goes to the teacher, told the mood,
+  instead of only being comforted.
+
+### Execution log
+
+| Date | Who | What |
+|---|---|---|
+| 2026-11-21 | Khoa (M4) with Claude Code | Conversation memory and moods after Khoa's test chat (answers did not follow each other, "c++ pointer" got English, "hơi buồn" got a cliché, "pointer khó hiểu… nản" got only comfort). New `eval/run_followup.py` built from that chat: 6/8 without memory, 8/8 with memory, 9/9 with the repeat case; in the browser the same chat went from 70–74 % repeated words between answers to 45 %. Not reviewed by the lead yet |
+| 2026-11-21 | Khoa (M4) with Claude Code | Supporter fix after Khoa's test ("bị điểm kém" got "Mình thấy thật nản" and an unrelated deadline task): code now names the situation (bad grade / workload / unclear, `wellbeing.detect_situation`) and passes weak topics; `support.md` rewritten (friendly senior voice, the student is always "bạn"). `eval/run_support.py` 4/8 → 8/8 |
+| 2026-11-20 | Khoa (M4) with Claude Code | Built on `m2/cht-14-teacher-supporter`; routing eval 48/48, red-team 100 % caught / 0 % false positives, chat quality 12/12 (real AI, groq+gemini) |

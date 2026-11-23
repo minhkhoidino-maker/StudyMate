@@ -1,6 +1,6 @@
 # 0006. Answer short general questions instead of declining them (narrow CHT-05)
 
-Date: 2026-11-08 · Status: accepted, not yet implemented (IDEA-001 Phase 3) · Decider: lead
+Date: 2026-11-08 · Status: accepted; Phase 3 implemented 2026-11-20 by Khoa on `m2/cht-05-general-questions`, waiting for review · Decider: lead
 
 ## Context
 CHT-05 declined every request "unrelated to studying" with a fixed list of what StudyMate can do.
@@ -32,4 +32,4 @@ today's date in `APP_TIMEZONE`, so date questions can be answered. Questions tha
   then, docs/evaluation.md describes the old labels.
 - One more route means one more LLM label to get wrong; the 80-word cap and the redirect for large
   tasks keep StudyMate from becoming a general chatbot.
-- Until Phase 3 is merged, the code still follows the old CHT-05 behaviour.
+- Phase 3 (2026-11-20): `Route.general` (schema v1.7), `general_knowledge.md`, `handlers.general`, narrowed `route.md`. Date and time questions are matched by a rule and answered by code (no LLM call). Routing eval 45/45 after relabelling R-035..037 and adding R-041..045; red-team 100 % caught, 0 % false positives (`eval/results/*-20261120-1717-after-general.json`).

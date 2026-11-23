@@ -1,5 +1,8 @@
 """The only entry point to AI services (AGENTS.md section 6).
 
+Providers live next to this file (gemini.py, openai_compat.py, stub.py); fallback.py chains
+several of them when LLM_PROVIDER lists more than one (ADR 0007).
+
 Usage:
     from src.ai.llm import get_llm, load_prompt, LLMError
     llm = get_llm()
@@ -107,6 +110,9 @@ def load_prompt(name: str) -> str:
     return (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
 
 
+PROVIDERS = ("stub", "gemini", "groq", "mistral", "openai")
+
+
 @lru_cache
 def _provider(name: str) -> type[LLMClient]:
     if name == "gemini":
@@ -117,9 +123,30 @@ def _provider(name: str) -> type[LLMClient]:
         from src.ai.stub import StubClient
 
         return StubClient
-    raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use 'stub' or 'gemini'.")
+    if name in ("groq", "mistral", "openai"):
+        from src.ai import openai_compat
+
+        return {
+            "groq": openai_compat.GroqClient,
+            "mistral": openai_compat.MistralClient,
+            "openai": openai_compat.OpenAICompatClient,
+        }[name]
+    raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use one or more of: {', '.join(PROVIDERS)}.")
+
+
+def provider_names() -> list[str]:
+    """LLM_PROVIDER as a list: "groq,mistral,gemini" → ["groq", "mistral", "gemini"]."""
+    return [n.strip().lower() for n in get_settings().LLM_PROVIDER.split(",") if n.strip()]
 
 
 def get_llm() -> LLMClient:
-    """Return a fresh client for the configured provider (fresh = per-request call counter)."""
-    return _provider(get_settings().LLM_PROVIDER)()
+    """Return a fresh client for the configured provider(s) (fresh = per-request call counter).
+
+    One name → that provider. Several names → a FallbackClient that tries them in order.
+    """
+    names = provider_names() or ["stub"]
+    if len(names) == 1:
+        return _provider(names[0])()
+    from src.ai.fallback import FallbackClient
+
+    return FallbackClient(names)

@@ -3,6 +3,38 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.9, 2026-11-21 (Khoa, M2): guided tutor mode flag
+
+From CHT-14 / [ADR 0009](decisions/0009-guided-tutor.md). One field on two request shapes, no
+table change (the flag is not stored; the chat page keeps the toggle). Marked `# v1.9` in the
+code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `ChatSend.guided`, `Request.guided` (bool, default false) | "Học từng bước" toggle: the answer teaches one step at a time, asks before revealing a full solution, and may read the last 6 messages of the conversation (CHT-14) |
+
+## v1.8, 2026-11-20 (Khoa, M2): chat actions on tasks and study sessions
+
+From the CHT-02 extension (ADR 0008): the chat can propose changes to existing tasks and
+sessions, always as a card the student confirms. Additions only, no table change (action cards
+are stored inside `messages.action` as JSON, `ChatTaskIntent` is never stored). Marked `# v1.8`
+in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `ActionType.task_update`, `task_delete`, `session_change`, `task_pick` | Confirm cards for "lab 3 is done", "move the deadline", "delete the task", "move/skip tonight's session", and a picker when several tasks match (CHT-02, SCH-06, SCH-08, SCH-09) |
+| `ChatActionOp`, `ChatTaskIntent {op, target, deadline, on_date, priority}` | What a message asks to change, from rules first and `generate_json` only for unclear messages (CHT-02, R5) |
+
+## v1.7, 2026-11-20 (Khoa, M2): `Route.general` for short general questions
+
+From [ADR 0006](decisions/0006-general-questions-carve-out.md) / IDEA-001 Phase 3. One addition,
+no table change (routes are stored as their string value in `messages.route` and
+`request_logs.route`). Marked `# v1.7` in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `Route.general` | A short, harmless question that is not about studying ("what day is it?") gets a brief real answer instead of a decline; cheating and harmful requests still use `decline` (CHT-05) |
+
 ## v1.6, 2026-11-15 (Khoa, M2): essays, rule-first grading, coins, shop and the penguin mascot
 
 From [IDEA-003](ideas.md), the lead's feedback on IDEA-002. Additions only, except two wider

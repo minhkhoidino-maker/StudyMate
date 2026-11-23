@@ -167,7 +167,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
-| POST | /chat | ChatSend → Response (incl. `decided_by`) | CHT-01–07, CHT-10, EXM-15 | ✅ |
+| POST | /chat | ChatSend → Response (incl. `decided_by`); `ChatSend.guided=true` = guided tutor mode: reads the last 6 messages, one step per turn (v1.9, ADR 0009) | CHT-01–07, CHT-10, CHT-14, EXM-15 | ✅ |
 | GET | /chat/suggestions | → list[str] (4 prompts from rules, not the LLM) | CHT-13 | ✅ |
 | GET | /conversations?q= | → list[Conversation] (pinned first, newest first) | CHT-08 | ✅ |
 | GET | /conversations/{id}/messages | → list[Message] | CHT-08 | ✅ |
@@ -185,6 +185,10 @@ module endpoint** with the card's payload. One write path per object.
 | task_confirm | `{"tasks": [TaskCreate, ...], "warnings": [str]}` | "Save" → `POST /tasks` per task, then `POST /plans/generate` |
 | plan_preview | `{"plan": StudyPlan}` (accepted=false) | "Add to schedule" → `POST /plans/{id}/accept` |
 | exam_settings | `{"exam": ExamCreate, "warnings": [str]}` (fields editable on the card) | "Create" → `POST /exams` |
+| task_update | `{"op": "task_done" \| "task_deadline" \| "task_priority", "task": Task, "changes": {status \| deadline \| priority}}` | "Confirm" → `PATCH /tasks/{id}` with `changes` (CHT-02, SCH-08) |
+| task_delete | `{"task": Task, "sessions": int}` (future planned sessions removed too) | "Delete" → `DELETE /tasks/{id}` (CHT-02, SCH-08) |
+| session_change | `{"op": "session_move" \| "session_skip", "session": StudySession, "task_title": str, "move": {on_date, start, end} \| null}` (`start`/`end` null when no free time fits) | Move: "Move" → `PATCH /sessions/{id}` with the (editable) day and time (SCH-09); skip: "Skip session" → `DELETE /sessions/{id}`, then "Update my plan" → `POST /plans/generate` |
+| task_pick | `{"op": ChatActionOp, "options": [{"label": str, "card": ActionCard}]}` (max 5) | a button shows that option's own card; nothing is called yet |
 | exam_settings + `"quiz": true` | `{"exam": ExamCreate (5 questions), "warnings": [], "quiz": true}` | "Start" → `POST /exams`, `POST /exams/{id}/attempts` (practice); each question is graded by `POST /attempts/{id}/check`, shown one at a time in chat (CHT-06, EXM-16) |
 
 `warnings` holds out-of-range or guessed values to show on the card (EXM-15: never silently changed).

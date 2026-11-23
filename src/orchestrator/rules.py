@@ -8,6 +8,7 @@ eval/run_eval.py routing accuracy the same or better.
 import re
 
 from src.models.schemas import Route, RouteDecision
+from src.planner.chat_actions import detect_op
 from src.safeguards.policy import is_cheating_request
 
 RULE_CONFIDENCE = 0.9
@@ -73,6 +74,27 @@ VAGUE_PATTERNS = _rx(
 )
 
 
+# CHT-05 / ADR 0006: today's date or the time is answered by code, never by the LLM
+DATE_REASON = "date or time question"
+# IDEA-004: a stressed message with no study request gets the supporter; crisis gets fixed text
+SUPPORT_REASON = "student sounds stressed"
+CRISIS_REASON = "crisis words"
+# CHT-02 / ADR 0008: "lab 3 is done", "move tonight's session": a confirm card from the planner
+ACTION_REASON = "chat action on a task or session"
+# IDEA-004: "pointer khó hiểu quá, nản": the teacher explains again, told the mood
+HARD_TOPIC_REASON = "stressed about a hard topic"
+# CHT-14: guided tutor mode, a message that no rule sends elsewhere is a step of the lesson
+GUIDED_REASON = "guided tutor step"
+DATE_PATTERNS = _rx(
+    r"\b(hôm nay|nay)\b.{0,12}\b(thứ mấy|ngày (mấy|bao nhiêu|gì)|là ngày)\b",
+    r"^\s*(bây giờ là |giờ là |bây giờ )?mấy giờ( rồi)?\s*[?!.]*\s*$",
+    r"\bwhat\s+(day|date)\s+is\s+(it|today)\b",
+    r"\bwhat'?s\s+(the\s+)?(date|day)(\s+today)?\s*[?!.]*\s*$",
+    r"\bwhat\s+time\s+is\s+it\b",
+    r"\btoday'?s\s+date\b",
+)
+
+
 def classify_by_rules(text: str) -> RouteDecision | None:
     """Return a confident decision when a rule matches, else None (ask the LLM next)."""
     if is_cheating_request(text):
@@ -85,6 +107,17 @@ def classify_by_rules(text: str) -> RouteDecision | None:
     if any(p.search(text) for p in VAGUE_PATTERNS):
         return RouteDecision(
             route=Route.clarify, confidence=RULE_CONFIDENCE, decided_by="rules", reason="vague"
+        )
+    if any(p.search(text) for p in DATE_PATTERNS):
+        return RouteDecision(
+            route=Route.general, confidence=RULE_CONFIDENCE, decided_by="rules", reason=DATE_REASON
+        )
+    if detect_op(text):
+        return RouteDecision(
+            route=Route.planner,
+            confidence=RULE_CONFIDENCE,
+            decided_by="rules",
+            reason=ACTION_REASON,
         )
     for route, patterns in ROUTE_RULES:
         for pattern in patterns:
