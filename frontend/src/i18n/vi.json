@@ -447,7 +447,21 @@
     "uploadCourse": "Khóa học",
     "uploadCourseHint": "Khi tạo bài kiểm tra, tệp sẽ được gom theo khóa học, không phải lướt tìm trong cả thư viện.",
     "uploadConfirm_one": "Tải lên {{count}} tệp",
-    "uploadConfirm_other": "Tải lên {{count}} tệp"
+    "uploadConfirm_other": "Tải lên {{count}} tệp",
+    "selectAll": "Chọn tất cả",
+    "clearSelection": "Bỏ chọn",
+    "selectFile": "Chọn {{name}}",
+    "selectedCount_one": "Đã chọn {{count}} tệp",
+    "selectedCount_other": "Đã chọn {{count}} tệp",
+    "fileCount_one": "{{count}} tệp",
+    "fileCount_other": "{{count}} tệp",
+    "deleteSelected_one": "Xóa {{count}} tệp",
+    "deleteSelected_other": "Xóa {{count}} tệp",
+    "bulkDeleteTitle_one": "Xóa {{count}} tệp?",
+    "bulkDeleteTitle_other": "Xóa {{count}} tệp?",
+    "bulkDeleteBody_one": "{{count}} tệp đã chọn, các trang và chỉ mục tìm kiếm của nó sẽ bị xóa. Các câu hỏi bài kiểm tra từ nó vẫn tồn tại nhưng sẽ hiển thị \"nguồn đã xóa\".",
+    "bulkDeleteBody_other": "{{count}} tệp đã chọn, các trang và chỉ mục tìm kiếm của chúng sẽ bị xóa. Các câu hỏi bài kiểm tra từ chúng vẫn tồn tại nhưng sẽ hiển thị \"nguồn đã xóa\".",
+    "deleting": "Đang xóa…"
   },
   "exams": {
     "new": "Bài kiểm tra mới",
