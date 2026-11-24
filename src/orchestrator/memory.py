@@ -32,11 +32,13 @@ History = list[tuple[str, str]]  # (role, text), oldest first; role is "user" or
 
 
 def _without_label(text: str) -> str:
-    """Drop the "not from your files" label an answer starts with: it is not content."""
-    for lang in ("vi", "en"):
-        label = msg("not_from_files", lang)
-        if text.startswith(label):
-            return text[len(label) :].lstrip()
+    """Drop the "not from your files" / "from the web" label an answer starts with: it is not
+    content."""
+    for key in ("not_from_files", "from_web"):
+        for lang in ("vi", "en"):
+            label = msg(key, lang)
+            if text.startswith(label):
+                return text[len(label) :].lstrip()
     return text
 
 

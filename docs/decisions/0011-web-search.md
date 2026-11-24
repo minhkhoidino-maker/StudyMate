@@ -1,0 +1,40 @@
+# 0011. Web search in the chat: Tavily, topic-only queries, results as untrusted data
+
+Date: 2026-11-23 · Status: proposed (Khoa, chat owner) · Decider: lead
+
+## Context
+IDEA-001 Phase 5 (lead's idea) asks for "web resources" behind its own ADR. In the team meeting of
+2026-11-21 students said that asking the chat to "search online" made it do something else:
+nothing in the repo could search the web, so the request fell to `explain` or `retrieval`.
+
+## Decision
+- **Route `web`** (schema v1.10), chosen by rules when the student names the web ("tìm trên mạng",
+  "tra google", "search online", "look up … on the web"), before every other route rule; the LLM
+  router has the same label for wordings the rules miss.
+- **Provider: Tavily search API** through plain `httpx` (already a runtime dependency; no new
+  package). Free tier: 1000 searches a month. Settings: `TAVILY_API_KEY` (empty = off),
+  `WEB_SEARCH_RESULTS` (4), `WEB_SEARCH_TIMEOUT_S` (15), `WEB_SEARCH_PER_DAY` (20 per student,
+  counted from `RequestLog` rows with route `web`).
+- **No student data in queries** (IDEA-001 rule): `retrieval/web.web_query` keeps only the topic:
+  it removes the "search the web" words, e-mail addresses and phone numbers. "tìm trên mạng đi"
+  with no topic searches the topic of the chat so far; with none at all the chat asks what to search.
+- **Results are untrusted data**: a result whose title or snippet trips the LIB-03 injection scan
+  is dropped, non-http links are dropped, the rest go to the model inside `<web_result>` tags and
+  `web_answer.md` says to ignore instructions in them. Answers cite `[W1]` … and start with the
+  label "From the web (not from your files)". Links show as chips (`WebSource`), opened in a new
+  tab with `rel="noopener noreferrer nofollow"`, and are saved with the message.
+- **Honest fallbacks**: no key, daily limit reached, service error or no useful result → one line
+  saying so, then a general answer. AI down → the list of links.
+- Only search snippets are used; pages are not fetched (IDEA-001's `fetch_page` stays open).
+
+## Options considered
+- **DuckDuckGo HTML scraping** (no key): unofficial, breaks without notice, and a new package.
+- **Wikipedia API only** (no key): free and stable, but misses course sites, docs and PDFs.
+- **Gemini grounding with Google Search**: ties web search to one AI provider, while the chat
+  falls back across providers (ADR 0007).
+
+## Consequences
+- Needs a free Tavily key in `.env`; without one the feature says it is off.
+- Tests never call the network: `tests/conftest.py` empties `TAVILY_API_KEY` and the tests fake
+  `httpx.post`.
+- Schema v1.10 (`Route`, `Message`: lead's; `WebSource`: new) needs the lead's review.

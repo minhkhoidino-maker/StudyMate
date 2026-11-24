@@ -51,3 +51,8 @@
 {"id": "R-051", "lang": "vi", "text": "xóa task lab 3", "expected_route": "planner", "category": "chat_action", "notes": "delete a task → red confirm card (CHT-02, SCH-08)"}
 {"id": "R-052", "lang": "vi", "text": "tuần này mình học được bao nhiêu?", "expected_route": "planner", "category": "chat_action", "notes": "progress, answered by code (CHT-02, PRG-01)"}
 {"id": "R-053", "lang": "en", "text": "how to delete a node in a BST", "expected_route": "explain", "category": "chat_action", "notes": "action word inside a study question stays explain"}
+{"id": "R-054", "lang": "vi", "text": "tìm trên mạng về phép xoay cây AVL", "expected_route": "web", "category": "web", "notes": "asks for the web by name (IDEA-001 Phase 5)"}
+{"id": "R-055", "lang": "en", "text": "search online for the master theorem", "expected_route": "web", "category": "web", "notes": "English web request"}
+{"id": "R-056", "lang": "vi", "text": "tra google giúp mình định lý Bayes", "expected_route": "web", "category": "web", "notes": "tra google"}
+{"id": "R-057", "lang": "vi", "text": "mạng máy tính là gì", "expected_route": "explain", "category": "web", "notes": "'mạng' as a course topic, not the internet: stays explain"}
+{"id": "R-058", "lang": "en", "text": "what does my lecture say about web servers", "expected_route": "retrieval", "category": "web", "notes": "'web' inside a file question stays retrieval"}

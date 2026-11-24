@@ -8,6 +8,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_TMP}/test.db"
 os.environ["UPLOAD_DIR"] = f"{_TMP}/uploads"
 os.environ["LLM_PROVIDER"] = "stub"
 os.environ["APP_ENV"] = "test"
+os.environ["TAVILY_API_KEY"] = ""  # no web search in tests, even when .env has a key
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

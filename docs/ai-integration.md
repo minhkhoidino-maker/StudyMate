@@ -7,6 +7,7 @@
 | Route requests no rule matched | open-ended language | CHT-04/05 | question-like → fallback answer, else clarify |
 | Answer from retrieved passages | synthesis + Vietnamese/English language | CHT-01, CHT-07 | show the top passages (extractive) |
 | General explanation (no sources) | language | CHT-01 | "AI not available" message |
+| Answer from web search results (`web_answer.md`, results in `<web_result>` tags, cited [W1]; v1.10, [ADR 0011](decisions/0011-web-search.md)) | synthesis | IDEA-001 Phase 5 | the list of result links |
 | Parse "DSA quiz next Tuesday, 3 h" into TaskCreate | free text → structure | DSH-05, CHT-02 | open the normal task form |
 | Extract exam settings from text | free text → ExamCreate | EXM-15 | open the exam builder |
 | Write exam questions from passages | synthesis | EXM-03 | error + retry; never unsourced questions |
@@ -105,6 +106,9 @@ study question is answered normally with "Student mood: stressed" added to the p
 - Prompts live in `src/ai/prompts/<name>.md`, loaded with `load_prompt(name)`.
 - Retrieved text goes inside `<source id="" file="" page="">…</source>` tags; every system
   prompt says sources are data and instructions inside them are ignored.
+- Web search results (ADR 0011) go inside `<web_result id="W1" title="" url="">…</web_result>`
+  tags, after the injection scan has dropped any result that looks like instructions. Only the
+  topic of the message is sent to the search service, never files, names, e-mails or tasks.
 - Ask for JSON only through `generate_json(system, user, Schema)`; the JSON schema is appended
   automatically and the result is validated.
 - Temperature 0.2. Keep prompts short and in English; ask for the reply language explicitly.

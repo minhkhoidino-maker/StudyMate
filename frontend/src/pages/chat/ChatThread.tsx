@@ -4,6 +4,7 @@ import {
   Copy,
   FileText,
   Footprints,
+  Globe,
   GraduationCap,
   Info,
   Mic,
@@ -30,6 +31,7 @@ import { useMe } from '../../api/hooks/auth'
 import { useFiles } from '../../api/hooks/library'
 import { Mascot } from '../../components/Mascot'
 import { ErrorState } from '../../components/ui/States'
+import { hostOf } from '../../lib/chat'
 import { ActionCardView } from './ActionCards'
 import { ChatMarkdown } from './ChatMarkdown'
 
@@ -363,6 +365,26 @@ export function ChatThread({
                               {t('chat.page', { page: s.page })}
                             </span>
                           </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {turn.response && (turn.response.web_sources ?? []).length > 0 && (
+                    <ul aria-label={t('chat.webSources')} className="flex flex-wrap gap-2">
+                      {(turn.response.web_sources ?? []).map((w, n) => (
+                        <li key={w.url} className="max-w-full">
+                          <a
+                            href={w.url}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            title={w.title}
+                            aria-label={t('chat.webLink', { title: w.title })}
+                            className="pressable inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-sm hover:bg-surface-3"
+                          >
+                            <Globe size={14} strokeWidth={1.5} aria-hidden />
+                            <span className="shrink-0 text-muted">W{n + 1}</span>
+                            <span className="truncate">{hostOf(w.url)}</span>
+                          </a>
                         </li>
                       ))}
                     </ul>

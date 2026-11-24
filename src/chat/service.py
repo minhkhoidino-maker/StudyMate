@@ -61,6 +61,7 @@ def send_message(db: Session, user: UserRow, body: ChatSend) -> Response:
         route=response.route.value,
         sources=[s.model_dump() for s in response.sources],
         action=response.action.model_dump(mode="json") if response.action else None,
+        web_sources=[w.model_dump() for w in response.web_sources],
     )
     db.add(message)
     db.flush()

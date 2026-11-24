@@ -121,6 +121,8 @@
     "suggest3": "Quiz me on sorting algorithms",
     "suggest4": "Create an exam with 10 questions on my DSA slides",
     "sources": "Sources",
+    "webSources": "Web sources",
+    "webLink": "Open {{title}} (new tab)",
     "page": "p. {{page}}",
     "you": "You",
     "assistant": "StudyMate",

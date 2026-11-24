@@ -145,6 +145,7 @@ HANDLERS: dict[Route, Callable[[Context], Response]] = {
     Route.clarify: handlers.clarify,
     Route.decline: handlers.decline,
     Route.general: handlers.general,
+    Route.web: handlers.answer_from_web,  # v1.10, IDEA-001 Phase 5
 }
 
 

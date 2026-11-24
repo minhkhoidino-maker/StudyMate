@@ -60,6 +60,38 @@ MESSAGES: dict[str, dict[str, str]] = {
         "vi": "Mình chưa trả lời được câu này lúc này. Bạn cứ hỏi mình về môn học, lịch học "
         "hoặc bài kiểm tra nhé.",
     },
+    # IDEA-001 Phase 5: web search answers (ADR 0011)
+    "from_web": {
+        "en": "From the web (not from your files):",
+        "vi": "Từ kết quả tìm trên mạng (không lấy từ tài liệu của bạn):",
+    },
+    "web_off": {
+        "en": "I can't search the web right now (web search is not set up). "
+        "Here is a general explanation instead:",
+        "vi": "Hiện mình chưa tìm trên mạng được (chưa bật tìm web). Mình giải thích chung nhé:",
+    },
+    "web_limit": {
+        "en": "You've used today's web searches. Here is a general explanation instead:",
+        "vi": "Hôm nay bạn đã dùng hết lượt tìm trên mạng. Mình giải thích chung nhé:",
+    },
+    "web_failed": {
+        "en": "The web search didn't work this time. Here is a general explanation instead:",
+        "vi": "Lần này tìm trên mạng không được. Mình giải thích chung nhé:",
+    },
+    "web_none": {
+        "en": "I found no useful web results. Here is a general explanation instead:",
+        "vi": "Mình không tìm thấy kết quả hữu ích trên mạng. Mình giải thích chung nhé:",
+    },
+    "web_what": {
+        "en": "What should I search the web for? Tell me the topic, e.g. "
+        '"search online for AVL tree rotations".',
+        "vi": "Bạn muốn mình tìm gì trên mạng? Ghi chủ đề giúp mình, ví dụ "
+        '"tìm trên mạng về phép xoay cây AVL".',
+    },
+    "web_links_only": {
+        "en": "The AI is busy right now, but here are the web results I found:",
+        "vi": "AI đang bận, nhưng đây là các kết quả mình tìm được trên mạng:",
+    },
     # CHT-07: the button under a general answer; its text routes to retrieval by rule
     "search_files": {"en": "Search my files", "vi": "Tìm trong tài liệu của mình"},
     "search_files_topic": {
