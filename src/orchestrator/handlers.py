@@ -147,11 +147,12 @@ FOLLOW_UP_WORDS = 6  # a shorter message is searched together with the previous 
 
 
 def _has_files(ctx: "Context") -> bool:
-    """True when the student has at least one ready file of their own to search (CHT-07)."""
+    """True when there is at least one ready file to search: the student's own or the shared
+    library, the same scope as `retrieval.search` (CHT-07)."""
     found = ctx.db.scalar(
         select(StoredFileRow.id)
         .where(
-            StoredFileRow.user_id == ctx.user.id,
+            (StoredFileRow.user_id == ctx.user.id) | StoredFileRow.user_id.is_(None),
             StoredFileRow.status == FileStatus.ready.value,
         )
         .limit(1)

@@ -30,3 +30,13 @@ surprising, and the extra chips made the chat hard to read.
   not say so.
 - Changes the CHT-01 behaviour written by the lead, so the lead decides.
 - No schema change, no new dependency. Tests: `tests/orchestrator/test_routing.py`.
+
+## Update 2026-11-24 (Khôi, review of PRs #16–#25)
+- More ways to name one's own material now count as asking for files: "slide / file / tài liệu
+  của mình", "slide tuần 3", "chương 2", "chapter 3", "the pdf I uploaded", "the lecture".
+  Before this ADR they searched the library anyway; without them they lost their sources.
+  "chương trình" (a program) does not count as "chương" (a chapter).
+- The "Find … in my files" button also appears when only the shared library has files, the
+  same scope that `retrieval.search` uses.
+- Routing benchmark (rules only, `LLM_PROVIDER=stub`): 0.862 on 58 cases before, 0.871 on 62
+  after (the 4 new cases pass; the same 8 LLM-only cases miss).

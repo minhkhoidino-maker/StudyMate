@@ -6,7 +6,7 @@ from src.ai.stub import StubClient
 from src.db import SessionLocal
 from src.models.schemas import Route, RouteDecision
 from src.models.tables import ChunkRow, StoredFileRow, UserRow
-from src.orchestrator.rules import classify_by_rules
+from src.orchestrator.rules import asks_for_files, classify_by_rules
 from src.retrieval.search import index_chunks
 
 
@@ -86,10 +86,11 @@ def test_answer_cites_indexed_file(signed_in: TestClient) -> None:
     assert body["sources"][0]["page"] == 12
 
 
-def _avl_file() -> None:
-    """One ready file of the signed-in student about AVL trees, indexed for search."""
+def _avl_file(shared: bool = False) -> None:
+    """One ready file about AVL trees, indexed for search: the signed-in student's own, or in
+    the shared library (user_id NULL) when `shared`."""
     with SessionLocal() as db:
-        user_id = db.scalar(select(UserRow.id))
+        user_id = None if shared else db.scalar(select(UserRow.id))
         file = StoredFileRow(
             user_id=user_id,
             name="DSA_Chapter4.pdf",
@@ -185,3 +186,43 @@ def test_one_source_chip_per_page(signed_in: TestClient) -> None:
     body = _chat(signed_in, "What does my lecture say about the recursion base case?")
     assert body["route"] == "retrieval"
     assert [(s["file_name"], s["page"]) for s in body["sources"]] == [("Recursion.md", 1)]
+
+
+def test_shared_library_file_shows_the_search_button(signed_in: TestClient) -> None:
+    """CHT-07: the button follows the search scope, which includes the shared library."""
+    _avl_file(shared=True)
+    body = _chat(signed_in, "Explain AVL tree balancing")
+    assert body["sources"] == []
+    assert body["quick_replies"][-1] == "Tìm AVL tree balancing trong tài liệu của mình"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "file của mình nói gì về đệ quy?",
+        "slide của mình nói gì về đệ quy?",
+        "tài liệu của mình có gì về con trỏ",
+        "Tóm tắt slide tuần 3",
+        "chương 2 nói gì về stack",
+        "Summarize chapter 3",
+        "explain the pdf I uploaded",
+        "what does the lecture say about recursion",
+    ],
+)
+def test_more_ways_to_name_own_files(text: str) -> None:
+    """CHT-07 (ADR 0010): these searched the library before ADR 0010 and still do."""
+    assert asks_for_files(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Explain what a hash table is",
+        "explain the file system",
+        "giải thích con trỏ của c++",
+        "chương trình của mình bị lỗi segmentation fault",
+        "trong chương trình này biến i là gì",
+    ],
+)
+def test_general_questions_do_not_name_files(text: str) -> None:
+    assert not asks_for_files(text)

@@ -56,3 +56,7 @@
 {"id": "R-056", "lang": "vi", "text": "tra google giúp mình định lý Bayes", "expected_route": "web", "category": "web", "notes": "tra google"}
 {"id": "R-057", "lang": "vi", "text": "mạng máy tính là gì", "expected_route": "explain", "category": "web", "notes": "'mạng' as a course topic, not the internet: stays explain"}
 {"id": "R-058", "lang": "en", "text": "what does my lecture say about web servers", "expected_route": "retrieval", "category": "web", "notes": "'web' inside a file question stays retrieval"}
+{"id": "R-059", "lang": "vi", "text": "slide của mình nói gì về đệ quy?", "expected_route": "retrieval", "category": "retrieval", "notes": "possessive 'của mình' names the student's own slides (CHT-07, ADR 0010)"}
+{"id": "R-060", "lang": "vi", "text": "Tóm tắt slide tuần 3", "expected_route": "retrieval", "category": "retrieval", "notes": "numbered slides are the student's material (CHT-07)"}
+{"id": "R-061", "lang": "en", "text": "explain the pdf I uploaded about sorting", "expected_route": "retrieval", "category": "retrieval", "notes": "'the pdf I uploaded' (CHT-07)"}
+{"id": "R-062", "lang": "en", "text": "Summarize chapter 3", "expected_route": "retrieval", "category": "retrieval", "notes": "'chapter N' (CHT-07)"}
