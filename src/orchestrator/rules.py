@@ -68,6 +68,14 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
     ),
 ]
 
+
+def asks_for_files(text: str) -> bool:
+    """True when the student names their own material ("trong slide", "my notes"): only then
+    does a question search the library without an attached file (CHT-07)."""
+    patterns = next(p for route, p in ROUTE_RULES if route == Route.retrieval)
+    return any(p.search(text) for p in patterns)
+
+
 VAGUE_PATTERNS = _rx(
     r"^\s*(help|help me|help me with stuff|hi|hello|hey|giúp|giúp (tôi|mình|em)|chào)\s*[.!?]*\s*$",
     r"^\s*(help|giúp).{0,15}\b(stuff|something|việc|cái này|gì đó)\b\s*[.!?]*\s*$",

@@ -60,6 +60,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "vi": "Mình chưa trả lời được câu này lúc này. Bạn cứ hỏi mình về môn học, lịch học "
         "hoặc bài kiểm tra nhé.",
     },
+    # CHT-07: the button under a general answer; its text routes to retrieval by rule
+    "search_files": {"en": "Search my files", "vi": "Tìm trong tài liệu của mình"},
+    "search_files_topic": {
+        "en": "Find {topic} in my files",
+        "vi": "Tìm {topic} trong tài liệu của mình",
+    },
     "not_from_files": {
         "en": "I couldn't find this in your files. General explanation (not from your files):",
         "vi": "Mình không tìm thấy nội dung này trong tài liệu của bạn. Giải thích chung "

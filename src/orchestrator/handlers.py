@@ -37,8 +37,8 @@ from src.orchestrator.memory import (
     last_student_texts,
 )
 from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REPLIES, msg
-from src.orchestrator.next_steps import teacher_replies, topic_of
-from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON
+from src.orchestrator.next_steps import teacher_replies, topic_of, topic_with_history
+from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON, asks_for_files
 from src.retrieval.search import search
 from src.safeguards.answer_quality import REPEAT_LIMIT, check_answer, check_guided, word_overlap
 from src.safeguards.wellbeing import detect_mood, detect_situation
@@ -81,22 +81,31 @@ def answer_question(ctx: "Context") -> Response:
             return Response(route=ctx.decision.route, text=msg("file_processing", ctx.lang))
     query = ctx.request.text
     earlier = last_student_texts(ctx.history)
-    if earlier and len(query.split()) < FOLLOW_UP_WORDS:  # "giảng kỹ hơn đi" searches the topic
+    follow_up = bool(earlier) and len(query.split()) < FOLLOW_UP_WORDS
+    if follow_up:  # "giảng kỹ hơn đi" searches the topic
         query = f"{earlier[0]} {query}"
-    hits = search(
-        ctx.db,
-        ctx.user.id,
-        query,
-        top_k=settings.RETRIEVAL_TOP_K,
-        file_ids=ctx.request.attached_file_ids or None,
-    )
-    hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
+    # CHT-07: the library is searched only when the student attached a file or named their own
+    # material ("trong slide", "my notes"), in this message or in the question it follows up
+    use_files = bool(ctx.request.attached_file_ids) or asks_for_files(ctx.request.text)
+    use_files = use_files or (follow_up and asks_for_files(earlier[0]))
+    hits: list[SearchHit] = []
+    if use_files:
+        hits = search(
+            ctx.db,
+            ctx.user.id,
+            query,
+            top_k=settings.RETRIEVAL_TOP_K,
+            file_ids=ctx.request.attached_file_ids or None,
+        )
+        hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
     route = ctx.decision.route
     level = ctx.request.explain_level.value
     mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
     if ctx.request.guided:
         return guided_answer(ctx, hits, mood)
     replies = teacher_replies(ctx.request.text, ctx.lang, ctx.history)  # next steps, by code
+    if not use_files and _has_files(ctx):
+        replies = [*replies, _search_files_reply(ctx)]
     if hits:
         try:
             text, checks = compose_answer(
@@ -116,14 +125,15 @@ def answer_question(ctx: "Context") -> Response:
             checks_passed=checks,
             quick_replies=replies,
         )
-    label = msg("not_from_files", ctx.lang)
     try:
         general, checks = compose_answer(
             ctx.llm, ctx.request.text, level, ctx.lang, [], mood=mood, history=ctx.history
         )
+        # The label is for a file search that found nothing; a general question gets no label
+        text = f"{msg('not_from_files', ctx.lang)}\n\n{general}" if use_files else general
         return Response(
             route=route,
-            text=f"{label}\n\n{general}",
+            text=text,
             checks_passed=checks,
             quick_replies=replies,
         )
@@ -132,6 +142,29 @@ def answer_question(ctx: "Context") -> Response:
 
 
 FOLLOW_UP_WORDS = 6  # a shorter message is searched together with the previous question
+
+
+def _has_files(ctx: "Context") -> bool:
+    """True when the student has at least one ready file of their own to search (CHT-07)."""
+    found = ctx.db.scalar(
+        select(StoredFileRow.id)
+        .where(
+            StoredFileRow.user_id == ctx.user.id,
+            StoredFileRow.status == FileStatus.ready.value,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
+def _search_files_reply(ctx: "Context") -> str:
+    """The button that asks the same question again from the student's files (CHT-07)."""
+    topic = topic_with_history(ctx.request.text, ctx.history)
+    if topic:
+        return msg("search_files_topic", ctx.lang, topic=topic)
+    return msg("search_files", ctx.lang)
+
+
 SUPPORT_DAYS = 7  # deadlines the supporter may mention
 SUPPORT_MAX_WORDS = 130
 

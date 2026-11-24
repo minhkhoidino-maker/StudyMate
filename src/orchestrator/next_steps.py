@@ -53,11 +53,16 @@ def topic_of(question: str) -> str:
     return text
 
 
-def teacher_replies(question: str, lang: str, history: History | None = None) -> list[str]:
-    """Three next steps for a teacher answer; empty when no topic is found."""
-    topic = topic_of(question) or next(
+def topic_with_history(question: str, history: History | None = None) -> str:
+    """The question's topic, or the topic of the student's latest earlier message that has one."""
+    return topic_of(question) or next(
         (t for t in map(topic_of, last_student_texts(history or [])) if t), ""
     )
+
+
+def teacher_replies(question: str, lang: str, history: History | None = None) -> list[str]:
+    """Three next steps for a teacher answer; empty when no topic is found."""
+    topic = topic_with_history(question, history)
     if not topic:
         return []
     if lang == "vi":
