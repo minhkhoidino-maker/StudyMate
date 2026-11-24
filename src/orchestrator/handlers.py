@@ -30,6 +30,7 @@ from src.models.schemas import (
 )
 from src.models.tables import StoredFileRow, TaskRow
 from src.orchestrator.memory import (
+    GUIDED_BUDGET,
     GUIDED_CHARS,
     History,
     history_block,
@@ -341,7 +342,7 @@ REVEAL = re.compile(
 def _history_block(history: History) -> str:
     if not history:
         return "<history>\n(none: this is the start of the lesson)\n</history>"
-    return history_block(history, "history", GUIDED_CHARS).replace(
+    return history_block(history, "history", GUIDED_CHARS, GUIDED_BUDGET).replace(
         'role="assistant"', 'role="tutor"'
     )
 

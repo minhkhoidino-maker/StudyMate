@@ -332,6 +332,11 @@ anyone else. A study companion should also help a student keep going.
   short or code-only message keeps the chat's language. Asking again about a topic just explained
   gets another angle: code tells the model, and an answer sharing more than half of its words
   with the last one is rewritten once (`no_repeat`).
+- **Longer memory** (2026-11-23): up to 12 messages (16 in guided mode), each cut to 800
+  characters (1500 guided), and the whole block kept within 4000 characters (9000 guided), newest
+  first, so a long chat stays under the free tokens-per-minute limits. The router still sees only
+  the last 4. Asked for in the team meeting of 2026-11-21 ("4 messages is too short to teach step
+  by step").
 - **More moods** (2026-11-21): "buồn" (not "buồn ngủ"), "sad", "down"; a stressed message that
   names a hard topic ("c++ pointer khó hiểu quá nên mình nản") goes to the teacher, told the mood,
   instead of only being comforted.

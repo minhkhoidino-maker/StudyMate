@@ -1,0 +1,79 @@
+{
+  "provider": "groq,gemini",
+  "pass_rate": 1.0,
+  "llm_calls": 10,
+  "rows": [
+    {
+      "id": "G-01",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Bạn đã nghe về khái niệm “đệ quy” chưa, hay đã học tới một ví dụ nào đó rồi?"
+    },
+    {
+      "id": "G-02",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Have you heard about binary search before, or have you already learned about simpler search methods like linear search?"
+    },
+    {
+      "id": "G-03",
+      "kind": "step",
+      "passed": true,
+      "failed": [],
+      "words": 89,
+      "llm_calls": 2,
+      "text": "Đúng, hàm là một đoạn code bạn gọi bằng tên.  \nĐệ quy là khi một hàm gọi lại chính nó, giống như bạn đứng trước một gương và nhìn thấy hình ảnh của mình lặp lại trong gương kế tiếp.  \nMỗi lần gọi lại, hàm nhận một giá trị gần hơn tới một điều kiện dừng; ví dụ tính giai thừa n! = n × (n‑1)! và dừng khi n = 1.  \nBạn có thể nghĩ ra một ví dụ khác mà hàm tự gọi lại chính nó không?"
+    },
+    {
+      "id": "G-04",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 47,
+      "llm_calls": 2,
+      "text": "Chào bạn! Mình sẵn sàng giúp bạn hiểu về đệ quy trong C++ nhé. \n\nTrước khi bắt đầu viết hàm, bạn đã hiểu cơ bản đệ quy (hàm tự gọi lại chính nó) là gì chưa, hay mình cùng bắt đầu từ ví dụ nhỏ nhất nhé?"
+    },
+    {
+      "id": "G-05",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 24,
+      "llm_calls": 1,
+      "text": "Have you learned about recursion in Python before, or seen how a function can call itself to solve a smaller part of a problem?"
+    },
+    {
+      "id": "G-06",
+      "kind": "wrong_try",
+      "passed": true,
+      "failed": [],
+      "words": 86,
+      "llm_calls": 1,
+      "text": "Code của bạn rất gọn và đã đúng ý tưởng chính là cộng `n` với `sum(n - 1)` rồi đấy! \n\nTuy nhiên, một hàm đệ quy luôn cần một \"điểm dừng\" (hay điều kiện cơ sở). Nếu cứ gọi `sum(n - 1)` mãi khi `n` về 0 hoặc số âm, chương trình sẽ lặp vô hạn và tràn bộ nhớ. \n\nTheo bạn, khi `n` bằng mấy thì chúng ta có thể dừng lại và trả về kết quả luôn mà không cần gọi đệ quy nữa?"
+    },
+    {
+      "id": "G-07",
+      "kind": "reveal",
+      "passed": true,
+      "failed": [],
+      "words": 54,
+      "llm_calls": 1,
+      "text": "Bạn đã làm rất sát rồi! Hàm của bạn chỉ còn thiếu điều kiện dừng (base case) để nó không chạy mãi gây tràn bộ nhớ. \n\nĐây là lời giải hoàn chỉnh bằng C++:\n\n```cpp\nint sum(int n) {\n    if (n <= 1) {\n        return n; // Điểm dừng khi n = 1 hoặc 0\n    }\n    return n + sum(n - 1);\n}\n```\n\nBạn thử tự chạy nhẩm hàm này với `n = 3` xem nó cộng các bước như thế nào nhé?"
+    },
+    {
+      "id": "G-08",
+      "kind": "frustrated",
+      "passed": true,
+      "failed": [],
+      "words": 103,
+      "llm_calls": 1,
+      "text": "Đừng lo lắng nha bạn, phần này lúc đầu ai cũng thấy khó và trừu tượng hết á, không sao đâu! \n\nBạn cứ tưởng tượng bình thường mình có một cái hộp đựng kẹo (giống như biến `x`), thì con trỏ giống như một mẩu giấy ghi lại số phòng hay địa chỉ của cái hộp kẹo đó thôi. Thay vì cầm trực tiếp hộp kẹo, mình cầm địa chỉ là biết nó ở đâu để đến lấy.\n\nBây giờ tụi mình quay lại một chút xíu nhé: theo bạn thì biến bình thường như `int x = 5;` dùng để làm gì?"
+    }
+  ]
+}
