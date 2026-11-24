@@ -3,7 +3,7 @@ from datetime import UTC, datetime, time, timedelta
 import pytest
 from pydantic import ValidationError
 
-from src.models.schemas import FreeSlotCreate, Question, TaskCreate
+from src.models.schemas import FreeSlotCreate, Message, Question, TaskCreate
 
 
 def test_free_slot_needs_exactly_one_of_weekday_or_date() -> None:
@@ -36,3 +36,16 @@ def test_multiple_choice_needs_four_distinct_options() -> None:
             explanation="",
             source_chunk_id=1,
         )
+
+
+def test_message_saved_before_v1_10_reads_web_sources_as_empty() -> None:
+    """v1.10: old rows have NULL in messages.web_sources (IDEA-001 Phase 5)."""
+    row = {
+        "id": 1,
+        "conversation_id": 1,
+        "role": "assistant",
+        "text": "hi",
+        "web_sources": None,
+        "created_at": datetime.now(UTC),
+    }
+    assert Message.model_validate(row).web_sources == []

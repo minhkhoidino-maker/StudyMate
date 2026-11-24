@@ -105,6 +105,7 @@ class Route(str, Enum):
     decline = "decline"
     fallback = "fallback"
     general = "general"  # v1.7: short harmless general question (CHT-05, ADR 0006)
+    web = "web"  # v1.10: "tìm trên mạng": answer from web search results (IDEA-001 Phase 5)
 
 
 class Language(str, Enum):  # v1.1 (was a plain str)
@@ -723,6 +724,12 @@ class RouteDecision(Schema):  # v1.1: output of the router step (R5)
     reason: str = ""
 
 
+class WebSource(Schema):  # v1.10: one web search result cited by a web answer (IDEA-001 Phase 5)
+    title: str
+    url: str
+    snippet: str = ""
+
+
 class Response(Schema):  # what the orchestrator sends back
     route: Route
     text: str
@@ -733,6 +740,7 @@ class Response(Schema):  # what the orchestrator sends back
     conversation_id: int | None = None  # v1.1
     message_id: int | None = None  # v1.1: needed for feedback (CHT-09)
     decided_by: str | None = None  # v1.2: "rules" or "llm" for "Why this answer?" (CHT-11)
+    web_sources: list[WebSource] = []  # v1.10: links behind a web answer (IDEA-001 Phase 5)
 
 
 class Message(Schema):
@@ -743,7 +751,14 @@ class Message(Schema):
     route: Route | None = None
     sources: list[Source] = []
     action: ActionCard | None = None  # v1.1: re-render cards when reopening a chat
+    web_sources: list[WebSource] = []  # v1.10: re-render web links when reopening a chat
     created_at: datetime
+
+    @field_validator("web_sources", mode="before")
+    @classmethod
+    def _null_is_empty(cls, value: list | None) -> list:
+        """Messages saved before v1.10 have NULL in the new column (IDEA-001 Phase 5)."""
+        return value or []
 
 
 class Conversation(Schema):

@@ -161,6 +161,7 @@ export function ChatThread({
                 route: m.route ?? 'fallback',
                 text: m.text,
                 sources: m.sources,
+                web_sources: m.web_sources ?? [],
                 action: m.action ?? null,
                 quick_replies: [],
                 checks_passed: [],
