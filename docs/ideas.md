@@ -396,3 +396,4 @@ team can see which model is smarter.
 | Date | Who | What happened |
 |---|---|---|
 | 2026-11-23 | Khoa (M4) with Claude Code | Idea written down; Phase 1 (schema v1.11) built on `m2/schema-user-ai-key` |
+| 2026-11-23 | Khoa (M4) with Claude Code | Phases 2 and 3 built on `m2/set-06-user-ai-key`: endpoints, ranking, encryption, chat uses the key first, Settings tab "AI", `eval/run_models.py`. Benchmark on the team's keys: gemini-3.5-flash-lite 12/12; gpt-oss-120b 5/5 answered (7 hit Groq's per-minute limit); gemini-3.5-flash 0 answered (quota, timeouts). Waiting for review |

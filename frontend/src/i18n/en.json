@@ -765,6 +765,7 @@
       "study": "Study",
       "notifications": "Notifications",
       "appearance": "Appearance",
+      "ai": "AI",
       "privacy": "Privacy"
     },
     "saved": "Saved.",
@@ -1019,5 +1020,37 @@
       "Want a summary of your notes?",
       "I'm here to help!"
     ]
+  },
+  "aiKey": {
+    "title": "Your own AI key",
+    "intro": "If you have an API key for an AI service, paste it here. The chat uses your key first (often a smarter model) and falls back to StudyMate's AI when your key fails or runs out.",
+    "add": "Add a key",
+    "replace": "Replace the key",
+    "provider": "Service",
+    "key": "API key",
+    "keyHint": "The key is sent only to the service you chose and is encrypted when saved. StudyMate never shows it again.",
+    "save": "Check and save",
+    "checking": "Checking the key…",
+    "model": "Model in use",
+    "modelHint": "Strongest first. The score is an estimate from the model's name, not a real test result.",
+    "modelOption": "{{id}} ({{score}})",
+    "test": "Test again",
+    "testing": "Testing…",
+    "delete": "Remove key",
+    "checked": "Checked {{when}}",
+    "status": {
+      "ok": "Working",
+      "failed": "Failed"
+    },
+    "privacy": "Using your own key may spend money on your account with that service. You can remove the key at any time.",
+    "providers": {
+      "openrouter": "OpenRouter",
+      "openai": "OpenAI (ChatGPT)",
+      "anthropic": "Anthropic (Claude)",
+      "gemini": "Google Gemini",
+      "groq": "Groq",
+      "mistral": "Mistral",
+      "deepseek": "DeepSeek"
+    }
   }
 }

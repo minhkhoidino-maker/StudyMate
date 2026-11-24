@@ -111,3 +111,50 @@ export function useDemo() {
 
 /** Export account data (ACC-10). */
 export const exportUrl = '/api/v1/account/export'
+
+export type AiKey = Model<'AiKeyPublic'>
+export type AiKeyProvider = Model<'AiKeyProvider'>
+const aiKeyKey = ['ai-key']
+
+/** The student's own AI key, or null (IDEA-005). */
+export function useAiKey() {
+  return useQuery({ queryKey: aiKeyKey, queryFn: () => api<AiKey | null>('/settings/ai-key') })
+}
+
+/** Test and save a key; the server stores it only if it works (IDEA-005). */
+export function useSaveAiKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Model<'AiKeyCreate'>) =>
+      api<AiKey>('/settings/ai-key', { method: 'PUT', body }),
+    onSuccess: (data) => qc.setQueryData(aiKeyKey, data),
+  })
+}
+
+/** Use another model of the saved key (IDEA-005). */
+export function useSetAiModel() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (model: string) =>
+      api<AiKey>('/settings/ai-key', { method: 'PATCH', body: { model } }),
+    onSuccess: (data) => qc.setQueryData(aiKeyKey, data),
+  })
+}
+
+/** Call the saved key once and record whether it works (IDEA-005). */
+export function useTestAiKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<AiKey>('/settings/ai-key/test', { method: 'POST' }),
+    onSuccess: (data) => qc.setQueryData(aiKeyKey, data),
+  })
+}
+
+/** Forget the saved key (IDEA-005). */
+export function useDeleteAiKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<void>('/settings/ai-key', { method: 'DELETE' }),
+    onSuccess: () => qc.setQueryData(aiKeyKey, null),
+  })
+}

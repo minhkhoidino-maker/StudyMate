@@ -1,9 +1,13 @@
-"""Password hashing and session tokens (ACC-01, ACC-02)."""
+"""Password hashing, session tokens and stored secrets (ACC-01, ACC-02, IDEA-005)."""
 
 import hashlib
 import secrets
+from typing import TYPE_CHECKING
 
 import bcrypt
+
+if TYPE_CHECKING:
+    from cryptography.fernet import Fernet
 
 
 def hash_password(password: str) -> str:
@@ -24,3 +28,31 @@ def new_token() -> str:
 def hash_token(token: str) -> str:
     """Return the SHA-256 hex digest; only this is stored in the database."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _fernet() -> "Fernet":
+    """Fernet cipher whose key is derived from SECRET_KEY (IDEA-005). Changing SECRET_KEY makes
+    stored AI keys unreadable: students then enter their key again."""
+    import base64
+
+    from cryptography.fernet import Fernet
+
+    from src.core.config import get_settings
+
+    digest = hashlib.sha256(get_settings().SECRET_KEY.encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
+def encrypt_secret(value: str) -> str:
+    """Encrypt a secret (a student's AI key) for storage (IDEA-005)."""
+    return _fernet().encrypt(value.encode("utf-8")).decode("ascii")
+
+
+def decrypt_secret(token: str) -> str | None:
+    """Decrypt a stored secret; None when it cannot be read (SECRET_KEY changed) (IDEA-005)."""
+    from cryptography.fernet import InvalidToken
+
+    try:
+        return _fernet().decrypt(token.encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError):
+        return None
