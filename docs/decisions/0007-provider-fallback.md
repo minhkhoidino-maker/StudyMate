@@ -33,3 +33,12 @@ StudyMate's data, but it does not give the website's own chat an AI, so it does 
 - Rejected: MCP as a quota fix (see Context); OmniRoute as a required extra server (harder to
   deploy and explain); OpenRouter free models as the main provider (50 requests a day). Both stay
   usable through the `openai` provider.
+
+## Update 2026-11-23 (Khoa)
+Two more named providers, so the team can add free quota without using the single `openai` slot:
+`openrouter` (`OPENROUTER_API_KEY`; an empty `OPENROUTER_MODEL` picks the strongest `:free`
+model by name, read once per key) and `cloudflare` (Workers AI, `CLOUDFLARE_API_TOKEN` +
+`CLOUDFLARE_ACCOUNT_ID`, default `@cf/meta/llama-3.3-70b-instruct-fp8-fast`; no `response_format`,
+the prompt asks for JSON and the answer is still validated by Pydantic). OpenRouter stays a
+fallback, not the main provider, for the reason above. Checked with real keys on 2026-11-23: popular
+free models often answer 429, so the free model is picked by rank **and** a test call (up to 5 tried).

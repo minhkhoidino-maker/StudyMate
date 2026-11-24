@@ -9,6 +9,15 @@ os.environ["UPLOAD_DIR"] = f"{_TMP}/uploads"
 os.environ["LLM_PROVIDER"] = "stub"
 os.environ["APP_ENV"] = "test"
 os.environ["TAVILY_API_KEY"] = ""  # no web search in tests, even when .env has a key
+for _name in (
+    "OPENROUTER_API_KEY",
+    "OPENROUTER_MODEL",
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "GITHUB_MODELS_TOKEN",
+    "GITHUB_MODELS_MODEL",
+):
+    os.environ[_name] = ""  # tests never use the team's real keys (they set fakes themselves)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

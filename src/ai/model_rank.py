@@ -46,7 +46,7 @@ _TABLE: list[tuple[str, int]] = [
     (r"gemini.*flash-lite", 62),
     (r"gemini.*flash", 76),
     (r"gemma", 45),
-    # DeepSeek, Qwen, Mistral, Meta, xAI
+    # DeepSeek, Qwen, Mistral, Meta, NVIDIA, xAI
     (r"deepseek.*(reasoner|r1)", 82),
     (r"deepseek", 76),
     (r"qwen.*(235b|max|480b)", 78),
@@ -54,6 +54,9 @@ _TABLE: list[tuple[str, int]] = [
     (r"mistral-large|magistral-medium", 76),
     (r"mistral-medium|magistral", 68),
     (r"mistral-small|ministral|mistral", 56),
+    (r"nemotron.*(ultra|550b|253b)", 78),
+    (r"nemotron.*super", 70),
+    (r"nemotron", 58),
     (r"llama.*(405b|maverick)", 70),
     (r"llama.*(70b|scout)", 64),
     (r"llama", 42),

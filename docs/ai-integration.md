@@ -56,13 +56,18 @@ GROQ_API_KEY=...              # free: https://console.groq.com/keys
 GROQ_MODEL=openai/gpt-oss-120b
 MISTRAL_API_KEY=...           # free Experiment plan: https://console.mistral.ai/api-keys
 MISTRAL_MODEL=mistral-small-latest
+OPENROUTER_API_KEY=...        # free: https://openrouter.ai/keys
+OPENROUTER_MODEL=             # empty = the strongest ":free" model, picked by ai/model_rank
+CLOUDFLARE_API_TOKEN=...      # Workers AI: https://dash.cloudflare.com/profile/api-tokens
+CLOUDFLARE_ACCOUNT_ID=...     # shown on the Workers AI page of the dashboard
+CLOUDFLARE_MODEL=@cf/meta/llama-3.3-70b-instruct-fp8-fast
 GEMINI_API_KEY=...            # still used for images and embeddings
 ```
 
 | Provider | File | Text + JSON | Images | Embeddings |
 |---|---|---|---|---|
 | `gemini` | `gemini.py` | yes | yes | yes |
-| `groq`, `mistral` | `openai_compat.py` | yes | no | no |
+| `groq`, `mistral`, `openrouter`, `cloudflare` (JSON asked in the prompt only, no `response_format`) | `openai_compat.py` | yes | no | no |
 | `openai` (OpenRouter, OmniRoute, Ollama: set `OPENAI_BASE_URL`, `OPENAI_MODEL`) | `openai_compat.py` | yes | no | no |
 
 - Images (photo notes, handwritten answers) are sent only to providers that read images.

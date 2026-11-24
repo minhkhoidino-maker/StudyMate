@@ -31,7 +31,8 @@ class Settings(BaseSettings):
     CHUNK_CHARS: int = 800
     CHUNK_OVERLAP: int = 100
 
-    # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral | openai,
+    # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral |
+    # openrouter | cloudflare | github | openai,
     # or several separated by commas, tried in order (ADR 0007), e.g. "groq,mistral,gemini"
     LLM_PROVIDER: str = "stub"
     GEMINI_API_KEY: str = ""
@@ -41,6 +42,16 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     MISTRAL_API_KEY: str = ""
     MISTRAL_MODEL: str = "mistral-small-latest"
+    # OpenRouter: empty model = the strongest free (":free") model the key can use
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_MODEL: str = ""
+    # Cloudflare Workers AI: an API token with "Workers AI" permission plus the account id
+    CLOUDFLARE_API_TOKEN: str = ""
+    CLOUDFLARE_ACCOUNT_ID: str = ""
+    CLOUDFLARE_MODEL: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    # GitHub Models: fine-grained token with "Models: read"; empty model = best that answers
+    GITHUB_MODELS_TOKEN: str = ""
+    GITHUB_MODELS_MODEL: str = ""
     # any other OpenAI-compatible endpoint (OpenRouter, OmniRoute, Ollama...)
     OPENAI_BASE_URL: str = ""
     OPENAI_API_KEY: str = ""
