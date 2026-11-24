@@ -239,7 +239,7 @@ Totals: ✅ 93 · 🟡 4 · ⬜ 3 · ⏸ 2 = 102 (after the 2026-11-21 fixes, ro
 | CHT-04 | ✅ | Khôi (r1) | |
 | CHT-05 | 🟡 | Khôi (r1; r15 docs) | Code still declines short general questions ("What holiday is today?"); the new rule waits for IDEA-001 Phase 3. A pasted homework question without "do it for me" wording ("Bài 1 (2 điểm): Viết hàm…") passes every rule and can be answered in full: `explain_general.md` has no graded-work rule (a fix was built in PRs #11 and #12 but closed without merging on 2026-11-21) |
 | CHT-06 | ✅ | Khôi (r4, r5); Khoa (r43) | |
-| CHT-07 | ✅ | Khôi (r4, r5); Khoa (r67) | Since r67 (ADR 0010) the library is used only when a file is attached or named in the question |
+| CHT-07 | ✅ | Khôi (r4, r5); Khoa (r67, r75) | Since r67 (ADR 0010) the library is used only when a file is attached or named in the question. Since r75 a new file can be uploaded from the chat's attach menu: it goes to the Library root and is attached once read |
 | CHT-08 | ✅ | Khôi (r5) | |
 | CHT-09 | ✅ | Khôi (r5) | |
 | CHT-10 | ✅ | Khôi (r4, r5) | |

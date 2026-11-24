@@ -151,7 +151,7 @@
     "conversationGone": "Cuộc trò chuyện đó không còn nữa, nên mình đã mở một cuộc mới.",
     "attach": "Gắn tệp",
     "detach": "Loại bỏ tệp đính kèm",
-    "noFiles": "Không có tệp nào. Tải lên trong Thư viện.",
+    "noFiles": "Thư viện chưa có tệp nào.",
     "voice": "Nói",
     "stopVoice": "Dừng lắng nghe",
     "helpful": "Hữu ích",
@@ -218,7 +218,11 @@
     },
     "guided": "Học từng bước",
     "guidedHint": "Gia sư từng bước: mỗi lượt một bước nhỏ kèm một câu hỏi. Lời giải đầy đủ chỉ có sau khi bạn thử.",
-    "guidedPrivate": "Chat riêng tư: chế độ từng bước không nhớ được các tin trước."
+    "guidedPrivate": "Chat riêng tư: chế độ từng bước không nhớ được các tin trước.",
+    "uploadNew": "Tải tệp mới lên (vào Thư viện)",
+    "uploading": "Đang tải tệp lên Thư viện…",
+    "fileProcessing": "đang xử lý…",
+    "fileFailed": "không đọc được, hãy bỏ tệp này và tải lại bản PDF hoặc DOCX"
   },
   "pages": {
     "schedule": "Lịch học",
@@ -1051,6 +1055,7 @@
       "groq": "Groq",
       "mistral": "Mistral",
       "deepseek": "DeepSeek"
-    }
+    },
+    "deleteConfirm": "Bấm lần nữa để xóa key"
   }
 }

@@ -36,14 +36,19 @@ export function AiKeySection() {
   const remove = useDeleteAiKey()
   const [provider, setProvider] = useState<AiKeyProvider>('openrouter')
   const [apiKey, setApiKey] = useState('')
+  const [confirming, setConfirming] = useState(false) // removing the key takes a second click
 
   if (key.isLoading) return <Loading />
   if (key.isError) return <ErrorState onRetry={() => key.refetch()} />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    await save.mutateAsync({ provider, api_key: apiKey.trim() })
-    setApiKey('') // the key is never kept in the page after saving
+    try {
+      await save.mutateAsync({ provider, api_key: apiKey.trim() })
+      setApiKey('') // the key is never kept in the page after saving
+    } catch {
+      // shown under the field from save.error
+    }
   }
 
   const saved = key.data
@@ -59,7 +64,9 @@ export function AiKeySection() {
           <div className="flex flex-wrap items-center gap-2">
             <KeyRound size={16} strokeWidth={1.5} aria-hidden />
             <span className="font-medium">{t(`aiKey.providers.${saved.provider}`)}</span>
-            <span className="text-muted">{saved.key_hint}</span>
+            <span className="text-muted" translate="no">
+              {saved.key_hint}
+            </span>
             <span
               role="status"
               className={`rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -83,7 +90,7 @@ export function AiKeySection() {
             onChange={(e) => setModel.mutate(e.target.value)}
           >
             {saved.models.map((m) => (
-              <option key={m.id} value={m.id}>
+              <option key={m.id} value={m.id} translate="no">
                 {t('aiKey.modelOption', { id: m.id, score: m.score })}
               </option>
             ))}
@@ -107,10 +114,12 @@ export function AiKeySection() {
               type="button"
               variant="ghost"
               disabled={remove.isPending}
-              onClick={() => remove.mutate()}
+              onClick={() => (confirming ? remove.mutate() : setConfirming(true))}
+              onBlur={() => setConfirming(false)}
+              className={confirming ? 'text-danger' : ''}
             >
               <Trash2 size={16} strokeWidth={1.5} aria-hidden />
-              {t('aiKey.delete')}
+              {confirming ? t('aiKey.deleteConfirm') : t('aiKey.delete')}
             </Button>
           </div>
         </div>
