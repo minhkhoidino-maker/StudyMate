@@ -3,6 +3,20 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.11, 2026-11-23 (Khoa, M4): the student's own AI key
+
+From IDEA-005 / [ADR 0012](decisions/0012-user-ai-key.md). Additions only: one new table
+`user_ai_keys` (created by `init_db`), no change to existing tables. Marked `# v1.11` in the code.
+**Not reviewed yet** (it belongs next to `User` / `StudyPreferences`, the lead's).
+
+| Change | Why (use case) |
+|---|---|
+| `AiKeyProvider` (openai, openrouter, anthropic, gemini, groq, mistral, deepseek), `AiKeyStatus` (ok, failed) | Which OpenAI-compatible service the key is for, and whether its last test answered (IDEA-005) |
+| `AiKeyCreate {provider, api_key, model?}`, `AiKeyUpdate {model}` | Save a key (tested first, stored only if it works); pick another model of the same key |
+| `AiModelOption {id, score}` | The models the key can use, ranked 0–100 by code from the model's name, strongest first |
+| `AiKeyPublic {provider, model, key_hint, status, message, models, checked_at}` | What the Settings page shows; the key itself is never returned (only its last 4 characters) |
+| `UserAiKeyRow` → table `user_ai_keys` (one row per user; key stored as a Fernet token, deleted with the user) | Keep the key between visits without storing it in plain text (R7) |
+
 ## v1.10, 2026-11-23 (Khoa, M4): web search answers
 
 From IDEA-001 Phase 5 / [ADR 0011](decisions/0011-web-search.md). Additions only. One new

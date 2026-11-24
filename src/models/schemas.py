@@ -324,6 +324,46 @@ class StudyPreferences(Schema):
     daily_rest_intervals: list[RestInterval] = Field(default_factory=_default_rest_intervals)
 
 
+class AiKeyProvider(str, Enum):  # v1.11: the student's own AI key (IDEA-005)
+    openai = "openai"
+    openrouter = "openrouter"
+    anthropic = "anthropic"
+    gemini = "gemini"
+    groq = "groq"
+    mistral = "mistral"
+    deepseek = "deepseek"
+
+
+class AiKeyStatus(str, Enum):  # v1.11 (IDEA-005)
+    ok = "ok"  # the last test call answered
+    failed = "failed"  # the last test failed (wrong key, no credit, model gone...)
+
+
+class AiKeyCreate(Schema):  # v1.11: PUT body; the key is tested before it is stored (IDEA-005)
+    provider: AiKeyProvider
+    api_key: str = Field(min_length=8, max_length=300)
+    model: str | None = Field(None, max_length=120)  # None: the strongest model the key can use
+
+
+class AiKeyUpdate(Schema):  # v1.11: pick another model of the same key (IDEA-005)
+    model: str = Field(min_length=1, max_length=120)
+
+
+class AiModelOption(Schema):  # v1.11: one model the key can use, ranked by code (IDEA-005)
+    id: str
+    score: int = Field(ge=0, le=100)  # estimated capability from the model's name
+
+
+class AiKeyPublic(Schema):  # v1.11: what the app shows; never the key itself (IDEA-005)
+    provider: AiKeyProvider
+    model: str
+    key_hint: str  # last 4 characters, e.g. "…a1b2"
+    status: AiKeyStatus
+    message: str = ""  # the provider's short error after a failed test
+    models: list[AiModelOption] = []  # strongest first
+    checked_at: datetime | None = None
+
+
 class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
     session_minutes: int | None = Field(None, ge=30, le=120)
     max_hours_per_day: float | None = Field(None, ge=0.5, le=10)
