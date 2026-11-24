@@ -173,11 +173,21 @@ def test_no_session_and_no_task(signed_in: TestClient) -> None:
     assert body["action"] is None and '"Lab 3"' in body["text"]
 
 
-def test_progress_answer_uses_real_numbers(signed_in: TestClient) -> None:
+def test_progress_answer_uses_real_numbers(
+    signed_in: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _setup(signed_in, ("Lab 3",))
     assert "chưa có buổi học" in _chat(signed_in, "tuần này mình học được bao nhiêu?")["text"]
     sessions = _plan(signed_in)
     signed_in.patch(f"{API}/sessions/{sessions[0]['id']}", json={"status": "done"})
+    # "This week" is Monday to Sunday. On a Sunday the plan starts next week, so the test sets
+    # "now" to the first session's day; it used to fail every Sunday
+    from src.planner import service as planner
+
+    day = datetime.fromisoformat(sessions[0]["on_date"]).replace(hour=12)
+    monkeypatch.setattr(
+        planner, "local_now", lambda: day.replace(tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))
+    )
     body = _chat(signed_in, "how much did I study this week?")
     assert body["checks_passed"] == ["rules_answer"]
     assert "This week you studied" in body["text"] and "OOP: 0/1" in body["text"]
