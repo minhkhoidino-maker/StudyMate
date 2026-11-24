@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
-import { downloadUrl, useFile, usePageText, useSummary } from '../../api/hooks/library'
+import { downloadUrl, useCheatSheet, useFile, usePageText, useSummary } from '../../api/hooks/library'
+import { MathFormula } from '../../components/MathFormula'
 import { Button } from '../../components/ui/Button'
 import { Segmented } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
@@ -39,12 +40,13 @@ export function FileViewer({
   const { t } = useTranslation()
   const file = useFile(fileId)
   const [page, setPage] = useState(initialPage)
-  const [tab, setTab] = useState<'text' | 'original' | 'summary'>('text')
+  const [tab, setTab] = useState<'text' | 'original' | 'summary' | 'cheat_sheet'>('text')
   useEffect(() => {
     setPage(initialPage)
   }, [fileId, initialPage])
   const text = usePageText(file.data?.status === 'ready' ? fileId : null, page)
   const summary = useSummary(fileId, tab === 'summary')
+  const cheatSheet = useCheatSheet(fileId, tab === 'cheat_sheet')
   const parts = useMemo(
     () => (text.data && page === initialPage ? highlight(text.data.text, passage) : null),
     [text.data, page, initialPage, passage],
@@ -86,6 +88,7 @@ export function FileViewer({
               ? [{ value: 'original' as const, label: t('library.original') }]
               : []),
             { value: 'summary', label: t('library.summary') },
+            { value: 'cheat_sheet', label: t('library.cheatSheet') },
           ]}
         />
         <a
@@ -104,7 +107,7 @@ export function FileViewer({
         </Link>
       </div>
 
-      {tab !== 'summary' && (
+      {tab !== 'summary' && tab !== 'cheat_sheet' && (
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -144,7 +147,7 @@ export function FileViewer({
           className="h-[70vh] w-full rounded-md bg-surface-2"
         />
       )}
-      {tab !== 'summary' && (
+      {tab !== 'summary' && tab !== 'cheat_sheet' && (
         <PageNoteEditor key={`${fileId}:${page}`} fileId={fileId} page={page} />
       )}
       {tab === 'text' &&
@@ -205,6 +208,79 @@ export function FileViewer({
                   </button>
                 ))}
               </div>
+            </div>
+          )
+        ))}
+      {tab === 'cheat_sheet' &&
+        (cheatSheet.isLoading ? (
+          <Loading />
+        ) : cheatSheet.isError ? (
+          <ErrorState message={cheatSheet.error.message} onRetry={() => void cheatSheet.refetch()} />
+        ) : (
+          cheatSheet.data && (
+            <div className="flex flex-col gap-5">
+              {(cheatSheet.data.formulas?.length ?? 0) === 0 &&
+              (cheatSheet.data.terms?.length ?? 0) === 0 ? (
+                <p className="rounded-md bg-surface-2 p-4 text-sm text-muted">
+                  {t('library.cheatSheetEmpty')}
+                </p>
+              ) : (
+                <>
+                  {(cheatSheet.data.formulas?.length ?? 0) > 0 && (
+                    <section className="flex flex-col gap-2">
+                      <h3 className="text-sm font-semibold">{t('library.formulas')}</h3>
+                      <div className="grid gap-3">
+                        {cheatSheet.data.formulas!.map((item, i) => (
+                          <div key={i} className="rounded-md bg-surface-2 p-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium">{item.name}</span>
+                              <Button
+                                variant="ghost"
+                                className="h-7 px-2 text-xs"
+                                onClick={() => {
+                                  setPage(item.page)
+                                  setTab('text')
+                                }}
+                              >
+                                {t('chat.page', { page: item.page })}
+                              </Button>
+                            </div>
+                            <MathFormula latex={item.latex} className="my-2" />
+                            {item.description && (
+                              <p className="text-sm text-muted">{item.description}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  {(cheatSheet.data.terms?.length ?? 0) > 0 && (
+                    <section className="flex flex-col gap-2">
+                      <h3 className="text-sm font-semibold">{t('library.terms')}</h3>
+                      <div className="grid gap-2">
+                        {cheatSheet.data.terms!.map((item, i) => (
+                          <div key={i} className="rounded-md bg-surface-2 p-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium">{item.term}</span>
+                              <Button
+                                variant="ghost"
+                                className="h-7 px-2 text-xs"
+                                onClick={() => {
+                                  setPage(item.page)
+                                  setTab('text')
+                                }}
+                              >
+                                {t('chat.page', { page: item.page })}
+                              </Button>
+                            </div>
+                            <p className="mt-1 text-sm text-muted">{item.definition}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </>
+              )}
             </div>
           )
         ))}

@@ -17,6 +17,8 @@ from src.models.schemas import (
     ALLOWED_FILE_TYPES,
     IMAGE_FILE_TYPES,
     MAX_FILE_BYTES,
+    FileAnalysis,
+    FileCheatSheet,
     FileStatus,
     FileSummary,
     FolderCreate,
@@ -293,6 +295,13 @@ def process_file(file_id: int) -> None:
                         detail=f"file {row.id} {row.name}: {found[0]}"[:500],
                     )
                 )
+            analysis = _analyze_file(row, pages)
+            if analysis is not None:
+                if not row.tags:
+                    row.tags = _normalize_tags(analysis.tags)
+                row.cheat_sheet = FileCheatSheet(
+                    file_id=row.id, formulas=analysis.formulas, terms=analysis.terms
+                ).model_dump()
             row.status, row.error = FileStatus.ready.value, None
             db.commit()
         except Exception as exc:  # noqa: BLE001 - any parser failure becomes a retryable error
@@ -418,6 +427,57 @@ def file_summary(db: Session, user: UserRow, file_id: int) -> FileSummary:
     row.summary = summary.model_dump()
     db.commit()
     return summary
+
+
+def _normalize_tags(raw_tags: list[str]) -> list[str]:
+    cleaned = []
+    for tag in raw_tags:
+        norm = re.sub(r"\s+", "_", tag.strip().lstrip("#").lower())
+        if norm and norm not in cleaned:
+            cleaned.append(norm)
+    return sorted(cleaned[:5])
+
+
+def _analyze_file(row: StoredFileRow, pages: list[str]) -> FileAnalysis | None:
+    """Extract auto-tags, LaTeX formulas, and key definitions from the first 1-2 pages."""
+    sample_pages = pages[:2]
+    if not sample_pages:
+        return None
+    sources = "\n".join(
+        f'<source id="{p}" file="{row.name}" page="{p}">\n{text[:4000]}\n</source>'
+        for p, text in enumerate(sample_pages, start=1)
+        if text.strip()
+    )
+    if not sources:
+        return None
+    try:
+        analysis = get_llm().generate_json(
+            load_prompt("analyze_file"), f"file_name: {row.name}\n{sources}", FileAnalysis
+        )
+    except LLMError:
+        return None
+    valid_pages = set(range(1, len(sample_pages) + 1))
+    return FileAnalysis(
+        tags=analysis.tags,
+        formulas=[f for f in analysis.formulas if f.page in valid_pages][:15],
+        terms=[t for t in analysis.terms if t.page in valid_pages][:15],
+    )
+
+
+def file_cheat_sheet(db: Session, user: UserRow, file_id: int) -> FileCheatSheet:
+    """Extracted formulas (LaTeX) and key definitions, cached on the file row."""
+    row = readable_file(db, user, file_id)
+    _ready(row)
+    if row.cheat_sheet:
+        return FileCheatSheet.model_validate(row.cheat_sheet)
+    pages = extract_pages(Path(row.storage_path), row.file_type)
+    analysis = _analyze_file(row, pages)
+    if analysis is None:
+        return FileCheatSheet(file_id=row.id, formulas=[], terms=[])
+    sheet = FileCheatSheet(file_id=row.id, formulas=analysis.formulas, terms=analysis.terms)
+    row.cheat_sheet = sheet.model_dump()
+    db.commit()
+    return sheet
 
 
 def chunk_source(db: Session, user: UserRow, chunk_id: int) -> Source:

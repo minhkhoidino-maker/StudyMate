@@ -202,6 +202,7 @@ class StoredFileRow(Base):
     license: Mapped[str | None] = mapped_column(String(100), nullable=True)
     tags: Mapped[list] = mapped_column(JSON, default=list)
     summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    cheat_sheet: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

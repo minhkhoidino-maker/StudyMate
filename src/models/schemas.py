@@ -869,6 +869,33 @@ class FileSummary(Schema):  # LIB-08
     key_terms: list[PagedItem] = Field(max_length=10)
 
 
+class FormulaItem(Schema):
+    name: str
+    latex: str
+    description: str = ""
+    page: int
+
+
+class TermItem(Schema):
+    term: str
+    definition: str
+    page: int
+
+
+class FileCheatSheet(Schema):
+    file_id: int
+    formulas: list[FormulaItem] = []
+    terms: list[TermItem] = []
+
+
+class FileAnalysis(Schema):
+    """Combined AI output on upload: auto-tags + cheat sheet (formulas & terms)."""
+
+    tags: list[str] = []
+    formulas: list[FormulaItem] = []
+    terms: list[TermItem] = []
+
+
 class StorageUsage(Schema):  # LIB-09
     used_bytes: int
     limit_bytes: int

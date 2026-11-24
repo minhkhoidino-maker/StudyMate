@@ -7,6 +7,7 @@ export type Folder = Model<'Folder'>
 export type SearchHit = Model<'SearchHit'>
 export type PageText = Model<'PageText'>
 export type FileSummary = Model<'FileSummary'>
+export type FileCheatSheet = Model<'FileCheatSheet'>
 export type StorageUsage = Model<'StorageUsage'>
 
 /** Get folders (LIB-04). */
@@ -166,6 +167,15 @@ export function useSummary(fileId: number | null, enabled: boolean) {
   return useQuery({
     queryKey: ['summary', fileId],
     queryFn: () => api<FileSummary>(`/files/${fileId}/summary`),
+    enabled: fileId !== null && enabled,
+  })
+}
+
+/** Get extracted formulas and definitions (cheat sheet). */
+export function useCheatSheet(fileId: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['cheat-sheet', fileId],
+    queryFn: () => api<FileCheatSheet>(`/files/${fileId}/cheat-sheet`),
     enabled: fileId !== null && enabled,
   })
 }

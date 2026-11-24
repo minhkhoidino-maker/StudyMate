@@ -10,6 +10,7 @@ from src.db import get_db
 from src.library import service
 from src.models.schemas import (
     MAX_FILE_BYTES,
+    FileCheatSheet,
     FileSummary,
     Folder,
     FolderCreate,
@@ -161,6 +162,14 @@ def get_summary(
 ) -> FileSummary:
     """Five bullets and ten key terms with pages (LIB-08)."""
     return service.file_summary(db, user, file_id)
+
+
+@router.get("/files/{file_id}/cheat-sheet", response_model=FileCheatSheet)
+def get_cheat_sheet(
+    file_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> FileCheatSheet:
+    """Extracted LaTeX formulas and key definitions for quick reference."""
+    return service.file_cheat_sheet(db, user, file_id)
 
 
 @router.get("/search", response_model=list[SearchHit])

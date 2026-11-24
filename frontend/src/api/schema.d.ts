@@ -756,6 +756,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/files/{file_id}/cheat-sheet': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Cheat Sheet
+     * @description Extracted LaTeX formulas and key definitions for quick reference.
+     */
+    get: operations['get_cheat_sheet_api_v1_files__file_id__cheat_sheet_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/search': {
     parameters: {
       query?: never
@@ -2315,6 +2335,35 @@ export interface components {
       bullets: components['schemas']['PagedItem'][]
       /** Key Terms */
       key_terms: components['schemas']['PagedItem'][]
+    }
+    /** FormulaItem */
+    FormulaItem: {
+      /** Name */
+      name: string
+      /** Latex */
+      latex: string
+      /** Description */
+      description?: string
+      /** Page */
+      page: number
+    }
+    /** TermItem */
+    TermItem: {
+      /** Term */
+      term: string
+      /** Definition */
+      definition: string
+      /** Page */
+      page: number
+    }
+    /** FileCheatSheet */
+    FileCheatSheet: {
+      /** File Id */
+      file_id: number
+      /** Formulas */
+      formulas?: components['schemas']['FormulaItem'][]
+      /** Terms */
+      terms?: components['schemas']['TermItem'][]
     }
     /** Folder */
     Folder: {
@@ -5013,6 +5062,39 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['FileSummary']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_cheat_sheet_api_v1_files__file_id__cheat_sheet_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FileCheatSheet']
         }
       }
       /** @description Validation Error */

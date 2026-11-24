@@ -142,6 +142,47 @@ def test_other_user_cannot_read_file(signed_in: TestClient):
     assert res.json() == []
 
 
+def test_auto_tag_and_cheat_sheet_on_upload(signed_in: TestClient):
+    from src.ai.stub import StubClient
+    from src.models.schemas import FileAnalysis, FormulaItem, TermItem
+
+    StubClient.register(
+        FileAnalysis,
+        lambda _s, _u: FileAnalysis(
+            tags=["#Giai_tich", "Toan cao cap"],
+            formulas=[
+                FormulaItem(
+                    name="Đạo hàm",
+                    latex=r"f'(x) = \lim_{h \to 0} \frac{f(x+h)-f(x)}{h}",
+                    description="Định nghĩa đạo hàm",
+                    page=1,
+                )
+            ],
+            terms=[TermItem(term="Đệ quy", definition="Hàm tự gọi lại chính nó.", page=1)],
+        ),
+    )
+    try:
+        file = _upload(signed_in, name="Giai_tich.txt")
+        assert file["tags"] == ["giai_tich", "toan_cao_cap"]
+        res = signed_in.get(f"{API}/files/{file['id']}/cheat-sheet")
+        assert res.status_code == 200
+        data = res.json()
+        assert len(data["formulas"]) == 1
+        assert data["formulas"][0]["name"] == "Đạo hàm"
+        assert len(data["terms"]) == 1
+        assert data["terms"][0]["term"] == "Đệ quy"
+    finally:
+        StubClient.clear()
+
+
+def test_get_cheat_sheet_fallback(signed_in: TestClient):
+    file = _upload(signed_in)
+    res = signed_in.get(f"{API}/files/{file['id']}/cheat-sheet")
+    assert res.status_code == 200
+    assert res.json()["formulas"] == []
+    assert res.json()["terms"] == []
+
+
 def test_chunks_start_on_a_whole_word() -> None:
     """LIB-02: the overlap of the next chunk never starts in the middle of a word."""
     from src.library.parsing import chunk_text
