@@ -20,14 +20,17 @@ QUERY_CHARS = 200
 
 # Words that ask for a web search, removed from the query ("tìm trên mạng giúp mình về đệ quy")
 _ASK_WEB = re.compile(
-    r"\b(hãy\s+|bạn\s+|làm ơn\s+)?(tìm\s+kiếm|tìm|tra\s+cứu|tra|kiếm|search(\s+for)?|look\s+up|"
-    r"google|find)\b|"
+    r"\b(hãy\s+|bạn\s+|làm ơn\s+)?(tìm\s+hiểu|tìm\s+kiếm|tìm|tra\s+cứu|tra|kiếm|search(\s+for)?|"
+    r"look\s+up|google|find)\b|"
     r"\b(trên|lên)\s+(mạng|internet|google|web)\b|\b(on|from)\s+(the\s+)?(web|internet|google)\b|"
     r"\b(online|the\s+web|internet|web\s+search)\b|"
-    r"\b(giúp|giùm|cho)\s+(mình|tôi|em)\b|\b(xem|thử|đi|nha|nhé|với|please|for\s+me)\b|"
+    r"\b(giúp|giùm|cho)\s+(mình|tôi|em)\b|\b(please|for\s+me)\b|"
     r"^\s*(về|about)\b",
     re.IGNORECASE,
 )
+# Sentence-final particles ("… đi", "… nhé"): removed only at the end, so "đi bộ" keeps its "đi"
+_PARTICLE = r"(xem|thử|đi|nha|nhé|nhá|với)"
+_PARTICLES = re.compile(rf"(^|\s){_PARTICLE}(\s+{_PARTICLE})*\s*[.!?]*\s*$", re.IGNORECASE)
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 _PHONE = re.compile(r"(?<!\d)(\+?\d[\d .-]{7,}\d)(?!\d)")
 
@@ -43,6 +46,7 @@ def web_query(text: str) -> str:
     query = _PHONE.sub(" ", query)
     query = _ASK_WEB.sub(" ", query)
     query = re.sub(r"^[\s:,]*(về|about|for)\b", " ", query.strip(), flags=re.IGNORECASE)
+    query = _PARTICLES.sub("", " ".join(query.split()))
     query = " ".join(query.split()).strip(" ,.:;?!\"'")
     return query[:QUERY_CHARS]
 

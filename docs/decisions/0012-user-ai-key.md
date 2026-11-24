@@ -37,3 +37,11 @@ The team's free keys run out in demos (Groq 8000 tokens a minute; OpenRouter's f
 - A smarter model is one paste away for students who have a key; nothing changes for others.
 - The default (strongest) model may cost the student money; Settings says so.
 - Schema v1.11 (table `user_ai_keys`) needs the lead's review.
+
+## Update 2026-11-24 (Khôi, review of PRs #16–#25)
+- The Fernet key comes from `SECRET_KEY`; with a published default anyone holding the database
+  could read every saved key. So `PUT /settings/ai-key` is refused (`AI_KEY_SECRET_NOT_SET`)
+  while `SECRET_KEY` is a default value, except when `APP_ENV=test`. Keys saved before keep
+  working.
+- Save, test and model switch call the provider, so they share a per-user limit
+  (`AI_KEY_CHECKS_PER_HOUR`, default 10, `RATE_LIMITED`).

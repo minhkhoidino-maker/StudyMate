@@ -67,7 +67,15 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
         _rx(
             r"\b(my|in the|according to (my|the))\b.{0,15}\b(notes?|slides?|lectures?|files?|"
             r"chapter|textbook|pdf)\b",
-            r"\b(trong|theo)\b.{0,15}\b(tài liệu|slide|bài giảng|chương|file|giáo trình)\b",
+            r"\b(trong|theo)\b.{0,15}"
+            r"\b(tài liệu|slide|bài giảng|chương(?! trình)|file|giáo trình)\b",
+            # CHT-07 (ADR 0010): more ways to name one's own material, so it is still searched
+            r"\b(tài liệu|slide|bài giảng|chương(?! trình)|file|tệp|giáo trình|ghi chú)\b.{0,25}"
+            r"\bcủa\s+(mình|tôi|em|tớ|tui)\b",
+            r"\b(slide|bài giảng)\s+(tuần|buổi|chương)\s*\d+",
+            r"\bchương\s+\d+\b|\bchapter\s+\d+\b",
+            r"\b(the|this|that)\s+(pdf|slides?|lecture notes|lecture|reading)\b",
+            r"\b(pdf|file|document|slides?|notes)\s+(i|we)\s+(uploaded|attached|sent|shared|added)\b",
         ),
     ),
     (

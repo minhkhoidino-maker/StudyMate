@@ -37,6 +37,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | AI_KEY_INVALID | 400 | The student's own AI key was refused or its test call failed (`message` = the service's short reason; IDEA-005) |
 | AI_KEY_MODEL_UNKNOWN | 400 | The chosen model is not in the key's model list (IDEA-005) |
 | AI_KEY_NO_MODEL | 400 | The key's model list has no chat model (IDEA-005) |
+| AI_KEY_SECRET_NOT_SET | 409 | The server still uses the default `SECRET_KEY`, so a key is not stored (it could not be kept secret); not raised when `APP_ENV=test` (IDEA-005, R7) |
 | NO_COURSE | 409 | Planning/task creation with no course (ACC-06) |
 | COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
@@ -57,7 +58,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | ANSWER_NOT_SUPPORTED | 409 | A fix whose answer is not found in the source passage; send it again with `force=true` (EXM-17) |
 | NO_SOURCE | 409 | AI re-check of a question whose source passage is gone (EXM-17) |
 | NO_WEAK_TOPICS | 409 | Weak-topic exam with no weak topic in the answer history (EXM-20) |
-| RATE_LIMITED | 429 | Too many guest sign-ups from one address (`GUEST_PER_HOUR`) or chat messages per minute (`CHAT_PER_MINUTE`); `details.retry_after_s` |
+| RATE_LIMITED | 429 | Too many guest sign-ups from one address (`GUEST_PER_HOUR`) or chat messages per minute (`CHAT_PER_MINUTE`), or AI key saves / tests / model switches per user per hour (`AI_KEY_CHECKS_PER_HOUR`); `details.retry_after_s` |
 | LLM_UNAVAILABLE | 503 | AI timeout/quota/network after retry (UI shows fallback message) |
 | LLM_BAD_OUTPUT | 502 | AI output invalid after retry |
 | NOT_IMPLEMENTED | 501 | Stub endpoint |
@@ -80,7 +81,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /account/delete | AccountDelete `{"confirm": "DELETE"}` → 204, cookie cleared; removes files, chunks, index rows, logs | ACC-10 | ✅ |
 | GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences | SET-02 | ✅ |
 | GET | /settings/ai-key | → AiKeyPublic or `null` (never the key; `key_hint` = last 4 characters) | IDEA-005 | ✅ |
-| PUT | /settings/ai-key | AiKeyCreate → AiKeyPublic. Reads the key's model list, picks `model` or the strongest one (`ai.model_rank`), makes one test call, then stores the key encrypted; a failing key is not stored (`AI_KEY_INVALID`, `AI_KEY_MODEL_UNKNOWN`, `AI_KEY_NO_MODEL`) | IDEA-005 | ✅ |
+| PUT | /settings/ai-key | AiKeyCreate → AiKeyPublic. Reads the key's model list, picks `model` or the strongest one (`ai.model_rank`), makes one test call, then stores the key encrypted; a failing key is not stored (`AI_KEY_INVALID`, `AI_KEY_MODEL_UNKNOWN`, `AI_KEY_NO_MODEL`); refused while `SECRET_KEY` is the default (`AI_KEY_SECRET_NOT_SET`). PUT, PATCH and POST …/test count towards `AI_KEY_CHECKS_PER_HOUR` (`RATE_LIMITED`) | IDEA-005 | ✅ |
 | PATCH | /settings/ai-key | AiKeyUpdate → AiKeyPublic (another model of the saved key, tested first) | IDEA-005 | ✅ |
 | POST | /settings/ai-key/test | → AiKeyPublic with `status` ok / failed and the reason | IDEA-005 | ✅ |
 | DELETE | /settings/ai-key | → 204 | IDEA-005 | ✅ |

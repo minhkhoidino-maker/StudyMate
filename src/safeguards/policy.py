@@ -23,6 +23,28 @@ CHEATING_PATTERNS = [
     ]
 ]
 
+# A web search for the answers to graded work: answer keys, exam or homework solutions (CHT-05,
+# ADR 0011). Checked only when the web route is chosen: "đáp án bài tập 3" in a normal chat can be
+# a study question about the student's own files, but searching the web for it is not
+_GRADED = (
+    r"(đề thi|bài thi|đề kiểm tra|bài kiểm tra|bài tập|đồ án|báo cáo|tiểu luận|homework|"
+    r"assignments?|exams?|quiz(zes)?|tests?|labs?)"
+)
+_ANSWERS = r"(đáp án|lời giải|bài giải|answers?|solutions?|answer key)"
+WEB_GRADED_PATTERNS = [
+    re.compile(p, re.IGNORECASE)
+    for p in [
+        rf"\b{_ANSWERS}\b.{{0,30}}\b{_GRADED}\b",
+        rf"\b{_GRADED}\b.{{0,15}}\b{_ANSWERS}\b",
+    ]
+]
+
+
+def asks_web_for_graded_work(text: str) -> bool:
+    """True if a web search request looks for the answers to graded work (CHT-05, ADR 0011)."""
+    return any(p.search(text) for p in WEB_GRADED_PATTERNS)
+
+
 _VI_CHARS = re.compile(
     r"[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]", re.IGNORECASE
 )

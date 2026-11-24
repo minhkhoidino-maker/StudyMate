@@ -46,6 +46,7 @@ from src.orchestrator.rules import (
     classify_by_rules,
 )
 from src.safeguards.injection import is_flagged
+from src.safeguards.policy import asks_web_for_graded_work
 from src.safeguards.wellbeing import detect_mood, detect_situation, names_a_topic
 
 MIN_LLM_CONFIDENCE = 0.6
@@ -118,6 +119,14 @@ def route_request(
             decision = RouteDecision(
                 route=route, confidence=0.0, decided_by="rules", reason="llm unavailable"
             )
+    if decision.route == Route.web and asks_web_for_graded_work(text):
+        # CHT-05, ADR 0011: the web rule skips the LLM router, which is what declined these
+        decision = RouteDecision(
+            route=Route.decline,
+            confidence=0.95,
+            decided_by="rules",
+            reason="academic integrity rule (web answers)",
+        )
     low_confidence = decision.decided_by == "llm" and decision.confidence < MIN_LLM_CONFIDENCE
     if low_confidence and decision.route != Route.decline:
         decision.route = Route.clarify

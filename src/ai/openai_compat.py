@@ -6,7 +6,6 @@ from different providers cannot be mixed in one index) and no images (Gemini kee
 """
 
 import time
-from functools import lru_cache
 
 import httpx
 
@@ -22,18 +21,20 @@ class OpenAICompatClient(LLMClient):
 
     name = "openai"
     json_mode = True  # sends response_format for JSON; off where the service rejects it
+    picks_model = False  # True: an empty model is chosen by _pick_model on the first call
 
     def __init__(self) -> None:
         super().__init__()
         base_url, api_key, model = self._config()
         if not api_key and self.name != "openai":  # a local Ollama needs no key
             raise LLMError("LLM_UNAVAILABLE", f"{self.name.upper()}_API_KEY is not set in .env")
-        if not base_url or not model:
+        if not base_url or not (model or self.picks_model):
             prefix = self.name.upper()
             raise LLMError(
                 "LLM_UNAVAILABLE", f"{prefix}_BASE_URL or {prefix}_MODEL missing in .env"
             )
         self.model = model
+        self.pick_calls = 0  # test calls made to choose the model, read by FallbackClient
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._timeout = get_settings().LLM_TIMEOUT_S
@@ -43,7 +44,25 @@ class OpenAICompatClient(LLMClient):
         s = get_settings()
         return s.OPENAI_BASE_URL, s.OPENAI_API_KEY, s.OPENAI_MODEL
 
+    def _pick_model(self, tried: list[int]) -> str:
+        """The model to use when none is configured (picks_model providers, ADR 0007)."""
+        raise LLMError("LLM_UNAVAILABLE", f"{self.name.upper()}_MODEL missing in .env")
+
+    def _ensure_model(self) -> None:
+        """Choose the model on first use, not when the client is built: a FallbackClient builds
+        every provider for each chat message, and most messages never reach this one (ADR 0007).
+        The test calls count as LLM calls (R4: RequestLog.llm_calls)."""
+        if self.model:
+            return
+        tried = [0]
+        try:
+            self.model = self._pick_model(tried)
+        finally:
+            self.calls += tried[0]
+            self.pick_calls += tried[0]
+
     def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        self._ensure_model()
         body: dict = {
             "model": self.model,
             "temperature": 0.2,
@@ -104,31 +123,43 @@ GITHUB_FALLBACK_MODELS = [
 CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
 
 
+_PICKED: dict[tuple[str, str, bool], str] = {}  # (provider, key, free_only) -> model that answered
 _PICK_FAILED: dict[tuple[str, str], float] = {}  # (provider, key) -> monotonic time to retry
 
 
-def _model_for(provider: str, api_key: str, free_only: bool = False) -> str:
-    """`_working_model`, but a failed pick is remembered for LLM_COOLDOWN_S seconds, so a
-    provider that is down costs no extra calls on every chat message meanwhile (ADR 0007)."""
+def reset_picks() -> None:
+    """Forget the chosen and the resting team models (tests)."""
+    _PICKED.clear()
+    _PICK_FAILED.clear()
+
+
+def _model_for(provider: str, api_key: str, tried: list[int], free_only: bool = False) -> str:
+    """`_working_model`, remembered per key; a failed pick rests for LLM_COOLDOWN_S seconds, so
+    a provider that is down costs no extra calls on every chat message meanwhile (ADR 0007).
+    `tried[0]` grows by the test calls made now (none when the model is already known)."""
+    known = _PICKED.get((provider, api_key, free_only))
+    if known:
+        return known
     until = _PICK_FAILED.get((provider, api_key), 0.0)
     if time.monotonic() < until:
         raise LLMError(
             "LLM_UNAVAILABLE", f"{provider}: no working model (resting after a failed pick)"
         )
     try:
-        return _working_model(provider, api_key, free_only)
+        model = _working_model(provider, api_key, free_only, tried)
     except LLMError:
         _PICK_FAILED[(provider, api_key)] = time.monotonic() + get_settings().LLM_COOLDOWN_S
         raise
+    _PICKED[(provider, api_key, free_only)] = model
+    return model
 
 
-@lru_cache(maxsize=8)
-def _working_model(provider: str, api_key: str, free_only: bool = False) -> str:
+def _working_model(provider: str, api_key: str, free_only: bool, tried: list[int]) -> str:
     """The strongest model of a team provider that answers right now: the provider's model list
     ranked by name (ai/model_rank), then tried in that order with one tiny call, because popular
-    free models are often busy (429). Read once per key and cached (ADR 0007). `free_only` keeps
-    OpenRouter's ":free" models. Raises LLMError when the list cannot be read or none of the
-    first FREE_TRIES answers."""
+    free models are often busy (429) (ADR 0007). `free_only` keeps OpenRouter's ":free" models.
+    Each test call adds 1 to `tried[0]`. Raises LLMError when the list cannot be read or none of
+    the first FREE_TRIES answers."""
     from src.ai.model_rank import rank_models
 
     try:
@@ -144,6 +175,7 @@ def _working_model(provider: str, api_key: str, free_only: bool = False) -> str:
         raise LLMError("LLM_UNAVAILABLE", f"{provider} lists no chat model for this key")
     errors = []
     for option in ranked[:FREE_TRIES]:
+        tried[0] += 1
         try:
             UserKeyClient(provider, api_key, option.id).generate_text(
                 "Reply with the single word OK.", "ping"
@@ -155,16 +187,18 @@ def _working_model(provider: str, api_key: str, free_only: bool = False) -> str:
 
 
 class OpenRouterClient(OpenAICompatClient):
-    """OpenRouter as a team provider; OPENROUTER_MODEL empty = the best free model."""
+    """OpenRouter as a team provider; OPENROUTER_MODEL empty = the best free model, chosen the
+    first time OpenRouter is actually asked (ADR 0007)."""
 
     name = "openrouter"
+    picks_model = True
 
     def _config(self) -> tuple[str, str, str]:
         s = get_settings()
-        model = s.OPENROUTER_MODEL
-        if s.OPENROUTER_API_KEY and not model:
-            model = _model_for("openrouter", s.OPENROUTER_API_KEY, free_only=True)
-        return OPENROUTER_URL, s.OPENROUTER_API_KEY, model
+        return OPENROUTER_URL, s.OPENROUTER_API_KEY, s.OPENROUTER_MODEL
+
+    def _pick_model(self, tried: list[int]) -> str:
+        return _model_for("openrouter", get_settings().OPENROUTER_API_KEY, tried, free_only=True)
 
 
 class CloudflareClient(OpenAICompatClient):
@@ -185,16 +219,18 @@ class CloudflareClient(OpenAICompatClient):
 
 class GitHubModelsClient(OpenAICompatClient):
     """GitHub Models (free with a GitHub account): a fine-grained token with "Models: read".
-    GITHUB_MODELS_MODEL empty = the strongest catalog model that answers."""
+    GITHUB_MODELS_MODEL empty = the strongest catalog model that answers, chosen the first time
+    GitHub is actually asked (ADR 0007)."""
 
     name = "github"
+    picks_model = True
 
     def _config(self) -> tuple[str, str, str]:
         s = get_settings()
-        model = s.GITHUB_MODELS_MODEL
-        if s.GITHUB_MODELS_TOKEN and not model:
-            model = _model_for("github", s.GITHUB_MODELS_TOKEN)
-        return GITHUB_MODELS_URL, s.GITHUB_MODELS_TOKEN, model
+        return GITHUB_MODELS_URL, s.GITHUB_MODELS_TOKEN, s.GITHUB_MODELS_MODEL
+
+    def _pick_model(self, tried: list[int]) -> str:
+        return _model_for("github", get_settings().GITHUB_MODELS_TOKEN, tried)
 
 
 def _http_error(name: str, reply: httpx.Response) -> str:

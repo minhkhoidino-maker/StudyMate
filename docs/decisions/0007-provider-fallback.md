@@ -42,3 +42,10 @@ model by name, read once per key) and `cloudflare` (Workers AI, `CLOUDFLARE_API_
 the prompt asks for JSON and the answer is still validated by Pydantic). OpenRouter stays a
 fallback, not the main provider, for the reason above. Checked with real keys on 2026-11-23: popular
 free models often answer 429, so the free model is picked by rank **and** a test call (up to 5 tried).
+
+## Update 2026-11-24 (Khôi, review of PRs #16–#25)
+The free model of `openrouter` / `github` is now chosen the first time that provider is actually
+asked, not when the client is built: a `FallbackClient` builds every provider for each chat
+message, so a busy provider used to cost a model list and up to 5 test calls before the first
+provider was even tried. The test calls are counted in `RequestLog.llm_calls` (R4), and the
+chosen model is remembered per key (`openai_compat.reset_picks()` clears it in tests).

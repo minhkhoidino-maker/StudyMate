@@ -21,8 +21,7 @@ class _Res:
 def calls(monkeypatch: pytest.MonkeyPatch) -> list:
     """Fake OpenRouter / Cloudflare: lists models and answers "hi"; records every request."""
     seen: list = []
-    openai_compat._working_model.cache_clear()
-    openai_compat._PICK_FAILED.clear()
+    openai_compat.reset_picks()
     FallbackClient.reset()
     models = [
         "openai/gpt-4o",
@@ -46,8 +45,9 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list:
 def test_openrouter_picks_the_strongest_free_model(calls: list, monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "OPENROUTER_API_KEY", "sk-or-test")
     client = _provider("openrouter")()
-    assert client.model == "meta-llama/llama-3.3-70b-instruct:free"  # paid gpt-4o left out
+    assert client.model == "" and not calls  # chosen on first use, not when built
     assert client.generate_text("sys", "hello") == "hi"
+    assert client.model == "meta-llama/llama-3.3-70b-instruct:free"  # paid gpt-4o left out
     assert calls[-1][1] == "https://openrouter.ai/api/v1/chat/completions"
 
 
@@ -89,13 +89,15 @@ def test_a_busy_free_model_is_skipped(calls: list, monkeypatch) -> None:
         return _Res(200, {"choices": [{"message": {"content": "OK"}}]})
 
     monkeypatch.setattr(openai_compat.httpx, "post", post)
-    assert _provider("openrouter")().model == "google/gemma-3-4b-it:free"
+    client = _provider("openrouter")()
+    client.generate_text("sys", "hello")
+    assert client.model == "google/gemma-3-4b-it:free"
+    assert client.calls == 3  # the answer + two test calls (the busy model, then gemma)
 
 
 def test_github_models_reads_the_catalog_and_picks_the_strongest(monkeypatch) -> None:
     """GitHub's catalog is a plain JSON array at its own URL (not {"data": [...]})."""
-    openai_compat._working_model.cache_clear()
-    openai_compat._PICK_FAILED.clear()
+    openai_compat.reset_picks()
     seen: list = []
 
     def get(url: str, headers: dict, timeout: float) -> _Res:
@@ -110,6 +112,7 @@ def test_github_models_reads_the_catalog_and_picks_the_strongest(monkeypatch) ->
     monkeypatch.setattr(openai_compat.httpx, "post", post)
     monkeypatch.setattr(get_settings(), "GITHUB_MODELS_TOKEN", "github_pat_test")
     client = _provider("github")()
+    client.generate_text("sys", "hello")
     assert client.model == "openai/gpt-4.1"
     assert seen[0] == "https://models.github.ai/catalog/models"
     assert seen[-1][0] == "https://models.github.ai/inference/chat/completions"
@@ -117,8 +120,7 @@ def test_github_models_reads_the_catalog_and_picks_the_strongest(monkeypatch) ->
 
 def test_github_uses_known_models_when_the_catalog_is_unreadable(monkeypatch) -> None:
     """On 2026-11-23 the catalog URL answered a plain "OK" instead of JSON."""
-    openai_compat._working_model.cache_clear()
-    openai_compat._PICK_FAILED.clear()
+    openai_compat.reset_picks()
 
     class _Text(_Res):
         def json(self) -> dict:
@@ -131,12 +133,13 @@ def test_github_uses_known_models_when_the_catalog_is_unreadable(monkeypatch) ->
         lambda *a, **k: _Res(200, {"choices": [{"message": {"content": "OK"}}]}),
     )
     monkeypatch.setattr(get_settings(), "GITHUB_MODELS_TOKEN", "github_pat_test")
-    assert _provider("github")().model == "openai/gpt-5-mini"
+    client = _provider("github")()
+    client.generate_text("sys", "hello")
+    assert client.model == "openai/gpt-5-mini"
 
 
 def test_a_failed_pick_rests_instead_of_retrying_every_message(monkeypatch) -> None:
-    openai_compat._working_model.cache_clear()
-    openai_compat._PICK_FAILED.clear()
+    openai_compat.reset_picks()
     posts: list = []
     monkeypatch.setattr(
         openai_compat.httpx, "get", lambda *a, **k: _Res(200, {"data": [{"id": "x/model-a:free"}]})
@@ -150,5 +153,25 @@ def test_a_failed_pick_rests_instead_of_retrying_every_message(monkeypatch) -> N
     monkeypatch.setattr(get_settings(), "OPENROUTER_API_KEY", "sk-or-test")
     for _ in range(3):  # three chat messages in a row
         with pytest.raises(LLMError):
-            _provider("openrouter")()
+            _provider("openrouter")().generate_text("sys", "hello")
     assert len(posts) == 1  # one test call, then the provider rests
+
+
+def test_building_the_chain_calls_no_provider(calls: list, monkeypatch) -> None:
+    """A FallbackClient is built for every chat message; OpenRouter is asked only when the
+    providers before it fail, so building it must not list or test models (ADR 0007)."""
+    monkeypatch.setattr(get_settings(), "OPENROUTER_API_KEY", "sk-or-test")
+    chain = FallbackClient(["stub", "openrouter"])
+    chain.generate_text("sys", "hello")
+    assert [c.name for c in chain.clients] == ["stub", "openrouter"]
+    assert calls == []  # the stub answered; OpenRouter was never contacted
+
+
+def test_test_calls_are_counted_as_llm_calls(calls: list, monkeypatch) -> None:
+    """R4: RequestLog.llm_calls includes the test call that chose the free model."""
+    monkeypatch.setattr(get_settings(), "OPENROUTER_API_KEY", "sk-or-test")
+    chain = FallbackClient(["openrouter"])
+    assert chain.generate_text("sys", "hello") == "hi"
+    assert chain.calls == 2  # one test call + the answer
+    assert chain.generate_text("sys", "again") == "hi"
+    assert chain.calls == 3  # the model is known now: no new test call

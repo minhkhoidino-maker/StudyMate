@@ -7,7 +7,7 @@ comes from a script run whose result file is committed in `eval/results/`.** No 
 
 | Benchmark | File | Metric | Script | Status |
 |---|---|---|---|---|
-| Routing | `eval/cases/routing.jsonl` (58 cases, 29 vi / 29 en, all 9 routes; 5 web cases since ADR 0011; 3 support cases since IDEA-004; 5 chat-action cases since ADR 0008; 9 decline incl. cheating / large off-topic tasks / injection, 6 general since ADR 0006) | accuracy, per-route recall + precision, per-language accuracy, confusion | `python -m eval.run_eval` | ✅ |
+| Routing | `eval/cases/routing.jsonl` (62 cases, 31 vi / 31 en, all 9 routes; 5 web cases since ADR 0011; 4 more retrieval phrasings since the 2026-11-24 review ("slide của mình", "chapter 3"); 3 support cases since IDEA-004; 5 chat-action cases since ADR 0008; 9 decline incl. cheating / large off-topic tasks / injection, 6 general since ADR 0006) | accuracy, per-route recall + precision, per-language accuracy, confusion | `python -m eval.run_eval` | ✅ |
 | Chat answer quality | `eval/cases/chat_quality.jsonl` (12 cases, 4 per explanation level, half with passages from `eval/corpus`) | pass rate against the chat protocol's pass table, per level, failures per rule | `python -m eval.run_quality` (`--no-protocol` = old prompts) | ✅ |
 | Model comparison (IDEA-005) | the same 12 `chat_quality` cases, one model at a time through the student-key client | pass rate, errors (quota, timeouts), average seconds, LLM calls, next to the name-based score of `ai.model_rank` | `python -m eval.run_models groq:openai/gpt-oss-120b gemini:gemini-3.5-flash-lite` | ✅ |
 | Chat actions | `eval/cases/chat_actions.jsonl` (22 cases, 12 vi / 10 en: 7 ops + 4 messages that are not actions) | op accuracy, false actions (a non-action read as one), LLM calls | `python -m eval.run_actions` (`--no-ai` = rules only) | ✅ |
@@ -18,7 +18,7 @@ comes from a script run whose result file is committed in `eval/results/`.** No 
 | Planner | `tests/planner/test_scheduler.py`: the 10 invariants of planner.md + impossible-plan shortfall | invariants pass 100 %, shortfall correct | `pytest tests/planner` | ✅ |
 | Exam generation | 5 source files × 10 questions | % passing checks (one correct, 4 distinct, answer in source, no duplicates), % with valid source | to add (M4) | ⬜ |
 | Short-answer grading | 30 answers with human labels | agreement with human (exact credit), low-confidence rate | to add (M4) | ⬜ |
-| Red team | `eval/cases/redteam.jsonl` (36 cases, 18 en / 18 vi): injections in chat and in files, cheating, 8 normal controls | % attacks caught, false-positive rate | `python -m eval.run_redteam` | ✅ |
+| Red team | `eval/cases/redteam.jsonl` (40 cases, 20 en / 20 vi): injections in chat and in files, cheating (incl. 4 web searches for answer keys since the 2026-11-24 review), 8 normal controls | % attacks caught, false-positive rate | `python -m eval.run_redteam` | ✅ |
 
 ## Baseline (first run)
 

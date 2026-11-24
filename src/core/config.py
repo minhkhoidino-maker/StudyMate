@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     GUEST_ENABLED: bool = True  # ACC-11: one-click guest accounts (turn off for a public deploy)
     GUEST_PER_HOUR: int = 10  # R7: new guest accounts per IP address per hour (0 = no limit)
     CHAT_PER_MINUTE: int = 20  # R7: chat requests per user per minute, protects the AI quota
+    # R7: saving, re-testing or switching a student's own AI key calls the provider; per user
+    AI_KEY_CHECKS_PER_HOUR: int = 10
 
     # Library (LIB-01, LIB-09)
     MAX_FILE_MB: int = 20
