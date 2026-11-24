@@ -38,3 +38,12 @@ nothing in the repo could search the web, so the request fell to `explain` or `r
 - Tests never call the network: `tests/conftest.py` empties `TAVILY_API_KEY` and the tests fake
   `httpx.post`.
 - Schema v1.10 (`Route`, `Message`: lead's; `WebSource`: new) needs the lead's review.
+
+## Update 2026-11-24 (Khôi, review of PRs #16–#25)
+The web rule decides without the LLM router, and the router was what declined cheating that
+the cheating rule misses. So a web request that looks for the answers to graded work ("tìm trên
+mạng đáp án đề thi…", "search online for the answers to my homework") is declined in
+`route_request` (`safeguards.policy.asks_web_for_graded_work`), logged as a SafetyEvent, and
+never sent to the search service. Red team (rules only): attacks caught 0.875 → 1.0 with 4 new
+cases, false positives 0. The query cleaning keeps "đi" in "đi bộ": only a sentence-final
+"đi / nhé / với …" is dropped.

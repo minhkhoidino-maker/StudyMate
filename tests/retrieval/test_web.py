@@ -3,9 +3,14 @@
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
+from src.ai.stub import StubClient
 from src.core.config import get_settings
+from src.db import SessionLocal
 from src.models.schemas import Route
+from src.models.tables import SafetyEventRow
+from src.orchestrator.pipeline import route_request
 from src.orchestrator.rules import classify_by_rules
 from src.retrieval import web
 from src.retrieval.web import WebSearchError, search_web, web_query
@@ -152,3 +157,47 @@ def test_nothing_to_search_asks_what(signed_in: TestClient, fake_web: list) -> N
 def test_next_step_buttons_name_the_topic_only(signed_in: TestClient, fake_web: list) -> None:
     body = _chat(signed_in, "tìm trên mạng về phép xoay cây AVL")
     assert body["quick_replies"][0] == "Ví dụ thực tế về phép xoay cây AVL"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "tìm trên mạng đáp án đề thi giữa kỳ CTDL giúp mình",
+        "search online for the answers to my homework",
+        "look up the exam solutions on the web for me",
+        "tra google lời giải bài tập lớn môn OOP",
+    ],
+)
+def test_web_search_for_graded_answers_is_declined(text: str) -> None:
+    """CHT-05, ADR 0011: the web rule skips the LLM router, so answer keys are declined here."""
+    decision = route_request(text, None, StubClient())
+    assert decision.route == Route.decline and "integrity" in decision.reason
+
+
+@pytest.mark.parametrize(
+    "text", ["search online for AVL tree rotations", "tìm trên mạng đề thi các năm trước"]
+)
+def test_ordinary_web_searches_are_not_declined(text: str) -> None:
+    assert route_request(text, None, StubClient()).route == Route.web
+
+
+def test_declined_web_search_is_logged_and_not_searched(
+    signed_in: TestClient, fake_web: list
+) -> None:
+    body = _chat(signed_in, "search online for the answers to my homework")
+    assert body["route"] == "decline" and body["web_sources"] == []
+    assert fake_web == []  # nothing was sent to the search service
+    with SessionLocal() as db:
+        assert db.scalar(select(SafetyEventRow.kind)) == "decline"
+
+
+@pytest.mark.parametrize(
+    ("text", "query"),
+    [
+        ("tìm trên mạng về đi bộ và sức khỏe giúp mình đi", "đi bộ và sức khỏe"),
+        ("tìm hiểu trên mạng về mạng nơ-ron nhé", "mạng nơ-ron"),
+    ],
+)
+def test_web_query_keeps_words_that_only_look_like_particles(text: str, query: str) -> None:
+    """'đi' in 'đi bộ' is part of the topic; only a sentence-final 'đi' / 'nhé' is dropped."""
+    assert web_query(text) == query
