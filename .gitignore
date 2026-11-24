@@ -23,3 +23,6 @@ Thumbs.db
 
 # Design-skill scratch output
 .taste-skill/
+
+# graphify knowledge-graph output (local only)
+graphify-out/
