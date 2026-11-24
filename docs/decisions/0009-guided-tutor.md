@@ -35,3 +35,8 @@ understanding, active recall, choices of what to do next.
 - `eval/run_guided.py`: 8 lesson cases, first run 7/8 (the tutor wrote the corrected code after
   a wrong attempt), 8/8 after the prompt fix.
 - Not done: a lesson summary at the end, saving the toggle on the server, memory in normal chat.
+
+## Update 2026-11-24 (Khôi, review of PRs #16–#25)
+Memory is no longer 6 messages and no longer only in guided mode: since 2026-11-23 (CHT-01,
+`orchestrator/memory.py`) normal chat reads up to 12 messages (4000 characters) and guided mode up
+to 16 (9000 characters); the router still sees only the last 4. The title is kept as decided.
