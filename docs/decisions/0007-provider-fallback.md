@@ -1,0 +1,35 @@
+# 0007. Several free AI providers, tried in order
+
+Date: 2026-11-20 · Status: proposed (lead asked for a fix for running out of free quota) · Decider: lead
+
+## Context
+[ADR 0003](0003-ai-provider.md) picked Gemini alone. Its free tier has since been cut hard: about
+20 requests a day on Flash and 500 on Flash-Lite (third-party readings of AI Studio, Oct 2026; the
+exact number is on the AI Studio rate-limit page). One class demo can use that up, and then every
+AI feature falls back at once. The lead first suggested MCP; MCP lets an outside AI app use
+StudyMate's data, but it does not give the website's own chat an AI, so it does not fix this.
+
+## Decision
+- `LLM_PROVIDER` may list several providers, e.g. `groq,mistral,gemini`. `src/ai/fallback.py` tries
+  them in order; the first answer wins. One name behaves exactly as before.
+- New providers through one file, `src/ai/openai_compat.py` (plain HTTP via `httpx`, no new SDK):
+  `groq` (default model `openai/gpt-oss-120b`), `mistral` (`mistral-small-latest`), and `openai`
+  for any other OpenAI-compatible endpoint (OpenRouter, OmniRoute, a local Ollama).
+- Any provider error (429 quota, 5xx, timeout, wrong key) moves on to the next provider; the failed
+  one is tried last for `LLM_COOLDOWN_S` (60 s). A provider without a key is left out; with no
+  key at all, the offline stub answers instead of every request failing.
+- Images go only to providers that read images (Gemini). Embeddings always come from the first
+  provider that has them and never fall back: vectors of two providers cannot be compared, so a
+  failure means keyword search, as today.
+
+## Consequences
+- Free quota adds up across providers (Groq ≈ 1,000 requests / 200K tokens a day on gpt-oss;
+  Mistral's free plan is limited per second and per month). Numbers change; check each console.
+- Mistral's free plan, like Gemini's, may use requests for training: the R7 / SET-05 rule (only
+  retrieved passages and the question are sent) still applies to every provider.
+- Answers can differ slightly by provider; `eval/run_eval.py` should be rerun per provider.
+- `httpx` moves from dev to runtime dependencies (it was already installed for tests).
+- AGENTS.md §2 still names Gemini only; the lead updates it if this ADR is accepted.
+- Rejected: MCP as a quota fix (see Context); OmniRoute as a required extra server (harder to
+  deploy and explain); OpenRouter free models as the main provider (50 requests a day). Both stay
+  usable through the `openai` provider.

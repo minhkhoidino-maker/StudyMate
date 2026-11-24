@@ -1,0 +1,73 @@
+"""Next-step buttons after a teacher answer (CHT-10, CHT-14): built by code, no AI call.
+
+Each button carries the topic in its own text ("Ví dụ thực tế về đệ quy"), taken from the
+student's question by removing question words. A follow-up with no topic of its own ("giảng cho
+mình đc chứ") takes the topic of the student's earlier message.
+"""
+
+import re
+
+from src.orchestrator.memory import History, last_student_texts
+from src.safeguards.wellbeing import detect_mood, detect_situation, topic_words
+
+MAX_TOPIC_WORDS = 8
+# Words of a request with no subject: "giảng cho mình đc chứ", "explain it again please"
+FILLER = set(
+    "bạn mình tôi em giảng giải thích lại cho giúp giùm đi đc được dc chứ không ko hông nha nhé "
+    "kỹ hơn nữa tiếp đó này cái vậy thử please again more it this that me explain teach "
+    "can you could".split()
+)
+
+_LEAD = re.compile(
+    r"^\s*(bạn\s+|hãy\s+|làm ơn\s+|cho\s+(mình|tôi|em)\s+hỏi\s+)*"
+    r"((giải\s+thích(\s+(giúp|cho|giùm)(\s+(mình|tôi|em))?)?|so\s+sánh|nói\s+về|tìm\s+hiểu(\s+về)?|"
+    r"(mình|tôi|em)\s+muốn\s+(hỏi|biết|hiểu)(\s+về)?|"
+    r"(can|could)\s+you\s+(please\s+)?explain|please\s+explain|explain|what\s+is|what\s+are|"
+    r"what'?s|define|tell\s+me\s+about|compare|how\s+does|how\s+do)\s+)?(about\s+)?(an?\s+|the\s+)?",
+    re.IGNORECASE,
+)
+_TAIL = re.compile(
+    r"\s*(khác\s+nhau(\s+(như\s+thế\s+nào|ra\s+sao|chỗ\s+nào))?|là\s+gì|là\s+sao|"
+    r"nghĩa\s+là\s+gì|như\s+thế\s+nào|thế\s+nào|hoạt\s+động\s+(ra\s+)?sao|"
+    r"hoạt\s+động\s+như\s+thế\s+nào|work|works|mean|means)?\s*(vậy|nhỉ|nha|ạ)?\s*[?.!]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def topic_of(question: str) -> str:
+    """'Giải thích đệ quy là gì?' -> 'đệ quy'; '' when no short topic is found.
+
+    A message with feelings in it ("bài c++ pointer khó hiểu quá nên mình nản", "nay mình hơi
+    buồn") keeps only its topic words, so it gives "c++ pointer" or nothing.
+    """
+    text = " ".join(question.split())
+    if detect_mood(text) or detect_situation(text) == "hard_topic":
+        text = topic_words(text)
+    text = _LEAD.sub("", text, count=1)
+    text = _TAIL.sub("", text, count=1).strip(" ,.:;?!\"'")
+    words = text.split()
+    if not words or len(words) > MAX_TOPIC_WORDS:
+        return ""
+    if all(w.lower().strip(",.?!") in FILLER for w in words):
+        return ""
+    return text
+
+
+def teacher_replies(question: str, lang: str, history: History | None = None) -> list[str]:
+    """Three next steps for a teacher answer; empty when no topic is found."""
+    topic = topic_of(question) or next(
+        (t for t in map(topic_of, last_student_texts(history or [])) if t), ""
+    )
+    if not topic:
+        return []
+    if lang == "vi":
+        return [
+            f"Ví dụ thực tế về {topic}",
+            f"Giải thích {topic} dễ hơn",
+            f"Học {topic} từng bước",
+        ]
+    return [
+        f"Real-life example of {topic}",
+        f"Explain {topic} more simply",
+        f"Teach me {topic} step by step",
+    ]

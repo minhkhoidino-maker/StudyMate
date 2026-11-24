@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { api, type Model } from '../client'
+import { api, ApiError, type Model } from '../client'
 
 export type ChatResponse = Model<'Response'>
 export type Message = Model<'Message'>
 export type Conversation = Model<'Conversation'>
+
+/** True when the server says the conversation does not exist for this user (deleted, or
+ * an old link from another account) (CHT-08). */
+export function isMissingConversation(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
 
 export function useConversations() {
   return useQuery({
@@ -18,6 +24,7 @@ export function useMessages(conversationId: number | null) {
     queryKey: ['conversations', conversationId, 'messages'],
     queryFn: () => api<Message[]>(`/conversations/${conversationId}/messages`),
     enabled: conversationId !== null,
+    retry: (count, error) => !isMissingConversation(error) && count < 1,
   })
 }
 

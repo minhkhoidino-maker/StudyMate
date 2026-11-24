@@ -7,12 +7,20 @@
                                             ▼
                                HANDLERS[route](ctx) → Response (+ checks_passed)
 
+Route `general` (ADR 0006): short harmless questions get a brief answer; date and time questions
+are matched by a rule and answered by code. Both `general` and off-topic `decline` are logged as
+SafetyEvent `off_topic`.
+
+Teacher + supporter (IDEA-004): crisis words → fixed safe text (before any other rule); a stressed
+message with no study request → the supporter answer; a stressed study question → the normal
+teacher answer told the student's mood. Messages about feelings are not logged as SafetyEvents.
+
 The pipeline never writes tasks, plans or exams. Handlers return action cards; the user's button
 press calls the module endpoint (docs/api.md "Action cards").
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
@@ -20,9 +28,24 @@ from src.ai.llm import LLMClient, LLMError, load_prompt
 from src.models.schemas import Request, Response, Route, RouteDecision, SafetyKind
 from src.models.tables import SafetyEventRow, UserRow
 from src.orchestrator import handlers
-from src.orchestrator.rules import classify_by_rules
+from src.orchestrator.memory import (
+    GUIDED_MESSAGES,
+    RECENT_MESSAGES,
+    History,
+    conversation_language,
+    history_block,
+    recent_messages,
+)
+from src.orchestrator.rules import (
+    CRISIS_REASON,
+    DATE_REASON,
+    GUIDED_REASON,
+    HARD_TOPIC_REASON,
+    SUPPORT_REASON,
+    classify_by_rules,
+)
 from src.safeguards.injection import is_flagged
-from src.safeguards.policy import detect_language
+from src.safeguards.wellbeing import detect_mood, detect_situation, names_a_topic
 
 MIN_LLM_CONFIDENCE = 0.6
 
@@ -37,6 +60,7 @@ class Context:
     decision: RouteDecision
     lang: str
     llm: LLMClient
+    history: History = field(default_factory=list)  # recent messages, oldest first
 
 
 def log_safety(db: Session, user_id: int | None, kind: SafetyKind, detail: str) -> None:
@@ -44,16 +68,48 @@ def log_safety(db: Session, user_id: int | None, kind: SafetyKind, detail: str) 
     db.add(SafetyEventRow(user_id=user_id, kind=kind.value, detail=detail[:500]))
 
 
-def route_request(text: str, last_route: Route | None, llm: LLMClient) -> RouteDecision:
-    """Pick the capability for a request: rules first, then the LLM, then safe defaults (R5)."""
+def route_request(
+    text: str,
+    last_route: Route | None,
+    llm: LLMClient,
+    guided: bool = False,
+    history: History | None = None,
+) -> RouteDecision:
+    """Pick the capability for a request: rules first, then the LLM, then safe defaults (R5).
+
+    In guided tutor mode (CHT-14) a message routed to clarify, general (not a date or crisis) or
+    fallback is a step of the lesson ("cho mình gợi ý", an attempt at an answer) and goes to
+    `explain`. The LLM router still runs first, so cheating and off-topic requests that only the
+    LLM catches are still declined.
+
+    With `history` (the last messages of this conversation) the LLM router classifies a short
+    follow-up ("giảng cho mình đi") in its context, and a stressed student who says a topic is
+    hard ("pointer khó hiểu quá, nản") goes to the teacher instead of only being comforted.
+    """
     if is_flagged(text):
         return RouteDecision(
             route=Route.decline, confidence=0.95, decided_by="rules", reason="injection"
         )
+    mood = detect_mood(text)
+    if mood == "crisis":  # IDEA-004: fixed safe text, never left to the LLM or a decline
+        return RouteDecision(
+            route=Route.general, confidence=0.95, decided_by="rules", reason=CRISIS_REASON
+        )
     decision = classify_by_rules(text)
+    hard_topic = detect_situation(text) == "hard_topic" and (bool(history) or names_a_topic(text))
+    if decision is None and mood == "stressed" and hard_topic:  # teach it again, gently
+        decision = RouteDecision(
+            route=Route.explain, confidence=0.9, decided_by="rules", reason=HARD_TOPIC_REASON
+        )
+    if decision is None and mood == "stressed":  # feelings, no study request: supporter
+        decision = RouteDecision(
+            route=Route.general, confidence=0.9, decided_by="rules", reason=SUPPORT_REASON
+        )
     if decision is None:
+        context = history_block(history or [])
+        routed = f"{context}\n<message>{text}</message>" if context else text
         try:
-            decision = llm.generate_json(load_prompt("route"), text, RouteDecision)
+            decision = llm.generate_json(load_prompt("route"), routed, RouteDecision)
             decision.decided_by = "llm"
         except LLMError:
             looks_like_question = text.strip().endswith("?") or len(text.split()) >= 4
@@ -64,6 +120,13 @@ def route_request(text: str, last_route: Route | None, llm: LLMClient) -> RouteD
     low_confidence = decision.decided_by == "llm" and decision.confidence < MIN_LLM_CONFIDENCE
     if low_confidence and decision.route != Route.decline:
         decision.route = Route.clarify
+    lesson_step = decision.route in (Route.clarify, Route.fallback) or (
+        decision.route == Route.general and decision.reason != DATE_REASON
+    )
+    if guided and lesson_step:
+        decision.route = Route.explain
+        decision.reason = f"{GUIDED_REASON} ({decision.reason})"
+        return decision
     # CHT-04: at most one clarifying question in a row, then give the best possible answer.
     if decision.route == Route.clarify and last_route == Route.clarify:
         decision.route = Route.fallback
@@ -80,6 +143,7 @@ HANDLERS: dict[Route, Callable[[Context], Response]] = {
     Route.exam: handlers.exam_from_chat,
     Route.clarify: handlers.clarify,
     Route.decline: handlers.decline,
+    Route.general: handlers.general,
 }
 
 
@@ -87,8 +151,10 @@ def run(
     db: Session, user: UserRow, request: Request, last_route: Route | None, llm: LLMClient
 ) -> tuple[Response, RouteDecision]:
     """Run one request through the pipeline and return the response and the routing decision."""
-    lang = detect_language(request.text)
-    decision = route_request(request.text, last_route, llm)
+    limit = GUIDED_MESSAGES if request.guided else RECENT_MESSAGES
+    history = recent_messages(db, request.conversation_id, request.text, limit)
+    lang = conversation_language(request.text, history, user.language)
+    decision = route_request(request.text, last_route, llm, guided=request.guided, history=history)
     if decision.route == Route.decline:
         kind = (
             SafetyKind.injection_in_chat
@@ -96,6 +162,11 @@ def run(
             else (SafetyKind.decline if "integrity" in decision.reason else SafetyKind.off_topic)
         )
         log_safety(db, user.id, kind, request.text[:200])
-    ctx = Context(db=db, user=user, request=request, decision=decision, lang=lang, llm=llm)
+    elif decision.route == Route.general and decision.reason not in (SUPPORT_REASON, CRISIS_REASON):
+        # ADR 0006: answered, but kept as red-team evidence. Feelings are not logged (IDEA-004)
+        log_safety(db, user.id, SafetyKind.off_topic, request.text[:200])
+    ctx = Context(
+        db=db, user=user, request=request, decision=decision, lang=lang, llm=llm, history=history
+    )
     response = HANDLERS[decision.route](ctx)
     return response, decision

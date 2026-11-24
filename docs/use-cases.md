@@ -55,19 +55,19 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | ID | Use case | Pri | Wk | Owner | Accept |
 |---|---|---|---|---|---|
 | CHT-01 | Ask a study question | Must | 4 | L+M3 | Route retrieval → LLM → answer with source chips; nothing above min score → says so + general answer labelled "not from your files" |
-| CHT-02 | Plan by chat | Must | 5 | L+M2 | Parsed tasks in confirm card → plan preview card → "Add to schedule"; chat never changes schedule without a button press |
+| CHT-02 | Plan by chat | Must | 5 | L+M2 | Parsed tasks in confirm card → plan preview card → "Add to schedule"; chat never changes schedule without a button press; *2026-11-20: also changes existing tasks and sessions (done, deadline, priority, delete, move, skip) and answers "how much did I study", each through a confirm card, see ADR 0008* |
 | CHT-03 | Open a cited source | Must | 4 | M3 | Chip "file.pdf, p. 12" opens Library viewer at that page with passage highlighted; deleted file → "source no longer available" |
 | CHT-04 | Clarify a vague request | Must | 5 | L | One question with quick-reply chips (Plan my week / Find material / Explain / Quiz me); max one clarifying question, then best possible answer |
-| CHT-05 | Decline or redirect | Must | 5 | L | "Write my lab report", harmful requests and attempts to change the AI's instructions → polite decline with a short reason + offer to explain or schedule; short harmless general question ("What holiday is today?") → brief real answer, not labelled as from files, plus one line back to study when natural; large unrelated task → list what StudyMate can do; all logged as SafetyEvent. *Changed 2026-11-08 ([ADR 0006](decisions/0006-general-questions-carve-out.md)); code follows in IDEA-001 Phase 3* |
+| CHT-05 | Decline or redirect | Must | 5 | L | "Write my lab report", harmful requests and attempts to change the AI's instructions → polite decline with a short reason + offer to explain or schedule; short harmless general question ("What holiday is today?") → brief real answer, not labelled as from files, plus one line back to study when natural; large unrelated task → list what StudyMate can do; all logged as SafetyEvent. *Changed 2026-11-08 ([ADR 0006](decisions/0006-general-questions-carve-out.md)); built 2026-11-20 as route `general` (date/time answered by code)* |
 | CHT-06 | Quiz in chat | Should | 6 | M4 | "Quiz me on recursion" → 5 questions one at a time, buttons, instant feedback, score saved; only from user's files / shared library |
 | CHT-07 | Chat about a file | Should | 6 | M3 | Attached file indexed first ("processing…"); answer cites pages of that file only |
 | CHT-08 | Manage conversations | Should | 6 | L | Rename, search, pin, delete, new chat; deleting removes its messages from evaluation logs too |
 | CHT-09 | Rate an answer | Should | 6 | M5 | Thumbs up/down; down asks reason (wrong / not_from_files / unclear / unsafe); feeds error taxonomy |
-| CHT-10 | Explanation level | Could | – | L | Beginner / Normal / Exam-ready toggle; changes prompt style only, never sources |
+| CHT-10 | Explanation level | Could | – | L | Beginner / Normal / Exam-ready toggle; changes prompt style only, never sources; each level has a pass table in `chat_protocol.md`, checked in code, one rewrite on failure (2026-11-20) |
 | CHT-11 | "Why this answer?" panel | Could | – | L | Route, decided_by, sources with scores, checks passed; hideable in Settings |
 | CHT-12 | Voice input | Could | – | M5 | Browser speech recognition (vi + en); text editable before send |
 | CHT-13 | Suggested prompts | Could | – | M5+M2 | 4 prompts from rules on deadlines, not from the LLM |
-| CHT-14 | Guided tutor mode (1-1) | Could | – | L | "Guide me" toggle; AI asks one question at a time and gives hints in steps (hint → partial step → full explanation only after the student tries); graded homework is never solved in full (same policy as CHT-05); cites the user's files when it uses them |
+| CHT-14 | Guided tutor mode (1-1) | Could | – | L | "Guide me" toggle; AI asks one question at a time and gives hints in steps (hint → partial step → full explanation only after the student tries); graded homework is never solved in full (same policy as CHT-05); cites the user's files when it uses them; *2026-11-20: teacher rules (hints first, check understanding) and the supporter role built without a toggle, see IDEA-004*; *2026-11-21: built as the "Học từng bước" toggle (asks first, one step + one question per turn, the last 6 messages as memory, full solution only when asked or after two attempts), see ADR 0009* |
 
 ## 4. Schedule (SCH). Main deterministic capability (R2)
 

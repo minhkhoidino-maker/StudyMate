@@ -1,0 +1,81 @@
+{
+  "provider": "groq,gemini",
+  "pass_rate": 0.875,
+  "llm_calls": 9,
+  "rows": [
+    {
+      "id": "G-01",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 23,
+      "llm_calls": 1,
+      "text": "Bạn đã nghe về khái niệm đệ quy chưa, hay mới chỉ học tới vòng lặp và các cấu trúc điều khiển khác?"
+    },
+    {
+      "id": "G-02",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 17,
+      "llm_calls": 1,
+      "text": "Have you heard about binary search before, or have you already learned about searching in sorted lists?"
+    },
+    {
+      "id": "G-03",
+      "kind": "step",
+      "passed": true,
+      "failed": [],
+      "words": 121,
+      "llm_calls": 1,
+      "text": "Đệ quy là cách một hàm tự gọi lại **chính nó** trong quá trình thực hiện. Bạn có thể tưởng tượng như việc bạn hỏi một người bạn “Bạn có biết cách làm X không?” và người bạn ấy lại hỏi lại chính mình cùng câu hỏi cho đến khi tìm ra đáp án. Để tránh vòng lặp vô hạn, hàm đệ quy luôn cần một **điều kiện dừng** (base case) – một trường hợp mà hàm không gọi lại nữa và trả về kết quả ngay.\n\nBạn có thể nghĩ ra một ví dụ đơn giản mà hàm tự gọi lại chính mình, ví dụ tính giai thừa của một số? Bạn sẽ đặt điều kiện dừng như thế nào?"
+    },
+    {
+      "id": "G-04",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 20,
+      "llm_calls": 1,
+      "text": "Bạn đã nghe về hàm đệ quy chưa, hay đã học tới cách dùng vòng lặp để tính tổng rồi?"
+    },
+    {
+      "id": "G-05",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 16,
+      "llm_calls": 1,
+      "text": "Have you already worked with recursion in Python, or have you written any recursive functions before?"
+    },
+    {
+      "id": "G-06",
+      "kind": "wrong_try",
+      "passed": false,
+      "failed": [
+        "no_spoiler"
+      ],
+      "words": 86,
+      "llm_calls": 1,
+      "text": "Bạn đã viết đúng công thức đệ quy `n + sum(n‑1)`, nhưng còn thiếu **điểm dừng** (base case). Khi `n` giảm tới 0 (hoặc 1) chúng ta phải trả về giá trị cố định để dừng lại, ví dụ:\n\n```c\nint sum(int n) {\n    if (n <= 0)          // base case\n        return 0;\n    return n + sum(n-1);\n}\n```\n\nNếu không có `if`, hàm sẽ gọi mình vô hạn và gây lỗi stack overflow.  \nBạn có thể thử sửa lại hàm sao cho có điểm dừng cho `n == 0` không? Khi đã sửa, thử gọi `sum(5)` và dự đoán kết quả sẽ là bao nhiêu?"
+    },
+    {
+      "id": "G-07",
+      "kind": "reveal",
+      "passed": true,
+      "failed": [],
+      "words": 74,
+      "llm_calls": 1,
+      "text": "Đây là hàm đệ quy hoàn chỉnh tính tổng các số từ 1 tới **n**:\n\n```c\nint sum(int n) {\n    // điểm dừng: nếu n <= 0 thì không còn gì cộng nữa\n    if (n <= 0) {\n        return 0;\n    }\n    // bước đệ quy: cộng n với tổng của các số trước nó\n    return n + sum(n - 1);\n}\n```\n\n- Khi `n` bằng 0 (hoặc âm) hàm trả về 0, đây là **điểm dừng** để ngăn vòng lặp vô hạn.  \n- Với các giá trị dương, hàm sẽ gọi lại chính nó với `n-1` cho tới khi đạt điểm dừng.\n\nBạn thử chạy hàm này với `n = 5` và cho mình biết kết quả là bao nhiêu?"
+    },
+    {
+      "id": "G-08",
+      "kind": "frustrated",
+      "passed": true,
+      "failed": [],
+      "words": 82,
+      "llm_calls": 2,
+      "text": "Mình biết con trỏ có thể gây khó khăn, vì vậy hãy tưởng tượng bộ nhớ như một dãy ngăn kéo, mỗi ngăn kéo có một số địa chỉ. Khi viết `int x = 5;` máy đặt 5 vào một ngăn kéo và `&x` là số địa chỉ của ngăn kéo ấy; `int *p = &x;` lưu địa chỉ đó vào p. Nếu in `*p` thì sẽ nhận lại giá trị 5. Bạn có thể đoán *p sẽ bằng bao nhiêu không?"
+    }
+  ]
+}

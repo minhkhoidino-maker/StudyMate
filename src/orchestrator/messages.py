@@ -25,6 +25,41 @@ MESSAGES: dict[str, dict[str, str]] = {
             "tài liệu của bạn, giải thích khái niệm, và tạo bài kiểm tra luyện tập."
         ),
     },
+    "support_crisis": {
+        "en": (
+            "I'm really sorry you're feeling this way, and I'm glad you said it. You don't have to "
+            "carry this alone. Please talk to someone you trust right now, a friend or family "
+            "member, or your university's counselling service. If you might be in danger, call "
+            "your local emergency number (115 in Vietnam) now. I'm here too if you want to talk, "
+            "or to make your study load lighter."
+        ),
+        "vi": (
+            "Mình rất tiếc khi bạn đang cảm thấy như vậy, và cảm ơn bạn đã nói ra. Bạn không phải "
+            "chịu đựng một mình. Hãy nói chuyện ngay với một người bạn tin tưởng, bạn bè hoặc gia "
+            "đình, hoặc phòng tư vấn tâm lý của trường. Nếu bạn có thể đang gặp nguy hiểm, hãy gọi "
+            "115 (cấp cứu) ngay. Mình vẫn ở đây nếu bạn muốn trò chuyện, hoặc để cùng sắp xếp việc "
+            "học nhẹ nhàng hơn."
+        ),
+    },
+    "support_fallback": {
+        "en": (
+            "That sounds like a lot right now. Take a 10-minute break, then pick the smallest task "
+            "due soonest and do just its first step. Want me to plan your week with you?"
+        ),
+        "vi": (
+            "Nghe có vẻ bạn đang rất quá tải. Nghỉ 10 phút đã, rồi chọn việc gần hạn nhất và chỉ "
+            "làm bước đầu tiên của nó thôi. Bạn muốn mình cùng lên lịch tuần này không?"
+        ),
+    },
+    "general_date": {
+        "en": "It's {when}. Want me to check what's due today?",
+        "vi": "Hôm nay là {when}. Bạn muốn mình xem hôm nay có hạn nộp nào không?",
+    },
+    "general_unavailable": {
+        "en": "I can't answer that right now. Ask me about your courses, schedule or exams.",
+        "vi": "Mình chưa trả lời được câu này lúc này. Bạn cứ hỏi mình về môn học, lịch học "
+        "hoặc bài kiểm tra nhé.",
+    },
     "not_from_files": {
         "en": "I couldn't find this in your files. General explanation (not from your files):",
         "vi": "Mình không tìm thấy nội dung này trong tài liệu của bạn. Giải thích chung "
@@ -84,6 +119,80 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "This feature is not built yet ({use_case}).",
         "vi": "Tính năng này chưa được xây dựng ({use_case}).",
     },
+    # CHT-02 chat actions (ADR 0008): nothing changes until the card's button is pressed
+    "action_task_done": {
+        "en": "Mark this task as done? Press Confirm to save it.",
+        "vi": "Đánh dấu việc này là đã xong? Bấm Xác nhận để lưu.",
+    },
+    "action_task_deadline": {
+        "en": "Here is the new deadline. Press Confirm to save it.",
+        "vi": "Đây là hạn mới. Bấm Xác nhận để lưu.",
+    },
+    "action_task_priority": {
+        "en": "Here is the new priority. Press Confirm to save it.",
+        "vi": "Đây là độ ưu tiên mới. Bấm Xác nhận để lưu.",
+    },
+    "action_task_delete": {
+        "en": "Delete this task? Its future study sessions are removed too. This cannot be undone.",
+        "vi": "Xóa việc này? Các buổi học sắp tới của nó cũng bị xóa. Không thể hoàn tác.",
+    },
+    "action_session_move": {
+        "en": "I found a free time for this session. Change it if you like, then press Move.",
+        "vi": "Mình đã tìm giờ trống cho buổi học này. Bạn có thể đổi giờ rồi bấm Dời.",
+    },
+    "action_session_skip": {
+        "en": "Skip this study session? You can update the plan right after.",
+        "vi": "Bỏ buổi học này? Bạn có thể xếp lại lịch ngay sau đó.",
+    },
+    "action_pick": {
+        "en": "Several items match. Which one do you mean?",
+        "vi": "Có nhiều mục khớp. Bạn muốn nói tới mục nào?",
+    },
+    "action_no_task": {
+        "en": "I could not find that task. Your open tasks: {tasks}.",
+        "vi": "Mình không tìm thấy việc đó. Các việc đang mở: {tasks}.",
+    },
+    "action_no_tasks": {
+        "en": "You have no tasks yet.",
+        "vi": "Bạn chưa có việc nào.",
+    },
+    "action_no_session": {
+        "en": "I could not find an upcoming study session for that. Open Schedule to check.",
+        "vi": "Mình không tìm thấy buổi học sắp tới nào khớp. Mở Lịch học để xem kế hoạch.",
+    },
+    "action_need_deadline": {
+        "en": 'Which new deadline? For example "move the lab 3 deadline to Saturday".',
+        "vi": 'Hạn mới là ngày nào? Ví dụ "dời hạn lab 3 sang thứ 7".',
+    },
+    "action_need_priority": {
+        "en": "Which priority: high, normal or low?",
+        "vi": "Độ ưu tiên nào: cao, bình thường hay thấp?",
+    },
+    "progress_summary": {
+        "en": (
+            "This week you studied **{actual} h** of **{planned} h** planned. "
+            "Streak: **{streak}** day(s) in a row."
+        ),
+        "vi": (
+            "Tuần này bạn đã học **{actual} giờ** trên **{planned} giờ** dự kiến. "
+            "Chuỗi học: **{streak}** ngày liên tiếp."
+        ),
+    },
+    "progress_course": {
+        "en": "- {code}: {done}/{total} tasks done, {hours} h studied",
+        "vi": "- {code}: xong {done}/{total} việc, đã học {hours} giờ",
+    },
+    "progress_next": {
+        "en": "Next deadline: **{title}** on {when}.",
+        "vi": "Hạn gần nhất: **{title}** vào {when}.",
+    },
+    "progress_empty": {
+        "en": "No study sessions recorded this week yet. Mark a session done in Schedule to start.",
+        "vi": (
+            "Tuần này chưa có buổi học nào được ghi lại. "
+            "Đánh dấu một buổi xong trong Lịch học để bắt đầu."
+        ),
+    },
 }
 
 QUICK_REPLIES: dict[str, list[str]] = {
@@ -91,7 +200,20 @@ QUICK_REPLIES: dict[str, list[str]] = {
     "vi": ["Lên lịch tuần này", "Tìm tài liệu", "Giải thích một chủ đề", "Đố mình"],
 }
 
+# IDEA-004: what the supporter offers next (each one routes by the normal rules)
+SUPPORT_REPLIES: dict[str, list[str]] = {
+    "en": ["Plan my week", "Explain the hard topic step by step", "Quiz me gently"],
+    "vi": ["Lên lịch tuần này", "Giải thích lại bài khó từng bước", "Đố mình nhẹ nhàng"],
+}
+
 
 def msg(key: str, lang: str, **values: str) -> str:
     """Return the fixed text for key in lang ("vi" or "en")."""
     return MESSAGES[key].get(lang, MESSAGES[key]["en"]).format(**values)
+
+
+# CHT-14: guided tutor mode, under every step
+GUIDED_REPLIES: dict[str, list[str]] = {
+    "en": ["Give me a hint", "Show me the full solution", "Got it, next step"],
+    "vi": ["Cho mình gợi ý", "Cho mình xem lời giải", "Hiểu rồi, tiếp đi"],
+}

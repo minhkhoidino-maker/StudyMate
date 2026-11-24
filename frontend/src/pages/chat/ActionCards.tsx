@@ -12,12 +12,19 @@ import {
   useSubmitAttempt,
   type AnswerFeedback,
 } from '../../api/hooks/exams'
-import { useGeneratePlan, type ActionCard, type StudyPlan } from '../../api/hooks/planner'
+import {
+  useGeneratePlan,
+  type ActionCard,
+  type StudyPlan,
+  type StudySession,
+  type Task,
+} from '../../api/hooks/planner'
 import { PlanPreview } from '../../components/cards/PlanPreview'
 import { TaskConfirmCard } from '../../components/cards/TaskConfirmCard'
 import { Button } from '../../components/ui/Button'
 import { ExamForm } from '../exams/ExamForm'
 import { QuestionInput } from '../exams/QuestionInput'
+import { PickCard, SessionChangeCard, TaskDeleteCard, TaskUpdateCard } from './ChatActionCards'
 
 /** Renders the confirm card of an answer. Nothing changes until the user presses its button. */
 export function ActionCardView({ card }: { card: ActionCard }) {
@@ -37,6 +44,35 @@ export function ActionCardView({ card }: { card: ActionCard }) {
         exam={payload.exam as Model<'ExamCreate'>}
         warnings={payload.warnings as string[]}
         quiz={Boolean(payload.quiz)}
+      />
+    )
+  }
+  if (card.type === 'task_update') {
+    return (
+      <TaskUpdateCard
+        task={payload.task as Task}
+        changes={payload.changes as Record<string, string | null>}
+      />
+    )
+  }
+  if (card.type === 'task_delete') {
+    return <TaskDeleteCard task={payload.task as Task} sessions={Number(payload.sessions)} />
+  }
+  if (card.type === 'session_change') {
+    return (
+      <SessionChangeCard
+        op={payload.op as 'session_move' | 'session_skip'}
+        session={payload.session as StudySession}
+        taskTitle={String(payload.task_title ?? '')}
+        move={payload.move as { on_date: string; start: string | null; end: string | null } | null}
+      />
+    )
+  }
+  if (card.type === 'task_pick') {
+    return (
+      <PickCard
+        options={payload.options as { label: string; card: ActionCard }[]}
+        render={(chosen) => <ActionCardView card={chosen} />}
       />
     )
   }

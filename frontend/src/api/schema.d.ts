@@ -1609,7 +1609,7 @@ export interface paths {
     }
     /**
      * Get Wallet
-     * @description Coins, answer streak, owned items and the seal's outfit (PRG-06, PRG-08).
+     * @description Coins, answer streak, owned items and the penguin's outfit (PRG-06, PRG-08).
      */
     get: operations['get_wallet_api_v1_progress_wallet_get']
     put?: never
@@ -1670,7 +1670,7 @@ export interface paths {
     get?: never
     /**
      * Put Equipped
-     * @description Choose what the seal wears: owned skins, one per slot (PRG-08).
+     * @description Choose what the penguin wears: owned skins, one per slot (PRG-08).
      */
     put: operations['put_equipped_api_v1_progress_wallet_equipped_put']
     post?: never
@@ -1721,7 +1721,15 @@ export interface components {
      * ActionType
      * @enum {string}
      */
-    ActionType: 'task_confirm' | 'plan_preview' | 'exam_settings' | 'quiz'
+    ActionType:
+      | 'task_confirm'
+      | 'plan_preview'
+      | 'exam_settings'
+      | 'quiz'
+      | 'task_update'
+      | 'task_delete'
+      | 'session_change'
+      | 'task_pick'
     /** Answer */
     Answer: {
       /** Question Id */
@@ -1978,6 +1986,11 @@ export interface components {
       page_context?: string | null
       /** @default normal */
       explain_level: components['schemas']['ExplainLevel']
+      /**
+       * Guided
+       * @default false
+       */
+      guided: boolean
     }
     /** CoinEvent */
     CoinEvent: {
@@ -2805,7 +2818,15 @@ export interface components {
      * @enum {string}
      */
     Route:
-      'planner' | 'retrieval' | 'explain' | 'quiz' | 'exam' | 'clarify' | 'decline' | 'fallback'
+      | 'planner'
+      | 'retrieval'
+      | 'explain'
+      | 'quiz'
+      | 'exam'
+      | 'clarify'
+      | 'decline'
+      | 'fallback'
+      | 'general'
     /** RubricCriterion */
     RubricCriterion: {
       /** Name */

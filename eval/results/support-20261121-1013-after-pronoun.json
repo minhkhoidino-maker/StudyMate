@@ -1,0 +1,62 @@
+{
+  "provider": "groq,gemini",
+  "pass_rate": 1.0,
+  "rows": [
+    {
+      "id": "S-01",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "Thật buồn khi điểm kém, nhưng một bài kiểm tra không quyết định toàn bộ môn hay bạn. Bạn có thể bắt đầu bằng cách xem lại các câu sai, nhất là những câu liên quan tới recursion hoặc pointers. Bạn muốn mình cùng xem lại bài kiểm tra nào?"
+    },
+    {
+      "id": "S-02",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "Mình biết điểm thấp có thể làm bạn buồn, nhưng một bài giữa kỳ không quyết định cả môn hay khả năng của bạn.  \nBạn có thể bắt đầu bằng việc xem lại các câu hỏi liên quan tới recursion và pointers, vì đó là những điểm yếu mình thấy.  \nBạn muốn mình giúp phân tích những câu bạn mất điểm không?"
+    },
+    {
+      "id": "S-03",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "That sucks, a single midterm doesn't define your whole semester or you. Maybe look at the questions where you lost points and try a few recursion or pointer problems to see where the gaps are. Which class was the midterm for, and what topics were covered?"
+    },
+    {
+      "id": "S-04",
+      "kind": "workload",
+      "passed": true,
+      "failed": [],
+      "text": "Deadline gấp nhất là Review limits chapter, hạn nộp vào Thứ Hai 23/11 lúc 19:10.  \nBạn có thể dành 25 phút tới mở tài liệu, đọc mục 1 và ghi lại các công thức giới hạn chính.  \nMình có thể giúp bạn lên kế hoạch tuần này nếu muốn."
+    },
+    {
+      "id": "S-05",
+      "kind": "workload",
+      "passed": true,
+      "failed": [],
+      "text": "The most urgent thing is the Review limits chapter, due Mon 23/11 at 19:10.  \nFor the next 25 minutes, just open that chapter and list the section headings so you know what to read.  \nDo you want to plan the rest of the week together?"
+    },
+    {
+      "id": "S-06",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "Mình thấy bạn đang mệt mỏi quá, thật khó chịu khi cơ thể không muốn hợp tác. Có lẽ một khoảng nghỉ ngắn, như đi dạo 10 phút hoặc nghe nhạc nhẹ, sẽ giúp tinh thần thoải mái hơn. Bạn muốn thử làm gì để thư giãn ngay bây giờ?"
+    },
+    {
+      "id": "S-07",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "Cuối tuần rồi mà tâm trạng nặng nề thế này thì khó chịu lắm nhỉ. Bạn thử đứng dậy đi uống một ngụm nước ấm hoặc ra cửa sổ hít thở vài phút xem sao nhé. Chuyện gì đang làm bạn mệt mỏi vậy?"
+    },
+    {
+      "id": "S-08",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "It is completely okay to just feel worn out, especially on a Saturday morning when everything piles up. Why don't you step away from the desk for a bit and grab a warm drink? Do you want to talk about what made today feel so heavy?"
+    }
+  ]
+}

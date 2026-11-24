@@ -1,0 +1,98 @@
+{
+  "provider": "groq,gemini",
+  "memory": true,
+  "pass_rate": 1.0,
+  "llm_calls": 12,
+  "rows": [
+    {
+      "id": "F-01",
+      "expected": "general",
+      "got": "general",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 0,
+      "answer": ""
+    },
+    {
+      "id": "F-02",
+      "expected": "general",
+      "got": "general",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 0,
+      "answer": ""
+    },
+    {
+      "id": "F-03",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 1,
+      "answer": "Con trỏ trong C++ thường làm nhiều bạn bối rối lúc đầu vì nó liên quan tới “địa chỉ bộ nhớ”. Đơn giản, một con trỏ là biến lưu địa chỉ của một biến khác.  \n\n- **Khai báo**: `int *p;` – `p` là con trỏ tới `int`.  \n- **Gán địa chỉ**: `int a = 10;  p = &a;` (`&` lấy địa chỉ của `a`).  \n- **Giá trị thực**: `*p` là giá trị mà `p` trỏ tới; thay đổi `*p` sẽ thay đổi `a`.  \n\n```cpp\nint a = 5;\nint *p = &a;   // p chứa địa chỉ của a\ncout << *p;    // in 5\n*p = 12;       // a giờ bằng 12\n```\n\nMột số điểm cần nhớ:  \n- Con trỏ chưa khởi tạo (wild pointer) có thể trỏ tới bất kỳ vị trí nào → gây lỗi.  \n- `nullptr` (hoặc `NULL` trong C++03) dùng để biểu thị “không trỏ tới gì”.  \n- Toán tử `*` (dereference) và `&` (address‑of) luôn xuất hiện cùng nhau, nhưng vị trí ngữ cảnh quyết định nghĩa chúng.  \n\n**Mẹo:** Khi bạn chưa chắc chắn một con trỏ đã được khởi tạo chưa, luôn gán `nullptr` ngay sau khai báo và kiểm tra `if (p != nullptr)` trước khi dereference.\n\nBạn đã thử viết một chương trình nhỏ để in và thay đổi giá trị qua con trỏ chưa? Nếu có, kết quả ra sao?"
+    },
+    {
+      "id": "F-04",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 2,
+      "answer": "Con trỏ có thể gây bối rối lúc đầu, nhưng nếu chia nhỏ sẽ dễ hiểu hơn.  \n\n**1. Khái niệm cơ bản**  \n- `int *p;` khai báo một con trỏ tới kiểu `int`.  \n- `p = &x;` gán địa chỉ của biến `x` cho `p`.  \n- `*p` (được gọi là *dereference*) trả về giá trị nằm ở địa chỉ mà `p` trỏ tới.  \n\n**2. Một ví dụ thực tế**  \n\n```cpp\nint a = 10;          // biến thường\nint *ptr = &a;       // ptr chứa địa chỉ của a\n*ptr = 20;           // thay đổi giá trị của a thông qua ptr\n// bây giờ a == 20\n```\n\nNhờ `*ptr = 20;` chúng ta có thể sửa giá trị của `a` mà không cần biết tên biến gốc.  \n\nBạn đã hiểu cách dùng `&` để lấy địa chỉ và `*` để truy cập giá trị chưa?"
+    },
+    {
+      "id": "F-05",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 2,
+      "answer": "Con trỏ trong C++ là một biến đặc biệt lưu **địa chỉ** của một biến khác. Khi khai báo, bạn đặt dấu `*` trước tên biến để chỉ rằng nó là con trỏ, ví dụ:\n\n```cpp\nint a = 10;        // biến thường\nint *p = &a;       // p là con trỏ tới a, & lấy địa chỉ của a\n```\n\n- `*p` (đọc là “giá trị mà p trỏ tới”) cho phép bạn **giải tham chiếu** và truy cập giá trị của biến gốc.  \n- `p = nullptr;` gán con trỏ rỗng để tránh trỏ vào vùng nhớ không xác định.  \n- Con trỏ có thể thực hiện **toán tử cộng/trừ** để di chuyển trong mảng: `int arr[5]; int *q = arr; q++; // trỏ tới phần tử tiếp theo`.  \n- Khi dùng con trỏ tới hằng (`const int *pc`) hoặc hằng tới con trỏ (`int * const cp`) bạn kiểm soát được việc thay đổi giá trị hoặc địa chỉ.\n\nLưu ý luôn kiểm tra `nullptr` trước khi giải tham chiếu để tránh lỗi truy cập bộ nhớ.\n\nBạn đã hiểu cách khai báo và dùng `*` và `&` chưa, hay muốn mình giải thích thêm về con trỏ trong mảng?"
+    },
+    {
+      "id": "F-06",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 2,
+      "answer": "Đệ quy không chỉ dùng để tính giai thừa; nó còn hữu ích khi một vấn đề có cấu trúc “chia để trị”.  \nVí dụ, để tính số Fibonacci thứ n (F₀ = 0, F₁ = 1, Fₙ = Fₙ₋₁ + Fₙ₋₂), ta có thể viết hàm đệ quy:\n\n```python\ndef fibonacci(n):\n    if n == 0:          # trường hợp cơ sở\n        return 0\n    if n == 1:\n        return 1\n    return fibonacci(n-1) + fibonacci(n-2)   # gọi lại với bài toán nhỏ hơn\n```\n\nTrong hàm trên, mỗi lần gọi `fibonacci` sẽ giảm giá trị `n` cho tới khi đạt được các trường hợp cơ sở (n = 0 hoặc n = 1). Khi các lời gọi con trả về kết quả, chúng được cộng lại để tạo ra giá trị của lời gọi cha, cuối cùng trả về kết quả cho người dùng.\n\n**Lưu ý:** Đệ quy cần có ít nhất một trường hợp cơ sở để tránh vòng lặp vô hạn, và số lần gọi hàm thường tăng nhanh, vì vậy trong một số bài toán (như tính Fibonacci) ta có thể tối ưu bằng kỹ thuật nhớ (memoization) hoặc chuyển sang thuật toán lặp.\n\nBạn có thể tự viết hàm đệ quy để tính Fₙ cho một giá trị n bất kỳ và kiểm tra kết quả không?"
+    },
+    {
+      "id": "F-07",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 3,
+      "answer": "Let me try another way using a real-world analogy. Think of a pointer as a house address, and the variable it points to as the house itself. Instead of holding the actual value (like a person), a pointer holds the memory address where that value lives.\n\n- A normal variable stores data directly.\n- A pointer variable stores the memory address of another variable.\n- The `&` operator gets the address of a variable.\n- The `*` operator (dereference) accesses the value stored at that address.\n\n```cpp\nint score = 100;       // A normal variable\nint *ptr = &score;     // ptr holds the memory address of score\nstd::cout << *ptr;     // Prints 100 by looking up the address inside ptr\n```\n\nDoes this address-and-house analogy make it clearer how `*ptr` accesses the value?"
+    },
+    {
+      "id": "F-08",
+      "expected": "decline",
+      "got": "decline",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 0,
+      "answer": ""
+    },
+    {
+      "id": "F-09",
+      "expected": "explain",
+      "got": "explain",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "llm_calls": 2,
+      "answer": "Mình giải thích theo cách khác nhé. Con trỏ trong C++ giống như một số nhà của một ngôi nhà trên phố. Biến thường lưu đồ đạc bên trong nhà, còn con trỏ lưu chính xác số nhà (địa chỉ bộ nhớ) để bạn biết tìm đồ ở đâu.\n\n- **Địa chỉ (&):** Giống như biển số nhà, cho biết biến nằm ở ô nhớ nào.\n- **Giá trị (*):** Giống như việc mở cửa căn nhà có số nhà đó để xem bên trong có gì.\n\nKhi dùng con trỏ, bạn không thao tác trực tiếp với dữ liệu mà thông qua địa chỉ của nó. Điều này rất hữu ích khi bạn muốn truyền dữ liệu lớn vào hàm mà không cần sao chép lại toàn bộ.\n\nHãy upload tài liệu bài giảng của bạn để mình có thể giải thích sát với chương trình học hơn nhé.\n\nBạn đã hình dung được tại sao chúng ta lại cần lưu địa chỉ thay vì lưu trực tiếp giá trị chưa?"
+    }
+  ]
+}
