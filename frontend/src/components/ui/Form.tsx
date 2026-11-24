@@ -141,12 +141,15 @@ export function Segmented<T extends string>({
 export function Chip({
   children,
   tone = 'neutral',
+  className = '',
 }: {
   children: ReactNode
-  tone?: 'neutral' | 'ok' | 'warn' | 'danger' | 'accent'
+  tone?: 'neutral' | 'surface' | 'ok' | 'warn' | 'danger' | 'accent'
+  className?: string
 }) {
   const tones = {
     neutral: 'bg-surface-2 text-ink',
+    surface: 'bg-surface text-ink',
     ok: 'bg-ok-soft text-ok',
     warn: 'bg-warn-soft text-warn',
     danger: 'bg-danger-soft text-danger',
@@ -154,7 +157,7 @@ export function Chip({
   }
   return (
     <span
-      className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium ${tones[tone]}`}
+      className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium ${tones[tone]} ${className}`}
     >
       {children}
     </span>

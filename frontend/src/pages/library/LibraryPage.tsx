@@ -55,6 +55,11 @@ export default function LibraryPage() {
   }
   const [tag, setTag] = useState<string | null>(null)
   const folders = useFolders()
+  const allScopeFiles = useFiles({
+    folderId: scope.kind === 'folder' ? scope.id : null,
+    shared: scope.kind === 'shared',
+    tag: null,
+  })
   const files = useFiles({
     folderId: scope.kind === 'folder' ? scope.id : null,
     shared: scope.kind === 'shared',
@@ -83,6 +88,7 @@ export default function LibraryPage() {
 
   function selectScope(next: Scope) {
     setScope(next)
+    setTag(null)
     setSelectedIds(new Set())
   }
 
@@ -140,7 +146,7 @@ export default function LibraryPage() {
     if (!readOnly && e.dataTransfer.files.length) void uploadAll(e.dataTransfer.files)
   }
 
-  const allTags = [...new Set((files.data ?? []).flatMap((f) => f.tags))].sort()
+  const allTags = [...new Set((allScopeFiles.data ?? files.data ?? []).flatMap((f) => f.tags))].sort()
   const readOnly = scope.kind === 'shared'
   const isSearching = query.trim().length >= 2
   const deletableFiles = (files.data ?? []).filter((f) => f.user_id !== null)
@@ -390,7 +396,7 @@ export default function LibraryPage() {
                     <Button
                       type="button"
                       variant="secondary"
-                      className="h-8 px-3 text-xs text-danger"
+                      className="h-8 px-3 text-xs text-danger!"
                       onClick={() => setConfirmBulkDelete(true)}
                       disabled={bulkDeleting}
                     >
@@ -457,7 +463,7 @@ export default function LibraryPage() {
                   return (
                     <li
                       key={f.id}
-                      className={`flex flex-wrap items-center gap-3 rounded-md px-4 py-3 transition-colors ${
+                      className={`flex items-start gap-3 rounded-md px-4 py-3 transition-colors ${
                         isSelected
                           ? 'bg-accent-soft/50 ring-1 ring-accent/40'
                           : 'bg-surface-2 hover:bg-surface-3/60'
@@ -469,57 +475,98 @@ export default function LibraryPage() {
                           checked={isSelected}
                           aria-label={t('library.selectFile', { name: f.name })}
                           onChange={() => toggleFileSelection(f.id)}
-                          className="size-4 shrink-0 cursor-pointer rounded accent-accent"
+                          className="mt-1 size-4 shrink-0 cursor-pointer rounded accent-accent"
                         />
                       )}
-                      <button
-                        type="button"
-                        onClick={() => openFile(f.id)}
-                        disabled={f.status !== 'ready'}
-                        className="min-w-0 flex-1 text-left disabled:cursor-default"
-                      >
-                        <span className="block truncate font-medium">{f.name}</span>
-                        <span className="text-sm text-muted tabular-nums">
-                          {f.file_type.toUpperCase()} · {(f.size_bytes / MB).toFixed(1)} MB ·{' '}
-                          {shortDate(f.uploaded_at, i18n.language)}
-                          {f.page_count ? ` · ${t('library.pages', { count: f.page_count })}` : ''}
-                          {f.user_id === null && f.source ? ` · ${f.source}, ${f.license}` : ''}
-                        </span>
-                      </button>
-                      {f.tags.map((x) => (
-                        <Chip key={x}>{x}</Chip>
-                      ))}
-                      {f.flagged && <Chip tone="warn">{t('library.flaggedChip')}</Chip>}
-                      {f.ocr_confidence != null && (
-                        <Chip tone={f.ocr_confidence < 0.6 ? 'warn' : 'neutral'}>
-                          {t('library.photoChip', { pct: Math.round(f.ocr_confidence * 100) })}
-                        </Chip>
-                      )}
-                      {f.status === 'processing' && (
-                        <Chip tone="accent">{t('library.processing')}</Chip>
-                      )}
-                      {f.status === 'failed' && (
-                        <>
-                          <Chip tone="danger">{f.error ?? t('library.failed')}</Chip>
-                          <Button variant="ghost" className="h-8" onClick={() => retry.mutate(f.id)}>
-                            {t('common.retry')}
-                          </Button>
-                        </>
-                      )}
-                      {f.user_id !== null && (
-                        <>
-                          <Button variant="ghost" className="h-8" onClick={() => setEditing(f)}>
-                            {t('library.edit')}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            className="h-8 text-danger"
-                            onClick={() => setDeleting(f)}
+                      <div className="flex min-w-0 flex-1 flex-col gap-2">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                          <button
+                            type="button"
+                            onClick={() => openFile(f.id)}
+                            disabled={f.status !== 'ready'}
+                            className="min-w-0 flex-1 text-left disabled:cursor-default"
                           >
-                            {t('library.delete')}
-                          </Button>
-                        </>
-                      )}
+                            <span className="block truncate font-medium">{f.name}</span>
+                            <span className="block text-sm text-muted tabular-nums">
+                              {f.file_type.toUpperCase()} · {(f.size_bytes / MB).toFixed(1)} MB ·{' '}
+                              {shortDate(f.uploaded_at, i18n.language)}
+                              {f.page_count
+                                ? ` · ${t('library.pages', { count: f.page_count })}`
+                                : ''}
+                              {f.user_id === null && f.source
+                                ? ` · ${f.source}, ${f.license}`
+                                : ''}
+                            </span>
+                          </button>
+                          {(f.status === 'failed' || f.user_id !== null) && (
+                            <div className="flex shrink-0 items-center gap-1">
+                              {f.status === 'failed' && (
+                                <Button
+                                  variant="ghost"
+                                  className="h-8 px-2.5 hover:bg-surface-3!"
+                                  onClick={() => retry.mutate(f.id)}
+                                >
+                                  {t('common.retry')}
+                                </Button>
+                              )}
+                              {f.user_id !== null && (
+                                <>
+                                  <Button
+                                    variant="ghost"
+                                    className="h-8 px-2.5 hover:bg-surface-3!"
+                                    onClick={() => setEditing(f)}
+                                  >
+                                    {t('library.edit')}
+                                  </Button>
+                                  <Button
+                                    variant="danger"
+                                    className="h-8 px-2.5"
+                                    onClick={() => setDeleting(f)}
+                                  >
+                                    {t('library.delete')}
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        {(f.tags.length > 0 ||
+                          f.flagged ||
+                          f.ocr_confidence != null ||
+                          f.status === 'processing' ||
+                          f.status === 'failed') && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {f.tags.map((x) => (
+                              <button
+                                key={x}
+                                type="button"
+                                onClick={() => setTag((prev) => (prev === x ? null : x))}
+                                className={`pressable inline-flex h-6 cursor-pointer items-center rounded-full px-2.5 text-xs font-medium transition-colors ${
+                                  tag === x
+                                    ? 'bg-accent text-accent-ink'
+                                    : 'bg-surface text-ink hover:bg-surface-3'
+                                }`}
+                              >
+                                {x}
+                              </button>
+                            ))}
+                            {f.flagged && <Chip tone="warn">{t('library.flaggedChip')}</Chip>}
+                            {f.ocr_confidence != null && (
+                              <Chip tone={f.ocr_confidence < 0.6 ? 'warn' : 'surface'}>
+                                {t('library.photoChip', {
+                                  pct: Math.round(f.ocr_confidence * 100),
+                                })}
+                              </Chip>
+                            )}
+                            {f.status === 'processing' && (
+                              <Chip tone="accent">{t('library.processing')}</Chip>
+                            )}
+                            {f.status === 'failed' && (
+                              <Chip tone="danger">{f.error ?? t('library.failed')}</Chip>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </li>
                   )
                 })}
@@ -851,7 +898,7 @@ function FolderDialog({
             </Select>
             <Button
               variant="secondary"
-              className="self-start text-danger"
+              className="self-start text-danger!"
               onClick={async () => {
                 await remove.mutateAsync({ id: folder.id, files: filesAction })
                 onDeleted()
