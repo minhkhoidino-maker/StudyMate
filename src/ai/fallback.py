@@ -24,6 +24,14 @@ def _has(client: LLMClient, hook: str) -> bool:
     return getattr(type(client), hook) is not getattr(LLMClient, hook)
 
 
+def _take_pick_calls(client: LLMClient) -> int:
+    """Test calls a provider made while choosing its model (ADR 0007), counted once (R4)."""
+    count = getattr(client, "pick_calls", 0)
+    if count:
+        client.pick_calls = 0  # type: ignore[attr-defined]
+    return count
+
+
 class FallbackClient(LLMClient):
     name = "fallback"
     _resting_until: dict[str, float] = {}  # provider name → monotonic time; shared by requests
@@ -64,12 +72,14 @@ class FallbackClient(LLMClient):
             try:
                 result = getattr(client, hook)(*args)
             except LLMError as exc:
+                self.calls += _take_pick_calls(client)
                 errors.append(f"{client.name}: {exc}")
                 if exc.code == "LLM_UNAVAILABLE":
                     rest = get_settings().LLM_COOLDOWN_S
                     self._resting_until[client.name] = time.monotonic() + rest
                 log.warning("AI provider %s failed (%s); trying the next one", client.name, exc)
                 continue
+            self.calls += _take_pick_calls(client)
             self._resting_until.pop(client.name, None)
             self.answered_by = client.name
             return result
