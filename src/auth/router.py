@@ -134,11 +134,17 @@ def get_ai_key(
     return ai_key.get_key(db, user)
 
 
+def _ai_key_limit(user: UserRow) -> None:
+    """R7: every save, test or model switch calls the provider, so it is counted per user."""
+    ratelimit.check(f"ai-key:{user.id}", get_settings().AI_KEY_CHECKS_PER_HOUR, 3600)
+
+
 @router.put("/settings/ai-key", response_model=AiKeyPublic)
 def save_ai_key(
     body: AiKeyCreate, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
 ) -> AiKeyPublic:
     """Test and save the student's own AI key, encrypted (IDEA-005)."""
+    _ai_key_limit(user)
     return ai_key.save_key(db, user, body)
 
 
@@ -147,6 +153,7 @@ def update_ai_key(
     body: AiKeyUpdate, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
 ) -> AiKeyPublic:
     """Use another model of the saved key (IDEA-005)."""
+    _ai_key_limit(user)
     return ai_key.set_model(db, user, body)
 
 
@@ -155,6 +162,7 @@ def test_ai_key(
     user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
 ) -> AiKeyPublic:
     """Call the saved key once and record whether it works (IDEA-005)."""
+    _ai_key_limit(user)
     return ai_key.test_key(db, user)
 
 

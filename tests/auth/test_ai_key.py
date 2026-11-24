@@ -113,3 +113,35 @@ def test_chat_tries_the_own_key_first_then_falls_back(
     fake_provider["fail"] = True
     second = signed_in.post(f"{API}/chat", json={"text": "giải thích con trỏ"}).json()
     assert "[stub AI]" in second["text"]  # the team's provider answered
+
+
+def test_default_secret_key_blocks_saving(
+    signed_in: TestClient, fake_provider: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R7: with the published default SECRET_KEY the encryption protects nothing, so outside the
+    tests no key is stored (and the provider is not even called)."""
+    s = get_settings()
+    monkeypatch.setattr(s, "APP_ENV", "dev")
+    monkeypatch.setattr(s, "SECRET_KEY", "change-me")
+    res = signed_in.put(f"{API}/settings/ai-key", json={"provider": "openrouter", "api_key": KEY})
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "AI_KEY_SECRET_NOT_SET"
+    assert fake_provider["chats"] == []
+    with SessionLocal() as db:
+        assert db.scalar(select(UserAiKeyRow)) is None
+    monkeypatch.setattr(s, "SECRET_KEY", "a-long-random-secret-set-by-the-admin")
+    res = signed_in.put(f"{API}/settings/ai-key", json={"provider": "openrouter", "api_key": KEY})
+    assert res.status_code == 200
+
+
+def test_key_checks_are_rate_limited(
+    signed_in: TestClient, fake_provider: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R7: each save / test / model switch calls the provider, so they are limited per user."""
+    monkeypatch.setattr(get_settings(), "AI_KEY_CHECKS_PER_HOUR", 2)
+    body = {"provider": "openrouter", "api_key": KEY}
+    assert signed_in.put(f"{API}/settings/ai-key", json=body).status_code == 200
+    assert signed_in.post(f"{API}/settings/ai-key/test").status_code == 200
+    res = signed_in.post(f"{API}/settings/ai-key/test")
+    assert res.status_code == 429 and res.json()["error"]["code"] == "RATE_LIMITED"
+    assert signed_in.get(f"{API}/settings/ai-key").status_code == 200  # reading is not limited

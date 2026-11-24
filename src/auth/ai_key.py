@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 
 from src.ai.llm import ANTHROPIC_MODELS, LLMError, list_user_models, ping_user_key
 from src.ai.model_rank import rank_models
+from src.core.config import get_settings
 from src.core.errors import AppError
-from src.core.security import decrypt_secret, encrypt_secret
+from src.core.security import decrypt_secret, encrypt_secret, secret_key_is_default
 from src.db import utcnow
 from src.models.schemas import (
     AiKeyCreate,
@@ -64,7 +65,15 @@ def get_key(db: Session, user: UserRow) -> AiKeyPublic | None:
 
 
 def save_key(db: Session, user: UserRow, body: AiKeyCreate) -> AiKeyPublic:
-    """Test the key, pick the model, store it encrypted (IDEA-005). A failing key is not stored."""
+    """Test the key, pick the model, store it encrypted (IDEA-005). A failing key is not stored,
+    and no key is stored while SECRET_KEY is still the published default (R7)."""
+    if secret_key_is_default() and get_settings().APP_ENV != "test":
+        raise AppError(
+            "AI_KEY_SECRET_NOT_SET",
+            "This server still uses the default SECRET_KEY, so your key could not be stored "
+            "safely. Ask the admin to set SECRET_KEY in .env.",
+            409,
+        )
     api_key = body.api_key.strip()
     provider = body.provider.value
     models = _models(provider, api_key)

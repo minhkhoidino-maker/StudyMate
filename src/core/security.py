@@ -30,6 +30,17 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+DEFAULT_SECRETS = {"", "change-me", "change-me-in-.env"}  # config.py and .env.example defaults
+
+
+def secret_key_is_default() -> bool:
+    """True while SECRET_KEY is still a published default: anything encrypted with it could be
+    read by anyone who gets the database file (IDEA-005, R7)."""
+    from src.core.config import get_settings
+
+    return get_settings().SECRET_KEY.strip() in DEFAULT_SECRETS
+
+
 def _fernet() -> "Fernet":
     """Fernet cipher whose key is derived from SECRET_KEY (IDEA-005). Changing SECRET_KEY makes
     stored AI keys unreadable: students then enter their key again."""
