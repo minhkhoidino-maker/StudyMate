@@ -302,3 +302,11 @@ def test_plan_with_no_course_is_written_in_words(signed_in: TestClient) -> None:
     body = res.json()
     assert "Add a course first" not in body["text"]
     assert body["text"].startswith("Bạn chưa có môn học nào") and body["action"] is None
+
+
+def test_a_letter_still_answers_when_the_graded_reply_forgot_the_next_question() -> None:
+    """Seen with the real providers: the reply graded Q1 but asked no Q2; 'đáp án B' came next."""
+    history = [*QUIZ_HISTORY, ("user", "c"), ("assistant", "Đúng rồi, a[3] = 8.")]
+    assert answers_last_question("đáp án B", history)
+    older = [*history, ("user", "cảm ơn"), ("assistant", "Không có gì!")]
+    assert not answers_last_question("b", older)  # options more than two answers back

@@ -151,12 +151,16 @@ CHOICE_ANSWER = re.compile(
 OPTION_LINE = re.compile(r"(^|\n)\s*[*_]*\(?([A-D])[.):]", re.MULTILINE)
 
 
+QUIZ_LOOKBACK = 2  # a graded reply sometimes forgets the next question: look one answer further
+
+
 def answers_last_question(text: str, history: list[tuple[str, str]] | None) -> bool:
-    """True when the message is one letter A-D and the last assistant message listed options."""
+    """True when the message is one letter A-D and one of the assistant's last two messages
+    listed options A-D."""
     if not history or not CHOICE_ANSWER.match(text):
         return False
-    last = next((t for role, t in reversed(history) if role == "assistant"), "")
-    return len({m.group(2) for m in OPTION_LINE.finditer(last)}) >= 3
+    answers = [t for role, t in reversed(history) if role == "assistant"][:QUIZ_LOOKBACK]
+    return any(len({m.group(2) for m in OPTION_LINE.finditer(t)}) >= 3 for t in answers)
 
 
 def classify_by_rules(text: str) -> RouteDecision | None:

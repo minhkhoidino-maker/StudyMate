@@ -226,5 +226,43 @@ def test_an_answer_to_the_quiz_is_graded_not_re_explained() -> None:
     llm = Scripted([GRADED])  # a second call would fail: the table retry is skipped
     text, _ = compose_answer(llm, "c", "beginner", "vi", [], history=history, grading=True)
     assert text == GRADED and len(llm.users) == 1
-    assert "is their answer to the multiple-choice question" in llm.users[0]
+    assert "is their answer to your latest multiple-choice question" in llm.users[0]
     assert "you already explained this topic" not in llm.users[0]
+
+
+def test_a_long_chat_keeps_the_students_first_message(signed_in: TestClient) -> None:
+    """Hà's TEST_AI_2 2.4: five facts said in message 1 were gone by message 15."""
+    from src.db import SessionLocal
+    from src.models.tables import ConversationRow, MessageRow
+    from src.orchestrator.memory import PINNED_PREFIX, history_block, recent_messages
+
+    facts = "Mình là Hà, học C++, điểm giữa kỳ 7.5, mục tiêu 9, yếu Pointer."
+    with SessionLocal() as db:
+        conv = ConversationRow(user_id=1, title="t")
+        db.add(conv)
+        db.flush()
+        db.add(MessageRow(conversation_id=conv.id, role="user", text=facts))
+        for i in range(14):
+            db.add(MessageRow(conversation_id=conv.id, role="assistant", text=f"Trả lời {i}"))
+            db.add(MessageRow(conversation_id=conv.id, role="user", text=f"Câu hỏi C++ số {i}"))
+        db.flush()
+        history = recent_messages(db, conv.id, "nhắc lại 5 thông tin của mình", 12)
+    assert history[0] == ("user", PINNED_PREFIX + facts) and len(history) == 13
+    block = history_block(history, budget=200)  # a tight budget still keeps it
+    assert facts in block and "Câu hỏi C++ số 13" in block
+
+
+def test_a_short_chat_has_no_pinned_copy(signed_in: TestClient) -> None:
+    from src.db import SessionLocal
+    from src.models.tables import ConversationRow, MessageRow
+    from src.orchestrator.memory import PINNED_PREFIX, recent_messages
+
+    with SessionLocal() as db:
+        conv = ConversationRow(user_id=1, title="t")
+        db.add(conv)
+        db.flush()
+        db.add(MessageRow(conversation_id=conv.id, role="user", text="con trỏ là gì"))
+        db.add(MessageRow(conversation_id=conv.id, role="assistant", text="Con trỏ lưu địa chỉ."))
+        db.flush()
+        history = recent_messages(db, conv.id, "giảng lại đi", 12)
+    assert not any(text.startswith(PINNED_PREFIX) for _, text in history)

@@ -40,3 +40,10 @@ understanding, active recall, choices of what to do next.
 Memory is no longer 6 messages and no longer only in guided mode: since 2026-11-23 (CHT-01,
 `orchestrator/memory.py`) normal chat reads up to 12 messages (4000 characters) and guided mode up
 to 16 (9000 characters); the router still sees only the last 4. The title is kept as decided.
+
+## Update 2026-11-25 (Khoa, Hà's TEST_AI_2 case 2.4)
+Five facts the student gave in message 1 ("Hà, C++, giữa kỳ 7.5, mục tiêu 9, yếu Pointer") were
+gone by message 15, because only the last 12 messages are read. Now when a chat is longer than
+that, the student's first message is kept too, marked `PINNED_PREFIX`, and `fit_budget` never
+drops it (it still counts toward the character budget). On the local app with the real
+providers, after 8 turns the recall question got all 5 facts back.

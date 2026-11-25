@@ -73,12 +73,18 @@ class OpenAICompatClient(LLMClient):
         }
         if json_mode and self.json_mode:
             body["response_format"] = {"type": "json_object"}
-        try:
-            reply = httpx.post(self._url, json=body, headers=self._headers, timeout=self._timeout)
-        except httpx.HTTPError as exc:  # network errors and timeouts
-            raise LLMError(
-                "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
-            ) from exc
+        for attempt in range(RELAY_RETRIES + 1):
+            try:
+                reply = httpx.post(
+                    self._url, json=body, headers=self._headers, timeout=self._timeout
+                )
+            except httpx.HTTPError as exc:  # network errors and timeouts
+                raise LLMError(
+                    "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
+                ) from exc
+            if not _relay_failed(reply) or attempt == RELAY_RETRIES:
+                break
+            self.calls += 1  # each retry is one more call (R4: RequestLog.llm_calls)
         if reply.status_code != 200:
             raise LLMError("LLM_UNAVAILABLE", _http_error(self.name, reply))
         try:
@@ -231,6 +237,16 @@ class GitHubModelsClient(OpenAICompatClient):
 
     def _pick_model(self, tried: list[int]) -> str:
         return _model_for("github", get_settings().GITHUB_MODELS_TOKEN, tried)
+
+
+# OpenRouter's free models answer 400 "Request path cannot be relayed" for about half of the
+# requests, at random (seen 2026-11-25): the same request then works, so it is sent again
+RELAY_RETRIES = 2
+
+
+def _relay_failed(reply: httpx.Response) -> bool:
+    """True for OpenRouter's random 400 'cannot be relayed' reply (ADR 0007)."""
+    return reply.status_code == 400 and "cannot be relayed" in _http_error("", reply)
 
 
 def _http_error(name: str, reply: httpx.Response) -> str:

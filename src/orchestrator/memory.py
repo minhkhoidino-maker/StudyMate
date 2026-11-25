@@ -4,9 +4,11 @@ Normal chat reads up to RECENT_MESSAGES messages so "giảng cho mình đi" afte
 pointers means pointers; guided tutor mode reads up to GUIDED_MESSAGES. Each message is cut to a
 few hundred characters and the whole block keeps to a character budget: the newest turns are
 kept and the oldest dropped first, so a long chat does not blow the free tokens-per-minute
-limits (Groq: 8000/min). The router only sees the last ROUTER_MESSAGES. Private chats (SET-05)
-store no texts, so they have no memory. The texts are sent to the model as data inside tags,
-never as instructions.
+limits (Groq: 8000/min). When the chat is longer than that, the student's first message is
+kept too (PINNED_PREFIX): it is where students say who they are and what they need ("mình là
+Hà, học C++, giữa kỳ 7.5, mục tiêu 9"). The router only sees the last ROUTER_MESSAGES.
+Private chats (SET-05) store no texts, so they have no memory. The texts are sent to the model
+as data inside tags, never as instructions.
 """
 
 import re
@@ -29,6 +31,7 @@ ENGLISH_MIN_WORDS = 5  # fewer plain words without Vietnamese letters: keep the 
 _PLAIN_WORD = re.compile(r"(?<![\w.:/\\])[A-Za-z]{2,}(?![\w(])")
 
 History = list[tuple[str, str]]  # (role, text), oldest first; role is "user" or "assistant"
+PINNED_PREFIX = "(the student's first message in this chat) "
 
 
 def _without_label(text: str) -> str:
@@ -53,21 +56,34 @@ def recent_messages(db: Session, conversation_id: int, current_text: str, limit:
     ).all()
     if rows and rows[0].role == "user" and rows[0].text == current_text:
         rows = rows[1:]  # the message being answered, already added by the chat service
-    return [(r.role, _without_label(r.text)) for r in reversed(rows[:limit])]
+    history = [(r.role, _without_label(r.text)) for r in reversed(rows[:limit])]
+    if len(rows) > limit:  # older messages were left out: keep the student's first one (CHT-01)
+        first = db.scalar(
+            select(MessageRow)
+            .where(MessageRow.conversation_id == conversation_id, MessageRow.role == "user")
+            .order_by(MessageRow.id)
+            .limit(1)
+        )
+        if first is not None and first.id < rows[limit - 1].id:
+            history.insert(0, ("user", PINNED_PREFIX + first.text))
+    return history
 
 
 def fit_budget(history: History, max_chars: int, budget: int) -> History:
     """The newest messages, each cut to max_chars, whose total stays within budget characters;
-    the newest one is always kept (CHT-01)."""
+    the newest one is always kept (CHT-01), and so is a pinned first message."""
+    pinned: History = []
+    if history and history[0][1].startswith(PINNED_PREFIX):
+        pinned, history = [(history[0][0], history[0][1][:max_chars])], history[1:]
     kept: History = []
-    used = 0
+    used = sum(len(text) for _, text in pinned)
     for role, text in reversed(history):
         text = text[:max_chars]
         if kept and used + len(text) > budget:
             break
         kept.append((role, text))
         used += len(text)
-    return list(reversed(kept))
+    return pinned + list(reversed(kept))
 
 
 def history_block(

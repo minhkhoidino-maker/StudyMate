@@ -304,11 +304,12 @@ def compose_answer(
             )
     if grading:  # Hà's TEST_AI 05: "c" was answered with an unrelated explanation
         user += (
-            "\n\nNote (from code): the student's message is their answer to the multiple-choice "
-            "question in your last message. Say first whether it is right or wrong and which "
-            "option is correct, then explain why in two or three sentences. In a quiz of "
-            "several questions, keep the running score and ask the next question with "
-            "options A-D; after the last one give the final score. Do not explain another topic."
+            "\n\nNote (from code): the student's message is their answer to your latest "
+            "multiple-choice question in this conversation. Say first whether it is right or "
+            "wrong and which option is correct, then explain why in two or three sentences. In "
+            "a quiz of several questions, keep the running score and always end with the next "
+            "question and its options A-D on separate lines; after the last one give the final "
+            "score. Do not explain another topic."
         )
     if mood == "stressed":  # chat_protocol.md section 5: supporter line first, then teach
         user = f"Student mood: stressed\n{user}"
