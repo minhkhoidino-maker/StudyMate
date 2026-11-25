@@ -46,6 +46,7 @@ from src.orchestrator.rules import (
     HARD_TOPIC_REASON,
     SUPPORT_REASON,
     answers_last_question,
+    asks_to_be_taught,
     classify_by_rules,
 )
 from src.safeguards.injection import is_flagged
@@ -173,7 +174,13 @@ HANDLERS: dict[Route, Callable[[Context], Response]] = {
 def run(
     db: Session, user: UserRow, request: Request, last_route: Route | None, llm: LLMClient
 ) -> tuple[Response, RouteDecision]:
-    """Run one request through the pipeline and return the response and the routing decision."""
+    """Run one request through the pipeline and return the response and the routing decision.
+
+    A request to be taught ("dạy mình phần 1", "teach me recursion") starts guided tutor mode
+    (CHT-14). The chat page reads the same words and keeps the mode on for the next messages.
+    """
+    if not request.guided and asks_to_be_taught(request.text):
+        request = request.model_copy(update={"guided": True})
     limit = GUIDED_MESSAGES if request.guided else RECENT_MESSAGES
     history = recent_messages(db, request.conversation_id, request.text, limit)
     lang = conversation_language(request.text, history, user.language)

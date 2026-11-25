@@ -47,3 +47,11 @@ gone by message 15, because only the last 12 messages are read. Now when a chat 
 that, the student's first message is kept too, marked `PINNED_PREFIX`, and `fit_budget` never
 drops it (it still counts toward the character budget). On the local app with the real
 providers, after 8 turns the recall question got all 5 facts back.
+
+## Update 2026-11-25: asking to be taught starts guided mode (CHT-14)
+
+Khoa's test on the local app: "dạy mình phần 1" got a normal one-shot answer, because guided
+mode only started from the "Học … từng bước" button. Now a message that asks to be taught
+(`TEACH_PATTERNS`: "dạy / giảng (cho) mình…", "teach me…", "hướng dẫn … từng bước") is run in
+guided mode by `pipeline.run`, and the chat page turns the mode on before sending such a
+message (`ASKS_TO_BE_TAUGHT`, the same words), so the next messages stay in the lesson. The student can still switch it off. Other messages are not changed.
