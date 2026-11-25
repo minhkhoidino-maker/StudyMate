@@ -28,7 +28,7 @@ from src.models.schemas import (
     Source,
     TaskStatus,
 )
-from src.models.tables import RequestLogRow, StoredFileRow, TaskRow
+from src.models.tables import ChunkRow, RequestLogRow, StoredFileRow, TaskRow
 from src.orchestrator.memory import (
     GUIDED_BUDGET,
     GUIDED_CHARS,
@@ -46,7 +46,7 @@ from src.orchestrator.rules import (
     SUPPORT_REASON,
     asks_for_files,
 )
-from src.retrieval.search import search
+from src.retrieval.search import SNIPPET_CHARS, search
 from src.retrieval.web import WebSearchError, search_web, web_block, web_query
 from src.safeguards.answer_quality import REPEAT_LIMIT, check_answer, check_guided, word_overlap
 from src.safeguards.wellbeing import detect_mood, detect_situation
@@ -80,6 +80,34 @@ def _as_sources(hits: list[SearchHit]) -> list[Source]:
     return sources
 
 
+def _opening_passages(ctx: "Context", limit: int) -> list[SearchHit]:
+    """The first passages of the attached files, in page order, when the message names nothing
+    the search can find ("dạy mình phần 1", "tóm tắt file này") (CHT-07)."""
+    rows = ctx.db.execute(
+        select(ChunkRow, StoredFileRow)
+        .join(StoredFileRow, StoredFileRow.id == ChunkRow.file_id)
+        .where(
+            ChunkRow.file_id.in_(ctx.request.attached_file_ids),
+            (StoredFileRow.user_id == ctx.user.id) | StoredFileRow.user_id.is_(None),
+            StoredFileRow.status == FileStatus.ready.value,
+        )
+        .order_by(ChunkRow.file_id, ChunkRow.page, ChunkRow.chunk_index)
+        .limit(limit)
+    ).all()
+    return [
+        SearchHit(
+            file_id=chunk.file_id,
+            file_name=file.name,
+            page=chunk.page,
+            chunk_id=chunk.id,
+            score=0.0,
+            snippet=chunk.text[:SNIPPET_CHARS],
+            course_id=file.course_id,
+        )
+        for chunk, file in rows
+    ]
+
+
 def answer_question(ctx: "Context") -> Response:
     """Answer from the user's files with citations; label general answers (CHT-01, CHT-07)."""
     settings = get_settings()
@@ -106,6 +134,8 @@ def answer_question(ctx: "Context") -> Response:
             file_ids=ctx.request.attached_file_ids or None,
         )
         hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
+    if not hits and ctx.request.attached_file_ids:  # "dạy mình phần 1": start of the file
+        hits = _opening_passages(ctx, settings.RETRIEVAL_TOP_K)
     route = ctx.decision.route
     level = ctx.request.explain_level.value
     mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher

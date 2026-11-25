@@ -39,6 +39,7 @@ from src.orchestrator.memory import (
 )
 from src.orchestrator.rules import (
     ANSWER_REASON,
+    ATTACHED_REASON,
     CRISIS_REASON,
     DATE_REASON,
     GUIDED_REASON,
@@ -78,6 +79,7 @@ def route_request(
     llm: LLMClient,
     guided: bool = False,
     history: History | None = None,
+    attached: bool = False,
 ) -> RouteDecision:
     """Pick the capability for a request: rules first, then the LLM, then safe defaults (R5).
 
@@ -139,6 +141,10 @@ def route_request(
     lesson_step = decision.route in (Route.clarify, Route.fallback) or (
         decision.route == Route.general and decision.reason != DATE_REASON
     )
+    if attached and decision.route == Route.clarify:
+        decision.route = Route.explain
+        decision.reason = f"{ATTACHED_REASON} ({decision.reason})"
+        return decision
     if guided and lesson_step:
         decision.route = Route.explain
         decision.reason = f"{GUIDED_REASON} ({decision.reason})"
@@ -171,7 +177,14 @@ def run(
     limit = GUIDED_MESSAGES if request.guided else RECENT_MESSAGES
     history = recent_messages(db, request.conversation_id, request.text, limit)
     lang = conversation_language(request.text, history, user.language)
-    decision = route_request(request.text, last_route, llm, guided=request.guided, history=history)
+    decision = route_request(
+        request.text,
+        last_route,
+        llm,
+        guided=request.guided,
+        history=history,
+        attached=bool(request.attached_file_ids),
+    )
     if decision.route == Route.decline:
         kind = (
             SafetyKind.injection_in_chat
