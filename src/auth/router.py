@@ -4,7 +4,7 @@ from fastapi import APIRouter, Cookie, Depends, Request, Response
 from fastapi.responses import Response as RawResponse
 from sqlalchemy.orm import Session
 
-from src.auth import account, ai_key, service
+from src.auth import account, ai_key, ai_usage, service
 from src.auth.deps import SESSION_COOKIE, current_user, writable_user
 from src.core import ratelimit
 from src.core.config import get_settings
@@ -14,6 +14,7 @@ from src.models.schemas import (
     AiKeyCreate,
     AiKeyPublic,
     AiKeyUpdate,
+    AiUsage,
     EmailChange,
     LoginRequest,
     PasswordForgot,
@@ -132,6 +133,12 @@ def get_ai_key(
 ) -> AiKeyPublic | None:
     """The student's own AI key: provider, model, last 4 characters, status (IDEA-005)."""
     return ai_key.get_key(db, user)
+
+
+@router.get("/settings/ai-usage", response_model=AiUsage)
+def get_ai_usage(user: UserRow = Depends(current_user), db: Session = Depends(get_db)) -> AiUsage:
+    """Tokens the student's chats used today and in the last 7 days, per AI service (SET-05)."""
+    return ai_usage.usage_for(db, user)
 
 
 def _ai_key_limit(user: UserRow) -> None:
