@@ -3,6 +3,20 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.12, 2026-11-25 (Khoa, M4): AI usage per request
+
+For SET-05 ("shows what is sent to the AI"): the Settings page shows how many tokens the
+student's chats used today and in the last 7 days, per AI service, next to the free limits.
+Additions only: three columns on `request_logs`, added by `init_db` on start (old rows: NULL
+provider, 0 tokens). Marked `# v1.12` in the code. **Needs the lead's review** (`RequestLog` is
+the lead's).
+
+| Change | Why (use case) |
+|---|---|
+| `RequestLog.provider`, `tokens_in`, `tokens_out` + the same columns on `RequestLogRow` | Which service answered a chat request and how many tokens it reported, so usage can be summed per day (SET-05) |
+| `AiProviderUsage {provider, requests, tokens_in, tokens_out, tokens_per_minute}` | One service's row in the Settings section, with its known free tokens-per-minute limit (Groq 8000) |
+| `AiUsage {today, last_7_days}` | Output of `GET /settings/ai-usage` |
+
 ## v1.11, 2026-11-23 (Khoa, M4): the student's own AI key
 
 From IDEA-005 / [ADR 0012](decisions/0012-user-ai-key.md). Additions only: one new table
