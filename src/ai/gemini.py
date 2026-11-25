@@ -49,6 +49,9 @@ class GeminiClient(LLMClient):
                 raise LLMError(
                     "LLM_UNAVAILABLE", f"Gemini unreachable: {type(exc).__name__}"
                 ) from exc
+        meta = getattr(response, "usage_metadata", None)
+        if meta is not None:  # SET-05
+            self.add_usage(meta.prompt_token_count, meta.candidates_token_count)
         if not response.text:
             raise LLMError("LLM_BAD_OUTPUT", "Gemini returned an empty answer (maybe blocked)")
         return response.text

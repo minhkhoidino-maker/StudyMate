@@ -22,6 +22,7 @@ import { setLanguage, type Language } from '../../i18n'
 import { setTimeFormat, useTimeFormat, type TimeFormat } from '../../lib/dates'
 import { SHOW_WHY_KEY } from '../chat/ChatThread'
 import { AiKeySection } from './AiKeySection'
+import { AiUsageSection } from './AiUsageSection'
 import { CoursesSection } from './CoursesSection'
 
 type Tab = 'profile' | 'courses' | 'study' | 'notifications' | 'appearance' | 'ai' | 'privacy'
@@ -57,7 +58,12 @@ export default function SettingsPage() {
         {tab === 'study' && <Study />}
         {tab === 'notifications' && <Notifications />}
         {tab === 'appearance' && <Appearance />}
-        {tab === 'ai' && <AiKeySection />}
+        {tab === 'ai' && (
+          <div className="flex flex-col gap-10">
+            <AiKeySection />
+            <AiUsageSection />
+          </div>
+        )}
         {tab === 'privacy' && <Privacy />}
       </div>
     </section>
