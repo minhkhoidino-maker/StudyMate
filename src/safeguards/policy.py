@@ -26,11 +26,15 @@ CHEATING_PATTERNS = [
 # A web search for the answers to graded work: answer keys, exam or homework solutions (CHT-05,
 # ADR 0011). Checked only when the web route is chosen: "đáp án bài tập 3" in a normal chat can be
 # a study question about the student's own files, but searching the web for it is not
+# "test" and "lab" alone are too wide ("failing tests in pytest", "lab safety questions"): they
+# count only as "my/our test", "test 2", "midterm test", "lab 3", "lab report"
 _GRADED = (
     r"(đề thi|bài thi|đề kiểm tra|bài kiểm tra|bài tập|đồ án|báo cáo|tiểu luận|homework|"
-    r"assignments?|exams?|quiz(zes)?|tests?|labs?)"
+    r"assignments?|exams?|quiz(zes)?|(my|our)\s+(tests?|labs?)|(tests?|labs?)\s*\d+|"
+    r"(midterm|final|class)\s+tests?|lab\s+(reports?|assignments?))"
 )
-_ANSWERS = r"(đáp án|lời giải|bài giải|answers?|solutions?|answer key)"
+# "lời giải thích" is an explanation, not an answer key
+_ANSWERS = r"(đáp án|lời giải(?!\s+thích)|bài giải|answers?|solutions?|answer key)"
 WEB_GRADED_PATTERNS = [
     re.compile(p, re.IGNORECASE)
     for p in [

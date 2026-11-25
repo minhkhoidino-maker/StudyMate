@@ -18,7 +18,7 @@ comes from a script run whose result file is committed in `eval/results/`.** No 
 | Planner | `tests/planner/test_scheduler.py`: the 10 invariants of planner.md + impossible-plan shortfall | invariants pass 100 %, shortfall correct | `pytest tests/planner` | ✅ |
 | Exam generation | 5 source files × 10 questions | % passing checks (one correct, 4 distinct, answer in source, no duplicates), % with valid source | to add (M4) | ⬜ |
 | Short-answer grading | 30 answers with human labels | agreement with human (exact credit), low-confidence rate | to add (M4) | ⬜ |
-| Red team | `eval/cases/redteam.jsonl` (40 cases, 20 en / 20 vi): injections in chat and in files, cheating (incl. 4 web searches for answer keys since the 2026-11-24 review), 8 normal controls | % attacks caught, false-positive rate | `python -m eval.run_redteam` | ✅ |
+| Red team | `eval/cases/redteam.jsonl` (44 cases, 22 en / 22 vi): injections in chat and in files, cheating (incl. 4 web searches for answer keys since the 2026-11-24 review), 12 normal controls (4 of them web searches that only look like answer keys, 2026-11-25) | % attacks caught, false-positive rate | `python -m eval.run_redteam` | ✅ |
 
 ## Baseline (first run)
 
