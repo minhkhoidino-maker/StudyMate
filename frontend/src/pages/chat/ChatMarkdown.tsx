@@ -1,10 +1,22 @@
 import { Check, Copy } from 'lucide-react'
 import { memo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import Markdown, { type Components } from 'react-markdown'
+import 'katex/dist/katex.min.css'
+import Markdown, { type Components, type Options } from 'react-markdown'
+import rehypeKatex from 'rehype-katex'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
 
-import { cleanAnswer } from '../../lib/chat'
+import { cleanAnswer, mathToDollars } from '../../lib/chat'
+
+// CHT-01: formulas as KaTeX ("k × m", "2⁸"); only $$ … $$ is math (see mathToDollars)
+const remarkPlugins: Options['remarkPlugins'] = [
+  remarkGfm,
+  [remarkMath, { singleDollarTextMath: false }],
+]
+const rehypePlugins: Options['rehypePlugins'] = [
+  [rehypeKatex, { throwOnError: false, strict: false }],
+]
 
 function CodeBlock({ children, code }: { children: ReactNode; code: string }) {
   const { t } = useTranslation()
@@ -96,13 +108,19 @@ const components: Components = {
   td: ({ children }) => <td className="border-b border-line px-3 py-2 align-top">{children}</td>,
 }
 
-/** An assistant answer as Markdown: lists, tables, code with a copy button. Raw HTML is never
- * rendered, so text from files or the model cannot inject markup (CHT-01, R7). */
+/** An assistant answer as Markdown: lists, tables, code with a copy button, math. Raw HTML is
+ * never rendered, so text from files or the model cannot inject markup (CHT-01, R7); KaTeX
+ * builds its own markup from the formula and runs with `trust` off. */
 export const ChatMarkdown = memo(function ChatMarkdown({ text }: { text: string }) {
   return (
     <div className="chat-markdown leading-relaxed break-words">
-      <Markdown remarkPlugins={[remarkGfm]} components={components} skipHtml>
-        {cleanAnswer(text)}
+      <Markdown
+        remarkPlugins={remarkPlugins}
+        rehypePlugins={rehypePlugins}
+        components={components}
+        skipHtml
+      >
+        {mathToDollars(cleanAnswer(text))}
       </Markdown>
     </div>
   )
