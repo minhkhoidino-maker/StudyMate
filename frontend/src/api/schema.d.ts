@@ -164,6 +164,26 @@ export interface paths {
     patch: operations['update_ai_key_api_v1_settings_ai_key_patch']
     trace?: never
   }
+  '/api/v1/settings/ai-usage': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Ai Usage
+     * @description Tokens the student's chats used today and in the last 7 days, per AI service (SET-05).
+     */
+    get: operations['get_ai_usage_api_v1_settings_ai_usage_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/settings/ai-key/test': {
     parameters: {
       query?: never
@@ -1833,6 +1853,32 @@ export interface components {
       id: string
       /** Score */
       score: number
+    }
+    /** AiProviderUsage */
+    AiProviderUsage: {
+      /** Provider */
+      provider: string
+      /** Requests */
+      requests: number
+      /** Tokens In */
+      tokens_in: number
+      /** Tokens Out */
+      tokens_out: number
+      /** Tokens Per Minute */
+      tokens_per_minute?: number | null
+    }
+    /** AiUsage */
+    AiUsage: {
+      /**
+       * Today
+       * @default []
+       */
+      today: components['schemas']['AiProviderUsage'][]
+      /**
+       * Last 7 Days
+       * @default []
+       */
+      last_7_days: components['schemas']['AiProviderUsage'][]
     }
     /** Answer */
     Answer: {
@@ -3943,6 +3989,37 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AiKeyPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_ai_usage_api_v1_settings_ai_usage_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiUsage']
         }
       }
       /** @description Validation Error */

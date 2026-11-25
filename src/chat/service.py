@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from src.ai.llm import get_llm
 from src.auth import ai_key
+from src.auth.ai_usage import usage_label
 from src.core.errors import AppError
 from src.db import utcnow
 from src.models.schemas import ChatSend, Request, Response, Route
@@ -77,6 +78,9 @@ def send_message(db: Session, user: UserRow, body: ChatSend) -> Response:
             checks_passed=response.checks_passed,
             llm_calls=llm.calls,
             latency_ms=int((time.perf_counter() - started) * 1000),
+            provider=usage_label(llm.main_provider),  # v1.12, SET-05
+            tokens_in=llm.tokens_in,
+            tokens_out=llm.tokens_out,
         )
     )
     if not user.save_chat_history:  # SET-05: keep only the anonymous log row, no texts
