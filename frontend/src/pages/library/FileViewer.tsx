@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Download, MessageCircle, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -26,7 +26,7 @@ const IMAGE_TYPES = ['png', 'jpg', 'jpeg', 'webp']
 function highlight(text: string, passage: string | null): [string, string, string] | null {
   if (!passage) return null
   const words = passage.trim().split(/\s+/).slice(0, 12)
-  if (words.length < 3) return null
+  if (words.length < 2) return null
   const pattern = new RegExp(
     words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'),
     'i',
@@ -69,6 +69,12 @@ export function FileViewer({
     () => (text.data && page === initialPage ? highlight(text.data.text, passage) : null),
     [text.data, page, initialPage, passage],
   )
+  const markRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (parts && tab === 'text') {
+      markRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [parts, tab])
 
   if (file.isLoading) return <Loading />
   if (file.isError) return <ErrorState message={t('library.sourceGone')} />
@@ -160,6 +166,7 @@ export function FileViewer({
       )}
       {tab === 'original' && !isImage && (
         <iframe
+          key={`${f.id}:${page}`}
           title={f.name}
           src={`${downloadUrl(f.id)}#page=${page}`}
           className="h-[70vh] w-full rounded-md bg-surface-2"
@@ -178,7 +185,7 @@ export function FileViewer({
             {parts ? (
               <>
                 {parts[0]}
-                <mark className="rounded-sm bg-warn-soft px-0.5 text-ink">{parts[1]}</mark>
+                <mark ref={markRef} className="rounded-sm bg-warn-soft px-0.5 text-ink">{parts[1]}</mark>
                 {parts[2]}
               </>
             ) : (

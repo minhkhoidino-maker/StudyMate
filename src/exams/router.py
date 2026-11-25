@@ -1,6 +1,6 @@
 """Exam API routes. Owner: member 4. Contract: docs/api.md."""
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from src.auth.deps import current_user, writable_user
@@ -136,6 +136,17 @@ def get_question_source(
 ) -> Source:
     """File, page and the sentence that carries the answer (EXM-21)."""
     return service.question_source(db, user, question_id)
+
+
+@router.get("/questions/{question_id}/references", response_model=list[Source])
+def get_question_references(
+    question_id: int,
+    limit: int = Query(3, ge=1, le=5),
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[Source]:
+    """Smart cross-references from a seen question to matching lecture pages (EXM-21, LIB-06)."""
+    return service.question_references(db, user, question_id, limit=limit)
 
 
 @router.post("/questions/{question_id}/why", response_model=WhyExplanation)

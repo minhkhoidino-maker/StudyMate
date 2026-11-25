@@ -149,6 +149,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | PATCH | /questions/{id} | QuestionUpdate → QuestionReview (sets edited=true; `QUESTION_HIDDEN` while unverified) | EXM-04, EXM-16 | ✅ |
 | DELETE | /questions/{id} | → 204 | EXM-04 | ✅ |
 | GET | /questions/{id}/source | → Source (`snippet` = the one sentence of the passage that best matches the question and its answer) | EXM-21 | ✅ |
+| GET | /questions/{id}/references?limit=3 | → list[Source] (smart cross-references: primary source first when available, plus top matching lecture pages via hybrid retrieval; 1–5 items) | EXM-21, LIB-06 | ✅ |
 | POST | /questions/{id}/why | WhyRequest `{answer}` → WhyExplanation (`text`: why the key is right and the student's answer is not, written by the AI from the source passage and stored per answer; `sentence`; `from_ai=false` → the stored explanation when the AI is down) | EXM-22 | ✅ |
 | POST | /questions/{id}/report | QuestionReport → QuestionReview (status=reported; with `attempt_id` that attempt stops counting the question and its score is recounted) | EXM-17 | ✅ |
 | POST | /questions/{id}/recheck | – → AnswerProposal (the AI answers again from the source passage without seeing the stored answer; `agrees`, `supported` are computed by code; saves nothing; 503 without AI) | EXM-17 | ✅ |

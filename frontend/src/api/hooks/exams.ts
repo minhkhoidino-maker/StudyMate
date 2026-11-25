@@ -96,6 +96,7 @@ function useQuestionChanged() {
     qc.invalidateQueries({ queryKey: ['questions'] })
     qc.invalidateQueries({ queryKey: ['exams'] })
     qc.invalidateQueries({ queryKey: ['question-source'] })
+    qc.invalidateQueries({ queryKey: ['question-references'] })
     qc.invalidateQueries({ queryKey: ['progress'] })
   }
 }
@@ -144,6 +145,16 @@ export function useQuestionSource(questionId: number | null, enabled = true) {
   return useQuery({
     queryKey: ['question-source', questionId],
     queryFn: () => api<Source>(`/questions/${questionId}/source`),
+    enabled: enabled && questionId !== null,
+    retry: false,
+  })
+}
+
+/** Smart cross-references from a seen question to matching lecture pages (EXM-21, LIB-06). */
+export function useQuestionReferences(questionId: number | null, enabled = true, limit = 3) {
+  return useQuery({
+    queryKey: ['question-references', questionId, limit],
+    queryFn: () => api<Source[]>(`/questions/${questionId}/references?limit=${limit}`),
     enabled: enabled && questionId !== null,
     retry: false,
   })
