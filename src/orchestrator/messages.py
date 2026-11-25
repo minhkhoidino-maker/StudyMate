@@ -130,6 +130,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": 'Here is a plan preview. Nothing changes until you press "Add to schedule".',
         "vi": 'Đây là bản xem trước kế hoạch. Lịch chỉ thay đổi khi bạn bấm "Thêm vào lịch".',
     },
+    "plan_in_words": {
+        "en": "You have no course yet, so here is the plan in words; nothing was added to your "
+        "schedule.",
+        "vi": "Bạn chưa có môn học nào, nên mình gợi ý kế hoạch bằng chữ; chưa có gì được thêm "
+        "vào lịch.",
+    },
     "no_tasks_to_plan": {
         "en": 'You have no open tasks to plan. Tell me a deadline, e.g. "OOP lab due Friday, 4h".',
         "vi": (

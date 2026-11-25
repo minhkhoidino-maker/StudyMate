@@ -563,7 +563,13 @@ def plan_by_chat(ctx: "Context") -> Response:
     try:
         parsed = planner.parse_tasks(ctx.db, ctx.user, ctx.request.text, ctx.llm)
     except AppError as exc:
-        return Response(route=Route.planner, text=exc.message)
+        if exc.code != "NO_COURSE":
+            return Response(route=Route.planner, text=exc.message)
+        # CHT-05: with no course yet the teacher writes the plan in words and saves nothing,
+        # instead of answering "Add a course first" (Hà's TEST_AI cases 06, 09, 11)
+        answer = answer_question(ctx)
+        answer.text = f"{msg('plan_in_words', ctx.lang)}\n\n{answer.text}"
+        return answer
     if parsed.tasks:
         card = planner.task_card(parsed)
         return Response(
