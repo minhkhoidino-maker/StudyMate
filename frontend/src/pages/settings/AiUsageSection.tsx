@@ -28,7 +28,9 @@ export function AiUsageSection() {
       <ul className="flex flex-col divide-y divide-line">
         {rows.map((row) => (
           <li key={row.provider} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
-            <span className="font-medium">{providerName(row.provider)}</span>
+            <span className="font-medium" translate="no">
+              {providerName(row.provider)}
+            </span>
             <span className="text-sm text-muted">
               {t('aiUsage.requests', { count: row.requests })}
             </span>
@@ -39,7 +41,7 @@ export function AiUsageSection() {
                 answered: number.format(row.tokens_out),
               })}
             </span>
-            {row.tokens_per_minute && (
+            {row.tokens_per_minute != null && (
               <span className="w-full text-xs text-muted">
                 {t('aiUsage.limit', { limit: number.format(row.tokens_per_minute) })}
               </span>
@@ -53,18 +55,18 @@ export function AiUsageSection() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <p className="flex items-center gap-2 font-medium">
+        <h2 className="flex items-center gap-2 font-medium">
           <Gauge size={16} strokeWidth={1.5} aria-hidden />
           {t('aiUsage.title')}
-        </p>
+        </h2>
         <p className="text-sm text-muted">{t('aiUsage.intro')}</p>
       </div>
       <div className="flex flex-col gap-1 rounded-md bg-surface-2 p-4">
-        <p className="text-sm font-medium">{t('aiUsage.today')}</p>
+        <h3 className="text-sm font-medium">{t('aiUsage.today')}</h3>
         {rowsOf(usage.data?.today ?? [])}
       </div>
       <div className="flex flex-col gap-1 rounded-md bg-surface-2 p-4">
-        <p className="text-sm font-medium">{t('aiUsage.week')}</p>
+        <h3 className="text-sm font-medium">{t('aiUsage.week')}</h3>
         {rowsOf(usage.data?.last_7_days ?? [])}
       </div>
     </div>
