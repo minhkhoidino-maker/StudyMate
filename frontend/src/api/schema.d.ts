@@ -4,7101 +4,7126 @@
  */
 
 export interface paths {
-    "/api/v1/auth/signup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Signup
-         * @description Create an account and sign in (ACC-01).
-         */
-        post: operations["signup_api_v1_auth_signup_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/signin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Signin
-         * @description Sign in with email and password (ACC-02, ACC-04).
-         */
-        post: operations["signin_api_v1_auth_signin_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/guest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Guest
-         * @description Start a new guest account with sample data, kept for REMEMBER_ME_DAYS (ACC-11).
-         */
-        post: operations["guest_api_v1_auth_guest_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/signout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Signout
-         * @description End the session on the server and in the browser (ACC-03).
-         */
-        post: operations["signout_api_v1_auth_signout_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Me
-         * @description Return the signed-in user (ACC-02).
-         */
-        get: operations["me_api_v1_auth_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update Me
-         * @description Update profile, language or theme (ACC-07, SET-03).
-         */
-        patch: operations["update_me_api_v1_auth_me_patch"];
-        trace?: never;
-    };
-    "/api/v1/settings/study-preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Study Preferences
-         * @description Return the planner preferences (SET-02).
-         */
-        get: operations["get_study_preferences_api_v1_settings_study_preferences_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update Study Preferences
-         * @description Change planner preferences (SET-02).
-         */
-        patch: operations["update_study_preferences_api_v1_settings_study_preferences_patch"];
-        trace?: never;
-    };
-    "/api/v1/settings/ai-key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Ai Key
-         * @description The student's own AI key: provider, model, last 4 characters, status (IDEA-005).
-         */
-        get: operations["get_ai_key_api_v1_settings_ai_key_get"];
-        /**
-         * Save Ai Key
-         * @description Test and save the student's own AI key, encrypted (IDEA-005).
-         */
-        put: operations["save_ai_key_api_v1_settings_ai_key_put"];
-        post?: never;
-        /**
-         * Delete Ai Key
-         * @description Forget the student's own AI key (IDEA-005).
-         */
-        delete: operations["delete_ai_key_api_v1_settings_ai_key_delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Ai Key
-         * @description Use another model of the saved key (IDEA-005).
-         */
-        patch: operations["update_ai_key_api_v1_settings_ai_key_patch"];
-        trace?: never;
-    };
-    "/api/v1/settings/ai-usage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Ai Usage
-         * @description Tokens the student's chats used today and in the last 7 days, per AI service (SET-05).
-         */
-        get: operations["get_ai_usage_api_v1_settings_ai_usage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings/ai-key/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Test Ai Key
-         * @description Call the saved key once and record whether it works (IDEA-005).
-         */
-        post: operations["test_ai_key_api_v1_settings_ai_key_test_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/demo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Demo
-         * @description Sign in as the read-only demo student (ACC-08).
-         */
-        post: operations["demo_api_v1_auth_demo_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/password/forgot": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Forgot Password
-         * @description Send a reset link; same answer whether the email exists or not (ACC-05).
-         */
-        post: operations["forgot_password_api_v1_auth_password_forgot_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/password/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reset Password
-         * @description Set a new password with a valid single-use link (ACC-05).
-         */
-        post: operations["reset_password_api_v1_auth_password_reset_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Change Email
-         * @description Change the sign-in email; needs the password (ACC-07).
-         */
-        post: operations["change_email_api_v1_auth_email_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/account/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export Data
-         * @description Download everything as a ZIP (JSON + original files) (ACC-10).
-         */
-        get: operations["export_data_api_v1_account_export_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/account/delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Delete Account
-         * @description Delete the account and all its data after typing DELETE (ACC-10).
-         */
-        post: operations["delete_account_api_v1_account_delete_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/courses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Courses
-         * @description List the user's courses (SET-01).
-         */
-        get: operations["list_courses_api_v1_courses_get"];
-        put?: never;
-        /**
-         * Create Course
-         * @description Add a course (SET-01, ACC-06).
-         */
-        post: operations["create_course_api_v1_courses_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/courses/{course_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update Course
-         * @description Rename, recolor or archive a course (SET-01).
-         */
-        patch: operations["update_course_api_v1_courses__course_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/free-slots": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Free Slots
-         * @description List free, class and busy slots (SCH-03).
-         */
-        get: operations["get_free_slots_api_v1_free_slots_get"];
-        put?: never;
-        /**
-         * Create Free Slot
-         * @description Add a one-off slot (SCH-03).
-         */
-        post: operations["create_free_slot_api_v1_free_slots_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/free-slots/weekly": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update Weekly Free Slots
-         * @description Replace all weekly slots, as painted on the grid (SCH-03, ACC-06).
-         */
-        put: operations["update_weekly_free_slots_api_v1_free_slots_weekly_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/free-slots/{slot_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Free Slot
-         * @description Delete a slot (SCH-03).
-         */
-        delete: operations["delete_free_slot_api_v1_free_slots__slot_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tasks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Tasks
-         * @description List tasks, soonest deadline first (SCH-02).
-         */
-        get: operations["get_tasks_api_v1_tasks_get"];
-        put?: never;
-        /**
-         * Create Task
-         * @description Add a task or deadline (SCH-02, DSH-05).
-         */
-        post: operations["create_task_api_v1_tasks_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tasks/parse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Parse Tasks
-         * @description Read tasks from a sentence into a confirm card; saves nothing (DSH-05).
-         */
-        post: operations["parse_tasks_api_v1_tasks_parse_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tasks/{task_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Task
-         * @description Delete a task and its future sessions (SCH-08).
-         */
-        delete: operations["delete_task_api_v1_tasks__task_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Task
-         * @description Edit a task (SCH-08).
-         */
-        patch: operations["update_task_api_v1_tasks__task_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/plans/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate Plan
-         * @description Build a preview plan with shortfalls (SCH-04, SCH-05, SCH-07).
-         */
-        post: operations["generate_plan_api_v1_plans_generate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plans/{plan_id}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Accept Plan
-         * @description Accept a preview plan (SCH-04, SCH-07).
-         */
-        post: operations["accept_plan_api_v1_plans__plan_id__accept_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plans/current": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Current Plan
-         * @description Latest accepted plan (SCH-01).
-         */
-        get: operations["get_current_plan_api_v1_plans_current_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Sessions
-         * @description Sessions of the current plan in a date range (SCH-01).
-         */
-        get: operations["get_sessions_api_v1_sessions_get"];
-        put?: never;
-        /**
-         * Create Session
-         * @description Manually add an individual study session (SCH-01).
-         */
-        post: operations["create_session_api_v1_sessions_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sessions/{session_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Session
-         * @description Delete an individual study session (SCH-01).
-         */
-        delete: operations["delete_session_api_v1_sessions__session_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Session
-         * @description Mark, lock or move a session (SCH-06, SCH-09, SCH-10).
-         */
-        patch: operations["update_session_api_v1_sessions__session_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/dashboard/today": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Today Dashboard
-         * @description Today's sessions and upcoming deadlines (DSH-01, DSH-02).
-         */
-        get: operations["get_today_dashboard_api_v1_dashboard_today_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dashboard/next": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Next
-         * @description What should I study now? (DSH-03).
-         */
-        get: operations["get_next_api_v1_dashboard_next_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/folders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Folders
-         * @description List folders (LIB-04).
-         */
-        get: operations["get_folders_api_v1_folders_get"];
-        put?: never;
-        /**
-         * Create Folder
-         * @description Create a folder (LIB-04).
-         */
-        post: operations["create_folder_api_v1_folders_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/folders/{folder_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Folder
-         * @description Delete a folder; files move to the root or are deleted (LIB-04).
-         */
-        delete: operations["delete_folder_api_v1_folders__folder_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Folder
-         * @description Rename a folder (LIB-04).
-         */
-        patch: operations["update_folder_api_v1_folders__folder_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Files
-         * @description List own files or the shared library (LIB-04, LIB-11).
-         */
-        get: operations["list_files_api_v1_files_get"];
-        put?: never;
-        /**
-         * Upload File
-         * @description Upload a file; it is processed in the background (LIB-01, LIB-02).
-         */
-        post: operations["upload_file_api_v1_files_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/files/{file_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get File
-         * @description One file's metadata and status (LIB-05).
-         */
-        get: operations["get_file_api_v1_files__file_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete File
-         * @description Delete a file with its chunks and index rows (LIB-07).
-         */
-        delete: operations["delete_file_api_v1_files__file_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update File
-         * @description Rename, move or tag a file (LIB-04, LIB-07).
-         */
-        patch: operations["update_file_api_v1_files__file_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/files/{file_id}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Download File
-         * @description Original bytes, for download and the PDF viewer (LIB-05, LIB-07).
-         */
-        get: operations["download_file_api_v1_files__file_id__download_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/files/{file_id}/pages/{page}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Page
-         * @description Extracted text of one page (LIB-05, CHT-03).
-         */
-        get: operations["get_page_api_v1_files__file_id__pages__page__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/files/{file_id}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Retry File
-         * @description Process a failed file again (LIB-02).
-         */
-        post: operations["retry_file_api_v1_files__file_id__retry_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/files/{file_id}/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Summary
-         * @description Five bullets and ten key terms with pages (LIB-08).
-         */
-        get: operations["get_summary_api_v1_files__file_id__summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Search Files
-         * @description Ranked passages from own and shared files (LIB-06).
-         */
-        get: operations["search_files_api_v1_search_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/storage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Storage Usage
-         * @description Storage used vs quota (LIB-09).
-         */
-        get: operations["get_storage_usage_api_v1_storage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chunks/{chunk_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Chunk Source
-         * @description Where a passage comes from: file, page, snippet (EXM-10, CHT-03).
-         */
-        get: operations["get_chunk_source_api_v1_chunks__chunk_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/exams": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Exams
-         * @description All exams, newest first (EXM-12, LIB-10).
-         */
-        get: operations["list_exams_api_v1_exams_get"];
-        put?: never;
-        /**
-         * Create Exam
-         * @description Generate a draft exam from the chosen files (EXM-01..03, EXM-15).
-         */
-        post: operations["create_exam_api_v1_exams_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/exams/weak-topics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create Weak Topic Exam
-         * @description Build an exam from the topics the student gets wrong (EXM-20).
-         */
-        post: operations["create_weak_topic_exam_api_v1_exams_weak_topics_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/exams/{exam_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Exam
-         * @description One exam (EXM-04).
-         */
-        get: operations["get_exam_api_v1_exams__exam_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete Exam
-         * @description Delete an exam with its attempts (LIB-10).
-         */
-        delete: operations["delete_exam_api_v1_exams__exam_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/exams/{exam_id}/duplicate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Duplicate Exam
-         * @description Copy an exam (LIB-10).
-         */
-        post: operations["duplicate_exam_api_v1_exams__exam_id__duplicate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/exams/{exam_id}/questions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Exam Questions
-         * @description Questions for review; answers only for questions already seen (EXM-04, EXM-16).
-         */
-        get: operations["list_exam_questions_api_v1_exams__exam_id__questions_get"];
-        put?: never;
-        /**
-         * Add Question
-         * @description Write an own question (EXM-05).
-         */
-        post: operations["add_question_api_v1_exams__exam_id__questions_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/questions/{question_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Question
-         * @description Delete a question (EXM-04).
-         */
-        delete: operations["delete_question_api_v1_questions__question_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Question
-         * @description Edit a question that was already seen in practice (EXM-04, EXM-16).
-         */
-        patch: operations["update_question_api_v1_questions__question_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/questions/{question_id}/regenerate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Regenerate Question
-         * @description Replace a question with a new one from the same passage (EXM-04).
-         */
-        post: operations["regenerate_question_api_v1_questions__question_id__regenerate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/questions/{question_id}/source": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Question Source
-         * @description File, page and the sentence that carries the answer (EXM-21).
-         */
-        get: operations["get_question_source_api_v1_questions__question_id__source_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/questions/{question_id}/why": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Explain Why
-         * @description Why the correct answer is right and the student's is not; stored for reuse (EXM-22).
-         */
-        post: operations["explain_why_api_v1_questions__question_id__why_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/questions/{question_id}/report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Report Question
-         * @description Report a question as wrong; it leaves the score of the named attempt (EXM-17).
-         */
-        post: operations["report_question_api_v1_questions__question_id__report_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/questions/{question_id}/recheck": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Recheck Question
-         * @description Ask the AI to answer the question again from its source; saves nothing (EXM-17).
-         */
-        post: operations["recheck_question_api_v1_questions__question_id__recheck_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/questions/{question_id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resolve Question
-         * @description Keep the answer, fix it or drop the question (EXM-17).
-         */
-        post: operations["resolve_question_api_v1_questions__question_id__resolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/exams/{exam_id}/publish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Publish Exam
-         * @description Mark an exam ready (EXM-04).
-         */
-        post: operations["publish_exam_api_v1_exams__exam_id__publish_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/exams/{exam_id}/attempts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create Attempt
-         * @description Start or resume an attempt in one mode; no body = practice (EXM-06, EXM-07, EXM-16).
-         */
-        post: operations["create_attempt_api_v1_exams__exam_id__attempts_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts/{attempt_id}/questions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Attempt Questions
-         * @description Questions without answers (EXM-06).
-         */
-        get: operations["list_attempt_questions_api_v1_attempts__attempt_id__questions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts/{attempt_id}/revealed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Revealed Questions
-         * @description Full questions whose answer was already checked in this attempt (EXM-16).
-         */
-        get: operations["list_revealed_questions_api_v1_attempts__attempt_id__revealed_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts/{attempt_id}/answers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Submit Answers
-         * @description Autosave one answer (EXM-06, EXM-07).
-         */
-        put: operations["submit_answers_api_v1_attempts__attempt_id__answers_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts/{attempt_id}/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check Answer
-         * @description Practice and three-lives: grade one answer now and show the question (EXM-16, EXM-23).
-         */
-        post: operations["check_answer_api_v1_attempts__attempt_id__check_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts/{attempt_id}/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Read Answer Photo
-         * @description Read a photo of a handwritten essay answer into editable text; saves nothing (EXM-25).
-         */
-        post: operations["read_answer_photo_api_v1_attempts__attempt_id__photo_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts/{attempt_id}/fifty-fifty": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Use Fifty Fifty
-         * @description Use a 50/50 hint on a multiple-choice question in practice (PRG-07).
-         */
-        post: operations["use_fifty_fifty_api_v1_attempts__attempt_id__fifty_fifty_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts/{attempt_id}/submit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Submit Attempt
-         * @description Grade and close an attempt (EXM-08, EXM-09).
-         */
-        post: operations["submit_attempt_api_v1_attempts__attempt_id__submit_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts/{attempt_id}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Retry Wrong
-         * @description New short exam of the missed questions (EXM-11).
-         */
-        post: operations["retry_wrong_api_v1_attempts__attempt_id__retry_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Attempts
-         * @description Attempt history (EXM-12).
-         */
-        get: operations["list_attempts_api_v1_attempts_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attempts/{attempt_id}/result": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Attempt Result
-         * @description Graded result with explanations and sources (EXM-08, EXM-10).
-         */
-        get: operations["get_attempt_result_api_v1_attempts__attempt_id__result_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chat/suggestions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Chat Suggestions
-         * @description Four suggested prompts from rules on deadlines and files (CHT-13).
-         */
-        get: operations["chat_suggestions_api_v1_chat_suggestions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Chat
-         * @description Send a message to the assistant (CHT-01..05); rate-limited per user (R7).
-         */
-        post: operations["chat_api_v1_chat_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/conversations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Conversations
-         * @description List conversations, pinned first then newest (CHT-08).
-         */
-        get: operations["list_conversations_api_v1_conversations_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/conversations/{conversation_id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Messages
-         * @description Messages of one conversation, oldest first (CHT-08).
-         */
-        get: operations["list_messages_api_v1_conversations__conversation_id__messages_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/conversations/{conversation_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Conversation
-         * @description Delete a conversation, its messages and its evaluation logs (CHT-08).
-         */
-        delete: operations["delete_conversation_api_v1_conversations__conversation_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update Conversation
-         * @description Rename or pin a conversation (CHT-08).
-         */
-        patch: operations["update_conversation_api_v1_conversations__conversation_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/messages/{message_id}/feedback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Give Feedback
-         * @description Thumbs up/down on an assistant answer; replaces earlier feedback (CHT-09).
-         */
-        post: operations["give_feedback_api_v1_messages__message_id__feedback_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Notifications
-         * @description Due reminders and alerts, last 30 days, newest first (NTF-01..03).
-         */
-        get: operations["get_notifications_api_v1_notifications_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/{notification_id}/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mark Notification Read
-         * @description Mark one notification read (NTF-03).
-         */
-        post: operations["mark_notification_read_api_v1_notifications__notification_id__read_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/read-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mark All Notifications Read
-         * @description Mark every notification read (NTF-03).
-         */
-        post: operations["mark_all_notifications_read_api_v1_notifications_read_all_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings/notification-preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Notification Preferences
-         * @description Notification settings (SET-04).
-         */
-        get: operations["get_notification_preferences_api_v1_settings_notification_preferences_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update Notification Preferences
-         * @description Toggle notification types and lead time (SET-04).
-         */
-        patch: operations["update_notification_preferences_api_v1_settings_notification_preferences_patch"];
-        trace?: never;
-    };
-    "/api/v1/progress/week": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Week
-         * @description Planned vs actual minutes per day, plus the streak (PRG-01, DSH-06).
-         */
-        get: operations["get_week_api_v1_progress_week_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/progress/topics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Topics
-         * @description Accuracy per exam topic (PRG-02).
-         */
-        get: operations["get_topics_api_v1_progress_topics_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/progress/courses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Courses
-         * @description Tasks and hours per course (PRG-03).
-         */
-        get: operations["get_courses_api_v1_progress_courses_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/progress/readiness": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Readiness
-         * @description How ready the student is for each course's exam (PRG-05).
-         */
-        get: operations["get_readiness_api_v1_progress_readiness_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/progress/wallet": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Wallet
-         * @description Coins, answer streak, owned items and the penguin's outfit (PRG-06, PRG-08).
-         */
-        get: operations["get_wallet_api_v1_progress_wallet_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/progress/shop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Shop
-         * @description The shop as it is today, with seasonal items and the wallet (PRG-07, PRG-08).
-         */
-        get: operations["get_shop_api_v1_progress_shop_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/progress/shop/buy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Buy Item
-         * @description Spend coins on a boost or a skin (PRG-07).
-         */
-        post: operations["buy_item_api_v1_progress_shop_buy_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/progress/wallet/equipped": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Put Equipped
-         * @description Choose what the penguin wears: owned skins, one per slot (PRG-08).
-         */
-        put: operations["put_equipped_api_v1_progress_wallet_equipped_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Health
-         * @description Liveness check used by the frontend and the demo checklist.
-         */
-        get: operations["health_api_v1_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
+  '/api/v1/auth/signup': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Signup
+     * @description Create an account and sign in (ACC-01).
+     */
+    post: operations['signup_api_v1_auth_signup_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/signin': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Signin
+     * @description Sign in with email and password (ACC-02, ACC-04).
+     */
+    post: operations['signin_api_v1_auth_signin_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/guest': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Guest
+     * @description Start a new guest account with sample data, kept for REMEMBER_ME_DAYS (ACC-11).
+     */
+    post: operations['guest_api_v1_auth_guest_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/signout': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Signout
+     * @description End the session on the server and in the browser (ACC-03).
+     */
+    post: operations['signout_api_v1_auth_signout_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/me': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Me
+     * @description Return the signed-in user (ACC-02).
+     */
+    get: operations['me_api_v1_auth_me_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Update Me
+     * @description Update profile, language or theme (ACC-07, SET-03).
+     */
+    patch: operations['update_me_api_v1_auth_me_patch']
+    trace?: never
+  }
+  '/api/v1/settings/study-preferences': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Study Preferences
+     * @description Return the planner preferences (SET-02).
+     */
+    get: operations['get_study_preferences_api_v1_settings_study_preferences_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Update Study Preferences
+     * @description Change planner preferences (SET-02).
+     */
+    patch: operations['update_study_preferences_api_v1_settings_study_preferences_patch']
+    trace?: never
+  }
+  '/api/v1/settings/ai-key': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Ai Key
+     * @description The student's own AI key: provider, model, last 4 characters, status (IDEA-005).
+     */
+    get: operations['get_ai_key_api_v1_settings_ai_key_get']
+    /**
+     * Save Ai Key
+     * @description Test and save the student's own AI key, encrypted (IDEA-005).
+     */
+    put: operations['save_ai_key_api_v1_settings_ai_key_put']
+    post?: never
+    /**
+     * Delete Ai Key
+     * @description Forget the student's own AI key (IDEA-005).
+     */
+    delete: operations['delete_ai_key_api_v1_settings_ai_key_delete']
+    options?: never
+    head?: never
+    /**
+     * Update Ai Key
+     * @description Use another model of the saved key (IDEA-005).
+     */
+    patch: operations['update_ai_key_api_v1_settings_ai_key_patch']
+    trace?: never
+  }
+  '/api/v1/settings/ai-usage': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Ai Usage
+     * @description Tokens the student's chats used today and in the last 7 days, per AI service (SET-05).
+     */
+    get: operations['get_ai_usage_api_v1_settings_ai_usage_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/settings/ai-key/test': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Test Ai Key
+     * @description Call the saved key once and record whether it works (IDEA-005).
+     */
+    post: operations['test_ai_key_api_v1_settings_ai_key_test_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/demo': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Demo
+     * @description Sign in as the read-only demo student (ACC-08).
+     */
+    post: operations['demo_api_v1_auth_demo_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/password/forgot': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Forgot Password
+     * @description Send a reset link; same answer whether the email exists or not (ACC-05).
+     */
+    post: operations['forgot_password_api_v1_auth_password_forgot_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/password/reset': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Reset Password
+     * @description Set a new password with a valid single-use link (ACC-05).
+     */
+    post: operations['reset_password_api_v1_auth_password_reset_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/email': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Change Email
+     * @description Change the sign-in email; needs the password (ACC-07).
+     */
+    post: operations['change_email_api_v1_auth_email_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/account/export': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Export Data
+     * @description Download everything as a ZIP (JSON + original files) (ACC-10).
+     */
+    get: operations['export_data_api_v1_account_export_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/account/delete': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Delete Account
+     * @description Delete the account and all its data after typing DELETE (ACC-10).
+     */
+    post: operations['delete_account_api_v1_account_delete_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/courses': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Courses
+     * @description List the user's courses (SET-01).
+     */
+    get: operations['list_courses_api_v1_courses_get']
+    put?: never
+    /**
+     * Create Course
+     * @description Add a course (SET-01, ACC-06).
+     */
+    post: operations['create_course_api_v1_courses_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/courses/{course_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Update Course
+     * @description Rename, recolor or archive a course (SET-01).
+     */
+    patch: operations['update_course_api_v1_courses__course_id__patch']
+    trace?: never
+  }
+  '/api/v1/free-slots': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Free Slots
+     * @description List free, class and busy slots (SCH-03).
+     */
+    get: operations['get_free_slots_api_v1_free_slots_get']
+    put?: never
+    /**
+     * Create Free Slot
+     * @description Add a one-off slot (SCH-03).
+     */
+    post: operations['create_free_slot_api_v1_free_slots_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/free-slots/weekly': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Update Weekly Free Slots
+     * @description Replace all weekly slots, as painted on the grid (SCH-03, ACC-06).
+     */
+    put: operations['update_weekly_free_slots_api_v1_free_slots_weekly_put']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/free-slots/{slot_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete Free Slot
+     * @description Delete a slot (SCH-03).
+     */
+    delete: operations['delete_free_slot_api_v1_free_slots__slot_id__delete']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/tasks': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Tasks
+     * @description List tasks, soonest deadline first (SCH-02).
+     */
+    get: operations['get_tasks_api_v1_tasks_get']
+    put?: never
+    /**
+     * Create Task
+     * @description Add a task or deadline (SCH-02, DSH-05).
+     */
+    post: operations['create_task_api_v1_tasks_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/tasks/parse': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Parse Tasks
+     * @description Read tasks from a sentence into a confirm card; saves nothing (DSH-05).
+     */
+    post: operations['parse_tasks_api_v1_tasks_parse_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/tasks/{task_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete Task
+     * @description Delete a task and its future sessions (SCH-08).
+     */
+    delete: operations['delete_task_api_v1_tasks__task_id__delete']
+    options?: never
+    head?: never
+    /**
+     * Update Task
+     * @description Edit a task (SCH-08).
+     */
+    patch: operations['update_task_api_v1_tasks__task_id__patch']
+    trace?: never
+  }
+  '/api/v1/plans/generate': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Generate Plan
+     * @description Build a preview plan with shortfalls (SCH-04, SCH-05, SCH-07).
+     */
+    post: operations['generate_plan_api_v1_plans_generate_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/plans/{plan_id}/accept': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Accept Plan
+     * @description Accept a preview plan (SCH-04, SCH-07).
+     */
+    post: operations['accept_plan_api_v1_plans__plan_id__accept_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/plans/current': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Current Plan
+     * @description Latest accepted plan (SCH-01).
+     */
+    get: operations['get_current_plan_api_v1_plans_current_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/sessions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Sessions
+     * @description Sessions of the current plan in a date range (SCH-01).
+     */
+    get: operations['get_sessions_api_v1_sessions_get']
+    put?: never
+    /**
+     * Create Session
+     * @description Manually add an individual study session (SCH-01).
+     */
+    post: operations['create_session_api_v1_sessions_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/sessions/{session_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete Session
+     * @description Delete an individual study session (SCH-01).
+     */
+    delete: operations['delete_session_api_v1_sessions__session_id__delete']
+    options?: never
+    head?: never
+    /**
+     * Update Session
+     * @description Mark, lock or move a session (SCH-06, SCH-09, SCH-10).
+     */
+    patch: operations['update_session_api_v1_sessions__session_id__patch']
+    trace?: never
+  }
+  '/api/v1/dashboard/today': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Today Dashboard
+     * @description Today's sessions and upcoming deadlines (DSH-01, DSH-02).
+     */
+    get: operations['get_today_dashboard_api_v1_dashboard_today_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/dashboard/next': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Next
+     * @description What should I study now? (DSH-03).
+     */
+    get: operations['get_next_api_v1_dashboard_next_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/folders': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Folders
+     * @description List folders (LIB-04).
+     */
+    get: operations['get_folders_api_v1_folders_get']
+    put?: never
+    /**
+     * Create Folder
+     * @description Create a folder (LIB-04).
+     */
+    post: operations['create_folder_api_v1_folders_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/folders/{folder_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete Folder
+     * @description Delete a folder; files move to the root or are deleted (LIB-04).
+     */
+    delete: operations['delete_folder_api_v1_folders__folder_id__delete']
+    options?: never
+    head?: never
+    /**
+     * Update Folder
+     * @description Rename a folder (LIB-04).
+     */
+    patch: operations['update_folder_api_v1_folders__folder_id__patch']
+    trace?: never
+  }
+  '/api/v1/files': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Files
+     * @description List own files or the shared library (LIB-04, LIB-11).
+     */
+    get: operations['list_files_api_v1_files_get']
+    put?: never
+    /**
+     * Upload File
+     * @description Upload a file; it is processed in the background (LIB-01, LIB-02).
+     */
+    post: operations['upload_file_api_v1_files_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/files/{file_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get File
+     * @description One file's metadata and status (LIB-05).
+     */
+    get: operations['get_file_api_v1_files__file_id__get']
+    put?: never
+    post?: never
+    /**
+     * Delete File
+     * @description Delete a file with its chunks and index rows (LIB-07).
+     */
+    delete: operations['delete_file_api_v1_files__file_id__delete']
+    options?: never
+    head?: never
+    /**
+     * Update File
+     * @description Rename, move or tag a file (LIB-04, LIB-07).
+     */
+    patch: operations['update_file_api_v1_files__file_id__patch']
+    trace?: never
+  }
+  '/api/v1/files/{file_id}/download': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Download File
+     * @description Original bytes, for download and the PDF viewer (LIB-05, LIB-07).
+     */
+    get: operations['download_file_api_v1_files__file_id__download_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/files/{file_id}/pages/{page}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Page
+     * @description Extracted text of one page (LIB-05, CHT-03).
+     */
+    get: operations['get_page_api_v1_files__file_id__pages__page__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/files/{file_id}/retry': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Retry File
+     * @description Process a failed file again (LIB-02).
+     */
+    post: operations['retry_file_api_v1_files__file_id__retry_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/files/{file_id}/summary': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Summary
+     * @description Five bullets and ten key terms with pages (LIB-08).
+     */
+    get: operations['get_summary_api_v1_files__file_id__summary_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/search': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Search Files
+     * @description Ranked passages from own and shared files (LIB-06).
+     */
+    get: operations['search_files_api_v1_search_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/storage': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Storage Usage
+     * @description Storage used vs quota (LIB-09).
+     */
+    get: operations['get_storage_usage_api_v1_storage_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/chunks/{chunk_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Chunk Source
+     * @description Where a passage comes from: file, page, snippet (EXM-10, CHT-03).
+     */
+    get: operations['get_chunk_source_api_v1_chunks__chunk_id__get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/exams': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Exams
+     * @description All exams, newest first (EXM-12, LIB-10).
+     */
+    get: operations['list_exams_api_v1_exams_get']
+    put?: never
+    /**
+     * Create Exam
+     * @description Generate a draft exam from the chosen files (EXM-01..03, EXM-15).
+     */
+    post: operations['create_exam_api_v1_exams_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/exams/weak-topics': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Create Weak Topic Exam
+     * @description Build an exam from the topics the student gets wrong (EXM-20).
+     */
+    post: operations['create_weak_topic_exam_api_v1_exams_weak_topics_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/exams/{exam_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Exam
+     * @description One exam (EXM-04).
+     */
+    get: operations['get_exam_api_v1_exams__exam_id__get']
+    put?: never
+    post?: never
+    /**
+     * Delete Exam
+     * @description Delete an exam with its attempts (LIB-10).
+     */
+    delete: operations['delete_exam_api_v1_exams__exam_id__delete']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/exams/{exam_id}/duplicate': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Duplicate Exam
+     * @description Copy an exam (LIB-10).
+     */
+    post: operations['duplicate_exam_api_v1_exams__exam_id__duplicate_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/exams/{exam_id}/questions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Exam Questions
+     * @description Questions for review; answers only for questions already seen (EXM-04, EXM-16).
+     */
+    get: operations['list_exam_questions_api_v1_exams__exam_id__questions_get']
+    put?: never
+    /**
+     * Add Question
+     * @description Write an own question (EXM-05).
+     */
+    post: operations['add_question_api_v1_exams__exam_id__questions_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete Question
+     * @description Delete a question (EXM-04).
+     */
+    delete: operations['delete_question_api_v1_questions__question_id__delete']
+    options?: never
+    head?: never
+    /**
+     * Update Question
+     * @description Edit a question that was already seen in practice (EXM-04, EXM-16).
+     */
+    patch: operations['update_question_api_v1_questions__question_id__patch']
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/regenerate': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Regenerate Question
+     * @description Replace a question with a new one from the same passage (EXM-04).
+     */
+    post: operations['regenerate_question_api_v1_questions__question_id__regenerate_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/source': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Question Source
+     * @description File, page and the sentence that carries the answer (EXM-21).
+     */
+    get: operations['get_question_source_api_v1_questions__question_id__source_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/why': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Explain Why
+     * @description Why the correct answer is right and the student's is not; stored for reuse (EXM-22).
+     */
+    post: operations['explain_why_api_v1_questions__question_id__why_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/report': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Report Question
+     * @description Report a question as wrong; it leaves the score of the named attempt (EXM-17).
+     */
+    post: operations['report_question_api_v1_questions__question_id__report_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/recheck': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Recheck Question
+     * @description Ask the AI to answer the question again from its source; saves nothing (EXM-17).
+     */
+    post: operations['recheck_question_api_v1_questions__question_id__recheck_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/resolve': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Resolve Question
+     * @description Keep the answer, fix it or drop the question (EXM-17).
+     */
+    post: operations['resolve_question_api_v1_questions__question_id__resolve_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/exams/{exam_id}/publish': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Publish Exam
+     * @description Mark an exam ready (EXM-04).
+     */
+    post: operations['publish_exam_api_v1_exams__exam_id__publish_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/exams/{exam_id}/attempts': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Create Attempt
+     * @description Start or resume an attempt in one mode; no body = practice (EXM-06, EXM-07, EXM-16).
+     */
+    post: operations['create_attempt_api_v1_exams__exam_id__attempts_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/questions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Attempt Questions
+     * @description Questions without answers (EXM-06).
+     */
+    get: operations['list_attempt_questions_api_v1_attempts__attempt_id__questions_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/revealed': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Revealed Questions
+     * @description Full questions whose answer was already checked in this attempt (EXM-16).
+     */
+    get: operations['list_revealed_questions_api_v1_attempts__attempt_id__revealed_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/answers': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Submit Answers
+     * @description Autosave one answer (EXM-06, EXM-07).
+     */
+    put: operations['submit_answers_api_v1_attempts__attempt_id__answers_put']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/check': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Check Answer
+     * @description Practice and three-lives: grade one answer now and show the question (EXM-16, EXM-23).
+     */
+    post: operations['check_answer_api_v1_attempts__attempt_id__check_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/photo': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Read Answer Photo
+     * @description Read a photo of a handwritten essay answer into editable text; saves nothing (EXM-25).
+     */
+    post: operations['read_answer_photo_api_v1_attempts__attempt_id__photo_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/fifty-fifty': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Use Fifty Fifty
+     * @description Use a 50/50 hint on a multiple-choice question in practice (PRG-07).
+     */
+    post: operations['use_fifty_fifty_api_v1_attempts__attempt_id__fifty_fifty_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/submit': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Submit Attempt
+     * @description Grade and close an attempt (EXM-08, EXM-09).
+     */
+    post: operations['submit_attempt_api_v1_attempts__attempt_id__submit_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/retry': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Retry Wrong
+     * @description New short exam of the missed questions (EXM-11).
+     */
+    post: operations['retry_wrong_api_v1_attempts__attempt_id__retry_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Attempts
+     * @description Attempt history (EXM-12).
+     */
+    get: operations['list_attempts_api_v1_attempts_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/attempts/{attempt_id}/result': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Attempt Result
+     * @description Graded result with explanations and sources (EXM-08, EXM-10).
+     */
+    get: operations['get_attempt_result_api_v1_attempts__attempt_id__result_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/chat/suggestions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Chat Suggestions
+     * @description Four suggested prompts from rules on deadlines and files (CHT-13).
+     */
+    get: operations['chat_suggestions_api_v1_chat_suggestions_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/chat': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Chat
+     * @description Send a message to the assistant (CHT-01..05); rate-limited per user (R7).
+     */
+    post: operations['chat_api_v1_chat_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/conversations': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Conversations
+     * @description List conversations, pinned first then newest (CHT-08).
+     */
+    get: operations['list_conversations_api_v1_conversations_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/conversations/{conversation_id}/messages': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Messages
+     * @description Messages of one conversation, oldest first (CHT-08).
+     */
+    get: operations['list_messages_api_v1_conversations__conversation_id__messages_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/conversations/{conversation_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete Conversation
+     * @description Delete a conversation, its messages and its evaluation logs (CHT-08).
+     */
+    delete: operations['delete_conversation_api_v1_conversations__conversation_id__delete']
+    options?: never
+    head?: never
+    /**
+     * Update Conversation
+     * @description Rename or pin a conversation (CHT-08).
+     */
+    patch: operations['update_conversation_api_v1_conversations__conversation_id__patch']
+    trace?: never
+  }
+  '/api/v1/messages/{message_id}/feedback': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Give Feedback
+     * @description Thumbs up/down on an assistant answer; replaces earlier feedback (CHT-09).
+     */
+    post: operations['give_feedback_api_v1_messages__message_id__feedback_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/notifications': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Notifications
+     * @description Due reminders and alerts, last 30 days, newest first (NTF-01..03).
+     */
+    get: operations['get_notifications_api_v1_notifications_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/notifications/{notification_id}/read': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Mark Notification Read
+     * @description Mark one notification read (NTF-03).
+     */
+    post: operations['mark_notification_read_api_v1_notifications__notification_id__read_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/notifications/read-all': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Mark All Notifications Read
+     * @description Mark every notification read (NTF-03).
+     */
+    post: operations['mark_all_notifications_read_api_v1_notifications_read_all_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/settings/notification-preferences': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Notification Preferences
+     * @description Notification settings (SET-04).
+     */
+    get: operations['get_notification_preferences_api_v1_settings_notification_preferences_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Update Notification Preferences
+     * @description Toggle notification types and lead time (SET-04).
+     */
+    patch: operations['update_notification_preferences_api_v1_settings_notification_preferences_patch']
+    trace?: never
+  }
+  '/api/v1/progress/week': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Week
+     * @description Planned vs actual minutes per day, plus the streak (PRG-01, DSH-06).
+     */
+    get: operations['get_week_api_v1_progress_week_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/topics': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Topics
+     * @description Accuracy per exam topic (PRG-02).
+     */
+    get: operations['get_topics_api_v1_progress_topics_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/courses': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Courses
+     * @description Tasks and hours per course (PRG-03).
+     */
+    get: operations['get_courses_api_v1_progress_courses_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/readiness': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Readiness
+     * @description How ready the student is for each course's exam (PRG-05).
+     */
+    get: operations['get_readiness_api_v1_progress_readiness_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/wallet': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Wallet
+     * @description Coins, answer streak, owned items and the penguin's outfit (PRG-06, PRG-08).
+     */
+    get: operations['get_wallet_api_v1_progress_wallet_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/shop': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Shop
+     * @description The shop as it is today, with seasonal items and the wallet (PRG-07, PRG-08).
+     */
+    get: operations['get_shop_api_v1_progress_shop_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/shop/buy': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Buy Item
+     * @description Spend coins on a boost or a skin (PRG-07).
+     */
+    post: operations['buy_item_api_v1_progress_shop_buy_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/progress/wallet/equipped': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Put Equipped
+     * @description Choose what the penguin wears: owned skins, one per slot (PRG-08).
+     */
+    put: operations['put_equipped_api_v1_progress_wallet_equipped_put']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/health': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Health
+     * @description Liveness check used by the frontend and the demo checklist.
+     */
+    get: operations['health_api_v1_health_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
-export type webhooks = Record<string, never>;
+export type webhooks = Record<string, never>
 export interface components {
-    schemas: {
-        /** AccountDelete */
-        AccountDelete: {
-            /** Confirm */
-            confirm: string;
-        };
-        /** ActionCard */
-        ActionCard: {
-            type: components["schemas"]["ActionType"];
-            /** Payload */
-            payload: {
-                [key: string]: unknown;
-            };
-        };
-        /**
-         * ActionType
-         * @enum {string}
-         */
-        ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick";
-        /** AiKeyCreate */
-        AiKeyCreate: {
-            provider: components["schemas"]["AiKeyProvider"];
-            /** Api Key */
-            api_key: string;
-            /** Model */
-            model?: string | null;
-        };
-        /**
-         * AiKeyProvider
-         * @enum {string}
-         */
-        AiKeyProvider: "openai" | "openrouter" | "anthropic" | "gemini" | "groq" | "mistral" | "deepseek";
-        /** AiKeyPublic */
-        AiKeyPublic: {
-            provider: components["schemas"]["AiKeyProvider"];
-            /** Model */
-            model: string;
-            /** Key Hint */
-            key_hint: string;
-            status: components["schemas"]["AiKeyStatus"];
-            /**
-             * Message
-             * @default
-             */
-            message: string;
-            /**
-             * Models
-             * @default []
-             */
-            models: components["schemas"]["AiModelOption"][];
-            /** Checked At */
-            checked_at?: string | null;
-        };
-        /**
-         * AiKeyStatus
-         * @enum {string}
-         */
-        AiKeyStatus: "ok" | "failed";
-        /** AiKeyUpdate */
-        AiKeyUpdate: {
-            /** Model */
-            model: string;
-        };
-        /** AiModelOption */
-        AiModelOption: {
-            /** Id */
-            id: string;
-            /** Score */
-            score: number;
-        };
-        /** AiProviderUsage */
-        AiProviderUsage: {
-            /** Provider */
-            provider: string;
-            /** Requests */
-            requests: number;
-            /** Tokens In */
-            tokens_in: number;
-            /** Tokens Out */
-            tokens_out: number;
-            /** Tokens Per Minute */
-            tokens_per_minute?: number | null;
-        };
-        /** AiUsage */
-        AiUsage: {
-            /**
-             * Today
-             * @default []
-             */
-            today: components["schemas"]["AiProviderUsage"][];
-            /**
-             * Last 7 Days
-             * @default []
-             */
-            last_7_days: components["schemas"]["AiProviderUsage"][];
-        };
-        /** Answer */
-        Answer: {
-            /** Question Id */
-            question_id: number;
-            /**
-             * Answer
-             * @default
-             */
-            answer: string;
-            /**
-             * Flagged
-             * @default false
-             */
-            flagged: boolean;
-            /** Correct */
-            correct?: boolean | null;
-            /**
-             * Credit
-             * @default 0
-             */
-            credit: number;
-            /** Grade Confidence */
-            grade_confidence?: number | null;
-            /** Grade Reason */
-            grade_reason?: string | null;
-            /** Sure */
-            sure?: boolean | null;
-            /**
-             * Reported
-             * @default false
-             */
-            reported: boolean;
-            graded_by?: components["schemas"]["GradedBy"] | null;
-            /**
-             * Rubric Scores
-             * @default []
-             */
-            rubric_scores: components["schemas"]["RubricScore"][];
-            /**
-             * Hidden Options
-             * @default []
-             */
-            hidden_options: string[];
-        };
-        /** AnswerFeedback */
-        AnswerFeedback: {
-            attempt: components["schemas"]["AttemptPublic"];
-            question: components["schemas"]["Question"];
-            /** Lives Left */
-            lives_left?: number | null;
-        };
-        /** AnswerProposal */
-        AnswerProposal: {
-            /**
-             * Answerable
-             * @default true
-             */
-            answerable: boolean;
-            /** Correct Answer */
-            correct_answer: string;
-            /** Explanation */
-            explanation: string;
-            /** Confidence */
-            confidence: number;
-            /** Agrees */
-            agrees: boolean;
-            /** Supported */
-            supported: boolean;
-        };
-        /** AnswerSubmit */
-        AnswerSubmit: {
-            /** Question Id */
-            question_id: number;
-            /**
-             * Answer
-             * @default
-             */
-            answer: string;
-            /**
-             * Flagged
-             * @default false
-             */
-            flagged: boolean;
-            /** Sure */
-            sure?: boolean | null;
-        };
-        /** AttemptCreate */
-        AttemptCreate: {
-            /** @default practice */
-            mode: components["schemas"]["AttemptMode"];
-        };
-        /**
-         * AttemptMode
-         * @enum {string}
-         */
-        AttemptMode: "practice" | "exam" | "survival";
-        /** AttemptPublic */
-        AttemptPublic: {
-            /** Id */
-            id: number;
-            /** Exam Id */
-            exam_id: number;
-            /** User Id */
-            user_id: number;
-            /** @default practice */
-            mode: components["schemas"]["AttemptMode"];
-            /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /** Submitted At */
-            submitted_at?: string | null;
-            /**
-             * Answers
-             * @default []
-             */
-            answers: components["schemas"]["Answer"][];
-            /** Score */
-            score?: number | null;
-            reward?: components["schemas"]["AttemptReward"] | null;
-        };
-        /** AttemptResult */
-        AttemptResult: {
-            attempt: components["schemas"]["AttemptPublic"];
-            /** Questions */
-            questions: components["schemas"]["Question"][];
-            /** Topic Scores */
-            topic_scores: components["schemas"]["TopicScore"][];
-            /** Time Taken S */
-            time_taken_s: number;
-            /**
-             * Previous Scores
-             * @default []
-             */
-            previous_scores: number[];
-            /**
-             * @default {
-             *       "sure_right": 0,
-             *       "sure_wrong": 0,
-             *       "guess_right": 0,
-             *       "guess_wrong": 0,
-             *       "unmarked": 0
-             *     }
-             */
-            certainty: components["schemas"]["CertaintyMatrix"];
-            /**
-             * Best Streak
-             * @default 0
-             */
-            best_streak: number;
-            /**
-             * Record Streak
-             * @default 0
-             */
-            record_streak: number;
-            /** Lives Left */
-            lives_left?: number | null;
-        };
-        /** AttemptReward */
-        AttemptReward: {
-            /**
-             * Base
-             * @default 0
-             */
-            base: number;
-            /**
-             * Right Answers
-             * @default 0
-             */
-            right_answers: number;
-            /**
-             * Streak Bonus
-             * @default 0
-             */
-            streak_bonus: number;
-            /**
-             * Doubled
-             * @default false
-             */
-            doubled: boolean;
-            /**
-             * Shield Used
-             * @default 0
-             */
-            shield_used: number;
-            /**
-             * Total
-             * @default 0
-             */
-            total: number;
-            /**
-             * Streak After
-             * @default 0
-             */
-            streak_after: number;
-        };
-        /** Body_read_answer_photo_api_v1_attempts__attempt_id__photo_post */
-        Body_read_answer_photo_api_v1_attempts__attempt_id__photo_post: {
-            /** Question Id */
-            question_id: number;
-            /** File */
-            file: string;
-        };
-        /** Body_upload_file_api_v1_files_post */
-        Body_upload_file_api_v1_files_post: {
-            /** File */
-            file: string;
-            /** Folder Id */
-            folder_id?: number | null;
-            /** Course Id */
-            course_id?: number | null;
-        };
-        /** CertaintyMatrix */
-        CertaintyMatrix: {
-            /**
-             * Sure Right
-             * @default 0
-             */
-            sure_right: number;
-            /**
-             * Sure Wrong
-             * @default 0
-             */
-            sure_wrong: number;
-            /**
-             * Guess Right
-             * @default 0
-             */
-            guess_right: number;
-            /**
-             * Guess Wrong
-             * @default 0
-             */
-            guess_wrong: number;
-            /**
-             * Unmarked
-             * @default 0
-             */
-            unmarked: number;
-        };
-        /** ChatSend */
-        ChatSend: {
-            /** Conversation Id */
-            conversation_id?: number | null;
-            /** Text */
-            text: string;
-            /**
-             * Attached File Ids
-             * @default []
-             */
-            attached_file_ids: number[];
-            /** Page Context */
-            page_context?: string | null;
-            /** @default normal */
-            explain_level: components["schemas"]["ExplainLevel"];
-            /**
-             * Guided
-             * @default false
-             */
-            guided: boolean;
-        };
-        /** CoinEvent */
-        CoinEvent: {
-            /** Id */
-            id: number;
-            /** Amount */
-            amount: number;
-            reason: components["schemas"]["CoinReason"];
-            /** Attempt Id */
-            attempt_id?: number | null;
-            /** Item Id */
-            item_id?: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /**
-         * CoinReason
-         * @enum {string}
-         */
-        CoinReason: "attempt_done" | "streak_bonus" | "purchase";
-        /** Conversation */
-        Conversation: {
-            /** Id */
-            id: number;
-            /** User Id */
-            user_id: number;
-            /** Title */
-            title: string;
-            /**
-             * Pinned
-             * @default false
-             */
-            pinned: boolean;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /** ConversationUpdate */
-        ConversationUpdate: {
-            /** Title */
-            title?: string | null;
-            /** Pinned */
-            pinned?: boolean | null;
-        };
-        /** Course */
-        Course: {
-            /** Id */
-            id: number;
-            /** User Id */
-            user_id: number;
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
-            /** Credits */
-            credits: number;
-            /**
-             * Color
-             * @default #4C6FFF
-             */
-            color: string;
-            /**
-             * Archived
-             * @default false
-             */
-            archived: boolean;
-        };
-        /** CourseCreate */
-        CourseCreate: {
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
-            /**
-             * Credits
-             * @default 3
-             */
-            credits: number;
-            /**
-             * Color
-             * @default #4C6FFF
-             */
-            color: string;
-        };
-        /** CourseProgress */
-        CourseProgress: {
-            /** Course Id */
-            course_id: number;
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
-            /** Color */
-            color: string;
-            /** Tasks Done */
-            tasks_done: number;
-            /** Tasks Total */
-            tasks_total: number;
-            /** Hours Done */
-            hours_done: number;
-            /** Hours Planned */
-            hours_planned: number;
-            /** Next Deadline */
-            next_deadline: string | null;
-        };
-        /** CourseReadiness */
-        CourseReadiness: {
-            /** Course Id */
-            course_id: number | null;
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
-            /** Color */
-            color: string;
-            /** Percent */
-            percent: number | null;
-            /** Topics */
-            topics: number;
-            /** Answered Topics */
-            answered_topics: number;
-            /**
-             * Weakest
-             * @default []
-             */
-            weakest: components["schemas"]["TopicMastery"][];
-        };
-        /** CourseUpdate */
-        CourseUpdate: {
-            /** Code */
-            code?: string | null;
-            /** Name */
-            name?: string | null;
-            /** Credits */
-            credits?: number | null;
-            /** Color */
-            color?: string | null;
-            /** Archived */
-            archived?: boolean | null;
-        };
-        /** DayProgress */
-        DayProgress: {
-            /**
-             * On Date
-             * Format: date
-             */
-            on_date: string;
-            /** Planned Minutes */
-            planned_minutes: number;
-            /** Actual Minutes */
-            actual_minutes: number;
-        };
-        /** DeadlineInfo */
-        DeadlineInfo: {
-            /** Task Id */
-            task_id: number;
-            /** Course Id */
-            course_id: number;
-            /** Title */
-            title: string;
-            /**
-             * Deadline
-             * Format: date-time
-             */
-            deadline: string;
-            /** Hours Left */
-            hours_left: number;
-            /** Planned Hours Left */
-            planned_hours_left: number;
-            /** Free Hours Before Deadline */
-            free_hours_before_deadline: number;
-            /** Percent Done */
-            percent_done: number;
-            risk: components["schemas"]["RiskLevel"];
-        };
-        /**
-         * Difficulty
-         * @enum {string}
-         */
-        Difficulty: "easy" | "medium" | "hard" | "mixed";
-        /** EmailChange */
-        EmailChange: {
-            /**
-             * New Email
-             * Format: email
-             */
-            new_email: string;
-            /** Password */
-            password: string;
-        };
-        /** EquipUpdate */
-        EquipUpdate: {
-            /**
-             * Equipped
-             * @default []
-             */
-            equipped: string[];
-        };
-        /** Exam */
-        Exam: {
-            /** Id */
-            id: number;
-            /** User Id */
-            user_id: number;
-            /** Course Id */
-            course_id?: number | null;
-            /** Title */
-            title: string;
-            /** @default draft */
-            status: components["schemas"]["ExamStatus"];
-            /** Source File Ids */
-            source_file_ids: number[];
-            settings: components["schemas"]["ExamSettings"];
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Question Count
-             * @default 0
-             */
-            question_count: number;
-            /**
-             * Verified Count
-             * @default 0
-             */
-            verified_count: number;
-        };
-        /** ExamCreate */
-        ExamCreate: {
-            /** Title */
-            title: string;
-            /** Course Id */
-            course_id?: number | null;
-            /** Source File Ids */
-            source_file_ids: number[];
-            /** Topic */
-            topic?: string | null;
-            /**
-             * @default {
-             *       "num_questions": 10,
-             *       "types": [
-             *         "multiple_choice"
-             *       ],
-             *       "difficulty": "mixed"
-             *     }
-             */
-            settings: components["schemas"]["ExamSettings"];
-        };
-        /** ExamSettings */
-        ExamSettings: {
-            /**
-             * Num Questions
-             * @default 10
-             */
-            num_questions: number;
-            /**
-             * Types
-             * @default [
-             *       "multiple_choice"
-             *     ]
-             */
-            types: components["schemas"]["QuestionType"][];
-            /** @default mixed */
-            difficulty: components["schemas"]["Difficulty"];
-            /** Time Limit Min */
-            time_limit_min?: number | null;
-        };
-        /**
-         * ExamStatus
-         * @enum {string}
-         */
-        ExamStatus: "draft" | "ready";
-        /**
-         * ExplainLevel
-         * @enum {string}
-         */
-        ExplainLevel: "beginner" | "normal" | "exam_ready";
-        /** Feedback */
-        Feedback: {
-            /** Message Id */
-            message_id: number;
-            /** Rating */
-            rating: number;
-            reason?: components["schemas"]["FeedbackReason"] | null;
-        };
-        /**
-         * FeedbackReason
-         * @enum {string}
-         */
-        FeedbackReason: "wrong" | "not_from_files" | "unclear" | "unsafe";
-        /** FiftyFifty */
-        FiftyFifty: {
-            /** Question Id */
-            question_id: number;
-            /** Hidden */
-            hidden: string[];
-            /** Left */
-            left: number;
-        };
-        /** FiftyFiftyRequest */
-        FiftyFiftyRequest: {
-            /** Question Id */
-            question_id: number;
-        };
-        /**
-         * FileStatus
-         * @enum {string}
-         */
-        FileStatus: "processing" | "ready" | "failed";
-        /** FileSummary */
-        FileSummary: {
-            /** File Id */
-            file_id: number;
-            /** Bullets */
-            bullets: components["schemas"]["PagedItem"][];
-            /** Key Terms */
-            key_terms: components["schemas"]["PagedItem"][];
-        };
-        /** Folder */
-        Folder: {
-            /** Name */
-            name: string;
-            /** Course Id */
-            course_id?: number | null;
-            /** Id */
-            id: number;
-            /** User Id */
-            user_id: number;
-        };
-        /** FolderCreate */
-        FolderCreate: {
-            /** Name */
-            name: string;
-            /** Course Id */
-            course_id?: number | null;
-        };
-        /** FreeSlot */
-        FreeSlot: {
-            kind: components["schemas"]["SlotKind"];
-            /** Weekday */
-            weekday?: number | null;
-            /** On Date */
-            on_date?: string | null;
-            /**
-             * Start
-             * Format: time
-             */
-            start: string;
-            /**
-             * End
-             * Format: time
-             */
-            end: string;
-            /** Id */
-            id: number;
-            /** User Id */
-            user_id: number;
-        };
-        /** FreeSlotCreate */
-        FreeSlotCreate: {
-            kind: components["schemas"]["SlotKind"];
-            /** Weekday */
-            weekday?: number | null;
-            /** On Date */
-            on_date?: string | null;
-            /**
-             * Start
-             * Format: time
-             */
-            start: string;
-            /**
-             * End
-             * Format: time
-             */
-            end: string;
-        };
-        /**
-         * GradedBy
-         * @enum {string}
-         */
-        GradedBy: "rules" | "ai" | "fallback";
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
-        /**
-         * ItemKind
-         * @enum {string}
-         */
-        ItemKind: "boost" | "skin";
-        /**
-         * Language
-         * @enum {string}
-         */
-        Language: "vi" | "en";
-        /** LoginRequest */
-        LoginRequest: {
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            /** Password */
-            password: string;
-            /**
-             * Remember Me
-             * @default false
-             */
-            remember_me: boolean;
-        };
-        /** Message */
-        Message: {
-            /** Id */
-            id: number;
-            /** Conversation Id */
-            conversation_id: number;
-            role: components["schemas"]["MessageRole"];
-            /** Text */
-            text: string;
-            route?: components["schemas"]["Route"] | null;
-            /**
-             * Sources
-             * @default []
-             */
-            sources: components["schemas"]["Source"][];
-            action?: components["schemas"]["ActionCard"] | null;
-            /**
-             * Web Sources
-             * @default []
-             */
-            web_sources: components["schemas"]["WebSource"][];
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /**
-         * MessageRole
-         * @enum {string}
-         */
-        MessageRole: "user" | "assistant";
-        /** Notification */
-        Notification: {
-            /** Id */
-            id: number;
-            /** User Id */
-            user_id: number;
-            type: components["schemas"]["NotificationType"];
-            /** Text */
-            text: string;
-            /** Link */
-            link: string;
-            /**
-             * Read
-             * @default false
-             */
-            read: boolean;
-            /**
-             * Dedupe Key
-             * @default
-             */
-            dedupe_key: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /** NotificationPreferences */
-        NotificationPreferences: {
-            /** User Id */
-            user_id: number;
-            /**
-             * Session Reminder
-             * @default true
-             */
-            session_reminder: boolean;
-            /**
-             * Deadline Alert
-             * @default true
-             */
-            deadline_alert: boolean;
-            /**
-             * Reminder Lead Minutes
-             * @default 10
-             */
-            reminder_lead_minutes: number;
-            /**
-             * Email Digest
-             * @default false
-             */
-            email_digest: boolean;
-        };
-        /** NotificationPreferencesUpdate */
-        NotificationPreferencesUpdate: {
-            /** Session Reminder */
-            session_reminder?: boolean | null;
-            /** Deadline Alert */
-            deadline_alert?: boolean | null;
-            /** Reminder Lead Minutes */
-            reminder_lead_minutes?: number | null;
-            /** Email Digest */
-            email_digest?: boolean | null;
-        };
-        /**
-         * NotificationType
-         * @enum {string}
-         */
-        NotificationType: "session_reminder" | "deadline_alert" | "deadline_risk" | "plan_changed" | "file_ready" | "weekly_report";
-        /** OcrResult */
-        OcrResult: {
-            /** Text */
-            text: string;
-            /** Confidence */
-            confidence: number;
-        };
-        /** OwnedItem */
-        OwnedItem: {
-            /** Item Id */
-            item_id: string;
-            /** Quantity */
-            quantity: number;
-        };
-        /** PageText */
-        PageText: {
-            /** File Id */
-            file_id: number;
-            /** Page */
-            page: number;
-            /** Page Count */
-            page_count: number;
-            /** Text */
-            text: string;
-        };
-        /** PagedItem */
-        PagedItem: {
-            /** Text */
-            text: string;
-            /** Page */
-            page: number;
-        };
-        /** PasswordForgot */
-        PasswordForgot: {
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-        };
-        /** PasswordReset */
-        PasswordReset: {
-            /** Token */
-            token: string;
-            /** Password */
-            password: string;
-        };
-        /**
-         * Priority
-         * @enum {string}
-         */
-        Priority: "low" | "normal" | "high";
-        /** PurchaseCreate */
-        PurchaseCreate: {
-            /** Item Id */
-            item_id: string;
-        };
-        /** Question */
-        Question: {
-            /** Id */
-            id: number;
-            /** Exam Id */
-            exam_id: number;
-            /** Position */
-            position: number;
-            type: components["schemas"]["QuestionType"];
-            /** Text */
-            text: string;
-            /**
-             * Options
-             * @default []
-             */
-            options: string[];
-            /** Correct Answer */
-            correct_answer: string;
-            /** Explanation */
-            explanation: string;
-            /**
-             * Topic
-             * @default
-             */
-            topic: string;
-            /** Source Chunk Id */
-            source_chunk_id: number | null;
-            /**
-             * Edited
-             * @default false
-             */
-            edited: boolean;
-            /** @default unverified */
-            status: components["schemas"]["QuestionStatus"];
-            report_reason?: components["schemas"]["ReportReason"] | null;
-            /** Original Answer */
-            original_answer?: string | null;
-            /**
-             * Variants
-             * @default []
-             */
-            variants: string[];
-            /**
-             * Rubric
-             * @default []
-             */
-            rubric: components["schemas"]["RubricCriterion"][];
-        };
-        /** QuestionCreate */
-        QuestionCreate: {
-            type: components["schemas"]["QuestionType"];
-            /** Text */
-            text: string;
-            /**
-             * Options
-             * @default []
-             */
-            options: string[];
-            /** Correct Answer */
-            correct_answer: string;
-            /**
-             * Explanation
-             * @default
-             */
-            explanation: string;
-            /**
-             * Topic
-             * @default
-             */
-            topic: string;
-            /**
-             * Rubric
-             * @default []
-             */
-            rubric: components["schemas"]["RubricCriterion"][];
-        };
-        /** QuestionPublic */
-        QuestionPublic: {
-            /** Id */
-            id: number;
-            /** Exam Id */
-            exam_id: number;
-            /** Position */
-            position: number;
-            type: components["schemas"]["QuestionType"];
-            /** Text */
-            text: string;
-            /**
-             * Options
-             * @default []
-             */
-            options: string[];
-            /**
-             * Topic
-             * @default
-             */
-            topic: string;
-        };
-        /** QuestionReport */
-        QuestionReport: {
-            /** @default wrong_answer */
-            reason: components["schemas"]["ReportReason"];
-            /** Attempt Id */
-            attempt_id?: number | null;
-        };
-        /** QuestionResolve */
-        QuestionResolve: {
-            action: components["schemas"]["ResolveAction"];
-            /** Correct Answer */
-            correct_answer?: string | null;
-            /** Explanation */
-            explanation?: string | null;
-            /**
-             * Force
-             * @default false
-             */
-            force: boolean;
-        };
-        /** QuestionReview */
-        QuestionReview: {
-            /** Id */
-            id: number;
-            /** Exam Id */
-            exam_id: number;
-            /** Position */
-            position: number;
-            type: components["schemas"]["QuestionType"];
-            /** Text */
-            text: string;
-            /**
-             * Options
-             * @default []
-             */
-            options: string[];
-            /**
-             * Topic
-             * @default
-             */
-            topic: string;
-            /** Source Chunk Id */
-            source_chunk_id: number | null;
-            /**
-             * Edited
-             * @default false
-             */
-            edited: boolean;
-            status: components["schemas"]["QuestionStatus"];
-            report_reason?: components["schemas"]["ReportReason"] | null;
-            /** Correct Answer */
-            correct_answer: string | null;
-            /** Explanation */
-            explanation: string | null;
-            /** Original Answer */
-            original_answer?: string | null;
-            /**
-             * Rubric
-             * @default []
-             */
-            rubric: components["schemas"]["RubricCriterion"][];
-        };
-        /**
-         * QuestionStatus
-         * @enum {string}
-         */
-        QuestionStatus: "unverified" | "verified" | "reported" | "rejected";
-        /**
-         * QuestionType
-         * @enum {string}
-         */
-        QuestionType: "multiple_choice" | "true_false" | "fill_blank" | "short_answer" | "essay";
-        /** QuestionUpdate */
-        QuestionUpdate: {
-            /** Text */
-            text?: string | null;
-            /** Options */
-            options?: string[] | null;
-            /** Correct Answer */
-            correct_answer?: string | null;
-            /** Explanation */
-            explanation?: string | null;
-            /** Topic */
-            topic?: string | null;
-            /** Rubric */
-            rubric?: components["schemas"]["RubricCriterion"][] | null;
-        };
-        /** QuickAdd */
-        QuickAdd: {
-            /** Text */
-            text: string;
-        };
-        /**
-         * ReportReason
-         * @enum {string}
-         */
-        ReportReason: "wrong_answer" | "unclear" | "not_in_source";
-        /**
-         * ResolveAction
-         * @enum {string}
-         */
-        ResolveAction: "keep" | "fix" | "reject";
-        /** Response */
-        Response: {
-            route: components["schemas"]["Route"];
-            /** Text */
-            text: string;
-            /**
-             * Sources
-             * @default []
-             */
-            sources: components["schemas"]["Source"][];
-            action?: components["schemas"]["ActionCard"] | null;
-            /**
-             * Quick Replies
-             * @default []
-             */
-            quick_replies: string[];
-            /**
-             * Checks Passed
-             * @default []
-             */
-            checks_passed: string[];
-            /** Conversation Id */
-            conversation_id?: number | null;
-            /** Message Id */
-            message_id?: number | null;
-            /** Decided By */
-            decided_by?: string | null;
-            /**
-             * Web Sources
-             * @default []
-             */
-            web_sources: components["schemas"]["WebSource"][];
-        };
-        /** RestInterval */
-        RestInterval: {
-            /**
-             * Start
-             * Format: time
-             */
-            start: string;
-            /**
-             * End
-             * Format: time
-             */
-            end: string;
-        };
-        /**
-         * RiskLevel
-         * @enum {string}
-         */
-        RiskLevel: "green" | "amber" | "red";
-        /**
-         * Route
-         * @enum {string}
-         */
-        Route: "planner" | "retrieval" | "explain" | "quiz" | "exam" | "clarify" | "decline" | "fallback" | "general" | "web";
-        /** RubricCriterion */
-        RubricCriterion: {
-            /** Name */
-            name: string;
-            /** Weight */
-            weight: number;
-        };
-        /** RubricScore */
-        RubricScore: {
-            /** Name */
-            name: string;
-            /** Score */
-            score: number;
-            /**
-             * Comment
-             * @default
-             */
-            comment: string;
-        };
-        /** SearchHit */
-        SearchHit: {
-            /** File Id */
-            file_id: number;
-            /** File Name */
-            file_name: string;
-            /** Page */
-            page: number;
-            /** Chunk Id */
-            chunk_id: number;
-            /** Score */
-            score: number;
-            /**
-             * Snippet
-             * @default
-             */
-            snippet: string;
-            /** Course Id */
-            course_id?: number | null;
-        };
-        /** SessionCreate */
-        SessionCreate: {
-            /** Task Id */
-            task_id: number;
-            /**
-             * On Date
-             * Format: date
-             */
-            on_date: string;
-            /**
-             * Start
-             * Format: time
-             */
-            start: string;
-            /**
-             * End
-             * Format: time
-             */
-            end: string;
-            /**
-             * Locked
-             * @default true
-             */
-            locked: boolean;
-        };
-        /**
-         * SessionStatus
-         * @enum {string}
-         */
-        SessionStatus: "planned" | "done" | "partial" | "missed";
-        /** SessionUpdate */
-        SessionUpdate: {
-            status?: components["schemas"]["SessionStatus"] | null;
-            /** Actual Minutes */
-            actual_minutes?: number | null;
-            /** Locked */
-            locked?: boolean | null;
-            /** On Date */
-            on_date?: string | null;
-            /** Start */
-            start?: string | null;
-            /** End */
-            end?: string | null;
-        };
-        /** Shop */
-        Shop: {
-            /** Items */
-            items: components["schemas"]["ShopItem"][];
-            wallet: components["schemas"]["Wallet"];
-        };
-        /** ShopItem */
-        ShopItem: {
-            /** Id */
-            id: string;
-            kind: components["schemas"]["ItemKind"];
-            /** Price */
-            price: number;
-            slot?: components["schemas"]["SkinSlot"] | null;
-            /** Season */
-            season?: string | null;
-            /** Available From */
-            available_from?: string | null;
-            /** Available Until */
-            available_until?: string | null;
-            /**
-             * On Sale
-             * @default true
-             */
-            on_sale: boolean;
-            /**
-             * Max Owned
-             * @default 1
-             */
-            max_owned: number;
-        };
-        /**
-         * SkinSlot
-         * @enum {string}
-         */
-        SkinSlot: "head" | "face" | "neck" | "body";
-        /**
-         * SlotKind
-         * @enum {string}
-         */
-        SlotKind: "free" | "class" | "busy";
-        /** Source */
-        Source: {
-            /** File Id */
-            file_id: number;
-            /** File Name */
-            file_name: string;
-            /** Page */
-            page: number;
-            /** Chunk Id */
-            chunk_id: number;
-            /** Score */
-            score: number;
-            /**
-             * Snippet
-             * @default
-             */
-            snippet: string;
-        };
-        /** StorageUsage */
-        StorageUsage: {
-            /** Used Bytes */
-            used_bytes: number;
-            /** Limit Bytes */
-            limit_bytes: number;
-        };
-        /** StoredFile */
-        StoredFile: {
-            /** Id */
-            id: number;
-            /** User Id */
-            user_id: number | null;
-            /** Folder Id */
-            folder_id: number | null;
-            /** Course Id */
-            course_id?: number | null;
-            /** Name */
-            name: string;
-            /** File Type */
-            file_type: string;
-            /** Size Bytes */
-            size_bytes: number;
-            /** @default processing */
-            status: components["schemas"]["FileStatus"];
-            /** Error */
-            error?: string | null;
-            /** Page Count */
-            page_count?: number | null;
-            /**
-             * Flagged
-             * @default false
-             */
-            flagged: boolean;
-            /** Ocr Confidence */
-            ocr_confidence?: number | null;
-            /** Source */
-            source?: string | null;
-            /** License */
-            license?: string | null;
-            /**
-             * Tags
-             * @default []
-             */
-            tags: string[];
-            /**
-             * Uploaded At
-             * Format: date-time
-             */
-            uploaded_at: string;
-        };
-        /** StoredFileUpdate */
-        StoredFileUpdate: {
-            /** Name */
-            name?: string | null;
-            /** Folder Id */
-            folder_id?: number | null;
-            /** Tags */
-            tags?: string[] | null;
-        };
-        /** StudyPlan */
-        StudyPlan: {
-            /** Id */
-            id: number;
-            /** User Id */
-            user_id: number;
-            /** Version */
-            version: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Accepted
-             * @default false
-             */
-            accepted: boolean;
-            /** Sessions */
-            sessions: components["schemas"]["StudySession"][];
-            /**
-             * Shortfalls
-             * @default {}
-             */
-            shortfalls: {
-                [key: string]: number;
-            };
-        };
-        /** StudyPreferences */
-        StudyPreferences: {
-            /** User Id */
-            user_id: number;
-            /**
-             * Session Minutes
-             * @default 60
-             */
-            session_minutes: number;
-            /**
-             * Max Hours Per Day
-             * @default 4
-             */
-            max_hours_per_day: number;
-            /**
-             * Break Minutes
-             * @default 10
-             */
-            break_minutes: number;
-            /**
-             * Buffer Days Before Exam
-             * @default 1
-             */
-            buffer_days_before_exam: number;
-            /** Preferred Start */
-            preferred_start?: string | null;
-            /** Preferred End */
-            preferred_end?: string | null;
-            /**
-             * Class Buffer Hours
-             * @default 2
-             */
-            class_buffer_hours: number;
-            /** Daily Rest Intervals */
-            daily_rest_intervals?: components["schemas"]["RestInterval"][];
-        };
-        /** StudyPreferencesUpdate */
-        StudyPreferencesUpdate: {
-            /** Session Minutes */
-            session_minutes?: number | null;
-            /** Max Hours Per Day */
-            max_hours_per_day?: number | null;
-            /** Break Minutes */
-            break_minutes?: number | null;
-            /** Buffer Days Before Exam */
-            buffer_days_before_exam?: number | null;
-            /** Preferred Start */
-            preferred_start?: string | null;
-            /** Preferred End */
-            preferred_end?: string | null;
-            /** Class Buffer Hours */
-            class_buffer_hours?: number | null;
-            /** Daily Rest Intervals */
-            daily_rest_intervals?: components["schemas"]["RestInterval"][] | null;
-        };
-        /** StudySession */
-        StudySession: {
-            /** Id */
-            id: number;
-            /** Plan Id */
-            plan_id: number;
-            /** Task Id */
-            task_id: number;
-            /**
-             * On Date
-             * Format: date
-             */
-            on_date: string;
-            /**
-             * Start
-             * Format: time
-             */
-            start: string;
-            /**
-             * End
-             * Format: time
-             */
-            end: string;
-            /** @default planned */
-            status: components["schemas"]["SessionStatus"];
-            /**
-             * Locked
-             * @default false
-             */
-            locked: boolean;
-            /** Actual Minutes */
-            actual_minutes?: number | null;
-            /**
-             * Reason
-             * @default
-             */
-            reason: string;
-            /** Score */
-            score?: number | null;
-        };
-        /** StudySuggestion */
-        StudySuggestion: {
-            /** Kind */
-            kind: string;
-            /** Task Id */
-            task_id?: number | null;
-            /** Session Id */
-            session_id?: number | null;
-            /** Reason */
-            reason: string;
-        };
-        /** Task */
-        Task: {
-            /** Id */
-            id: number;
-            /** User Id */
-            user_id: number;
-            /** Course Id */
-            course_id: number;
-            /** Title */
-            title: string;
-            type: components["schemas"]["TaskType"];
-            /**
-             * Deadline
-             * Format: date-time
-             */
-            deadline: string;
-            /** Est Hours */
-            est_hours: number;
-            /**
-             * Hours Done
-             * @default 0
-             */
-            hours_done: number;
-            /** @default normal */
-            priority: components["schemas"]["Priority"];
-            /** @default todo */
-            status: components["schemas"]["TaskStatus"];
-            /**
-             * Optional
-             * @default false
-             */
-            optional: boolean;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /** TaskCreate */
-        TaskCreate: {
-            /** Course Id */
-            course_id: number;
-            /** Title */
-            title: string;
-            type: components["schemas"]["TaskType"];
-            /**
-             * Deadline
-             * Format: date-time
-             */
-            deadline: string;
-            /** Est Hours */
-            est_hours?: number | null;
-            /** @default normal */
-            priority: components["schemas"]["Priority"];
-            /**
-             * Optional
-             * @default false
-             */
-            optional: boolean;
-        };
-        /**
-         * TaskStatus
-         * @enum {string}
-         */
-        TaskStatus: "todo" | "in_progress" | "done";
-        /**
-         * TaskType
-         * @enum {string}
-         */
-        TaskType: "assignment" | "lab" | "quiz" | "exam" | "self_study";
-        /** TaskUpdate */
-        TaskUpdate: {
-            /** Title */
-            title?: string | null;
-            type?: components["schemas"]["TaskType"] | null;
-            /** Deadline */
-            deadline?: string | null;
-            /** Est Hours */
-            est_hours?: number | null;
-            priority?: components["schemas"]["Priority"] | null;
-            status?: components["schemas"]["TaskStatus"] | null;
-            /** Optional */
-            optional?: boolean | null;
-        };
-        /**
-         * Theme
-         * @enum {string}
-         */
-        Theme: "light" | "dark" | "system";
-        /** TodayView */
-        TodayView: {
-            /**
-             * On Date
-             * Format: date
-             */
-            on_date: string;
-            /** Sessions */
-            sessions: components["schemas"]["StudySession"][];
-            /** Deadlines */
-            deadlines: components["schemas"]["DeadlineInfo"][];
-            /** Has Plan */
-            has_plan: boolean;
-        };
-        /** TopicMastery */
-        TopicMastery: {
-            /** Topic */
-            topic: string;
-            /** Correct */
-            correct: number;
-            /** Total */
-            total: number;
-            /** Accuracy */
-            accuracy: number | null;
-        };
-        /** TopicScore */
-        TopicScore: {
-            /** Topic */
-            topic: string;
-            /** Correct */
-            correct: number;
-            /** Total */
-            total: number;
-        };
-        /** UserCreate */
-        UserCreate: {
-            /** Name */
-            name: string;
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            /** Password */
-            password: string;
-            /** Confirm Password */
-            confirm_password: string;
-        };
-        /** UserPublic */
-        UserPublic: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            language: components["schemas"]["Language"];
-            theme: components["schemas"]["Theme"];
-            /** School Year */
-            school_year?: number | null;
-            /** Study Goal */
-            study_goal?: string | null;
-            /** Weekly Target Hours */
-            weekly_target_hours?: number | null;
-            /** Onboarding Done */
-            onboarding_done: boolean;
-            /** Is Demo */
-            is_demo: boolean;
-            /**
-             * Save Chat History
-             * @default true
-             */
-            save_chat_history: boolean;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /** UserUpdate */
-        UserUpdate: {
-            /** Name */
-            name?: string | null;
-            language?: components["schemas"]["Language"] | null;
-            theme?: components["schemas"]["Theme"] | null;
-            /** School Year */
-            school_year?: number | null;
-            /** Study Goal */
-            study_goal?: string | null;
-            /** Weekly Target Hours */
-            weekly_target_hours?: number | null;
-            /** Onboarding Done */
-            onboarding_done?: boolean | null;
-            /** Save Chat History */
-            save_chat_history?: boolean | null;
-        };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
-        };
-        /** Wallet */
-        Wallet: {
-            /**
-             * Coins
-             * @default 0
-             */
-            coins: number;
-            /**
-             * Answer Streak
-             * @default 0
-             */
-            answer_streak: number;
-            /**
-             * Best Answer Streak
-             * @default 0
-             */
-            best_answer_streak: number;
-            /**
-             * Owned
-             * @default []
-             */
-            owned: components["schemas"]["OwnedItem"][];
-            /**
-             * Equipped
-             * @default []
-             */
-            equipped: string[];
-            /**
-             * Recent
-             * @default []
-             */
-            recent: components["schemas"]["CoinEvent"][];
-        };
-        /** WeakExamCreate */
-        WeakExamCreate: {
-            /**
-             * Title
-             * @default Weak topics
-             */
-            title: string;
-            /** Course Id */
-            course_id?: number | null;
-            /**
-             * Num Questions
-             * @default 10
-             */
-            num_questions: number;
-        };
-        /** WebSource */
-        WebSource: {
-            /** Title */
-            title: string;
-            /** Url */
-            url: string;
-            /**
-             * Snippet
-             * @default
-             */
-            snippet: string;
-        };
-        /** WeekProgress */
-        WeekProgress: {
-            /**
-             * Start
-             * Format: date
-             */
-            start: string;
-            /** Days */
-            days: components["schemas"]["DayProgress"][];
-            /** Has Data */
-            has_data: boolean;
-            /** Streak Days */
-            streak_days: number;
-        };
-        /** WhyExplanation */
-        WhyExplanation: {
-            /** Text */
-            text: string;
-            /** Sentence */
-            sentence: string;
-            /** From Ai */
-            from_ai: boolean;
-        };
-        /** WhyRequest */
-        WhyRequest: {
-            /**
-             * Answer
-             * @default
-             */
-            answer: string;
-        };
-    };
-    responses: never;
-    parameters: never;
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
+  schemas: {
+    /** AccountDelete */
+    AccountDelete: {
+      /** Confirm */
+      confirm: string
+    }
+    /** ActionCard */
+    ActionCard: {
+      type: components['schemas']['ActionType']
+      /** Payload */
+      payload: {
+        [key: string]: unknown
+      }
+    }
+    /**
+     * ActionType
+     * @enum {string}
+     */
+    ActionType:
+      | 'task_confirm'
+      | 'plan_preview'
+      | 'exam_settings'
+      | 'quiz'
+      | 'task_update'
+      | 'task_delete'
+      | 'session_change'
+      | 'task_pick'
+    /** AiKeyCreate */
+    AiKeyCreate: {
+      provider: components['schemas']['AiKeyProvider']
+      /** Api Key */
+      api_key: string
+      /** Model */
+      model?: string | null
+    }
+    /**
+     * AiKeyProvider
+     * @enum {string}
+     */
+    AiKeyProvider:
+      'openai' | 'openrouter' | 'anthropic' | 'gemini' | 'groq' | 'mistral' | 'deepseek'
+    /** AiKeyPublic */
+    AiKeyPublic: {
+      provider: components['schemas']['AiKeyProvider']
+      /** Model */
+      model: string
+      /** Key Hint */
+      key_hint: string
+      status: components['schemas']['AiKeyStatus']
+      /**
+       * Message
+       * @default
+       */
+      message: string
+      /**
+       * Models
+       * @default []
+       */
+      models: components['schemas']['AiModelOption'][]
+      /** Checked At */
+      checked_at?: string | null
+    }
+    /**
+     * AiKeyStatus
+     * @enum {string}
+     */
+    AiKeyStatus: 'ok' | 'failed'
+    /** AiKeyUpdate */
+    AiKeyUpdate: {
+      /** Model */
+      model: string
+    }
+    /** AiModelOption */
+    AiModelOption: {
+      /** Id */
+      id: string
+      /** Score */
+      score: number
+    }
+    /** AiProviderUsage */
+    AiProviderUsage: {
+      /** Provider */
+      provider: string
+      /** Requests */
+      requests: number
+      /** Tokens In */
+      tokens_in: number
+      /** Tokens Out */
+      tokens_out: number
+      /** Tokens Per Minute */
+      tokens_per_minute?: number | null
+    }
+    /** AiUsage */
+    AiUsage: {
+      /**
+       * Today
+       * @default []
+       */
+      today: components['schemas']['AiProviderUsage'][]
+      /**
+       * Last 7 Days
+       * @default []
+       */
+      last_7_days: components['schemas']['AiProviderUsage'][]
+    }
+    /** Answer */
+    Answer: {
+      /** Question Id */
+      question_id: number
+      /**
+       * Answer
+       * @default
+       */
+      answer: string
+      /**
+       * Flagged
+       * @default false
+       */
+      flagged: boolean
+      /** Correct */
+      correct?: boolean | null
+      /**
+       * Credit
+       * @default 0
+       */
+      credit: number
+      /** Grade Confidence */
+      grade_confidence?: number | null
+      /** Grade Reason */
+      grade_reason?: string | null
+      /** Sure */
+      sure?: boolean | null
+      /**
+       * Reported
+       * @default false
+       */
+      reported: boolean
+      graded_by?: components['schemas']['GradedBy'] | null
+      /**
+       * Rubric Scores
+       * @default []
+       */
+      rubric_scores: components['schemas']['RubricScore'][]
+      /**
+       * Hidden Options
+       * @default []
+       */
+      hidden_options: string[]
+    }
+    /** AnswerFeedback */
+    AnswerFeedback: {
+      attempt: components['schemas']['AttemptPublic']
+      question: components['schemas']['Question']
+      /** Lives Left */
+      lives_left?: number | null
+    }
+    /** AnswerProposal */
+    AnswerProposal: {
+      /**
+       * Answerable
+       * @default true
+       */
+      answerable: boolean
+      /** Correct Answer */
+      correct_answer: string
+      /** Explanation */
+      explanation: string
+      /** Confidence */
+      confidence: number
+      /** Agrees */
+      agrees: boolean
+      /** Supported */
+      supported: boolean
+    }
+    /** AnswerSubmit */
+    AnswerSubmit: {
+      /** Question Id */
+      question_id: number
+      /**
+       * Answer
+       * @default
+       */
+      answer: string
+      /**
+       * Flagged
+       * @default false
+       */
+      flagged: boolean
+      /** Sure */
+      sure?: boolean | null
+    }
+    /** AttemptCreate */
+    AttemptCreate: {
+      /** @default practice */
+      mode: components['schemas']['AttemptMode']
+    }
+    /**
+     * AttemptMode
+     * @enum {string}
+     */
+    AttemptMode: 'practice' | 'exam' | 'survival'
+    /** AttemptPublic */
+    AttemptPublic: {
+      /** Id */
+      id: number
+      /** Exam Id */
+      exam_id: number
+      /** User Id */
+      user_id: number
+      /** @default practice */
+      mode: components['schemas']['AttemptMode']
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string
+      /** Submitted At */
+      submitted_at?: string | null
+      /**
+       * Answers
+       * @default []
+       */
+      answers: components['schemas']['Answer'][]
+      /** Score */
+      score?: number | null
+      reward?: components['schemas']['AttemptReward'] | null
+    }
+    /** AttemptResult */
+    AttemptResult: {
+      attempt: components['schemas']['AttemptPublic']
+      /** Questions */
+      questions: components['schemas']['Question'][]
+      /** Topic Scores */
+      topic_scores: components['schemas']['TopicScore'][]
+      /** Time Taken S */
+      time_taken_s: number
+      /**
+       * Previous Scores
+       * @default []
+       */
+      previous_scores: number[]
+      /**
+       * @default {
+       *       "sure_right": 0,
+       *       "sure_wrong": 0,
+       *       "guess_right": 0,
+       *       "guess_wrong": 0,
+       *       "unmarked": 0
+       *     }
+       */
+      certainty: components['schemas']['CertaintyMatrix']
+      /**
+       * Best Streak
+       * @default 0
+       */
+      best_streak: number
+      /**
+       * Record Streak
+       * @default 0
+       */
+      record_streak: number
+      /** Lives Left */
+      lives_left?: number | null
+    }
+    /** AttemptReward */
+    AttemptReward: {
+      /**
+       * Base
+       * @default 0
+       */
+      base: number
+      /**
+       * Right Answers
+       * @default 0
+       */
+      right_answers: number
+      /**
+       * Streak Bonus
+       * @default 0
+       */
+      streak_bonus: number
+      /**
+       * Doubled
+       * @default false
+       */
+      doubled: boolean
+      /**
+       * Shield Used
+       * @default 0
+       */
+      shield_used: number
+      /**
+       * Total
+       * @default 0
+       */
+      total: number
+      /**
+       * Streak After
+       * @default 0
+       */
+      streak_after: number
+    }
+    /** Body_read_answer_photo_api_v1_attempts__attempt_id__photo_post */
+    Body_read_answer_photo_api_v1_attempts__attempt_id__photo_post: {
+      /** Question Id */
+      question_id: number
+      /** File */
+      file: string
+    }
+    /** Body_upload_file_api_v1_files_post */
+    Body_upload_file_api_v1_files_post: {
+      /** File */
+      file: string
+      /** Folder Id */
+      folder_id?: number | null
+      /** Course Id */
+      course_id?: number | null
+    }
+    /** CertaintyMatrix */
+    CertaintyMatrix: {
+      /**
+       * Sure Right
+       * @default 0
+       */
+      sure_right: number
+      /**
+       * Sure Wrong
+       * @default 0
+       */
+      sure_wrong: number
+      /**
+       * Guess Right
+       * @default 0
+       */
+      guess_right: number
+      /**
+       * Guess Wrong
+       * @default 0
+       */
+      guess_wrong: number
+      /**
+       * Unmarked
+       * @default 0
+       */
+      unmarked: number
+    }
+    /** ChatSend */
+    ChatSend: {
+      /** Conversation Id */
+      conversation_id?: number | null
+      /** Text */
+      text: string
+      /**
+       * Attached File Ids
+       * @default []
+       */
+      attached_file_ids: number[]
+      /** Page Context */
+      page_context?: string | null
+      /** @default normal */
+      explain_level: components['schemas']['ExplainLevel']
+      /**
+       * Guided
+       * @default false
+       */
+      guided: boolean
+    }
+    /** CoinEvent */
+    CoinEvent: {
+      /** Id */
+      id: number
+      /** Amount */
+      amount: number
+      reason: components['schemas']['CoinReason']
+      /** Attempt Id */
+      attempt_id?: number | null
+      /** Item Id */
+      item_id?: string | null
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+    }
+    /**
+     * CoinReason
+     * @enum {string}
+     */
+    CoinReason: 'attempt_done' | 'streak_bonus' | 'purchase'
+    /** Conversation */
+    Conversation: {
+      /** Id */
+      id: number
+      /** User Id */
+      user_id: number
+      /** Title */
+      title: string
+      /**
+       * Pinned
+       * @default false
+       */
+      pinned: boolean
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+    }
+    /** ConversationUpdate */
+    ConversationUpdate: {
+      /** Title */
+      title?: string | null
+      /** Pinned */
+      pinned?: boolean | null
+    }
+    /** Course */
+    Course: {
+      /** Id */
+      id: number
+      /** User Id */
+      user_id: number
+      /** Code */
+      code: string
+      /** Name */
+      name: string
+      /** Credits */
+      credits: number
+      /**
+       * Color
+       * @default #4C6FFF
+       */
+      color: string
+      /**
+       * Archived
+       * @default false
+       */
+      archived: boolean
+    }
+    /** CourseCreate */
+    CourseCreate: {
+      /** Code */
+      code: string
+      /** Name */
+      name: string
+      /**
+       * Credits
+       * @default 3
+       */
+      credits: number
+      /**
+       * Color
+       * @default #4C6FFF
+       */
+      color: string
+    }
+    /** CourseProgress */
+    CourseProgress: {
+      /** Course Id */
+      course_id: number
+      /** Code */
+      code: string
+      /** Name */
+      name: string
+      /** Color */
+      color: string
+      /** Tasks Done */
+      tasks_done: number
+      /** Tasks Total */
+      tasks_total: number
+      /** Hours Done */
+      hours_done: number
+      /** Hours Planned */
+      hours_planned: number
+      /** Next Deadline */
+      next_deadline: string | null
+    }
+    /** CourseReadiness */
+    CourseReadiness: {
+      /** Course Id */
+      course_id: number | null
+      /** Code */
+      code: string
+      /** Name */
+      name: string
+      /** Color */
+      color: string
+      /** Percent */
+      percent: number | null
+      /** Topics */
+      topics: number
+      /** Answered Topics */
+      answered_topics: number
+      /**
+       * Weakest
+       * @default []
+       */
+      weakest: components['schemas']['TopicMastery'][]
+    }
+    /** CourseUpdate */
+    CourseUpdate: {
+      /** Code */
+      code?: string | null
+      /** Name */
+      name?: string | null
+      /** Credits */
+      credits?: number | null
+      /** Color */
+      color?: string | null
+      /** Archived */
+      archived?: boolean | null
+    }
+    /** DayProgress */
+    DayProgress: {
+      /**
+       * On Date
+       * Format: date
+       */
+      on_date: string
+      /** Planned Minutes */
+      planned_minutes: number
+      /** Actual Minutes */
+      actual_minutes: number
+    }
+    /** DeadlineInfo */
+    DeadlineInfo: {
+      /** Task Id */
+      task_id: number
+      /** Course Id */
+      course_id: number
+      /** Title */
+      title: string
+      /**
+       * Deadline
+       * Format: date-time
+       */
+      deadline: string
+      /** Hours Left */
+      hours_left: number
+      /** Planned Hours Left */
+      planned_hours_left: number
+      /** Free Hours Before Deadline */
+      free_hours_before_deadline: number
+      /** Percent Done */
+      percent_done: number
+      risk: components['schemas']['RiskLevel']
+    }
+    /**
+     * Difficulty
+     * @enum {string}
+     */
+    Difficulty: 'easy' | 'medium' | 'hard' | 'mixed'
+    /** EmailChange */
+    EmailChange: {
+      /**
+       * New Email
+       * Format: email
+       */
+      new_email: string
+      /** Password */
+      password: string
+    }
+    /** EquipUpdate */
+    EquipUpdate: {
+      /**
+       * Equipped
+       * @default []
+       */
+      equipped: string[]
+    }
+    /** Exam */
+    Exam: {
+      /** Id */
+      id: number
+      /** User Id */
+      user_id: number
+      /** Course Id */
+      course_id?: number | null
+      /** Title */
+      title: string
+      /** @default draft */
+      status: components['schemas']['ExamStatus']
+      /** Source File Ids */
+      source_file_ids: number[]
+      settings: components['schemas']['ExamSettings']
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Question Count
+       * @default 0
+       */
+      question_count: number
+      /**
+       * Verified Count
+       * @default 0
+       */
+      verified_count: number
+    }
+    /** ExamCreate */
+    ExamCreate: {
+      /** Title */
+      title: string
+      /** Course Id */
+      course_id?: number | null
+      /** Source File Ids */
+      source_file_ids: number[]
+      /** Topic */
+      topic?: string | null
+      /**
+       * @default {
+       *       "num_questions": 10,
+       *       "types": [
+       *         "multiple_choice"
+       *       ],
+       *       "difficulty": "mixed"
+       *     }
+       */
+      settings: components['schemas']['ExamSettings']
+    }
+    /** ExamSettings */
+    ExamSettings: {
+      /**
+       * Num Questions
+       * @default 10
+       */
+      num_questions: number
+      /**
+       * Types
+       * @default [
+       *       "multiple_choice"
+       *     ]
+       */
+      types: components['schemas']['QuestionType'][]
+      /** @default mixed */
+      difficulty: components['schemas']['Difficulty']
+      /** Time Limit Min */
+      time_limit_min?: number | null
+    }
+    /**
+     * ExamStatus
+     * @enum {string}
+     */
+    ExamStatus: 'draft' | 'ready'
+    /**
+     * ExplainLevel
+     * @enum {string}
+     */
+    ExplainLevel: 'beginner' | 'normal' | 'exam_ready'
+    /** Feedback */
+    Feedback: {
+      /** Message Id */
+      message_id: number
+      /** Rating */
+      rating: number
+      reason?: components['schemas']['FeedbackReason'] | null
+    }
+    /**
+     * FeedbackReason
+     * @enum {string}
+     */
+    FeedbackReason: 'wrong' | 'not_from_files' | 'unclear' | 'unsafe'
+    /** FiftyFifty */
+    FiftyFifty: {
+      /** Question Id */
+      question_id: number
+      /** Hidden */
+      hidden: string[]
+      /** Left */
+      left: number
+    }
+    /** FiftyFiftyRequest */
+    FiftyFiftyRequest: {
+      /** Question Id */
+      question_id: number
+    }
+    /**
+     * FileStatus
+     * @enum {string}
+     */
+    FileStatus: 'processing' | 'ready' | 'failed'
+    /** FileSummary */
+    FileSummary: {
+      /** File Id */
+      file_id: number
+      /** Bullets */
+      bullets: components['schemas']['PagedItem'][]
+      /** Key Terms */
+      key_terms: components['schemas']['PagedItem'][]
+    }
+    /** Folder */
+    Folder: {
+      /** Name */
+      name: string
+      /** Course Id */
+      course_id?: number | null
+      /** Id */
+      id: number
+      /** User Id */
+      user_id: number
+    }
+    /** FolderCreate */
+    FolderCreate: {
+      /** Name */
+      name: string
+      /** Course Id */
+      course_id?: number | null
+    }
+    /** FreeSlot */
+    FreeSlot: {
+      kind: components['schemas']['SlotKind']
+      /** Weekday */
+      weekday?: number | null
+      /** On Date */
+      on_date?: string | null
+      /**
+       * Start
+       * Format: time
+       */
+      start: string
+      /**
+       * End
+       * Format: time
+       */
+      end: string
+      /** Id */
+      id: number
+      /** User Id */
+      user_id: number
+    }
+    /** FreeSlotCreate */
+    FreeSlotCreate: {
+      kind: components['schemas']['SlotKind']
+      /** Weekday */
+      weekday?: number | null
+      /** On Date */
+      on_date?: string | null
+      /**
+       * Start
+       * Format: time
+       */
+      start: string
+      /**
+       * End
+       * Format: time
+       */
+      end: string
+    }
+    /**
+     * GradedBy
+     * @enum {string}
+     */
+    GradedBy: 'rules' | 'ai' | 'fallback'
+    /** HTTPValidationError */
+    HTTPValidationError: {
+      /** Detail */
+      detail?: components['schemas']['ValidationError'][]
+    }
+    /**
+     * ItemKind
+     * @enum {string}
+     */
+    ItemKind: 'boost' | 'skin'
+    /**
+     * Language
+     * @enum {string}
+     */
+    Language: 'vi' | 'en'
+    /** LoginRequest */
+    LoginRequest: {
+      /**
+       * Email
+       * Format: email
+       */
+      email: string
+      /** Password */
+      password: string
+      /**
+       * Remember Me
+       * @default false
+       */
+      remember_me: boolean
+    }
+    /** Message */
+    Message: {
+      /** Id */
+      id: number
+      /** Conversation Id */
+      conversation_id: number
+      role: components['schemas']['MessageRole']
+      /** Text */
+      text: string
+      route?: components['schemas']['Route'] | null
+      /**
+       * Sources
+       * @default []
+       */
+      sources: components['schemas']['Source'][]
+      action?: components['schemas']['ActionCard'] | null
+      /**
+       * Web Sources
+       * @default []
+       */
+      web_sources: components['schemas']['WebSource'][]
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+    }
+    /**
+     * MessageRole
+     * @enum {string}
+     */
+    MessageRole: 'user' | 'assistant'
+    /** Notification */
+    Notification: {
+      /** Id */
+      id: number
+      /** User Id */
+      user_id: number
+      type: components['schemas']['NotificationType']
+      /** Text */
+      text: string
+      /** Link */
+      link: string
+      /**
+       * Read
+       * @default false
+       */
+      read: boolean
+      /**
+       * Dedupe Key
+       * @default
+       */
+      dedupe_key: string
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+    }
+    /** NotificationPreferences */
+    NotificationPreferences: {
+      /** User Id */
+      user_id: number
+      /**
+       * Session Reminder
+       * @default true
+       */
+      session_reminder: boolean
+      /**
+       * Deadline Alert
+       * @default true
+       */
+      deadline_alert: boolean
+      /**
+       * Reminder Lead Minutes
+       * @default 10
+       */
+      reminder_lead_minutes: number
+      /**
+       * Email Digest
+       * @default false
+       */
+      email_digest: boolean
+    }
+    /** NotificationPreferencesUpdate */
+    NotificationPreferencesUpdate: {
+      /** Session Reminder */
+      session_reminder?: boolean | null
+      /** Deadline Alert */
+      deadline_alert?: boolean | null
+      /** Reminder Lead Minutes */
+      reminder_lead_minutes?: number | null
+      /** Email Digest */
+      email_digest?: boolean | null
+    }
+    /**
+     * NotificationType
+     * @enum {string}
+     */
+    NotificationType:
+      | 'session_reminder'
+      | 'deadline_alert'
+      | 'deadline_risk'
+      | 'plan_changed'
+      | 'file_ready'
+      | 'weekly_report'
+    /** OcrResult */
+    OcrResult: {
+      /** Text */
+      text: string
+      /** Confidence */
+      confidence: number
+    }
+    /** OwnedItem */
+    OwnedItem: {
+      /** Item Id */
+      item_id: string
+      /** Quantity */
+      quantity: number
+    }
+    /** PageText */
+    PageText: {
+      /** File Id */
+      file_id: number
+      /** Page */
+      page: number
+      /** Page Count */
+      page_count: number
+      /** Text */
+      text: string
+    }
+    /** PagedItem */
+    PagedItem: {
+      /** Text */
+      text: string
+      /** Page */
+      page: number
+    }
+    /** PasswordForgot */
+    PasswordForgot: {
+      /**
+       * Email
+       * Format: email
+       */
+      email: string
+    }
+    /** PasswordReset */
+    PasswordReset: {
+      /** Token */
+      token: string
+      /** Password */
+      password: string
+    }
+    /**
+     * Priority
+     * @enum {string}
+     */
+    Priority: 'low' | 'normal' | 'high'
+    /** PurchaseCreate */
+    PurchaseCreate: {
+      /** Item Id */
+      item_id: string
+    }
+    /** Question */
+    Question: {
+      /** Id */
+      id: number
+      /** Exam Id */
+      exam_id: number
+      /** Position */
+      position: number
+      type: components['schemas']['QuestionType']
+      /** Text */
+      text: string
+      /**
+       * Options
+       * @default []
+       */
+      options: string[]
+      /** Correct Answer */
+      correct_answer: string
+      /** Explanation */
+      explanation: string
+      /**
+       * Topic
+       * @default
+       */
+      topic: string
+      /** Source Chunk Id */
+      source_chunk_id: number | null
+      /**
+       * Edited
+       * @default false
+       */
+      edited: boolean
+      /** @default unverified */
+      status: components['schemas']['QuestionStatus']
+      report_reason?: components['schemas']['ReportReason'] | null
+      /** Original Answer */
+      original_answer?: string | null
+      /**
+       * Variants
+       * @default []
+       */
+      variants: string[]
+      /**
+       * Rubric
+       * @default []
+       */
+      rubric: components['schemas']['RubricCriterion'][]
+    }
+    /** QuestionCreate */
+    QuestionCreate: {
+      type: components['schemas']['QuestionType']
+      /** Text */
+      text: string
+      /**
+       * Options
+       * @default []
+       */
+      options: string[]
+      /** Correct Answer */
+      correct_answer: string
+      /**
+       * Explanation
+       * @default
+       */
+      explanation: string
+      /**
+       * Topic
+       * @default
+       */
+      topic: string
+      /**
+       * Rubric
+       * @default []
+       */
+      rubric: components['schemas']['RubricCriterion'][]
+    }
+    /** QuestionPublic */
+    QuestionPublic: {
+      /** Id */
+      id: number
+      /** Exam Id */
+      exam_id: number
+      /** Position */
+      position: number
+      type: components['schemas']['QuestionType']
+      /** Text */
+      text: string
+      /**
+       * Options
+       * @default []
+       */
+      options: string[]
+      /**
+       * Topic
+       * @default
+       */
+      topic: string
+    }
+    /** QuestionReport */
+    QuestionReport: {
+      /** @default wrong_answer */
+      reason: components['schemas']['ReportReason']
+      /** Attempt Id */
+      attempt_id?: number | null
+    }
+    /** QuestionResolve */
+    QuestionResolve: {
+      action: components['schemas']['ResolveAction']
+      /** Correct Answer */
+      correct_answer?: string | null
+      /** Explanation */
+      explanation?: string | null
+      /**
+       * Force
+       * @default false
+       */
+      force: boolean
+    }
+    /** QuestionReview */
+    QuestionReview: {
+      /** Id */
+      id: number
+      /** Exam Id */
+      exam_id: number
+      /** Position */
+      position: number
+      type: components['schemas']['QuestionType']
+      /** Text */
+      text: string
+      /**
+       * Options
+       * @default []
+       */
+      options: string[]
+      /**
+       * Topic
+       * @default
+       */
+      topic: string
+      /** Source Chunk Id */
+      source_chunk_id: number | null
+      /**
+       * Edited
+       * @default false
+       */
+      edited: boolean
+      status: components['schemas']['QuestionStatus']
+      report_reason?: components['schemas']['ReportReason'] | null
+      /** Correct Answer */
+      correct_answer: string | null
+      /** Explanation */
+      explanation: string | null
+      /** Original Answer */
+      original_answer?: string | null
+      /**
+       * Rubric
+       * @default []
+       */
+      rubric: components['schemas']['RubricCriterion'][]
+    }
+    /**
+     * QuestionStatus
+     * @enum {string}
+     */
+    QuestionStatus: 'unverified' | 'verified' | 'reported' | 'rejected'
+    /**
+     * QuestionType
+     * @enum {string}
+     */
+    QuestionType: 'multiple_choice' | 'true_false' | 'fill_blank' | 'short_answer' | 'essay'
+    /** QuestionUpdate */
+    QuestionUpdate: {
+      /** Text */
+      text?: string | null
+      /** Options */
+      options?: string[] | null
+      /** Correct Answer */
+      correct_answer?: string | null
+      /** Explanation */
+      explanation?: string | null
+      /** Topic */
+      topic?: string | null
+      /** Rubric */
+      rubric?: components['schemas']['RubricCriterion'][] | null
+    }
+    /** QuickAdd */
+    QuickAdd: {
+      /** Text */
+      text: string
+    }
+    /**
+     * ReportReason
+     * @enum {string}
+     */
+    ReportReason: 'wrong_answer' | 'unclear' | 'not_in_source'
+    /**
+     * ResolveAction
+     * @enum {string}
+     */
+    ResolveAction: 'keep' | 'fix' | 'reject'
+    /** Response */
+    Response: {
+      route: components['schemas']['Route']
+      /** Text */
+      text: string
+      /**
+       * Sources
+       * @default []
+       */
+      sources: components['schemas']['Source'][]
+      action?: components['schemas']['ActionCard'] | null
+      /**
+       * Quick Replies
+       * @default []
+       */
+      quick_replies: string[]
+      /**
+       * Checks Passed
+       * @default []
+       */
+      checks_passed: string[]
+      /** Conversation Id */
+      conversation_id?: number | null
+      /** Message Id */
+      message_id?: number | null
+      /** Decided By */
+      decided_by?: string | null
+      /**
+       * Web Sources
+       * @default []
+       */
+      web_sources: components['schemas']['WebSource'][]
+    }
+    /** RestInterval */
+    RestInterval: {
+      /**
+       * Start
+       * Format: time
+       */
+      start: string
+      /**
+       * End
+       * Format: time
+       */
+      end: string
+    }
+    /**
+     * RiskLevel
+     * @enum {string}
+     */
+    RiskLevel: 'green' | 'amber' | 'red'
+    /**
+     * Route
+     * @enum {string}
+     */
+    Route:
+      | 'planner'
+      | 'retrieval'
+      | 'explain'
+      | 'quiz'
+      | 'exam'
+      | 'clarify'
+      | 'decline'
+      | 'fallback'
+      | 'general'
+      | 'web'
+    /** RubricCriterion */
+    RubricCriterion: {
+      /** Name */
+      name: string
+      /** Weight */
+      weight: number
+    }
+    /** RubricScore */
+    RubricScore: {
+      /** Name */
+      name: string
+      /** Score */
+      score: number
+      /**
+       * Comment
+       * @default
+       */
+      comment: string
+    }
+    /** SearchHit */
+    SearchHit: {
+      /** File Id */
+      file_id: number
+      /** File Name */
+      file_name: string
+      /** Page */
+      page: number
+      /** Chunk Id */
+      chunk_id: number
+      /** Score */
+      score: number
+      /**
+       * Snippet
+       * @default
+       */
+      snippet: string
+      /** Course Id */
+      course_id?: number | null
+    }
+    /** SessionCreate */
+    SessionCreate: {
+      /** Task Id */
+      task_id: number
+      /**
+       * On Date
+       * Format: date
+       */
+      on_date: string
+      /**
+       * Start
+       * Format: time
+       */
+      start: string
+      /**
+       * End
+       * Format: time
+       */
+      end: string
+      /**
+       * Locked
+       * @default true
+       */
+      locked: boolean
+    }
+    /**
+     * SessionStatus
+     * @enum {string}
+     */
+    SessionStatus: 'planned' | 'done' | 'partial' | 'missed'
+    /** SessionUpdate */
+    SessionUpdate: {
+      status?: components['schemas']['SessionStatus'] | null
+      /** Actual Minutes */
+      actual_minutes?: number | null
+      /** Locked */
+      locked?: boolean | null
+      /** On Date */
+      on_date?: string | null
+      /** Start */
+      start?: string | null
+      /** End */
+      end?: string | null
+    }
+    /** Shop */
+    Shop: {
+      /** Items */
+      items: components['schemas']['ShopItem'][]
+      wallet: components['schemas']['Wallet']
+    }
+    /** ShopItem */
+    ShopItem: {
+      /** Id */
+      id: string
+      kind: components['schemas']['ItemKind']
+      /** Price */
+      price: number
+      slot?: components['schemas']['SkinSlot'] | null
+      /** Season */
+      season?: string | null
+      /** Available From */
+      available_from?: string | null
+      /** Available Until */
+      available_until?: string | null
+      /**
+       * On Sale
+       * @default true
+       */
+      on_sale: boolean
+      /**
+       * Max Owned
+       * @default 1
+       */
+      max_owned: number
+    }
+    /**
+     * SkinSlot
+     * @enum {string}
+     */
+    SkinSlot: 'head' | 'face' | 'neck' | 'body'
+    /**
+     * SlotKind
+     * @enum {string}
+     */
+    SlotKind: 'free' | 'class' | 'busy'
+    /** Source */
+    Source: {
+      /** File Id */
+      file_id: number
+      /** File Name */
+      file_name: string
+      /** Page */
+      page: number
+      /** Chunk Id */
+      chunk_id: number
+      /** Score */
+      score: number
+      /**
+       * Snippet
+       * @default
+       */
+      snippet: string
+    }
+    /** StorageUsage */
+    StorageUsage: {
+      /** Used Bytes */
+      used_bytes: number
+      /** Limit Bytes */
+      limit_bytes: number
+    }
+    /** StoredFile */
+    StoredFile: {
+      /** Id */
+      id: number
+      /** User Id */
+      user_id: number | null
+      /** Folder Id */
+      folder_id: number | null
+      /** Course Id */
+      course_id?: number | null
+      /** Name */
+      name: string
+      /** File Type */
+      file_type: string
+      /** Size Bytes */
+      size_bytes: number
+      /** @default processing */
+      status: components['schemas']['FileStatus']
+      /** Error */
+      error?: string | null
+      /** Page Count */
+      page_count?: number | null
+      /**
+       * Flagged
+       * @default false
+       */
+      flagged: boolean
+      /** Ocr Confidence */
+      ocr_confidence?: number | null
+      /** Source */
+      source?: string | null
+      /** License */
+      license?: string | null
+      /**
+       * Tags
+       * @default []
+       */
+      tags: string[]
+      /**
+       * Uploaded At
+       * Format: date-time
+       */
+      uploaded_at: string
+    }
+    /** StoredFileUpdate */
+    StoredFileUpdate: {
+      /** Name */
+      name?: string | null
+      /** Folder Id */
+      folder_id?: number | null
+      /** Tags */
+      tags?: string[] | null
+    }
+    /** StudyPlan */
+    StudyPlan: {
+      /** Id */
+      id: number
+      /** User Id */
+      user_id: number
+      /** Version */
+      version: number
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Accepted
+       * @default false
+       */
+      accepted: boolean
+      /** Sessions */
+      sessions: components['schemas']['StudySession'][]
+      /**
+       * Shortfalls
+       * @default {}
+       */
+      shortfalls: {
+        [key: string]: number
+      }
+    }
+    /** StudyPreferences */
+    StudyPreferences: {
+      /** User Id */
+      user_id: number
+      /**
+       * Session Minutes
+       * @default 60
+       */
+      session_minutes: number
+      /**
+       * Max Hours Per Day
+       * @default 4
+       */
+      max_hours_per_day: number
+      /**
+       * Break Minutes
+       * @default 10
+       */
+      break_minutes: number
+      /**
+       * Buffer Days Before Exam
+       * @default 1
+       */
+      buffer_days_before_exam: number
+      /** Preferred Start */
+      preferred_start?: string | null
+      /** Preferred End */
+      preferred_end?: string | null
+      /**
+       * Class Buffer Hours
+       * @default 2
+       */
+      class_buffer_hours: number
+      /** Daily Rest Intervals */
+      daily_rest_intervals?: components['schemas']['RestInterval'][]
+    }
+    /** StudyPreferencesUpdate */
+    StudyPreferencesUpdate: {
+      /** Session Minutes */
+      session_minutes?: number | null
+      /** Max Hours Per Day */
+      max_hours_per_day?: number | null
+      /** Break Minutes */
+      break_minutes?: number | null
+      /** Buffer Days Before Exam */
+      buffer_days_before_exam?: number | null
+      /** Preferred Start */
+      preferred_start?: string | null
+      /** Preferred End */
+      preferred_end?: string | null
+      /** Class Buffer Hours */
+      class_buffer_hours?: number | null
+      /** Daily Rest Intervals */
+      daily_rest_intervals?: components['schemas']['RestInterval'][] | null
+    }
+    /** StudySession */
+    StudySession: {
+      /** Id */
+      id: number
+      /** Plan Id */
+      plan_id: number
+      /** Task Id */
+      task_id: number
+      /**
+       * On Date
+       * Format: date
+       */
+      on_date: string
+      /**
+       * Start
+       * Format: time
+       */
+      start: string
+      /**
+       * End
+       * Format: time
+       */
+      end: string
+      /** @default planned */
+      status: components['schemas']['SessionStatus']
+      /**
+       * Locked
+       * @default false
+       */
+      locked: boolean
+      /** Actual Minutes */
+      actual_minutes?: number | null
+      /**
+       * Reason
+       * @default
+       */
+      reason: string
+      /** Score */
+      score?: number | null
+    }
+    /** StudySuggestion */
+    StudySuggestion: {
+      /** Kind */
+      kind: string
+      /** Task Id */
+      task_id?: number | null
+      /** Session Id */
+      session_id?: number | null
+      /** Reason */
+      reason: string
+    }
+    /** Task */
+    Task: {
+      /** Id */
+      id: number
+      /** User Id */
+      user_id: number
+      /** Course Id */
+      course_id: number
+      /** Title */
+      title: string
+      type: components['schemas']['TaskType']
+      /**
+       * Deadline
+       * Format: date-time
+       */
+      deadline: string
+      /** Est Hours */
+      est_hours: number
+      /**
+       * Hours Done
+       * @default 0
+       */
+      hours_done: number
+      /** @default normal */
+      priority: components['schemas']['Priority']
+      /** @default todo */
+      status: components['schemas']['TaskStatus']
+      /**
+       * Optional
+       * @default false
+       */
+      optional: boolean
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+    }
+    /** TaskCreate */
+    TaskCreate: {
+      /** Course Id */
+      course_id: number
+      /** Title */
+      title: string
+      type: components['schemas']['TaskType']
+      /**
+       * Deadline
+       * Format: date-time
+       */
+      deadline: string
+      /** Est Hours */
+      est_hours?: number | null
+      /** @default normal */
+      priority: components['schemas']['Priority']
+      /**
+       * Optional
+       * @default false
+       */
+      optional: boolean
+    }
+    /**
+     * TaskStatus
+     * @enum {string}
+     */
+    TaskStatus: 'todo' | 'in_progress' | 'done'
+    /**
+     * TaskType
+     * @enum {string}
+     */
+    TaskType: 'assignment' | 'lab' | 'quiz' | 'exam' | 'self_study'
+    /** TaskUpdate */
+    TaskUpdate: {
+      /** Title */
+      title?: string | null
+      type?: components['schemas']['TaskType'] | null
+      /** Deadline */
+      deadline?: string | null
+      /** Est Hours */
+      est_hours?: number | null
+      priority?: components['schemas']['Priority'] | null
+      status?: components['schemas']['TaskStatus'] | null
+      /** Optional */
+      optional?: boolean | null
+    }
+    /**
+     * Theme
+     * @enum {string}
+     */
+    Theme: 'light' | 'dark' | 'system'
+    /** TodayView */
+    TodayView: {
+      /**
+       * On Date
+       * Format: date
+       */
+      on_date: string
+      /** Sessions */
+      sessions: components['schemas']['StudySession'][]
+      /** Deadlines */
+      deadlines: components['schemas']['DeadlineInfo'][]
+      /** Has Plan */
+      has_plan: boolean
+    }
+    /** TopicMastery */
+    TopicMastery: {
+      /** Topic */
+      topic: string
+      /** Correct */
+      correct: number
+      /** Total */
+      total: number
+      /** Accuracy */
+      accuracy: number | null
+    }
+    /** TopicScore */
+    TopicScore: {
+      /** Topic */
+      topic: string
+      /** Correct */
+      correct: number
+      /** Total */
+      total: number
+    }
+    /** UserCreate */
+    UserCreate: {
+      /** Name */
+      name: string
+      /**
+       * Email
+       * Format: email
+       */
+      email: string
+      /** Password */
+      password: string
+      /** Confirm Password */
+      confirm_password: string
+    }
+    /** UserPublic */
+    UserPublic: {
+      /** Id */
+      id: number
+      /** Name */
+      name: string
+      /**
+       * Email
+       * Format: email
+       */
+      email: string
+      language: components['schemas']['Language']
+      theme: components['schemas']['Theme']
+      /** School Year */
+      school_year?: number | null
+      /** Study Goal */
+      study_goal?: string | null
+      /** Weekly Target Hours */
+      weekly_target_hours?: number | null
+      /** Onboarding Done */
+      onboarding_done: boolean
+      /** Is Demo */
+      is_demo: boolean
+      /**
+       * Save Chat History
+       * @default true
+       */
+      save_chat_history: boolean
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+    }
+    /** UserUpdate */
+    UserUpdate: {
+      /** Name */
+      name?: string | null
+      language?: components['schemas']['Language'] | null
+      theme?: components['schemas']['Theme'] | null
+      /** School Year */
+      school_year?: number | null
+      /** Study Goal */
+      study_goal?: string | null
+      /** Weekly Target Hours */
+      weekly_target_hours?: number | null
+      /** Onboarding Done */
+      onboarding_done?: boolean | null
+      /** Save Chat History */
+      save_chat_history?: boolean | null
+    }
+    /** ValidationError */
+    ValidationError: {
+      /** Location */
+      loc: (string | number)[]
+      /** Message */
+      msg: string
+      /** Error Type */
+      type: string
+      /** Input */
+      input?: unknown
+      /** Context */
+      ctx?: Record<string, never>
+    }
+    /** Wallet */
+    Wallet: {
+      /**
+       * Coins
+       * @default 0
+       */
+      coins: number
+      /**
+       * Answer Streak
+       * @default 0
+       */
+      answer_streak: number
+      /**
+       * Best Answer Streak
+       * @default 0
+       */
+      best_answer_streak: number
+      /**
+       * Owned
+       * @default []
+       */
+      owned: components['schemas']['OwnedItem'][]
+      /**
+       * Equipped
+       * @default []
+       */
+      equipped: string[]
+      /**
+       * Recent
+       * @default []
+       */
+      recent: components['schemas']['CoinEvent'][]
+    }
+    /** WeakExamCreate */
+    WeakExamCreate: {
+      /**
+       * Title
+       * @default Weak topics
+       */
+      title: string
+      /** Course Id */
+      course_id?: number | null
+      /**
+       * Num Questions
+       * @default 10
+       */
+      num_questions: number
+    }
+    /** WebSource */
+    WebSource: {
+      /** Title */
+      title: string
+      /** Url */
+      url: string
+      /**
+       * Snippet
+       * @default
+       */
+      snippet: string
+    }
+    /** WeekProgress */
+    WeekProgress: {
+      /**
+       * Start
+       * Format: date
+       */
+      start: string
+      /** Days */
+      days: components['schemas']['DayProgress'][]
+      /** Has Data */
+      has_data: boolean
+      /** Streak Days */
+      streak_days: number
+    }
+    /** WhyExplanation */
+    WhyExplanation: {
+      /** Text */
+      text: string
+      /** Sentence */
+      sentence: string
+      /** From Ai */
+      from_ai: boolean
+    }
+    /** WhyRequest */
+    WhyRequest: {
+      /**
+       * Answer
+       * @default
+       */
+      answer: string
+    }
+  }
+  responses: never
+  parameters: never
+  requestBodies: never
+  headers: never
+  pathItems: never
 }
-export type $defs = Record<string, never>;
+export type $defs = Record<string, never>
 export interface operations {
-    signup_api_v1_auth_signup_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    signin_api_v1_auth_signin_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    guest_api_v1_auth_guest_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPublic"];
-                };
-            };
-        };
-    };
-    signout_api_v1_auth_signout_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    me_api_v1_auth_me_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_me_api_v1_auth_me_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_study_preferences_api_v1_settings_study_preferences_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudyPreferences"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_study_preferences_api_v1_settings_study_preferences_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StudyPreferencesUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudyPreferences"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_ai_key_api_v1_settings_ai_key_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiKeyPublic"] | null;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    save_ai_key_api_v1_settings_ai_key_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AiKeyCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiKeyPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_ai_key_api_v1_settings_ai_key_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_ai_key_api_v1_settings_ai_key_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AiKeyUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiKeyPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_ai_usage_api_v1_settings_ai_usage_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiUsage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    test_ai_key_api_v1_settings_ai_key_test_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiKeyPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    demo_api_v1_auth_demo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPublic"];
-                };
-            };
-        };
-    };
-    forgot_password_api_v1_auth_password_forgot_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordForgot"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reset_password_api_v1_auth_password_reset_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordReset"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    change_email_api_v1_auth_email_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmailChange"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    export_data_api_v1_account_export_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_account_api_v1_account_delete_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccountDelete"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_courses_api_v1_courses_get: {
-        parameters: {
-            query?: {
-                include_archived?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Course"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_course_api_v1_courses_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CourseCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Course"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_course_api_v1_courses__course_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                course_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CourseUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Course"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_free_slots_api_v1_free_slots_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FreeSlot"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_free_slot_api_v1_free_slots_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FreeSlotCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FreeSlot"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_weekly_free_slots_api_v1_free_slots_weekly_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FreeSlotCreate"][];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FreeSlot"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_free_slot_api_v1_free_slots__slot_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slot_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_tasks_api_v1_tasks_get: {
-        parameters: {
-            query?: {
-                status?: components["schemas"]["TaskStatus"] | null;
-                course_id?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Task"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_task_api_v1_tasks_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TaskCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Task"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    parse_tasks_api_v1_tasks_parse_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuickAdd"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActionCard"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_task_api_v1_tasks__task_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_task_api_v1_tasks__task_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TaskUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Task"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    generate_plan_api_v1_plans_generate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudyPlan"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    accept_plan_api_v1_plans__plan_id__accept_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plan_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudyPlan"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_current_plan_api_v1_plans_current_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudyPlan"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_sessions_api_v1_sessions_get: {
-        parameters: {
-            query: {
-                start: string;
-                end: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudySession"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_session_api_v1_sessions_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SessionCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudySession"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_session_api_v1_sessions__session_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_session_api_v1_sessions__session_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SessionUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudySession"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_today_dashboard_api_v1_dashboard_today_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TodayView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_next_api_v1_dashboard_next_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StudySuggestion"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_folders_api_v1_folders_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Folder"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_folder_api_v1_folders_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FolderCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Folder"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_folder_api_v1_folders__folder_id__delete: {
-        parameters: {
-            query?: {
-                files?: string;
-            };
-            header?: never;
-            path: {
-                folder_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_folder_api_v1_folders__folder_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                folder_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FolderCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Folder"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_files_api_v1_files_get: {
-        parameters: {
-            query?: {
-                folder_id?: number | null;
-                course_id?: number | null;
-                tag?: string | null;
-                shared?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoredFile"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    upload_file_api_v1_files_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_upload_file_api_v1_files_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoredFile"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_file_api_v1_files__file_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoredFile"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_file_api_v1_files__file_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_file_api_v1_files__file_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StoredFileUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoredFile"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    download_file_api_v1_files__file_id__download_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_page_api_v1_files__file_id__pages__page__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: number;
-                page: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageText"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    retry_file_api_v1_files__file_id__retry_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoredFile"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_summary_api_v1_files__file_id__summary_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileSummary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    search_files_api_v1_search_get: {
-        parameters: {
-            query: {
-                q: string;
-                course_id?: number | null;
-                file_type?: string | null;
-                tag?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SearchHit"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_storage_usage_api_v1_storage_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StorageUsage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_chunk_source_api_v1_chunks__chunk_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                chunk_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Source"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_exams_api_v1_exams_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Exam"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_exam_api_v1_exams_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExamCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Exam"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_weak_topic_exam_api_v1_exams_weak_topics_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeakExamCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Exam"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_exam_api_v1_exams__exam_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                exam_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Exam"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_exam_api_v1_exams__exam_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                exam_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    duplicate_exam_api_v1_exams__exam_id__duplicate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                exam_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Exam"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_exam_questions_api_v1_exams__exam_id__questions_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                exam_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionReview"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_question_api_v1_exams__exam_id__questions_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                exam_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuestionCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionReview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_question_api_v1_questions__question_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_question_api_v1_questions__question_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuestionUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionReview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    regenerate_question_api_v1_questions__question_id__regenerate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionReview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_question_source_api_v1_questions__question_id__source_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Source"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    explain_why_api_v1_questions__question_id__why_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WhyRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WhyExplanation"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    report_question_api_v1_questions__question_id__report_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuestionReport"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionReview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    recheck_question_api_v1_questions__question_id__recheck_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnswerProposal"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resolve_question_api_v1_questions__question_id__resolve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuestionResolve"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionReview"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    publish_exam_api_v1_exams__exam_id__publish_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                exam_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Exam"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_attempt_api_v1_exams__exam_id__attempts_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                exam_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AttemptCreate"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttemptPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_attempt_questions_api_v1_attempts__attempt_id__questions_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionPublic"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_revealed_questions_api_v1_attempts__attempt_id__revealed_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Question"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    submit_answers_api_v1_attempts__attempt_id__answers_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswerSubmit"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttemptPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    check_answer_api_v1_attempts__attempt_id__check_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswerSubmit"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnswerFeedback"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_answer_photo_api_v1_attempts__attempt_id__photo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_read_answer_photo_api_v1_attempts__attempt_id__photo_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OcrResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    use_fifty_fifty_api_v1_attempts__attempt_id__fifty_fifty_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FiftyFiftyRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FiftyFifty"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    submit_attempt_api_v1_attempts__attempt_id__submit_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttemptResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    retry_wrong_api_v1_attempts__attempt_id__retry_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Exam"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_attempts_api_v1_attempts_get: {
-        parameters: {
-            query?: {
-                exam_id?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttemptPublic"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_attempt_result_api_v1_attempts__attempt_id__result_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttemptResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    chat_suggestions_api_v1_chat_suggestions_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    chat_api_v1_chat_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatSend"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Response"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_conversations_api_v1_conversations_get: {
-        parameters: {
-            query?: {
-                q?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Conversation"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_messages_api_v1_conversations__conversation_id__messages_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversation_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Message"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_conversation_api_v1_conversations__conversation_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversation_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_conversation_api_v1_conversations__conversation_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversation_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConversationUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Conversation"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    give_feedback_api_v1_messages__message_id__feedback_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                message_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Feedback"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_notifications_api_v1_notifications_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Notification"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    mark_notification_read_api_v1_notifications__notification_id__read_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                notification_id: number;
-            };
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    mark_all_notifications_read_api_v1_notifications_read_all_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_notification_preferences_api_v1_settings_notification_preferences_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationPreferences"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_notification_preferences_api_v1_settings_notification_preferences_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotificationPreferencesUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationPreferences"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_week_api_v1_progress_week_get: {
-        parameters: {
-            query?: {
-                start?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WeekProgress"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_topics_api_v1_progress_topics_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TopicMastery"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_courses_api_v1_progress_courses_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CourseProgress"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_readiness_api_v1_progress_readiness_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CourseReadiness"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_wallet_api_v1_progress_wallet_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Wallet"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_shop_api_v1_progress_shop_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Shop"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    buy_item_api_v1_progress_shop_buy_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PurchaseCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Wallet"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    put_equipped_api_v1_progress_wallet_equipped_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                sm_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EquipUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Wallet"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    health_api_v1_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
+  signup_api_v1_auth_signup_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['UserPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  signin_api_v1_auth_signin_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LoginRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['UserPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  guest_api_v1_auth_guest_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['UserPublic']
+        }
+      }
+    }
+  }
+  signout_api_v1_auth_signout_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  me_api_v1_auth_me_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['UserPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_me_api_v1_auth_me_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['UserPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_study_preferences_api_v1_settings_study_preferences_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudyPreferences']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_study_preferences_api_v1_settings_study_preferences_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StudyPreferencesUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudyPreferences']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_ai_key_api_v1_settings_ai_key_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiKeyPublic'] | null
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  save_ai_key_api_v1_settings_ai_key_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AiKeyCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiKeyPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_ai_key_api_v1_settings_ai_key_delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_ai_key_api_v1_settings_ai_key_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AiKeyUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiKeyPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_ai_usage_api_v1_settings_ai_usage_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiUsage']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  test_ai_key_api_v1_settings_ai_key_test_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiKeyPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  demo_api_v1_auth_demo_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['UserPublic']
+        }
+      }
+    }
+  }
+  forgot_password_api_v1_auth_password_forgot_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordForgot']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            [key: string]: unknown
+          }
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  reset_password_api_v1_auth_password_reset_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordReset']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  change_email_api_v1_auth_email_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EmailChange']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['UserPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  export_data_api_v1_account_export_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_account_api_v1_account_delete_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AccountDelete']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_courses_api_v1_courses_get: {
+    parameters: {
+      query?: {
+        include_archived?: boolean
+      }
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Course'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_course_api_v1_courses_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CourseCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Course']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_course_api_v1_courses__course_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        course_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CourseUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Course']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_free_slots_api_v1_free_slots_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FreeSlot'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_free_slot_api_v1_free_slots_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FreeSlotCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FreeSlot']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_weekly_free_slots_api_v1_free_slots_weekly_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FreeSlotCreate'][]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FreeSlot'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_free_slot_api_v1_free_slots__slot_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slot_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_tasks_api_v1_tasks_get: {
+    parameters: {
+      query?: {
+        status?: components['schemas']['TaskStatus'] | null
+        course_id?: number | null
+      }
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Task'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_task_api_v1_tasks_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TaskCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Task']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  parse_tasks_api_v1_tasks_parse_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuickAdd']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ActionCard']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_task_api_v1_tasks__task_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        task_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_task_api_v1_tasks__task_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        task_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TaskUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Task']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  generate_plan_api_v1_plans_generate_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudyPlan']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  accept_plan_api_v1_plans__plan_id__accept_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        plan_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudyPlan']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_current_plan_api_v1_plans_current_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudyPlan']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_sessions_api_v1_sessions_get: {
+    parameters: {
+      query: {
+        start: string
+        end: string
+      }
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudySession'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_session_api_v1_sessions_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SessionCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudySession']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_session_api_v1_sessions__session_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        session_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_session_api_v1_sessions__session_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        session_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SessionUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudySession']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_today_dashboard_api_v1_dashboard_today_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['TodayView']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_next_api_v1_dashboard_next_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StudySuggestion']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_folders_api_v1_folders_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Folder'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_folder_api_v1_folders_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FolderCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Folder']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_folder_api_v1_folders__folder_id__delete: {
+    parameters: {
+      query?: {
+        files?: string
+      }
+      header?: never
+      path: {
+        folder_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_folder_api_v1_folders__folder_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        folder_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FolderCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Folder']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_files_api_v1_files_get: {
+    parameters: {
+      query?: {
+        folder_id?: number | null
+        course_id?: number | null
+        tag?: string | null
+        shared?: boolean
+      }
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StoredFile'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  upload_file_api_v1_files_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_upload_file_api_v1_files_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StoredFile']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_file_api_v1_files__file_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StoredFile']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_file_api_v1_files__file_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_file_api_v1_files__file_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StoredFileUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StoredFile']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  download_file_api_v1_files__file_id__download_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_page_api_v1_files__file_id__pages__page__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+        page: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PageText']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  retry_file_api_v1_files__file_id__retry_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StoredFile']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_summary_api_v1_files__file_id__summary_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FileSummary']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  search_files_api_v1_search_get: {
+    parameters: {
+      query: {
+        q: string
+        course_id?: number | null
+        file_type?: string | null
+        tag?: string | null
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SearchHit'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_storage_usage_api_v1_storage_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StorageUsage']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_chunk_source_api_v1_chunks__chunk_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        chunk_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Source']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_exams_api_v1_exams_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Exam'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_exam_api_v1_exams_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ExamCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Exam']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_weak_topic_exam_api_v1_exams_weak_topics_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WeakExamCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Exam']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_exam_api_v1_exams__exam_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exam_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Exam']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_exam_api_v1_exams__exam_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exam_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  duplicate_exam_api_v1_exams__exam_id__duplicate_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exam_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Exam']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_exam_questions_api_v1_exams__exam_id__questions_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exam_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['QuestionReview'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  add_question_api_v1_exams__exam_id__questions_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exam_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuestionCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['QuestionReview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_question_api_v1_questions__question_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_question_api_v1_questions__question_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuestionUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['QuestionReview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  regenerate_question_api_v1_questions__question_id__regenerate_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['QuestionReview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_question_source_api_v1_questions__question_id__source_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Source']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  explain_why_api_v1_questions__question_id__why_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WhyRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WhyExplanation']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  report_question_api_v1_questions__question_id__report_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuestionReport']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['QuestionReview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  recheck_question_api_v1_questions__question_id__recheck_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnswerProposal']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  resolve_question_api_v1_questions__question_id__resolve_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuestionResolve']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['QuestionReview']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  publish_exam_api_v1_exams__exam_id__publish_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exam_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Exam']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_attempt_api_v1_exams__exam_id__attempts_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        exam_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['AttemptCreate'] | null
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AttemptPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_attempt_questions_api_v1_attempts__attempt_id__questions_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['QuestionPublic'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_revealed_questions_api_v1_attempts__attempt_id__revealed_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Question'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  submit_answers_api_v1_attempts__attempt_id__answers_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AnswerSubmit']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AttemptPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  check_answer_api_v1_attempts__attempt_id__check_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AnswerSubmit']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AnswerFeedback']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  read_answer_photo_api_v1_attempts__attempt_id__photo_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_read_answer_photo_api_v1_attempts__attempt_id__photo_post']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['OcrResult']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  use_fifty_fifty_api_v1_attempts__attempt_id__fifty_fifty_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FiftyFiftyRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiftyFifty']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  submit_attempt_api_v1_attempts__attempt_id__submit_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AttemptResult']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  retry_wrong_api_v1_attempts__attempt_id__retry_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Exam']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_attempts_api_v1_attempts_get: {
+    parameters: {
+      query?: {
+        exam_id?: number | null
+      }
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AttemptPublic'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_attempt_result_api_v1_attempts__attempt_id__result_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        attempt_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AttemptResult']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  chat_suggestions_api_v1_chat_suggestions_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': string[]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  chat_api_v1_chat_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChatSend']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Response']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_conversations_api_v1_conversations_get: {
+    parameters: {
+      query?: {
+        q?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Conversation'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_messages_api_v1_conversations__conversation_id__messages_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversation_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Message'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_conversation_api_v1_conversations__conversation_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversation_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_conversation_api_v1_conversations__conversation_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        conversation_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ConversationUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Conversation']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  give_feedback_api_v1_messages__message_id__feedback_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        message_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Feedback']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_notifications_api_v1_notifications_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Notification'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  mark_notification_read_api_v1_notifications__notification_id__read_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        notification_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  mark_all_notifications_read_api_v1_notifications_read_all_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_notification_preferences_api_v1_settings_notification_preferences_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NotificationPreferences']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_notification_preferences_api_v1_settings_notification_preferences_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NotificationPreferencesUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NotificationPreferences']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_week_api_v1_progress_week_get: {
+    parameters: {
+      query?: {
+        start?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WeekProgress']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_topics_api_v1_progress_topics_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['TopicMastery'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_courses_api_v1_progress_courses_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CourseProgress'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_readiness_api_v1_progress_readiness_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CourseReadiness'][]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_wallet_api_v1_progress_wallet_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Wallet']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_shop_api_v1_progress_shop_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Shop']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  buy_item_api_v1_progress_shop_buy_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PurchaseCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Wallet']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  put_equipped_api_v1_progress_wallet_equipped_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EquipUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Wallet']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  health_api_v1_health_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': {
+            [key: string]: unknown
+          }
+        }
+      }
+    }
+  }
 }
