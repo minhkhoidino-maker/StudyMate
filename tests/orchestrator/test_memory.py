@@ -214,3 +214,17 @@ def test_the_router_sees_only_the_last_turns() -> None:
     history = [("user", f"câu {i}") for i in range(10)]
     route_request("giảng tiếp đi bạn", None, StubClient(), history=history)
     assert "câu 5" not in seen[0] and "câu 9" in seen[0]
+
+
+QUIZ = "Câu 1: int a[] = {2,4,6,8,10}; a[3] bằng bao nhiêu?\nA. 6\nB. 4\nC. 8\nD. 10"
+GRADED = "Đúng rồi, C là đáp án đúng: chỉ số bắt đầu từ 0 nên a[3] = 8.\n\nCâu 2: ...\nA. 1\nB. 2"
+
+
+def test_an_answer_to_the_quiz_is_graded_not_re_explained() -> None:
+    """Hà's TEST_AI 05: 'c' gets one graded reply, no 'explain another way' and no rewrite."""
+    history = [("user", "kiểm tra mình 5 câu trắc nghiệm C++"), ("assistant", QUIZ)]
+    llm = Scripted([GRADED])  # a second call would fail: the table retry is skipped
+    text, _ = compose_answer(llm, "c", "beginner", "vi", [], history=history, grading=True)
+    assert text == GRADED and len(llm.users) == 1
+    assert "is their answer to the multiple-choice question" in llm.users[0]
+    assert "you already explained this topic" not in llm.users[0]

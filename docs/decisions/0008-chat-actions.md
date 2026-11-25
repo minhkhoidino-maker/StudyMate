@@ -55,3 +55,9 @@ an answer:
 Routing benchmark (rules only, `LLM_PROVIDER=stub`), 9 new cases R-063..R-071 (`history` is a new
 optional field of a case): 0.789 before, 0.859 after on 71 cases. The 2 teaching cases are left to
 the LLM router, so with the stub they count as misses, like the 8 older LLM-only cases.
+
+Tried on the local app with the real providers the same day: the graded reply first re-explained
+another topic, because the teacher's explanation table and its rewrite were applied to it. Now
+`compose_answer(grading=True)` tells the model it is grading, skips the table check and the
+"explain it another way" note. Still open: if the graded reply forgets the next question, the
+next letter has no options to answer and is routed by the LLM again.

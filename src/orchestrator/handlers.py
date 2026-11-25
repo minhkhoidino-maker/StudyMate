@@ -39,7 +39,13 @@ from src.orchestrator.memory import (
 )
 from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REPLIES, msg
 from src.orchestrator.next_steps import teacher_replies, topic_of, topic_with_history
-from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON, asks_for_files
+from src.orchestrator.rules import (
+    ANSWER_REASON,
+    CRISIS_REASON,
+    DATE_REASON,
+    SUPPORT_REASON,
+    asks_for_files,
+)
 from src.retrieval.search import search
 from src.retrieval.web import WebSearchError, search_web, web_block, web_query
 from src.safeguards.answer_quality import REPEAT_LIMIT, check_answer, check_guided, word_overlap
@@ -129,7 +135,14 @@ def answer_question(ctx: "Context") -> Response:
         )
     try:
         general, checks = compose_answer(
-            ctx.llm, ctx.request.text, level, ctx.lang, [], mood=mood, history=ctx.history
+            ctx.llm,
+            ctx.request.text,
+            level,
+            ctx.lang,
+            [],
+            mood=mood,
+            history=ctx.history,
+            grading=ctx.decision.reason == ANSWER_REASON,
         )
         # The label is for a file search that found nothing; a general question gets no label
         text = f"{msg('not_from_files', ctx.lang)}\n\n{general}" if use_files else general
@@ -262,12 +275,15 @@ def compose_answer(
     protocol: bool = True,
     mood: str | None = None,
     history: History | None = None,
+    grading: bool = False,
 ) -> tuple[str, list[str]]:
     """Write an answer from sources (or a general explanation when `hits` is empty) and check it
     against the chat protocol's pass table; a failing answer is rewritten once (CHT-01, CHT-10).
 
     Returns the text and the checks it passed ("protocol" when it meets its level's table).
-    `protocol=False` is the old behaviour, kept for the before/after benchmark. Raises LLMError.
+    `protocol=False` is the old behaviour, kept for the before/after benchmark. `grading`: the
+    message answers the multiple-choice question just asked, so it is graded, not re-explained,
+    and the level's explanation table is not applied (CHT-05). Raises LLMError.
     """
     if hits:
         name, checks = "answer_with_sources", ["grounded", "sources_attached"]
@@ -281,17 +297,27 @@ def compose_answer(
     previous = last_answer(history or [])
     if history:  # chat_protocol.md section 1: answer the new message in this context
         user = f"{history_block(history)}\n\n{user}"
-        if previous and _asks_again(question, history):
+        if previous and not grading and _asks_again(question, history):
             user += (
                 "\n\nNote (from code): you already explained this topic in your last answer and "
                 "the student is asking again. Explain it a different way, as the protocol says."
             )
+    if grading:  # Hà's TEST_AI 05: "c" was answered with an unrelated explanation
+        user += (
+            "\n\nNote (from code): the student's message is their answer to the multiple-choice "
+            "question in your last message. Say first whether it is right or wrong and which "
+            "option is correct, then explain why in two or three sentences. In a quiz of "
+            "several questions, keep the running score and ask the next question with "
+            "options A-D; after the last one give the final score. Do not explain another topic."
+        )
     if mood == "stressed":  # chat_protocol.md section 5: supporter line first, then teach
         user = f"Student mood: stressed\n{user}"
     if not protocol:
         return llm.generate_text(load_prompt(name), user), checks
     system = _with_protocol(name)
     text = _tidy(llm.generate_text(system, user))
+    if grading:  # a graded answer is short and has no explanation table to pass
+        return text, checks
     failed = _failed_rules(text, level, lang, hits, previous)  # no_repeat: same as last time
     if failed:
         retry = (
