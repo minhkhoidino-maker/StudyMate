@@ -92,7 +92,7 @@ def search(
     file_type: str | None = None,
     tag: str | None = None,
 ) -> list[SearchHit]:
-    """Rank chunks of the user's ready files (and the shared library) for a query (LIB-06).
+    """Rank chunks of the user's ready files for a query (LIB-06).
 
     Candidates: FTS5 BM25 keyword matches, plus meaning matches by embedding similarity when the
     provider gives embeddings (this also finds passages written in another language). Score:
@@ -100,7 +100,7 @@ def search(
     compare it with RETRIEVAL_MIN_SCORE to decide "nothing relevant found".
     """
     terms = _terms(query)
-    scope = " f.status = 'ready' AND (f.user_id = :user_id OR f.user_id IS NULL)"
+    scope = " f.status = 'ready' AND f.user_id = :user_id"
     params: dict = {"user_id": user_id, "k": top_k * CANDIDATE_FACTOR}
     if file_ids:
         scope += " AND c.file_id IN (" + ",".join(str(int(i)) for i in file_ids) + ")"

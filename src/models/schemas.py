@@ -515,6 +515,8 @@ class StoredFile(Schema):
     source: str | None = None  # origin, for shared files
     license: str | None = None
     tags: list[str] = []
+    last_opened_at: datetime | None = None
+    needs_review: bool = False
     uploaded_at: datetime
 
     @field_validator("file_type")
@@ -886,6 +888,11 @@ class FileCheatSheet(Schema):
     file_id: int
     formulas: list[FormulaItem] = []
     terms: list[TermItem] = []
+
+
+class FileCheatSheetUpdate(Schema):
+    formulas: list[FormulaItem] | None = None
+    terms: list[TermItem] | None = None
 
 
 class FileAnalysis(Schema):

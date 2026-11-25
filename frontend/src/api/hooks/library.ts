@@ -56,11 +56,7 @@ export function useDeleteFolder() {
 }
 
 /** Get files (LIB-02). */
-export function useFiles(filters: {
-  folderId?: number | null
-  tag?: string | null
-  shared?: boolean
-}) {
+export function useFiles(filters: { folderId?: number | null; tag?: string | null }) {
   const params = new URLSearchParams()
   if (filters.folderId !== null && filters.folderId !== undefined) {
     params.append('folder_id', String(filters.folderId))
@@ -68,14 +64,23 @@ export function useFiles(filters: {
   if (filters.tag !== null && filters.tag !== undefined) {
     params.append('tag', filters.tag)
   }
-  if (filters.shared !== undefined) {
-    params.append('shared', String(filters.shared))
-  }
   return useQuery({
     queryKey: ['files', filters],
     queryFn: () => api<StoredFile[]>(`/files?${params}`),
     refetchInterval: (query) =>
       query.state.data?.some((f) => f.status === 'processing') ? 2000 : false,
+  })
+}
+
+/** Record that a file was opened, resetting its review reminder timer. */
+export function useMarkFileOpened() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => api<StoredFile>(`/files/${id}/open`, { method: 'POST' }),
+    onSuccess: (data, id) => {
+      qc.setQueryData(['files', 'one', id], data)
+      qc.invalidateQueries({ queryKey: ['files'] })
+    },
   })
 }
 
@@ -177,6 +182,18 @@ export function useCheatSheet(fileId: number | null, enabled: boolean) {
     queryKey: ['cheat-sheet', fileId],
     queryFn: () => api<FileCheatSheet>(`/files/${fileId}/cheat-sheet`),
     enabled: fileId !== null && enabled,
+  })
+}
+
+/** Manually add or remove formulas and definitions in a file's cheat sheet. */
+export function useUpdateCheatSheet() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ fileId, body }: { fileId: number; body: Model<'FileCheatSheetUpdate'> }) =>
+      api<FileCheatSheet>(`/files/${fileId}/cheat-sheet`, { method: 'PATCH', body }),
+    onSuccess: (data, { fileId }) => {
+      qc.setQueryData(['cheat-sheet', fileId], data)
+    },
   })
 }
 

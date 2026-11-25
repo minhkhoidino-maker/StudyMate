@@ -756,6 +756,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/files/{file_id}/open': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Open File
+     * @description Record that a file was opened, resetting its review reminder timer.
+     */
+    post: operations['open_file_api_v1_files__file_id__open_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/files/{file_id}/cheat-sheet': {
     parameters: {
       query?: never
@@ -773,7 +793,11 @@ export interface paths {
     delete?: never
     options?: never
     head?: never
-    patch?: never
+    /**
+     * Update Cheat Sheet
+     * @description Manually add or remove formulas and definitions in a file's cheat sheet.
+     */
+    patch: operations['update_cheat_sheet_api_v1_files__file_id__cheat_sheet_patch']
     trace?: never
   }
   '/api/v1/search': {
@@ -2365,6 +2389,13 @@ export interface components {
       /** Terms */
       terms?: components['schemas']['TermItem'][]
     }
+    /** FileCheatSheetUpdate */
+    FileCheatSheetUpdate: {
+      /** Formulas */
+      formulas?: components['schemas']['FormulaItem'][] | null
+      /** Terms */
+      terms?: components['schemas']['TermItem'][] | null
+    }
     /** Folder */
     Folder: {
       /** Name */
@@ -3063,6 +3094,13 @@ export interface components {
        * @default []
        */
       tags: string[]
+      /** Last Opened At */
+      last_opened_at?: string | null
+      /**
+       * Needs Review
+       * @default false
+       */
+      needs_review?: boolean
       /**
        * Uploaded At
        * Format: date-time
@@ -4778,7 +4816,6 @@ export interface operations {
         folder_id?: number | null
         course_id?: number | null
         tag?: string | null
-        shared?: boolean
       }
       header?: never
       path?: never
@@ -5075,6 +5112,39 @@ export interface operations {
       }
     }
   }
+  open_file_api_v1_files__file_id__open_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StoredFile']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   get_cheat_sheet_api_v1_files__file_id__cheat_sheet_get: {
     parameters: {
       query?: never
@@ -5087,6 +5157,43 @@ export interface operations {
       }
     }
     requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FileCheatSheet']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_cheat_sheet_api_v1_files__file_id__cheat_sheet_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FileCheatSheetUpdate']
+      }
+    }
     responses: {
       /** @description Successful Response */
       200: {
