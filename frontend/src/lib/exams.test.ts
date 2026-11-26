@@ -39,8 +39,8 @@ describe('exam answer helpers', () => {
 
   it('formats multiple-choice answers with their option letter', () => {
     const t = (key: string) => key
-    expect(
-      shownAnswer({ type: 'multiple_choice', options: ['queue', 'stack'] }, 'stack', t),
-    ).toBe('B. stack')
+    expect(shownAnswer({ type: 'multiple_choice', options: ['queue', 'stack'] }, 'stack', t)).toBe(
+      'B. stack',
+    )
   })
 })

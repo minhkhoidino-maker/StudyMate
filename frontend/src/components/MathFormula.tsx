@@ -22,9 +22,6 @@ export function MathFormula({
   }, [latex, displayMode])
 
   return (
-    <div
-      className={`overflow-x-auto ${className}`}
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <div className={`overflow-x-auto ${className}`} dangerouslySetInnerHTML={{ __html: html }} />
   )
 }

@@ -1,11 +1,4 @@
-import {
-  FileText,
-  Folder as FolderIcon,
-  FolderPlus,
-  Search,
-  Trash2,
-  Upload,
-} from 'lucide-react'
+import { FileText, Folder as FolderIcon, FolderPlus, Search, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
