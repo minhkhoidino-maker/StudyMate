@@ -1,12 +1,15 @@
 import { Gauge } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { useAiUsage, type AiProviderUsage } from '../../api/hooks/settings'
+import { useAiUsage, type AiFeatureUsage, type AiProviderUsage } from '../../api/hooks/settings'
 import { ErrorState, Loading } from '../../components/ui/States'
 
 const OWN_KEY = 'own:'
 
-/** How many tokens the student's chats used, per AI service, next to the free limits (SET-05). */
+type Row = { key: string; name: string; requests: number; tokensIn: number; tokensOut: number }
+
+/** How many tokens StudyMate used for the student, per AI service and per feature, next to the
+ *  free limits (SET-05). */
 export function AiUsageSection() {
   const { t, i18n } = useTranslation()
   const usage = useAiUsage()
@@ -22,33 +25,83 @@ export function AiUsageSection() {
     return own ? t('aiUsage.ownKey', { name }) : name
   }
 
-  function rowsOf(rows: AiProviderUsage[]) {
-    if (rows.length === 0) return <p className="text-sm text-muted">{t('aiUsage.none')}</p>
+  function limits(rows: AiProviderUsage[]): Record<string, number> {
+    const found: Record<string, number> = {}
+    for (const row of rows)
+      if (row.tokens_per_minute != null) found[row.provider] = row.tokens_per_minute
+    return found
+  }
+
+  function byService(rows: AiProviderUsage[]): Row[] {
+    return rows.map((row) => ({
+      key: row.provider,
+      name: providerName(row.provider),
+      requests: row.requests,
+      tokensIn: row.tokens_in,
+      tokensOut: row.tokens_out,
+    }))
+  }
+
+  function byFeature(rows: AiFeatureUsage[]): Row[] {
+    return rows.map((row) => ({
+      key: row.feature,
+      name: t(`aiUsage.features.${row.feature}`),
+      requests: row.requests,
+      tokensIn: row.tokens_in,
+      tokensOut: row.tokens_out,
+    }))
+  }
+
+  function list(rows: Row[], limit: Record<string, number> = {}) {
     return (
       <ul className="flex flex-col divide-y divide-line">
         {rows.map((row) => (
-          <li key={row.provider} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
+          <li key={row.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
             <span className="font-medium" translate="no">
-              {providerName(row.provider)}
+              {row.name}
             </span>
             <span className="text-sm text-muted">
               {t('aiUsage.requests', { count: row.requests })}
             </span>
             <span className="ml-auto text-sm tabular-nums">
               {t('aiUsage.tokens', {
-                total: number.format(row.tokens_in + row.tokens_out),
-                sent: number.format(row.tokens_in),
-                answered: number.format(row.tokens_out),
+                total: number.format(row.tokensIn + row.tokensOut),
+                sent: number.format(row.tokensIn),
+                answered: number.format(row.tokensOut),
               })}
             </span>
-            {row.tokens_per_minute != null && (
+            {limit[row.key] != null && (
               <span className="w-full text-xs text-muted">
-                {t('aiUsage.limit', { limit: number.format(row.tokens_per_minute) })}
+                {t('aiUsage.limit', { limit: number.format(limit[row.key]) })}
               </span>
             )}
           </li>
         ))}
       </ul>
+    )
+  }
+
+  function period(title: string, services: AiProviderUsage[], features: AiFeatureUsage[]) {
+    return (
+      <div className="flex flex-col gap-3 rounded-md bg-surface-2 p-4">
+        <h3 className="text-sm font-medium">{title}</h3>
+        {services.length === 0 ? (
+          <p className="text-sm text-muted">{t('aiUsage.none')}</p>
+        ) : (
+          <>
+            <div className="flex flex-col gap-1">
+              <h4 className="text-xs text-muted">{t('aiUsage.byService')}</h4>
+              {list(byService(services), limits(services))}
+            </div>
+            {features.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <h4 className="text-xs text-muted">{t('aiUsage.byFeature')}</h4>
+                {list(byFeature(features))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
     )
   }
 
@@ -61,14 +114,12 @@ export function AiUsageSection() {
         </h2>
         <p className="text-sm text-muted">{t('aiUsage.intro')}</p>
       </div>
-      <div className="flex flex-col gap-1 rounded-md bg-surface-2 p-4">
-        <h3 className="text-sm font-medium">{t('aiUsage.today')}</h3>
-        {rowsOf(usage.data?.today ?? [])}
-      </div>
-      <div className="flex flex-col gap-1 rounded-md bg-surface-2 p-4">
-        <h3 className="text-sm font-medium">{t('aiUsage.week')}</h3>
-        {rowsOf(usage.data?.last_7_days ?? [])}
-      </div>
+      {period(t('aiUsage.today'), usage.data?.today ?? [], usage.data?.today_by_feature ?? [])}
+      {period(
+        t('aiUsage.week'),
+        usage.data?.last_7_days ?? [],
+        usage.data?.last_7_days_by_feature ?? [],
+      )}
     </div>
   )
 }

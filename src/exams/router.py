@@ -3,10 +3,12 @@
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy.orm import Session
 
+from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
 from src.db import get_db
 from src.exams import service
 from src.models.schemas import (
+    AiFeature,
     AnswerFeedback,
     AnswerProposal,
     AnswerSubmit,
@@ -33,7 +35,10 @@ from src.models.schemas import (
 )
 from src.models.tables import AttemptRow, ExamRow, UserRow
 
-router = APIRouter(tags=["exams"])
+router = APIRouter(
+    tags=["exams"],
+    dependencies=[Depends(ai_feature(AiFeature.exam))],  # SET-05: count AI use
+)
 
 
 @router.get("/exams", response_model=list[Exam])

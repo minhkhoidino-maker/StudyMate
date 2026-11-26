@@ -4,12 +4,14 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Uplo
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
 from src.core.config import get_settings
 from src.db import get_db
 from src.library import service
 from src.models.schemas import (
     MAX_FILE_BYTES,
+    AiFeature,
     FileSummary,
     Folder,
     FolderCreate,
@@ -23,7 +25,10 @@ from src.models.schemas import (
 from src.models.tables import FolderRow, StoredFileRow, UserRow
 from src.retrieval.search import search
 
-router = APIRouter(tags=["library"])
+router = APIRouter(
+    tags=["library"],
+    dependencies=[Depends(ai_feature(AiFeature.library))],  # SET-05: count AI use
+)
 
 
 @router.get("/folders", response_model=list[Folder])

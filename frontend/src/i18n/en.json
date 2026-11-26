@@ -1063,14 +1063,22 @@
   },
   "aiUsage": {
     "title": "AI usage",
-    "intro": "Tokens your chats used, per AI service. Tokens are the pieces of text the AI reads and writes; each free service limits tokens per minute, and StudyMate moves to another service when one runs out. Chat only; exams and file summaries are not counted yet.",
+    "intro": "Tokens StudyMate used for you, per AI service and per feature (chat, exams, library, planner). Tokens are the pieces of text the AI reads and writes; each free service limits tokens per minute, and StudyMate moves to another service when one runs out.",
     "today": "Today",
     "week": "Last 7 days",
-    "none": "No chat has used the AI yet.",
-    "requests_one": "{{count}} chat request",
-    "requests_other": "{{count}} chat requests",
+    "none": "Nothing has used the AI yet.",
+    "requests_one": "{{count}} request",
+    "requests_other": "{{count}} requests",
     "tokens": "{{total}} tokens ({{sent}} sent, {{answered}} answered)",
     "limit": "Free limit: {{limit}} tokens per minute",
-    "ownKey": "Your key ({{name}})"
+    "ownKey": "Your key ({{name}})",
+    "byService": "By service",
+    "byFeature": "By feature",
+    "features": {
+      "chat": "Chat",
+      "exam": "Exams and grading",
+      "library": "Library (summaries, photo reading)",
+      "planner": "Planner (reading tasks)"
+    }
   }
 }

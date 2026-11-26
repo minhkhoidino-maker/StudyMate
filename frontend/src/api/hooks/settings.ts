@@ -114,6 +114,7 @@ export const exportUrl = '/api/v1/account/export'
 
 export type AiUsage = Model<'AiUsage'>
 export type AiProviderUsage = Model<'AiProviderUsage'>
+export type AiFeatureUsage = Model<'AiFeatureUsage'>
 
 /** Tokens the student's chats used today and in the last 7 days, per AI service (SET-05). */
 export function useAiUsage() {
