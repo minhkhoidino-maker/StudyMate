@@ -6,7 +6,14 @@ import { ErrorState, Loading } from '../../components/ui/States'
 
 const OWN_KEY = 'own:'
 
-type Row = { key: string; name: string; requests: number; tokensIn: number; tokensOut: number }
+type Row = {
+  key: string
+  name: string
+  brand: boolean // a service name, never machine-translated
+  requests: number
+  tokensIn: number
+  tokensOut: number
+}
 
 /** How many tokens StudyMate used for the student, per AI service and per feature, next to the
  *  free limits (SET-05). */
@@ -35,6 +42,7 @@ export function AiUsageSection() {
   function byService(rows: AiProviderUsage[]): Row[] {
     return rows.map((row) => ({
       key: row.provider,
+      brand: true,
       name: providerName(row.provider),
       requests: row.requests,
       tokensIn: row.tokens_in,
@@ -45,6 +53,7 @@ export function AiUsageSection() {
   function byFeature(rows: AiFeatureUsage[]): Row[] {
     return rows.map((row) => ({
       key: row.feature,
+      brand: false,
       name: t(`aiUsage.features.${row.feature}`),
       requests: row.requests,
       tokensIn: row.tokens_in,
@@ -57,7 +66,7 @@ export function AiUsageSection() {
       <ul className="flex flex-col divide-y divide-line">
         {rows.map((row) => (
           <li key={row.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
-            <span className="font-medium" translate="no">
+            <span className="font-medium" translate={row.brand ? 'no' : undefined}>
               {row.name}
             </span>
             <span className="text-sm text-muted">
