@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { api, ApiError, apiStream, type Model } from '../client'
 
@@ -37,24 +37,25 @@ export type ChatStreamStep = Model<'ChatStreamStep'>
 export type LiveAnswer = { step: ChatStreamStep | null; text: string }
 
 const NO_ANSWER: LiveAnswer = { step: null, text: '' }
+// Answers that were shown piece by piece before they arrived whole
+const streamedAnswers = new WeakSet<ChatResponse>()
 
 /** Send one chat message (CHT-01..05). The answer streams into `live` while it is written;
  *  the mutation resolves with the same Response as POST /chat. `live` stays until the page
- *  calls `finishLive()` in the same update that adds the answer, so the text never blinks. */
+ *  calls `finishLive(res)` in the same update that adds the answer, so the text never blinks. */
 export function useSendMessage() {
   const qc = useQueryClient()
   const [live, setLive] = useState<LiveAnswer>(NO_ANSWER)
-  const streamed = useRef(false)
   const mutation = useMutation({
     mutationFn: async (body: Model<'ChatSend'>) => {
       setLive(NO_ANSWER)
-      streamed.current = false
       let result: ChatResponse | null = null
+      let streamed = false
       let failure: ApiError | null = null
       await apiStream<ChatStreamEvent>('/chat/stream', body, (event) => {
         if (event.kind === 'status') setLive((prev) => ({ ...prev, step: event.step ?? null }))
         else if (event.kind === 'delta') {
-          streamed.current = true
+          streamed = true
           setLive((prev) => ({ ...prev, text: prev.text + event.text }))
         } else if (event.kind === 'replace')
           setLive((prev) => ({ ...prev, text: event.text ?? '' }))
@@ -64,6 +65,7 @@ export function useSendMessage() {
       })
       if (failure) throw failure
       if (!result) throw new ApiError(0, 'NETWORK_ERROR', 'The connection was interrupted', null)
+      if (streamed) streamedAnswers.add(result)
       return result as ChatResponse
     },
     onError: () => setLive(NO_ANSWER), // a half answer is not kept; the error state shows
@@ -73,9 +75,9 @@ export function useSendMessage() {
     },
   })
   /** Clear the live answer; true when some of it was shown while it was written. */
-  function finishLive(): boolean {
+  function finishLive(res: ChatResponse): boolean {
     setLive(NO_ANSWER)
-    return streamed.current
+    return streamedAnswers.has(res)
   }
   return Object.assign(mutation, { live, finishLive })
 }

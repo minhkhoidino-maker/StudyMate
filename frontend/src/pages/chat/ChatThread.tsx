@@ -283,7 +283,7 @@ export function ChatThread({
       setConversationId(res.conversation_id)
       onConversation?.(res.conversation_id)
     }
-    const streamed = send.finishLive() // same update as the new turn: the text never blinks
+    const streamed = send.finishLive(res) // same update as the new turn: the text never blinks
     setTurns((prev) => [
       ...prev,
       { role: 'assistant', text: res.text, response: res, messageId: res.message_id, streamed },
