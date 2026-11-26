@@ -3,6 +3,19 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.14, 2026-11-26 (Khoa, M4): chat answers that appear while they are written
+
+For CHT-01 / [ADR 0014](decisions/0014-chat-streaming.md): the chat waited 5–15 s and then
+showed the whole answer at once. Additions only, no table change (events are never stored; the
+final `Response` is stored exactly as from `POST /chat`). Marked `# v1.14` in the code. **Needs
+the lead's review** (`Response` is the lead's).
+
+| Change | Why (use case) |
+|---|---|
+| `ChatStreamKind` (status, delta, replace, done, error) | The five kinds of event `POST /chat/stream` sends (CHT-01) |
+| `ChatStreamStep` (understanding, searching_files, searching_web, writing) | "Đang tìm trong tài liệu…" while nothing is written yet |
+| `ChatStreamEvent {kind, step, text, code, response}` | One Server-Sent Event; `done` carries the same `Response` as `POST /chat`, so the chat page keeps one code path for sources, cards and feedback |
+
 ## v1.13, 2026-11-26 (Khoa, M4): AI usage outside chat
 
 For SET-05: the "AI usage" section counted only chat, so exams, file summaries and task parsing

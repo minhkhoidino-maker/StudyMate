@@ -783,6 +783,29 @@ class Response(Schema):  # what the orchestrator sends back
     web_sources: list[WebSource] = []  # v1.10: links behind a web answer (IDEA-001 Phase 5)
 
 
+class ChatStreamKind(str, Enum):  # v1.14: one event of POST /chat/stream (CHT-01, ADR 0014)
+    status = "status"  # what the assistant is doing now (`step`)
+    delta = "delta"  # the next piece of the answer text
+    replace = "replace"  # the answer was rewritten after the checks: `text` is the whole answer
+    done = "done"  # the final answer, the same Response POST /chat returns
+    error = "error"  # the request failed: `code` + `text` (the human message)
+
+
+class ChatStreamStep(str, Enum):  # v1.14: shown as "Searching your files…" and so on
+    understanding = "understanding"
+    searching_files = "searching_files"
+    searching_web = "searching_web"
+    writing = "writing"
+
+
+class ChatStreamEvent(Schema):  # v1.14: one Server-Sent Event of POST /chat/stream
+    kind: ChatStreamKind
+    step: ChatStreamStep | None = None  # status
+    text: str = ""  # delta: new text; replace: the whole answer; error: the message
+    code: str | None = None  # error: the same codes as POST /chat (RATE_LIMITED …)
+    response: Response | None = None  # done
+
+
 class Message(Schema):
     id: int
     conversation_id: int
