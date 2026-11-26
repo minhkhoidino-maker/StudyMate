@@ -26,16 +26,17 @@ import { Mascot } from '../components/Mascot'
 import { ChatThread } from '../pages/chat/ChatThread'
 import { applyTheme } from './theme'
 
-type NavItem = { to: string; key: string; icon: LucideIcon }
+// tone: the section's own icon color (tokens --color-icon-*), a full class so Tailwind keeps it
+type NavItem = { to: string; key: string; icon: LucideIcon; tone: string }
 
 const NAV: NavItem[] = [
-  { to: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard },
-  { to: '/chat', key: 'nav.chat', icon: MessageCircle },
-  { to: '/schedule', key: 'nav.schedule', icon: CalendarDays },
-  { to: '/exams', key: 'nav.exams', icon: ClipboardCheck },
-  { to: '/library', key: 'nav.library', icon: BookOpen },
-  { to: '/progress', key: 'nav.progress', icon: ChartLine },
-  { to: '/shop', key: 'nav.shop', icon: Store }, // PRG-07
+  { to: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard, tone: 'text-icon-dashboard' },
+  { to: '/chat', key: 'nav.chat', icon: MessageCircle, tone: 'text-icon-chat' },
+  { to: '/schedule', key: 'nav.schedule', icon: CalendarDays, tone: 'text-icon-schedule' },
+  { to: '/exams', key: 'nav.exams', icon: ClipboardCheck, tone: 'text-icon-exams' },
+  { to: '/library', key: 'nav.library', icon: BookOpen, tone: 'text-icon-library' },
+  { to: '/progress', key: 'nav.progress', icon: ChartLine, tone: 'text-icon-progress' },
+  { to: '/shop', key: 'nav.shop', icon: Store, tone: 'text-icon-shop' }, // PRG-07
 ]
 
 const NAV_COLLAPSED_KEY = 'studymate.navCollapsed'
@@ -123,14 +124,19 @@ export function AppShell() {
           {collapsed ? <span className="sr-only">{t('app.name')}</span> : t('app.name')}
         </div>
         <nav aria-label={t('nav.main')} className="flex flex-col gap-0.5">
-          {NAV.map(({ to, key, icon: Icon }) => (
+          {NAV.map(({ to, key, icon: Icon, tone }) => (
             <NavLink
               key={to}
               to={to}
               aria-label={collapsed ? t(key) : undefined}
               className={navClass(collapsed)}
             >
-              <Icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
+              <Icon
+                size={16}
+                strokeWidth={1.75}
+                aria-hidden
+                className={`nav-icon shrink-0 ${tone}`}
+              />
               <NavLabel text={t(key)} collapsed={collapsed} />
             </NavLink>
           ))}
@@ -220,17 +226,26 @@ export function AppShell() {
         aria-label={t('nav.main')}
         className="fixed inset-x-0 bottom-0 z-20 flex h-16 items-stretch justify-around bg-frame md:hidden"
       >
-        {[...NAV, { to: '/settings', key: 'nav.settings', icon: Settings }].map(
-          ({ to, key, icon: Icon }) => (
+        {[...NAV, { to: '/settings', key: 'nav.settings', icon: Settings, tone: 'text-muted' }].map(
+          ({ to, key, icon: Icon, tone }) => (
             <NavLink
               key={to}
               to={to}
               aria-label={t(key)}
-              className={({ isActive }) =>
-                `flex flex-1 items-center justify-center ${isActive ? 'text-accent' : 'text-muted'}`
-              }
+              className="flex flex-1 items-center justify-center"
             >
-              <Icon size={20} strokeWidth={1.5} aria-hidden />
+              {({ isActive }) => (
+                <span
+                  className={`grid h-8 w-12 place-items-center rounded-full ${tone} ${isActive ? 'bg-surface-3' : ''}`}
+                >
+                  <Icon
+                    size={20}
+                    strokeWidth={isActive ? 2 : 1.5}
+                    aria-hidden
+                    className="nav-icon"
+                  />
+                </span>
+              )}
             </NavLink>
           ),
         )}
