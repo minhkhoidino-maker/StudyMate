@@ -17,7 +17,6 @@ import {
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 
 import type { Model } from '../../api/client'
 import {
@@ -35,6 +34,7 @@ import { ErrorState } from '../../components/ui/States'
 import { hostOf } from '../../lib/chat'
 import { ActionCardView } from './ActionCards'
 import { ChatMarkdown } from './ChatMarkdown'
+import { SourceChips } from './SourceChips'
 
 type Turn = {
   role: 'user' | 'assistant'
@@ -405,25 +405,8 @@ export function ChatThread({
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <span className="text-sm font-semibold">{t('chat.assistant')}</span>
-                  <ChatMarkdown text={turn.text} />
-                  {turn.response && turn.response.sources.length > 0 && (
-                    <ul aria-label={t('chat.sources')} className="flex flex-wrap gap-2">
-                      {turn.response.sources.map((s) => (
-                        <li key={s.chunk_id} className="max-w-full">
-                          <Link
-                            to={`/library?file=${s.file_id}&page=${s.page}&hl=${encodeURIComponent((s.snippet ?? '').slice(0, 160))}`}
-                            className="pressable inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-sm hover:bg-surface-3"
-                          >
-                            <FileText size={14} strokeWidth={1.5} aria-hidden />
-                            <span className="truncate">{s.file_name}</span>
-                            <span className="shrink-0 text-muted">
-                              {t('chat.page', { page: s.page })}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <ChatMarkdown text={turn.text} sources={turn.response?.sources} />
+                  <SourceChips sources={turn.response?.sources ?? []} />
                   {turn.response && (turn.response.web_sources ?? []).length > 0 && (
                     <ul aria-label={t('chat.webSources')} className="flex flex-wrap gap-2">
                       {(turn.response.web_sources ?? []).map((w, n) => (
