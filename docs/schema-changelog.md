@@ -3,6 +3,21 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.13, 2026-11-26 (Khoa, M4): AI usage outside chat
+
+For SET-05: the "AI usage" section counted only chat, so exams, file summaries and task parsing
+used tokens the student never saw. Additions only: one new table `ai_usage_logs` (created by
+`init_db`), two new list fields on `AiUsage` with empty defaults. Chat requests stay in
+`request_logs` (it needs a conversation). Marked `# v1.13` in the code. **Needs the lead's
+review** (`AiUsage` was added in v1.12, also waiting).
+
+| Change | Why (use case) |
+|---|---|
+| `AiFeature` (chat, exam, library, planner) | Which part of the app used the AI, so the student sees where the tokens went (SET-05) |
+| `AiUsageLog {id, user_id, feature, provider, llm_calls, tokens_in, tokens_out, created_at}` + `AiUsageLogRow` → table `ai_usage_logs` (deleted with the user) | One row per AI-using action outside chat (generate an exam, grade an essay, summarize a file …), with no text of the request (R7) |
+| `AiFeatureUsage {feature, requests, tokens_in, tokens_out}`, `AiUsage.today_by_feature`, `AiUsage.last_7_days_by_feature` | The per-feature table under the per-service table on the Settings page |
+| `AiProviderUsage` comment: rows now include every feature, not only chat | The per-service totals add both tables |
+
 ## v1.12, 2026-11-25 (Khoa, M4): AI usage per request
 
 For SET-05 ("shows what is sent to the AI"): the Settings page shows how many tokens the
