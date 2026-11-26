@@ -82,8 +82,8 @@ data/                  runtime only: SQLite db + uploads. Git-ignored. Never com
   Conversation → lead; Course/FreeSlot/Task/StudySession/StudyPlan → member 2;
   Folder/StoredFile/Chunk/Source → member 3; Exam*/Question/Answer/Attempt → member 4;
   Feedback/Notification → member 5.
-- Who is who (confirmed by the lead 2026-11-20): lead = Khôi, member 2 = Phong, member 4 = Khoa.
-  Member 3 and member 5: names not written here yet; the lead adds them. Use these roles in branch
+- Who is who (confirmed by the lead 2026-11-20; members 3 and 5 added 2026-11-26): lead = Khôi,
+  member 2 = Phong, member 3 = Quan, member 4 = Khoa, member 5 = Hà. Use these roles in branch
   prefixes (`lead/`, `m2/` …) and in LOGBOOK rows.
 
 ## 5. Backend rules
