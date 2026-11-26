@@ -1,6 +1,7 @@
 """Conversation storage and the chat entry point (CHT-01..05, CHT-08). Owner: lead."""
 
 import time
+from collections.abc import Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,7 +11,7 @@ from src.auth import ai_key
 from src.auth.ai_usage import usage_label
 from src.core.errors import AppError
 from src.db import utcnow
-from src.models.schemas import ChatSend, Request, Response, Route
+from src.models.schemas import ChatSend, ChatStreamStep, Request, Response, Route
 from src.models.tables import ConversationRow, MessageRow, RequestLogRow, StoredFileRow, UserRow
 from src.orchestrator import pipeline
 
@@ -36,8 +37,17 @@ def _last_assistant_route(db: Session, conversation_id: int) -> Route | None:
     return Route(route) if route else None
 
 
-def send_message(db: Session, user: UserRow, body: ChatSend) -> Response:
-    """Store the user message, run the pipeline, store and log the answer (CHT-01)."""
+def send_message(
+    db: Session,
+    user: UserRow,
+    body: ChatSend,
+    progress: Callable[[ChatStreamStep], None] | None = None,
+    on_text: Callable[[str], None] | None = None,
+) -> Response:
+    """Store the user message, run the pipeline, store and log the answer (CHT-01).
+
+    `progress` and `on_text` are set by POST /chat/stream (ADR 0014): the steps and the pieces
+    of the answer while it is written. The stored and returned answer is the same either way."""
     started = time.perf_counter()
     if body.conversation_id is None:
         title = body.text.strip()[:TITLE_CHARS] if user.save_chat_history else PRIVATE_TITLE
@@ -54,7 +64,8 @@ def send_message(db: Session, user: UserRow, body: ChatSend) -> Response:
         user_id=user.id, conversation_id=conv.id, **body.model_dump(exclude={"conversation_id"})
     )
     llm = get_llm(user_key=ai_key.chat_key(db, user))  # IDEA-005: own key first
-    response, decision = pipeline.run(db, user, request, last_route, llm)
+    llm.on_text = on_text
+    response, decision = pipeline.run(db, user, request, last_route, llm, progress)
 
     message = MessageRow(
         conversation_id=conv.id,

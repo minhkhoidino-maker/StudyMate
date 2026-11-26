@@ -20,6 +20,7 @@ from src.models.schemas import (
     ActionCard,
     ActionType,
     ChatActionOp,
+    ChatStreamStep,
     ChatTaskIntent,
     FileStatus,
     Response,
@@ -126,6 +127,7 @@ def answer_question(ctx: "Context") -> Response:
     use_files = use_files or (follow_up and asks_for_files(earlier[0]))
     hits: list[SearchHit] = []
     if use_files:
+        ctx.step(ChatStreamStep.searching_files)
         hits = search(
             ctx.db,
             ctx.user.id,
@@ -544,6 +546,7 @@ def answer_from_web(ctx: "Context") -> Response:
         return _general_instead(ctx, "web_off", ["web_off"])
     if _web_searches_today(ctx) >= settings.WEB_SEARCH_PER_DAY:
         return _general_instead(ctx, "web_limit", ["web_limit"])
+    ctx.step(ChatStreamStep.searching_web)
     try:
         results = search_web(query)
     except WebSearchError:

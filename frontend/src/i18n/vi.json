@@ -223,7 +223,13 @@
     "uploadNew": "Tải tệp mới lên (vào Thư viện)",
     "uploading": "Đang tải tệp lên Thư viện…",
     "fileProcessing": "đang xử lý…",
-    "fileFailed": "không đọc được, hãy bỏ tệp này và tải lại bản PDF hoặc DOCX"
+    "fileFailed": "không đọc được, hãy bỏ tệp này và tải lại bản PDF hoặc DOCX",
+    "steps": {
+      "understanding": "Đang đọc câu hỏi…",
+      "searching_files": "Đang tìm trong tài liệu của bạn…",
+      "searching_web": "Đang tìm trên mạng…",
+      "writing": "Đang viết câu trả lời…"
+    }
   },
   "pages": {
     "schedule": "Lịch học",

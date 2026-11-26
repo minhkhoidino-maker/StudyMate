@@ -5,7 +5,9 @@ Plain HTTP through httpx, so no extra SDK is needed. Text and JSON only: no embe
 from different providers cannot be mixed in one index) and no images (Gemini keeps those).
 """
 
+import json
 import time
+from collections.abc import Iterator
 
 import httpx
 
@@ -97,6 +99,59 @@ class OpenAICompatClient(LLMClient):
         if not text:
             raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an empty answer")
         return text
+
+    def _raw_stream(self, system: str, user: str) -> Iterator[str]:
+        """The answer as Server-Sent Events (`"stream": true`), tokens from the last event
+        (ADR 0014). A service that refuses to stream (400) answers the normal way instead."""
+        self._ensure_model()
+        body: dict = {
+            "model": self.model,
+            "temperature": 0.2,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+        }
+        whole = False
+        try:
+            with httpx.stream(
+                "POST", self._url, json=body, headers=self._headers, timeout=self._timeout
+            ) as reply:
+                if reply.status_code == 400:
+                    whole = True
+                elif reply.status_code != 200:
+                    reply.read()
+                    raise LLMError("LLM_UNAVAILABLE", _http_error(self.name, reply))
+                else:
+                    yield from self._events(reply)
+        except httpx.HTTPError as exc:
+            raise LLMError(
+                "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
+            ) from exc
+        if whole:
+            yield self._raw_text(system, user, json_mode=False)
+
+    def _events(self, reply: httpx.Response) -> Iterator[str]:
+        """Text pieces of an OpenAI-style event stream; counts the tokens it reports."""
+        for line in reply.iter_lines():
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                event = json.loads(data)
+            except ValueError:
+                continue
+            usage = event.get("usage") or {}
+            if usage:  # SET-05: the last event carries the totals
+                self.add_usage(usage.get("prompt_tokens"), usage.get("completion_tokens"))
+            for choice in event.get("choices") or []:
+                piece = (choice.get("delta") or {}).get("content")
+                if piece:
+                    yield piece
 
 
 class GroqClient(OpenAICompatClient):

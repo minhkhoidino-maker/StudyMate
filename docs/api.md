@@ -178,6 +178,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
 | POST | /chat | ChatSend → Response (incl. `decided_by`); `ChatSend.guided=true` = guided tutor mode: reads up to the last 16 messages (9000 characters), one step per turn (v1.9, ADR 0009); Route `web` (v1.10, ADR 0011): `Response.web_sources` = `WebSource {title, url, snippet}` link chips, also returned by `GET /conversations/{id}/messages` | CHT-01–07, CHT-10, CHT-14, EXM-15, IDEA-001 P5 | ✅ |
+| POST | /chat/stream | ChatSend → `text/event-stream` of `ChatStreamEvent {kind, step, text, code, response}` (v1.14, ADR 0014): `status` steps, `delta` answer pieces, `replace` when the checks rewrote the answer, then `done` with the same Response as POST /chat (stored the same way), or `error` {code, text}. Rate limit (429) and an unknown conversation (404) are normal JSON errors before the stream starts | CHT-01 | ✅ |
 | GET | /chat/suggestions | → list[str] (4 prompts from rules, not the LLM) | CHT-13 | ✅ |
 | GET | /conversations?q= | → list[Conversation] (pinned first, newest first) | CHT-08 | ✅ |
 | GET | /conversations/{id}/messages | → list[Message] | CHT-08 | ✅ |
