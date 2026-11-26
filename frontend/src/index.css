@@ -212,3 +212,9 @@ body {
     animation: none;
   }
 }
+
+/* Menu icons (sidebar, phone tab bar): a thicker line on the light ground, where thin colored
+   lines look pale; the dark theme keeps the attribute's width. */
+:root:not([data-theme='dark']) .nav-icon {
+  stroke-width: 2.25px;
+}

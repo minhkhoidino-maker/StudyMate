@@ -131,7 +131,12 @@ export function AppShell() {
               aria-label={collapsed ? t(key) : undefined}
               className={navClass(collapsed)}
             >
-              <Icon size={16} strokeWidth={1.75} aria-hidden className={`shrink-0 ${tone}`} />
+              <Icon
+                size={16}
+                strokeWidth={1.75}
+                aria-hidden
+                className={`nav-icon shrink-0 ${tone}`}
+              />
               <NavLabel text={t(key)} collapsed={collapsed} />
             </NavLink>
           ))}
@@ -233,7 +238,12 @@ export function AppShell() {
                 <span
                   className={`grid h-8 w-12 place-items-center rounded-full ${tone} ${isActive ? 'bg-surface-3' : ''}`}
                 >
-                  <Icon size={20} strokeWidth={isActive ? 2 : 1.5} aria-hidden />
+                  <Icon
+                    size={20}
+                    strokeWidth={isActive ? 2 : 1.5}
+                    aria-hidden
+                    className="nav-icon"
+                  />
                 </span>
               )}
             </NavLink>

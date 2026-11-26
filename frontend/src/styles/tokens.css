@@ -33,13 +33,13 @@
 
   /* 2026-11-26: each main section's icon has its own color (glyph only, never a tinted square).
      At least 3:1 against frame and surface-2 in both themes. */
-  --color-icon-dashboard: #0f7c80;
-  --color-icon-chat: #2c74d0;
-  --color-icon-schedule: #2a8f5a;
-  --color-icon-exams: #b06a0c;
-  --color-icon-library: #b0457a;
-  --color-icon-progress: #cf4f42;
-  --color-icon-shop: #a87700;
+  --color-icon-dashboard: #008a8c;
+  --color-icon-chat: #1667d9;
+  --color-icon-schedule: #16924f;
+  --color-icon-exams: #c46a00;
+  --color-icon-library: #c4337a;
+  --color-icon-progress: #dc3f2e;
+  --color-icon-shop: #b37a00;
 
   /* v1.6 (IDEA-003): playful extras for coins, streaks, rewards and the penguin mascot.
      Use them for fun moments only; actions still use the accent. */
