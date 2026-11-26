@@ -133,6 +133,13 @@ TEACH_PATTERNS = _rx(
     r"\bteach\s+me\b",
     r"\bhướng\s+dẫn\b.{0,30}\btừng\s+(bước|phần)\b",
 )
+
+
+def asks_to_be_taught(text: str) -> bool:
+    """True for "dạy mình…", "giảng cho em…", "teach me…": guided tutor mode starts (CHT-14)."""
+    return any(p.search(text) for p in TEACH_PATTERNS)
+
+
 STUDY_REASON = "plan in words, nothing to save"
 STUDY_PATTERNS = _rx(
     r"\b(chỉ|hãy chỉ)\s+(đề\s+xuất|gợi\s+ý|tư\s+vấn)\b",
@@ -187,7 +194,7 @@ def classify_by_rules(text: str) -> RouteDecision | None:
         return RouteDecision(
             route=Route.explain, confidence=RULE_CONFIDENCE, decided_by="rules", reason=STUDY_REASON
         )
-    teach = any(p.search(text) for p in TEACH_PATTERNS)
+    teach = asks_to_be_taught(text)
     if not teach and detect_op(text):
         return RouteDecision(
             route=Route.planner,

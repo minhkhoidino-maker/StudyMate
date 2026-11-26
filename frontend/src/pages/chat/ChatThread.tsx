@@ -62,6 +62,10 @@ const liveResponses = new Map<number, ChatResponse>()
 const GUIDED_KEY = 'studymate.guided.'
 // The next-step button "Học … từng bước" / "Teach me … step by step" turns guided mode on
 const STEP_BY_STEP = /^(Học .+ từng bước|Teach me .+ step by step)$/
+// Typing "dạy mình …", "giảng cho em …", "teach me …" turns it on too; the server's
+// TEACH_PATTERNS (src/orchestrator/rules.py) read the same words
+const ASKS_TO_BE_TAUGHT =
+  /(^|[^\p{L}])((dạy|giảng)\s+(cho\s+)?(tôi|mình|em|tớ|tui)|teach\s+me|hướng\s+dẫn.{0,30}từng\s+(bước|phần))($|[^\p{L}])/iu
 
 function readGuided(id: number | null): boolean {
   try {
@@ -230,9 +234,11 @@ export function ChatThread({
     }
   }
 
-  async function submit(value: string, guidedNow = guided) {
+  async function submit(value: string, guidedAsked = guided) {
     const trimmed = value.trim()
     if (!trimmed || send.isPending || waitingForFile) return
+    const guidedNow = guidedAsked || ASKS_TO_BE_TAUGHT.test(trimmed)
+    if (guidedNow && !guided) toggleGuided(true) // CHT-14
     setText('')
     setTurns((prev) => [...prev, { role: 'user', text: trimmed }])
     const body = {
