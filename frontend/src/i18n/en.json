@@ -229,7 +229,9 @@
       "searching_files": "Searching your files…",
       "searching_web": "Searching the web…",
       "writing": "Writing the answer…"
-    }
+    },
+    "sourcePage": "{{file}}, page {{page}}",
+    "citation": "Source: {{file}}, {{page}}"
   },
   "pages": {
     "schedule": "Schedule",

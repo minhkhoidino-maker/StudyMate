@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cleanAnswer, hostOf, mathToDollars } from './chat'
+import { cleanAnswer, groupSources, hostOf, linkCitations, mathToDollars } from './chat'
 
 describe('cleanAnswer (CHT-01)', () => {
   it('keeps a table row on one line by turning <br> into a separator', () => {
@@ -60,5 +60,51 @@ describe('mathToDollars (CHT-01)', () => {
     expect(mathToDollars('Công thức:\n$$C_n^k = \\frac{n!}{k!}$$\nÁp dụng')).toBe(
       'Công thức:\n\n$$\nC_n^k = \\frac{n!}{k!}\n$$\n\nÁp dụng',
     )
+  })
+})
+
+describe('groupSources (CHT-01)', () => {
+  it('makes one group per file with each page once, sorted', () => {
+    const a = (page: number) => ({ file_id: 1, file_name: 'a.pdf', page })
+    const b = { file_id: 2, file_name: 'b.pdf', page: 4 }
+    const groups = groupSources([a(19), a(3), b, a(3), a(10)])
+    expect(groups.map((g) => [g.fileName, g.pages.map((p) => p.page)])).toEqual([
+      ['a.pdf', [3, 10, 19]],
+      ['b.pdf', [4]],
+    ])
+  })
+})
+
+describe('linkCitations (CHT-01)', () => {
+  const sources = [
+    { file_id: 7, file_name: 'IP-10-Linked List.pdf', page: 1, snippet: 'node' },
+    { file_id: 7, file_name: 'IP-10-Linked List.pdf', page: 13 },
+  ]
+
+  it('turns the model citation into a page link with the file name as title', () => {
+    expect(
+      linkCitations('A node [file=IP-10-Linked List.pdf, p. 1].', sources, 'tr. {{page}}'),
+    ).toBe('A node [tr. 1](/library?file=7&page=1&hl=node "IP-10-Linked List.pdf").')
+  })
+
+  it('links several citations in one bracket', () => {
+    const out = linkCitations(
+      'x [IP-10-Linked List.pdf, p. 1; IP-10-Linked List.pdf, tr. 13]',
+      sources,
+      'p. {{page}}',
+    )
+    expect(out).toContain('[p. 1](/library?file=7&page=1')
+    expect(out).toContain('[p. 13](/library?file=7&page=13')
+  })
+
+  it('keeps an unknown citation as text without "file="', () => {
+    expect(linkCitations('y [file=other.pdf, p. 2]', sources, 'p. {{page}}')).toBe(
+      'y [other.pdf, p. 2]',
+    )
+  })
+
+  it('leaves links, code and other brackets alone', () => {
+    const text = '[docs](https://x.y) `[a.pdf, p. 1]` [note]'
+    expect(linkCitations(text, sources, 'p. {{page}}')).toBe(text)
   })
 })

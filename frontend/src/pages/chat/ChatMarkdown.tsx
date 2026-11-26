@@ -1,13 +1,14 @@
 import { Check, Copy } from 'lucide-react'
 import { memo, useState, type ComponentProps, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import 'katex/dist/katex.min.css'
 import Markdown, { type Components, type Options } from 'react-markdown'
 import rehypeKatex from 'rehype-katex'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 
-import { cleanAnswer, mathToDollars } from '../../lib/chat'
+import { cleanAnswer, linkCitations, mathToDollars, type SourceRef } from '../../lib/chat'
 
 // CHT-01: formulas as KaTeX ("k × m", "2⁸"); only $$ … $$ is math (see mathToDollars)
 const remarkPlugins: Options['remarkPlugins'] = [
@@ -84,16 +85,21 @@ const components: Components = {
   h2: ({ children }) => <h3 className="mt-4 mb-2 text-lg font-semibold">{children}</h3>,
   h3: ({ children }) => <h4 className="mt-3 mb-1.5 font-semibold">{children}</h4>,
   h4: ({ children }) => <h4 className="mt-3 mb-1.5 font-semibold">{children}</h4>,
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-accent underline underline-offset-2"
-    >
-      {children}
-    </a>
-  ),
+  a: ({ href, title, children }) =>
+    href?.startsWith('/library?') ? (
+      <Citation href={href} file={title ?? ''}>
+        {children}
+      </Citation>
+    ) : (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-accent underline underline-offset-2"
+      >
+        {children}
+      </a>
+    ),
   blockquote: ({ children }) => (
     <blockquote className="my-2 rounded-md bg-surface-2 px-3.5 py-2 text-muted">
       {children}
@@ -123,10 +129,33 @@ const components: Components = {
   span: ({ node: _node, ...props }) => mathSpan(props),
 }
 
+/** A citation in the text, "[file, p. N]" from the model, as a small page link (CHT-01). */
+function Citation({ href, file, children }: { href: string; file: string; children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <Link
+      to={href}
+      title={file}
+      aria-label={t('chat.citation', { file, page: textOf(children) })}
+      className="pressable mx-0.5 inline-block rounded-full bg-surface-2 px-1.5 align-baseline text-xs leading-5 text-muted tabular-nums no-underline hover:bg-surface-3 hover:text-ink"
+    >
+      {children}
+    </Link>
+  )
+}
+
 /** An assistant answer as Markdown: lists, tables, code with a copy button, math. Raw HTML is
  * never rendered, so text from files or the model cannot inject markup (CHT-01, R7); KaTeX
  * builds its own markup from the formula and runs with `trust` off. */
-export const ChatMarkdown = memo(function ChatMarkdown({ text }: { text: string }) {
+export const ChatMarkdown = memo(function ChatMarkdown({
+  text,
+  sources = [],
+}: {
+  text: string
+  sources?: SourceRef[]
+}) {
+  const { t } = useTranslation()
+  const pageLabel = t('chat.page', { page: '{{page}}' })
   return (
     <div className="chat-markdown leading-relaxed break-words">
       <Markdown
@@ -135,7 +164,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text }: { text: string 
         components={components}
         skipHtml
       >
-        {mathToDollars(cleanAnswer(text))}
+        {mathToDollars(linkCitations(cleanAnswer(text), sources, pageLabel))}
       </Markdown>
     </div>
   )

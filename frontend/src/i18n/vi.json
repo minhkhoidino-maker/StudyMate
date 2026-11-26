@@ -229,7 +229,9 @@
       "searching_files": "Đang tìm trong tài liệu của bạn…",
       "searching_web": "Đang tìm trên mạng…",
       "writing": "Đang viết câu trả lời…"
-    }
+    },
+    "sourcePage": "{{file}}, trang {{page}}",
+    "citation": "Nguồn: {{file}}, {{page}}"
   },
   "pages": {
     "schedule": "Lịch học",
