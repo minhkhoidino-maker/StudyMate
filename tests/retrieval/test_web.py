@@ -175,7 +175,17 @@ def test_web_search_for_graded_answers_is_declined(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["search online for AVL tree rotations", "tìm trên mạng đề thi các năm trước"]
+    "text",
+    [
+        "search online for AVL tree rotations",
+        "tìm trên mạng đề thi các năm trước",
+        # "lời giải thích" is an explanation, not an answer key
+        "tìm trên mạng lời giải thích về bài tập đệ quy",
+        "tìm trên mạng cách viết báo cáo, có lời giải thích mẫu không",
+        # software tests and lab safety are not graded work
+        "search online for solutions to failing tests in pytest",
+        "search the web for answers to common lab safety questions",
+    ],
 )
 def test_ordinary_web_searches_are_not_declined(text: str) -> None:
     assert route_request(text, None, StubClient()).route == Route.web
