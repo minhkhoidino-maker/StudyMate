@@ -531,6 +531,7 @@
     "bulkDeleteTitle_other": "Xóa {{count}} tệp?",
     "bulkDeleteBody_one": "{{count}} tệp đã chọn, các trang và chỉ mục tìm kiếm của nó sẽ bị xóa. Các câu hỏi bài kiểm tra từ nó vẫn tồn tại nhưng sẽ hiển thị \"nguồn đã xóa\".",
     "bulkDeleteBody_other": "{{count}} tệp đã chọn, các trang và chỉ mục tìm kiếm của chúng sẽ bị xóa. Các câu hỏi bài kiểm tra từ chúng vẫn tồn tại nhưng sẽ hiển thị \"nguồn đã xóa\".",
+    "bulkDeleteFailed": "Không xóa được một số tệp. Các tệp còn trong danh sách vẫn chưa bị xóa; hãy thử lại.",
     "deleting": "Đang xóa…"
   },
   "exams": {

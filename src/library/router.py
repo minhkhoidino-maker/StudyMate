@@ -113,7 +113,7 @@ def get_file(
 def open_file(
     file_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
 ) -> StoredFileRow:
-    """Record that a file was opened, resetting its review reminder timer."""
+    """Record that a file was opened, resetting its review reminder (LIB-05)."""
     return service.mark_file_opened(db, user, file_id)
 
 
@@ -181,7 +181,7 @@ def get_summary(
 def get_cheat_sheet(
     file_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
 ) -> FileCheatSheet:
-    """Extracted LaTeX formulas and key definitions for quick reference."""
+    """Extracted LaTeX formulas and key definitions for quick reference (LIB-08)."""
     return service.file_cheat_sheet(db, user, file_id)
 
 
@@ -192,7 +192,7 @@ def update_cheat_sheet(
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
 ) -> FileCheatSheet:
-    """Manually add or remove formulas and definitions in a file's cheat sheet."""
+    """Manually add or remove formulas and definitions in a file's cheat sheet (LIB-08)."""
     return service.update_file_cheat_sheet(db, user, file_id, body)
 
 

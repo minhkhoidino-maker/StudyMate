@@ -145,7 +145,7 @@ def list_files(
 
 
 def mark_file_opened(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
-    """Record that the user opened a file so spaced-repetition reminders reset."""
+    """Record that the user opened a file, which resets its review reminder (LIB-05)."""
     row = readable_file(db, user, file_id)
     if not user.is_demo:
         row.last_opened_at = utcnow()
@@ -316,7 +316,7 @@ def process_file(file_id: int) -> None:
                 )
             if analysis is not None:
                 if not row.tags:
-                    row.tags = _normalize_tags(analysis.tags)
+                    row.tags = _normalize_tags(analysis.tags, limit=5)
                 row.cheat_sheet = FileCheatSheet(
                     file_id=row.id, formulas=analysis.formulas, terms=analysis.terms
                 ).model_dump()
@@ -350,7 +350,7 @@ def update_file(db: Session, user: UserRow, file_id: int, body: StoredFileUpdate
     if "folder_id" in changes:
         row.folder_id = changes["folder_id"]
     if changes.get("tags") is not None:
-        row.tags = sorted({t.strip().lower() for t in changes["tags"] if t.strip()})
+        row.tags = _normalize_tags(changes["tags"])
     db.commit()
     return row
 
@@ -460,13 +460,15 @@ def file_summary(db: Session, user: UserRow, file_id: int) -> FileSummary:
     return summary
 
 
-def _normalize_tags(raw_tags: list[str]) -> list[str]:
-    cleaned = []
+def _normalize_tags(raw_tags: list[str], limit: int | None = None) -> list[str]:
+    """Typed and AI tags cleaned the same way: lowercase, no "#", words split by one space
+    ("#Linked_List" -> "linked list"), no repeats, sorted (LIB-04, LIB-08)."""
+    cleaned: list[str] = []
     for tag in raw_tags:
-        norm = re.sub(r"\s+", "_", tag.strip().lstrip("#").lower())
+        norm = " ".join(tag.strip().lstrip("#").replace("_", " ").lower().split())
         if norm and norm not in cleaned:
             cleaned.append(norm)
-    return sorted(cleaned[:5])
+    return sorted(cleaned[:limit])
 
 
 def _analyze_file(row: StoredFileRow, pages: list[str]) -> FileAnalysis | None:
@@ -496,7 +498,7 @@ def _analyze_file(row: StoredFileRow, pages: list[str]) -> FileAnalysis | None:
 
 
 def file_cheat_sheet(db: Session, user: UserRow, file_id: int) -> FileCheatSheet:
-    """Extracted formulas (LaTeX) and key definitions, cached on the file row."""
+    """Extracted formulas (LaTeX) and key definitions, cached on the file row (LIB-08)."""
     row = readable_file(db, user, file_id)
     _ready(row)
     if row.cheat_sheet:
@@ -514,7 +516,7 @@ def file_cheat_sheet(db: Session, user: UserRow, file_id: int) -> FileCheatSheet
 def update_file_cheat_sheet(
     db: Session, user: UserRow, file_id: int, body: FileCheatSheetUpdate
 ) -> FileCheatSheet:
-    """Add or remove formulas and definitions in a file's cheat sheet."""
+    """Add or remove formulas and definitions in a file's cheat sheet (LIB-08)."""
     row = owned_file(db, user, file_id)
     _ready(row)
     current = (

@@ -759,7 +759,7 @@ export interface paths {
     put?: never
     /**
      * Open File
-     * @description Record that a file was opened, resetting its review reminder timer.
+     * @description Record that a file was opened, resetting its review reminder (LIB-05).
      */
     post: operations['open_file_api_v1_files__file_id__open_post']
     delete?: never
@@ -857,7 +857,7 @@ export interface paths {
     }
     /**
      * Get Cheat Sheet
-     * @description Extracted LaTeX formulas and key definitions for quick reference.
+     * @description Extracted LaTeX formulas and key definitions for quick reference (LIB-08).
      */
     get: operations['get_cheat_sheet_api_v1_files__file_id__cheat_sheet_get']
     put?: never
@@ -867,7 +867,7 @@ export interface paths {
     head?: never
     /**
      * Update Cheat Sheet
-     * @description Manually add or remove formulas and definitions in a file's cheat sheet.
+     * @description Manually add or remove formulas and definitions in a file's cheat sheet (LIB-08).
      */
     patch: operations['update_cheat_sheet_api_v1_files__file_id__cheat_sheet_patch']
     trace?: never
