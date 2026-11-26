@@ -55,6 +55,8 @@ type Props = {
 }
 
 const DRAFT_KEY = 'studymate.chatDraft'
+// CHT-01: keep following a streaming answer while the end is this close below the screen
+const FOLLOW_STREAM_PX = 160
 // Answers received in this tab, by message id. A new chat remounts the thread once it gets its
 // id (?c=), and stored messages have no quick replies or checks, so keep the live ones here.
 const liveResponses = new Map<number, ChatResponse>()
@@ -209,11 +211,21 @@ export function ChatThread({
     }
   }, [text])
 
+  const streaming = send.live.text.length > 0 // CHT-01: scroll once when the answer starts
   useEffect(() => {
     // braces matter: newer Chrome returns a Promise from scrollIntoView, and an effect must
     // return nothing or a cleanup function
     bottom.current?.scrollIntoView({ block: 'end' })
-  }, [turns.length, send.isPending])
+  }, [turns.length, send.isPending, streaming])
+
+  useEffect(() => {
+    // CHT-01: follow the answer while it streams, unless the student scrolled up to read
+    const end = bottom.current
+    if (!end || !send.live.text) return
+    if (end.getBoundingClientRect().top - window.innerHeight < FOLLOW_STREAM_PX) {
+      end.scrollIntoView({ block: 'end' })
+    }
+  }, [send.live.text])
 
   function toggleGuided(on: boolean) {
     setGuided(on)
@@ -467,7 +479,21 @@ export function ChatThread({
               </motion.article>
             ),
           )}
-          {send.isPending && (
+          {send.isPending && send.live.text && (
+            <article aria-busy="true" className="flex gap-3">
+              <span aria-hidden className="mt-0.5 shrink-0">
+                <Mascot size={compact ? 28 : 32} mood="think" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <span className="text-sm font-semibold">{t('chat.assistant')}</span>
+                <ChatMarkdown text={send.live.text} />
+                <span role="status" className="sr-only">
+                  {t('chat.steps.writing')}
+                </span>
+              </div>
+            </article>
+          )}
+          {send.isPending && !send.live.text && (
             <div role="status" className="flex gap-3">
               <span aria-hidden className="shrink-0">
                 <Mascot size={compact ? 32 : 40} mood="think" holding="telescope" />
@@ -483,7 +509,7 @@ export function ChatThread({
                     />
                   ))}
                 </span>
-                {t('chat.thinking')}
+                {send.live.step ? t(`chat.steps.${send.live.step}`) : t('chat.thinking')}
               </p>
             </div>
           )}

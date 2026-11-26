@@ -223,7 +223,13 @@
     "uploadNew": "Upload a new file (to the Library)",
     "uploading": "Uploading to the Library…",
     "fileProcessing": "processing…",
-    "fileFailed": "could not be read: remove it and upload a PDF or DOCX copy"
+    "fileFailed": "could not be read: remove it and upload a PDF or DOCX copy",
+    "steps": {
+      "understanding": "Reading your question…",
+      "searching_files": "Searching your files…",
+      "searching_web": "Searching the web…",
+      "writing": "Writing the answer…"
+    }
   },
   "pages": {
     "schedule": "Schedule",

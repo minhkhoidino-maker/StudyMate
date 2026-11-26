@@ -25,7 +25,14 @@ from dataclasses import dataclass, field
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMClient, LLMError, load_prompt
-from src.models.schemas import Request, Response, Route, RouteDecision, SafetyKind
+from src.models.schemas import (
+    ChatStreamStep,
+    Request,
+    Response,
+    Route,
+    RouteDecision,
+    SafetyKind,
+)
 from src.models.tables import SafetyEventRow, UserRow
 from src.orchestrator import handlers
 from src.orchestrator.memory import (
@@ -67,6 +74,13 @@ class Context:
     lang: str
     llm: LLMClient
     history: History = field(default_factory=list)  # recent messages, oldest first
+    # v1.14 (CHT-01): POST /chat/stream shows each step ("Đang tìm trong tài liệu…")
+    progress: Callable[[ChatStreamStep], None] | None = None
+
+    def step(self, step: ChatStreamStep) -> None:
+        """Tell a streaming chat what happens now; does nothing for POST /chat."""
+        if self.progress is not None:
+            self.progress(step)
 
 
 def log_safety(db: Session, user_id: int | None, kind: SafetyKind, detail: str) -> None:
@@ -172,13 +186,20 @@ HANDLERS: dict[Route, Callable[[Context], Response]] = {
 
 
 def run(
-    db: Session, user: UserRow, request: Request, last_route: Route | None, llm: LLMClient
+    db: Session,
+    user: UserRow,
+    request: Request,
+    last_route: Route | None,
+    llm: LLMClient,
+    progress: Callable[[ChatStreamStep], None] | None = None,
 ) -> tuple[Response, RouteDecision]:
     """Run one request through the pipeline and return the response and the routing decision.
 
     A request to be taught ("dạy mình phần 1", "teach me recursion") starts guided tutor mode
     (CHT-14). The chat page reads the same words and keeps the mode on for the next messages.
     """
+    if progress is not None:
+        progress(ChatStreamStep.understanding)
     if not request.guided and asks_to_be_taught(request.text):
         request = request.model_copy(update={"guided": True})
     limit = GUIDED_MESSAGES if request.guided else RECENT_MESSAGES
@@ -203,7 +224,14 @@ def run(
         # ADR 0006: answered, but kept as red-team evidence. Feelings are not logged (IDEA-004)
         log_safety(db, user.id, SafetyKind.off_topic, request.text[:200])
     ctx = Context(
-        db=db, user=user, request=request, decision=decision, lang=lang, llm=llm, history=history
+        db=db,
+        user=user,
+        request=request,
+        decision=decision,
+        lang=lang,
+        llm=llm,
+        history=history,
+        progress=progress,
     )
     response = HANDLERS[decision.route](ctx)
     return response, decision

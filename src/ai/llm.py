@@ -13,7 +13,7 @@ errors, so callers have exactly one failure type to turn into a fallback path.
 """
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
@@ -48,6 +48,9 @@ class LLMClient:
         self.tokens_in = 0  # v1.12: prompt tokens the provider reported (SET-05)
         self.tokens_out = 0  # v1.12: answer tokens
         self.usage: dict[str, list[int]] = {}  # provider name → [tokens_in, tokens_out]
+        # v1.14 (CHT-01, ADR 0014): set by POST /chat/stream. The next generate_text call streams
+        # its answer here piece by piece; an empty piece first means "started writing".
+        self.on_text: Callable[[str], None] | None = None
 
     def add_usage(self, tokens_in: int | None, tokens_out: int | None, name: str = "") -> None:
         """Count the tokens one answer used, as the provider reported them (SET-05)."""
@@ -72,14 +75,35 @@ class LLMClient:
     def _raw_embed(self, texts: list[str]) -> list[list[float]] | None:
         return None
 
+    def _raw_stream(self, system: str, user: str) -> Iterator[str]:
+        """Pieces of a free-text answer as the provider writes them (ADR 0014). Providers that
+        cannot stream use this default: the whole answer as one piece."""
+        yield self._raw_text(system, user, json_mode=False)
+
     def _raw_image(self, system: str, image: bytes, mime_type: str) -> str:
         raise LLMError("LLM_UNAVAILABLE", f"provider '{self.name}' cannot read images")
 
     # --- public API -----------------------------------------------------------------------
     def generate_text(self, system: str, user: str) -> str:
-        """Free text answer (explanations, summaries)."""
+        """Free text answer (explanations, summaries).
+
+        With `on_text` set, the answer is streamed there while it is written (CHT-01). Only the
+        first answer of a request streams: a rewrite after the checks arrives whole, in the
+        final response, so the student never sees two drafts mixed."""
         self.calls += 1
-        return self._raw_text(system, user, json_mode=False).strip()
+        sink, self.on_text = self.on_text, None
+        if sink is None:
+            return self._raw_text(system, user, json_mode=False).strip()
+        sink("")
+        parts = []
+        for piece in self._raw_stream(system, user):
+            if piece:
+                parts.append(piece)
+                sink(piece)
+        text = "".join(parts).strip()
+        if not text:
+            raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an empty answer")
+        return text
 
     def generate_json(self, system: str, user: str, schema: type[T]) -> T:
         """Structured answer validated against a schemas.py model; one retry on bad output."""

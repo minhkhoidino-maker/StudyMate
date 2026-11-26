@@ -1424,6 +1424,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/chat/stream': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Chat Stream
+     * @description The same as POST /chat, sent as Server-Sent Events while the answer is written (CHT-01,
+     *     ADR 0014). Rate limit and a missing conversation fail before the stream starts.
+     */
+    post: operations['chat_stream_api_v1_chat_stream_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/conversations': {
     parameters: {
       query?: never
@@ -2167,6 +2188,29 @@ export interface components {
        */
       guided: boolean
     }
+    /** ChatStreamEvent */
+    ChatStreamEvent: {
+      kind: components['schemas']['ChatStreamKind']
+      step?: components['schemas']['ChatStreamStep'] | null
+      /**
+       * Text
+       * @default
+       */
+      text: string
+      /** Code */
+      code?: string | null
+      response?: components['schemas']['Response'] | null
+    }
+    /**
+     * ChatStreamKind
+     * @enum {string}
+     */
+    ChatStreamKind: 'status' | 'delta' | 'replace' | 'done' | 'error'
+    /**
+     * ChatStreamStep
+     * @enum {string}
+     */
+    ChatStreamStep: 'understanding' | 'searching_files' | 'searching_web' | 'writing'
     /** CoinEvent */
     CoinEvent: {
       /** Id */
@@ -6532,6 +6576,41 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Response']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  chat_stream_api_v1_chat_stream_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChatSend']
+      }
+    }
+    responses: {
+      /** @description text/event-stream of events */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ChatStreamEvent']
         }
       }
       /** @description Validation Error */

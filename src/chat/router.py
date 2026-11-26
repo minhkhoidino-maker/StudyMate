@@ -1,17 +1,19 @@
 """Chat API routes. Owner: lead. Contract: docs/api.md."""
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from src.auth.deps import current_user
-from src.chat import service
+from src.chat import service, stream
 from src.core import ratelimit
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.db import get_db
 from src.models.schemas import (
     ChatSend,
+    ChatStreamEvent,
     Conversation,
     ConversationUpdate,
     Feedback,
@@ -44,6 +46,26 @@ def chat(
     """Send a message to the assistant (CHT-01..05); rate-limited per user (R7)."""
     ratelimit.check(f"chat:{user.id}", get_settings().CHAT_PER_MINUTE, 60)
     return service.send_message(db, user, body)
+
+
+@router.post(
+    "/chat/stream",
+    response_class=StreamingResponse,
+    responses={200: {"model": ChatStreamEvent, "description": "text/event-stream of events"}},
+)
+def chat_stream(
+    body: ChatSend, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> StreamingResponse:
+    """The same as POST /chat, sent as Server-Sent Events while the answer is written (CHT-01,
+    ADR 0014). Rate limit and a missing conversation fail before the stream starts."""
+    ratelimit.check(f"chat:{user.id}", get_settings().CHAT_PER_MINUTE, 60)
+    if body.conversation_id is not None:
+        service.get_owned_conversation(db, user, body.conversation_id)
+    return StreamingResponse(
+        stream.stream_message(user.id, body),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/conversations", response_model=list[Conversation])

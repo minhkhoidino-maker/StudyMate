@@ -10,7 +10,7 @@ Tests register fixtures:
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from pydantic import BaseModel
 
@@ -46,6 +46,10 @@ class StubClient(LLMClient):
             return "[stub AI] From your files:\n" + "\n".join(lines)
         question = user.strip().splitlines()[-1][:120] if user.strip() else ""
         return f"[stub AI] (offline, no AI key) {question}"
+
+    def _raw_stream(self, system: str, user: str) -> Iterator[str]:
+        """The placeholder answer word by word, so tests exercise the chat stream."""
+        yield from re.findall(r"\S+\s*", self._raw_text(system, user, json_mode=False))
 
     def read_image(self, system: str, image: bytes, mime_type: str, schema):  # type: ignore[override]
         # tests register a fixture for the schema; the fixture gets the mime type as `user`

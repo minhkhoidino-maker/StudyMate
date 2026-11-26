@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 
-import { api, ApiError, type Model } from '../client'
+import { api, ApiError, apiStream, type Model } from '../client'
 
 export type ChatResponse = Model<'Response'>
 export type Message = Model<'Message'>
@@ -28,16 +29,45 @@ export function useMessages(conversationId: number | null) {
   })
 }
 
-/** Send one chat message (CHT-01..05). */
+export type ChatStreamEvent = Model<'ChatStreamEvent'>
+export type ChatStreamStep = Model<'ChatStreamStep'>
+
+/** What the assistant is doing while a message is sent: the current step and the answer text
+ *  written so far (CHT-01, ADR 0014). */
+export type LiveAnswer = { step: ChatStreamStep | null; text: string }
+
+const NO_ANSWER: LiveAnswer = { step: null, text: '' }
+
+/** Send one chat message (CHT-01..05). The answer streams into `live` while it is written;
+ *  the mutation resolves with the same Response as POST /chat. */
 export function useSendMessage() {
   const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: Model<'ChatSend'>) => api<ChatResponse>('/chat', { method: 'POST', body }),
+  const [live, setLive] = useState<LiveAnswer>(NO_ANSWER)
+  const mutation = useMutation({
+    mutationFn: async (body: Model<'ChatSend'>) => {
+      setLive(NO_ANSWER)
+      let result: ChatResponse | null = null
+      let failure: ApiError | null = null
+      await apiStream<ChatStreamEvent>('/chat/stream', body, (event) => {
+        if (event.kind === 'status') setLive((prev) => ({ ...prev, step: event.step ?? null }))
+        else if (event.kind === 'delta')
+          setLive((prev) => ({ ...prev, text: prev.text + event.text }))
+        else if (event.kind === 'replace') setLive((prev) => ({ ...prev, text: event.text ?? '' }))
+        else if (event.kind === 'done') result = event.response ?? null
+        else if (event.kind === 'error')
+          failure = new ApiError(0, event.code ?? 'UNKNOWN', event.text ?? '', null)
+      })
+      if (failure) throw failure
+      if (!result) throw new ApiError(0, 'NETWORK_ERROR', 'The connection was interrupted', null)
+      return result as ChatResponse
+    },
+    onSettled: () => setLive(NO_ANSWER),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['conversations'] })
       qc.invalidateQueries({ queryKey: ['conversations', res.conversation_id, 'messages'] })
     },
   })
+  return Object.assign(mutation, { live })
 }
 
 /** Search conversations by title (CHT-08). */
