@@ -34,6 +34,33 @@ describe('mathToDollars (CHT-01)', () => {
     expect(mathToDollars(code)).toBe(code)
     expect(mathToDollars('(0 hoặc 1) costs $5')).toBe('(0 hoặc 1) costs $5')
   })
+
+  // 2026-11-26 review: Gemini writes $ … $ and puts $$ … $$ on a line of its own
+  it('turns $ … $ into inline math the pandoc way', () => {
+    expect(mathToDollars('chập $k$ của $n$ phần tử')).toBe('chập $$k$$ của $$n$$ phần tử')
+    expect(mathToDollars('với $n = 5$ (tổng số bạn)')).toBe('với $$n = 5$$ (tổng số bạn)')
+    expect(mathToDollars('- $C_5^2 = \\frac{5!}{2!3!} = 10$ (cách)')).toBe(
+      '- $$C_5^2 = \\frac{5!}{2!3!} = 10$$ (cách)',
+    )
+  })
+
+  it('leaves prices, escaped dollars and inline $$ alone', () => {
+    for (const plain of [
+      'costs $5 and $10',
+      'from $5-$10',
+      'it is $5 , ok',
+      '\\$x\\$',
+      'a $$x$$ b',
+    ]) {
+      expect(mathToDollars(plain)).toBe(plain)
+    }
+  })
+
+  it('makes a $$ … $$ line a block', () => {
+    expect(mathToDollars('Công thức:\n$$C_n^k = \\frac{n!}{k!}$$\nÁp dụng')).toBe(
+      'Công thức:\n\n$$\nC_n^k = \\frac{n!}{k!}\n$$\n\nÁp dụng',
+    )
+  })
 })
 
 describe('groupSources (CHT-01)', () => {

@@ -55,3 +55,11 @@ mode only started from the "Học … từng bước" button. Now a message that
 (`TEACH_PATTERNS`: "dạy / giảng (cho) mình…", "teach me…", "hướng dẫn … từng bước") is run in
 guided mode by `pipeline.run`, and the chat page turns the mode on before sending such a
 message (`ASKS_TO_BE_TAUGHT`, the same words), so the next messages stay in the lesson. The student can still switch it off. Other messages are not changed.
+
+## Update 2026-11-26 (Khôi, review of PR #31)
+`recent_messages` decided that older messages were left out with `len(rows) > limit`, but it
+first drops the message being answered when that one is already stored, and then `rows` never
+holds more than `limit`, so the first message was lost. The chat service's session does not
+autoflush, so the real chat was not hit; the check now reads the kept window (`len(kept) ==
+limit`), which works both ways. New tests: the stored-message case, a full window that already
+holds the first message (no copy), and the whole path through `POST /chat`.
