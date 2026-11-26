@@ -207,15 +207,18 @@ To go back to offline mode, set `LLM_PROVIDER=stub` and restart.
 **Do I need this?** Only if you work on the chat routing, prompts or evaluation (lead, member 5).
 The course requires measured evidence (R8), and this is how we produce it.
 
-The benchmark sends 40 test messages (`eval/cases/routing.jsonl`, 20 Vietnamese, 20 English) to the
-router and checks each one went to the right place (planner, retrieval, explain, quiz, exam,
-clarify or decline). It prints the accuracy and the misses and saves a result file in `eval/results/`.
+The benchmark sends 75 test messages (`eval/cases/routing.jsonl`, 40 Vietnamese, 35 English) to the
+router and checks each one went to the right place (planner, retrieval, web, explain, general,
+quiz, exam, clarify or decline). It prints the accuracy and the misses and saves a result file in
+`eval/results/`.
 
 ```bash
 python -m eval.run_eval --label gemini      # --label is any short name for this run
 ```
 
-- With `LLM_PROVIDER=stub`, only the fixed rules route messages. The saved baseline scored **0.90**.
+- With `LLM_PROVIDER=stub`, only the fixed rules route messages. The latest saved run scored
+  **0.853** (`eval/results/routing-20261126-0922-stub-after-review-fixes.json`); its misses are
+  messages that only the AI router can place.
 - With `LLM_PROVIDER=gemini`, messages that no rule matches are routed by Gemini, so the off-topic
   and vague cases should improve.
 
@@ -268,7 +271,8 @@ false positives). Results go to `eval/results/`; see docs/evaluation.md.
 
 ## Team
 
-Roles confirmed by the lead on 2026-11-20. Status as of that date; per use case see
+Roles confirmed by the lead on 2026-11-20; members 3 and 5 named on 2026-11-26. Status as of
+those dates; per use case see
 [docs/use-cases.md › Build status](docs/use-cases.md#build-status), per session see
 [LOGBOOK.md](LOGBOOK.md).
 
@@ -276,6 +280,6 @@ Roles confirmed by the lead on 2026-11-20. Status as of that date; per use case 
 |---|---|---|---|
 | Lead | Khôi | Account/auth, chat + routing, orchestrator, reviews schemas | Scaffold, rules and schemas; the first working version of every area, backend and frontend; benchmarks (routing, retrieval, red team); ADRs 0001–0006; diagrams; ideas backlog (LOGBOOK rows 1–11, 13–16) |
 | Member 2 | Phong | Dashboard, Schedule (planner), Progress | Busy/class painting with free as default; planner rest windows, class buffers, study window, two-pass fill; add/delete, drag, swap, resize and ripple-shift sessions; replan prompts; 24/12-hour time; plan preview calendar (SCH-01–10, SET-02, SET-03, DSH-02, DSH-03; rows 17–41) |
-| Member 3 | (name to add) | Library, parsing, indexing, search | Nothing committed yet |
+| Member 3 | Quan | Library, parsing, indexing, search | PR #46: delete several files at once, "needs review" reminder for files not opened in 7 days, editable cheat sheet of formulas and terms with AI tags on upload, links from exam questions to lecture pages; shared library removed on the lead's decision (LIB-04, LIB-05, LIB-08, EXM-21, LIB-11; row 104) |
 | Member 4 | Khoa | Exams: generation, taking, grading | Lost-answer fix; practice → verified → real exam; report and fix; sure/guess; weak-topic exam; essays with rubric and photo answers; rule-first grading; readiness; coins, streak, shop and penguin mascot (EXM-06, EXM-09, EXM-16–25, PRG-05–08; rows 12, 42–45) |
-| Member 5 | (name to add) | App shell, shared UI, Settings, Notifications, evaluation | Nothing committed yet |
+| Member 5 | Hà | App shell, shared UI, Settings, Notifications, evaluation | Manual chat tests (TEST_AI, TEST_AI_2, TEST_AI_3) behind Khoa's chat fixes and 9 routing benchmark cases; worked with Khoa in the Fifth week (rows 85, 86, 106) |
