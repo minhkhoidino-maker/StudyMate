@@ -231,7 +231,9 @@
       "writing": "Writing the answer…"
     },
     "sourcePage": "{{file}}, page {{page}}",
-    "citation": "Source: {{file}}, {{page}}"
+    "citation": "Source: {{file}}, {{page}}",
+    "conversations": "Conversations",
+    "showConversations": "Show conversations"
   },
   "pages": {
     "schedule": "Schedule",
