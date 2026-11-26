@@ -1,5 +1,14 @@
-import { MessageSquarePlus, Pencil, Pin, PinOff, Search, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import {
+  MessageSquarePlus,
+  MessagesSquare,
+  Pencil,
+  Pin,
+  PinOff,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 
@@ -35,11 +44,18 @@ export default function ChatPage() {
   const [deleting, setDeleting] = useState<Conversation | null>(null)
   const [gone, setGone] = useState(false) // CHT-08: the linked conversation did not exist
   const list = q.trim() ? (found.data ?? []) : (all.data ?? [])
+  const drawer = useRef<HTMLDialogElement>(null)
 
-  return (
-    <section className="grid h-[calc(100dvh-9rem)] gap-6 md:grid-cols-[15rem_1fr]">
-      <aside className="hidden min-h-0 flex-col gap-3 md:flex">
-        <Button variant="secondary" onClick={() => setParams({})}>
+  /** New chat, search and the conversation list; in the phone drawer the row buttons are
+   *  always shown (no hover on touch) and picking a chat closes the drawer (CHT-08). */
+  function conversationList(inDrawer: boolean) {
+    function pick(next: Record<string, string>) {
+      setParams(next)
+      if (inDrawer) drawer.current?.close()
+    }
+    return (
+      <>
+        <Button variant="secondary" onClick={() => pick({})}>
           <MessageSquarePlus size={16} strokeWidth={1.5} aria-hidden />
           {t('chat.new')}
         </Button>
@@ -66,7 +82,7 @@ export default function ChatPage() {
               <button
                 type="button"
                 aria-current={current === c.id ? 'true' : undefined}
-                onClick={() => setParams({ c: String(c.id) })}
+                onClick={() => pick({ c: String(c.id) })}
                 className={`pressable flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-sm ${
                   current === c.id
                     ? 'bg-surface-2 font-medium'
@@ -76,7 +92,13 @@ export default function ChatPage() {
                 {c.pinned && <Pin size={12} strokeWidth={1.5} aria-hidden />}
                 <span className="truncate">{c.title}</span>
               </button>
-              <div className="flex opacity-0 focus-within:opacity-100 group-hover:opacity-100">
+              <div
+                className={
+                  inDrawer
+                    ? 'flex'
+                    : 'flex opacity-0 focus-within:opacity-100 group-hover:opacity-100'
+                }
+              >
                 <button
                   type="button"
                   aria-label={c.pinned ? t('chat.unpin') : t('chat.pin')}
@@ -112,10 +134,51 @@ export default function ChatPage() {
             </li>
           ))}
         </ul>
-      </aside>
+      </>
+    )
+  }
+
+  return (
+    <section className="grid h-[calc(100dvh-9rem)] gap-6 md:grid-cols-[15rem_1fr]">
+      <aside className="hidden min-h-0 flex-col gap-3 md:flex">{conversationList(false)}</aside>
+      {/* CHT-08: under 768 px the list opens as a drawer from the left */}
+      <dialog
+        ref={drawer}
+        aria-label={t('chat.conversations')}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) drawer.current?.close() // the backdrop
+        }}
+        className="chat-drawer m-0 h-dvh max-h-dvh w-[min(20rem,85vw)] max-w-none bg-surface p-0 text-ink backdrop:bg-frame/80 shadow-lg md:hidden"
+      >
+        <div className="flex h-full min-h-0 flex-col gap-3 p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">{t('chat.conversations')}</h2>
+            <button
+              type="button"
+              aria-label={t('common.close')}
+              onClick={() => drawer.current?.close()}
+              className="pressable grid size-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
+            >
+              <X size={16} strokeWidth={1.5} aria-hidden />
+            </button>
+          </div>
+          {conversationList(true)}
+        </div>
+      </dialog>
 
       <div className="flex min-h-0 min-w-0 flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('chat.title')}</h1>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={t('chat.showConversations')}
+            aria-haspopup="dialog"
+            onClick={() => drawer.current?.showModal()}
+            className="pressable -ml-1.5 grid size-9 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-ink md:hidden"
+          >
+            <MessagesSquare size={18} strokeWidth={1.5} aria-hidden />
+          </button>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('chat.title')}</h1>
+        </div>
         {dispute !== null && disputeExam !== null && (
           <DisputeCard
             questionId={dispute}

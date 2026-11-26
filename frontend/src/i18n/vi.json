@@ -231,7 +231,9 @@
       "writing": "Đang viết câu trả lời…"
     },
     "sourcePage": "{{file}}, trang {{page}}",
-    "citation": "Nguồn: {{file}}, {{page}}"
+    "citation": "Nguồn: {{file}}, {{page}}",
+    "conversations": "Cuộc trò chuyện",
+    "showConversations": "Mở danh sách cuộc trò chuyện"
   },
   "pages": {
     "schedule": "Lịch học",
