@@ -362,6 +362,19 @@ def _delete_file_row(db: Session, row: StoredFileRow) -> None:
     db.delete(row)
 
 
+def delete_shared_files(db: Session) -> int:
+    """Delete every file with no owner (the dropped shared library) with its chunks, index rows
+    and bytes; questions keep a null source, as in LIB-07. One-time clean-up (ADR 0015)."""
+    rows = list(db.scalars(select(StoredFileRow).where(StoredFileRow.user_id.is_(None))))
+    for row in rows:
+        _delete_file_row(db, row)
+    db.commit()
+    shared_dir = get_settings().UPLOAD_DIR / "shared"
+    if shared_dir.is_dir() and not any(shared_dir.iterdir()):
+        shared_dir.rmdir()
+    return len(rows)
+
+
 def delete_file(db: Session, user: UserRow, file_id: int) -> None:
     """Delete a file, its chunks, index rows and bytes; questions keep a null source (LIB-07)."""
     _delete_file_row(db, owned_file(db, user, file_id))

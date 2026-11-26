@@ -89,7 +89,7 @@ def _opening_passages(ctx: "Context", limit: int) -> list[SearchHit]:
         .join(StoredFileRow, StoredFileRow.id == ChunkRow.file_id)
         .where(
             ChunkRow.file_id.in_(ctx.request.attached_file_ids),
-            (StoredFileRow.user_id == ctx.user.id) | StoredFileRow.user_id.is_(None),
+            StoredFileRow.user_id == ctx.user.id,
             StoredFileRow.status == FileStatus.ready.value,
         )
         .order_by(ChunkRow.file_id, ChunkRow.page, ChunkRow.chunk_index)
@@ -114,7 +114,7 @@ def answer_question(ctx: "Context") -> Response:
     settings = get_settings()
     for file_id in ctx.request.attached_file_ids:
         row = ctx.db.get(StoredFileRow, file_id)
-        if row and row.user_id in (ctx.user.id, None) and row.status == FileStatus.processing.value:
+        if row and row.user_id == ctx.user.id and row.status == FileStatus.processing.value:
             return Response(route=ctx.decision.route, text=msg("file_processing", ctx.lang))
     query = ctx.request.text
     earlier = last_student_texts(ctx.history)
@@ -192,12 +192,12 @@ FOLLOW_UP_WORDS = 6  # a shorter message is searched together with the previous 
 
 
 def _has_files(ctx: "Context") -> bool:
-    """True when there is at least one ready file to search: the student's own or the shared
-    library, the same scope as `retrieval.search` (CHT-07)."""
+    """True when the student has at least one ready file to search, the same scope as
+    `retrieval.search` (CHT-07; no shared library since ADR 0015)."""
     found = ctx.db.scalar(
         select(StoredFileRow.id)
         .where(
-            (StoredFileRow.user_id == ctx.user.id) | StoredFileRow.user_id.is_(None),
+            StoredFileRow.user_id == ctx.user.id,
             StoredFileRow.status == FileStatus.ready.value,
         )
         .limit(1)
