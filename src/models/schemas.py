@@ -542,7 +542,7 @@ class Folder(FolderCreate):
 
 class StoredFile(Schema):
     id: int
-    user_id: int | None  # None = shared course library (LIB-11)
+    user_id: int | None  # v1.15: always the owner; None only on old shared-library rows (ADR 0015)
     folder_id: int | None
     course_id: int | None = None  # v1.1: chunk metadata "course" (R3)
     name: str = Field(min_length=1, max_length=255)
@@ -553,11 +553,11 @@ class StoredFile(Schema):
     page_count: int | None = None  # v1.1
     flagged: bool = False  # instruction-like text found (LIB-03)
     ocr_confidence: float | None = None  # v1.2: LIB-13 how sure the AI was reading a photo
-    source: str | None = None  # origin, for shared files
-    license: str | None = None
+    source: str | None = None  # origin and license were for the shared library; unused since
+    license: str | None = None  # v1.15 (ADR 0015), kept so no column is dropped
     tags: list[str] = []
-    last_opened_at: datetime | None = None
-    needs_review: bool = False
+    last_opened_at: datetime | None = None  # v1.15: last POST /files/{id}/open (LIB-05)
+    needs_review: bool = False  # v1.15: ready and > 7 days since opened/uploaded, computed
     uploaded_at: datetime
 
     @field_validator("file_type")

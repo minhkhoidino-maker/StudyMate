@@ -163,7 +163,7 @@ def test_auto_tag_and_cheat_sheet_on_upload(signed_in: TestClient):
     )
     try:
         file = _upload(signed_in, name="Giai_tich.txt")
-        assert file["tags"] == ["giai_tich", "toan_cao_cap"]
+        assert file["tags"] == ["giai tich", "toan cao cap"]
         res = signed_in.get(f"{API}/files/{file['id']}/cheat-sheet")
         assert res.status_code == 200
         data = res.json()
@@ -328,3 +328,14 @@ def test_chunks_start_on_a_whole_word() -> None:
     assert len(chunks) > 3
     assert all(len(c) <= 800 for c in chunks)
     assert all(c.split()[0].startswith("word") and len(c.split()[0]) == 7 for c in chunks)
+
+
+def test_typed_and_ai_tags_are_cleaned_the_same_way(signed_in: TestClient):
+    """LIB-04, LIB-08: "#Linked_List" typed by the student and "linked_list" from the AI both
+    become "linked list", so the tag filter finds both (#46 review)."""
+    file = _upload(signed_in)
+    res = signed_in.patch(
+        f"{API}/files/{file['id']}", json={"tags": ["#OOP", "Linked_List", "linked  list", " "]}
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["tags"] == ["linked list", "oop"]

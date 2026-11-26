@@ -94,11 +94,11 @@ def test_answer_cites_indexed_file(signed_in: TestClient) -> None:
     assert body["sources"][0]["page"] == 12
 
 
-def _avl_file(shared: bool = False) -> None:
-    """One ready file about AVL trees, indexed for search: the signed-in student's own, or in
-    the shared library (user_id NULL) when `shared`."""
+def _avl_file() -> None:
+    """One ready file about AVL trees of the signed-in student, indexed for search. (The shared
+    library is gone, ADR 0015: tests/library/test_no_shared_library.py.)"""
     with SessionLocal() as db:
-        user_id = None if shared else db.scalar(select(UserRow.id))
+        user_id = db.scalar(select(UserRow.id))
         file = StoredFileRow(
             user_id=user_id,
             name="DSA_Chapter4.pdf",
@@ -194,14 +194,6 @@ def test_one_source_chip_per_page(signed_in: TestClient) -> None:
     body = _chat(signed_in, "What does my lecture say about the recursion base case?")
     assert body["route"] == "retrieval"
     assert [(s["file_name"], s["page"]) for s in body["sources"]] == [("Recursion.md", 1)]
-
-
-def test_shared_library_file_shows_the_search_button(signed_in: TestClient) -> None:
-    """CHT-07: the button follows the search scope, which includes the shared library."""
-    _avl_file(shared=True)
-    body = _chat(signed_in, "Explain AVL tree balancing")
-    assert body["sources"] == []
-    assert body["quick_replies"][-1] == "Tìm AVL tree balancing trong tài liệu của mình"
 
 
 @pytest.mark.parametrize(

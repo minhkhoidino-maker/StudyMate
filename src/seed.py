@@ -1,7 +1,7 @@
-"""Seed data for demos (ACC-08) and the shared course library (LIB-11).
+"""Seed data for demos (ACC-08).
 
-    python -m src.seed --demo     # (re)create the read-only demo student; run nightly to reset
-    python -m src.seed --demo     # (re)create the read-only demo student; rerun nightly to reset
+    python -m src.seed --demo         # (re)create the read-only demo student; rerun nightly
+    python -m src.seed --drop-shared  # once, after a backup: delete the old shared library
 
 Course files come from eval/corpus/ (original notes written for this project, CC BY 4.0), so the
 demo and the retrieval benchmark use the same documents.
@@ -21,7 +21,7 @@ from src.core.config import get_settings
 from src.core.security import hash_password, new_token
 from src.db import SessionLocal, init_db
 from src.exams import service as exams
-from src.library.service import process_file
+from src.library.service import delete_shared_files, process_file
 from src.models.schemas import ExamCreate, FileStatus
 from src.models.tables import (
     ChunkRow,
@@ -35,14 +35,12 @@ from src.planner import service as planner
 from src.retrieval.search import remove_chunks
 
 CORPUS = Path(__file__).resolve().parent.parent / "eval" / "corpus"
-SHARED_SOURCE = "StudyMate team (original notes)"
-SHARED_LICENSE = "CC BY 4.0"
 COURSE_OF_FILE = {"ct-": "CSC10014", "pt-": "CSC10002"}  # file prefix -> demo course code
 
 
-def _store(path: Path, user_id: int | None, course_id: int | None, **extra) -> int:
+def _store(path: Path, user_id: int, course_id: int | None) -> int:
     """Copy a corpus file into UPLOAD_DIR, create its row and process it synchronously."""
-    folder = get_settings().UPLOAD_DIR / (str(user_id) if user_id else "shared")
+    folder = get_settings().UPLOAD_DIR / str(user_id)
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / f"{uuid.uuid4().hex}{path.suffix}"
     shutil.copyfile(path, target)
@@ -55,7 +53,6 @@ def _store(path: Path, user_id: int | None, course_id: int | None, **extra) -> i
             size_bytes=target.stat().st_size,
             storage_path=str(target),
             status=FileStatus.processing.value,
-            **extra,
         )
         db.add(row)
         db.commit()
@@ -144,18 +141,11 @@ def seed_demo() -> None:
     print(f"Demo student ready (user id {user_id}). Use the 'Try the demo' button.")
 
 
-def seed_shared() -> None:
-    """Add every corpus file to the shared library once (LIB-11)."""
+def drop_shared() -> None:
+    """Delete the old shared course library once; LIB-11 was dropped (ADR 0015)."""
     with SessionLocal() as db:
-        existing = set(
-            db.scalars(select(StoredFileRow.name).where(StoredFileRow.user_id.is_(None)))
-        )
-    added = 0
-    for path in sorted(CORPUS.glob("*.md")):
-        if path.name not in existing:
-            _store(path, None, None, source=SHARED_SOURCE, license=SHARED_LICENSE)
-            added += 1
-    print(f"Shared library: {added} file(s) added, {len(existing)} already there.")
+        deleted = delete_shared_files(db)
+    print(f"Shared library: {deleted} file(s) deleted.")
 
 
 def main() -> None:
@@ -164,14 +154,18 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
     parser.add_argument("--demo", action="store_true", help="recreate the read-only demo student")
-    parser.add_argument("--shared", action="store_true", help="load the shared course library")
+    parser.add_argument(
+        "--drop-shared",
+        action="store_true",
+        help="once, after a backup: delete the old shared course library (ADR 0015)",
+    )
     args = parser.parse_args()
-    if not (args.demo or args.shared):
+    if not (args.demo or args.drop_shared):
         parser.print_help()
         return
     init_db()
-    if args.shared:
-        seed_shared()
+    if args.drop_shared:
+        drop_shared()
     if args.demo:
         seed_demo()
 

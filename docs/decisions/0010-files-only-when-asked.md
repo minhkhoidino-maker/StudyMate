@@ -37,7 +37,8 @@ surprising, and the extra chips made the chat hard to read.
   Before this ADR they searched the library anyway; without them they lost their sources.
   "chương trình" (a program) does not count as "chương" (a chapter).
 - The "Find … in my files" button also appears when only the shared library has files, the
-  same scope that `retrieval.search` uses.
+  same scope that `retrieval.search` uses. (No longer true since 2026-11-26: the shared library
+  is dropped, [ADR 0015](0015-drop-shared-library.md); the button follows the student's own files.)
 - Routing benchmark (rules only, `LLM_PROVIDER=stub`): 0.862 on 58 cases before, 0.871 on 62
   after (the 4 new cases pass; the same 8 LLM-only cases miss).
 

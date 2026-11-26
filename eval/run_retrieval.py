@@ -38,10 +38,17 @@ def main() -> None:
     from src.core.config import get_settings
     from src.db import SessionLocal, init_db
     from src.library.service import process_file
-    from src.models.tables import StoredFileRow
+    from src.models.tables import StoredFileRow, UserRow
     from src.retrieval.search import search
 
     init_db()
+    # The corpus belongs to one benchmark student: search reads only the student's own files
+    # (no shared library since ADR 0015).
+    with SessionLocal() as db:
+        student = UserRow(name="Benchmark", email="benchmark@example.invalid", password_hash="-")
+        db.add(student)
+        db.commit()
+        student_id = student.id
     upload_dir = Path(os.environ["UPLOAD_DIR"])
     upload_dir.mkdir(parents=True, exist_ok=True)
     names = {}
@@ -50,7 +57,7 @@ def main() -> None:
         shutil.copyfile(path, target)
         with SessionLocal() as db:
             row = StoredFileRow(
-                user_id=None,
+                user_id=student_id,
                 name=path.name,
                 file_type="md",
                 size_bytes=target.stat().st_size,
@@ -65,7 +72,7 @@ def main() -> None:
     rows = []
     with SessionLocal() as db:
         for case in cases:
-            hits = search(db, user_id=0, query=case["query"], top_k=TOP_K)
+            hits = search(db, user_id=student_id, query=case["query"], top_k=TOP_K)
             rank = next(
                 (
                     i + 1

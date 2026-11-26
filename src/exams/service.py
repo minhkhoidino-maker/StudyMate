@@ -1477,11 +1477,12 @@ TOPIC_RX = re.compile(r"\b(?:on|about|về|chủ đề)\s+(.{3,80}?)(?:[.?!,]|$)
 
 
 def _ready_files(db: Session, user: UserRow) -> list[StoredFileRow]:
+    """The student's own ready files, the only exam sources (EXM-01; ADR 0015)."""
     return list(
         db.scalars(
             select(StoredFileRow)
             .where(
-                (StoredFileRow.user_id == user.id) | StoredFileRow.user_id.is_(None),
+                StoredFileRow.user_id == user.id,
                 StoredFileRow.status == FileStatus.ready.value,
             )
             .order_by(StoredFileRow.id)

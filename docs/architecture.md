@@ -81,8 +81,8 @@ UI  POST /chat {text, conversation_id?, page_context?}
    keyword-only path as the fallback when embeddings are missing. Measure before/after with a
    retrieval benchmark (eval/cases/retrieval.jsonl: query → expected file + page).
 6. **Provenance**: every answer carries `Source(file_id, file_name, page, chunk_id, score, snippet)`,
-   one per file page (several passages from one page show one chip);
-   shared-library files carry `source` and `license` (LIB-11).
+   one per file page (several passages from one page show one chip). Every file belongs to one
+   student; the shared library (LIB-11) was dropped (ADR 0015).
 
 ## Diagrams
 

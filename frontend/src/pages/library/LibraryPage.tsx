@@ -66,6 +66,7 @@ export default function LibraryPage() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set())
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
   const [bulkDeleting, setBulkDeleting] = useState(false)
+  const [bulkFailed, setBulkFailed] = useState(false)
   const [folderDialog, setFolderDialog] = useState<Folder | 'new' | null>(null)
   const removeFile = useDeleteFile()
   const retry = useRetryFile()
@@ -169,6 +170,7 @@ export default function LibraryPage() {
   async function deleteSelectedFiles() {
     if (!selectedFiles.length) return
     setBulkDeleting(true)
+    setBulkFailed(false)
     const deleted = new Set<number>()
     try {
       for (const file of selectedFiles) {
@@ -176,6 +178,8 @@ export default function LibraryPage() {
         deleted.add(file.id)
       }
       setConfirmBulkDelete(false)
+    } catch {
+      setBulkFailed(true) // the dialog stays open with the files that are left
     } finally {
       setSelectedIds((prev) => {
         const next = new Set(prev)
@@ -381,7 +385,10 @@ export default function LibraryPage() {
                       type="button"
                       variant="secondary"
                       className="h-8 px-3 text-xs text-danger!"
-                      onClick={() => setConfirmBulkDelete(true)}
+                      onClick={() => {
+                        setBulkFailed(false)
+                        setConfirmBulkDelete(true)
+                      }}
                       disabled={bulkDeleting}
                     >
                       <Trash2 size={14} strokeWidth={1.5} aria-hidden />
@@ -640,6 +647,11 @@ export default function LibraryPage() {
       >
         <div className="flex flex-col gap-3">
           <p>{t('library.bulkDeleteBody', { count: selectedCount })}</p>
+          {bulkFailed && (
+            <p role="alert" className="text-sm text-danger">
+              {t('library.bulkDeleteFailed')}
+            </p>
+          )}
           <ul className="flex max-h-36 flex-col gap-1 overflow-y-auto rounded-md bg-surface-2 p-2.5 text-sm">
             {selectedFiles.map((f) => (
               <li key={f.id} className="flex items-center gap-2">

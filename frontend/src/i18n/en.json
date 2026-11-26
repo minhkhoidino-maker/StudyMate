@@ -507,6 +507,7 @@
     "bulkDeleteTitle_other": "Delete {{count}} files?",
     "bulkDeleteBody_one": "The {{count}} selected file, its pages and search index will be removed. Exam questions from it stay but show \"source deleted\".",
     "bulkDeleteBody_other": "The {{count}} selected files, their pages and search index will be removed. Exam questions from them stay but show \"source deleted\".",
+    "bulkDeleteFailed": "Some files could not be deleted. The ones listed are still there; try again.",
     "deleting": "Deleting…"
   },
   "exams": {
