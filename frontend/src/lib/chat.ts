@@ -13,17 +13,33 @@ export function cleanAnswer(text: string): string {
     .join('\n')
 }
 
-// CHT-01: the model writes math as \( … \) and \[ … \]; remark-math reads $$ … $$, inline when
-// it sits inside a line. Single $ is not math, so "$5" stays text. Code is never changed.
-const CODE_OR_MATH = /(```[\s\S]*?```|`[^`\n]*`)|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)/g
+// CHT-01: the models write math as \( … \), \[ … \] or, like Gemini, $ … $; remark-math reads
+// $$ … $$, inline inside a line and a block when it stands on its own lines. A single $ pair is
+// math only the pandoc way (no space just inside the dollars, no digit right after the closing
+// one), so "$5", "$5 and $10" and "$5-$10" stay text. Code is never changed.
+const CODE_OR_MATH = new RegExp(
+  [
+    /(```[\s\S]*?```|`[^`\n]*`)/.source, // 1: code
+    /\\\[([\s\S]+?)\\\]/.source, // 2: \[ … \]
+    /\\\(([\s\S]+?)\\\)/.source, // 3: \( … \)
+    /(?<=^|\n)[ \t]*\$\$([^\n$]+?)\$\$[ \t]*(?=\n|$)/.source, // 4: $$ … $$ alone on a line
+    /(?<![\\$\w])\$(?=[^\s$])([^$\n]*?[^\s$\\])\$(?![\d\w$])/.source, // 5: $ … $
+  ].join('|'),
+  'g',
+)
 
-/** Turn \( x \) into inline math and \[ x \] into a math block, outside code (CHT-01). */
+/** Turn \( x \) and $ x $ into inline math, \[ x \] and a $$ x $$ line into a math block,
+ * outside code (CHT-01). */
 export function mathToDollars(text: string): string {
-  return text.replace(CODE_OR_MATH, (all, code?: string, block?: string, inline?: string) => {
-    if (code !== undefined) return all
-    if (block !== undefined) return `\n$$\n${block.trim()}\n$$\n`
-    return `$$${(inline ?? '').trim()}$$`
-  })
+  return text.replace(
+    CODE_OR_MATH,
+    (all, code?: string, block?: string, inline?: string, line?: string, single?: string) => {
+      if (code !== undefined) return all
+      const display = block ?? line
+      if (display !== undefined) return `\n$$\n${display.trim()}\n$$\n`
+      return `$$${(inline ?? single ?? '').trim()}$$`
+    },
+  )
 }
 
 /** The site name shown on a web source chip: "en.wikipedia.org" (IDEA-001 Phase 5). */

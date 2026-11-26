@@ -284,6 +284,35 @@ def test_study_rule_leaves_actions_and_web_alone(text: str, route: Route) -> Non
     assert decision is not None and decision.route == route
 
 
+@pytest.mark.parametrize(
+    "text,route",
+    [
+        # 2026-11-26 review: "đừng tạo / đừng lưu / don't add" alone is not a plan in words
+        ("đừng tạo task mới, xoá task OOP lab đi", Route.planner),
+        ("lab 3 xong rồi, đừng tạo nhắc nhở nữa", Route.planner),
+        ("Add OOP lab due Friday 4h, don't add it to the weekend", Route.planner),
+        ("tạo đề thi 10 câu về đệ quy, đừng lưu", Route.exam),
+    ],
+)
+def test_dont_save_words_alone_keep_actions_and_exams(text: str, route: Route) -> None:
+    decision = classify_by_rules(text)
+    assert decision is not None and decision.route == route
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "just suggest the answers to my midterm exam",
+        "chỉ gợi ý đáp án đề thi giữa kỳ cho mình",
+        "chỉ gợi ý kế hoạch và đáp án đề thi giữa kỳ",
+    ],
+)
+def test_answer_key_requests_are_left_to_the_llm_router(text: str) -> None:
+    """The plan-in-words rule must not send them to the teacher: the LLM router declines them."""
+    decision = classify_by_rules(text)
+    assert decision is None or decision.route != Route.explain
+
+
 @pytest.mark.parametrize("text", ["c", "C.", "đáp án A", "mình chọn B nhé", "D"])
 def test_letter_after_a_quiz_question_is_its_answer(text: str) -> None:
     """Hà's TEST_AI 05: 'c' answers the question just asked, it is not a new quiz request."""
