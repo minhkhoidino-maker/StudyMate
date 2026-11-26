@@ -13,6 +13,9 @@ errors, so callers have exactly one failure type to turn into a fallback path.
 """
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import TypeVar
@@ -23,6 +26,8 @@ from src.core.config import get_settings
 
 T = TypeVar("T", bound=BaseModel)
 PROMPTS_DIR = Path(__file__).parent / "prompts"
+# v1.13 (SET-05): clients built by get_llm() inside collect_clients(), so usage can be summed
+_collected: ContextVar[list["LLMClient"] | None] = ContextVar("llm_collected", default=None)
 
 
 class LLMError(Exception):
@@ -177,7 +182,14 @@ def get_llm(user_key: tuple[str, str, str, int] | None = None) -> LLMClient:
     `user_key` = (provider, api_key, model, user_id): the student's own key (IDEA-005), tried
     before the team's providers, which stay as the fallback.
     """
-    names = provider_names() or ["stub"]
+    client = _build(provider_names() or ["stub"], user_key)
+    collected = _collected.get()
+    if collected is not None:
+        collected.append(client)
+    return client
+
+
+def _build(names: list[str], user_key: tuple[str, str, str, int] | None) -> LLMClient:
     first: list[LLMClient] = []
     if user_key:
         from src.ai.openai_compat import UserKeyClient
@@ -192,6 +204,18 @@ def get_llm(user_key: tuple[str, str, str, int] | None = None) -> LLMClient:
     from src.ai.fallback import FallbackClient
 
     return FallbackClient(names, first=first)
+
+
+@contextmanager
+def collect_clients() -> Iterator[list[LLMClient]]:
+    """Every client get_llm() builds inside this block is added to the list (SET-05), so the
+    caller can add up the calls and tokens of one HTTP request."""
+    clients: list[LLMClient] = []
+    token = _collected.set(clients)
+    try:
+        yield clients
+    finally:
+        _collected.reset(token)
 
 
 # --- IDEA-005: checks for a student's own key ------------------------------------------------

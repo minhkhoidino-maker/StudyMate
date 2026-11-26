@@ -85,7 +85,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | PATCH | /settings/ai-key | AiKeyUpdate → AiKeyPublic (another model of the saved key, tested first) | IDEA-005 | ✅ |
 | POST | /settings/ai-key/test | → AiKeyPublic with `status` ok / failed and the reason | IDEA-005 | ✅ |
 | DELETE | /settings/ai-key | → 204 | IDEA-005 | ✅ |
-| GET | /settings/ai-usage | → AiUsage {today, last_7_days}: chat requests and tokens per AI service (`own:<provider>` for the student's own key), most tokens first, with the known free tokens-per-minute limit; days are local (`APP_TIMEZONE`). Chat only | SET-05 | ✅ |
+| GET | /settings/ai-usage | → AiUsage {today, last_7_days, today_by_feature, last_7_days_by_feature}: requests and tokens per AI service (`own:<provider>` for the student's own key), chat and other features together, most tokens first, with the known free tokens-per-minute limit; and per feature (chat, exam, library, planner, v1.13). Days are local (`APP_TIMEZONE`). Requests answered by the offline stub are not shown | SET-05 | ✅ |
 | GET / PATCH | /settings/notification-preferences | – / NotificationPreferencesUpdate → NotificationPreferences | SET-04 | ✅ |
 
 ## Courses (owner: member 5)

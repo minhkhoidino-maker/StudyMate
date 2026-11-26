@@ -12,7 +12,7 @@ from src.ai.llm import LLMClient, LLMError, _provider
 from src.auth.ai_usage import usage_label
 from src.core.config import get_settings
 from src.db import SessionLocal, utcnow
-from src.models.tables import ConversationRow, RequestLogRow, UserRow
+from src.models.tables import AiUsageLogRow, ConversationRow, RequestLogRow, UserRow
 
 API = "/api/v1"
 
@@ -129,3 +129,80 @@ def test_usage_is_private(signed_in: TestClient, client: TestClient) -> None:
         "today_by_feature": [],
         "last_7_days_by_feature": [],
     }
+
+
+# --- v1.13: AI use outside chat ---------------------------------------------------------------
+def _fake_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every get_llm() returns a fake Groq client that reports 100 + 20 tokens per call."""
+    from src.ai import llm as llm_module
+
+    monkeypatch.setattr(llm_module, "_build", lambda names, key: _Fake("groq", (100, 20)))
+
+
+def test_task_parsing_is_counted_as_planner(
+    signed_in: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The planner router counts its AI calls; the fake answer is bad JSON, so it is retried
+    once and both calls are counted (their tokens were used)."""
+    _fake_llm(monkeypatch)
+    signed_in.post(f"{API}/courses", json={"code": "CSC1", "name": "Algo"})
+    signed_in.post(f"{API}/tasks/parse", json={"text": "lab 3 due Friday"})
+    with SessionLocal() as db:
+        rows = list(db.scalars(select(AiUsageLogRow)))
+    assert [(r.feature, r.provider, r.llm_calls, r.tokens_in, r.tokens_out) for r in rows] == [
+        ("planner", "groq", 2, 200, 40)
+    ]
+    body = signed_in.get(f"{API}/settings/ai-usage").json()
+    assert body["today_by_feature"] == [
+        {"feature": "planner", "requests": 1, "tokens_in": 200, "tokens_out": 40}
+    ]
+    assert body["today"][0]["provider"] == "groq"
+
+
+def test_chat_and_plain_requests_add_no_usage_row(
+    signed_in: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Chat is already in RequestLog; a request that never calls the AI stores nothing."""
+    _fake_llm(monkeypatch)
+    signed_in.post(f"{API}/chat", json={"text": "giải thích đệ quy"})
+    signed_in.get(f"{API}/tasks")
+    with SessionLocal() as db:
+        assert list(db.scalars(select(AiUsageLogRow))) == []
+
+
+def test_chat_and_features_add_up_per_service(signed_in: TestClient) -> None:
+    with SessionLocal() as db:
+        me = db.scalar(select(UserRow.id))
+        db.add(
+            AiUsageLogRow(
+                user_id=me,
+                feature="exam",
+                provider="groq",
+                llm_calls=3,
+                tokens_in=900,
+                tokens_out=300,
+            )
+        )
+        db.add(AiUsageLogRow(user_id=me, feature="library", provider=None, llm_calls=1))  # stub
+        db.commit()
+    _log(me, "groq", (100, 50))
+    body = signed_in.get(f"{API}/settings/ai-usage").json()
+    assert [(r["provider"], r["requests"], r["tokens_in"]) for r in body["today"]] == [
+        ("groq", 2, 1000)
+    ]
+    assert [(r["feature"], r["requests"]) for r in body["today_by_feature"]] == [
+        ("exam", 1),
+        ("chat", 1),
+    ]
+
+
+def test_background_photo_reading_is_counted_as_library(
+    signed_in: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reading an uploaded photo runs as a background task after the reply; it still counts."""
+    _fake_llm(monkeypatch)
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    signed_in.post(f"{API}/files", files={"file": ("notes.png", png, "image/png")})
+    with SessionLocal() as db:
+        rows = list(db.scalars(select(AiUsageLogRow)))
+    assert [(r.feature, r.llm_calls) for r in rows] == [("library", 1)]

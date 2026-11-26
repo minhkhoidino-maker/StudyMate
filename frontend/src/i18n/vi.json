@@ -1063,14 +1063,22 @@
   },
   "aiUsage": {
     "title": "Lượng AI đã dùng",
-    "intro": "Số token các cuộc chat của bạn đã dùng, theo từng dịch vụ AI. Token là các mẩu chữ AI đọc và viết; mỗi dịch vụ miễn phí giới hạn số token mỗi phút, vượt quá thì StudyMate tự chuyển sang dịch vụ khác. Chỉ tính chat, chưa tính đề thi và tóm tắt file.",
+    "intro": "Số token StudyMate đã dùng cho bạn, theo từng dịch vụ AI và từng tính năng (chat, đề thi, tài liệu, lập lịch). Token là các mẩu chữ AI đọc và viết; mỗi dịch vụ miễn phí giới hạn số token mỗi phút, vượt quá thì StudyMate tự chuyển sang dịch vụ khác.",
     "today": "Hôm nay",
     "week": "7 ngày qua",
-    "none": "Chưa có lượt chat nào dùng AI.",
-    "requests_one": "{{count}} lượt chat",
-    "requests_other": "{{count}} lượt chat",
+    "none": "Chưa có lượt nào dùng AI.",
+    "requests_one": "{{count}} lượt",
+    "requests_other": "{{count}} lượt",
     "tokens": "{{total}} token ({{sent}} gửi đi, {{answered}} trả lời)",
     "limit": "Giới hạn miễn phí: {{limit}} token mỗi phút",
-    "ownKey": "Key của bạn ({{name}})"
+    "ownKey": "Key của bạn ({{name}})",
+    "byService": "Theo dịch vụ",
+    "byFeature": "Theo tính năng",
+    "features": {
+      "chat": "Chat",
+      "exam": "Đề thi và chấm bài",
+      "library": "Tài liệu (tóm tắt, đọc ảnh)",
+      "planner": "Lập lịch (đọc việc cần làm)"
+    }
   }
 }

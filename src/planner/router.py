@@ -5,10 +5,12 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
 from src.db import get_db
 from src.models.schemas import (
     ActionCard,
+    AiFeature,
     FreeSlot,
     FreeSlotCreate,
     QuickAdd,
@@ -26,7 +28,10 @@ from src.models.schemas import (
 from src.models.tables import FreeSlotRow, StudySessionRow, TaskRow, UserRow
 from src.planner import service
 
-router = APIRouter(tags=["schedule"])
+router = APIRouter(
+    tags=["schedule"],
+    dependencies=[Depends(ai_feature(AiFeature.planner))],  # SET-05: count AI use
+)
 
 
 @router.get("/free-slots", response_model=list[FreeSlot])
