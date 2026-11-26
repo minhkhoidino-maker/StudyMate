@@ -40,12 +40,11 @@ export function ExamForm({
 }) {
   const { t } = useTranslation()
   const own = useFiles({})
-  const shared = useFiles({ shared: true })
   const { data: courses = [] } = useCourses()
   const create = useCreateExam()
   const [exam, setExam] = useState<ExamCreate>(initial)
   const settings = exam.settings ?? DEFAULT_EXAM.settings!
-  const ready = [...(own.data ?? []), ...(shared.data ?? [])].filter((f) => f.status === 'ready')
+  const ready = (own.data ?? []).filter((f) => f.status === 'ready')
   const [search, setSearch] = useState('')
   // Course first: its files are listed and picked together; search narrows to one lecture
   const ofCourse =
@@ -149,9 +148,6 @@ export function ExamForm({
                 }
               />
               <span className="truncate">{f.name}</span>
-              {f.user_id === null && (
-                <span className="text-xs text-muted">{t('library.shared')}</span>
-              )}
             </label>
           ))}
         </div>

@@ -138,14 +138,17 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | PATCH | /folders/{id} | FolderCreate → Folder | LIB-04 | ✅ |
 | DELETE | /folders/{id}?files=move_to_root\|delete | → 204 | LIB-04 | ✅ |
 | POST | /files | multipart `file`, `folder_id?`, `course_id?` → StoredFile 202 (status=processing). Photos (png/jpg/jpeg/webp) are read by the AI; `ocr_confidence` is set, failure without AI = `failed` + Retry | LIB-01, LIB-02, LIB-13 | ✅ |
-| GET | /files?folder_id=&course_id=&tag=&shared=false | → list[StoredFile] | LIB-04, LIB-11 | ✅ |
+| GET | /files?folder_id=&course_id=&tag= | → list[StoredFile] (files needing review > 7 days unopened first) | LIB-04 | ✅ |
 | GET | /files/{id} | → StoredFile | LIB-05 | ✅ |
+| POST | /files/{id}/open | → StoredFile (updates `last_opened_at`, clears `needs_review`) | LIB-05 | ✅ |
 | PATCH | /files/{id} | StoredFileUpdate → StoredFile | LIB-04, LIB-07 | ✅ |
 | DELETE | /files/{id} | → 204 (removes chunks + FTS rows + disk file) | LIB-07 | ✅ |
 | GET | /files/{id}/download | → original bytes | LIB-07, LIB-05 | ✅ |
 | GET | /files/{id}/pages/{page} | → PageText | LIB-05, CHT-03 | ✅ |
 | POST | /files/{id}/retry | → StoredFile 202 | LIB-02 | ✅ |
 | GET | /files/{id}/summary | → FileSummary (generated once, cached) | LIB-08 | ✅ |
+| GET | /files/{id}/cheat-sheet | → FileCheatSheet (extracted LaTeX formulas & definitions) | LIB-08 | ✅ |
+| PATCH | /files/{id}/cheat-sheet | FileCheatSheetUpdate → FileCheatSheet (add/remove formulas & terms) | LIB-08 | ✅ |
 | GET | /search?q=&course_id=&file_type=&tag=&limit=10 | → list[SearchHit] | LIB-06 | ✅ |
 | GET | /storage | → StorageUsage | LIB-09 | ✅ |
 | GET | /chunks/{id} | → Source (file, page, snippet; 404 "Source no longer available") | EXM-10, CHT-03 | ✅ |
@@ -166,6 +169,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | PATCH | /questions/{id} | QuestionUpdate → QuestionReview (sets edited=true; `QUESTION_HIDDEN` while unverified) | EXM-04, EXM-16 | ✅ |
 | DELETE | /questions/{id} | → 204 | EXM-04 | ✅ |
 | GET | /questions/{id}/source | → Source (`snippet` = the one sentence of the passage that best matches the question and its answer) | EXM-21 | ✅ |
+| GET | /questions/{id}/references?limit=3 | → list[Source] (smart cross-references: primary source first when available, plus top matching lecture pages via hybrid retrieval; 1–5 items) | EXM-21, LIB-06 | ✅ |
 | POST | /questions/{id}/why | WhyRequest `{answer}` → WhyExplanation (`text`: why the key is right and the student's answer is not, written by the AI from the source passage and stored per answer; `sentence`; `from_ai=false` → the stored explanation when the AI is down) | EXM-22 | ✅ |
 | POST | /questions/{id}/report | QuestionReport → QuestionReview (status=reported; with `attempt_id` that attempt stops counting the question and its score is recounted) | EXM-17 | ✅ |
 | POST | /questions/{id}/recheck | – → AnswerProposal (the AI answers again from the source passage without seeing the stored answer; `agrees`, `supported` are computed by code; saves nothing; 503 without AI) | EXM-17 | ✅ |

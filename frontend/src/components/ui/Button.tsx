@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react'
 
-type Variant = 'primary' | 'secondary' | 'ghost'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
   // v1.6 (IDEA-003): primary and secondary sit on a small edge and press down, like a key
@@ -8,6 +8,7 @@ const VARIANTS: Record<Variant, string> = {
   secondary:
     'chunky bg-surface-2 text-ink hover:bg-surface-3 [--chunky-edge:var(--color-surface-3)]',
   ghost: 'bg-transparent text-ink hover:bg-surface-2',
+  danger: 'bg-transparent text-danger hover:bg-danger-soft',
 }
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }

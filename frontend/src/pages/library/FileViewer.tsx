@@ -1,11 +1,22 @@
-import { ChevronLeft, ChevronRight, Download, MessageCircle } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Download, MessageCircle, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
-import { downloadUrl, useFile, usePageText, useSummary } from '../../api/hooks/library'
+import {
+  downloadUrl,
+  useCheatSheet,
+  useFile,
+  useMarkFileOpened,
+  usePageText,
+  useSummary,
+  useUpdateCheatSheet,
+  type FileCheatSheet,
+} from '../../api/hooks/library'
+import { MathFormula } from '../../components/MathFormula'
 import { Button } from '../../components/ui/Button'
-import { Segmented } from '../../components/ui/Form'
+import { Field } from '../../components/ui/Field'
+import { Segmented, TextArea } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { getNote, saveNote } from '../../lib/notes'
 
@@ -15,7 +26,7 @@ const IMAGE_TYPES = ['png', 'jpg', 'jpeg', 'webp']
 function highlight(text: string, passage: string | null): [string, string, string] | null {
   if (!passage) return null
   const words = passage.trim().split(/\s+/).slice(0, 12)
-  if (words.length < 3) return null
+  if (words.length < 2) return null
   const pattern = new RegExp(
     words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'),
     'i',
@@ -38,17 +49,31 @@ export function FileViewer({
 }) {
   const { t } = useTranslation()
   const file = useFile(fileId)
+  const markOpened = useMarkFileOpened()
   const [page, setPage] = useState(initialPage)
-  const [tab, setTab] = useState<'text' | 'original' | 'summary'>('text')
+  const [tab, setTab] = useState<'text' | 'original' | 'summary' | 'cheat_sheet'>('text')
   useEffect(() => {
     setPage(initialPage)
   }, [fileId, initialPage])
+  const ready = file.data?.status === 'ready'
+  useEffect(() => {
+    // Every open resets the review reminder, once per file (page turns do not write).
+    if (ready) markOpened.mutate(fileId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileId, ready])
   const text = usePageText(file.data?.status === 'ready' ? fileId : null, page)
   const summary = useSummary(fileId, tab === 'summary')
+  const cheatSheet = useCheatSheet(fileId, tab === 'cheat_sheet')
   const parts = useMemo(
     () => (text.data && page === initialPage ? highlight(text.data.text, passage) : null),
     [text.data, page, initialPage, passage],
   )
+  const markRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (parts && tab === 'text') {
+      markRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [parts, tab])
 
   if (file.isLoading) return <Loading />
   if (file.isError) return <ErrorState message={t('library.sourceGone')} />
@@ -86,6 +111,7 @@ export function FileViewer({
               ? [{ value: 'original' as const, label: t('library.original') }]
               : []),
             { value: 'summary', label: t('library.summary') },
+            { value: 'cheat_sheet', label: t('library.cheatSheet') },
           ]}
         />
         <a
@@ -104,7 +130,7 @@ export function FileViewer({
         </Link>
       </div>
 
-      {tab !== 'summary' && (
+      {tab !== 'summary' && tab !== 'cheat_sheet' && (
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -139,12 +165,13 @@ export function FileViewer({
       )}
       {tab === 'original' && !isImage && (
         <iframe
+          key={`${f.id}:${page}`}
           title={f.name}
           src={`${downloadUrl(f.id)}#page=${page}`}
           className="h-[70vh] w-full rounded-md bg-surface-2"
         />
       )}
-      {tab !== 'summary' && (
+      {tab !== 'summary' && tab !== 'cheat_sheet' && (
         <PageNoteEditor key={`${fileId}:${page}`} fileId={fileId} page={page} />
       )}
       {tab === 'text' &&
@@ -157,7 +184,9 @@ export function FileViewer({
             {parts ? (
               <>
                 {parts[0]}
-                <mark className="rounded-sm bg-warn-soft px-0.5 text-ink">{parts[1]}</mark>
+                <mark ref={markRef} className="rounded-sm bg-warn-soft px-0.5 text-ink">
+                  {parts[1]}
+                </mark>
                 {parts[2]}
               </>
             ) : (
@@ -208,6 +237,326 @@ export function FileViewer({
             </div>
           )
         ))}
+      {tab === 'cheat_sheet' &&
+        (cheatSheet.isLoading ? (
+          <Loading />
+        ) : cheatSheet.isError ? (
+          <ErrorState
+            message={cheatSheet.error.message}
+            onRetry={() => void cheatSheet.refetch()}
+          />
+        ) : (
+          cheatSheet.data && (
+            <CheatSheetPanel
+              fileId={fileId}
+              data={cheatSheet.data}
+              currentPage={page}
+              pageCount={pages}
+              onJumpToPage={(targetPage) => {
+                setPage(targetPage)
+                setTab('text')
+              }}
+            />
+          )
+        ))}
+    </div>
+  )
+}
+
+/** View, manually add, and remove formulas and definitions in the file's cheat sheet. */
+function CheatSheetPanel({
+  fileId,
+  data,
+  currentPage,
+  pageCount,
+  onJumpToPage,
+}: {
+  fileId: number
+  data: FileCheatSheet
+  currentPage: number
+  pageCount: number
+  onJumpToPage: (page: number) => void
+}) {
+  const { t } = useTranslation()
+  const update = useUpdateCheatSheet()
+  const [adding, setAdding] = useState<'formula' | 'term' | null>(null)
+  const [formulaName, setFormulaName] = useState('')
+  const [formulaLatex, setFormulaLatex] = useState('')
+  const [formulaDesc, setFormulaDesc] = useState('')
+  const [formulaPage, setFormulaPage] = useState(currentPage)
+  const [termName, setTermName] = useState('')
+  const [termDef, setTermDef] = useState('')
+  const [termPage, setTermPage] = useState(currentPage)
+
+  const formulas = data.formulas ?? []
+  const terms = data.terms ?? []
+
+  function openFormulaForm() {
+    setFormulaName('')
+    setFormulaLatex('')
+    setFormulaDesc('')
+    setFormulaPage(currentPage)
+    setAdding('formula')
+  }
+
+  function openTermForm() {
+    setTermName('')
+    setTermDef('')
+    setTermPage(currentPage)
+    setAdding('term')
+  }
+
+  async function submitFormula(e: FormEvent) {
+    e.preventDefault()
+    const name = formulaName.trim()
+    const latex = formulaLatex.trim()
+    if (!name || !latex) return
+    const safePage = Math.max(1, Math.min(pageCount, Number(formulaPage) || 1))
+    await update.mutateAsync({
+      fileId,
+      body: {
+        formulas: [...formulas, { name, latex, description: formulaDesc.trim(), page: safePage }],
+      },
+    })
+    setAdding(null)
+  }
+
+  async function submitTerm(e: FormEvent) {
+    e.preventDefault()
+    const term = termName.trim()
+    const definition = termDef.trim()
+    if (!term || !definition) return
+    const safePage = Math.max(1, Math.min(pageCount, Number(termPage) || 1))
+    await update.mutateAsync({
+      fileId,
+      body: {
+        terms: [...terms, { term, definition, page: safePage }],
+      },
+    })
+    setAdding(null)
+  }
+
+  function deleteFormula(index: number) {
+    update.mutate({
+      fileId,
+      body: { formulas: formulas.filter((_, idx) => idx !== index) },
+    })
+  }
+
+  function deleteTerm(index: number) {
+    update.mutate({
+      fileId,
+      body: { terms: terms.filter((_, idx) => idx !== index) },
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-8 px-3 text-xs"
+          onClick={openFormulaForm}
+        >
+          <Plus size={14} strokeWidth={1.5} aria-hidden />
+          {t('library.addFormula')}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-8 px-3 text-xs"
+          onClick={openTermForm}
+        >
+          <Plus size={14} strokeWidth={1.5} aria-hidden />
+          {t('library.addTerm')}
+        </Button>
+      </div>
+
+      {update.isError && (
+        <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+          {update.error instanceof Error ? update.error.message : t('common.error')}
+        </p>
+      )}
+
+      {adding === 'formula' && (
+        <form
+          onSubmit={(e) => void submitFormula(e)}
+          className="flex flex-col gap-3 rounded-md bg-surface-2 p-4"
+        >
+          <Field
+            label={t('library.formulaName')}
+            placeholder={t('library.formulaNamePlaceholder')}
+            value={formulaName}
+            maxLength={120}
+            required
+            onChange={(e) => setFormulaName(e.target.value)}
+          />
+          <Field
+            label={t('library.formulaLatex')}
+            placeholder={t('library.formulaLatexPlaceholder')}
+            value={formulaLatex}
+            maxLength={500}
+            required
+            onChange={(e) => setFormulaLatex(e.target.value)}
+          />
+          {formulaLatex.trim() && (
+            <div className="rounded-md bg-surface p-3">
+              <span className="block text-xs text-muted">{t('library.formulaPreview')}</span>
+              <MathFormula latex={formulaLatex} className="mt-1" />
+            </div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+            <Field
+              label={t('library.formulaDescription')}
+              placeholder={t('library.formulaDescriptionPlaceholder')}
+              value={formulaDesc}
+              maxLength={300}
+              onChange={(e) => setFormulaDesc(e.target.value)}
+            />
+            <Field
+              label={t('library.pageNumber')}
+              type="number"
+              min={1}
+              max={pageCount}
+              value={formulaPage}
+              onChange={(e) => setFormulaPage(Number(e.target.value))}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setAdding(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              disabled={!formulaName.trim() || !formulaLatex.trim() || update.isPending}
+            >
+              {t('common.save')}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {adding === 'term' && (
+        <form
+          onSubmit={(e) => void submitTerm(e)}
+          className="flex flex-col gap-3 rounded-md bg-surface-2 p-4"
+        >
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+            <Field
+              label={t('library.termName')}
+              placeholder={t('library.termNamePlaceholder')}
+              value={termName}
+              maxLength={120}
+              required
+              onChange={(e) => setTermName(e.target.value)}
+            />
+            <Field
+              label={t('library.pageNumber')}
+              type="number"
+              min={1}
+              max={pageCount}
+              value={termPage}
+              onChange={(e) => setTermPage(Number(e.target.value))}
+            />
+          </div>
+          <TextArea
+            label={t('library.termDefinition')}
+            placeholder={t('library.termDefinitionPlaceholder')}
+            value={termDef}
+            maxLength={1000}
+            required
+            onChange={(e) => setTermDef(e.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setAdding(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              disabled={!termName.trim() || !termDef.trim() || update.isPending}
+            >
+              {t('common.save')}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {formulas.length === 0 && terms.length === 0 && adding === null ? (
+        <p className="rounded-md bg-surface-2 p-4 text-sm text-muted">
+          {t('library.cheatSheetEmpty')}
+        </p>
+      ) : (
+        <>
+          {formulas.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">{t('library.formulas')}</h3>
+              <div className="grid gap-3">
+                {formulas.map((item, i) => (
+                  <div key={i} className="rounded-md bg-surface-2 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{item.name}</span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          className="h-7 px-2 text-xs"
+                          onClick={() => onJumpToPage(item.page)}
+                        >
+                          {t('chat.page', { page: item.page })}
+                        </Button>
+                        <button
+                          type="button"
+                          aria-label={t('library.deleteFormula')}
+                          disabled={update.isPending}
+                          onClick={() => deleteFormula(i)}
+                          className="pressable grid size-7 place-items-center rounded-md text-muted hover:bg-danger-soft hover:text-danger disabled:opacity-40"
+                        >
+                          <Trash2 size={14} strokeWidth={1.5} aria-hidden />
+                        </button>
+                      </div>
+                    </div>
+                    <MathFormula latex={item.latex} className="my-2" />
+                    {item.description && <p className="text-sm text-muted">{item.description}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {terms.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">{t('library.terms')}</h3>
+              <div className="grid gap-2">
+                {terms.map((item, i) => (
+                  <div key={i} className="rounded-md bg-surface-2 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{item.term}</span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          className="h-7 px-2 text-xs"
+                          onClick={() => onJumpToPage(item.page)}
+                        >
+                          {t('chat.page', { page: item.page })}
+                        </Button>
+                        <button
+                          type="button"
+                          aria-label={t('library.deleteTerm')}
+                          disabled={update.isPending}
+                          onClick={() => deleteTerm(i)}
+                          className="pressable grid size-7 place-items-center rounded-md text-muted hover:bg-danger-soft hover:text-danger disabled:opacity-40"
+                        >
+                          <Trash2 size={14} strokeWidth={1.5} aria-hidden />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="mt-1 text-sm text-muted">{item.definition}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
     </div>
   )
 }

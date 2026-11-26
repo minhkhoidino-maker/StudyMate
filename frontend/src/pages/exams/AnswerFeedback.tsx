@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 
 import { useQuestionSource, useWhy, type Answer, type Question } from '../../api/hooks/exams'
 import { shownAnswer } from '../../lib/exams'
+import { CrossReferenceList } from './CrossReferenceList'
 import { GradedBy, RubricScores } from './Rubric'
 import { SourceChip } from './SourceChip'
 
@@ -94,6 +95,9 @@ export function AnswerFeedback({
         </p>
       )}
       <RubricScores scores={answer.rubric_scores ?? []} />
+      {!right && !answer.reported && (
+        <CrossReferenceList questionId={question.id} newTab={newTab} />
+      )}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <SourceChip questionId={question.id} hasSource={hasSource} newTab={newTab} />
         {!answer.reported && (

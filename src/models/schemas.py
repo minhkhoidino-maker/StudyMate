@@ -556,6 +556,8 @@ class StoredFile(Schema):
     source: str | None = None  # origin, for shared files
     license: str | None = None
     tags: list[str] = []
+    last_opened_at: datetime | None = None
+    needs_review: bool = False
     uploaded_at: datetime
 
     @field_validator("file_type")
@@ -988,6 +990,38 @@ class FileSummary(Schema):  # LIB-08
     file_id: int
     bullets: list[PagedItem] = Field(max_length=5)
     key_terms: list[PagedItem] = Field(max_length=10)
+
+
+class FormulaItem(Schema):
+    name: str
+    latex: str
+    description: str = ""
+    page: int
+
+
+class TermItem(Schema):
+    term: str
+    definition: str
+    page: int
+
+
+class FileCheatSheet(Schema):
+    file_id: int
+    formulas: list[FormulaItem] = []
+    terms: list[TermItem] = []
+
+
+class FileCheatSheetUpdate(Schema):
+    formulas: list[FormulaItem] | None = None
+    terms: list[TermItem] | None = None
+
+
+class FileAnalysis(Schema):
+    """Combined AI output on upload: auto-tags + cheat sheet (formulas & terms)."""
+
+    tags: list[str] = []
+    formulas: list[FormulaItem] = []
+    terms: list[TermItem] = []
 
 
 class StorageUsage(Schema):  # LIB-09

@@ -73,6 +73,7 @@ from src.models.tables import (
     UserRow,
 )
 from src.progress import rewards, shop
+from src.retrieval.crossref import find_question_references
 from src.retrieval.search import _fold, search
 
 WORDS_PER_QUESTION = 150  # EXM-01: fewer words than this per question -> warn
@@ -1166,6 +1167,36 @@ def question_source(db: Session, user: UserRow, question_id: int) -> Source:
         chunk_id=chunk.id,
         score=1.0,
         snippet=checks.best_sentence(chunk.text, row.text, answer),
+    )
+
+
+def question_references(
+    db: Session, user: UserRow, question_id: int, limit: int = 3
+) -> list[Source]:
+    """Smart cross-references from a seen question to matching lecture pages (EXM-21, LIB-06)."""
+    row = _owned_question(db, user, question_id)
+    _must_be_seen(row)
+    exam = db.get(ExamRow, row.exam_id)
+    primary_chunk = _passage(db, row)
+    primary_file: StoredFileRow | None = None
+    if primary_chunk is not None:
+        try:
+            primary_file = readable_file(db, user, primary_chunk.file_id)
+        except AppError:
+            primary_file = None
+    answer = "" if row.type == QuestionType.true_false.value else row.correct_answer.split("|")[0]
+    return find_question_references(
+        db,
+        user.id,
+        row.text,
+        answer,
+        topic=row.topic or "",
+        explanation=row.explanation or "",
+        course_id=exam.course_id if exam else None,
+        primary_chunk=primary_chunk,
+        primary_file=primary_file,
+        snippet_fn=checks.best_sentence,
+        limit=limit,
     )
 
 

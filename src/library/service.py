@@ -1,4 +1,4 @@
-"""Library logic: folders, upload, processing, viewer, summary, quota (LIB-01..09, LIB-11)."""
+"""Library logic: folders, upload, processing, viewer, summary, quota (LIB-01..09)."""
 
 import re
 import uuid
@@ -11,15 +11,19 @@ from sqlalchemy.orm import Session
 from src.ai.llm import LLMError, get_llm, load_prompt
 from src.core.config import get_settings
 from src.core.errors import AppError
-from src.db import SessionLocal
+from src.db import SessionLocal, utcnow
 from src.library.parsing import chunk_text, extract_pages, ocr_path
 from src.models.schemas import (
     ALLOWED_FILE_TYPES,
     IMAGE_FILE_TYPES,
     MAX_FILE_BYTES,
+    FileAnalysis,
+    FileCheatSheet,
+    FileCheatSheetUpdate,
     FileStatus,
     FileSummary,
     FolderCreate,
+    FormulaItem,
     OcrResult,
     PagedItem,
     PageText,
@@ -27,6 +31,7 @@ from src.models.schemas import (
     Source,
     StorageUsage,
     StoredFileUpdate,
+    TermItem,
 )
 from src.models.tables import ChunkRow, CourseRow, FolderRow, SafetyEventRow, StoredFileRow, UserRow
 from src.retrieval.search import STOPWORDS, _fold, index_chunks, remove_chunks
@@ -97,19 +102,19 @@ def delete_folder(db: Session, user: UserRow, folder_id: int, files: str) -> Non
     db.commit()
 
 
-# --- Files (LIB-01, LIB-02, LIB-04, LIB-07, LIB-11) ---
+# --- Files (LIB-01, LIB-02, LIB-04, LIB-07) ---
 
 
 def readable_file(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
-    """The user's own file or a shared-library file, else 404 (LIB-05, LIB-11)."""
+    """The user's own file, else 404 (LIB-05)."""
     row = db.get(StoredFileRow, file_id)
-    if row is None or row.user_id not in (user.id, None):
+    if row is None or row.user_id != user.id:
         raise AppError("NOT_FOUND", "File not found", 404)
     return row
 
 
 def owned_file(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
-    """The user's own file; shared files are read-only and count as not found (LIB-07)."""
+    """The user's own file, else 404 (LIB-07)."""
     row = db.get(StoredFileRow, file_id)
     if row is None or row.user_id != user.id:
         raise AppError("NOT_FOUND", "File not found", 404)
@@ -122,17 +127,30 @@ def list_files(
     folder_id: int | None = None,
     course_id: int | None = None,
     tag: str | None = None,
-    shared: bool = False,
 ) -> list[StoredFileRow]:
-    """List own files, or the shared course library when shared=true (LIB-04, LIB-11)."""
-    owner = StoredFileRow.user_id.is_(None) if shared else StoredFileRow.user_id == user.id
-    query = select(StoredFileRow).where(owner)
+    """List own files, pushing overdue review files (> 7 days unopened) to the top (LIB-04)."""
+    query = select(StoredFileRow).where(StoredFileRow.user_id == user.id)
     if folder_id is not None:
         query = query.where(StoredFileRow.folder_id == folder_id)
     if course_id is not None:
         query = query.where(StoredFileRow.course_id == course_id)
     rows = list(db.scalars(query.order_by(StoredFileRow.uploaded_at.desc(), StoredFileRow.id)))
-    return [r for r in rows if tag is None or tag in (r.tags or [])]
+    filtered = [r for r in rows if tag is None or tag in (r.tags or [])]
+    due = sorted(
+        (r for r in filtered if r.needs_review),
+        key=lambda r: (r.last_opened_at or r.uploaded_at, r.id),
+    )
+    rest = [r for r in filtered if not r.needs_review]
+    return due + rest
+
+
+def mark_file_opened(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
+    """Record that the user opened a file so spaced-repetition reminders reset."""
+    row = readable_file(db, user, file_id)
+    if not user.is_demo:
+        row.last_opened_at = utcnow()
+        db.commit()
+    return row
 
 
 def storage_usage(db: Session, user: UserRow) -> StorageUsage:
@@ -280,6 +298,9 @@ def process_file(file_id: int) -> None:
                 vectors = None
             for chunk, vector in zip(chunks, vectors or [], strict=False):
                 chunk.embedding = vector
+            # The AI calls above and here run before the first write: SQLite locks the whole
+            # database for writing from the first INSERT until the commit (#46 review).
+            analysis = _analyze_file(row, pages)
             db.add_all(chunks)
             db.flush()
             index_chunks(db, chunks)
@@ -293,6 +314,12 @@ def process_file(file_id: int) -> None:
                         detail=f"file {row.id} {row.name}: {found[0]}"[:500],
                     )
                 )
+            if analysis is not None:
+                if not row.tags:
+                    row.tags = _normalize_tags(analysis.tags)
+                row.cheat_sheet = FileCheatSheet(
+                    file_id=row.id, formulas=analysis.formulas, terms=analysis.terms
+                ).model_dump()
             row.status, row.error = FileStatus.ready.value, None
             db.commit()
         except Exception as exc:  # noqa: BLE001 - any parser failure becomes a retryable error
@@ -418,6 +445,107 @@ def file_summary(db: Session, user: UserRow, file_id: int) -> FileSummary:
     row.summary = summary.model_dump()
     db.commit()
     return summary
+
+
+def _normalize_tags(raw_tags: list[str]) -> list[str]:
+    cleaned = []
+    for tag in raw_tags:
+        norm = re.sub(r"\s+", "_", tag.strip().lstrip("#").lower())
+        if norm and norm not in cleaned:
+            cleaned.append(norm)
+    return sorted(cleaned[:5])
+
+
+def _analyze_file(row: StoredFileRow, pages: list[str]) -> FileAnalysis | None:
+    """Extract auto-tags, LaTeX formulas, and key definitions from the first 1-2 pages."""
+    sample_pages = pages[:2]
+    if not sample_pages:
+        return None
+    sources = "\n".join(
+        f'<source id="{p}" file="{row.name}" page="{p}">\n{text[:4000]}\n</source>'
+        for p, text in enumerate(sample_pages, start=1)
+        if text.strip()
+    )
+    if not sources:
+        return None
+    try:
+        analysis = get_llm().generate_json(
+            load_prompt("analyze_file"), f"file_name: {row.name}\n{sources}", FileAnalysis
+        )
+    except LLMError:
+        return None
+    valid_pages = set(range(1, len(sample_pages) + 1))
+    return FileAnalysis(
+        tags=analysis.tags,
+        formulas=[f for f in analysis.formulas if f.page in valid_pages][:15],
+        terms=[t for t in analysis.terms if t.page in valid_pages][:15],
+    )
+
+
+def file_cheat_sheet(db: Session, user: UserRow, file_id: int) -> FileCheatSheet:
+    """Extracted formulas (LaTeX) and key definitions, cached on the file row."""
+    row = readable_file(db, user, file_id)
+    _ready(row)
+    if row.cheat_sheet:
+        return FileCheatSheet.model_validate(row.cheat_sheet)
+    pages = extract_pages(Path(row.storage_path), row.file_type)
+    analysis = _analyze_file(row, pages)
+    if analysis is None:
+        return FileCheatSheet(file_id=row.id, formulas=[], terms=[])
+    sheet = FileCheatSheet(file_id=row.id, formulas=analysis.formulas, terms=analysis.terms)
+    row.cheat_sheet = sheet.model_dump()
+    db.commit()
+    return sheet
+
+
+def update_file_cheat_sheet(
+    db: Session, user: UserRow, file_id: int, body: FileCheatSheetUpdate
+) -> FileCheatSheet:
+    """Add or remove formulas and definitions in a file's cheat sheet."""
+    row = owned_file(db, user, file_id)
+    _ready(row)
+    current = (
+        FileCheatSheet.model_validate(row.cheat_sheet)
+        if row.cheat_sheet
+        else FileCheatSheet(file_id=row.id, formulas=[], terms=[])
+    )
+    max_page = row.page_count or 1
+
+    formulas = current.formulas
+    if body.formulas is not None:
+        cleaned_formulas: list[FormulaItem] = []
+        for item in body.formulas:
+            name = item.name.strip()
+            latex = item.latex.strip()
+            if not name or not latex:
+                raise AppError("VALIDATION_ERROR", "Formula name and LaTeX are required", 422)
+            page = max(1, min(item.page, max_page))
+            cleaned_formulas.append(
+                FormulaItem(
+                    name=name,
+                    latex=latex,
+                    description=item.description.strip(),
+                    page=page,
+                )
+            )
+        formulas = cleaned_formulas
+
+    terms = current.terms
+    if body.terms is not None:
+        cleaned_terms: list[TermItem] = []
+        for item in body.terms:
+            term = item.term.strip()
+            definition = item.definition.strip()
+            if not term or not definition:
+                raise AppError("VALIDATION_ERROR", "Term and definition are required", 422)
+            page = max(1, min(item.page, max_page))
+            cleaned_terms.append(TermItem(term=term, definition=definition, page=page))
+        terms = cleaned_terms
+
+    updated = FileCheatSheet(file_id=row.id, formulas=formulas, terms=terms)
+    row.cheat_sheet = updated.model_dump()
+    db.commit()
+    return updated
 
 
 def chunk_source(db: Session, user: UserRow, chunk_id: int) -> Source:

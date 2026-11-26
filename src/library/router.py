@@ -12,6 +12,8 @@ from src.library import service
 from src.models.schemas import (
     MAX_FILE_BYTES,
     AiFeature,
+    FileCheatSheet,
+    FileCheatSheetUpdate,
     FileSummary,
     Folder,
     FolderCreate,
@@ -92,12 +94,11 @@ def list_files(
     folder_id: int | None = None,
     course_id: int | None = None,
     tag: str | None = None,
-    shared: bool = False,
     user: UserRow = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> list[StoredFileRow]:
-    """List own files or the shared library (LIB-04, LIB-11)."""
-    return service.list_files(db, user, folder_id, course_id, tag, shared)
+    """List own files, with files needing review prioritized at the top (LIB-04)."""
+    return service.list_files(db, user, folder_id, course_id, tag)
 
 
 @router.get("/files/{file_id}", response_model=StoredFile)
@@ -106,6 +107,14 @@ def get_file(
 ) -> StoredFileRow:
     """One file's metadata and status (LIB-05)."""
     return service.readable_file(db, user, file_id)
+
+
+@router.post("/files/{file_id}/open", response_model=StoredFile)
+def open_file(
+    file_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> StoredFileRow:
+    """Record that a file was opened, resetting its review reminder timer."""
+    return service.mark_file_opened(db, user, file_id)
 
 
 @router.patch("/files/{file_id}", response_model=StoredFile)
@@ -168,6 +177,25 @@ def get_summary(
     return service.file_summary(db, user, file_id)
 
 
+@router.get("/files/{file_id}/cheat-sheet", response_model=FileCheatSheet)
+def get_cheat_sheet(
+    file_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> FileCheatSheet:
+    """Extracted LaTeX formulas and key definitions for quick reference."""
+    return service.file_cheat_sheet(db, user, file_id)
+
+
+@router.patch("/files/{file_id}/cheat-sheet", response_model=FileCheatSheet)
+def update_cheat_sheet(
+    file_id: int,
+    body: FileCheatSheetUpdate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> FileCheatSheet:
+    """Manually add or remove formulas and definitions in a file's cheat sheet."""
+    return service.update_file_cheat_sheet(db, user, file_id, body)
+
+
 @router.get("/search", response_model=list[SearchHit])
 def search_files(
     q: str = Query(min_length=1, max_length=500),
@@ -178,7 +206,7 @@ def search_files(
     user: UserRow = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> list[SearchHit]:
-    """Ranked passages from own and shared files (LIB-06)."""
+    """Ranked passages from the user's files (LIB-06)."""
     return search(db, user.id, q, limit, course_id=course_id, file_type=file_type, tag=tag)
 
 

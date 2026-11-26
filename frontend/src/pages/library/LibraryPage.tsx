@@ -1,5 +1,5 @@
-import { FileText, Folder as FolderIcon, FolderPlus, Library, Search, Upload } from 'lucide-react'
-import { useState, type DragEvent } from 'react'
+import { FileText, Folder as FolderIcon, FolderPlus, Search, Trash2, Upload } from 'lucide-react'
+import { useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 
@@ -9,6 +9,7 @@ import {
   useDeleteFile,
   useFiles,
   useFolders,
+  useMarkFileOpened,
   useRenameFolder,
   useRetryFile,
   useSearch,
@@ -28,10 +29,10 @@ import { shortDate } from '../../lib/dates'
 import { searchNotes } from '../../lib/notes'
 import { FileViewer } from './FileViewer'
 
-type Scope = { kind: 'all' } | { kind: 'shared' } | { kind: 'folder'; id: number }
+type Scope = { kind: 'all' } | { kind: 'folder'; id: number }
 const MB = 1024 * 1024
 
-/** Library: folders, upload, search, viewer, quota, shared files (LIB-01..11). */
+/** Library: folders, upload, search, viewer, quota, review reminders (LIB-01..09). */
 export default function LibraryPage() {
   const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
@@ -47,26 +48,41 @@ export default function LibraryPage() {
   }
   const [tag, setTag] = useState<string | null>(null)
   const folders = useFolders()
+  const allScopeFiles = useFiles({
+    folderId: scope.kind === 'folder' ? scope.id : null,
+    tag: null,
+  })
   const files = useFiles({
     folderId: scope.kind === 'folder' ? scope.id : null,
-    shared: scope.kind === 'shared',
     tag,
   })
   const search = useSearch(query, tag)
   const upload = useUploadFile()
   const [uploadErrors, setUploadErrors] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0)
   const [editing, setEditing] = useState<StoredFile | null>(null)
   const [deleting, setDeleting] = useState<StoredFile | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set())
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
   const [folderDialog, setFolderDialog] = useState<Folder | 'new' | null>(null)
   const removeFile = useDeleteFile()
   const retry = useRetryFile()
+  const markOpened = useMarkFileOpened()
   const openId = params.get('file') ? Number(params.get('file')) : null
 
   function openFile(id: number, page = 1, passage?: string) {
+    markOpened.mutate(id)
     const next = new URLSearchParams({ file: String(id), page: String(page) })
     if (passage) next.set('hl', passage.slice(0, 160))
     setParams(next)
+  }
+
+  function selectScope(next: Scope) {
+    setScope(next)
+    setTag(null)
+    setSelectedIds(new Set())
   }
 
   // Chosen files wait here until the student says which course (and folder) they belong to
@@ -92,50 +108,121 @@ export default function LibraryPage() {
     }
   }
 
+  function hasDraggedFiles(e: DragEvent) {
+    return Array.from(e.dataTransfer.types).includes('Files')
+  }
+
+  function onDragEnter(e: DragEvent) {
+    if (!hasDraggedFiles(e)) return
+    e.preventDefault()
+    dragDepth.current += 1
+    setDragging(true)
+  }
+
+  function onDragOver(e: DragEvent) {
+    if (!hasDraggedFiles(e)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+    if (!dragging) setDragging(true)
+  }
+
+  function onDragLeave(e: DragEvent) {
+    if (!hasDraggedFiles(e)) return
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDragging(false)
+  }
+
   function onDrop(e: DragEvent) {
     e.preventDefault()
+    dragDepth.current = 0
     setDragging(false)
     if (e.dataTransfer.files.length) void uploadAll(e.dataTransfer.files)
   }
 
-  const allTags = [...new Set((files.data ?? []).flatMap((f) => f.tags))].sort()
-  const readOnly = scope.kind === 'shared'
+  const allTags = [
+    ...new Set((allScopeFiles.data ?? files.data ?? []).flatMap((f) => f.tags)),
+  ].sort()
+  const isSearching = query.trim().length >= 2
+  const deletableFiles = files.data ?? []
+  const selectedFiles = deletableFiles.filter((f) => selectedIds.has(f.id))
+  const selectedCount = selectedFiles.length
+  const allSelected = deletableFiles.length > 0 && selectedCount === deletableFiles.length
+  const someSelected = selectedCount > 0 && !allSelected
+
+  function toggleFileSelection(id: number) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleSelectAll() {
+    if (allSelected) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(deletableFiles.map((f) => f.id)))
+    }
+  }
+
+  async function deleteSelectedFiles() {
+    if (!selectedFiles.length) return
+    setBulkDeleting(true)
+    const deleted = new Set<number>()
+    try {
+      for (const file of selectedFiles) {
+        await removeFile.mutateAsync(file.id)
+        deleted.add(file.id)
+      }
+      setConfirmBulkDelete(false)
+    } finally {
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        for (const id of deleted) next.delete(id)
+        return next
+      })
+      setBulkDeleting(false)
+    }
+  }
 
   return (
     <section
-      className="flex flex-col gap-6"
-      onDragOver={(e) => {
-        e.preventDefault()
-        if (!readOnly) setDragging(true)
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={readOnly ? undefined : onDrop}
+      className="relative flex flex-col gap-6"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t('pages.library')}</h1>
-        {!readOnly && (
-          <label className="pressable inline-flex h-10 cursor-pointer items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-accent-ink hover:bg-accent-hover">
-            <Upload size={16} strokeWidth={1.5} aria-hidden />
-            {t('library.upload')}
-            <input
-              type="file"
-              multiple
-              accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp"
-              className="sr-only"
-              onChange={(e) => {
-                if (e.target.files) void uploadAll(e.target.files)
-                e.target.value = ''
-              }}
-            />
-          </label>
-        )}
+        <label className="pressable inline-flex h-10 cursor-pointer items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-accent-ink hover:bg-accent-hover">
+          <Upload size={16} strokeWidth={1.5} aria-hidden />
+          {t('library.upload')}
+          <input
+            type="file"
+            multiple
+            accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp"
+            className="sr-only"
+            onChange={(e) => {
+              if (e.target.files) void uploadAll(e.target.files)
+              e.target.value = ''
+            }}
+          />
+        </label>
       </header>
 
       <StorageBar />
 
       {dragging && (
-        <div className="grid h-24 place-items-center rounded-md bg-accent-soft text-accent">
-          {t('library.dropHere')}
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-4 z-30 grid place-items-center rounded-sheet border-2 border-dashed border-accent bg-accent-soft/90 text-base font-medium text-accent backdrop-blur-xs"
+        >
+          <div className="flex items-center gap-2.5 rounded-md bg-surface/90 px-5 py-3 shadow-sm">
+            <Upload size={18} strokeWidth={1.75} aria-hidden />
+            <span>{t('library.dropHere')}</span>
+          </div>
         </div>
       )}
       {upload.isPending && (
@@ -157,89 +244,156 @@ export default function LibraryPage() {
         </ul>
       )}
 
-      <div className="grid gap-6 md:grid-cols-[13rem_1fr]">
-        <nav aria-label={t('library.folders')} className="flex flex-col gap-0.5">
-          <ScopeButton
-            active={scope.kind === 'all'}
-            onClick={() => setScope({ kind: 'all' })}
-            icon={<FileText size={16} strokeWidth={1.5} aria-hidden />}
-          >
-            {t('library.allFiles')}
-          </ScopeButton>
-          <ScopeButton
-            active={scope.kind === 'shared'}
-            onClick={() => setScope({ kind: 'shared' })}
-            icon={<Library size={16} strokeWidth={1.5} aria-hidden />}
-          >
-            {t('library.shared')}
-          </ScopeButton>
-          <div className="mt-3 flex items-center justify-between px-2.5">
-            <span className="text-sm font-medium text-muted">{t('library.folders')}</span>
-            <button
-              type="button"
-              aria-label={t('library.newFolder')}
-              onClick={() => setFolderDialog('new')}
-              className="pressable grid size-7 place-items-center rounded-md text-muted hover:bg-surface-2"
+      <div className="grid items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+        <nav
+          aria-label={t('library.folders')}
+          className="flex flex-col gap-2.5 rounded-md bg-surface-2/50 p-2 md:sticky md:top-0"
+        >
+          <div className="flex flex-col gap-0.5">
+            <ScopeButton
+              active={scope.kind === 'all'}
+              onClick={() => selectScope({ kind: 'all' })}
+              icon={<FileText size={16} strokeWidth={1.5} aria-hidden />}
+              className="w-full"
             >
-              <FolderPlus size={16} strokeWidth={1.5} aria-hidden />
-            </button>
+              {t('library.allFiles')}
+            </ScopeButton>
           </div>
-          {folders.data?.map((f) => (
-            <div key={f.id} className="group flex items-center">
-              <ScopeButton
-                active={scope.kind === 'folder' && scope.id === f.id}
-                onClick={() => setScope({ kind: 'folder', id: f.id })}
-                icon={<FolderIcon size={16} strokeWidth={1.5} aria-hidden />}
-              >
-                {f.name}
-              </ScopeButton>
+
+          <div className="h-px bg-line/70" aria-hidden />
+
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between px-2">
+              <span className="text-xs font-medium tracking-wide text-muted uppercase">
+                {t('library.folders')}
+              </span>
               <button
                 type="button"
-                onClick={() => setFolderDialog(f)}
-                className="pressable rounded-md px-2 text-xs text-muted opacity-0 hover:bg-surface-2 focus:opacity-100 group-hover:opacity-100"
+                aria-label={t('library.newFolder')}
+                onClick={() => setFolderDialog('new')}
+                className="pressable grid size-7 place-items-center rounded-md text-muted hover:bg-surface-3 hover:text-ink"
               >
-                {t('library.edit')}
+                <FolderPlus size={16} strokeWidth={1.5} aria-hidden />
               </button>
             </div>
-          ))}
+            {folders.data && folders.data.length > 0 && (
+              <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto pr-0.5">
+                {folders.data.map((f) => (
+                  <div key={f.id} className="group flex items-center gap-1">
+                    <ScopeButton
+                      active={scope.kind === 'folder' && scope.id === f.id}
+                      onClick={() => selectScope({ kind: 'folder', id: f.id })}
+                      icon={<FolderIcon size={16} strokeWidth={1.5} aria-hidden />}
+                      className="flex-1"
+                    >
+                      {f.name}
+                    </ScopeButton>
+                    <button
+                      type="button"
+                      onClick={() => setFolderDialog(f)}
+                      className="pressable shrink-0 rounded-md px-2 py-1 text-xs text-muted opacity-0 hover:bg-surface-3 hover:text-ink focus:opacity-100 group-hover:opacity-100"
+                    >
+                      {t('library.edit')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </nav>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap gap-2">
-            <label className="relative flex flex-1 items-center">
-              <span className="sr-only">{t('library.search')}</span>
-              <Search
-                size={16}
-                strokeWidth={1.5}
-                className="absolute left-3 text-muted"
-                aria-hidden
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('library.searchPlaceholder')}
-                className="h-10 w-full rounded-md border border-line bg-surface pl-9 pr-3 placeholder:text-muted"
-              />
-            </label>
-            {allTags.length > 0 && (
-              <Select
-                label={t('library.tag')}
-                value={tag ?? ''}
-                onChange={(e) => setTag(e.target.value || null)}
-                className="w-40 [&>label]:sr-only"
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="sticky top-0 z-10 -mt-1 flex flex-col gap-2.5 bg-surface pb-2 pt-1">
+            <div className="flex flex-wrap gap-2">
+              <label className="relative flex flex-1 items-center">
+                <span className="sr-only">{t('library.search')}</span>
+                <Search
+                  size={16}
+                  strokeWidth={1.5}
+                  className="absolute left-3 text-muted"
+                  aria-hidden
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t('library.searchPlaceholder')}
+                  className="h-10 w-full rounded-md border border-line bg-surface pl-9 pr-3 placeholder:text-muted"
+                />
+              </label>
+              {allTags.length > 0 && (
+                <Select
+                  label={t('library.tag')}
+                  value={tag ?? ''}
+                  onChange={(e) => setTag(e.target.value || null)}
+                  className="w-40 [&>label]:sr-only"
+                >
+                  <option value="">{t('library.allTags')}</option>
+                  {allTags.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
+
+            {!isSearching && deletableFiles.length > 0 && (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
+                  selectedCount > 0 ? 'bg-accent-soft/70' : 'bg-surface-2/60'
+                }`}
               >
-                <option value="">{t('library.allTags')}</option>
-                {allTags.map((x) => (
-                  <option key={x} value={x}>
-                    {x}
-                  </option>
-                ))}
-              </Select>
+                <label className="inline-flex cursor-pointer items-center gap-2.5 select-none">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = someSelected
+                    }}
+                    onChange={toggleSelectAll}
+                    className="size-4 cursor-pointer rounded accent-accent"
+                  />
+                  <span className={selectedCount > 0 ? 'font-medium text-ink' : 'text-muted'}>
+                    {selectedCount > 0
+                      ? t('library.selectedCount', { count: selectedCount })
+                      : t('library.selectAll')}
+                  </span>
+                  {selectedCount === 0 && (
+                    <span className="text-xs text-muted tabular-nums">
+                      ({t('library.fileCount', { count: deletableFiles.length })})
+                    </span>
+                  )}
+                </label>
+
+                {selectedCount > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-8 px-2.5 text-xs"
+                      onClick={() => setSelectedIds(new Set())}
+                      disabled={bulkDeleting}
+                    >
+                      {t('library.clearSelection')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="h-8 px-3 text-xs text-danger!"
+                      onClick={() => setConfirmBulkDelete(true)}
+                      disabled={bulkDeleting}
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} aria-hidden />
+                      {t('library.deleteSelected', { count: selectedCount })}
+                    </Button>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
-          {query.trim().length >= 2 ? (
+          {isSearching ? (
             <section aria-label={t('library.results')} className="flex flex-col gap-2">
               {search.isLoading && <Loading />}
               {search.data?.length === 0 && searchNotes(query).length === 0 && (
@@ -282,67 +436,117 @@ export default function LibraryPage() {
               {files.isLoading && <Loading />}
               {files.isError && <ErrorState onRetry={() => void files.refetch()} />}
               {files.data?.length === 0 && (
-                <EmptyState
-                  title={readOnly ? t('library.sharedEmpty') : t('library.emptyTitle')}
-                  body={readOnly ? t('library.sharedEmptyBody') : t('library.emptyBody')}
-                />
+                <EmptyState title={t('library.emptyTitle')} body={t('library.emptyBody')} />
               )}
               <ul className="flex flex-col gap-2">
-                {files.data?.map((f) => (
-                  <li
-                    key={f.id}
-                    className="flex flex-wrap items-center gap-3 rounded-md bg-surface-2 px-4 py-3"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => openFile(f.id)}
-                      disabled={f.status !== 'ready'}
-                      className="min-w-0 flex-1 text-left disabled:cursor-default"
+                {files.data?.map((f) => {
+                  const isSelected = selectedIds.has(f.id)
+                  return (
+                    <li
+                      key={f.id}
+                      className={`flex items-start gap-3 rounded-md px-4 py-3 transition-colors ${
+                        isSelected
+                          ? 'bg-accent-soft/50 ring-1 ring-accent/40'
+                          : 'bg-surface-2 hover:bg-surface-3/60'
+                      }`}
                     >
-                      <span className="block truncate font-medium">{f.name}</span>
-                      <span className="text-sm text-muted tabular-nums">
-                        {f.file_type.toUpperCase()} · {(f.size_bytes / MB).toFixed(1)} MB ·{' '}
-                        {shortDate(f.uploaded_at, i18n.language)}
-                        {f.page_count ? ` · ${t('library.pages', { count: f.page_count })}` : ''}
-                        {f.user_id === null && f.source ? ` · ${f.source}, ${f.license}` : ''}
-                      </span>
-                    </button>
-                    {f.tags.map((x) => (
-                      <Chip key={x}>{x}</Chip>
-                    ))}
-                    {f.flagged && <Chip tone="warn">{t('library.flaggedChip')}</Chip>}
-                    {f.ocr_confidence != null && (
-                      <Chip tone={f.ocr_confidence < 0.6 ? 'warn' : 'neutral'}>
-                        {t('library.photoChip', { pct: Math.round(f.ocr_confidence * 100) })}
-                      </Chip>
-                    )}
-                    {f.status === 'processing' && (
-                      <Chip tone="accent">{t('library.processing')}</Chip>
-                    )}
-                    {f.status === 'failed' && (
-                      <>
-                        <Chip tone="danger">{f.error ?? t('library.failed')}</Chip>
-                        <Button variant="ghost" className="h-8" onClick={() => retry.mutate(f.id)}>
-                          {t('common.retry')}
-                        </Button>
-                      </>
-                    )}
-                    {f.user_id !== null && (
-                      <>
-                        <Button variant="ghost" className="h-8" onClick={() => setEditing(f)}>
-                          {t('library.edit')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          className="h-8 text-danger"
-                          onClick={() => setDeleting(f)}
-                        >
-                          {t('library.delete')}
-                        </Button>
-                      </>
-                    )}
-                  </li>
-                ))}
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        aria-label={t('library.selectFile', { name: f.name })}
+                        onChange={() => toggleFileSelection(f.id)}
+                        className="mt-1 size-4 shrink-0 cursor-pointer rounded accent-accent"
+                      />
+                      <div className="flex min-w-0 flex-1 flex-col gap-2">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                          <button
+                            type="button"
+                            onClick={() => openFile(f.id)}
+                            disabled={f.status !== 'ready'}
+                            className="min-w-0 flex-1 text-left disabled:cursor-default"
+                          >
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="truncate font-medium">{f.name}</span>
+                              {f.needs_review && (
+                                <Chip tone="danger" className="shrink-0">
+                                  {t('library.needsReview')}
+                                </Chip>
+                              )}
+                            </span>
+                            <span className="block text-sm text-muted tabular-nums">
+                              {f.file_type.toUpperCase()} · {(f.size_bytes / MB).toFixed(1)} MB ·{' '}
+                              {shortDate(f.uploaded_at, i18n.language)}
+                              {f.page_count
+                                ? ` · ${t('library.pages', { count: f.page_count })}`
+                                : ''}
+                            </span>
+                          </button>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {f.status === 'failed' && (
+                              <Button
+                                variant="ghost"
+                                className="h-8 px-2.5 hover:bg-surface-3!"
+                                onClick={() => retry.mutate(f.id)}
+                              >
+                                {t('common.retry')}
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              className="h-8 px-2.5 hover:bg-surface-3!"
+                              onClick={() => setEditing(f)}
+                            >
+                              {t('library.edit')}
+                            </Button>
+                            <Button
+                              variant="danger"
+                              className="h-8 px-2.5"
+                              onClick={() => setDeleting(f)}
+                            >
+                              {t('library.delete')}
+                            </Button>
+                          </div>
+                        </div>
+                        {(f.tags.length > 0 ||
+                          f.flagged ||
+                          f.ocr_confidence != null ||
+                          f.status === 'processing' ||
+                          f.status === 'failed') && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {f.tags.map((x) => (
+                              <button
+                                key={x}
+                                type="button"
+                                onClick={() => setTag((prev) => (prev === x ? null : x))}
+                                className={`pressable inline-flex h-6 cursor-pointer items-center rounded-full px-2.5 text-xs font-medium transition-colors ${
+                                  tag === x
+                                    ? 'bg-accent text-accent-ink'
+                                    : 'bg-surface text-ink hover:bg-surface-3'
+                                }`}
+                              >
+                                {x}
+                              </button>
+                            ))}
+                            {f.flagged && <Chip tone="warn">{t('library.flaggedChip')}</Chip>}
+                            {f.ocr_confidence != null && (
+                              <Chip tone={f.ocr_confidence < 0.6 ? 'warn' : 'surface'}>
+                                {t('library.photoChip', {
+                                  pct: Math.round(f.ocr_confidence * 100),
+                                })}
+                              </Chip>
+                            )}
+                            {f.status === 'processing' && (
+                              <Chip tone="accent">{t('library.processing')}</Chip>
+                            )}
+                            {f.status === 'failed' && (
+                              <Chip tone="danger">{f.error ?? t('library.failed')}</Chip>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             </>
           )}
@@ -379,7 +583,7 @@ export default function LibraryPage() {
       <FolderDialog
         folder={folderDialog}
         onClose={() => setFolderDialog(null)}
-        onDeleted={() => setScope({ kind: 'all' })}
+        onDeleted={() => selectScope({ kind: 'all' })}
       />
       <Dialog
         open={deleting !== null}
@@ -392,7 +596,15 @@ export default function LibraryPage() {
             </Button>
             <Button
               onClick={async () => {
-                if (deleting) await removeFile.mutateAsync(deleting.id)
+                if (deleting) {
+                  await removeFile.mutateAsync(deleting.id)
+                  setSelectedIds((prev) => {
+                    if (!prev.has(deleting.id)) return prev
+                    const next = new Set(prev)
+                    next.delete(deleting.id)
+                    return next
+                  })
+                }
                 setDeleting(null)
               }}
             >
@@ -403,6 +615,41 @@ export default function LibraryPage() {
       >
         <p>{t('library.deleteBody', { name: deleting?.name ?? '' })}</p>
       </Dialog>
+      <Dialog
+        open={confirmBulkDelete && selectedCount > 0}
+        onClose={() => {
+          if (!bulkDeleting) setConfirmBulkDelete(false)
+        }}
+        title={t('library.bulkDeleteTitle', { count: selectedCount })}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              disabled={bulkDeleting}
+              onClick={() => setConfirmBulkDelete(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button disabled={bulkDeleting} onClick={() => void deleteSelectedFiles()}>
+              {bulkDeleting
+                ? t('library.deleting')
+                : t('library.deleteSelected', { count: selectedCount })}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p>{t('library.bulkDeleteBody', { count: selectedCount })}</p>
+          <ul className="flex max-h-36 flex-col gap-1 overflow-y-auto rounded-md bg-surface-2 p-2.5 text-sm">
+            {selectedFiles.map((f) => (
+              <li key={f.id} className="flex items-center gap-2">
+                <FileText size={14} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
+                <span className="truncate">{f.name}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Dialog>
     </section>
   )
 }
@@ -412,22 +659,26 @@ function ScopeButton({
   onClick,
   icon,
   children,
+  className = '',
 }: {
   active: boolean
   onClick: () => void
   icon: React.ReactNode
   children: React.ReactNode
+  className?: string
 }) {
   return (
     <button
       type="button"
       aria-current={active ? 'true' : undefined}
       onClick={onClick}
-      className={`pressable flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-left text-sm ${
-        active ? 'bg-surface-2 font-medium' : 'text-muted hover:bg-surface-2 hover:text-ink'
-      }`}
+      className={`pressable flex h-9 min-w-0 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm ${
+        active
+          ? 'bg-surface-3 font-medium text-ink'
+          : 'text-muted hover:bg-surface-3/70 hover:text-ink'
+      } ${className}`}
     >
-      {icon}
+      <span className="shrink-0">{icon}</span>
       <span className="truncate">{children}</span>
     </button>
   )
@@ -624,7 +875,7 @@ function FolderDialog({
             </Select>
             <Button
               variant="secondary"
-              className="self-start text-danger"
+              className="self-start text-danger!"
               onClick={async () => {
                 await remove.mutateAsync({ id: folder.id, files: filesAction })
                 onDeleted()

@@ -705,7 +705,7 @@ export interface paths {
     }
     /**
      * List Files
-     * @description List own files or the shared library (LIB-04, LIB-11).
+     * @description List own files, with files needing review prioritized at the top (LIB-04).
      */
     get: operations['list_files_api_v1_files_get']
     put?: never
@@ -746,6 +746,26 @@ export interface paths {
      * @description Rename, move or tag a file (LIB-04, LIB-07).
      */
     patch: operations['update_file_api_v1_files__file_id__patch']
+    trace?: never
+  }
+  '/api/v1/files/{file_id}/open': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Open File
+     * @description Record that a file was opened, resetting its review reminder timer.
+     */
+    post: operations['open_file_api_v1_files__file_id__open_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
     trace?: never
   }
   '/api/v1/files/{file_id}/download': {
@@ -828,6 +848,30 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/files/{file_id}/cheat-sheet': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Cheat Sheet
+     * @description Extracted LaTeX formulas and key definitions for quick reference.
+     */
+    get: operations['get_cheat_sheet_api_v1_files__file_id__cheat_sheet_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Update Cheat Sheet
+     * @description Manually add or remove formulas and definitions in a file's cheat sheet.
+     */
+    patch: operations['update_cheat_sheet_api_v1_files__file_id__cheat_sheet_patch']
+    trace?: never
+  }
   '/api/v1/search': {
     parameters: {
       query?: never
@@ -837,7 +881,7 @@ export interface paths {
     }
     /**
      * Search Files
-     * @description Ranked passages from own and shared files (LIB-06).
+     * @description Ranked passages from the user's files (LIB-06).
      */
     get: operations['search_files_api_v1_search_get']
     put?: never
@@ -1056,6 +1100,26 @@ export interface paths {
      * @description File, page and the sentence that carries the answer (EXM-21).
      */
     get: operations['get_question_source_api_v1_questions__question_id__source_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/questions/{question_id}/references': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Question References
+     * @description Smart cross-references from a seen question to matching lecture pages (EXM-21, LIB-06).
+     */
+    get: operations['get_question_references_api_v1_questions__question_id__references_get']
     put?: never
     post?: never
     delete?: never
@@ -2521,6 +2585,28 @@ export interface components {
       /** Question Id */
       question_id: number
     }
+    /** FileCheatSheet */
+    FileCheatSheet: {
+      /** File Id */
+      file_id: number
+      /**
+       * Formulas
+       * @default []
+       */
+      formulas: components['schemas']['FormulaItem'][]
+      /**
+       * Terms
+       * @default []
+       */
+      terms: components['schemas']['TermItem'][]
+    }
+    /** FileCheatSheetUpdate */
+    FileCheatSheetUpdate: {
+      /** Formulas */
+      formulas?: components['schemas']['FormulaItem'][] | null
+      /** Terms */
+      terms?: components['schemas']['TermItem'][] | null
+    }
     /**
      * FileStatus
      * @enum {string}
@@ -2552,6 +2638,20 @@ export interface components {
       name: string
       /** Course Id */
       course_id?: number | null
+    }
+    /** FormulaItem */
+    FormulaItem: {
+      /** Name */
+      name: string
+      /** Latex */
+      latex: string
+      /**
+       * Description
+       * @default
+       */
+      description: string
+      /** Page */
+      page: number
     }
     /** FreeSlot */
     FreeSlot: {
@@ -3244,6 +3344,13 @@ export interface components {
        * @default []
        */
       tags: string[]
+      /** Last Opened At */
+      last_opened_at?: string | null
+      /**
+       * Needs Review
+       * @default false
+       */
+      needs_review: boolean
       /**
        * Uploaded At
        * Format: date-time
@@ -3476,6 +3583,15 @@ export interface components {
       status?: components['schemas']['TaskStatus'] | null
       /** Optional */
       optional?: boolean | null
+    }
+    /** TermItem */
+    TermItem: {
+      /** Term */
+      term: string
+      /** Definition */
+      definition: string
+      /** Page */
+      page: number
     }
     /**
      * Theme
@@ -5163,7 +5279,6 @@ export interface operations {
         folder_id?: number | null
         course_id?: number | null
         tag?: string | null
-        shared?: boolean
       }
       header?: never
       path?: never
@@ -5329,6 +5444,39 @@ export interface operations {
       }
     }
   }
+  open_file_api_v1_files__file_id__open_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StoredFile']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   download_file_api_v1_files__file_id__download_get: {
     parameters: {
       query?: never
@@ -5447,6 +5595,76 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['FileSummary']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_cheat_sheet_api_v1_files__file_id__cheat_sheet_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FileCheatSheet']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_cheat_sheet_api_v1_files__file_id__cheat_sheet_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        file_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FileCheatSheetUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FileCheatSheet']
         }
       }
       /** @description Validation Error */
@@ -5950,6 +6168,41 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Source']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_question_references_api_v1_questions__question_id__references_get: {
+    parameters: {
+      query?: {
+        limit?: number
+      }
+      header?: never
+      path: {
+        question_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Source'][]
         }
       }
       /** @description Validation Error */

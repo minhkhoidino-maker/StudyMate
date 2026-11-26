@@ -4,7 +4,7 @@ Columns mirror src/models/schemas.py. Columns marked "internal" exist only in th
 and are never returned by the API. Change this file only together with schemas.py.
 """
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import (
     JSON,
@@ -218,7 +218,20 @@ class StoredFileRow(Base):
     license: Mapped[str | None] = mapped_column(String(100), nullable=True)
     tags: Mapped[list] = mapped_column(JSON, default=list)
     summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    cheat_sheet: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    last_opened_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime, nullable=True, default=utcnow
+    )
     uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    @property
+    def needs_review(self) -> bool:
+        if self.status != "ready":
+            return False
+        ref = self.last_opened_at or self.uploaded_at
+        if ref is None:
+            return False
+        return (utcnow() - ref) > timedelta(days=7)
 
 
 class ChunkRow(Base):
