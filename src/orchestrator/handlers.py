@@ -20,6 +20,7 @@ from src.models.schemas import (
     ActionCard,
     ActionType,
     ChatActionOp,
+    ChatStreamStep,
     ChatTaskIntent,
     FileStatus,
     Response,
@@ -28,7 +29,7 @@ from src.models.schemas import (
     Source,
     TaskStatus,
 )
-from src.models.tables import RequestLogRow, StoredFileRow, TaskRow
+from src.models.tables import ChunkRow, RequestLogRow, StoredFileRow, TaskRow
 from src.orchestrator.memory import (
     GUIDED_BUDGET,
     GUIDED_CHARS,
@@ -39,8 +40,14 @@ from src.orchestrator.memory import (
 )
 from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REPLIES, msg
 from src.orchestrator.next_steps import teacher_replies, topic_of, topic_with_history
-from src.orchestrator.rules import CRISIS_REASON, DATE_REASON, SUPPORT_REASON, asks_for_files
-from src.retrieval.search import search
+from src.orchestrator.rules import (
+    ANSWER_REASON,
+    CRISIS_REASON,
+    DATE_REASON,
+    SUPPORT_REASON,
+    asks_for_files,
+)
+from src.retrieval.search import SNIPPET_CHARS, search
 from src.retrieval.web import WebSearchError, search_web, web_block, web_query
 from src.safeguards.answer_quality import REPEAT_LIMIT, check_answer, check_guided, word_overlap
 from src.safeguards.wellbeing import detect_mood, detect_situation
@@ -74,6 +81,34 @@ def _as_sources(hits: list[SearchHit]) -> list[Source]:
     return sources
 
 
+def _opening_passages(ctx: "Context", limit: int) -> list[SearchHit]:
+    """The first passages of the attached files, in page order, when the message names nothing
+    the search can find ("dạy mình phần 1", "tóm tắt file này") (CHT-07)."""
+    rows = ctx.db.execute(
+        select(ChunkRow, StoredFileRow)
+        .join(StoredFileRow, StoredFileRow.id == ChunkRow.file_id)
+        .where(
+            ChunkRow.file_id.in_(ctx.request.attached_file_ids),
+            (StoredFileRow.user_id == ctx.user.id) | StoredFileRow.user_id.is_(None),
+            StoredFileRow.status == FileStatus.ready.value,
+        )
+        .order_by(ChunkRow.file_id, ChunkRow.page, ChunkRow.chunk_index)
+        .limit(limit)
+    ).all()
+    return [
+        SearchHit(
+            file_id=chunk.file_id,
+            file_name=file.name,
+            page=chunk.page,
+            chunk_id=chunk.id,
+            score=0.0,
+            snippet=chunk.text[:SNIPPET_CHARS],
+            course_id=file.course_id,
+        )
+        for chunk, file in rows
+    ]
+
+
 def answer_question(ctx: "Context") -> Response:
     """Answer from the user's files with citations; label general answers (CHT-01, CHT-07)."""
     settings = get_settings()
@@ -92,6 +127,7 @@ def answer_question(ctx: "Context") -> Response:
     use_files = use_files or (follow_up and asks_for_files(earlier[0]))
     hits: list[SearchHit] = []
     if use_files:
+        ctx.step(ChatStreamStep.searching_files)
         hits = search(
             ctx.db,
             ctx.user.id,
@@ -100,6 +136,8 @@ def answer_question(ctx: "Context") -> Response:
             file_ids=ctx.request.attached_file_ids or None,
         )
         hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
+    if not hits and ctx.request.attached_file_ids:  # "dạy mình phần 1": start of the file
+        hits = _opening_passages(ctx, settings.RETRIEVAL_TOP_K)
     route = ctx.decision.route
     level = ctx.request.explain_level.value
     mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
@@ -129,7 +167,14 @@ def answer_question(ctx: "Context") -> Response:
         )
     try:
         general, checks = compose_answer(
-            ctx.llm, ctx.request.text, level, ctx.lang, [], mood=mood, history=ctx.history
+            ctx.llm,
+            ctx.request.text,
+            level,
+            ctx.lang,
+            [],
+            mood=mood,
+            history=ctx.history,
+            grading=ctx.decision.reason == ANSWER_REASON,
         )
         # The label is for a file search that found nothing; a general question gets no label
         text = f"{msg('not_from_files', ctx.lang)}\n\n{general}" if use_files else general
@@ -262,12 +307,15 @@ def compose_answer(
     protocol: bool = True,
     mood: str | None = None,
     history: History | None = None,
+    grading: bool = False,
 ) -> tuple[str, list[str]]:
     """Write an answer from sources (or a general explanation when `hits` is empty) and check it
     against the chat protocol's pass table; a failing answer is rewritten once (CHT-01, CHT-10).
 
     Returns the text and the checks it passed ("protocol" when it meets its level's table).
-    `protocol=False` is the old behaviour, kept for the before/after benchmark. Raises LLMError.
+    `protocol=False` is the old behaviour, kept for the before/after benchmark. `grading`: the
+    message answers the multiple-choice question just asked, so it is graded, not re-explained,
+    and the level's explanation table is not applied (CHT-05). Raises LLMError.
     """
     if hits:
         name, checks = "answer_with_sources", ["grounded", "sources_attached"]
@@ -281,17 +329,28 @@ def compose_answer(
     previous = last_answer(history or [])
     if history:  # chat_protocol.md section 1: answer the new message in this context
         user = f"{history_block(history)}\n\n{user}"
-        if previous and _asks_again(question, history):
+        if previous and not grading and _asks_again(question, history):
             user += (
                 "\n\nNote (from code): you already explained this topic in your last answer and "
                 "the student is asking again. Explain it a different way, as the protocol says."
             )
+    if grading:  # Hà's TEST_AI 05: "c" was answered with an unrelated explanation
+        user += (
+            "\n\nNote (from code): the student's message is their answer to your latest "
+            "multiple-choice question in this conversation. Say first whether it is right or "
+            "wrong and which option is correct, then explain why in two or three sentences. In "
+            "a quiz of several questions, keep the running score and always end with the next "
+            "question and its options A-D on separate lines; after the last one give the final "
+            "score. Do not explain another topic."
+        )
     if mood == "stressed":  # chat_protocol.md section 5: supporter line first, then teach
         user = f"Student mood: stressed\n{user}"
     if not protocol:
         return llm.generate_text(load_prompt(name), user), checks
     system = _with_protocol(name)
     text = _tidy(llm.generate_text(system, user))
+    if grading:  # a graded answer is short and has no explanation table to pass
+        return text, checks
     failed = _failed_rules(text, level, lang, hits, previous)  # no_repeat: same as last time
     if failed:
         retry = (
@@ -487,6 +546,7 @@ def answer_from_web(ctx: "Context") -> Response:
         return _general_instead(ctx, "web_off", ["web_off"])
     if _web_searches_today(ctx) >= settings.WEB_SEARCH_PER_DAY:
         return _general_instead(ctx, "web_limit", ["web_limit"])
+    ctx.step(ChatStreamStep.searching_web)
     try:
         results = search_web(query)
     except WebSearchError:
@@ -563,7 +623,13 @@ def plan_by_chat(ctx: "Context") -> Response:
     try:
         parsed = planner.parse_tasks(ctx.db, ctx.user, ctx.request.text, ctx.llm)
     except AppError as exc:
-        return Response(route=Route.planner, text=exc.message)
+        if exc.code != "NO_COURSE":
+            return Response(route=Route.planner, text=exc.message)
+        # CHT-05: with no course yet the teacher writes the plan in words and saves nothing,
+        # instead of answering "Add a course first" (Hà's TEST_AI cases 06, 09, 11)
+        answer = answer_question(ctx)
+        answer.text = f"{msg('plan_in_words', ctx.lang)}\n\n{answer.text}"
+        return answer
     if parsed.tasks:
         card = planner.task_card(parsed)
         return Response(

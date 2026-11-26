@@ -3,6 +3,48 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.14, 2026-11-26 (Khoa, M4): chat answers that appear while they are written
+
+For CHT-01 / [ADR 0014](decisions/0014-chat-streaming.md): the chat waited 5–15 s and then
+showed the whole answer at once. Additions only, no table change (events are never stored; the
+final `Response` is stored exactly as from `POST /chat`). Marked `# v1.14` in the code. **Needs
+the lead's review** (`Response` is the lead's).
+
+| Change | Why (use case) |
+|---|---|
+| `ChatStreamKind` (status, delta, replace, done, error) | The five kinds of event `POST /chat/stream` sends (CHT-01) |
+| `ChatStreamStep` (understanding, searching_files, searching_web, writing) | "Đang tìm trong tài liệu…" while nothing is written yet |
+| `ChatStreamEvent {kind, step, text, code, response}` | One Server-Sent Event; `done` carries the same `Response` as `POST /chat`, so the chat page keeps one code path for sources, cards and feedback |
+
+## v1.13, 2026-11-26 (Khoa, M4): AI usage outside chat
+
+For SET-05: the "AI usage" section counted only chat, so exams, file summaries and task parsing
+used tokens the student never saw. Additions only: one new table `ai_usage_logs` (created by
+`init_db`), two new list fields on `AiUsage` with empty defaults. Chat requests stay in
+`request_logs` (it needs a conversation). Marked `# v1.13` in the code. **Needs the lead's
+review** (`AiUsage` was added in v1.12, also waiting).
+
+| Change | Why (use case) |
+|---|---|
+| `AiFeature` (chat, exam, library, planner) | Which part of the app used the AI, so the student sees where the tokens went (SET-05) |
+| `AiUsageLog {id, user_id, feature, provider, llm_calls, tokens_in, tokens_out, created_at}` + `AiUsageLogRow` → table `ai_usage_logs` (deleted with the user) | One row per AI-using action outside chat (generate an exam, grade an essay, summarize a file …), with no text of the request (R7) |
+| `AiFeatureUsage {feature, requests, tokens_in, tokens_out}`, `AiUsage.today_by_feature`, `AiUsage.last_7_days_by_feature` | The per-feature table under the per-service table on the Settings page |
+| `AiProviderUsage` comment: rows now include every feature, not only chat | The per-service totals add both tables |
+
+## v1.12, 2026-11-25 (Khoa, M4): AI usage per request
+
+For SET-05 ("shows what is sent to the AI"): the Settings page shows how many tokens the
+student's chats used today and in the last 7 days, per AI service, next to the free limits.
+Additions only: three columns on `request_logs`, added by `init_db` on start (old rows: NULL
+provider, 0 tokens). Marked `# v1.12` in the code. **Needs the lead's review** (`RequestLog` is
+the lead's).
+
+| Change | Why (use case) |
+|---|---|
+| `RequestLog.provider`, `tokens_in`, `tokens_out` + the same columns on `RequestLogRow` | Which service answered a chat request and how many tokens it reported, so usage can be summed per day (SET-05) |
+| `AiProviderUsage {provider, requests, tokens_in, tokens_out, tokens_per_minute}` | One service's row in the Settings section, with its known free tokens-per-minute limit (Groq 8000) |
+| `AiUsage {today, last_7_days}` | Output of `GET /settings/ai-usage` |
+
 ## v1.11, 2026-11-23 (Khoa, M4): the student's own AI key
 
 From IDEA-005 / [ADR 0012](decisions/0012-user-ai-key.md). Additions only: one new table

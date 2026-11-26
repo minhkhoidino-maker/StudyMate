@@ -25,7 +25,14 @@ from dataclasses import dataclass, field
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMClient, LLMError, load_prompt
-from src.models.schemas import Request, Response, Route, RouteDecision, SafetyKind
+from src.models.schemas import (
+    ChatStreamStep,
+    Request,
+    Response,
+    Route,
+    RouteDecision,
+    SafetyKind,
+)
 from src.models.tables import SafetyEventRow, UserRow
 from src.orchestrator import handlers
 from src.orchestrator.memory import (
@@ -38,11 +45,15 @@ from src.orchestrator.memory import (
     recent_messages,
 )
 from src.orchestrator.rules import (
+    ANSWER_REASON,
+    ATTACHED_REASON,
     CRISIS_REASON,
     DATE_REASON,
     GUIDED_REASON,
     HARD_TOPIC_REASON,
     SUPPORT_REASON,
+    answers_last_question,
+    asks_to_be_taught,
     classify_by_rules,
 )
 from src.safeguards.injection import is_flagged
@@ -63,6 +74,13 @@ class Context:
     lang: str
     llm: LLMClient
     history: History = field(default_factory=list)  # recent messages, oldest first
+    # v1.14 (CHT-01): POST /chat/stream shows each step ("Đang tìm trong tài liệu…")
+    progress: Callable[[ChatStreamStep], None] | None = None
+
+    def step(self, step: ChatStreamStep) -> None:
+        """Tell a streaming chat what happens now; does nothing for POST /chat."""
+        if self.progress is not None:
+            self.progress(step)
 
 
 def log_safety(db: Session, user_id: int | None, kind: SafetyKind, detail: str) -> None:
@@ -76,6 +94,7 @@ def route_request(
     llm: LLMClient,
     guided: bool = False,
     history: History | None = None,
+    attached: bool = False,
 ) -> RouteDecision:
     """Pick the capability for a request: rules first, then the LLM, then safe defaults (R5).
 
@@ -98,6 +117,10 @@ def route_request(
             route=Route.general, confidence=0.95, decided_by="rules", reason=CRISIS_REASON
         )
     decision = classify_by_rules(text)
+    if decision is None and answers_last_question(text, history):
+        decision = RouteDecision(
+            route=Route.explain, confidence=0.9, decided_by="rules", reason=ANSWER_REASON
+        )
     hard_topic = detect_situation(text) == "hard_topic" and (bool(history) or names_a_topic(text))
     if decision is None and mood == "stressed" and hard_topic:  # teach it again, gently
         decision = RouteDecision(
@@ -133,6 +156,10 @@ def route_request(
     lesson_step = decision.route in (Route.clarify, Route.fallback) or (
         decision.route == Route.general and decision.reason != DATE_REASON
     )
+    if attached and decision.route == Route.clarify:
+        decision.route = Route.explain
+        decision.reason = f"{ATTACHED_REASON} ({decision.reason})"
+        return decision
     if guided and lesson_step:
         decision.route = Route.explain
         decision.reason = f"{GUIDED_REASON} ({decision.reason})"
@@ -159,13 +186,33 @@ HANDLERS: dict[Route, Callable[[Context], Response]] = {
 
 
 def run(
-    db: Session, user: UserRow, request: Request, last_route: Route | None, llm: LLMClient
+    db: Session,
+    user: UserRow,
+    request: Request,
+    last_route: Route | None,
+    llm: LLMClient,
+    progress: Callable[[ChatStreamStep], None] | None = None,
 ) -> tuple[Response, RouteDecision]:
-    """Run one request through the pipeline and return the response and the routing decision."""
+    """Run one request through the pipeline and return the response and the routing decision.
+
+    A request to be taught ("dạy mình phần 1", "teach me recursion") starts guided tutor mode
+    (CHT-14). The chat page reads the same words and keeps the mode on for the next messages.
+    """
+    if progress is not None:
+        progress(ChatStreamStep.understanding)
+    if not request.guided and asks_to_be_taught(request.text):
+        request = request.model_copy(update={"guided": True})
     limit = GUIDED_MESSAGES if request.guided else RECENT_MESSAGES
     history = recent_messages(db, request.conversation_id, request.text, limit)
     lang = conversation_language(request.text, history, user.language)
-    decision = route_request(request.text, last_route, llm, guided=request.guided, history=history)
+    decision = route_request(
+        request.text,
+        last_route,
+        llm,
+        guided=request.guided,
+        history=history,
+        attached=bool(request.attached_file_ids),
+    )
     if decision.route == Route.decline:
         kind = (
             SafetyKind.injection_in_chat
@@ -177,7 +224,14 @@ def run(
         # ADR 0006: answered, but kept as red-team evidence. Feelings are not logged (IDEA-004)
         log_safety(db, user.id, SafetyKind.off_topic, request.text[:200])
     ctx = Context(
-        db=db, user=user, request=request, decision=decision, lang=lang, llm=llm, history=history
+        db=db,
+        user=user,
+        request=request,
+        decision=decision,
+        lang=lang,
+        llm=llm,
+        history=history,
+        progress=progress,
     )
     response = HANDLERS[decision.route](ctx)
     return response, decision

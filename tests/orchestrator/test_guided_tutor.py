@@ -143,3 +143,20 @@ def test_normal_chat_gets_next_step_buttons(signed_in: TestClient) -> None:
     body = _chat(signed_in, {"text": "Giải thích đệ quy là gì?"})
     assert body["quick_replies"] == teacher_replies("Giải thích đệ quy là gì?", "vi")
 
+
+
+def test_asking_to_be_taught_starts_guided_mode(
+    signed_in: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CHT-14: "dạy mình …" starts the step-by-step tutor without the button."""
+
+    def answer(self, system: str, user: str, json_mode: bool) -> str:
+        return "Bạn đã nghe về hàm gọi lại chính nó chưa?"
+
+    monkeypatch.setattr(StubClient, "_raw_text", answer)
+    taught = _chat(signed_in, {"text": "dạy mình đệ quy"})
+    assert taught["route"] == "explain"
+    assert "guided" in taught["checks_passed"]
+    assert taught["quick_replies"] == GUIDED_REPLIES["vi"]
+    plain = _chat(signed_in, {"text": "Giải thích đệ quy là gì?"})
+    assert "guided" not in plain["checks_passed"]

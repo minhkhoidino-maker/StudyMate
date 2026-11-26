@@ -12,6 +12,7 @@
 
 import logging
 import time
+from collections.abc import Iterator
 
 from src.ai.llm import LLMClient, LLMError, _provider
 from src.core.config import get_settings
@@ -64,25 +65,62 @@ class FallbackClient(LLMClient):
         ready = [c for c in clients if self._resting_until.get(c.name, 0.0) <= now]
         return ready + [c for c in clients if c not in ready]
 
+    def _collect_usage(self, client: LLMClient) -> None:
+        """Move the tokens a provider reported into this request's totals (SET-05)."""
+        for name, (tokens_in, tokens_out) in client.usage.items():
+            self.add_usage(tokens_in, tokens_out, name)
+        client.usage, client.tokens_in, client.tokens_out = {}, 0, 0
+
+    def _failed(self, client: LLMClient, exc: LLMError, errors: list[str]) -> None:
+        """Book a provider's failure: its tokens, its test calls, and a rest when it is down."""
+        self._collect_usage(client)
+        self.calls += _take_pick_calls(client)
+        errors.append(f"{client.name}: {exc}")
+        if exc.code == "LLM_UNAVAILABLE":
+            rest = get_settings().LLM_COOLDOWN_S
+            self._resting_until[client.name] = time.monotonic() + rest
+        log.warning("AI provider %s failed (%s); trying the next one", client.name, exc)
+
+    def _answered(self, client: LLMClient) -> None:
+        self._collect_usage(client)
+        self.calls += _take_pick_calls(client)
+        self._resting_until.pop(client.name, None)
+        self.answered_by = client.name
+
     def _first_answer(self, clients: list[LLMClient], hook: str, *args):
-        errors = []
+        errors: list[str] = []
         for attempt, client in enumerate(self._ordered(clients)):
             if attempt:
                 self.calls += 1  # each extra provider tried is one more LLM call
             try:
                 result = getattr(client, hook)(*args)
             except LLMError as exc:
-                self.calls += _take_pick_calls(client)
-                errors.append(f"{client.name}: {exc}")
-                if exc.code == "LLM_UNAVAILABLE":
-                    rest = get_settings().LLM_COOLDOWN_S
-                    self._resting_until[client.name] = time.monotonic() + rest
-                log.warning("AI provider %s failed (%s); trying the next one", client.name, exc)
+                self._failed(client, exc, errors)
                 continue
-            self.calls += _take_pick_calls(client)
-            self._resting_until.pop(client.name, None)
-            self.answered_by = client.name
+            self._answered(client)
             return result
+        raise LLMError("LLM_UNAVAILABLE", "All AI providers failed. " + " | ".join(errors))
+
+    def _raw_stream(self, system: str, user: str) -> Iterator[str]:
+        """Stream from the first provider that answers (ADR 0014). The next provider is tried
+        only while nothing was sent yet; a failure in the middle of an answer is raised, and the
+        chat then shows its usual fallback text instead of half an answer."""
+        errors: list[str] = []
+        for attempt, client in enumerate(self._ordered(self.clients)):
+            if attempt:
+                self.calls += 1
+            started = False
+            try:
+                for piece in client._raw_stream(system, user):
+                    started = True
+                    yield piece
+            except LLMError as exc:
+                self._failed(client, exc, errors)
+                if started:
+                    raise
+                continue
+            self._answered(client)
+            return
         raise LLMError("LLM_UNAVAILABLE", "All AI providers failed. " + " | ".join(errors))
 
     def _raw_text(self, system: str, user: str, json_mode: bool) -> str:

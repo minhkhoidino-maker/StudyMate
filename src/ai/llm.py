@@ -13,6 +13,9 @@ errors, so callers have exactly one failure type to turn into a fallback path.
 """
 
 import json
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import TypeVar
@@ -23,6 +26,8 @@ from src.core.config import get_settings
 
 T = TypeVar("T", bound=BaseModel)
 PROMPTS_DIR = Path(__file__).parent / "prompts"
+# v1.13 (SET-05): clients built by get_llm() inside collect_clients(), so usage can be summed
+_collected: ContextVar[list["LLMClient"] | None] = ContextVar("llm_collected", default=None)
 
 
 class LLMError(Exception):
@@ -40,6 +45,28 @@ class LLMClient:
 
     def __init__(self) -> None:
         self.calls = 0  # counted into RequestLog.llm_calls
+        self.tokens_in = 0  # v1.12: prompt tokens the provider reported (SET-05)
+        self.tokens_out = 0  # v1.12: answer tokens
+        self.usage: dict[str, list[int]] = {}  # provider name → [tokens_in, tokens_out]
+        # v1.14 (CHT-01, ADR 0014): set by POST /chat/stream. The next generate_text call streams
+        # its answer here piece by piece; an empty piece first means "started writing".
+        self.on_text: Callable[[str], None] | None = None
+
+    def add_usage(self, tokens_in: int | None, tokens_out: int | None, name: str = "") -> None:
+        """Count the tokens one answer used, as the provider reported them (SET-05)."""
+        tin, tout = int(tokens_in or 0), int(tokens_out or 0)
+        self.tokens_in += tin
+        self.tokens_out += tout
+        row = self.usage.setdefault(name or self.name, [0, 0])
+        row[0] += tin
+        row[1] += tout
+
+    @property
+    def main_provider(self) -> str | None:
+        """The provider that used the most tokens in this request, for RequestLog (SET-05)."""
+        if not self.usage:
+            return None
+        return max(self.usage, key=lambda name: sum(self.usage[name]))
 
     # --- provider hooks -------------------------------------------------------------------
     def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
@@ -48,14 +75,35 @@ class LLMClient:
     def _raw_embed(self, texts: list[str]) -> list[list[float]] | None:
         return None
 
+    def _raw_stream(self, system: str, user: str) -> Iterator[str]:
+        """Pieces of a free-text answer as the provider writes them (ADR 0014). Providers that
+        cannot stream use this default: the whole answer as one piece."""
+        yield self._raw_text(system, user, json_mode=False)
+
     def _raw_image(self, system: str, image: bytes, mime_type: str) -> str:
         raise LLMError("LLM_UNAVAILABLE", f"provider '{self.name}' cannot read images")
 
     # --- public API -----------------------------------------------------------------------
     def generate_text(self, system: str, user: str) -> str:
-        """Free text answer (explanations, summaries)."""
+        """Free text answer (explanations, summaries).
+
+        With `on_text` set, the answer is streamed there while it is written (CHT-01). Only the
+        first answer of a request streams: a rewrite after the checks arrives whole, in the
+        final response, so the student never sees two drafts mixed."""
         self.calls += 1
-        return self._raw_text(system, user, json_mode=False).strip()
+        sink, self.on_text = self.on_text, None
+        if sink is None:
+            return self._raw_text(system, user, json_mode=False).strip()
+        sink("")
+        parts = []
+        for piece in self._raw_stream(system, user):
+            if piece:
+                parts.append(piece)
+                sink(piece)
+        text = "".join(parts).strip()
+        if not text:
+            raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an empty answer")
+        return text
 
     def generate_json(self, system: str, user: str, schema: type[T]) -> T:
         """Structured answer validated against a schemas.py model; one retry on bad output."""
@@ -158,7 +206,14 @@ def get_llm(user_key: tuple[str, str, str, int] | None = None) -> LLMClient:
     `user_key` = (provider, api_key, model, user_id): the student's own key (IDEA-005), tried
     before the team's providers, which stay as the fallback.
     """
-    names = provider_names() or ["stub"]
+    client = _build(provider_names() or ["stub"], user_key)
+    collected = _collected.get()
+    if collected is not None:
+        collected.append(client)
+    return client
+
+
+def _build(names: list[str], user_key: tuple[str, str, str, int] | None) -> LLMClient:
     first: list[LLMClient] = []
     if user_key:
         from src.ai.openai_compat import UserKeyClient
@@ -173,6 +228,18 @@ def get_llm(user_key: tuple[str, str, str, int] | None = None) -> LLMClient:
     from src.ai.fallback import FallbackClient
 
     return FallbackClient(names, first=first)
+
+
+@contextmanager
+def collect_clients() -> Iterator[list[LLMClient]]:
+    """Every client get_llm() builds inside this block is added to the list (SET-05), so the
+    caller can add up the calls and tokens of one HTTP request."""
+    clients: list[LLMClient] = []
+    token = _collected.set(clients)
+    try:
+        yield clients
+    finally:
+        _collected.reset(token)
 
 
 # --- IDEA-005: checks for a student's own key ------------------------------------------------

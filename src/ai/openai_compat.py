@@ -5,7 +5,9 @@ Plain HTTP through httpx, so no extra SDK is needed. Text and JSON only: no embe
 from different providers cannot be mixed in one index) and no images (Gemini keeps those).
 """
 
+import json
 import time
+from collections.abc import Iterator
 
 import httpx
 
@@ -73,21 +75,83 @@ class OpenAICompatClient(LLMClient):
         }
         if json_mode and self.json_mode:
             body["response_format"] = {"type": "json_object"}
-        try:
-            reply = httpx.post(self._url, json=body, headers=self._headers, timeout=self._timeout)
-        except httpx.HTTPError as exc:  # network errors and timeouts
-            raise LLMError(
-                "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
-            ) from exc
+        for attempt in range(RELAY_RETRIES + 1):
+            try:
+                reply = httpx.post(
+                    self._url, json=body, headers=self._headers, timeout=self._timeout
+                )
+            except httpx.HTTPError as exc:  # network errors and timeouts
+                raise LLMError(
+                    "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
+                ) from exc
+            if not _relay_failed(reply) or attempt == RELAY_RETRIES:
+                break
+            self.calls += 1  # each retry is one more call (R4: RequestLog.llm_calls)
         if reply.status_code != 200:
             raise LLMError("LLM_UNAVAILABLE", _http_error(self.name, reply))
         try:
-            text = reply.json()["choices"][0]["message"]["content"]
+            data = reply.json()
+            text = data["choices"][0]["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an unexpected reply") from exc
+        usage = data.get("usage") or {}
+        self.add_usage(usage.get("prompt_tokens"), usage.get("completion_tokens"))  # SET-05
         if not text:
             raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an empty answer")
         return text
+
+    def _raw_stream(self, system: str, user: str) -> Iterator[str]:
+        """The answer as Server-Sent Events (`"stream": true`), tokens from the last event
+        (ADR 0014). A service that refuses to stream (400) answers the normal way instead."""
+        self._ensure_model()
+        body: dict = {
+            "model": self.model,
+            "temperature": 0.2,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+        }
+        whole = False
+        try:
+            with httpx.stream(
+                "POST", self._url, json=body, headers=self._headers, timeout=self._timeout
+            ) as reply:
+                if reply.status_code == 400:
+                    whole = True
+                elif reply.status_code != 200:
+                    reply.read()
+                    raise LLMError("LLM_UNAVAILABLE", _http_error(self.name, reply))
+                else:
+                    yield from self._events(reply)
+        except httpx.HTTPError as exc:
+            raise LLMError(
+                "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
+            ) from exc
+        if whole:
+            yield self._raw_text(system, user, json_mode=False)
+
+    def _events(self, reply: httpx.Response) -> Iterator[str]:
+        """Text pieces of an OpenAI-style event stream; counts the tokens it reports."""
+        for line in reply.iter_lines():
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                event = json.loads(data)
+            except ValueError:
+                continue
+            usage = event.get("usage") or {}
+            if usage:  # SET-05: the last event carries the totals
+                self.add_usage(usage.get("prompt_tokens"), usage.get("completion_tokens"))
+            for choice in event.get("choices") or []:
+                piece = (choice.get("delta") or {}).get("content")
+                if piece:
+                    yield piece
 
 
 class GroqClient(OpenAICompatClient):
@@ -231,6 +295,16 @@ class GitHubModelsClient(OpenAICompatClient):
 
     def _pick_model(self, tried: list[int]) -> str:
         return _model_for("github", get_settings().GITHUB_MODELS_TOKEN, tried)
+
+
+# OpenRouter's free models answer 400 "Request path cannot be relayed" for about half of the
+# requests, at random (seen 2026-11-25): the same request then works, so it is sent again
+RELAY_RETRIES = 2
+
+
+def _relay_failed(reply: httpx.Response) -> bool:
+    """True for OpenRouter's random 400 'cannot be relayed' reply (ADR 0007)."""
+    return reply.status_code == 400 and "cannot be relayed" in _http_error("", reply)
 
 
 def _http_error(name: str, reply: httpx.Response) -> str:

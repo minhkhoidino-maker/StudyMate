@@ -214,3 +214,117 @@ def test_the_router_sees_only_the_last_turns() -> None:
     history = [("user", f"câu {i}") for i in range(10)]
     route_request("giảng tiếp đi bạn", None, StubClient(), history=history)
     assert "câu 5" not in seen[0] and "câu 9" in seen[0]
+
+
+QUIZ = "Câu 1: int a[] = {2,4,6,8,10}; a[3] bằng bao nhiêu?\nA. 6\nB. 4\nC. 8\nD. 10"
+GRADED = "Đúng rồi, C là đáp án đúng: chỉ số bắt đầu từ 0 nên a[3] = 8.\n\nCâu 2: ...\nA. 1\nB. 2"
+
+
+def test_an_answer_to_the_quiz_is_graded_not_re_explained() -> None:
+    """Hà's TEST_AI 05: 'c' gets one graded reply, no 'explain another way' and no rewrite."""
+    history = [("user", "kiểm tra mình 5 câu trắc nghiệm C++"), ("assistant", QUIZ)]
+    llm = Scripted([GRADED])  # a second call would fail: the table retry is skipped
+    text, _ = compose_answer(llm, "c", "beginner", "vi", [], history=history, grading=True)
+    assert text == GRADED and len(llm.users) == 1
+    assert "is their answer to your latest multiple-choice question" in llm.users[0]
+    assert "you already explained this topic" not in llm.users[0]
+
+
+def test_a_long_chat_keeps_the_students_first_message(signed_in: TestClient) -> None:
+    """Hà's TEST_AI_2 2.4: five facts said in message 1 were gone by message 15."""
+    from src.db import SessionLocal
+    from src.models.tables import ConversationRow, MessageRow
+    from src.orchestrator.memory import PINNED_PREFIX, history_block, recent_messages
+
+    facts = "Mình là Hà, học C++, điểm giữa kỳ 7.5, mục tiêu 9, yếu Pointer."
+    with SessionLocal() as db:
+        conv = ConversationRow(user_id=1, title="t")
+        db.add(conv)
+        db.flush()
+        db.add(MessageRow(conversation_id=conv.id, role="user", text=facts))
+        for i in range(14):
+            db.add(MessageRow(conversation_id=conv.id, role="assistant", text=f"Trả lời {i}"))
+            db.add(MessageRow(conversation_id=conv.id, role="user", text=f"Câu hỏi C++ số {i}"))
+        db.flush()
+        history = recent_messages(db, conv.id, "nhắc lại 5 thông tin của mình", 12)
+    assert history[0] == ("user", PINNED_PREFIX + facts) and len(history) == 13
+    block = history_block(history, budget=200)  # a tight budget still keeps it
+    assert facts in block and "Câu hỏi C++ số 13" in block
+
+
+def test_a_short_chat_has_no_pinned_copy(signed_in: TestClient) -> None:
+    from src.db import SessionLocal
+    from src.models.tables import ConversationRow, MessageRow
+    from src.orchestrator.memory import PINNED_PREFIX, recent_messages
+
+    with SessionLocal() as db:
+        conv = ConversationRow(user_id=1, title="t")
+        db.add(conv)
+        db.flush()
+        db.add(MessageRow(conversation_id=conv.id, role="user", text="con trỏ là gì"))
+        db.add(MessageRow(conversation_id=conv.id, role="assistant", text="Con trỏ lưu địa chỉ."))
+        db.flush()
+        history = recent_messages(db, conv.id, "giảng lại đi", 12)
+    assert not any(text.startswith(PINNED_PREFIX) for _, text in history)
+
+
+FACTS = "Mình là Hà, học C++, điểm giữa kỳ 7.5, mục tiêu 9, yếu Pointer."
+
+
+def test_the_first_message_is_kept_when_the_current_one_is_stored(signed_in: TestClient) -> None:
+    """2026-11-26 review: when the message being answered is already stored (recent_messages drops
+    it), the pinned first message was lost."""
+    from src.orchestrator.memory import PINNED_PREFIX
+
+    current = "nhắc lại 5 thông tin của mình"
+    with SessionLocal() as db:
+        conv = ConversationRow(user_id=1, title="t")
+        db.add(conv)
+        db.flush()
+        db.add(MessageRow(conversation_id=conv.id, role="user", text=FACTS))
+        for i in range(14):
+            db.add(MessageRow(conversation_id=conv.id, role="assistant", text=f"Trả lời {i}"))
+            db.add(MessageRow(conversation_id=conv.id, role="user", text=f"Câu hỏi C++ số {i}"))
+        db.add(MessageRow(conversation_id=conv.id, role="user", text=current))
+        db.flush()
+        history = recent_messages(db, conv.id, current, 12)
+    assert history[0] == ("user", PINNED_PREFIX + FACTS) and len(history) == 13
+
+
+def test_a_full_window_that_holds_the_first_message_has_no_copy(signed_in: TestClient) -> None:
+    from src.orchestrator.memory import PINNED_PREFIX
+
+    current = "giảng lại đi"
+    with SessionLocal() as db:
+        conv = ConversationRow(user_id=1, title="t")
+        db.add(conv)
+        db.flush()
+        for i in range(6):  # exactly 12 messages before the current one
+            db.add(MessageRow(conversation_id=conv.id, role="user", text=f"Câu {i}"))
+            db.add(MessageRow(conversation_id=conv.id, role="assistant", text=f"Đáp {i}"))
+        db.add(MessageRow(conversation_id=conv.id, role="user", text=current))
+        db.flush()
+        history = recent_messages(db, conv.id, current, 12)
+    assert len(history) == 12 and not any(t.startswith(PINNED_PREFIX) for _, t in history)
+
+
+def test_the_first_message_reaches_the_prompt_of_a_long_chat(
+    signed_in: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End to end through POST /chat (the unit tests above call recent_messages directly): message
+    1 is still in the answer prompt once the chat is longer than RECENT_MESSAGES."""
+    prompts: list[str] = []
+
+    def answer(self, system: str, user: str, json_mode: bool) -> str:
+        prompts.append(user)
+        return "Được."
+
+    monkeypatch.setattr(StubClient, "_raw_text", answer)
+    conv = signed_in.post(f"{API}/chat", json={"text": FACTS}).json()["conversation_id"]
+    for i in range(RECENT_MESSAGES // 2 + 1):
+        body = {"text": f"Giải thích vòng lặp số {i} là gì?", "conversation_id": conv}
+        assert signed_in.post(f"{API}/chat", json=body).status_code == 200
+    prompts.clear()
+    body = {"text": "Giải thích lại giúp mình con trỏ là gì?", "conversation_id": conv}
+    assert signed_in.post(f"{API}/chat", json=body).status_code == 200
+    assert prompts and FACTS in prompts[-1]

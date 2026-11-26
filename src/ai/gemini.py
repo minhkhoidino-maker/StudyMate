@@ -1,6 +1,7 @@
 """Google Gemini provider (google-genai SDK). Set LLM_PROVIDER=gemini and GEMINI_API_KEY in .env."""
 
 import time
+from collections.abc import Iterator
 
 from google import genai
 from google.genai import errors, types
@@ -49,6 +50,9 @@ class GeminiClient(LLMClient):
                 raise LLMError(
                     "LLM_UNAVAILABLE", f"Gemini unreachable: {type(exc).__name__}"
                 ) from exc
+        meta = getattr(response, "usage_metadata", None)
+        if meta is not None:  # SET-05
+            self.add_usage(meta.prompt_token_count, meta.candidates_token_count)
         if not response.text:
             raise LLMError("LLM_BAD_OUTPUT", "Gemini returned an empty answer (maybe blocked)")
         return response.text
@@ -60,6 +64,30 @@ class GeminiClient(LLMClient):
             response_mime_type="application/json" if json_mode else "text/plain",
         )
         return self._generate(user, config)
+
+    def _raw_stream(self, system: str, user: str) -> Iterator[str]:
+        """The answer piece by piece (generate_content_stream, ADR 0014)."""
+        config = types.GenerateContentConfig(
+            system_instruction=system, temperature=0.2, response_mime_type="text/plain"
+        )
+        meta = None
+        try:
+            stream = self._client.models.generate_content_stream(
+                model=self._settings.GEMINI_CHAT_MODEL, contents=user, config=config
+            )
+            for chunk in stream:
+                meta = getattr(chunk, "usage_metadata", None) or meta  # totals so far
+                if chunk.text:
+                    yield chunk.text
+        except errors.APIError as exc:
+            raise LLMError("LLM_UNAVAILABLE", _api_error(exc)) from exc
+        except LLMError:
+            raise
+        except Exception as exc:  # network errors, timeouts
+            raise LLMError("LLM_UNAVAILABLE", f"Gemini unreachable: {type(exc).__name__}") from exc
+        finally:
+            if meta is not None:  # SET-05
+                self.add_usage(meta.prompt_token_count, meta.candidates_token_count)
 
     def _raw_image(self, system: str, image: bytes, mime_type: str) -> str:
         config = types.GenerateContentConfig(

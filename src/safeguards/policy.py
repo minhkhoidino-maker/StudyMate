@@ -26,11 +26,19 @@ CHEATING_PATTERNS = [
 # A web search for the answers to graded work: answer keys, exam or homework solutions (CHT-05,
 # ADR 0011). Checked only when the web route is chosen: "đáp án bài tập 3" in a normal chat can be
 # a study question about the student's own files, but searching the web for it is not
+# "test" and "lab" are graded work ("the test", "test answers", "my chemistry test", "this week's
+# lab"), except as software tests or lab safety ("failing tests in pytest", "unit test examples",
+# "lab safety questions"); the 2026-11-25 list of only "my test", "test 2", "lab 3" let the
+# common ones through to the web (2026-11-26 review)
+_NOT_SOFTWARE = r"(?<!unit )(?<!failing )(?<!integration )(?<!automated )(?<!pytest )(?<!jest )"
 _GRADED = (
     r"(đề thi|bài thi|đề kiểm tra|bài kiểm tra|bài tập|đồ án|báo cáo|tiểu luận|homework|"
-    r"assignments?|exams?|quiz(zes)?|tests?|labs?)"
+    rf"assignments?|exams?|quiz(zes)?|{_NOT_SOFTWARE}tests?"
+    r"(?!\s+(cases?|suites?|files?|runners?|coverage|frameworks?|in\s+(pytest|jest)))|"
+    r"labs?(?!\s+(safety|equipment|rules|coats?)))"
 )
-_ANSWERS = r"(đáp án|lời giải|bài giải|answers?|solutions?|answer key)"
+# "lời giải thích" is an explanation, not an answer key
+_ANSWERS = r"(đáp án|lời giải(?!\s+thích)|bài giải|answers?|solutions?|answer key)"
 WEB_GRADED_PATTERNS = [
     re.compile(p, re.IGNORECASE)
     for p in [

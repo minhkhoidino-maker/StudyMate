@@ -17,7 +17,6 @@ import {
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 
 import type { Model } from '../../api/client'
 import {
@@ -35,12 +34,14 @@ import { ErrorState } from '../../components/ui/States'
 import { hostOf } from '../../lib/chat'
 import { ActionCardView } from './ActionCards'
 import { ChatMarkdown } from './ChatMarkdown'
+import { SourceChips } from './SourceChips'
 
 type Turn = {
   role: 'user' | 'assistant'
   text: string
   response?: ChatResponse
   messageId?: number | null
+  streamed?: boolean // CHT-01: already shown while written, so no entrance animation
 }
 type Level = Model<'ExplainLevel'>
 type Props = {
@@ -55,6 +56,8 @@ type Props = {
 }
 
 const DRAFT_KEY = 'studymate.chatDraft'
+// CHT-01: keep following a streaming answer while the end is this close below the screen
+const FOLLOW_STREAM_PX = 160
 // Answers received in this tab, by message id. A new chat remounts the thread once it gets its
 // id (?c=), and stored messages have no quick replies or checks, so keep the live ones here.
 const liveResponses = new Map<number, ChatResponse>()
@@ -62,6 +65,10 @@ const liveResponses = new Map<number, ChatResponse>()
 const GUIDED_KEY = 'studymate.guided.'
 // The next-step button "Học … từng bước" / "Teach me … step by step" turns guided mode on
 const STEP_BY_STEP = /^(Học .+ từng bước|Teach me .+ step by step)$/
+// Typing "dạy mình …", "giảng cho em …", "teach me …" turns it on too; the server's
+// TEACH_PATTERNS (src/orchestrator/rules.py) read the same words
+const ASKS_TO_BE_TAUGHT =
+  /(^|[^\p{L}])((dạy|giảng)\s+(cho\s+)?(tôi|mình|em|tớ|tui)|teach\s+me|hướng\s+dẫn.{0,30}từng\s+(bước|phần))($|[^\p{L}])/iu
 
 function readGuided(id: number | null): boolean {
   try {
@@ -205,11 +212,21 @@ export function ChatThread({
     }
   }, [text])
 
+  const streaming = send.live.text.length > 0 // CHT-01: scroll once when the answer starts
   useEffect(() => {
     // braces matter: newer Chrome returns a Promise from scrollIntoView, and an effect must
     // return nothing or a cleanup function
     bottom.current?.scrollIntoView({ block: 'end' })
-  }, [turns.length, send.isPending])
+  }, [turns.length, send.isPending, streaming])
+
+  useEffect(() => {
+    // CHT-01: follow the answer while it streams, unless the student scrolled up to read
+    const end = bottom.current
+    if (!end || !send.live.text) return
+    if (end.getBoundingClientRect().top - window.innerHeight < FOLLOW_STREAM_PX) {
+      end.scrollIntoView({ block: 'end' })
+    }
+  }, [send.live.text])
 
   function toggleGuided(on: boolean) {
     setGuided(on)
@@ -230,9 +247,11 @@ export function ChatThread({
     }
   }
 
-  async function submit(value: string, guidedNow = guided) {
+  async function submit(value: string, guidedAsked = guided) {
     const trimmed = value.trim()
     if (!trimmed || send.isPending || waitingForFile) return
+    const guidedNow = guidedAsked || ASKS_TO_BE_TAUGHT.test(trimmed)
+    if (guidedNow && !guided) toggleGuided(true) // CHT-14
     setText('')
     setTurns((prev) => [...prev, { role: 'user', text: trimmed }])
     const body = {
@@ -264,9 +283,10 @@ export function ChatThread({
       setConversationId(res.conversation_id)
       onConversation?.(res.conversation_id)
     }
+    const streamed = send.finishLive(res) // same update as the new turn: the text never blinks
     setTurns((prev) => [
       ...prev,
-      { role: 'assistant', text: res.text, response: res, messageId: res.message_id },
+      { role: 'assistant', text: res.text, response: res, messageId: res.message_id, streamed },
     ])
   }
 
@@ -375,7 +395,7 @@ export function ChatThread({
             ) : (
               <motion.article
                 key={i}
-                initial={{ opacity: 0, y: 8 }}
+                initial={turn.streamed ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
                 className="group flex gap-3"
@@ -385,25 +405,8 @@ export function ChatThread({
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <span className="text-sm font-semibold">{t('chat.assistant')}</span>
-                  <ChatMarkdown text={turn.text} />
-                  {turn.response && turn.response.sources.length > 0 && (
-                    <ul aria-label={t('chat.sources')} className="flex flex-wrap gap-2">
-                      {turn.response.sources.map((s) => (
-                        <li key={s.chunk_id} className="max-w-full">
-                          <Link
-                            to={`/library?file=${s.file_id}&page=${s.page}&hl=${encodeURIComponent((s.snippet ?? '').slice(0, 160))}`}
-                            className="pressable inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-sm hover:bg-surface-3"
-                          >
-                            <FileText size={14} strokeWidth={1.5} aria-hidden />
-                            <span className="truncate">{s.file_name}</span>
-                            <span className="shrink-0 text-muted">
-                              {t('chat.page', { page: s.page })}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <ChatMarkdown text={turn.text} sources={turn.response?.sources} />
+                  <SourceChips sources={turn.response?.sources ?? []} />
                   {turn.response && (turn.response.web_sources ?? []).length > 0 && (
                     <ul aria-label={t('chat.webSources')} className="flex flex-wrap gap-2">
                       {(turn.response.web_sources ?? []).map((w, n) => (
@@ -461,7 +464,21 @@ export function ChatThread({
               </motion.article>
             ),
           )}
-          {send.isPending && (
+          {send.live.text && (
+            <article aria-busy="true" className="flex gap-3">
+              <span aria-hidden className="mt-0.5 shrink-0">
+                <Mascot size={compact ? 28 : 32} mood="think" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <span className="text-sm font-semibold">{t('chat.assistant')}</span>
+                <ChatMarkdown text={send.live.text} />
+                <span role="status" className="sr-only">
+                  {t('chat.steps.writing')}
+                </span>
+              </div>
+            </article>
+          )}
+          {send.isPending && !send.live.text && (
             <div role="status" className="flex gap-3">
               <span aria-hidden className="shrink-0">
                 <Mascot size={compact ? 32 : 40} mood="think" holding="telescope" />
@@ -477,7 +494,7 @@ export function ChatThread({
                     />
                   ))}
                 </span>
-                {t('chat.thinking')}
+                {send.live.step ? t(`chat.steps.${send.live.step}`) : t('chat.thinking')}
               </p>
             </div>
           )}

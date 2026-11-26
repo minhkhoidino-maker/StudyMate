@@ -40,3 +40,16 @@ surprising, and the extra chips made the chat hard to read.
   same scope that `retrieval.search` uses.
 - Routing benchmark (rules only, `LLM_PROVIDER=stub`): 0.862 on 58 cases before, 0.871 on 62
   after (the 4 new cases pass; the same 8 LLM-only cases miss).
+
+## Update 2026-11-25: a message sent with a file is answered from it (CHT-07)
+
+Found on the local app: the student uploaded "Chuong 3_Phuong phap dem.pdf" (ready, 37 pages)
+and sent "dạy mình phần 1" with it. The LLM router only sees the text, saw no topic and chose
+`clarify`, whose fixed text ("Bạn muốn làm gì?") never opens the file.
+
+- `route_request(..., attached=True)`: a `clarify` decision becomes `explain` with the reason
+  "message sent with a file". Decline, planner, quiz, exam and web decisions are not changed.
+- When the search finds no passage above `RETRIEVAL_MIN_SCORE` in the attached files ("phần 1"
+  matches nothing), the teacher gets the files' first passages in page order instead of
+  answering with no source.
+- The routing benchmark is not affected: its cases have no attached files.

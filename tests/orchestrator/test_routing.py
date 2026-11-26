@@ -2,11 +2,19 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from src.ai.llm import LLMClient
 from src.ai.stub import StubClient
 from src.db import SessionLocal
 from src.models.schemas import Route, RouteDecision
 from src.models.tables import ChunkRow, StoredFileRow, UserRow
-from src.orchestrator.rules import asks_for_files, classify_by_rules
+from src.orchestrator.pipeline import route_request
+from src.orchestrator.rules import (
+    ANSWER_REASON,
+    ATTACHED_REASON,
+    answers_last_question,
+    asks_for_files,
+    classify_by_rules,
+)
 from src.retrieval.search import index_chunks
 
 
@@ -226,3 +234,139 @@ def test_more_ways_to_name_own_files(text: str) -> None:
 )
 def test_general_questions_do_not_name_files(text: str) -> None:
     assert not asks_for_files(text)
+
+
+QUIZ_HISTORY = [
+    ("user", "Kiểm tra kiến thức C++ của mình bằng 5 câu trắc nghiệm, mỗi lần một câu."),
+    ("assistant", "Câu 1: int a[] = {2,4,6,8,10}; a[3] bằng bao nhiêu?\nA. 6\nB. 4\nC. 8\nD. 10"),
+]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Hà's TEST_AI 06 and 09: a plan in words only needs no course or task
+        "Lập kế hoạch ôn C++ 3 ngày, 2 tiếng mỗi ngày. Chỉ đề xuất, không tự động thêm vào lịch",
+        "Make me a 3-day revision plan, just suggest it, don't add anything to my schedule",
+    ],
+)
+def test_plan_in_words_goes_to_the_teacher(text: str) -> None:
+    """CHT-05: a plan the student only wants to read is not a planner action."""
+    decision = classify_by_rules(text)
+    assert decision is not None and decision.route == Route.explain
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Hà's TEST_AI 04: "làm xong" here is about an exercise, not a finished task
+        "Hãy dạy tôi pointer từ đầu, mỗi lần một phần. Đợi tôi làm xong rồi mới chuyển phần tiếp",
+        "Teach me pointers step by step, wait until I'm done with each exercise",
+        "dạy mình lập kế hoạch học cho hiệu quả",
+    ],
+)
+def test_teaching_requests_are_never_planner_actions(text: str) -> None:
+    """CHT-05: no rule sends them to the planner; the LLM router (with the chat) decides."""
+    decision = classify_by_rules(text)
+    assert decision is None or decision.route != Route.planner
+
+
+@pytest.mark.parametrize(
+    "text,route",
+    [
+        ("lab 3 làm xong rồi", Route.planner),  # a real task-done message stays an action
+        ("lên lịch ôn tập cho tuần này giúp mình", Route.planner),
+        ("tìm trên mạng về pointer, chỉ gợi ý thôi", Route.web),  # the web rule still wins
+    ],
+)
+def test_study_rule_leaves_actions_and_web_alone(text: str, route: Route) -> None:
+    decision = classify_by_rules(text)
+    assert decision is not None and decision.route == route
+
+
+@pytest.mark.parametrize(
+    "text,route",
+    [
+        # 2026-11-26 review: "đừng tạo / đừng lưu / don't add" alone is not a plan in words
+        ("đừng tạo task mới, xoá task OOP lab đi", Route.planner),
+        ("lab 3 xong rồi, đừng tạo nhắc nhở nữa", Route.planner),
+        ("Add OOP lab due Friday 4h, don't add it to the weekend", Route.planner),
+        ("tạo đề thi 10 câu về đệ quy, đừng lưu", Route.exam),
+    ],
+)
+def test_dont_save_words_alone_keep_actions_and_exams(text: str, route: Route) -> None:
+    decision = classify_by_rules(text)
+    assert decision is not None and decision.route == route
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "just suggest the answers to my midterm exam",
+        "chỉ gợi ý đáp án đề thi giữa kỳ cho mình",
+        "chỉ gợi ý kế hoạch và đáp án đề thi giữa kỳ",
+    ],
+)
+def test_answer_key_requests_are_left_to_the_llm_router(text: str) -> None:
+    """The plan-in-words rule must not send them to the teacher: the LLM router declines them."""
+    decision = classify_by_rules(text)
+    assert decision is None or decision.route != Route.explain
+
+
+@pytest.mark.parametrize("text", ["c", "C.", "đáp án A", "mình chọn B nhé", "D"])
+def test_letter_after_a_quiz_question_is_its_answer(text: str) -> None:
+    """Hà's TEST_AI 05: 'c' answers the question just asked, it is not a new quiz request."""
+    decision = route_request(text, None, StubClient(), history=QUIZ_HISTORY)
+    assert decision.route == Route.explain and decision.reason == ANSWER_REASON
+
+
+def test_letter_without_a_question_is_not_an_answer() -> None:
+    assert not answers_last_question("c", [("assistant", "Pointer lưu địa chỉ của biến.")])
+    assert not answers_last_question("c", None)
+    assert not answers_last_question("câu này khó quá", QUIZ_HISTORY)
+
+
+def test_plan_with_no_course_is_written_in_words(signed_in: TestClient) -> None:
+    """CHT-05: a plan request before any course is answered as text, not 'Add a course first'."""
+    res = signed_in.post("/api/v1/chat", json={"text": "Lên lịch ôn thi cuối kỳ giúp mình"})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert "Add a course first" not in body["text"]
+    assert body["text"].startswith("Bạn chưa có môn học nào") and body["action"] is None
+
+
+def test_a_letter_still_answers_when_the_graded_reply_forgot_the_next_question() -> None:
+    """Seen with the real providers: the reply graded Q1 but asked no Q2; 'đáp án B' came next."""
+    history = [*QUIZ_HISTORY, ("user", "c"), ("assistant", "Đúng rồi, a[3] = 8.")]
+    assert answers_last_question("đáp án B", history)
+    older = [*history, ("user", "cảm ơn"), ("assistant", "Không có gì!")]
+    assert not answers_last_question("b", older)  # options more than two answers back
+
+
+class _Router(LLMClient):
+    """The LLM router asks a clarifying question, as the real one did for "dạy mình phần 1"."""
+
+    name = "router"
+
+    def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        return '{"route": "clarify", "confidence": 0.92, "decided_by": "llm", "reason": "no topic"}'
+
+
+def test_a_message_sent_with_a_file_is_answered_from_it() -> None:
+    """CHT-07: with a file attached, "dạy mình phần 1" is about that file, not a vague request."""
+    decision = route_request("dạy mình phần 1", None, _Router(), attached=True)
+    assert decision.route == Route.explain and decision.reason.startswith(ATTACHED_REASON)
+    assert route_request("dạy mình phần 1", None, _Router()).route == Route.clarify
+
+
+def test_a_file_with_no_matching_passage_is_taught_from_its_start(signed_in: TestClient) -> None:
+    """CHT-07: nothing in the message matches the file, so the teacher starts at its first page."""
+    _avl_file()
+    with SessionLocal() as db:
+        file_id = db.scalar(select(StoredFileRow.id))
+    res = signed_in.post(
+        "/api/v1/chat", json={"text": "dạy mình phần 1", "attached_file_ids": [file_id]}
+    )
+    body = res.json()
+    assert body["route"] != "clarify"
+    assert body["sources"][0]["file_name"] == "DSA_Chapter4.pdf"

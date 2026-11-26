@@ -785,6 +785,29 @@ class Response(Schema):  # what the orchestrator sends back
     web_sources: list[WebSource] = []  # v1.10: links behind a web answer (IDEA-001 Phase 5)
 
 
+class ChatStreamKind(str, Enum):  # v1.14: one event of POST /chat/stream (CHT-01, ADR 0014)
+    status = "status"  # what the assistant is doing now (`step`)
+    delta = "delta"  # the next piece of the answer text
+    replace = "replace"  # the answer was rewritten after the checks: `text` is the whole answer
+    done = "done"  # the final answer, the same Response POST /chat returns
+    error = "error"  # the request failed: `code` + `text` (the human message)
+
+
+class ChatStreamStep(str, Enum):  # v1.14: shown as "Searching your files…" and so on
+    understanding = "understanding"
+    searching_files = "searching_files"
+    searching_web = "searching_web"
+    writing = "writing"
+
+
+class ChatStreamEvent(Schema):  # v1.14: one Server-Sent Event of POST /chat/stream
+    kind: ChatStreamKind
+    step: ChatStreamStep | None = None  # status
+    text: str = ""  # delta: new text; replace: the whole answer; error: the message
+    code: str | None = None  # error: the same codes as POST /chat (RATE_LIMITED …)
+    response: Response | None = None  # done
+
+
 class Message(Schema):
     id: int
     conversation_id: int
@@ -858,6 +881,49 @@ class RequestLog(Schema):  # one row per chat request; feeds evaluation (R8, CHT
     latency_ms: int
     error_code: str | None = None
     created_at: datetime
+    provider: str | None = None  # v1.12: the service that answered ("groq", "gemini", "user")
+    tokens_in: int = 0  # v1.12: prompt tokens the providers reported for this request
+    tokens_out: int = 0  # v1.12: answer tokens
+
+
+class AiProviderUsage(Schema):  # v1.12: one service's share of the student's AI requests
+    provider: str
+    requests: int
+    tokens_in: int
+    tokens_out: int
+    tokens_per_minute: int | None = None  # known free-tier limit, None when not published
+
+
+class AiFeature(str, Enum):  # v1.13: which part of the app made an AI call (SET-05)
+    chat = "chat"
+    exam = "exam"  # generate, grade, recheck, explain, read handwriting
+    library = "library"  # file summaries, image reading, embeddings
+    planner = "planner"  # parsing tasks from free text
+
+
+class AiUsageLog(Schema):  # v1.13: AI use outside chat; chat stays in RequestLog (SET-05)
+    id: int
+    user_id: int
+    feature: AiFeature
+    provider: str | None = None  # same labels as RequestLog.provider ("groq", "own:groq")
+    llm_calls: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    created_at: datetime
+
+
+class AiFeatureUsage(Schema):  # v1.13: one feature's share of the student's AI use
+    feature: AiFeature
+    requests: int
+    tokens_in: int
+    tokens_out: int
+
+
+class AiUsage(Schema):  # v1.12: GET /settings/ai-usage, the Settings "AI usage" section
+    today: list[AiProviderUsage] = []  # local day in APP_TIMEZONE, most tokens first
+    last_7_days: list[AiProviderUsage] = []
+    today_by_feature: list[AiFeatureUsage] = []  # v1.13: chat, exam, library, planner
+    last_7_days_by_feature: list[AiFeatureUsage] = []  # v1.13
 
 
 class SafetyEvent(Schema):  # red-team log (CHT-05, LIB-03)

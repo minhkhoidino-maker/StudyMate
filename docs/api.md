@@ -43,8 +43,11 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
 | INVALID_TOKEN | 400 | Password reset link unknown, used or expired (ACC-05) |
 | MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09) |
+| SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
+| TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
 | FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/txt/md/png/jpg/jpeg/webp, or an image whose signature is not a real image |
-| FILE_TOO_LARGE | 413 | > 20 MB |
+| UNSUPPORTED_FILE | 415 | An answer photo that is not a real PNG/JPG/WEBP image (EXM-25) |
+| FILE_TOO_LARGE | 413 | > 20 MB (answer photos: > 8 MB) |
 | QUOTA_EXCEEDED | 413 | User storage full (LIB-09) |
 | FILE_NOT_READY | 409 | File still processing / failed |
 | NOT_ENOUGH_CONTENT | 422 | Sources too short for N questions (EXM-01) |
@@ -58,9 +61,16 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | ANSWER_NOT_SUPPORTED | 409 | A fix whose answer is not found in the source passage; send it again with `force=true` (EXM-17) |
 | NO_SOURCE | 409 | AI re-check of a question whose source passage is gone (EXM-17) |
 | NO_WEAK_TOPICS | 409 | Weak-topic exam with no weak topic in the answer history (EXM-20) |
+| NO_HINTS | 409 | A 50/50 hint asked in a real exam (PRG-07) |
+| NO_ITEM | 409 | A 50/50 hint asked with no hint owned (PRG-07) |
+| NOT_ON_SALE | 409 | Buying a seasonal shop item out of its season (PRG-07) |
+| ALREADY_OWNED | 409 | Buying a skin already owned, or a boost already held at its maximum (PRG-07) |
+| NOT_ENOUGH_COINS | 409 | Buying an item that costs more than the wallet holds (`details.missing`) (PRG-07) |
 | RATE_LIMITED | 429 | Too many guest sign-ups from one address (`GUEST_PER_HOUR`) or chat messages per minute (`CHAT_PER_MINUTE`), or AI key saves / tests / model switches per user per hour (`AI_KEY_CHECKS_PER_HOUR`); `details.retry_after_s` |
 | LLM_UNAVAILABLE | 503 | AI timeout/quota/network after retry (UI shows fallback message) |
 | LLM_BAD_OUTPUT | 502 | AI output invalid after retry |
+| AI_UNAVAILABLE | 503 | Reading an answer photo failed because the AI is off or failed; the student types the answer (EXM-25) |
+| INTERNAL_ERROR | – | Only as the `code` of an `error` event on `POST /chat/stream`, when the server failed after the stream had started (the HTTP status was already 200; CHT-01, ADR 0014) |
 | NOT_IMPLEMENTED | 501 | Stub endpoint |
 
 ## Auth & account (owner: lead)
@@ -85,6 +95,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | PATCH | /settings/ai-key | AiKeyUpdate → AiKeyPublic (another model of the saved key, tested first) | IDEA-005 | ✅ |
 | POST | /settings/ai-key/test | → AiKeyPublic with `status` ok / failed and the reason | IDEA-005 | ✅ |
 | DELETE | /settings/ai-key | → 204 | IDEA-005 | ✅ |
+| GET | /settings/ai-usage | → AiUsage {today, last_7_days, today_by_feature, last_7_days_by_feature}: requests and tokens per AI service (`own:<provider>` for the student's own key), chat and other features together, most tokens first, with the known free tokens-per-minute limit; and per feature (chat, exam, library, planner, v1.13). Days are local (`APP_TIMEZONE`). Requests answered by the offline stub are not shown | SET-05 | ✅ |
 | GET / PATCH | /settings/notification-preferences | – / NotificationPreferencesUpdate → NotificationPreferences | SET-04 | ✅ |
 
 ## Courses (owner: member 5)
@@ -112,7 +123,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /plans/{id}/accept | – → StudyPlan (accepted=true; replaces future unlocked sessions) | SCH-04 | ✅ |
 | GET | /plans/current | → StudyPlan (latest accepted) or 404 | SCH-01 | ✅ |
 | GET | /sessions?start=YYYY-MM-DD&end=YYYY-MM-DD | → list[StudySession] of the current plan | SCH-01 | ✅ |
-| POST | /sessions | SessionCreate → StudySession (manually create a session) | SCH-01 | ✅ |
+| POST | /sessions | SessionCreate → StudySession (manually create a session; `TASK_DONE` 400 for a done task, `SESSION_CONFLICT` 409 when the time breaks a scheduling rule) | SCH-01 | ✅ |
 | PATCH | /sessions/{id} | SessionUpdate → StudySession | SCH-06, SCH-09, SCH-10 | ✅ |
 | DELETE | /sessions/{id} | → 204 (deletes an individual study session) | SCH-01 | ✅ |
 | GET | /dashboard/today | → TodayView | DSH-01, DSH-02 | ✅ |
@@ -181,6 +192,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
 | POST | /chat | ChatSend → Response (incl. `decided_by`); `ChatSend.guided=true` = guided tutor mode: reads up to the last 16 messages (9000 characters), one step per turn (v1.9, ADR 0009); Route `web` (v1.10, ADR 0011): `Response.web_sources` = `WebSource {title, url, snippet}` link chips, also returned by `GET /conversations/{id}/messages` | CHT-01–07, CHT-10, CHT-14, EXM-15, IDEA-001 P5 | ✅ |
+| POST | /chat/stream | ChatSend → `text/event-stream` of `ChatStreamEvent {kind, step, text, code, response}` (v1.14, ADR 0014): `status` steps, `delta` answer pieces, `replace` when the checks rewrote the answer, then `done` with the same Response as POST /chat (stored the same way), or `error` {code, text} (`code` from the error table, `INTERNAL_ERROR` for an unexpected failure). Rate limit (429) and an unknown conversation (404) are normal JSON errors before the stream starts | CHT-01 | ✅ |
 | GET | /chat/suggestions | → list[str] (4 prompts from rules, not the LLM) | CHT-13 | ✅ |
 | GET | /conversations?q= | → list[Conversation] (pinned first, newest first) | CHT-08 | ✅ |
 | GET | /conversations/{id}/messages | → list[Message] | CHT-08 | ✅ |

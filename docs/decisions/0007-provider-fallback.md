@@ -49,3 +49,11 @@ asked, not when the client is built: a `FallbackClient` builds every provider fo
 message, so a busy provider used to cost a model list and up to 5 test calls before the first
 provider was even tried. The test calls are counted in `RequestLog.llm_calls` (R4), and the
 chosen model is remembered per key (`openai_compat.reset_picks()` clears it in tests).
+
+## Update 2026-11-25 (Khoa)
+OpenRouter's free models answer `400 Request path cannot be relayed` for about half of the
+requests, at random: the same request sent again then works (tried 2026-11-25 on two models).
+That error is now sent again up to `RELAY_RETRIES` (2) times, each retry counted in `llm_calls`;
+other 400 errors are not retried. On the local app a run of 5 answers went from about half
+failing to 4 of 5 answered. Groq's 8000 tokens a minute is still the limit a long chat reaches
+first (seen as `429` in the log), and then the fallback moves to the next provider.

@@ -164,6 +164,26 @@ export interface paths {
     patch: operations['update_ai_key_api_v1_settings_ai_key_patch']
     trace?: never
   }
+  '/api/v1/settings/ai-usage': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Ai Usage
+     * @description Tokens the student's chats used today and in the last 7 days, per AI service (SET-05).
+     */
+    get: operations['get_ai_usage_api_v1_settings_ai_usage_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/settings/ai-key/test': {
     parameters: {
       query?: never
@@ -1448,6 +1468,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/chat/stream': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Chat Stream
+     * @description The same as POST /chat, sent as Server-Sent Events while the answer is written (CHT-01,
+     *     ADR 0014). Rate limit and a missing conversation fail before the stream starts.
+     */
+    post: operations['chat_stream_api_v1_chat_stream_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/conversations': {
     parameters: {
       query?: never
@@ -1826,6 +1867,21 @@ export interface components {
       | 'task_delete'
       | 'session_change'
       | 'task_pick'
+    /**
+     * AiFeature
+     * @enum {string}
+     */
+    AiFeature: 'chat' | 'exam' | 'library' | 'planner'
+    /** AiFeatureUsage */
+    AiFeatureUsage: {
+      feature: components['schemas']['AiFeature']
+      /** Requests */
+      requests: number
+      /** Tokens In */
+      tokens_in: number
+      /** Tokens Out */
+      tokens_out: number
+    }
     /** AiKeyCreate */
     AiKeyCreate: {
       provider: components['schemas']['AiKeyProvider']
@@ -1877,6 +1933,42 @@ export interface components {
       id: string
       /** Score */
       score: number
+    }
+    /** AiProviderUsage */
+    AiProviderUsage: {
+      /** Provider */
+      provider: string
+      /** Requests */
+      requests: number
+      /** Tokens In */
+      tokens_in: number
+      /** Tokens Out */
+      tokens_out: number
+      /** Tokens Per Minute */
+      tokens_per_minute?: number | null
+    }
+    /** AiUsage */
+    AiUsage: {
+      /**
+       * Today
+       * @default []
+       */
+      today: components['schemas']['AiProviderUsage'][]
+      /**
+       * Last 7 Days
+       * @default []
+       */
+      last_7_days: components['schemas']['AiProviderUsage'][]
+      /**
+       * Today By Feature
+       * @default []
+       */
+      today_by_feature: components['schemas']['AiFeatureUsage'][]
+      /**
+       * Last 7 Days By Feature
+       * @default []
+       */
+      last_7_days_by_feature: components['schemas']['AiFeatureUsage'][]
     }
     /** Answer */
     Answer: {
@@ -2140,6 +2232,29 @@ export interface components {
        */
       guided: boolean
     }
+    /** ChatStreamEvent */
+    ChatStreamEvent: {
+      kind: components['schemas']['ChatStreamKind']
+      step?: components['schemas']['ChatStreamStep'] | null
+      /**
+       * Text
+       * @default
+       */
+      text: string
+      /** Code */
+      code?: string | null
+      response?: components['schemas']['Response'] | null
+    }
+    /**
+     * ChatStreamKind
+     * @enum {string}
+     */
+    ChatStreamKind: 'status' | 'delta' | 'replace' | 'done' | 'error'
+    /**
+     * ChatStreamStep
+     * @enum {string}
+     */
+    ChatStreamStep: 'understanding' | 'searching_files' | 'searching_web' | 'writing'
     /** CoinEvent */
     CoinEvent: {
       /** Id */
@@ -4030,6 +4145,37 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AiKeyPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_ai_usage_api_v1_settings_ai_usage_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiUsage']
         }
       }
       /** @description Validation Error */
@@ -6619,6 +6765,41 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Response']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  chat_stream_api_v1_chat_stream_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChatSend']
+      }
+    }
+    responses: {
+      /** @description text/event-stream of events */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ChatStreamEvent']
         }
       }
       /** @description Validation Error */

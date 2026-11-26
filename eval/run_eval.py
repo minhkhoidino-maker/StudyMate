@@ -33,7 +33,9 @@ def evaluate(cases: list[dict]) -> dict:
     llm = get_llm()
     rows = []
     for case in cases:
-        decision = route_request(case["text"], None, llm)
+        # "history": earlier [role, text] pairs, for a reply to what the assistant just asked
+        history = [(role, text) for role, text in case.get("history", [])]
+        decision = route_request(case["text"], None, llm, history=history or None)
         rows.append(
             {
                 "id": case["id"],

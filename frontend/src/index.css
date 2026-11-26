@@ -20,6 +20,13 @@
   --color-warn-soft: var(--color-warn-soft);
   --color-danger: var(--color-danger);
   --color-danger-soft: var(--color-danger-soft);
+  --color-icon-dashboard: var(--color-icon-dashboard);
+  --color-icon-chat: var(--color-icon-chat);
+  --color-icon-schedule: var(--color-icon-schedule);
+  --color-icon-exams: var(--color-icon-exams);
+  --color-icon-library: var(--color-icon-library);
+  --color-icon-progress: var(--color-icon-progress);
+  --color-icon-shop: var(--color-icon-shop);
   --color-sun: var(--color-sun);
   --color-sun-ink: var(--color-sun-ink);
   --color-sun-soft: var(--color-sun-soft);
@@ -61,6 +68,13 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+/* CHT-01: a long formula scrolls sideways inside its answer instead of widening the chat */
+.chat-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
 }
 
 /* Press feedback for every button-like control (emil-design-eng) */
@@ -197,4 +211,10 @@ body {
   .mascot-scan {
     animation: none;
   }
+}
+
+/* Menu icons (sidebar, phone tab bar): a thicker line on the light ground, where thin colored
+   lines look pale; the dark theme keeps the attribute's width. */
+:root:not([data-theme='dark']) .nav-icon {
+  stroke-width: 2.25px;
 }

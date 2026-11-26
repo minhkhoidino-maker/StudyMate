@@ -40,3 +40,26 @@ understanding, active recall, choices of what to do next.
 Memory is no longer 6 messages and no longer only in guided mode: since 2026-11-23 (CHT-01,
 `orchestrator/memory.py`) normal chat reads up to 12 messages (4000 characters) and guided mode up
 to 16 (9000 characters); the router still sees only the last 4. The title is kept as decided.
+
+## Update 2026-11-25 (Khoa, Hà's TEST_AI_2 case 2.4)
+Five facts the student gave in message 1 ("Hà, C++, giữa kỳ 7.5, mục tiêu 9, yếu Pointer") were
+gone by message 15, because only the last 12 messages are read. Now when a chat is longer than
+that, the student's first message is kept too, marked `PINNED_PREFIX`, and `fit_budget` never
+drops it (it still counts toward the character budget). On the local app with the real
+providers, after 8 turns the recall question got all 5 facts back.
+
+## Update 2026-11-25: asking to be taught starts guided mode (CHT-14)
+
+Khoa's test on the local app: "dạy mình phần 1" got a normal one-shot answer, because guided
+mode only started from the "Học … từng bước" button. Now a message that asks to be taught
+(`TEACH_PATTERNS`: "dạy / giảng (cho) mình…", "teach me…", "hướng dẫn … từng bước") is run in
+guided mode by `pipeline.run`, and the chat page turns the mode on before sending such a
+message (`ASKS_TO_BE_TAUGHT`, the same words), so the next messages stay in the lesson. The student can still switch it off. Other messages are not changed.
+
+## Update 2026-11-26 (Khôi, review of PR #31)
+`recent_messages` decided that older messages were left out with `len(rows) > limit`, but it
+first drops the message being answered when that one is already stored, and then `rows` never
+holds more than `limit`, so the first message was lost. The chat service's session does not
+autoflush, so the real chat was not hit; the check now reads the kept window (`len(kept) ==
+limit`), which works both ways. New tests: the stored-message case, a full window that already
+holds the first message (no copy), and the whole path through `POST /chat`.

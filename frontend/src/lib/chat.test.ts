@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cleanAnswer, hostOf } from './chat'
+import { cleanAnswer, groupSources, hostOf, linkCitations, mathToDollars } from './chat'
 
 describe('cleanAnswer (CHT-01)', () => {
   it('keeps a table row on one line by turning <br> into a separator', () => {
@@ -20,5 +20,91 @@ describe('hostOf', () => {
   it('shows the site without www', () => {
     expect(hostOf('https://www.geeksforgeeks.org/avl-tree/')).toBe('geeksforgeeks.org')
     expect(hostOf('not a url')).toBe('not a url')
+  })
+})
+
+describe('mathToDollars (CHT-01)', () => {
+  it('turns \\( \\) into inline math and \\[ \\] into a block', () => {
+    expect(mathToDollars('là \\(k \\times m\\) cách')).toBe('là $$k \\times m$$ cách')
+    expect(mathToDollars('Ta có\n\\[ 2^8 = 256 \\]')).toBe('Ta có\n\n$$\n2^8 = 256\n$$\n')
+  })
+
+  it('leaves code, plain parentheses and dollar prices alone', () => {
+    const code = '`\\(x\\)` and\n```\nprintf("\\(%d\\)")\n```'
+    expect(mathToDollars(code)).toBe(code)
+    expect(mathToDollars('(0 hoặc 1) costs $5')).toBe('(0 hoặc 1) costs $5')
+  })
+
+  // 2026-11-26 review: Gemini writes $ … $ and puts $$ … $$ on a line of its own
+  it('turns $ … $ into inline math the pandoc way', () => {
+    expect(mathToDollars('chập $k$ của $n$ phần tử')).toBe('chập $$k$$ của $$n$$ phần tử')
+    expect(mathToDollars('với $n = 5$ (tổng số bạn)')).toBe('với $$n = 5$$ (tổng số bạn)')
+    expect(mathToDollars('- $C_5^2 = \\frac{5!}{2!3!} = 10$ (cách)')).toBe(
+      '- $$C_5^2 = \\frac{5!}{2!3!} = 10$$ (cách)',
+    )
+  })
+
+  it('leaves prices, escaped dollars and inline $$ alone', () => {
+    for (const plain of [
+      'costs $5 and $10',
+      'from $5-$10',
+      'it is $5 , ok',
+      '\\$x\\$',
+      'a $$x$$ b',
+    ]) {
+      expect(mathToDollars(plain)).toBe(plain)
+    }
+  })
+
+  it('makes a $$ … $$ line a block', () => {
+    expect(mathToDollars('Công thức:\n$$C_n^k = \\frac{n!}{k!}$$\nÁp dụng')).toBe(
+      'Công thức:\n\n$$\nC_n^k = \\frac{n!}{k!}\n$$\n\nÁp dụng',
+    )
+  })
+})
+
+describe('groupSources (CHT-01)', () => {
+  it('makes one group per file with each page once, sorted', () => {
+    const a = (page: number) => ({ file_id: 1, file_name: 'a.pdf', page })
+    const b = { file_id: 2, file_name: 'b.pdf', page: 4 }
+    const groups = groupSources([a(19), a(3), b, a(3), a(10)])
+    expect(groups.map((g) => [g.fileName, g.pages.map((p) => p.page)])).toEqual([
+      ['a.pdf', [3, 10, 19]],
+      ['b.pdf', [4]],
+    ])
+  })
+})
+
+describe('linkCitations (CHT-01)', () => {
+  const sources = [
+    { file_id: 7, file_name: 'IP-10-Linked List.pdf', page: 1, snippet: 'node' },
+    { file_id: 7, file_name: 'IP-10-Linked List.pdf', page: 13 },
+  ]
+
+  it('turns the model citation into a page link with the file name as title', () => {
+    expect(
+      linkCitations('A node [file=IP-10-Linked List.pdf, p. 1].', sources, 'tr. {{page}}'),
+    ).toBe('A node [tr. 1](/library?file=7&page=1&hl=node "IP-10-Linked List.pdf").')
+  })
+
+  it('links several citations in one bracket', () => {
+    const out = linkCitations(
+      'x [IP-10-Linked List.pdf, p. 1; IP-10-Linked List.pdf, tr. 13]',
+      sources,
+      'p. {{page}}',
+    )
+    expect(out).toContain('[p. 1](/library?file=7&page=1')
+    expect(out).toContain('[p. 13](/library?file=7&page=13')
+  })
+
+  it('keeps an unknown citation as text without "file="', () => {
+    expect(linkCitations('y [file=other.pdf, p. 2]', sources, 'p. {{page}}')).toBe(
+      'y [other.pdf, p. 2]',
+    )
+  })
+
+  it('leaves links, code and other brackets alone', () => {
+    const text = '[docs](https://x.y) `[a.pdf, p. 1]` [note]'
+    expect(linkCitations(text, sources, 'p. {{page}}')).toBe(text)
   })
 })

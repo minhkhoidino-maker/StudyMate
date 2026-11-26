@@ -12,7 +12,9 @@
     "progress": "Progress",
     "settings": "Settings",
     "main": "Main navigation",
-    "shop": "Shop"
+    "shop": "Shop",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu"
   },
   "topbar": {
     "search": "Search files, exams and chats",
@@ -147,6 +149,7 @@
     "disclaimer": "StudyMate can make mistakes. Check important points against your course files.",
     "copyAnswer": "Copy answer",
     "copyCode": "Copy code",
+    "formula": "Formula",
     "copied": "Copied",
     "conversationGone": "That conversation no longer exists, so a new one was started.",
     "attach": "Attach a file",
@@ -222,7 +225,17 @@
     "uploadNew": "Upload a new file (to the Library)",
     "uploading": "Uploading to the Library…",
     "fileProcessing": "processing…",
-    "fileFailed": "could not be read: remove it and upload a PDF or DOCX copy"
+    "fileFailed": "could not be read: remove it and upload a PDF or DOCX copy",
+    "steps": {
+      "understanding": "Reading your question…",
+      "searching_files": "Searching your files…",
+      "searching_web": "Searching the web…",
+      "writing": "Writing the answer…"
+    },
+    "sourcePage": "{{file}}, page {{page}}",
+    "citation": "Source: {{file}}, {{page}}",
+    "conversations": "Conversations",
+    "showConversations": "Show conversations"
   },
   "pages": {
     "schedule": "Schedule",
@@ -1089,8 +1102,30 @@
       "gemini": "Google Gemini",
       "groq": "Groq",
       "mistral": "Mistral",
-      "deepseek": "DeepSeek"
+      "deepseek": "DeepSeek",
+      "cloudflare": "Cloudflare",
+      "github": "GitHub Models"
     },
     "deleteConfirm": "Click again to remove the key"
+  },
+  "aiUsage": {
+    "title": "AI usage",
+    "intro": "Tokens StudyMate used for you, per AI service and per feature (chat, exams, library, planner). Tokens are the pieces of text the AI reads and writes; each free service limits tokens per minute, and StudyMate moves to another service when one runs out.",
+    "today": "Today",
+    "week": "Last 7 days",
+    "none": "Nothing has used the AI yet.",
+    "requests_one": "{{count}} request",
+    "requests_other": "{{count}} requests",
+    "tokens": "{{total}} tokens ({{sent}} sent, {{answered}} answered)",
+    "limit": "Free limit: {{limit}} tokens per minute",
+    "ownKey": "Your key ({{name}})",
+    "byService": "By service",
+    "byFeature": "By feature",
+    "features": {
+      "chat": "Chat",
+      "exam": "Exams and grading",
+      "library": "Library (summaries, photo reading)",
+      "planner": "Planner (reading tasks)"
+    }
   }
 }

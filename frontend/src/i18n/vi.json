@@ -12,7 +12,9 @@
     "progress": "Tiến độ",
     "settings": "Cài đặt",
     "main": "Điều hướng chính",
-    "shop": "Cửa hàng"
+    "shop": "Cửa hàng",
+    "collapse": "Thu gọn menu",
+    "expand": "Mở rộng menu"
   },
   "topbar": {
     "search": "Tìm tài liệu, bài kiểm tra và cuộc trò chuyện",
@@ -147,6 +149,7 @@
     "disclaimer": "StudyMate có thể sai. Hãy đối chiếu ý quan trọng với tài liệu môn học.",
     "copyAnswer": "Sao chép câu trả lời",
     "copyCode": "Sao chép code",
+    "formula": "Công thức",
     "copied": "Đã sao chép",
     "conversationGone": "Cuộc trò chuyện đó không còn nữa, nên mình đã mở một cuộc mới.",
     "attach": "Gắn tệp",
@@ -222,7 +225,17 @@
     "uploadNew": "Tải tệp mới lên (vào Thư viện)",
     "uploading": "Đang tải tệp lên Thư viện…",
     "fileProcessing": "đang xử lý…",
-    "fileFailed": "không đọc được, hãy bỏ tệp này và tải lại bản PDF hoặc DOCX"
+    "fileFailed": "không đọc được, hãy bỏ tệp này và tải lại bản PDF hoặc DOCX",
+    "steps": {
+      "understanding": "Đang đọc câu hỏi…",
+      "searching_files": "Đang tìm trong tài liệu của bạn…",
+      "searching_web": "Đang tìm trên mạng…",
+      "writing": "Đang viết câu trả lời…"
+    },
+    "sourcePage": "{{file}}, trang {{page}}",
+    "citation": "Nguồn: {{file}}, {{page}}",
+    "conversations": "Cuộc trò chuyện",
+    "showConversations": "Mở danh sách cuộc trò chuyện"
   },
   "pages": {
     "schedule": "Lịch học",
@@ -1089,8 +1102,30 @@
       "gemini": "Google Gemini",
       "groq": "Groq",
       "mistral": "Mistral",
-      "deepseek": "DeepSeek"
+      "deepseek": "DeepSeek",
+      "cloudflare": "Cloudflare",
+      "github": "GitHub Models"
     },
     "deleteConfirm": "Bấm lần nữa để xóa key"
+  },
+  "aiUsage": {
+    "title": "Lượng AI đã dùng",
+    "intro": "Số token StudyMate đã dùng cho bạn, theo từng dịch vụ AI và từng tính năng (chat, đề thi, tài liệu, lập lịch). Token là các mẩu chữ AI đọc và viết; mỗi dịch vụ miễn phí giới hạn số token mỗi phút, vượt quá thì StudyMate tự chuyển sang dịch vụ khác.",
+    "today": "Hôm nay",
+    "week": "7 ngày qua",
+    "none": "Chưa có lượt nào dùng AI.",
+    "requests_one": "{{count}} lượt",
+    "requests_other": "{{count}} lượt",
+    "tokens": "{{total}} token ({{sent}} gửi đi, {{answered}} trả lời)",
+    "limit": "Giới hạn miễn phí: {{limit}} token mỗi phút",
+    "ownKey": "Key của bạn ({{name}})",
+    "byService": "Theo dịch vụ",
+    "byFeature": "Theo tính năng",
+    "features": {
+      "chat": "Chat",
+      "exam": "Đề thi và chấm bài",
+      "library": "Tài liệu (tóm tắt, đọc ảnh)",
+      "planner": "Lập lịch (đọc việc cần làm)"
+    }
   }
 }
