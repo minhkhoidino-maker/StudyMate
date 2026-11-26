@@ -34,3 +34,30 @@ and is hard to test and grade (the rubric rewards explicit routing and determini
   that is not an action became one.
 - Not covered: marking a session done/partial from chat (Schedule does it), several changes in one
   message, undo after confirming.
+
+## Update 2026-11-25 (Khoa, from Hà's manual tests TEST_AI / TEST_AI_3)
+Study requests were read as planner actions, so the student got a canned planner line instead of
+an answer:
+- "Hãy dạy tôi pointer… Đợi tôi làm xong rồi mới chuyển phần" matched the task-done rule
+  ("làm xong") and got "Bạn chưa có việc nào". Now a request to be taught (`TEACH_PATTERNS`:
+  "dạy/giảng cho mình", "teach me", "hướng dẫn từng bước") never matches an action or planner
+  rule. The LLM router still decides it, because it reads the chat and declines cheating that
+  the rules miss.
+- "Lập kế hoạch ôn thi… Chỉ đề xuất, không tự động thêm vào lịch" matched the planner rule and,
+  with no course yet, answered "Add a course first". Now a plan in words only (`STUDY_PATTERNS`:
+  "chỉ đề xuất", "không thêm/tạo/lưu", "just suggest", "don't add") goes to the teacher. And when
+  the planner still gets a request before the student has a course (`NO_COURSE`), the teacher
+  writes the plan in words, after the line "nothing was added to your schedule".
+- "c" / "đáp án A" right after the assistant listed options A–D was routed as a new quiz request
+  ("Câu hỏi nên lấy từ tài liệu nào?"). Now it is the answer to that question (route explain,
+  `answers_last_question`), and the teacher grades it with the conversation.
+
+Routing benchmark (rules only, `LLM_PROVIDER=stub`), 9 new cases R-063..R-071 (`history` is a new
+optional field of a case): 0.789 before, 0.859 after on 71 cases. The 2 teaching cases are left to
+the LLM router, so with the stub they count as misses, like the 8 older LLM-only cases.
+
+Tried on the local app with the real providers the same day: the graded reply first re-explained
+another topic, because the teacher's explanation table and its rewrite were applied to it. Now
+`compose_answer(grading=True)` tells the model it is grading, skips the table check and the
+"explain it another way" note. Still open: if the graded reply forgets the next question, the
+next letter has no options to answer and is routed by the LLM again.

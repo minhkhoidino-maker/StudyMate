@@ -38,11 +38,13 @@ from src.orchestrator.memory import (
     recent_messages,
 )
 from src.orchestrator.rules import (
+    ANSWER_REASON,
     CRISIS_REASON,
     DATE_REASON,
     GUIDED_REASON,
     HARD_TOPIC_REASON,
     SUPPORT_REASON,
+    answers_last_question,
     classify_by_rules,
 )
 from src.safeguards.injection import is_flagged
@@ -98,6 +100,10 @@ def route_request(
             route=Route.general, confidence=0.95, decided_by="rules", reason=CRISIS_REASON
         )
     decision = classify_by_rules(text)
+    if decision is None and answers_last_question(text, history):
+        decision = RouteDecision(
+            route=Route.explain, confidence=0.9, decided_by="rules", reason=ANSWER_REASON
+        )
     hard_topic = detect_situation(text) == "hard_topic" and (bool(history) or names_a_topic(text))
     if decision is None and mood == "stressed" and hard_topic:  # teach it again, gently
         decision = RouteDecision(

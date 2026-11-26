@@ -122,6 +122,47 @@ DATE_PATTERNS = _rx(
 )
 
 
+# CHT-05 (Hà's TEST_AI cases 04, 06, 09). A request to be taught is never a planner action
+# ("đợi tôi làm xong" is not a finished task), but the LLM router still decides it, because it
+# reads the conversation and declines cheating the rules miss. A plan in words only ("chỉ đề
+# xuất kế hoạch, không thêm vào lịch") needs no course or task, so it goes to the teacher.
+TEACH_PATTERNS = _rx(
+    r"\b(dạy|giảng)\s+(cho\s+)?(tôi|mình|em|tớ|tui)\b",
+    r"\bteach\s+me\b",
+    r"\bhướng\s+dẫn\b.{0,30}\btừng\s+(bước|phần)\b",
+)
+STUDY_REASON = "plan in words, nothing to save"
+STUDY_PATTERNS = _rx(
+    r"\b(chỉ|hãy chỉ)\s+(đề\s+xuất|gợi\s+ý|tư\s+vấn)\b",
+    r"\b(không|đừng)\s+(tự\s+động\s+)?(thêm|tạo|lưu)\b",
+    r"\b(just|only)\s+(suggest|propose|recommend)\b",
+    r"\b(don'?t|do\s+not)\s+(automatically\s+)?(add|save|create)\b",
+)
+
+
+# CHT-05: "c", "đáp án A", "mình chọn B" right after the assistant asked a multiple-choice
+# question is the answer to it, so the teacher grades it with the conversation (Hà's TEST_AI 05)
+ANSWER_REASON = "answer to the question just asked"
+CHOICE_ANSWER = re.compile(
+    r"^\s*(tôi|mình|em|tớ|i)?\s*(chọn|đáp\s+án|câu|answer|option|pick|choose|go\s+with)?\s*"
+    r"\(?([a-d])\)?\s*[.!]?\s*(nhé|nha|ạ|đi)?\s*[.!]?\s*$",
+    re.IGNORECASE,
+)
+OPTION_LINE = re.compile(r"(^|\n)\s*[*_]*\(?([A-D])[.):]", re.MULTILINE)
+
+
+QUIZ_LOOKBACK = 2  # a graded reply sometimes forgets the next question: look one answer further
+
+
+def answers_last_question(text: str, history: list[tuple[str, str]] | None) -> bool:
+    """True when the message is one letter A-D and one of the assistant's last two messages
+    listed options A-D."""
+    if not history or not CHOICE_ANSWER.match(text):
+        return False
+    answers = [t for role, t in reversed(history) if role == "assistant"][:QUIZ_LOOKBACK]
+    return any(len({m.group(2) for m in OPTION_LINE.finditer(t)}) >= 3 for t in answers)
+
+
 def classify_by_rules(text: str) -> RouteDecision | None:
     """Return a confident decision when a rule matches, else None (ask the LLM next)."""
     if is_cheating_request(text):
@@ -139,7 +180,13 @@ def classify_by_rules(text: str) -> RouteDecision | None:
         return RouteDecision(
             route=Route.general, confidence=RULE_CONFIDENCE, decided_by="rules", reason=DATE_REASON
         )
-    if detect_op(text):
+    asks_web = any(p.search(text) for p in ROUTE_RULES[0][1])  # "tìm trên mạng" stays web
+    if not asks_web and any(p.search(text) for p in STUDY_PATTERNS):
+        return RouteDecision(
+            route=Route.explain, confidence=RULE_CONFIDENCE, decided_by="rules", reason=STUDY_REASON
+        )
+    teach = any(p.search(text) for p in TEACH_PATTERNS)
+    if not teach and detect_op(text):
         return RouteDecision(
             route=Route.planner,
             confidence=RULE_CONFIDENCE,
@@ -147,6 +194,8 @@ def classify_by_rules(text: str) -> RouteDecision | None:
             reason=ACTION_REASON,
         )
     for route, patterns in ROUTE_RULES:
+        if teach and route == Route.planner:
+            continue
         for pattern in patterns:
             if pattern.search(text):
                 return RouteDecision(

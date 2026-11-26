@@ -175,3 +175,32 @@ def test_test_calls_are_counted_as_llm_calls(calls: list, monkeypatch) -> None:
     assert chain.calls == 2  # one test call + the answer
     assert chain.generate_text("sys", "again") == "hi"
     assert chain.calls == 3  # the model is known now: no new test call
+
+
+def test_openrouter_cannot_be_relayed_is_sent_again(calls: list, monkeypatch) -> None:
+    """OpenRouter's random 400 'Request path cannot be relayed': the same request then works."""
+    monkeypatch.setattr(get_settings(), "OPENROUTER_API_KEY", "sk-or-test")
+    monkeypatch.setattr(get_settings(), "OPENROUTER_MODEL", "qwen/qwen3-235b-a22b:free")
+    replies = [
+        _Res(400, {"error": {"message": "Request path cannot be relayed"}}),
+        _Res(200, {"choices": [{"message": {"content": "hi"}}]}),
+    ]
+    monkeypatch.setattr(openai_compat.httpx, "post", lambda *a, **k: replies.pop(0))
+    client = _provider("openrouter")()
+    assert client.generate_text("sys", "hello") == "hi"
+    assert client.calls == 2  # the retry is counted (R4)
+
+
+def test_other_400_errors_are_not_retried(calls: list, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "OPENROUTER_API_KEY", "sk-or-test")
+    monkeypatch.setattr(get_settings(), "OPENROUTER_MODEL", "qwen/qwen3-235b-a22b:free")
+    sent: list = []
+
+    def post(*a, **k) -> _Res:
+        sent.append(1)
+        return _Res(400, {"error": {"message": "invalid model"}})
+
+    monkeypatch.setattr(openai_compat.httpx, "post", post)
+    with pytest.raises(LLMError):
+        _provider("openrouter")().generate_text("sys", "hello")
+    assert len(sent) == 1
