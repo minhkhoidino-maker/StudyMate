@@ -266,3 +266,65 @@ def test_a_short_chat_has_no_pinned_copy(signed_in: TestClient) -> None:
         db.flush()
         history = recent_messages(db, conv.id, "giảng lại đi", 12)
     assert not any(text.startswith(PINNED_PREFIX) for _, text in history)
+
+
+FACTS = "Mình là Hà, học C++, điểm giữa kỳ 7.5, mục tiêu 9, yếu Pointer."
+
+
+def test_the_first_message_is_kept_when_the_current_one_is_stored(signed_in: TestClient) -> None:
+    """2026-11-26 review: when the message being answered is already stored (recent_messages drops
+    it), the pinned first message was lost."""
+    from src.orchestrator.memory import PINNED_PREFIX
+
+    current = "nhắc lại 5 thông tin của mình"
+    with SessionLocal() as db:
+        conv = ConversationRow(user_id=1, title="t")
+        db.add(conv)
+        db.flush()
+        db.add(MessageRow(conversation_id=conv.id, role="user", text=FACTS))
+        for i in range(14):
+            db.add(MessageRow(conversation_id=conv.id, role="assistant", text=f"Trả lời {i}"))
+            db.add(MessageRow(conversation_id=conv.id, role="user", text=f"Câu hỏi C++ số {i}"))
+        db.add(MessageRow(conversation_id=conv.id, role="user", text=current))
+        db.flush()
+        history = recent_messages(db, conv.id, current, 12)
+    assert history[0] == ("user", PINNED_PREFIX + FACTS) and len(history) == 13
+
+
+def test_a_full_window_that_holds_the_first_message_has_no_copy(signed_in: TestClient) -> None:
+    from src.orchestrator.memory import PINNED_PREFIX
+
+    current = "giảng lại đi"
+    with SessionLocal() as db:
+        conv = ConversationRow(user_id=1, title="t")
+        db.add(conv)
+        db.flush()
+        for i in range(6):  # exactly 12 messages before the current one
+            db.add(MessageRow(conversation_id=conv.id, role="user", text=f"Câu {i}"))
+            db.add(MessageRow(conversation_id=conv.id, role="assistant", text=f"Đáp {i}"))
+        db.add(MessageRow(conversation_id=conv.id, role="user", text=current))
+        db.flush()
+        history = recent_messages(db, conv.id, current, 12)
+    assert len(history) == 12 and not any(t.startswith(PINNED_PREFIX) for _, t in history)
+
+
+def test_the_first_message_reaches_the_prompt_of_a_long_chat(
+    signed_in: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End to end through POST /chat (the unit tests above call recent_messages directly): message
+    1 is still in the answer prompt once the chat is longer than RECENT_MESSAGES."""
+    prompts: list[str] = []
+
+    def answer(self, system: str, user: str, json_mode: bool) -> str:
+        prompts.append(user)
+        return "Được."
+
+    monkeypatch.setattr(StubClient, "_raw_text", answer)
+    conv = signed_in.post(f"{API}/chat", json={"text": FACTS}).json()["conversation_id"]
+    for i in range(RECENT_MESSAGES // 2 + 1):
+        body = {"text": f"Giải thích vòng lặp số {i} là gì?", "conversation_id": conv}
+        assert signed_in.post(f"{API}/chat", json=body).status_code == 200
+    prompts.clear()
+    body = {"text": "Giải thích lại giúp mình con trỏ là gì?", "conversation_id": conv}
+    assert signed_in.post(f"{API}/chat", json=body).status_code == 200
+    assert prompts and FACTS in prompts[-1]

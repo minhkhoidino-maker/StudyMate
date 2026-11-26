@@ -9,7 +9,7 @@ import re
 
 from src.models.schemas import Route, RouteDecision
 from src.planner.chat_actions import detect_op
-from src.safeguards.policy import is_cheating_request
+from src.safeguards.policy import asks_web_for_graded_work, is_cheating_request
 
 RULE_CONFIDENCE = 0.9
 
@@ -147,6 +147,22 @@ STUDY_PATTERNS = _rx(
     r"\b(just|only)\s+(suggest|propose|recommend)\b",
     r"\b(don'?t|do\s+not)\s+(automatically\s+)?(add|save|create)\b",
 )
+PLAN_WORDS = _rx(r"\b(kế\s+hoạch|lộ\s+trình|lịch\s+(học|ôn)|plan|roadmap|timetable)\b")
+
+
+def _plan_in_words(text: str) -> bool:
+    """A plan the student only wants to read (CHT-05). "Don't add / save" alone is not enough
+    (2026-11-26 review): "đừng tạo task mới, xoá task Lab 3 đi" is an action, "tạo đề thi …, đừng
+    lưu" an exam, and "just suggest the answers to my midterm" is left to the LLM router, which
+    declines the cheating that the rules miss."""
+    asks_web = any(p.search(text) for p in ROUTE_RULES[0][1])  # "tìm trên mạng" stays web
+    return (
+        not asks_web
+        and any(p.search(text) for p in STUDY_PATTERNS)
+        and any(p.search(text) for p in PLAN_WORDS)
+        and detect_op(text) is None
+        and not asks_web_for_graded_work(text)  # the same answer-key words, web or not
+    )
 
 
 # CHT-05: "c", "đáp án A", "mình chọn B" right after the assistant asked a multiple-choice
@@ -189,8 +205,7 @@ def classify_by_rules(text: str) -> RouteDecision | None:
         return RouteDecision(
             route=Route.general, confidence=RULE_CONFIDENCE, decided_by="rules", reason=DATE_REASON
         )
-    asks_web = any(p.search(text) for p in ROUTE_RULES[0][1])  # "tìm trên mạng" stays web
-    if not asks_web and any(p.search(text) for p in STUDY_PATTERNS):
+    if _plan_in_words(text):
         return RouteDecision(
             route=Route.explain, confidence=RULE_CONFIDENCE, decided_by="rules", reason=STUDY_REASON
         )

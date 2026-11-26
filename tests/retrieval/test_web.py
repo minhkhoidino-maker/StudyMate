@@ -166,6 +166,11 @@ def test_next_step_buttons_name_the_topic_only(signed_in: TestClient, fake_web: 
         "search online for the answers to my homework",
         "look up the exam solutions on the web for me",
         "tra google lời giải bài tập lớn môn OOP",
+        # 2026-11-26 review: the common English ways to name a test or lab are still graded work
+        "search online for the answers to the test",
+        "search online for test answers",
+        "find the answers to my chemistry test online",
+        "look up the answers to this week's lab online",
     ],
 )
 def test_web_search_for_graded_answers_is_declined(text: str) -> None:
@@ -185,6 +190,7 @@ def test_web_search_for_graded_answers_is_declined(text: str) -> None:
         # software tests and lab safety are not graded work
         "search online for solutions to failing tests in pytest",
         "search the web for answers to common lab safety questions",
+        "search online for unit test examples with solutions",
     ],
 )
 def test_ordinary_web_searches_are_not_declined(text: str) -> None:
