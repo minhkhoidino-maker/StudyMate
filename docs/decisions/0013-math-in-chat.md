@@ -29,3 +29,12 @@ analysis answers are full of formulas, so plain text is hard to read.
 ## Consequences
 Formulas are readable in both themes and on phones (checked on the local app at 375 px, light,
 and at desktop width, dark). Exam pages and other Markdown views are not changed.
+
+## Update 2026-11-26 (Khôi, review of PR #34)
+With the real Gemini model the answer wrote `$k$`, `$n = 5$` and a line `$$C_n^k = …$$`: the
+single-dollar formulas stayed raw text and the `$$` line was drawn small, inline. `mathToDollars`
+now also turns a `$ … $` pair into math the pandoc way (no space just inside the dollars, no
+digit right after the closing one, so "$5", "$5 and $10" and "$5-$10" stay text) and a `$$ … $$`
+alone on a line into a block. Correction to the Decision above: the app has no code splitting,
+so KaTeX's script and CSS are in the main bundle of every page; only its fonts load when a
+formula is shown.
