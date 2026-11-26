@@ -41,6 +41,7 @@ type Turn = {
   text: string
   response?: ChatResponse
   messageId?: number | null
+  streamed?: boolean // CHT-01: already shown while written, so no entrance animation
 }
 type Level = Model<'ExplainLevel'>
 type Props = {
@@ -282,9 +283,10 @@ export function ChatThread({
       setConversationId(res.conversation_id)
       onConversation?.(res.conversation_id)
     }
+    const streamed = send.finishLive() // same update as the new turn: the text never blinks
     setTurns((prev) => [
       ...prev,
-      { role: 'assistant', text: res.text, response: res, messageId: res.message_id },
+      { role: 'assistant', text: res.text, response: res, messageId: res.message_id, streamed },
     ])
   }
 
@@ -393,7 +395,7 @@ export function ChatThread({
             ) : (
               <motion.article
                 key={i}
-                initial={{ opacity: 0, y: 8 }}
+                initial={turn.streamed ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
                 className="group flex gap-3"
@@ -479,7 +481,7 @@ export function ChatThread({
               </motion.article>
             ),
           )}
-          {send.isPending && send.live.text && (
+          {send.live.text && (
             <article aria-busy="true" className="flex gap-3">
               <span aria-hidden className="mt-0.5 shrink-0">
                 <Mascot size={compact ? 28 : 32} mood="think" />
