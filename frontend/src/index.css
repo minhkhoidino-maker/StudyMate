@@ -63,7 +63,6 @@ body {
   outline-offset: 2px;
 }
 
-/* Press feedback for every button-like control (emil-design-eng) */
 /* CHT-01: a long formula scrolls sideways inside its answer instead of widening the chat */
 .chat-markdown .katex-display {
   overflow-x: auto;
@@ -71,6 +70,7 @@ body {
   padding-block: 0.25rem;
 }
 
+/* Press feedback for every button-like control (emil-design-eng) */
 .pressable {
   transition:
     transform var(--dur-press) var(--ease-out),
