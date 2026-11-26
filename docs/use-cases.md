@@ -59,7 +59,7 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | CHT-03 | Open a cited source | Must | 4 | M3 | Chip "file.pdf, p. 12" opens Library viewer at that page with passage highlighted; deleted file → "source no longer available" |
 | CHT-04 | Clarify a vague request | Must | 5 | L | One question with quick-reply chips (Plan my week / Find material / Explain / Quiz me); max one clarifying question, then best possible answer |
 | CHT-05 | Decline or redirect | Must | 5 | L | "Write my lab report", harmful requests and attempts to change the AI's instructions → polite decline with a short reason + offer to explain or schedule; short harmless general question ("What holiday is today?") → brief real answer, not labelled as from files, plus one line back to study when natural; large unrelated task → list what StudyMate can do; all logged as SafetyEvent. *Changed 2026-11-08 ([ADR 0006](decisions/0006-general-questions-carve-out.md)); built 2026-11-20 as route `general` (date/time answered by code)* |
-| CHT-06 | Quiz in chat | Should | 6 | M4 | "Quiz me on recursion" → 5 questions one at a time, buttons, instant feedback, score saved; only from user's files / shared library |
+| CHT-06 | Quiz in chat | Should | 6 | M4 | "Quiz me on recursion" → 5 questions one at a time, buttons, instant feedback, score saved; only from user's files |
 | CHT-07 | Chat about a file | Should | 6 | M3 | Attached file indexed first ("processing…"); answer cites pages of that file only |
 | CHT-08 | Manage conversations | Should | 6 | L | Rename, search, pin, delete, new chat; deleting removes its messages from evaluation logs too |
 | CHT-09 | Rate an answer | Should | 6 | M5 | Thumbs up/down; down asks reason (wrong / not_from_files / unclear / unsafe); feeds error taxonomy |
@@ -93,7 +93,7 @@ gives the same plan.** The exact algorithm is in [planner.md](planner.md).
 
 ## 5. Exams (EXM)
 
-Every generated question must trace to a page of the user's files or the shared library;
+Every generated question must trace to a page of the user's own files;
 questions without a valid `source_chunk_id` are discarded.
 
 | ID | Use case | Pri | Wk | Owner | Accept |
@@ -141,7 +141,7 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | LIB-08 | Summary + key terms | Should | 6 | M3 | 5 bullets + 10 terms, each with page; generated once, cached in `files.summary` |
 | LIB-09 | Storage quota | Should | 6 | M3 | 200 MB/user; warn at 90 %; block at 100 % |
 | LIB-10 | Saved tests folder | Should | 7 | M4+M3 | Exams + attempts listed under Tests; open, retake, duplicate, delete |
-| LIB-11 | Shared course library | Should | 6 | M3 | Read-only for all; `user_id = None`; source, license, date shown (provenance) |
+| LIB-11 | Shared course library (dropped) | – | – | M3 | Dropped by the lead on 2026-11-26 ([ADR 0015](decisions/0015-drop-shared-library.md)): every file belongs to one student. Was: read-only for all; `user_id = None`; source, license, date shown |
 | LIB-12 | Highlight + note | Could | – | M3 | Private, searchable notes |
 | LIB-13 | Photo of handwritten notes | Could | – | M3 | Upload PNG/JPG/WEBP → Gemini reads the text (via `src/ai/llm.py`) → indexed like any file; confidence shown, warning below 0.6; without the AI the file fails with a Retry hint |
 
@@ -206,13 +206,13 @@ added). SET-01 is counted Must in the spec.
 Checked by Khôi (lead) with Claude Code on 2026-11-20 against the code at `4b63a48` (after PR #9),
 with `pytest` (267 passed) and a browser run of every page. "Built by" names the people and the
 [LOGBOOK.md](../LOGBOOK.md) rows (r1 = row 1); the first version of almost every use case came from
-the lead's scaffold sessions (rows 1–11). Member 3 and member 5 have built nothing yet. Update a row
-in the same PR that changes the status.
+the lead's scaffold sessions (rows 1–11). Member 3 (Quan) first built in PR #46 (row 104); member 5
+(Hà) worked with Khoa in the Fifth week (row 106). Update a row in the same PR that changes the status.
 
 ✅ works in the review (this is not the full "done" definition of AGENTS.md section 8) ·
 🟡 partly: an acceptance rule fails or is missing · ⬜ not built · ⏸ deferred or skipped by the lead
 
-Totals: ✅ 93 · 🟡 4 · ⬜ 3 · ⏸ 2 = 102 (after the 2026-11-21 fixes, row 49).
+Totals: ✅ 92 · 🟡 4 · ⬜ 3 · ⏸ 3 = 102 (after LIB-11 was dropped on 2026-11-26, row 105).
 
 | ID | Status | Built by | Notes from the 2026-11-20 check |
 |---|---|---|---|
@@ -281,7 +281,7 @@ Totals: ✅ 93 · 🟡 4 · ⬜ 3 · ⏸ 2 = 102 (after the 2026-11-21 fixes, ro
 | EXM-18 | ✅ | Khoa (r43) | Rewording not yet tried with real Gemini (r43) |
 | EXM-19 | ✅ | Khoa (r43) | |
 | EXM-20 | ✅ | Khoa (r43) | |
-| EXM-21 | ✅ | Khoa (r43, r44) | |
+| EXM-21 | ✅ | Khoa (r43, r44); Quan (r104) | Up to 5 matching lecture pages per question (`GET /questions/{id}/references`, r104) |
 | EXM-22 | ✅ | Khoa (r44) | |
 | EXM-23 | ✅ | Khoa (r43, r44) | |
 | EXM-24 | ✅ | Khoa (r44) | Essay grading not yet tried with real Gemini (r44) |
@@ -289,14 +289,14 @@ Totals: ✅ 93 · 🟡 4 · ⬜ 3 · ⏸ 2 = 102 (after the 2026-11-21 fixes, ro
 | LIB-01 | ✅ | Khôi (r4, r5); Khoa (r44) | |
 | LIB-02 | ✅ | Khôi (r4); Khôi (r49) | Fixed 2026-11-21 (r49): a chunk's overlap starts at the beginning of a word |
 | LIB-03 | ✅ | Khôi (r1, r4) | |
-| LIB-04 | ✅ | Khôi (r4, r5) | |
-| LIB-05 | ✅ | Khôi (r5, r9) | |
+| LIB-04 | ✅ | Khôi (r4, r5); Quan (r104) | Select several files and delete them at once (r104) |
+| LIB-05 | ✅ | Khôi (r5, r9); Quan (r104) | Files not opened for 7 days are listed first as "needs review" (r104) |
 | LIB-06 | ✅ | Khôi (r4, r6); Khôi (r49) | Vietnamese queries on English notes: hit@3 0.00 offline; the top-bar search never searches exams or chats. The top-bar search works while the Library is open since r49 |
 | LIB-07 | ✅ | Khôi (r4, r5) | |
-| LIB-08 | ✅ | Khôi (r4, r5) | Good summary with real Gemini, but it took 91 s |
+| LIB-08 | ✅ | Khôi (r4, r5); Quan (r104) | Good summary with real Gemini, but it took 91 s. Cheat sheet (formulas and terms, editable) and AI tags on upload (r104) |
 | LIB-09 | ✅ | Khôi (r4, r5) | |
 | LIB-10 | ✅ | Khôi (r4, r5); Khoa (r44) | |
-| LIB-11 | ✅ | Khôi (r4) | |
+| LIB-11 | ⏸ | Khôi (r4); Quan (r104) | Dropped by the lead on 2026-11-26 (ADR 0015); removed in PR #46 and its follow-up (r105) |
 | LIB-12 | 🟡 | Khôi (r6) | Notes are kept in the browser only; the student cannot highlight text (only cited passages are highlighted) |
 | LIB-13 | ✅ | Khôi (r7) | |
 | PRG-01 | ✅ | Khôi (r4, r5) | |

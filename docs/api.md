@@ -11,7 +11,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 
 - **Auth:** cookie `sm_session` (httpOnly, SameSite=Lax), set by sign-up/sign-in. Every endpoint
   except those marked *public* needs it; missing/expired → `401 UNAUTHORIZED`.
-- **Ownership:** a user only sees their own rows (plus shared library files). Someone else's id → `404`.
+- **Ownership:** a user only sees their own rows (there is no shared library, ADR 0015). Someone else's id → `404`.
 - **Create** → `201` + object. **Update** = `PATCH` with `XUpdate` (only sent fields change) → `200`.
   **Delete** → `204`. Lists return a JSON array (no pagination in MVP; max 500 rows).
 - **Datetimes** ISO 8601 with offset (`2026-10-31T23:59:00+07:00` accepted, returned as UTC `Z`).

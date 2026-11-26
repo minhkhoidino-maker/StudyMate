@@ -223,14 +223,15 @@ The two result files side by side are the "before/after" comparison for the repo
 file and write both numbers in [LOGBOOK.md](LOGBOOK.md). Details:
 [docs/evaluation.md](docs/evaluation.md).
 
-## Sample data: guest, demo and shared library (optional)
+## Sample data: guest and demo (optional)
 
 - **Continue as guest** (sign-in page): a private test account with sample courses, tasks and
   free time, kept for 7 days. Nothing to install.
 - **Demo student** (read-only, ACC-08): `python -m src.seed --demo`, then "Try the demo". Run it
   again any time to reset the demo.
-- **Shared course library** (LIB-11): `python -m src.seed --shared` loads the notes in
-  `eval/corpus/` for every user (read-only).
+- **Old shared course library**: LIB-11 was dropped ([ADR 0015](docs/decisions/0015-drop-shared-library.md)).
+  A database that was seeded with `--shared` keeps those files hidden; delete them once, after a
+  backup of `data/studymate.db`, with `python -m src.seed --drop-shared`.
 - **Password reset** without a mail server: the reset link is printed in the backend terminal.
 
 Two more benchmarks work the same way: `python -m eval.run_retrieval` (finding the right page in

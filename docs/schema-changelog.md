@@ -3,6 +3,25 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.15, 2026-11-26 (Quan, M3; reviewed by the lead): cheat sheet, review reminder, no shared library
+
+For LIB-08 (cheat sheet), LIB-05 (review reminder) and [ADR 0015](decisions/0015-drop-shared-library.md).
+These changes came inside the feature PR #46, not in a separate schema PR; the lead reviewed and
+accepted them there. Two nullable columns on `files`, added by `init_db` on start (old rows: no
+cheat sheet, `last_opened_at` NULL); no table dropped, no column changed. Tried on a database made
+by the v1.14 code (27 tables): row counts unchanged, `PRAGMA integrity_check` and
+`foreign_key_check` pass, a second start changes nothing. Marked `# v1.15` in the code where a
+field changed meaning.
+
+| Change | Why (use case) |
+|---|---|
+| `StoredFile.last_opened_at` + column `files.last_opened_at` (now on new rows) | When the student last opened the file, set by `POST /files/{id}/open` (LIB-05) |
+| `StoredFile.needs_review` (computed by `StoredFileRow.needs_review`, not stored): ready and more than 7 days since opened, or since upload when never opened | Files to look at again are listed first. Old rows have no `last_opened_at`, so on the first start every file older than 7 days is flagged at once (accepted by the lead) |
+| `StoredFileRow.cheat_sheet` (internal JSON column) | The stored `FileCheatSheet`, made on upload or the first time the tab opens (LIB-08) |
+| `FormulaItem {name, latex, description, page}`, `TermItem {term, definition, page}`, `FileCheatSheet {file_id, formulas, terms}`, `FileCheatSheetUpdate {formulas?, terms?}` | `GET` / `PATCH /files/{id}/cheat-sheet` (LIB-08) |
+| `FileAnalysis {tags, formulas, terms}` | One AI call on upload gives the tags and the cheat sheet (LIB-08), validated like every `generate_json` result |
+| Comments only: `StoredFile.user_id` is always the owner; `source` and `license` are unused | ADR 0015 drops the shared library (`user_id = None`); the columns stay so no table is rebuilt on the live database |
+
 ## v1.14, 2026-11-26 (Khoa, M4): chat answers that appear while they are written
 
 For CHT-01 / [ADR 0014](decisions/0014-chat-streaming.md): the chat waited 5–15 s and then
