@@ -370,6 +370,9 @@ class RequestLogRow(Base):
     latency_ms: Mapped[int] = mapped_column(Integer)
     error_code: Mapped[str | None] = mapped_column(String(40), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    provider: Mapped[str | None] = mapped_column(String(20), nullable=True)  # v1.12
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)  # v1.12
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)  # v1.12
 
 
 class SafetyEventRow(Base):

@@ -1055,8 +1055,22 @@
       "gemini": "Google Gemini",
       "groq": "Groq",
       "mistral": "Mistral",
-      "deepseek": "DeepSeek"
+      "deepseek": "DeepSeek",
+      "cloudflare": "Cloudflare",
+      "github": "GitHub Models"
     },
     "deleteConfirm": "Click again to remove the key"
+  },
+  "aiUsage": {
+    "title": "AI usage",
+    "intro": "Tokens your chats used, per AI service. Tokens are the pieces of text the AI reads and writes; each free service limits tokens per minute, and StudyMate moves to another service when one runs out. Chat only; exams and file summaries are not counted yet.",
+    "today": "Today",
+    "week": "Last 7 days",
+    "none": "No chat has used the AI yet.",
+    "requests_one": "{{count}} chat request",
+    "requests_other": "{{count}} chat requests",
+    "tokens": "{{total}} tokens ({{sent}} sent, {{answered}} answered)",
+    "limit": "Free limit: {{limit}} tokens per minute",
+    "ownKey": "Your key ({{name}})"
   }
 }

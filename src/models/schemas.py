@@ -856,6 +856,22 @@ class RequestLog(Schema):  # one row per chat request; feeds evaluation (R8, CHT
     latency_ms: int
     error_code: str | None = None
     created_at: datetime
+    provider: str | None = None  # v1.12: the service that answered ("groq", "gemini", "user")
+    tokens_in: int = 0  # v1.12: prompt tokens the providers reported for this request
+    tokens_out: int = 0  # v1.12: answer tokens
+
+
+class AiProviderUsage(Schema):  # v1.12: one service's share of the student's chat requests
+    provider: str
+    requests: int
+    tokens_in: int
+    tokens_out: int
+    tokens_per_minute: int | None = None  # known free-tier limit, None when not published
+
+
+class AiUsage(Schema):  # v1.12: GET /settings/ai-usage, the Settings "AI usage" section
+    today: list[AiProviderUsage] = []  # local day in APP_TIMEZONE, most tokens first
+    last_7_days: list[AiProviderUsage] = []
 
 
 class SafetyEvent(Schema):  # red-team log (CHT-05, LIB-03)

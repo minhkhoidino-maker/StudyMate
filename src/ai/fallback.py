@@ -64,6 +64,12 @@ class FallbackClient(LLMClient):
         ready = [c for c in clients if self._resting_until.get(c.name, 0.0) <= now]
         return ready + [c for c in clients if c not in ready]
 
+    def _collect_usage(self, client: LLMClient) -> None:
+        """Move the tokens a provider reported into this request's totals (SET-05)."""
+        for name, (tokens_in, tokens_out) in client.usage.items():
+            self.add_usage(tokens_in, tokens_out, name)
+        client.usage, client.tokens_in, client.tokens_out = {}, 0, 0
+
     def _first_answer(self, clients: list[LLMClient], hook: str, *args):
         errors = []
         for attempt, client in enumerate(self._ordered(clients)):
@@ -72,6 +78,7 @@ class FallbackClient(LLMClient):
             try:
                 result = getattr(client, hook)(*args)
             except LLMError as exc:
+                self._collect_usage(client)
                 self.calls += _take_pick_calls(client)
                 errors.append(f"{client.name}: {exc}")
                 if exc.code == "LLM_UNAVAILABLE":
@@ -79,6 +86,7 @@ class FallbackClient(LLMClient):
                     self._resting_until[client.name] = time.monotonic() + rest
                 log.warning("AI provider %s failed (%s); trying the next one", client.name, exc)
                 continue
+            self._collect_usage(client)
             self.calls += _take_pick_calls(client)
             self._resting_until.pop(client.name, None)
             self.answered_by = client.name

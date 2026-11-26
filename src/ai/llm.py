@@ -40,6 +40,25 @@ class LLMClient:
 
     def __init__(self) -> None:
         self.calls = 0  # counted into RequestLog.llm_calls
+        self.tokens_in = 0  # v1.12: prompt tokens the provider reported (SET-05)
+        self.tokens_out = 0  # v1.12: answer tokens
+        self.usage: dict[str, list[int]] = {}  # provider name → [tokens_in, tokens_out]
+
+    def add_usage(self, tokens_in: int | None, tokens_out: int | None, name: str = "") -> None:
+        """Count the tokens one answer used, as the provider reported them (SET-05)."""
+        tin, tout = int(tokens_in or 0), int(tokens_out or 0)
+        self.tokens_in += tin
+        self.tokens_out += tout
+        row = self.usage.setdefault(name or self.name, [0, 0])
+        row[0] += tin
+        row[1] += tout
+
+    @property
+    def main_provider(self) -> str | None:
+        """The provider that used the most tokens in this request, for RequestLog (SET-05)."""
+        if not self.usage:
+            return None
+        return max(self.usage, key=lambda name: sum(self.usage[name]))
 
     # --- provider hooks -------------------------------------------------------------------
     def _raw_text(self, system: str, user: str, json_mode: bool) -> str:

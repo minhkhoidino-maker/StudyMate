@@ -1055,8 +1055,22 @@
       "gemini": "Google Gemini",
       "groq": "Groq",
       "mistral": "Mistral",
-      "deepseek": "DeepSeek"
+      "deepseek": "DeepSeek",
+      "cloudflare": "Cloudflare",
+      "github": "GitHub Models"
     },
     "deleteConfirm": "Bấm lần nữa để xóa key"
+  },
+  "aiUsage": {
+    "title": "Lượng AI đã dùng",
+    "intro": "Số token các cuộc chat của bạn đã dùng, theo từng dịch vụ AI. Token là các mẩu chữ AI đọc và viết; mỗi dịch vụ miễn phí giới hạn số token mỗi phút, vượt quá thì StudyMate tự chuyển sang dịch vụ khác. Chỉ tính chat, chưa tính đề thi và tóm tắt file.",
+    "today": "Hôm nay",
+    "week": "7 ngày qua",
+    "none": "Chưa có lượt chat nào dùng AI.",
+    "requests_one": "{{count}} lượt chat",
+    "requests_other": "{{count}} lượt chat",
+    "tokens": "{{total}} token ({{sent}} gửi đi, {{answered}} trả lời)",
+    "limit": "Giới hạn miễn phí: {{limit}} token mỗi phút",
+    "ownKey": "Key của bạn ({{name}})"
   }
 }

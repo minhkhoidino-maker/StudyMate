@@ -88,9 +88,12 @@ class OpenAICompatClient(LLMClient):
         if reply.status_code != 200:
             raise LLMError("LLM_UNAVAILABLE", _http_error(self.name, reply))
         try:
-            text = reply.json()["choices"][0]["message"]["content"]
+            data = reply.json()
+            text = data["choices"][0]["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an unexpected reply") from exc
+        usage = data.get("usage") or {}
+        self.add_usage(usage.get("prompt_tokens"), usage.get("completion_tokens"))  # SET-05
         if not text:
             raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an empty answer")
         return text
