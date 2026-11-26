@@ -39,7 +39,10 @@ it fails (`compose_answer`), so a streamed first draft can differ from the store
   to follow.
 
 ## Consequences
-On the local app with Groq the first words appeared after about 2 s instead of the whole answer
-after about 3.5 s; a 900-character answer grew in 18 visible steps. Action cards, supporter replies
+Measured once on the local app with Groq (2026-11-26): the "understanding" step showed after
+0.8 s, the first words after 3.0 s and the whole 980-character answer at 3.4 s, so with a fast
+model the gain is the visible steps more than the time; it grows with slower models and longer
+answers, which was not measured yet. In the browser a 920-character answer grew in 18 visible
+steps. Action cards, supporter replies
 and code-made answers still arrive at once (they are short or not free text). Streaming through
 Gemini, OpenRouter and Cloudflare is written but was not tried on the real services yet.
