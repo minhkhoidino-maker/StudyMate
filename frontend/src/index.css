@@ -20,6 +20,13 @@
   --color-warn-soft: var(--color-warn-soft);
   --color-danger: var(--color-danger);
   --color-danger-soft: var(--color-danger-soft);
+  --color-icon-dashboard: var(--color-icon-dashboard);
+  --color-icon-chat: var(--color-icon-chat);
+  --color-icon-schedule: var(--color-icon-schedule);
+  --color-icon-exams: var(--color-icon-exams);
+  --color-icon-library: var(--color-icon-library);
+  --color-icon-progress: var(--color-icon-progress);
+  --color-icon-shop: var(--color-icon-shop);
   --color-sun: var(--color-sun);
   --color-sun-ink: var(--color-sun-ink);
   --color-sun-soft: var(--color-sun-soft);

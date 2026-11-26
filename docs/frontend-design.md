@@ -34,18 +34,24 @@ AI tools without skill support: open the `SKILL.md` file and follow it as instru
 
 | Role | Tailwind class | Light | Dark |
 |---|---|---|---|
-| Frame ground | `bg-frame` | #f3f3f0 | #121315 |
-| Page sheet | `bg-surface` | #ffffff | #18191c |
-| Raised block / active pill / chips | `bg-surface-2` | #ecece8 | #222429 |
-| Hover on surface-2 | `bg-surface-3` | #e2e2dd | #2b2e34 |
-| Text | `text-ink` | #16181c | #ecedef |
-| Secondary text | `text-muted` | #5a5f67 | #9aa0a8 |
-| Form/table lines only | `border-line` | #d9d9d3 | #33363c |
-| Accent (primary action, selection) | `bg-accent` / `text-accent` | #1f56d6 | #6f9bff |
+| Frame ground | `bg-frame` | #eaf4f2 | #0e1617 |
+| Page sheet | `bg-surface` | #ffffff | #131d1e |
+| Raised block / active pill / chips | `bg-surface-2` | #e3f1ef | #1b2829 |
+| Hover on surface-2 | `bg-surface-3` | #d3e8e5 | #243334 |
+| Text | `text-ink` | #0e2224 | #e8f1f0 |
+| Secondary text | `text-muted` | #4f6466 | #93a8a7 |
+| Form/table lines only | `border-line` | #cfe2df | #2c3c3d |
+| Accent (primary action, selection) | `bg-accent` / `text-accent` | #0d7175 (teal) | #4fc9c4 |
 | Status | `text-ok` `text-warn` `text-danger` (+ `-soft` backgrounds) | green / amber / red | |
 
-Course colors (user-chosen `Course.color`) are the only other colors allowed, used for session
-cards and course dots, never for text on white.
+Course colors (user-chosen `Course.color`) are used for session cards and course dots, never for
+text on white.
+
+**"Bạc hà" (mint) palette, 2026-11-26** (chosen by Khôi and Khoa): cool teal-tinted grounds and a teal
+accent replace the warm beige and blue of v1.6. Each main section's **icon** has its own color,
+`text-icon-{dashboard,chat,schedule,exams,library,progress,shop}` (teal, sky, green, amber, rose,
+coral, gold), on the glyph only (never a tinted square), at least 3:1 against `frame` and
+`surface-2` in both themes. Labels stay `ink` / `muted`.
 
 ## Type
 

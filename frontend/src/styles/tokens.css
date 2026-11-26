@@ -6,19 +6,20 @@
 
 :root {
   /* Ground, surfaces, ink. Surfaces are separated by tone steps, not lines or shadows. */
-  --color-frame: #f4f1ea; /* sidebar + top bar ground; v1.6 warmer (IDEA-003 playful look) */
+  /* 2026-11-26 "Bạc hà" (mint): cool teal-tinted grounds instead of the warm beige of v1.6 */
+  --color-frame: #eaf4f2; /* sidebar + top bar ground */
   --color-surface: #ffffff; /* the page sheet */
-  --color-surface-2: #efebe3; /* raised blocks on the sheet, active nav pill, inputs */
-  --color-surface-3: #e4dfd5; /* hover on surface-2 */
-  --color-ink: #16181c;
-  --color-muted: #5a5f67;
-  --color-line: #dcd6ca; /* form fields and real tables only */
+  --color-surface-2: #e3f1ef; /* raised blocks on the sheet, active nav pill, inputs */
+  --color-surface-3: #d3e8e5; /* hover on surface-2 */
+  --color-ink: #0e2224;
+  --color-muted: #4f6466;
+  --color-line: #cfe2df; /* form fields and real tables only */
 
-  /* One accent: the primary action and the current selection. Not violet or indigo. */
-  --color-accent: #1f56d6;
-  --color-accent-hover: #1946b3;
+  /* One accent: the primary action and the current selection. Teal; not violet or indigo. */
+  --color-accent: #0d7175;
+  --color-accent-hover: #095a5d;
   --color-accent-ink: #ffffff;
-  --color-accent-soft: #e4ebfb;
+  --color-accent-soft: #d8eeec;
 
   /* Status (deadline risk DSH-02, file badges, results) */
   --color-ok: #1d7a46;
@@ -28,7 +29,17 @@
   --color-danger: #c2352b;
   --color-danger-soft: #f9e2df;
 
-  --color-focus: #1f56d6;
+  --color-focus: #0d7175;
+
+  /* 2026-11-26: each main section's icon has its own color (glyph only, never a tinted square).
+     At least 3:1 against frame and surface-2 in both themes. */
+  --color-icon-dashboard: #0f7c80;
+  --color-icon-chat: #2c74d0;
+  --color-icon-schedule: #2a8f5a;
+  --color-icon-exams: #b06a0c;
+  --color-icon-library: #b0457a;
+  --color-icon-progress: #cf4f42;
+  --color-icon-shop: #a87700;
 
   /* v1.6 (IDEA-003): playful extras for coins, streaks, rewards and the penguin mascot.
      Use them for fun moments only; actions still use the accent. */
@@ -69,18 +80,18 @@
 }
 
 :root[data-theme='dark'] {
-  --color-frame: #121315;
-  --color-surface: #18191c;
-  --color-surface-2: #222429;
-  --color-surface-3: #2b2e34;
-  --color-ink: #ecedef;
-  --color-muted: #9aa0a8;
-  --color-line: #33363c;
+  --color-frame: #0e1617;
+  --color-surface: #131d1e;
+  --color-surface-2: #1b2829;
+  --color-surface-3: #243334;
+  --color-ink: #e8f1f0;
+  --color-muted: #93a8a7;
+  --color-line: #2c3c3d;
 
-  --color-accent: #6f9bff;
-  --color-accent-hover: #8daeff;
-  --color-accent-ink: #0d1424;
-  --color-accent-soft: #1d2a47;
+  --color-accent: #4fc9c4;
+  --color-accent-hover: #74d7d3;
+  --color-accent-ink: #062224;
+  --color-accent-soft: #143536;
 
   --color-ok: #5cc48a;
   --color-ok-soft: #173326;
@@ -89,7 +100,15 @@
   --color-danger: #f07a70;
   --color-danger-soft: #3d1c19;
 
-  --color-focus: #8daeff;
+  --color-focus: #74d7d3;
+
+  --color-icon-dashboard: #4fc9c4;
+  --color-icon-chat: #6fb2ff;
+  --color-icon-schedule: #5cc48a;
+  --color-icon-exams: #e3a94a;
+  --color-icon-library: #ec8db8;
+  --color-icon-progress: #ff8a7d;
+  --color-icon-shop: #ffc53d;
 
   --color-sun: #ffc53d;
   --color-sun-ink: #ffe29a;
