@@ -61,7 +61,8 @@ function navClass(collapsed: boolean) {
 }
 
 /** A sidebar label: plain text, or in the folded sidebar a name that shows beside the icon on
- *  hover and keyboard focus (and is always read by screen readers). */
+ *  hover and keyboard focus. Hidden, it is not read; screen readers get the name from the
+ *  link's or button's `aria-label`, which is set while the sidebar is folded. */
 function NavLabel({ text, collapsed }: { text: string; collapsed: boolean }) {
   if (!collapsed) return <>{text}</>
   return (
