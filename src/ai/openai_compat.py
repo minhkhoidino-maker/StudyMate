@@ -5,6 +5,8 @@ Plain HTTP through httpx, so no extra SDK is needed. Text and JSON only: no embe
 from different providers cannot be mixed in one index) and no images (Gemini keeps those).
 """
 
+import time
+
 import httpx
 
 from src.ai.llm import LLMClient, LLMError
@@ -18,18 +20,21 @@ class OpenAICompatClient(LLMClient):
     """Subclasses set `name` and `_config()`; everything else is shared."""
 
     name = "openai"
+    json_mode = True  # sends response_format for JSON; off where the service rejects it
+    picks_model = False  # True: an empty model is chosen by _pick_model on the first call
 
     def __init__(self) -> None:
         super().__init__()
         base_url, api_key, model = self._config()
         if not api_key and self.name != "openai":  # a local Ollama needs no key
             raise LLMError("LLM_UNAVAILABLE", f"{self.name.upper()}_API_KEY is not set in .env")
-        if not base_url or not model:
+        if not base_url or not (model or self.picks_model):
             prefix = self.name.upper()
             raise LLMError(
                 "LLM_UNAVAILABLE", f"{prefix}_BASE_URL or {prefix}_MODEL missing in .env"
             )
         self.model = model
+        self.pick_calls = 0  # test calls made to choose the model, read by FallbackClient
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._timeout = get_settings().LLM_TIMEOUT_S
@@ -39,7 +44,25 @@ class OpenAICompatClient(LLMClient):
         s = get_settings()
         return s.OPENAI_BASE_URL, s.OPENAI_API_KEY, s.OPENAI_MODEL
 
+    def _pick_model(self, tried: list[int]) -> str:
+        """The model to use when none is configured (picks_model providers, ADR 0007)."""
+        raise LLMError("LLM_UNAVAILABLE", f"{self.name.upper()}_MODEL missing in .env")
+
+    def _ensure_model(self) -> None:
+        """Choose the model on first use, not when the client is built: a FallbackClient builds
+        every provider for each chat message, and most messages never reach this one (ADR 0007).
+        The test calls count as LLM calls (R4: RequestLog.llm_calls)."""
+        if self.model:
+            return
+        tried = [0]
+        try:
+            self.model = self._pick_model(tried)
+        finally:
+            self.calls += tried[0]
+            self.pick_calls += tried[0]
+
     def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        self._ensure_model()
         body: dict = {
             "model": self.model,
             "temperature": 0.2,
@@ -48,7 +71,7 @@ class OpenAICompatClient(LLMClient):
                 {"role": "user", "content": user},
             ],
         }
-        if json_mode:
+        if json_mode and self.json_mode:
             body["response_format"] = {"type": "json_object"}
         try:
             reply = httpx.post(self._url, json=body, headers=self._headers, timeout=self._timeout)
@@ -83,13 +106,193 @@ class MistralClient(OpenAICompatClient):
         return MISTRAL_URL, s.MISTRAL_API_KEY, s.MISTRAL_MODEL
 
 
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+FREE_TRIES = 5  # models tried in rank order before a provider is left out
+GITHUB_MODELS_URL = "https://models.github.ai/inference"
+GITHUB_CATALOG_URL = "https://models.github.ai/catalog/models"
+# Used when the catalog cannot be read (on 2026-11-23 it answered a plain "OK"); each id answered
+# a real call that day. The picker still tests them, so a retired id is simply skipped
+GITHUB_FALLBACK_MODELS = [
+    "openai/gpt-5-mini",
+    "openai/gpt-4.1",
+    "openai/gpt-4o",
+    "deepseek/DeepSeek-V3-0324",
+    "openai/gpt-4.1-mini",
+    "meta/Llama-3.3-70B-Instruct",
+]
+CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
+
+
+_PICKED: dict[tuple[str, str, bool], str] = {}  # (provider, key, free_only) -> model that answered
+_PICK_FAILED: dict[tuple[str, str], float] = {}  # (provider, key) -> monotonic time to retry
+
+
+def reset_picks() -> None:
+    """Forget the chosen and the resting team models (tests)."""
+    _PICKED.clear()
+    _PICK_FAILED.clear()
+
+
+def _model_for(provider: str, api_key: str, tried: list[int], free_only: bool = False) -> str:
+    """`_working_model`, remembered per key; a failed pick rests for LLM_COOLDOWN_S seconds, so
+    a provider that is down costs no extra calls on every chat message meanwhile (ADR 0007).
+    `tried[0]` grows by the test calls made now (none when the model is already known)."""
+    known = _PICKED.get((provider, api_key, free_only))
+    if known:
+        return known
+    until = _PICK_FAILED.get((provider, api_key), 0.0)
+    if time.monotonic() < until:
+        raise LLMError(
+            "LLM_UNAVAILABLE", f"{provider}: no working model (resting after a failed pick)"
+        )
+    try:
+        model = _working_model(provider, api_key, free_only, tried)
+    except LLMError:
+        _PICK_FAILED[(provider, api_key)] = time.monotonic() + get_settings().LLM_COOLDOWN_S
+        raise
+    _PICKED[(provider, api_key, free_only)] = model
+    return model
+
+
+def _working_model(provider: str, api_key: str, free_only: bool, tried: list[int]) -> str:
+    """The strongest model of a team provider that answers right now: the provider's model list
+    ranked by name (ai/model_rank), then tried in that order with one tiny call, because popular
+    free models are often busy (429) (ADR 0007). `free_only` keeps OpenRouter's ":free" models.
+    Each test call adds 1 to `tried[0]`. Raises LLMError when the list cannot be read or none of
+    the first FREE_TRIES answers."""
+    from src.ai.model_rank import rank_models
+
+    try:
+        names = list_models(provider, api_key)
+    except LLMError:
+        if provider != "github":
+            raise
+        names = GITHUB_FALLBACK_MODELS
+    if free_only:
+        names = [m for m in names if m.endswith(":free")]
+    ranked = rank_models(names)
+    if not ranked:
+        raise LLMError("LLM_UNAVAILABLE", f"{provider} lists no chat model for this key")
+    errors = []
+    for option in ranked[:FREE_TRIES]:
+        tried[0] += 1
+        try:
+            UserKeyClient(provider, api_key, option.id).generate_text(
+                "Reply with the single word OK.", "ping"
+            )
+            return option.id
+        except LLMError as error:
+            errors.append(f"{option.id}: {error}")
+    raise LLMError("LLM_UNAVAILABLE", f"No {provider} model answered. " + " | ".join(errors))
+
+
+class OpenRouterClient(OpenAICompatClient):
+    """OpenRouter as a team provider; OPENROUTER_MODEL empty = the best free model, chosen the
+    first time OpenRouter is actually asked (ADR 0007)."""
+
+    name = "openrouter"
+    picks_model = True
+
+    def _config(self) -> tuple[str, str, str]:
+        s = get_settings()
+        return OPENROUTER_URL, s.OPENROUTER_API_KEY, s.OPENROUTER_MODEL
+
+    def _pick_model(self, tried: list[int]) -> str:
+        return _model_for("openrouter", get_settings().OPENROUTER_API_KEY, tried, free_only=True)
+
+
+class CloudflareClient(OpenAICompatClient):
+    """Cloudflare Workers AI through its OpenAI-compatible endpoint (needs the account id)."""
+
+    name = "cloudflare"
+    json_mode = (
+        False  # not every Workers AI model accepts response_format; the prompt asks for JSON
+    )
+
+    def _config(self) -> tuple[str, str, str]:
+        s = get_settings()
+        if not s.CLOUDFLARE_ACCOUNT_ID:
+            return "", s.CLOUDFLARE_API_TOKEN, s.CLOUDFLARE_MODEL
+        url = CLOUDFLARE_URL.format(account=s.CLOUDFLARE_ACCOUNT_ID)
+        return url, s.CLOUDFLARE_API_TOKEN, s.CLOUDFLARE_MODEL
+
+
+class GitHubModelsClient(OpenAICompatClient):
+    """GitHub Models (free with a GitHub account): a fine-grained token with "Models: read".
+    GITHUB_MODELS_MODEL empty = the strongest catalog model that answers, chosen the first time
+    GitHub is actually asked (ADR 0007)."""
+
+    name = "github"
+    picks_model = True
+
+    def _config(self) -> tuple[str, str, str]:
+        s = get_settings()
+        return GITHUB_MODELS_URL, s.GITHUB_MODELS_TOKEN, s.GITHUB_MODELS_MODEL
+
+    def _pick_model(self, tried: list[int]) -> str:
+        return _model_for("github", get_settings().GITHUB_MODELS_TOKEN, tried)
+
+
 def _http_error(name: str, reply: httpx.Response) -> str:
     """Status plus the provider's own short message (never the key or the prompt)."""
     try:
-        detail = reply.json().get("error", {})
-        detail = detail.get("message", "") if isinstance(detail, dict) else str(detail)
+        body = reply.json()
     except ValueError:
-        detail = ""
+        body = {}
+    if isinstance(body, list):  # Gemini's OpenAI-compatible endpoint wraps the error in a list
+        body = body[0] if body and isinstance(body[0], dict) else {}
+    detail = body.get("error", {}) if isinstance(body, dict) else ""
+    detail = detail.get("message", "") if isinstance(detail, dict) else str(detail)
     detail = " ".join(str(detail).split())[:200]
     hint = " (quota or rate limit reached)" if reply.status_code == 429 else ""
     return f"{name} error {reply.status_code}{hint}: {detail}".rstrip(": ")
+
+
+# IDEA-005: a student's own key. Every listed service has an OpenAI-compatible endpoint
+USER_KEY_URLS = {
+    "openai": "https://api.openai.com/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
+    "anthropic": "https://api.anthropic.com/v1",
+    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "groq": GROQ_URL,
+    "mistral": MISTRAL_URL,
+    "deepseek": "https://api.deepseek.com/v1",
+    # team providers only (not offered in Settings): used to test their models
+    "github": "https://models.github.ai/inference",
+}
+MODELS_TIMEOUT_S = 15.0
+
+
+class UserKeyClient(OpenAICompatClient):
+    """The student's own key (IDEA-005). `name` carries the user id, so a failing key rests only
+    for that student in FallbackClient, never for the others."""
+
+    def __init__(self, provider: str, api_key: str, model: str, user_id: int = 0) -> None:
+        self.name = f"user{user_id}-{provider}"
+        self._settings = (USER_KEY_URLS[provider], api_key, model)
+        super().__init__()
+
+    def _config(self) -> tuple[str, str, str]:
+        return self._settings
+
+
+def list_models(provider: str, api_key: str) -> list[str]:
+    """Model ids the key can use, from the service's /models list (IDEA-005). Raises LLMError
+    with the service's short message when the key is refused or the service is down."""
+    url = GITHUB_CATALOG_URL if provider == "github" else USER_KEY_URLS[provider] + "/models"
+    headers = {"Authorization": f"Bearer {api_key}"}
+    if provider == "anthropic":  # its /models wants these headers instead of a Bearer token
+        headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+    try:
+        reply = httpx.get(url, headers=headers, timeout=MODELS_TIMEOUT_S)
+    except httpx.HTTPError as exc:
+        raise LLMError("LLM_UNAVAILABLE", f"{provider} unreachable: {type(exc).__name__}") from exc
+    if reply.status_code != 200:
+        raise LLMError("LLM_UNAVAILABLE", _http_error(provider, reply))
+    try:
+        body = reply.json()
+        data = body if isinstance(body, list) else body.get("data", [])  # GitHub: a plain list
+        ids = [str(m["id"]) for m in data if isinstance(m, dict) and m.get("id")]
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise LLMError("LLM_BAD_OUTPUT", f"{provider} returned an unexpected model list") from exc
+    return [i.removeprefix("models/") for i in ids]  # Gemini lists "models/gemini-..."

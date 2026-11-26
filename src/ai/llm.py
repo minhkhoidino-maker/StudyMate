@@ -110,7 +110,16 @@ def load_prompt(name: str) -> str:
     return (PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8")
 
 
-PROVIDERS = ("stub", "gemini", "groq", "mistral", "openai")
+PROVIDERS = (
+    "stub",
+    "gemini",
+    "groq",
+    "mistral",
+    "openrouter",
+    "cloudflare",
+    "github",
+    "openai",
+)
 
 
 @lru_cache
@@ -123,12 +132,15 @@ def _provider(name: str) -> type[LLMClient]:
         from src.ai.stub import StubClient
 
         return StubClient
-    if name in ("groq", "mistral", "openai"):
+    if name in ("groq", "mistral", "openrouter", "cloudflare", "github", "openai"):
         from src.ai import openai_compat
 
         return {
             "groq": openai_compat.GroqClient,
             "mistral": openai_compat.MistralClient,
+            "openrouter": openai_compat.OpenRouterClient,
+            "cloudflare": openai_compat.CloudflareClient,
+            "github": openai_compat.GitHubModelsClient,
             "openai": openai_compat.OpenAICompatClient,
         }[name]
     raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use one or more of: {', '.join(PROVIDERS)}.")
@@ -139,14 +151,45 @@ def provider_names() -> list[str]:
     return [n.strip().lower() for n in get_settings().LLM_PROVIDER.split(",") if n.strip()]
 
 
-def get_llm() -> LLMClient:
+def get_llm(user_key: tuple[str, str, str, int] | None = None) -> LLMClient:
     """Return a fresh client for the configured provider(s) (fresh = per-request call counter).
 
     One name → that provider. Several names → a FallbackClient that tries them in order.
+    `user_key` = (provider, api_key, model, user_id): the student's own key (IDEA-005), tried
+    before the team's providers, which stay as the fallback.
     """
     names = provider_names() or ["stub"]
-    if len(names) == 1:
+    first: list[LLMClient] = []
+    if user_key:
+        from src.ai.openai_compat import UserKeyClient
+
+        provider, api_key, model, user_id = user_key
+        try:
+            first.append(UserKeyClient(provider, api_key, model, user_id))
+        except LLMError:
+            pass  # an unusable stored key: the team's providers answer
+    if len(names) == 1 and not first:
         return _provider(names[0])()
     from src.ai.fallback import FallbackClient
 
-    return FallbackClient(names)
+    return FallbackClient(names, first=first)
+
+
+# --- IDEA-005: checks for a student's own key ------------------------------------------------
+ANTHROPIC_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
+
+
+def list_user_models(provider: str, api_key: str) -> list[str]:
+    """Model ids the student's key can use (IDEA-005). Raises LLMError when the key is refused."""
+    from src.ai.openai_compat import list_models
+
+    return list_models(provider, api_key)
+
+
+def ping_user_key(provider: str, api_key: str, model: str, user_id: int = 0) -> None:
+    """One tiny call with the student's key and model (IDEA-005). Raises LLMError on failure."""
+    from src.ai.openai_compat import UserKeyClient
+
+    UserKeyClient(provider, api_key, model, user_id).generate_text(
+        "Reply with the single word OK.", "ping"
+    )

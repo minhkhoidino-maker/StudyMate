@@ -132,6 +132,58 @@ export interface paths {
     patch: operations['update_study_preferences_api_v1_settings_study_preferences_patch']
     trace?: never
   }
+  '/api/v1/settings/ai-key': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Ai Key
+     * @description The student's own AI key: provider, model, last 4 characters, status (IDEA-005).
+     */
+    get: operations['get_ai_key_api_v1_settings_ai_key_get']
+    /**
+     * Save Ai Key
+     * @description Test and save the student's own AI key, encrypted (IDEA-005).
+     */
+    put: operations['save_ai_key_api_v1_settings_ai_key_put']
+    post?: never
+    /**
+     * Delete Ai Key
+     * @description Forget the student's own AI key (IDEA-005).
+     */
+    delete: operations['delete_ai_key_api_v1_settings_ai_key_delete']
+    options?: never
+    head?: never
+    /**
+     * Update Ai Key
+     * @description Use another model of the saved key (IDEA-005).
+     */
+    patch: operations['update_ai_key_api_v1_settings_ai_key_patch']
+    trace?: never
+  }
+  '/api/v1/settings/ai-key/test': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Test Ai Key
+     * @description Call the saved key once and record whether it works (IDEA-005).
+     */
+    post: operations['test_ai_key_api_v1_settings_ai_key_test_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/demo': {
     parameters: {
       query?: never
@@ -1774,6 +1826,58 @@ export interface components {
       | 'task_delete'
       | 'session_change'
       | 'task_pick'
+    /** AiKeyCreate */
+    AiKeyCreate: {
+      provider: components['schemas']['AiKeyProvider']
+      /** Api Key */
+      api_key: string
+      /** Model */
+      model?: string | null
+    }
+    /**
+     * AiKeyProvider
+     * @enum {string}
+     */
+    AiKeyProvider:
+      'openai' | 'openrouter' | 'anthropic' | 'gemini' | 'groq' | 'mistral' | 'deepseek'
+    /** AiKeyPublic */
+    AiKeyPublic: {
+      provider: components['schemas']['AiKeyProvider']
+      /** Model */
+      model: string
+      /** Key Hint */
+      key_hint: string
+      status: components['schemas']['AiKeyStatus']
+      /**
+       * Message
+       * @default
+       */
+      message: string
+      /**
+       * Models
+       * @default []
+       */
+      models: components['schemas']['AiModelOption'][]
+      /** Checked At */
+      checked_at?: string | null
+    }
+    /**
+     * AiKeyStatus
+     * @enum {string}
+     */
+    AiKeyStatus: 'ok' | 'failed'
+    /** AiKeyUpdate */
+    AiKeyUpdate: {
+      /** Model */
+      model: string
+    }
+    /** AiModelOption */
+    AiModelOption: {
+      /** Id */
+      id: string
+      /** Score */
+      score: number
+    }
     /** Answer */
     Answer: {
       /** Question Id */
@@ -2506,6 +2610,11 @@ export interface components {
       sources: components['schemas']['Source'][]
       action?: components['schemas']['ActionCard'] | null
       /**
+       * Web Sources
+       * @default []
+       */
+      web_sources: components['schemas']['WebSource'][]
+      /**
        * Created At
        * Format: date-time
        */
@@ -2874,6 +2983,11 @@ export interface components {
       message_id?: number | null
       /** Decided By */
       decided_by?: string | null
+      /**
+       * Web Sources
+       * @default []
+       */
+      web_sources: components['schemas']['WebSource'][]
     }
     /** RestInterval */
     RestInterval: {
@@ -2907,6 +3021,7 @@ export interface components {
       | 'decline'
       | 'fallback'
       | 'general'
+      | 'web'
     /** RubricCriterion */
     RubricCriterion: {
       /** Name */
@@ -3499,6 +3614,18 @@ export interface components {
        */
       num_questions: number
     }
+    /** WebSource */
+    WebSource: {
+      /** Title */
+      title: string
+      /** Url */
+      url: string
+      /**
+       * Snippet
+       * @default
+       */
+      snippet: string
+    }
     /** WeekProgress */
     WeekProgress: {
       /**
@@ -3773,6 +3900,167 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['StudyPreferences']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_ai_key_api_v1_settings_ai_key_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiKeyPublic'] | null
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  save_ai_key_api_v1_settings_ai_key_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AiKeyCreate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiKeyPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_ai_key_api_v1_settings_ai_key_delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_ai_key_api_v1_settings_ai_key_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AiKeyUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiKeyPublic']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  test_ai_key_api_v1_settings_ai_key_test_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AiKeyPublic']
         }
       }
       /** @description Validation Error */

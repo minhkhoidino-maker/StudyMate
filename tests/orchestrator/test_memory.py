@@ -2,12 +2,21 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from src.ai.llm import LLMClient
 from src.ai.stub import StubClient
-from src.models.schemas import RouteDecision
+from src.db import SessionLocal
+from src.models.schemas import Route, RouteDecision
+from src.models.tables import ConversationRow, MessageRow, UserRow
 from src.orchestrator.handlers import compose_answer
-from src.orchestrator.memory import conversation_language, history_block
+from src.orchestrator.memory import (
+    RECENT_MESSAGES,
+    conversation_language,
+    fit_budget,
+    history_block,
+    recent_messages,
+)
 from src.orchestrator.next_steps import teacher_replies
 from src.orchestrator.pipeline import route_request
 from src.orchestrator.rules import HARD_TOPIC_REASON, SUPPORT_REASON
@@ -99,7 +108,7 @@ def test_the_answer_uses_the_conversation_and_its_language(
     ).json()
     assert '<turn role="student">con trỏ trong c++ là gì</turn>' in sent[-1]
     assert "Reply in language: vi" in sent[-1]  # "c++ pointer" alone would have been English
-    assert second["text"].startswith("Không tìm thấy") or "tài liệu" in second["text"]
+    assert "not from your files" not in second["text"]  # no English text in a Vietnamese chat
 
 
 class Scripted(LLMClient):
@@ -165,3 +174,43 @@ def test_history_drops_the_not_from_files_label(signed_in: TestClient) -> None:
         db.flush()
         history = recent_messages(db, conv.id, "giảng lại đi", 4)
     assert history == [("user", "con trỏ là gì"), ("assistant", "Con trỏ lưu địa chỉ.")]
+
+
+def test_fit_budget_keeps_the_newest_turns() -> None:
+    """CHT-01: a long chat keeps its latest turns within the character budget."""
+    history = [("user", f"q{i} " + "x" * 300) for i in range(20)]
+    kept = fit_budget(history, max_chars=800, budget=1000)
+    assert [t[:3] for _, t in kept] == ["q17", "q18", "q19"]  # 3 x 304 chars fit, 4 would not
+    assert fit_budget([("user", "y" * 5000)], 800, 100) == [("user", "y" * 800)]  # newest kept
+
+
+def test_memory_reaches_beyond_four_messages(signed_in: TestClient) -> None:
+    """The fifth message back is still read (it was dropped when memory was 4 messages)."""
+    with SessionLocal() as db:
+        user_id = db.scalar(select(UserRow.id))
+        conv = ConversationRow(user_id=user_id, title="t")
+        db.add(conv)
+        db.flush()
+        texts = ["đệ quy là gì", "Đệ quy là hàm gọi lại chính nó.", "ví dụ", "giai thừa", "tiếp"]
+        for i, text in enumerate(texts):
+            db.add(
+                MessageRow(
+                    conversation_id=conv.id, role="assistant" if i % 2 else "user", text=text
+                )
+            )
+        db.commit()
+        history = recent_messages(db, conv.id, "giảng lại đi", RECENT_MESSAGES)
+    assert history[0] == ("user", "đệ quy là gì")
+
+
+def test_the_router_sees_only_the_last_turns() -> None:
+    seen: list[str] = []
+
+    def decide(system: str, user: str) -> RouteDecision:
+        seen.append(user)
+        return RouteDecision(route=Route.explain, confidence=0.9, decided_by="llm")
+
+    StubClient.register(RouteDecision, decide)
+    history = [("user", f"câu {i}") for i in range(10)]
+    route_request("giảng tiếp đi bạn", None, StubClient(), history=history)
+    assert "câu 5" not in seen[0] and "câu 9" in seen[0]

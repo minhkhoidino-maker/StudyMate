@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cleanAnswer } from './chat'
+import { cleanAnswer, hostOf } from './chat'
 
 describe('cleanAnswer (CHT-01)', () => {
   it('keeps a table row on one line by turning <br> into a separator', () => {
@@ -13,5 +13,12 @@ describe('cleanAnswer (CHT-01)', () => {
 
   it('leaves normal text alone', () => {
     expect(cleanAnswer('**bold** and `code`')).toBe('**bold** and `code`')
+  })
+})
+
+describe('hostOf', () => {
+  it('shows the site without www', () => {
+    expect(hostOf('https://www.geeksforgeeks.org/avl-tree/')).toBe('geeksforgeeks.org')
+    expect(hostOf('not a url')).toBe('not a url')
   })
 })

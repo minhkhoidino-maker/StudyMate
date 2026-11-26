@@ -11,6 +11,7 @@ python-pptx>=1.0
 google-genai>=1.0
 httpx>=0.27  # Groq / Mistral / OpenAI-compatible providers (ADR 0007); also used by tests
 tzdata>=2024.1  # time zone database for APP_TIMEZONE on Windows (planner)
+cryptography>=42  # encrypts a student's own AI key at rest (IDEA-005, ADR 0012); already installed with google-genai
 
 # dev
 pytest>=8.0

@@ -24,13 +24,22 @@ def _has(client: LLMClient, hook: str) -> bool:
     return getattr(type(client), hook) is not getattr(LLMClient, hook)
 
 
+def _take_pick_calls(client: LLMClient) -> int:
+    """Test calls a provider made while choosing its model (ADR 0007), counted once (R4)."""
+    count = getattr(client, "pick_calls", 0)
+    if count:
+        client.pick_calls = 0  # type: ignore[attr-defined]
+    return count
+
+
 class FallbackClient(LLMClient):
     name = "fallback"
     _resting_until: dict[str, float] = {}  # provider name → monotonic time; shared by requests
 
-    def __init__(self, names: list[str]) -> None:
+    def __init__(self, names: list[str], first: list[LLMClient] | None = None) -> None:
         super().__init__()
-        self.clients: list[LLMClient] = []
+        self.clients: list[LLMClient] = list(first or [])  # IDEA-005: the student's own key
+        own = len(self.clients)
         missing = []
         for name in names:
             try:
@@ -39,7 +48,7 @@ class FallbackClient(LLMClient):
                 missing.append(str(exc))
         for reason in missing:
             log.warning("AI provider left out: %s", reason)
-        if not self.clients:  # no key set at all: answer offline instead of failing every request
+        if len(self.clients) == own:  # no team key: answer offline instead of failing every request
             log.warning("No AI provider has a key; using the offline stub")
             self.clients.append(_provider("stub")())
         self.answered_by = ""  # name of the provider that gave the last answer
@@ -63,12 +72,14 @@ class FallbackClient(LLMClient):
             try:
                 result = getattr(client, hook)(*args)
             except LLMError as exc:
+                self.calls += _take_pick_calls(client)
                 errors.append(f"{client.name}: {exc}")
                 if exc.code == "LLM_UNAVAILABLE":
                     rest = get_settings().LLM_COOLDOWN_S
                     self._resting_until[client.name] = time.monotonic() + rest
                 log.warning("AI provider %s failed (%s); trying the next one", client.name, exc)
                 continue
+            self.calls += _take_pick_calls(client)
             self._resting_until.pop(client.name, None)
             self.answered_by = client.name
             return result

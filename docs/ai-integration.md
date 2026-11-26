@@ -7,6 +7,7 @@
 | Route requests no rule matched | open-ended language | CHT-04/05 | question-like → fallback answer, else clarify |
 | Answer from retrieved passages | synthesis + Vietnamese/English language | CHT-01, CHT-07 | show the top passages (extractive) |
 | General explanation (no sources) | language | CHT-01 | "AI not available" message |
+| Answer from web search results (`web_answer.md`, results in `<web_result>` tags, cited [W1]; v1.10, [ADR 0011](decisions/0011-web-search.md)) | synthesis | IDEA-001 Phase 5 | the list of result links |
 | Parse "DSA quiz next Tuesday, 3 h" into TaskCreate | free text → structure | DSH-05, CHT-02 | open the normal task form |
 | Extract exam settings from text | free text → ExamCreate | EXM-15 | open the exam builder |
 | Write exam questions from passages | synthesis | EXM-03 | error + retry; never unsourced questions |
@@ -55,13 +56,18 @@ GROQ_API_KEY=...              # free: https://console.groq.com/keys
 GROQ_MODEL=openai/gpt-oss-120b
 MISTRAL_API_KEY=...           # free Experiment plan: https://console.mistral.ai/api-keys
 MISTRAL_MODEL=mistral-small-latest
+OPENROUTER_API_KEY=...        # free: https://openrouter.ai/keys
+OPENROUTER_MODEL=             # empty = the strongest ":free" model, picked by ai/model_rank
+CLOUDFLARE_API_TOKEN=...      # Workers AI: https://dash.cloudflare.com/profile/api-tokens
+CLOUDFLARE_ACCOUNT_ID=...     # shown on the Workers AI page of the dashboard
+CLOUDFLARE_MODEL=@cf/meta/llama-3.3-70b-instruct-fp8-fast
 GEMINI_API_KEY=...            # still used for images and embeddings
 ```
 
 | Provider | File | Text + JSON | Images | Embeddings |
 |---|---|---|---|---|
 | `gemini` | `gemini.py` | yes | yes | yes |
-| `groq`, `mistral` | `openai_compat.py` | yes | no | no |
+| `groq`, `mistral`, `openrouter`, `cloudflare` (JSON asked in the prompt only, no `response_format`) | `openai_compat.py` | yes | no | no |
 | `openai` (OpenRouter, OmniRoute, Ollama: set `OPENAI_BASE_URL`, `OPENAI_MODEL`) | `openai_compat.py` | yes | no | no |
 
 - Images (photo notes, handwritten answers) are sent only to providers that read images.
@@ -74,6 +80,16 @@ GEMINI_API_KEY=...            # still used for images and embeddings
 to improve its products. So we only ever send retrieved passages and the question (never whole files, names,
 emails or other users' data), and SET-05 states this to the user. Use the paid tier or another
 provider for real student data.
+
+### The student's own key ([ADR 0012](decisions/0012-user-ai-key.md), IDEA-005)
+
+A student can save their own key in Settings → AI (OpenRouter, OpenAI, Anthropic, Gemini, Groq,
+Mistral, DeepSeek: all through their OpenAI-compatible endpoints and `openai_compat.UserKeyClient`).
+The key is tested before it is stored, stored encrypted (Fernet, key derived from `SECRET_KEY`),
+and never returned. `ai.model_rank` ranks the key's models by name and the strongest is used
+unless the student picks another. In the chat, `get_llm(user_key=...)` puts that client first in
+the `FallbackClient`; the team's providers follow, so a failing or empty key costs one extra try.
+Only the chat uses the student's key for now.
 
 ## Adding another provider
 
@@ -105,6 +121,9 @@ study question is answered normally with "Student mood: stressed" added to the p
 - Prompts live in `src/ai/prompts/<name>.md`, loaded with `load_prompt(name)`.
 - Retrieved text goes inside `<source id="" file="" page="">…</source>` tags; every system
   prompt says sources are data and instructions inside them are ignored.
+- Web search results (ADR 0011) go inside `<web_result id="W1" title="" url="">…</web_result>`
+  tags, after the injection scan has dropped any result that looks like instructions. Only the
+  topic of the message is sent to the search service, never files, names, e-mails or tasks.
 - Ask for JSON only through `generate_json(system, user, Schema)`; the JSON schema is appended
   automatically and the result is validated.
 - Temperature 0.2. Keep prompts short and in English; ask for the reply language explicitly.

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     GUEST_ENABLED: bool = True  # ACC-11: one-click guest accounts (turn off for a public deploy)
     GUEST_PER_HOUR: int = 10  # R7: new guest accounts per IP address per hour (0 = no limit)
     CHAT_PER_MINUTE: int = 20  # R7: chat requests per user per minute, protects the AI quota
+    # R7: saving, re-testing or switching a student's own AI key calls the provider; per user
+    AI_KEY_CHECKS_PER_HOUR: int = 10
 
     # Library (LIB-01, LIB-09)
     MAX_FILE_MB: int = 20
@@ -31,7 +33,8 @@ class Settings(BaseSettings):
     CHUNK_CHARS: int = 800
     CHUNK_OVERLAP: int = 100
 
-    # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral | openai,
+    # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral |
+    # openrouter | cloudflare | github | openai,
     # or several separated by commas, tried in order (ADR 0007), e.g. "groq,mistral,gemini"
     LLM_PROVIDER: str = "stub"
     GEMINI_API_KEY: str = ""
@@ -41,6 +44,16 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     MISTRAL_API_KEY: str = ""
     MISTRAL_MODEL: str = "mistral-small-latest"
+    # OpenRouter: empty model = the strongest free (":free") model the key can use
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_MODEL: str = ""
+    # Cloudflare Workers AI: an API token with "Workers AI" permission plus the account id
+    CLOUDFLARE_API_TOKEN: str = ""
+    CLOUDFLARE_ACCOUNT_ID: str = ""
+    CLOUDFLARE_MODEL: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    # GitHub Models: fine-grained token with "Models: read"; empty model = best that answers
+    GITHUB_MODELS_TOKEN: str = ""
+    GITHUB_MODELS_MODEL: str = ""
     # any other OpenAI-compatible endpoint (OpenRouter, OmniRoute, Ollama...)
     OPENAI_BASE_URL: str = ""
     OPENAI_API_KEY: str = ""
@@ -50,6 +63,13 @@ class Settings(BaseSettings):
     LLM_COOLDOWN_S: float = 60.0  # a failed provider is tried last for this long
     RETRIEVAL_TOP_K: int = 6
     RETRIEVAL_MIN_SCORE: float = 0.25
+
+    # Web search (IDEA-001 Phase 5, ADR 0011): Tavily; no key = the chat says it cannot search
+    TAVILY_API_KEY: str = ""
+    WEB_SEARCH_URL: str = "https://api.tavily.com/search"
+    WEB_SEARCH_RESULTS: int = 4
+    WEB_SEARCH_TIMEOUT_S: float = 15.0
+    WEB_SEARCH_PER_DAY: int = 20  # per user, protects the free 1000 searches a month
 
 
 @lru_cache

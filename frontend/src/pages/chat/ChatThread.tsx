@@ -4,12 +4,14 @@ import {
   Copy,
   FileText,
   Footprints,
+  Globe,
   GraduationCap,
   Info,
   Mic,
   Paperclip,
   ThumbsDown,
   ThumbsUp,
+  Upload,
   X,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -27,9 +29,10 @@ import {
   type ChatResponse,
 } from '../../api/hooks/chat'
 import { useMe } from '../../api/hooks/auth'
-import { useFiles } from '../../api/hooks/library'
+import { useFiles, useUploadFile } from '../../api/hooks/library'
 import { Mascot } from '../../components/Mascot'
 import { ErrorState } from '../../components/ui/States'
+import { hostOf } from '../../lib/chat'
 import { ActionCardView } from './ActionCards'
 import { ChatMarkdown } from './ChatMarkdown'
 
@@ -117,6 +120,10 @@ export function ChatThread({
   const [guided, setGuided] = useState(() => readGuided(initialId))
   const [attached, setAttached] = useState<number[]>(initialFileId ? [initialFileId] : [])
   const [picking, setPicking] = useState(false)
+  // CHT-07: files uploaded from the chat go to the Library root and are attached right away
+  const [uploaded, setUploaded] = useState<Record<number, string>>({})
+  const [uploadError, setUploadError] = useState('')
+  const fileInput = useRef<HTMLInputElement>(null)
   const [listening, setListening] = useState(false)
   const [gone, setGone] = useState(false) // CHT-08: the opened conversation no longer exists
   const recognizer = useRef<SpeechRecognitionLike | null>(null)
@@ -127,6 +134,18 @@ export function ChatThread({
   const history = useMessages(initialId)
   const suggestions = useSuggestions()
   const files = useFiles({})
+  const upload = useUploadFile()
+  const processingIds = attached.filter(
+    (id) =>
+      (files.data ?? []).find((f) => f.id === id)?.status === 'processing' ||
+      (uploaded[id] !== undefined && !(files.data ?? []).some((f) => f.id === id)),
+  )
+  useEffect(() => {
+    if (processingIds.length === 0) return
+    const every = window.setInterval(() => void files.refetch(), 2000) // until the Library has read it
+    return () => window.clearInterval(every)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [processingIds.join(',')])
   const showWhy = readPref(SHOW_WHY_KEY, '1') === '1'
 
   useEffect(() => {
@@ -161,6 +180,7 @@ export function ChatThread({
                 route: m.route ?? 'fallback',
                 text: m.text,
                 sources: m.sources,
+                web_sources: m.web_sources ?? [],
                 action: m.action ?? null,
                 quick_replies: [],
                 checks_passed: [],
@@ -196,9 +216,23 @@ export function ChatThread({
     writeGuided(conversationId, on)
   }
 
+  /** Upload files to the Library and attach them to the next message (CHT-07). */
+  async function uploadFromChat(chosen: File[]) {
+    setUploadError('')
+    for (const file of chosen) {
+      try {
+        const stored = await upload.mutateAsync({ file })
+        setUploaded((prev) => ({ ...prev, [stored.id]: stored.name }))
+        setAttached((prev) => (prev.includes(stored.id) ? prev : [...prev, stored.id]))
+      } catch (error) {
+        setUploadError(`${file.name}: ${(error as Error).message}`)
+      }
+    }
+  }
+
   async function submit(value: string, guidedNow = guided) {
     const trimmed = value.trim()
-    if (!trimmed || send.isPending) return
+    if (!trimmed || send.isPending || waitingForFile) return
     setText('')
     setTurns((prev) => [...prev, { role: 'user', text: trimmed }])
     const body = {
@@ -271,6 +305,10 @@ export function ChatThread({
     typeof window !== 'undefined' &&
     ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
   const readyFiles = (files.data ?? []).filter((f) => f.status !== 'failed')
+  const fileById = new Map((files.data ?? []).map((f) => [f.id, f]))
+  const statusOf = (id: number) =>
+    fileById.get(id)?.status ?? (uploaded[id] ? 'processing' : 'ready')
+  const waitingForFile = upload.isPending || processingIds.length > 0
   const prompts = suggestions.data?.length
     ? suggestions.data
     : ['chat.suggest1', 'chat.suggest2', 'chat.suggest3', 'chat.suggest4'].map((k) => t(k))
@@ -366,6 +404,28 @@ export function ChatThread({
                       ))}
                     </ul>
                   )}
+                  {turn.response && (turn.response.web_sources ?? []).length > 0 && (
+                    <ul aria-label={t('chat.webSources')} className="flex flex-wrap gap-2">
+                      {(turn.response.web_sources ?? []).map((w, n) => (
+                        <li key={w.url} className="max-w-full">
+                          <a
+                            href={w.url}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            title={w.title}
+                            aria-label={t('chat.webLink', { title: w.title })}
+                            className="pressable inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-sm hover:bg-surface-3"
+                          >
+                            <Globe size={14} strokeWidth={1.5} aria-hidden />
+                            <span className="shrink-0 text-muted">W{n + 1}</span>
+                            <span className="truncate" translate="no">
+                              {hostOf(w.url)}
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {turn.response?.action && <ActionCardView card={turn.response.action} />}
                   {turn.response &&
                     turn.response.quick_replies.length > 0 &&
@@ -404,7 +464,7 @@ export function ChatThread({
           {send.isPending && (
             <div role="status" className="flex gap-3">
               <span aria-hidden className="shrink-0">
-                <Mascot size={compact ? 28 : 32} mood="think" />
+                <Mascot size={compact ? 32 : 40} mood="think" holding="telescope" />
               </span>
               <p className="flex items-center gap-2 text-sm text-muted">
                 <span className="inline-flex gap-1" aria-hidden>
@@ -438,7 +498,17 @@ export function ChatThread({
                   className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 py-1 pr-1 pl-3 text-sm"
                 >
                   <FileText size={14} strokeWidth={1.5} aria-hidden />
-                  {readyFiles.find((f) => f.id === id)?.name ?? `#${id}`}
+                  {fileById.get(id)?.name ?? uploaded[id] ?? `#${id}`}
+                  {statusOf(id) === 'processing' && (
+                    <span role="status" className="text-muted">
+                      {t('chat.fileProcessing')}
+                    </span>
+                  )}
+                  {statusOf(id) === 'failed' && (
+                    <span role="alert" className="text-danger">
+                      {t('chat.fileFailed')}
+                    </span>
+                  )}
                   <button
                     type="button"
                     aria-label={t('chat.detach')}
@@ -460,6 +530,19 @@ export function ChatThread({
                 transition={{ duration: 0.18 }}
                 className="mb-2 flex max-h-40 flex-col overflow-y-auto rounded-md bg-surface-2 py-1"
               >
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPicking(false)
+                      fileInput.current?.click()
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm font-medium hover:bg-surface-3"
+                  >
+                    <Upload size={14} strokeWidth={1.5} aria-hidden />
+                    {t('chat.uploadNew')}
+                  </button>
+                </li>
                 {readyFiles.length === 0 && (
                   <li className="px-3 py-2 text-sm text-muted">{t('chat.noFiles')}</li>
                 )}
@@ -480,6 +563,25 @@ export function ChatThread({
               </motion.ul>
             )}
           </AnimatePresence>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp"
+            onChange={(e) => {
+              void uploadFromChat(Array.from(e.target.files ?? []))
+              e.target.value = '' // the same file can be chosen again
+            }}
+          />
+          {(upload.isPending || uploadError) && (
+            <p
+              role={uploadError ? 'alert' : 'status'}
+              className={`pb-2 text-sm ${uploadError ? 'text-danger' : 'text-muted'}`}
+            >
+              {uploadError || t('chat.uploading')}
+            </p>
+          )}
           <form
             onSubmit={onSubmit}
             className="rounded-2xl border border-line bg-surface p-2 transition-colors duration-150 focus-within:border-accent"
@@ -556,7 +658,7 @@ export function ChatThread({
               </button>
               <button
                 type="submit"
-                disabled={!text.trim() || send.isPending}
+                disabled={!text.trim() || send.isPending || waitingForFile}
                 aria-label={t('chat.send')}
                 className="pressable ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-40"
               >

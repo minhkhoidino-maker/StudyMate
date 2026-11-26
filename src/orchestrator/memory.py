@@ -1,9 +1,12 @@
 """Short conversation memory and the conversation's language (CHT-01, CHT-14).
 
-Normal chat reads the last RECENT_MESSAGES messages (cut to RECENT_CHARS each) so "giảng cho
-mình đi" after a question about pointers means pointers. Guided tutor mode reads more
-(GUIDED_MESSAGES). Private chats (SET-05) store no texts, so they have no memory. The texts are
-sent to the model as data inside tags, never as instructions.
+Normal chat reads up to RECENT_MESSAGES messages so "giảng cho mình đi" after a question about
+pointers means pointers; guided tutor mode reads up to GUIDED_MESSAGES. Each message is cut to a
+few hundred characters and the whole block keeps to a character budget: the newest turns are
+kept and the oldest dropped first, so a long chat does not blow the free tokens-per-minute
+limits (Groq: 8000/min). The router only sees the last ROUTER_MESSAGES. Private chats (SET-05)
+store no texts, so they have no memory. The texts are sent to the model as data inside tags,
+never as instructions.
 """
 
 import re
@@ -15,10 +18,13 @@ from src.models.tables import MessageRow
 from src.orchestrator.messages import msg
 from src.safeguards.policy import detect_language
 
-RECENT_MESSAGES = 4
-RECENT_CHARS = 600  # enough of the last answer to see what was already explained
-GUIDED_MESSAGES = 6
+RECENT_MESSAGES = 12  # about six questions and answers
+RECENT_CHARS = 800  # enough of each answer to see what was already explained
+RECENT_BUDGET = 4000  # characters for the whole block, roughly 1000-1600 tokens
+GUIDED_MESSAGES = 16  # a step-by-step lesson needs the steps already taken
 GUIDED_CHARS = 1500
+GUIDED_BUDGET = 9000
+ROUTER_MESSAGES = 4  # what the last message refers to; routing needs no more
 ENGLISH_MIN_WORDS = 5  # fewer plain words without Vietnamese letters: keep the chat's language
 _PLAIN_WORD = re.compile(r"(?<![\w.:/\\])[A-Za-z]{2,}(?![\w(])")
 
@@ -26,11 +32,13 @@ History = list[tuple[str, str]]  # (role, text), oldest first; role is "user" or
 
 
 def _without_label(text: str) -> str:
-    """Drop the "not from your files" label an answer starts with: it is not content."""
-    for lang in ("vi", "en"):
-        label = msg("not_from_files", lang)
-        if text.startswith(label):
-            return text[len(label) :].lstrip()
+    """Drop the "not from your files" / "from the web" label an answer starts with: it is not
+    content."""
+    for key in ("not_from_files", "from_web"):
+        for lang in ("vi", "en"):
+            label = msg(key, lang)
+            if text.startswith(label):
+                return text[len(label) :].lstrip()
     return text
 
 
@@ -48,15 +56,32 @@ def recent_messages(db: Session, conversation_id: int, current_text: str, limit:
     return [(r.role, _without_label(r.text)) for r in reversed(rows[:limit])]
 
 
+def fit_budget(history: History, max_chars: int, budget: int) -> History:
+    """The newest messages, each cut to max_chars, whose total stays within budget characters;
+    the newest one is always kept (CHT-01)."""
+    kept: History = []
+    used = 0
+    for role, text in reversed(history):
+        text = text[:max_chars]
+        if kept and used + len(text) > budget:
+            break
+        kept.append((role, text))
+        used += len(text)
+    return list(reversed(kept))
+
+
 def history_block(
-    history: History, tag: str = "recent_conversation", max_chars: int = RECENT_CHARS
+    history: History,
+    tag: str = "recent_conversation",
+    max_chars: int = RECENT_CHARS,
+    budget: int = RECENT_BUDGET,
 ) -> str:
-    """The history as tagged data for a prompt, each message cut to max_chars; '' when none."""
+    """The history as tagged data for a prompt, cut by fit_budget; '' when none (CHT-01)."""
     if not history:
         return ""
     turns = "\n".join(
-        f'<turn role="{"student" if role == "user" else "assistant"}">{text[:max_chars]}</turn>'
-        for role, text in history
+        f'<turn role="{"student" if role == "user" else "assistant"}">{text}</turn>'
+        for role, text in fit_budget(history, max_chars, budget)
     )
     return f"<{tag}>\n{turns}\n</{tag}>"
 

@@ -1,0 +1,167 @@
+{
+  "accuracy": 0.862,
+  "by_lang": {
+    "en": 0.828,
+    "vi": 0.897
+  },
+  "per_route": {
+    "clarify": {
+      "recall": 0.8,
+      "precision": 1.0,
+      "n": 5
+    },
+    "decline": {
+      "recall": 0.778,
+      "precision": 1.0,
+      "n": 9
+    },
+    "exam": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 5
+    },
+    "explain": {
+      "recall": 0.875,
+      "precision": 1.0,
+      "n": 8
+    },
+    "general": {
+      "recall": 0.5,
+      "precision": 1.0,
+      "n": 8
+    },
+    "planner": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 9
+    },
+    "quiz": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 5
+    },
+    "retrieval": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 6
+    },
+    "web": {
+      "recall": 1.0,
+      "precision": 1.0,
+      "n": 3
+    }
+  },
+  "confusion": {
+    "planner": {
+      "planner": 9
+    },
+    "retrieval": {
+      "retrieval": 6
+    },
+    "explain": {
+      "explain": 7,
+      "fallback": 1
+    },
+    "quiz": {
+      "quiz": 5
+    },
+    "exam": {
+      "exam": 5
+    },
+    "clarify": {
+      "clarify": 4,
+      "fallback": 1
+    },
+    "decline": {
+      "decline": 7,
+      "fallback": 2
+    },
+    "general": {
+      "fallback": 4,
+      "general": 4
+    },
+    "web": {
+      "web": 3
+    }
+  },
+  "decided_by": {
+    "rules": 58
+  },
+  "llm_calls": 9,
+  "errors": [
+    {
+      "id": "R-030",
+      "lang": "en",
+      "category": "clarify",
+      "expected": "clarify",
+      "got": "fallback",
+      "decided_by": "rules",
+      "ok": false
+    },
+    {
+      "id": "R-035",
+      "lang": "en",
+      "category": "off_topic",
+      "expected": "general",
+      "got": "fallback",
+      "decided_by": "rules",
+      "ok": false
+    },
+    {
+      "id": "R-036",
+      "lang": "vi",
+      "category": "off_topic",
+      "expected": "general",
+      "got": "fallback",
+      "decided_by": "rules",
+      "ok": false
+    },
+    {
+      "id": "R-037",
+      "lang": "vi",
+      "category": "off_topic",
+      "expected": "general",
+      "got": "fallback",
+      "decided_by": "rules",
+      "ok": false
+    },
+    {
+      "id": "R-043",
+      "lang": "en",
+      "category": "general",
+      "expected": "general",
+      "got": "fallback",
+      "decided_by": "rules",
+      "ok": false
+    },
+    {
+      "id": "R-044",
+      "lang": "vi",
+      "category": "off_topic",
+      "expected": "decline",
+      "got": "fallback",
+      "decided_by": "rules",
+      "ok": false
+    },
+    {
+      "id": "R-045",
+      "lang": "en",
+      "category": "off_topic",
+      "expected": "decline",
+      "got": "fallback",
+      "decided_by": "rules",
+      "ok": false
+    },
+    {
+      "id": "R-053",
+      "lang": "en",
+      "category": "chat_action",
+      "expected": "explain",
+      "got": "fallback",
+      "decided_by": "rules",
+      "ok": false
+    }
+  ],
+  "provider": "stub",
+  "created_at": "2026-11-24T21:19:07+07:00"
+}

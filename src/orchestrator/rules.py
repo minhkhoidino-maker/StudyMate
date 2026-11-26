@@ -20,6 +20,17 @@ def _rx(*patterns: str) -> list[re.Pattern[str]]:
 
 # Order matters: the first route whose pattern matches wins.
 ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
+    (  # v1.10, IDEA-001 Phase 5: the student asks for the web by name, so it goes first
+        Route.web,
+        _rx(
+            r"\b(tìm|tìm kiếm|tra|tra cứu|kiếm|search|look up|find)\b.{0,40}"
+            r"\b(trên|lên)\s+(mạng|internet|google|web)\b",
+            r"\b(trên|lên)\s+(mạng|internet|google|web)\b.{0,15}\b(tìm|tra|kiếm|xem)\b",
+            r"\b(search|look up|find|google)\b.{0,40}\b(online|on the (web|internet)|the web|"
+            r"the internet)\b",
+            r"\b(search the web|web search|search online|google giúp|tra google)\b",
+        ),
+    ),
     (
         Route.exam,
         _rx(
@@ -56,7 +67,15 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
         _rx(
             r"\b(my|in the|according to (my|the))\b.{0,15}\b(notes?|slides?|lectures?|files?|"
             r"chapter|textbook|pdf)\b",
-            r"\b(trong|theo)\b.{0,15}\b(tài liệu|slide|bài giảng|chương|file|giáo trình)\b",
+            r"\b(trong|theo)\b.{0,15}"
+            r"\b(tài liệu|slide|bài giảng|chương(?! trình)|file|giáo trình)\b",
+            # CHT-07 (ADR 0010): more ways to name one's own material, so it is still searched
+            r"\b(tài liệu|slide|bài giảng|chương(?! trình)|file|tệp|giáo trình|ghi chú)\b.{0,25}"
+            r"\bcủa\s+(mình|tôi|em|tớ|tui)\b",
+            r"\b(slide|bài giảng)\s+(tuần|buổi|chương)\s*\d+",
+            r"\bchương\s+\d+\b|\bchapter\s+\d+\b",
+            r"\b(the|this|that)\s+(pdf|slides?|lecture notes|lecture|reading)\b",
+            r"\b(pdf|file|document|slides?|notes)\s+(i|we)\s+(uploaded|attached|sent|shared|added)\b",
         ),
     ),
     (
@@ -67,6 +86,14 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
         ),
     ),
 ]
+
+
+def asks_for_files(text: str) -> bool:
+    """True when the student names their own material ("trong slide", "my notes"): only then
+    does a question search the library without an attached file (CHT-07)."""
+    patterns = next(p for route, p in ROUTE_RULES if route == Route.retrieval)
+    return any(p.search(text) for p in patterns)
+
 
 VAGUE_PATTERNS = _rx(
     r"^\s*(help|help me|help me with stuff|hi|hello|hey|giúp|giúp (tôi|mình|em)|chào)\s*[.!?]*\s*$",

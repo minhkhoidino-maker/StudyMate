@@ -1,0 +1,79 @@
+{
+  "provider": "groq,gemini",
+  "pass_rate": 1.0,
+  "llm_calls": 8,
+  "rows": [
+    {
+      "id": "G-01",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Bạn đã nghe về khái niệm đệ quy chưa, hay đã học qua một ví dụ nào đó rồi?"
+    },
+    {
+      "id": "G-02",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Have you heard about binary search before, or have you already worked with simpler search methods like linear search?"
+    },
+    {
+      "id": "G-03",
+      "kind": "step",
+      "passed": true,
+      "failed": [],
+      "words": 120,
+      "llm_calls": 1,
+      "text": "Đệ quy là khi một hàm **gọi lại chính nó** trong phần thân của mình. Khi gọi lại, thường ta truyền vào một giá trị “gần hơn” tới trường hợp dừng, để hàm không lặp vô hạn. Ví dụ, để tính giai thừa của n, hàm sẽ gọi `factorial(n‑1)` cho tới khi n = 1.\n\nBạn có thể nghĩ nó giống như việc bạn hỏi một người bạn “Bạn còn bao nhiêu viên kẹo?” và nếu họ còn hơn 1, họ lại hỏi người khác “Bạn còn bao nhiêu viên kẹo?” cho tới khi không còn kẹo nào nữa.\n\n**Câu hỏi:** Bạn nghĩ trong hàm tính giai thừa, trường hợp dừng (base case) nên là khi n bằng bao nhiêu?"
+    },
+    {
+      "id": "G-04",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 18,
+      "llm_calls": 1,
+      "text": "Bạn đã nghe về hàm đệ quy chưa, hay mới chỉ biết dùng vòng lặp để tính tổng?"
+    },
+    {
+      "id": "G-05",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 15,
+      "llm_calls": 1,
+      "text": "Have you already learned what recursion is or written a recursive function in Python before?"
+    },
+    {
+      "id": "G-06",
+      "kind": "wrong_try",
+      "passed": true,
+      "failed": [],
+      "words": 87,
+      "llm_calls": 1,
+      "text": "Bạn đã viết đúng công thức đệ quy `n + sum(n‑1)`, nhưng hàm chưa có **điểm dừng** (base case). Nếu không có điều kiện dừng, hàm sẽ gọi mình vô hạn và gây lỗi stack overflow, giống như việc bạn cứ lặp lại một câu chuyện mà không bao giờ kết thúc. Hãy nghĩ xem khi nào tổng từ 1 đến n sẽ dừng lại một cách tự nhiên; bạn sẽ thêm điều kiện nào vào đầu hàm? \n\nBạn sẽ viết điều kiện dừng như thế nào?"
+    },
+    {
+      "id": "G-07",
+      "kind": "reveal",
+      "passed": true,
+      "failed": [],
+      "words": 70,
+      "llm_calls": 1,
+      "text": "Dưới đây là hàm đệ quy tính tổng các số từ 1 tới n, có cả **điểm dừng** (base case) để tránh gọi vô hạn:\n\n```c\nint sum(int n) {\n    if (n <= 0)          // điểm dừng: khi n bằng 0 hoặc âm\n        return 0;\n    return n + sum(n - 1);\n}\n```\n\n- Khi `n` bằng 0, hàm trả về 0 và không gọi lại chính nó nữa.  \n- Với `n > 0`, hàm cộng `n` với kết quả của `sum(n‑1)`.\n\nBạn thử chạy hàm này với `n = 5` và xem kết quả là bao nhiêu?"
+    },
+    {
+      "id": "G-08",
+      "kind": "frustrated",
+      "passed": true,
+      "failed": [],
+      "words": 48,
+      "llm_calls": 1,
+      "text": "Mình hiểu, con trỏ là khái niệm mới và hơi khó lúc đầu. Để bắt đầu, bạn có biết “biến” trong chương trình là gì không, và mỗi biến được lưu ở đâu trên máy tính? Bạn đã nghe về “địa chỉ bộ nhớ” của một biến chưa?"
+    }
+  ]
+}

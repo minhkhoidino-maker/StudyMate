@@ -3,7 +3,7 @@ from datetime import UTC, datetime, time, timedelta
 import pytest
 from pydantic import ValidationError
 
-from src.models.schemas import FreeSlotCreate, Question, TaskCreate
+from src.models.schemas import FreeSlotCreate, Message, Question, TaskCreate
 
 
 def test_free_slot_needs_exactly_one_of_weekday_or_date() -> None:
@@ -36,3 +36,28 @@ def test_multiple_choice_needs_four_distinct_options() -> None:
             explanation="",
             source_chunk_id=1,
         )
+
+
+def test_message_saved_before_v1_10_reads_web_sources_as_empty() -> None:
+    """v1.10: old rows have NULL in messages.web_sources (IDEA-001 Phase 5)."""
+    row = {
+        "id": 1,
+        "conversation_id": 1,
+        "role": "assistant",
+        "text": "hi",
+        "web_sources": None,
+        "created_at": datetime.now(UTC),
+    }
+    assert Message.model_validate(row).web_sources == []
+
+
+def test_ai_key_create_rejects_a_too_short_key_and_unknown_provider() -> None:
+    """v1.11 (IDEA-005)."""
+    from src.models.schemas import AiKeyCreate, AiKeyPublic
+
+    assert AiKeyCreate(provider="openrouter", api_key="sk-or-12345678").model is None
+    with pytest.raises(ValidationError):
+        AiKeyCreate(provider="openrouter", api_key="short")
+    with pytest.raises(ValidationError):
+        AiKeyCreate(provider="unknown", api_key="sk-12345678")
+    assert "api_key" not in AiKeyPublic.model_fields  # the key is never returned

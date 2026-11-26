@@ -4,13 +4,16 @@ from fastapi import APIRouter, Cookie, Depends, Request, Response
 from fastapi.responses import Response as RawResponse
 from sqlalchemy.orm import Session
 
-from src.auth import account, service
+from src.auth import account, ai_key, service
 from src.auth.deps import SESSION_COOKIE, current_user, writable_user
 from src.core import ratelimit
 from src.core.config import get_settings
 from src.db import get_db
 from src.models.schemas import (
     AccountDelete,
+    AiKeyCreate,
+    AiKeyPublic,
+    AiKeyUpdate,
     EmailChange,
     LoginRequest,
     PasswordForgot,
@@ -121,6 +124,52 @@ def update_study_preferences(
         setattr(prefs, field, value)
     db.commit()
     return prefs
+
+
+@router.get("/settings/ai-key", response_model=AiKeyPublic | None)
+def get_ai_key(
+    user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> AiKeyPublic | None:
+    """The student's own AI key: provider, model, last 4 characters, status (IDEA-005)."""
+    return ai_key.get_key(db, user)
+
+
+def _ai_key_limit(user: UserRow) -> None:
+    """R7: every save, test or model switch calls the provider, so it is counted per user."""
+    ratelimit.check(f"ai-key:{user.id}", get_settings().AI_KEY_CHECKS_PER_HOUR, 3600)
+
+
+@router.put("/settings/ai-key", response_model=AiKeyPublic)
+def save_ai_key(
+    body: AiKeyCreate, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> AiKeyPublic:
+    """Test and save the student's own AI key, encrypted (IDEA-005)."""
+    _ai_key_limit(user)
+    return ai_key.save_key(db, user, body)
+
+
+@router.patch("/settings/ai-key", response_model=AiKeyPublic)
+def update_ai_key(
+    body: AiKeyUpdate, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> AiKeyPublic:
+    """Use another model of the saved key (IDEA-005)."""
+    _ai_key_limit(user)
+    return ai_key.set_model(db, user, body)
+
+
+@router.post("/settings/ai-key/test", response_model=AiKeyPublic)
+def test_ai_key(
+    user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> AiKeyPublic:
+    """Call the saved key once and record whether it works (IDEA-005)."""
+    _ai_key_limit(user)
+    return ai_key.test_key(db, user)
+
+
+@router.delete("/settings/ai-key", status_code=204)
+def delete_ai_key(user: UserRow = Depends(writable_user), db: Session = Depends(get_db)) -> None:
+    """Forget the student's own AI key (IDEA-005)."""
+    ai_key.delete_key(db, user)
 
 
 @router.post("/auth/demo", response_model=UserPublic)

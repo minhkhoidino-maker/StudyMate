@@ -99,6 +99,7 @@ export function Mascot({
   lines = 'shop.lines',
   bubble = 'right',
   pose = 'stand',
+  holding,
 }: {
   wearing?: string[]
   mood?: MascotMood
@@ -107,6 +108,8 @@ export function Mascot({
   className?: string
   greet?: boolean
   pose?: 'stand' | 'sit'
+  /** Something in its wing: a telescope while the AI is looking for an answer (IDEA-006). */
+  holding?: 'telescope'
   /** i18n key of the list of lines it says when greeting. */
   lines?: string
   /** Which side the speech bubble opens to (left in a right-hand corner). */
@@ -147,12 +150,20 @@ export function Mascot({
       {/* wings: the right one waves hello (mascot-wing in index.css) */}
       <ellipse cx="45" cy="124" rx="11" ry="32" fill={C.body} transform="rotate(16 45 124)" />
       <g className="mascot-wing">
-        <ellipse cx="155" cy="124" rx="11" ry="32" fill={C.body} transform="rotate(-16 155 124)" />
+        <ellipse
+          cx="155"
+          cy="124"
+          rx="11"
+          ry="32"
+          fill={C.body}
+          transform={holding ? 'rotate(-62 151 98) rotate(-16 155 124)' : 'rotate(-16 155 124)'}
+        />
       </g>
       <Face mood={face} />
       <Neck has={has} />
       {has('glasses') && <Glasses />}
       <Head has={has} />
+      {holding === 'telescope' && <Telescope />}
       {sitting && (
         <>
           {/* sitting on an edge: the feet hang down in front */}
@@ -177,6 +188,20 @@ export function Mascot({
         {shown?.line}
       </span>
     </span>
+  )
+}
+
+/** A small telescope held to the right eye; it sweeps slowly (mascot-scan in index.css). */
+function Telescope() {
+  return (
+    <g className="mascot-scan">
+      <g transform="rotate(-16 120 84)">
+        <rect x="112" y="76" width="16" height="16" rx="4" fill={C.ink} />
+        <rect x="126" y="72" width="40" height="24" rx="5" fill={C.sea} />
+        <rect x="142" y="72" width="5" height="24" fill={C.white} fillOpacity="0.45" />
+        <rect x="163" y="68" width="11" height="32" rx="4" fill={C.gold} />
+      </g>
+    </g>
   )
 }
 

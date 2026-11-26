@@ -31,6 +31,7 @@ from src.orchestrator import handlers
 from src.orchestrator.memory import (
     GUIDED_MESSAGES,
     RECENT_MESSAGES,
+    ROUTER_MESSAGES,
     History,
     conversation_language,
     history_block,
@@ -45,6 +46,7 @@ from src.orchestrator.rules import (
     classify_by_rules,
 )
 from src.safeguards.injection import is_flagged
+from src.safeguards.policy import asks_web_for_graded_work
 from src.safeguards.wellbeing import detect_mood, detect_situation, names_a_topic
 
 MIN_LLM_CONFIDENCE = 0.6
@@ -106,7 +108,7 @@ def route_request(
             route=Route.general, confidence=0.9, decided_by="rules", reason=SUPPORT_REASON
         )
     if decision is None:
-        context = history_block(history or [])
+        context = history_block((history or [])[-ROUTER_MESSAGES:])
         routed = f"{context}\n<message>{text}</message>" if context else text
         try:
             decision = llm.generate_json(load_prompt("route"), routed, RouteDecision)
@@ -117,6 +119,14 @@ def route_request(
             decision = RouteDecision(
                 route=route, confidence=0.0, decided_by="rules", reason="llm unavailable"
             )
+    if decision.route == Route.web and asks_web_for_graded_work(text):
+        # CHT-05, ADR 0011: the web rule skips the LLM router, which is what declined these
+        decision = RouteDecision(
+            route=Route.decline,
+            confidence=0.95,
+            decided_by="rules",
+            reason="academic integrity rule (web answers)",
+        )
     low_confidence = decision.decided_by == "llm" and decision.confidence < MIN_LLM_CONFIDENCE
     if low_confidence and decision.route != Route.decline:
         decision.route = Route.clarify
@@ -144,6 +154,7 @@ HANDLERS: dict[Route, Callable[[Context], Response]] = {
     Route.clarify: handlers.clarify,
     Route.decline: handlers.decline,
     Route.general: handlers.general,
+    Route.web: handlers.answer_from_web,  # v1.10, IDEA-001 Phase 5
 }
 
 

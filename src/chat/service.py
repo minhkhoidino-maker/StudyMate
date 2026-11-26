@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.ai.llm import get_llm
+from src.auth import ai_key
 from src.core.errors import AppError
 from src.db import utcnow
 from src.models.schemas import ChatSend, Request, Response, Route
@@ -51,7 +52,7 @@ def send_message(db: Session, user: UserRow, body: ChatSend) -> Response:
     request = Request(
         user_id=user.id, conversation_id=conv.id, **body.model_dump(exclude={"conversation_id"})
     )
-    llm = get_llm()
+    llm = get_llm(user_key=ai_key.chat_key(db, user))  # IDEA-005: own key first
     response, decision = pipeline.run(db, user, request, last_route, llm)
 
     message = MessageRow(
@@ -61,6 +62,7 @@ def send_message(db: Session, user: UserRow, body: ChatSend) -> Response:
         route=response.route.value,
         sources=[s.model_dump() for s in response.sources],
         action=response.action.model_dump(mode="json") if response.action else None,
+        web_sources=[w.model_dump() for w in response.web_sources],
     )
     db.add(message)
     db.flush()

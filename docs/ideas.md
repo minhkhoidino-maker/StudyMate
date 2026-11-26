@@ -41,6 +41,8 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 | [IDEA-002](#idea-002-practice-to-verify-then-a-real-exam-and-seven-more-exam-features) | Practice to verify, then a real exam, and seven more exam features | Khoa (M4) | 2026-11-14 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
 | [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M4) | 2026-11-15 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
 | [IDEA-004](#idea-004-the-chat-ai-as-teacher-and-supporter) | The chat AI as teacher and supporter | Khoa (M4) | 2026-11-20 | In progress (built, waiting for review) | Khoa (M4) |
+| [IDEA-005](#idea-005-the-students-own-ai-key) | The student's own AI key | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (built, waiting for review) | Khoa (M4) |
+| [IDEA-006](#idea-006-canh-cut-everywhere-livelier-pages-and-a-bigger-shop) | Cánh Cụt everywhere, livelier pages and a bigger shop | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (Phase 1 built, waiting for review; Phases 2–5 after the demo) | Khoa (M4) |
 
 ## How to add an idea
 
@@ -78,7 +80,7 @@ Copy this block to the end of the file, take the next ID, and add a row to the I
 |---|---|
 | Proposed by | Khôi (lead), with Claude Code |
 | Date | 2026-11-08 |
-| Status | **In progress: Phase 1 (docs) merged in PR #5 on 2026-11-08; Phases 2–7 not started, no code or schema changed yet, the chat still behaves the old way (checked 2026-11-20)** **Update 2026-11-21: Phase 3 (general questions) built by Khoa on the local branch `m2/cht-05-general-questions`, waiting for review (ADR 0006, schema v1.7).** |
+| Status | **In progress: Phase 1 (docs) merged in PR #5 on 2026-11-08; Phases 2–7 not started, no code or schema changed yet, the chat still behaves the old way (checked 2026-11-20)** **Update 2026-11-21: Phase 3 (general questions) built by Khoa on the local branch `m2/cht-05-general-questions`, waiting for review (ADR 0006, schema v1.7).** **Update 2026-11-23: Phase 5 web search built by Khoa on `m2/cht-16-web-search`, waiting for review (ADR 0011, schema v1.10).** |
 | Owner | Khôi (lead) |
 | Branch | `lead/cht-05-general-carve-out` (Phase 1) |
 | Checked against | commit `ded13de` |
@@ -164,6 +166,7 @@ Each phase is its own branch and PR (AGENTS.md section 8).
 | 2026-11-08 | Khôi (lead) | Phase 1: CHT-05 rewritten in use-cases.md, ADR 0006 added. Docs only; the chat still declines off-topic questions until Phase 3 |
 | 2026-11-08 | Khôi (lead) | Phase 1 merged in PR #5 |
 | 2026-11-20 | Khôi (lead) | Review: Phases 2–7 not started. In the browser the chat had no memory of the previous message and still declined "What holiday is today?" |
+| 2026-11-23 | Khoa (M4) | Phase 5 (web part only) built on the local branch `m2/cht-16-web-search`, stacked on `m2/schema-web-search` (schema v1.10): route `web`, Tavily search, topic-only queries, results scanned and wrapped as data, answers labelled and cited [W1]; [ADR 0011](decisions/0011-web-search.md). Not built: `fetch_page`, OCR in chat, Phase 6. Waiting for the lead's review |
 
 ---
 
@@ -332,6 +335,11 @@ anyone else. A study companion should also help a student keep going.
   short or code-only message keeps the chat's language. Asking again about a topic just explained
   gets another angle: code tells the model, and an answer sharing more than half of its words
   with the last one is rewritten once (`no_repeat`).
+- **Longer memory** (2026-11-23): up to 12 messages (16 in guided mode), each cut to 800
+  characters (1500 guided), and the whole block kept within 4000 characters (9000 guided), newest
+  first, so a long chat stays under the free tokens-per-minute limits. The router still sees only
+  the last 4. Asked for in the team meeting of 2026-11-21 ("4 messages is too short to teach step
+  by step").
 - **More moods** (2026-11-21): "buồn" (not "buồn ngủ"), "sad", "down"; a stressed message that
   names a hard topic ("c++ pointer khó hiểu quá nên mình nản") goes to the teacher, told the mood,
   instead of only being comforted.
@@ -343,3 +351,108 @@ anyone else. A study companion should also help a student keep going.
 | 2026-11-21 | Khoa (M4) with Claude Code | Conversation memory and moods after Khoa's test chat (answers did not follow each other, "c++ pointer" got English, "hơi buồn" got a cliché, "pointer khó hiểu… nản" got only comfort). New `eval/run_followup.py` built from that chat: 6/8 without memory, 8/8 with memory, 9/9 with the repeat case; in the browser the same chat went from 70–74 % repeated words between answers to 45 %. Not reviewed by the lead yet |
 | 2026-11-21 | Khoa (M4) with Claude Code | Supporter fix after Khoa's test ("bị điểm kém" got "Mình thấy thật nản" and an unrelated deadline task): code now names the situation (bad grade / workload / unclear, `wellbeing.detect_situation`) and passes weak topics; `support.md` rewritten (friendly senior voice, the student is always "bạn"). `eval/run_support.py` 4/8 → 8/8 |
 | 2026-11-20 | Khoa (M4) with Claude Code | Built on `m2/cht-14-teacher-supporter`; routing eval 48/48, red-team 100 % caught / 0 % false positives, chat quality 12/12 (real AI, groq+gemini) |
+
+---
+
+## IDEA-005: The student's own AI key
+
+| Field | Value |
+|---|---|
+| Proposed by | Team meeting of 2026-11-21 (the lead asked for it; Khoa and Hà to build it), written by Khoa (M4) with Claude Code |
+| Date | 2026-11-23 |
+| Status | **In progress: built on local branches, waiting for review** |
+| Owner | Khoa (M4) |
+| Branch | `m2/schema-user-ai-key` (schema v1.11), then `m2/set-06-user-ai-key` |
+| Checked against | commit `48229f3` |
+| Affects | settings, ai, chat; CHT-01, SET-05 |
+
+### Problem
+The team's free AI keys run out during demos and tests (Groq: 8000 tokens a minute; the free
+OpenRouter list lasted 37 minutes in the lead's test). Smarter paid models are not affordable for
+the whole team, but a student who already has a key (ChatGPT, Claude, Gemini, OpenRouter...) could
+use it.
+
+### Goal
+In Settings a student pastes their own key, StudyMate checks it, picks the strongest model the key
+can use (or the one the student chooses), and the chat tries that key first, falling back to the
+team's providers when it fails. A small benchmark compares models on the chat-quality cases, so the
+team can see which model is smarter.
+
+### Decisions already made
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-21 | Users may enter their own key; a ranking table by model name puts the smarter models first; a test table compares them | Team meeting (lead) |
+| 2026-11-23 | Only OpenAI-compatible endpoints (one client); key encrypted with Fernet; chat only for now ([ADR 0012](decisions/0012-user-ai-key.md)) | Khoa (M4) |
+
+### Plan
+- [ ] Phase 1: schema v1.11 (`AiKey*`, table `user_ai_keys`), separate PR for the lead
+- [ ] Phase 2: `/settings/ai-key` endpoints, model ranking, key encryption, chat uses the key first, Settings tab "AI"
+- [ ] Phase 3: `eval/run_models.py` benchmark table; later, exams and other AI features may use the key too
+
+### Open questions
+- Should exams and file summaries also use the student's key? (Now: chat only.)
+- Default to the strongest model may cost the student money: is a "cheapest good model" option needed?
+
+### Execution log
+| Date | Who | What happened |
+|---|---|---|
+| 2026-11-23 | Khoa (M4) with Claude Code | Idea written down; Phase 1 (schema v1.11) built on `m2/schema-user-ai-key` |
+| 2026-11-23 | Khoa (M4) with Claude Code | Phases 2 and 3 built on `m2/set-06-user-ai-key`: endpoints, ranking, encryption, chat uses the key first, Settings tab "AI", `eval/run_models.py`. Benchmark on the team's keys: gemini-3.5-flash-lite 12/12; gpt-oss-120b 5/5 answered (7 hit Groq's per-minute limit); gemini-3.5-flash 0 answered (quota, timeouts). Waiting for review |
+
+---
+
+## IDEA-006: Cánh Cụt everywhere, livelier pages and a bigger shop
+
+| Field | Value |
+|---|---|
+| Proposed by | Team meeting of 2026-11-21 (the lead: "like Duolingo, the mascot must appear everywhere and do something"; a shop with many items like Wayground), written by Khoa (M4) with Claude Code |
+| Date | 2026-11-23 |
+| Status | **In progress: Phase 1 built on `m2/prg-08-mascot-everywhere`, waiting for review. Phases 2–5 planned for after the demo** |
+| Owner | Khoa (M4) (Progress / PRG-08 owns the mascot and the shop) |
+| Branch | `m2/prg-08-mascot-everywhere` (Phase 1) |
+| Checked against | commit `5bc3cd6` |
+| Affects | frontend (all pages), progress (shop, rewards); PRG-06..08 |
+
+### Problem
+Cánh Cụt (PRG-08) shows up only on the Dashboard, in the chat and in the shop, and does little
+there; the pages feel "office-like". The shop has 3 boosts and about 8 skins
+(`src/progress/rewards.py`), so there is little to save coins for.
+
+### Goal
+The penguin is part of every page and reacts to what the student does, the app moves a little
+(without slowing anyone down), and the shop gives reasons to keep studying. Study comes first:
+nothing here may hide content, block a click or play sound by default.
+
+### Decisions already made
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-23 | CSS keyframes on the existing SVG penguin first (no new animation library; Motion is already in the stack for page-level moves). Every animation stops under `prefers-reduced-motion`; durations follow docs/frontend-design.md | Khoa (M4) |
+| 2026-11-23 | Mascot props describe what it does (`holding`, `pose`, `mood`), so each page adds one prop instead of a new drawing | Khoa (M4) |
+
+### Plan
+- [ ] **Phase 1 (before the demo): one action.** `Mascot holding="telescope"`: while the chat
+  waits for the AI, the penguin looks through a telescope that sweeps slowly. Built.
+- [ ] **Phase 2: one action per page** (after the demo, about 1 week). Schedule: holds a clock and
+  points at the "now" line; Library: reads a book while a file is processed; Exams: holds a
+  pencil while grading, cheers or comforts on the result (moods already exist); Progress: waters a
+  plant that grows with the weekly streak; empty states: a penguin with a hint instead of plain
+  text. Each is one prop + one keyframe, checked at 360 px, light and dark.
+- [ ] **Phase 3: livelier pages.** Page enter (fade + 8 px slide, 180 ms), list items appearing
+  in a short stagger, a small burst when a task or session is marked done. Only `transform` and
+  `opacity`; nothing on typing or keyboard-repeated actions (emil-design-eng rules).
+- [ ] **Phase 4: a bigger shop** (Wayground-style variety; needs a `schema:` PR for item kinds):
+  backgrounds and chat themes, avatar frames, penguin poses and emotes, more power-ups for
+  practice (extra time, hint, skip one question), and seasonal sets (Tết, Halloween, exam season).
+  Prices balanced against `BASE_COINS` and streak bonuses so a week of study buys one item.
+- [ ] **Phase 5: evaluation.** Ask 5 classmates before/after which pages feel livelier and
+  whether anything gets in the way; check page load time does not grow by more than 10 %.
+
+### Open questions
+- Who draws new skins and poses (same flat SVG style)? Team members, or generated and redrawn?
+- Should coins buy anything that affects grades in practice (power-ups), or only looks?
+- Sound effects: off by default; worth adding at all?
+
+### Execution log
+| Date | Who | What happened |
+|---|---|---|
+| 2026-11-23 | Khoa (M4) with Claude Code | Idea written down; Phase 1 (telescope while the chat thinks) built on `m2/prg-08-mascot-everywhere` |

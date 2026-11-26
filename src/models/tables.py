@@ -85,6 +85,22 @@ class StudyPreferencesRow(Base):
     )
 
 
+class UserAiKeyRow(Base):  # v1.11: the student's own AI key, encrypted (IDEA-005)
+    __tablename__ = "user_ai_keys"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    provider: Mapped[str] = mapped_column(String(20))
+    model: Mapped[str] = mapped_column(String(120))
+    key_encrypted: Mapped[str] = mapped_column(Text)  # Fernet token, key derived from SECRET_KEY
+    key_hint: Mapped[str] = mapped_column(String(8))
+    status: Mapped[str] = mapped_column(String(10), default="ok")
+    message: Mapped[str] = mapped_column(String(200), default="")
+    models: Mapped[list] = mapped_column(JSON, default=list)
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class NotificationPreferencesRow(Base):
     __tablename__ = "notification_preferences"
     user_id: Mapped[int] = mapped_column(
@@ -321,6 +337,7 @@ class MessageRow(Base):
     route: Mapped[str | None] = mapped_column(String(50), nullable=True)
     sources: Mapped[list] = mapped_column(JSON, default=list)
     action: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    web_sources: Mapped[list] = mapped_column(JSON, default=list)  # v1.10 (IDEA-001 Phase 5)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

@@ -105,6 +105,7 @@ class Route(str, Enum):
     decline = "decline"
     fallback = "fallback"
     general = "general"  # v1.7: short harmless general question (CHT-05, ADR 0006)
+    web = "web"  # v1.10: "tìm trên mạng": answer from web search results (IDEA-001 Phase 5)
 
 
 class Language(str, Enum):  # v1.1 (was a plain str)
@@ -321,6 +322,46 @@ class StudyPreferences(Schema):
     preferred_end: time | None = None  # v1.1
     class_buffer_hours: float = Field(2.0, ge=0.0, le=6.0)
     daily_rest_intervals: list[RestInterval] = Field(default_factory=_default_rest_intervals)
+
+
+class AiKeyProvider(str, Enum):  # v1.11: the student's own AI key (IDEA-005)
+    openai = "openai"
+    openrouter = "openrouter"
+    anthropic = "anthropic"
+    gemini = "gemini"
+    groq = "groq"
+    mistral = "mistral"
+    deepseek = "deepseek"
+
+
+class AiKeyStatus(str, Enum):  # v1.11 (IDEA-005)
+    ok = "ok"  # the last test call answered
+    failed = "failed"  # the last test failed (wrong key, no credit, model gone...)
+
+
+class AiKeyCreate(Schema):  # v1.11: PUT body; the key is tested before it is stored (IDEA-005)
+    provider: AiKeyProvider
+    api_key: str = Field(min_length=8, max_length=300)
+    model: str | None = Field(None, max_length=120)  # None: the strongest model the key can use
+
+
+class AiKeyUpdate(Schema):  # v1.11: pick another model of the same key (IDEA-005)
+    model: str = Field(min_length=1, max_length=120)
+
+
+class AiModelOption(Schema):  # v1.11: one model the key can use, ranked by code (IDEA-005)
+    id: str
+    score: int = Field(ge=0, le=100)  # estimated capability from the model's name
+
+
+class AiKeyPublic(Schema):  # v1.11: what the app shows; never the key itself (IDEA-005)
+    provider: AiKeyProvider
+    model: str
+    key_hint: str  # last 4 characters, e.g. "…a1b2"
+    status: AiKeyStatus
+    message: str = ""  # the provider's short error after a failed test
+    models: list[AiModelOption] = []  # strongest first
+    checked_at: datetime | None = None
 
 
 class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
@@ -725,6 +766,12 @@ class RouteDecision(Schema):  # v1.1: output of the router step (R5)
     reason: str = ""
 
 
+class WebSource(Schema):  # v1.10: one web search result cited by a web answer (IDEA-001 Phase 5)
+    title: str
+    url: str
+    snippet: str = ""
+
+
 class Response(Schema):  # what the orchestrator sends back
     route: Route
     text: str
@@ -735,6 +782,7 @@ class Response(Schema):  # what the orchestrator sends back
     conversation_id: int | None = None  # v1.1
     message_id: int | None = None  # v1.1: needed for feedback (CHT-09)
     decided_by: str | None = None  # v1.2: "rules" or "llm" for "Why this answer?" (CHT-11)
+    web_sources: list[WebSource] = []  # v1.10: links behind a web answer (IDEA-001 Phase 5)
 
 
 class Message(Schema):
@@ -745,7 +793,14 @@ class Message(Schema):
     route: Route | None = None
     sources: list[Source] = []
     action: ActionCard | None = None  # v1.1: re-render cards when reopening a chat
+    web_sources: list[WebSource] = []  # v1.10: re-render web links when reopening a chat
     created_at: datetime
+
+    @field_validator("web_sources", mode="before")
+    @classmethod
+    def _null_is_empty(cls, value: list | None) -> list:
+        """Messages saved before v1.10 have NULL in the new column (IDEA-001 Phase 5)."""
+        return value or []
 
 
 class Conversation(Schema):
