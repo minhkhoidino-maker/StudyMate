@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from src.ai.llm import LLMClient
 from src.ai.stub import StubClient
 from src.db import SessionLocal
 from src.models.schemas import Route, RouteDecision
@@ -9,6 +10,7 @@ from src.models.tables import ChunkRow, StoredFileRow, UserRow
 from src.orchestrator.pipeline import route_request
 from src.orchestrator.rules import (
     ANSWER_REASON,
+    ATTACHED_REASON,
     answers_last_question,
     asks_for_files,
     classify_by_rules,
@@ -310,3 +312,32 @@ def test_a_letter_still_answers_when_the_graded_reply_forgot_the_next_question()
     assert answers_last_question("đáp án B", history)
     older = [*history, ("user", "cảm ơn"), ("assistant", "Không có gì!")]
     assert not answers_last_question("b", older)  # options more than two answers back
+
+
+class _Router(LLMClient):
+    """The LLM router asks a clarifying question, as the real one did for "dạy mình phần 1"."""
+
+    name = "router"
+
+    def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        return '{"route": "clarify", "confidence": 0.92, "decided_by": "llm", "reason": "no topic"}'
+
+
+def test_a_message_sent_with_a_file_is_answered_from_it() -> None:
+    """CHT-07: with a file attached, "dạy mình phần 1" is about that file, not a vague request."""
+    decision = route_request("dạy mình phần 1", None, _Router(), attached=True)
+    assert decision.route == Route.explain and decision.reason.startswith(ATTACHED_REASON)
+    assert route_request("dạy mình phần 1", None, _Router()).route == Route.clarify
+
+
+def test_a_file_with_no_matching_passage_is_taught_from_its_start(signed_in: TestClient) -> None:
+    """CHT-07: nothing in the message matches the file, so the teacher starts at its first page."""
+    _avl_file()
+    with SessionLocal() as db:
+        file_id = db.scalar(select(StoredFileRow.id))
+    res = signed_in.post(
+        "/api/v1/chat", json={"text": "dạy mình phần 1", "attached_file_ids": [file_id]}
+    )
+    body = res.json()
+    assert body["route"] != "clarify"
+    assert body["sources"][0]["file_name"] == "DSA_Chapter4.pdf"

@@ -112,6 +112,8 @@ ACTION_REASON = "chat action on a task or session"
 HARD_TOPIC_REASON = "stressed about a hard topic"
 # CHT-14: guided tutor mode, a message that no rule sends elsewhere is a step of the lesson
 GUIDED_REASON = "guided tutor step"
+# CHT-07: a message sent with a file is about that file, so it is answered from it, not asked again
+ATTACHED_REASON = "message sent with a file"
 DATE_PATTERNS = _rx(
     r"\b(hôm nay|nay)\b.{0,12}\b(thứ mấy|ngày (mấy|bao nhiêu|gì)|là ngày)\b",
     r"^\s*(bây giờ là |giờ là |bây giờ )?mấy giờ( rồi)?\s*[?!.]*\s*$",
