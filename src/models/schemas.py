@@ -861,7 +861,7 @@ class RequestLog(Schema):  # one row per chat request; feeds evaluation (R8, CHT
     tokens_out: int = 0  # v1.12: answer tokens
 
 
-class AiProviderUsage(Schema):  # v1.12: one service's share of the student's chat requests
+class AiProviderUsage(Schema):  # v1.12: one service's share of the student's AI requests
     provider: str
     requests: int
     tokens_in: int
@@ -869,9 +869,36 @@ class AiProviderUsage(Schema):  # v1.12: one service's share of the student's ch
     tokens_per_minute: int | None = None  # known free-tier limit, None when not published
 
 
+class AiFeature(str, Enum):  # v1.13: which part of the app made an AI call (SET-05)
+    chat = "chat"
+    exam = "exam"  # generate, grade, recheck, explain, read handwriting
+    library = "library"  # file summaries, image reading, embeddings
+    planner = "planner"  # parsing tasks from free text
+
+
+class AiUsageLog(Schema):  # v1.13: AI use outside chat; chat stays in RequestLog (SET-05)
+    id: int
+    user_id: int
+    feature: AiFeature
+    provider: str | None = None  # same labels as RequestLog.provider ("groq", "own:groq")
+    llm_calls: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    created_at: datetime
+
+
+class AiFeatureUsage(Schema):  # v1.13: one feature's share of the student's AI use
+    feature: AiFeature
+    requests: int
+    tokens_in: int
+    tokens_out: int
+
+
 class AiUsage(Schema):  # v1.12: GET /settings/ai-usage, the Settings "AI usage" section
     today: list[AiProviderUsage] = []  # local day in APP_TIMEZONE, most tokens first
     last_7_days: list[AiProviderUsage] = []
+    today_by_feature: list[AiFeatureUsage] = []  # v1.13: chat, exam, library, planner
+    last_7_days_by_feature: list[AiFeatureUsage] = []  # v1.13
 
 
 class SafetyEvent(Schema):  # red-team log (CHT-05, LIB-03)

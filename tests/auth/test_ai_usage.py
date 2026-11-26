@@ -123,4 +123,9 @@ def test_usage_is_private(signed_in: TestClient, client: TestClient) -> None:
         db.commit()
         other_id = other.id
     _log(other_id, "groq", (5000, 500))
-    assert signed_in.get(f"{API}/settings/ai-usage").json() == {"today": [], "last_7_days": []}
+    assert signed_in.get(f"{API}/settings/ai-usage").json() == {
+        "today": [],
+        "last_7_days": [],
+        "today_by_feature": [],
+        "last_7_days_by_feature": [],
+    }

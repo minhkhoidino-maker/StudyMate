@@ -1802,6 +1802,21 @@ export interface components {
       | 'task_delete'
       | 'session_change'
       | 'task_pick'
+    /**
+     * AiFeature
+     * @enum {string}
+     */
+    AiFeature: 'chat' | 'exam' | 'library' | 'planner'
+    /** AiFeatureUsage */
+    AiFeatureUsage: {
+      feature: components['schemas']['AiFeature']
+      /** Requests */
+      requests: number
+      /** Tokens In */
+      tokens_in: number
+      /** Tokens Out */
+      tokens_out: number
+    }
     /** AiKeyCreate */
     AiKeyCreate: {
       provider: components['schemas']['AiKeyProvider']
@@ -1879,6 +1894,16 @@ export interface components {
        * @default []
        */
       last_7_days: components['schemas']['AiProviderUsage'][]
+      /**
+       * Today By Feature
+       * @default []
+       */
+      today_by_feature: components['schemas']['AiFeatureUsage'][]
+      /**
+       * Last 7 Days By Feature
+       * @default []
+       */
+      last_7_days_by_feature: components['schemas']['AiFeatureUsage'][]
     }
     /** Answer */
     Answer: {

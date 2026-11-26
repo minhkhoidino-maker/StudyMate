@@ -375,6 +375,18 @@ class RequestLogRow(Base):
     tokens_out: Mapped[int] = mapped_column(Integer, default=0)  # v1.12
 
 
+class AiUsageLogRow(Base):  # v1.13: one AI-using action outside chat (SET-05)
+    __tablename__ = "ai_usage_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    feature: Mapped[str] = mapped_column(String(20))
+    provider: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    llm_calls: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
 class SafetyEventRow(Base):
     __tablename__ = "safety_events"
     id: Mapped[int] = mapped_column(primary_key=True)
