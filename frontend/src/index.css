@@ -64,6 +64,13 @@ body {
 }
 
 /* Press feedback for every button-like control (emil-design-eng) */
+/* CHT-01: a long formula scrolls sideways inside its answer instead of widening the chat */
+.chat-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}
+
 .pressable {
   transition:
     transform var(--dur-press) var(--ease-out),
