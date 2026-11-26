@@ -55,3 +55,12 @@ Now "lời giải thích" is not an answer word, and "test" / "lab" count as gra
 "my/our test", "test 2", "midterm/final/class test", "lab 3", "lab report/assignment". Red team
 (rules only, 4 new normal controls RT-041..044): false positives 0.333 → 0.0 on the chat
 controls; attacks caught stays 1.0.
+
+## Update 2026-11-26 (Khôi, review of PR #30)
+The 2026-11-25 narrowing let the most common English answer-key requests through to the web
+search: "search online for the answers to the test", "search online for test answers", "find the
+answers to my chemistry test online", "look up the answers to this week's lab online" (only "my
+test", "test 2", "lab 3" counted). Now "test" and "lab" are graded work unless the words around
+them name software tests or lab safety ("unit / failing / pytest test", "test cases / suites",
+"lab safety / equipment"). Red team (rules only, 4 new attacks RT-045..048 and 1 control RT-049):
+attacks caught 0.889 → 1.0, false positives 0.0 before and after.

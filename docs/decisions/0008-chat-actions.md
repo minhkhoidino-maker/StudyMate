@@ -61,3 +61,13 @@ another topic, because the teacher's explanation table and its rewrite were appl
 `compose_answer(grading=True)` tells the model it is grading, skips the table check and the
 "explain it another way" note. Still open: if the graded reply forgets the next question, the
 next letter has no options to answer and is routed by the LLM again.
+
+## Update 2026-11-26 (Khôi, review of PR #31)
+The plan-in-words rule matched any "đừng tạo / không thêm / đừng lưu / don't add", before the
+action, exam and LLM rules: "đừng tạo task mới, xoá task Lab 3 đi" lost its delete card, "tạo đề
+thi 10 câu…, đừng lưu" was not an exam, and "just suggest the answers to my midterm exam" went
+to the teacher without the LLM router, which declines cheating the rules miss. Now the rule also
+needs a plan word ("kế hoạch", "lộ trình", "lịch học/ôn", "plan", "roadmap", "timetable"), no
+task action (`detect_op`) and no answer-key words (`policy.asks_web_for_graded_work`). Routing
+benchmark (rules only, 4 new cases R-072..R-075): 0.813 → 0.853 on 75 cases; R-075 is left to
+the LLM router, so it misses with the stub, like the 10 older LLM-only cases.

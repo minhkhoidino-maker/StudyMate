@@ -56,15 +56,20 @@ def recent_messages(db: Session, conversation_id: int, current_text: str, limit:
     ).all()
     if rows and rows[0].role == "user" and rows[0].text == current_text:
         rows = rows[1:]  # the message being answered, already added by the chat service
-    history = [(r.role, _without_label(r.text)) for r in reversed(rows[:limit])]
-    if len(rows) > limit:  # older messages were left out: keep the student's first one (CHT-01)
+    kept = rows[:limit]
+    history = [(r.role, _without_label(r.text)) for r in reversed(kept)]
+    # A full window may have left older messages out: keep the student's first one (CHT-01). Not
+    # `len(rows) > limit`: when the message being answered is already in the database (the case
+    # handled just above), `rows` never holds more than `limit` and the first message was lost.
+    # Today the chat service's session does not autoflush, so that case is rare (2026-11-26 review)
+    if len(kept) == limit:
         first = db.scalar(
             select(MessageRow)
             .where(MessageRow.conversation_id == conversation_id, MessageRow.role == "user")
             .order_by(MessageRow.id)
             .limit(1)
         )
-        if first is not None and first.id < rows[limit - 1].id:
+        if first is not None and first.id < kept[-1].id:
             history.insert(0, ("user", PINNED_PREFIX + first.text))
     return history
 
