@@ -6,6 +6,8 @@ import {
   LayoutDashboard,
   LogOut,
   MessageCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   Store,
@@ -36,10 +38,36 @@ const NAV: NavItem[] = [
   { to: '/shop', key: 'nav.shop', icon: Store }, // PRG-07
 ]
 
-function navClass({ isActive }: { isActive: boolean }) {
-  return `pressable flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm ${
-    isActive ? 'bg-surface-2 font-medium text-ink' : 'text-muted hover:bg-surface-2 hover:text-ink'
-  }`
+const NAV_COLLAPSED_KEY = 'studymate.navCollapsed'
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(NAV_COLLAPSED_KEY) === '1'
+  } catch {
+    return false // storage blocked: the full sidebar
+  }
+}
+
+function navClass(collapsed: boolean) {
+  return ({ isActive }: { isActive: boolean }) =>
+    `group/nav pressable relative flex h-8 items-center gap-2.5 rounded-md text-sm ${
+      collapsed ? 'justify-center px-0' : 'px-2.5'
+    } ${
+      isActive
+        ? 'bg-surface-2 font-medium text-ink'
+        : 'text-muted hover:bg-surface-2 hover:text-ink'
+    }`
+}
+
+/** A sidebar label: plain text, or in the folded sidebar a name that shows beside the icon on
+ *  hover and keyboard focus (and is always read by screen readers). */
+function NavLabel({ text, collapsed }: { text: string; collapsed: boolean }) {
+  if (!collapsed) return <>{text}</>
+  return (
+    <span className="pointer-events-none absolute left-full z-30 ml-2 hidden rounded-md bg-ink px-2 py-1 text-xs font-medium whitespace-nowrap text-surface shadow-lg group-hover/nav:block group-focus-visible/nav:block max-md:hidden">
+      {text}
+    </span>
+  )
 }
 
 /** Page context for the Ask panel, e.g. "/library?file=7" → "file:7" (spec: Global layout). */
@@ -59,12 +87,23 @@ export function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [askOpen, setAskOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(readCollapsed) // folded sidebar, this device
   const onChat = location.pathname.startsWith('/chat')
   const onShop = location.pathname.startsWith('/shop') // the shop already has the big penguin
 
   useEffect(() => {
     if (user) applyTheme(user.theme)
   }, [user])
+
+  function toggleSidebar() {
+    const next = !collapsed
+    setCollapsed(next)
+    try {
+      localStorage.setItem(NAV_COLLAPSED_KEY, next ? '1' : '0')
+    } catch {
+      // storage blocked: the choice lasts until reload
+    }
+  }
 
   async function handleSignOut() {
     await signOut.mutateAsync()
@@ -74,24 +113,54 @@ export function AppShell() {
   return (
     <div className="flex h-full bg-frame">
       {/* Sidebar (md and up) */}
-      <aside className="hidden w-58 shrink-0 flex-col gap-6 px-3 py-4 md:flex">
-        <div className="flex items-center gap-1.5 px-1.5 text-base font-bold">
+      <aside
+        className={`hidden shrink-0 flex-col gap-6 py-4 md:flex ${collapsed ? 'w-16 px-3' : 'w-58 px-3'}`}
+      >
+        <div
+          className={`flex items-center gap-1.5 text-base font-bold ${collapsed ? 'justify-center' : 'px-1.5'}`}
+        >
           <Mascot size={30} />
-          {t('app.name')}
+          {collapsed ? <span className="sr-only">{t('app.name')}</span> : t('app.name')}
         </div>
         <nav aria-label={t('nav.main')} className="flex flex-col gap-0.5">
           {NAV.map(({ to, key, icon: Icon }) => (
-            <NavLink key={to} to={to} className={navClass}>
-              <Icon size={16} strokeWidth={1.5} aria-hidden />
-              {t(key)}
+            <NavLink
+              key={to}
+              to={to}
+              aria-label={collapsed ? t(key) : undefined}
+              className={navClass(collapsed)}
+            >
+              <Icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
+              <NavLabel text={t(key)} collapsed={collapsed} />
             </NavLink>
           ))}
         </nav>
         <div className="mt-auto flex flex-col gap-0.5">
-          <NavLink to="/settings" className={navClass}>
-            <Settings size={16} strokeWidth={1.5} aria-hidden />
-            {t('nav.settings')}
+          <NavLink
+            to="/settings"
+            aria-label={collapsed ? t('nav.settings') : undefined}
+            className={navClass(collapsed)}
+          >
+            <Settings size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
+            <NavLabel text={t('nav.settings')} collapsed={collapsed} />
           </NavLink>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? t('nav.expand') : undefined}
+            className={navClass(collapsed)({ isActive: false })}
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
+            ) : (
+              <PanelLeftClose size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
+            )}
+            <NavLabel
+              text={collapsed ? t('nav.expand') : t('nav.collapse')}
+              collapsed={collapsed}
+            />
+          </button>
         </div>
       </aside>
 

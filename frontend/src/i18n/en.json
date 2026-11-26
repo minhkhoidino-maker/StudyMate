@@ -12,7 +12,9 @@
     "progress": "Progress",
     "settings": "Settings",
     "main": "Main navigation",
-    "shop": "Shop"
+    "shop": "Shop",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu"
   },
   "topbar": {
     "search": "Search files, exams and chats",

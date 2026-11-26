@@ -19,6 +19,8 @@ AI tools without skill support: open the `SKILL.md` file and follow it as instru
 ## Shell: "tinted frame, white sheet"
 
 - Sidebar (232px) and top bar (48px) sit on `bg-frame`, with no line between them.
+  The sidebar folds to icons (64px) with the button at its bottom; folded, each icon shows its
+  name on hover and keyboard focus. The choice is kept on the device (`localStorage`).
 - The page is a white sheet `bg-surface` inset 8px from the right and bottom, `rounded-sheet` (16px).
 - Sidebar rows: 32px high, 16px outline icons (lucide, `strokeWidth={1.5}`), 14px labels.
   Active item = neutral grey pill `bg-surface-2`, label unchanged. Settings at the bottom.

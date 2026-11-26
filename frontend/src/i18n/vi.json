@@ -12,7 +12,9 @@
     "progress": "Tiến độ",
     "settings": "Cài đặt",
     "main": "Điều hướng chính",
-    "shop": "Cửa hàng"
+    "shop": "Cửa hàng",
+    "collapse": "Thu gọn menu",
+    "expand": "Mở rộng menu"
   },
   "topbar": {
     "search": "Tìm tài liệu, bài kiểm tra và cuộc trò chuyện",
