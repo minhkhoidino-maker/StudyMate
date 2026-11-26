@@ -298,6 +298,9 @@ def process_file(file_id: int) -> None:
                 vectors = None
             for chunk, vector in zip(chunks, vectors or [], strict=False):
                 chunk.embedding = vector
+            # The AI calls above and here run before the first write: SQLite locks the whole
+            # database for writing from the first INSERT until the commit (#46 review).
+            analysis = _analyze_file(row, pages)
             db.add_all(chunks)
             db.flush()
             index_chunks(db, chunks)
@@ -311,7 +314,6 @@ def process_file(file_id: int) -> None:
                         detail=f"file {row.id} {row.name}: {found[0]}"[:500],
                     )
                 )
-            analysis = _analyze_file(row, pages)
             if analysis is not None:
                 if not row.tags:
                     row.tags = _normalize_tags(analysis.tags)
@@ -378,9 +380,6 @@ def page_text(db: Session, user: UserRow, file_id: int, page: int) -> PageText:
     pages = extract_pages(Path(row.storage_path), row.file_type)
     if not 1 <= page <= len(pages):
         raise AppError("NOT_FOUND", "Page not found", 404)
-    if not user.is_demo:
-        row.last_opened_at = utcnow()
-        db.commit()
     return PageText(file_id=row.id, page=page, page_count=len(pages), text=pages[page - 1])
 
 

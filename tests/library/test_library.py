@@ -271,6 +271,54 @@ def test_spaced_repetition_review_reminder(signed_in: TestClient):
     assert all(f["needs_review"] is False for f in files)
 
 
+def test_page_view_does_not_write(signed_in: TestClient):
+    """A page view is a read: it must not fail while another request holds the SQLite write
+    lock. Opening a file is recorded once by POST /files/{id}/open (LIB-05, #46 review)."""
+    from datetime import timedelta
+
+    from src.db import SessionLocal, utcnow
+    from src.models.tables import StoredFileRow
+
+    file = _upload(signed_in)
+    with SessionLocal() as db:
+        db.get(StoredFileRow, file["id"]).last_opened_at = utcnow() - timedelta(days=8)
+        db.commit()
+    assert signed_in.get(f"{API}/files/{file['id']}/pages/1").status_code == 200
+    assert signed_in.get(f"{API}/files").json()[0]["needs_review"] is True
+
+
+def test_upload_analysis_does_not_lock_the_database(signed_in: TestClient):
+    """The upload's AI analysis runs before the first write, so other requests can still write
+    during the AI call (SQLite locks the whole database from the first write to the commit;
+    LIB-08, #46 review)."""
+    from sqlalchemy import create_engine, text
+
+    from src.ai.stub import StubClient
+    from src.core.config import get_settings
+    from src.models.schemas import FileAnalysis
+
+    other = create_engine(get_settings().DATABASE_URL, connect_args={"timeout": 0.2})
+    seen: list[str] = []
+
+    def analysis(_system: str, _user: str) -> FileAnalysis:
+        try:  # another request writing while the AI call is running
+            with other.begin() as conn:
+                conn.execute(text("UPDATE users SET name = name"))
+            seen.append("written")
+        except Exception as exc:  # noqa: BLE001 - the test reports which error it was
+            seen.append(type(exc).__name__)
+        return FileAnalysis(tags=["recursion"])
+
+    StubClient.register(FileAnalysis, analysis)
+    try:
+        file = _upload(signed_in)
+    finally:
+        StubClient.clear()
+        other.dispose()
+    assert seen == ["written"]
+    assert file["status"] == "ready" and file["tags"] == ["recursion"]
+
+
 def test_chunks_start_on_a_whole_word() -> None:
     """LIB-02: the overlap of the next chunk never starts in the middle of a word."""
     from src.library.parsing import chunk_text

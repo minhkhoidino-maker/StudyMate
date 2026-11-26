@@ -55,13 +55,12 @@ export function FileViewer({
   useEffect(() => {
     setPage(initialPage)
   }, [fileId, initialPage])
+  const ready = file.data?.status === 'ready'
   useEffect(() => {
-    if (file.data?.needs_review) {
-      markOpened.mutate(fileId)
-    }
-    // Only trigger when a file needing review is loaded in the viewer
+    // Every open resets the review reminder, once per file (page turns do not write).
+    if (ready) markOpened.mutate(fileId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fileId, file.data?.needs_review])
+  }, [fileId, ready])
   const text = usePageText(file.data?.status === 'ready' ? fileId : null, page)
   const summary = useSummary(fileId, tab === 'summary')
   const cheatSheet = useCheatSheet(fileId, tab === 'cheat_sheet')
@@ -185,7 +184,9 @@ export function FileViewer({
             {parts ? (
               <>
                 {parts[0]}
-                <mark ref={markRef} className="rounded-sm bg-warn-soft px-0.5 text-ink">{parts[1]}</mark>
+                <mark ref={markRef} className="rounded-sm bg-warn-soft px-0.5 text-ink">
+                  {parts[1]}
+                </mark>
                 {parts[2]}
               </>
             ) : (
@@ -314,10 +315,7 @@ function CheatSheetPanel({
     await update.mutateAsync({
       fileId,
       body: {
-        formulas: [
-          ...formulas,
-          { name, latex, description: formulaDesc.trim(), page: safePage },
-        ],
+        formulas: [...formulas, { name, latex, description: formulaDesc.trim(), page: safePage }],
       },
     })
     setAdding(null)
