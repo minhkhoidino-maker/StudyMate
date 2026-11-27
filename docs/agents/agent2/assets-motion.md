@@ -80,7 +80,7 @@ would lie about direction).
 ## 3. Every asset
 
 Format: **Trigger** · **What moves** · **Duration / easing** · **Chains with** · **Reduced motion** ·
-**Penguin nearby**. [PR] = lives in a file of an open PR (#50 or #53); its redesign waits until that
+**Penguin nearby**. [PR] = lives in a file of an open PR (#53 or #50); its redesign waits until that
 PR merges (list in §4).
 
 ### Shell
@@ -97,7 +97,7 @@ PR merges (list in §4).
 | Page sheet / route | route change | See §2 page transition. | 100 + 200 ms | Starts the penguin act. | 120 ms crossfade. | Page-start act. |
 | Tank window band (new) | page load | Still frame crossfades in; ambient (caustic drift, bubbles, snow) starts after settle. | Crossfade 240 ms; ambient loops 8–20 s, `linear` drift | §2. | Still frame only. | Its stage. |
 | Floating Ask button [PR] | hover / press / open | Hover: lifts 1 px, shadow grows. Press: down 2 px. Open: the button scales 0.96 and fades as the panel slides in from the same corner. | 160 / 120 / 240 ms | Hands off to the Ask panel. | Fade. | Seated on top. On open it hops into the panel header (§ Ask panel). |
-| Drag-to-ask cable [PR] (PR #50, new) | press and drag | A line from the cable button to the pointer; the target block gets an outline. | Follows the pointer 1:1 (no easing while dragging); release: line retracts to the button 170 ms ease-out | Opens the Ask panel with the captured text. | Line appears/disappears instantly. | Proposal: the line becomes the penguin's **fishing line**; it sits on the button holding the rod while you drag, and "reels in" on release. Colours must move to tokens (it uses raw `#3b82f6` / `bg-white` today). |
+| Drag-to-ask cable [PR] (PR #53, new) | press and drag | A line from the cable button to the pointer; the target block gets an outline. | Follows the pointer 1:1 (no easing while dragging); release: line retracts to the button 170 ms ease-out | Opens the Ask panel with the captured text. | Line appears/disappears instantly. | Proposal: the line becomes the penguin's **fishing line**; it sits on the button holding the rod while you drag, and "reels in" on release. Colours must move to tokens (it uses raw `#3b82f6` / `bg-white` today). |
 | Focus timer card | start / tick / end | Card slides up 24 px + fade; the ring progress uses `stroke-dashoffset` linear; end: one soft pulse. | 240 ms in, 170 ms out; ring linear | Starting it turns the band into "quiet tank". | Fade; ring still moves (it is information, not decoration) but steps every 10 s. | Penguin goes to sleep on the ledge (eyes closed, no loop) while the timer runs. |
 
 ### Controls
@@ -174,7 +174,7 @@ PR merges (list in §4).
 | Report dialog, dispute card | open | Dialog recipe / card entry. | 240 / 170 | — | Fade. | — |
 | Flashcards | flip / next | 3D flip `rotateY` 180° (`preserve-3d`); next card slides out left, new in from right (spatial: a deck). Keyboard: instant flip. | Flip 300 ms ease-in-out; next 200 ms | — | Crossfade front/back. | — |
 
-### Library [PR] (LibraryPage is in PR #53; FileViewer is free)
+### Library [PR] (LibraryPage is in PR #50; FileViewer is free)
 
 | Asset | Trigger | What moves | Duration / easing | Chains with | Reduced | Penguin |
 |---|---|---|---|---|---|---|
@@ -206,10 +206,10 @@ Checked with `git diff --name-only main...origin/<branch>` on 2026-11-27.
 
 | PR | Branch | Frontend files | Assets that wait |
 |---|---|---|---|
-| #50 | `m5/account-security-drag-to-ask` | `app/App.tsx`, `app/AppShell.tsx`, `pages/auth/PasswordPages.tsx`, `pages/auth/SignInPage.tsx`, `pages/chat/ChatThread.tsx`, `pages/settings/SettingsPage.tsx`, `api/hooks/settings.ts`, `api/schema.d.ts`, `i18n/en.json`, `i18n/vi.json` | Sidebar, folded tooltips, phone tab bar, top bar (search, coin badge slot, sign-out), page sheet, floating Ask button and seated penguin, **drag-to-ask cable (new)**, Ask panel and side chat, routes; chat bubbles, composer, streaming, thinking, telescope, chat empty state, action cards inside the thread; sign-in and password pages; settings page (theme switch, rows). The tank window band must be mounted in AppShell, so **the shell work waits for #50**. |
-| #53 | `m2/lib-04-no-translate` | `pages/library/LibraryPage.tsx`, `i18n/en.json`, `i18n/vi.json` | Library page: drop zone, upload rows, file list, folders. |
+| #53 | `m5/account-security-drag-to-ask` | `app/App.tsx`, `app/AppShell.tsx`, `pages/auth/PasswordPages.tsx`, `pages/auth/SignInPage.tsx`, `pages/chat/ChatThread.tsx`, `pages/settings/SettingsPage.tsx`, `api/hooks/settings.ts`, `api/schema.d.ts`, `i18n/en.json`, `i18n/vi.json` | Sidebar, folded tooltips, phone tab bar, top bar (search, coin badge slot, sign-out), page sheet, floating Ask button and seated penguin, **drag-to-ask cable (new)**, Ask panel and side chat, routes; chat bubbles, composer, streaming, thinking, telescope, chat empty state, action cards inside the thread; sign-in and password pages; settings page (theme switch, rows). The tank window band must be mounted in AppShell, so **the shell work waits for #53**. |
+| #50 | `m2/lib-04-no-translate` | `pages/library/LibraryPage.tsx`, `i18n/en.json`, `i18n/vi.json` | Library page: drop zone, upload rows, file list, folders. |
 | #52 | `m5/schema-account-security` | `api/schema.d.ts` only | None visual. |
 | #54 | `ha/eval-test-cases` | none | None. |
 
-Also: any new i18n keys (scene settings, penguin lines) touch `en.json` / `vi.json`, which #50 and
-#53 both change, so i18n additions should land after both merge.
+Also: any new i18n keys (scene settings, penguin lines) touch `en.json` / `vi.json`, which #53 and
+#50 both change, so i18n additions should land after both merge.

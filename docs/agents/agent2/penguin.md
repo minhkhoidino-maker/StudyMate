@@ -89,7 +89,7 @@ Night theme: same acts, but slower (×1.2) and with the moonlight rim; in idle i
 | Exam result | Cheer (≥ pass mark) or comfort (below), once. | Band (results page). |
 | Toast success | Small hop on its seat. | Seat. |
 | Hold-to-delete held | Covers its eyes with a wing. | Seat. |
-| Drag-to-ask (PR #50) | Holds a fishing rod while you drag; reels in on release. | Seat. |
+| Drag-to-ask (PR #53) | Holds a fishing rod while you drag; reels in on release. | Seat. |
 | Theme switch | Yawns (to night) or stretches (to day). | Band or seat. |
 | User idle 2 min (night) | Falls asleep. | Band or seat. |
 | Greeting line | At most **one** speech line per page visit, 8 s after the act, only if nothing else is happening; random line from i18n; shows 2.6 s. Replaces today's 10 s timer. | Seat (bubble up-left). |

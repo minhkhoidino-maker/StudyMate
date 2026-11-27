@@ -34,10 +34,10 @@ decided) and `emil-design-eng` (how motion feels).
 
 ## Open PRs that block parts of the build
 
-#50 (`m5/account-security-drag-to-ask`) holds `AppShell.tsx`, `ChatThread.tsx`, the auth pages and
-`SettingsPage.tsx`, so the shell band, Ask button/panel, chat and settings wait for it. #53
-(`m2/lib-04-no-translate`) holds `LibraryPage.tsx`. #52 and #54 touch no frontend visuals. Both #50
-and #53 edit `en.json` / `vi.json`. Details in `assets-motion.md` §4.
+#53 (`m5/account-security-drag-to-ask`) holds `AppShell.tsx`, `ChatThread.tsx`, the auth pages and
+`SettingsPage.tsx`, so the shell band, Ask button/panel, chat and settings wait for it. #50
+(`m2/lib-04-no-translate`) holds `LibraryPage.tsx`. #52 and #54 touch no frontend visuals. Both #53
+and #50 edit `en.json` / `vi.json`. Details in `assets-motion.md` §4.
 
 ## Open questions for the lead
 
@@ -55,7 +55,7 @@ and #53 edit `en.json` / `vi.json`. Details in `assets-motion.md` §4.
 8. **Drawing:** who draws the new poses and props (IDEA-006 open question too)?
 9. **Test dependencies:** add `@playwright/test` and `@axe-core/playwright` to `devDependencies`,
    or keep scripts on the globally installed Playwright?
-10. **Drag-to-ask (PR #50):** turn its line into the penguin's fishing line once #50 merges?
+10. **Drag-to-ask (PR #53):** turn its line into the penguin's fishing line once #53 merges?
 11. **Order of work after approval:** proposed (a) tokens + rule ADR, (b) motion fixes F1–F13 that
-    are outside open PRs, (c) band + penguin state machine after #50 merges, (d) scenes page by
+    are outside open PRs, (c) band + penguin state machine after #53 merges, (d) scenes page by
     page, (e) Agent 1 chat parts.
