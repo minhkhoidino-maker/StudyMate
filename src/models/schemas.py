@@ -243,6 +243,7 @@ class User(Schema):
 
 
 class UserPublic(Schema):  # v1.1: what the API returns instead of User
+    must_change_password: bool = False
     id: int
     name: str
     email: EmailStr
@@ -964,6 +965,9 @@ class TodayView(Schema):  # GET /dashboard/today (DSH-01, DSH-02)
     deadlines: list[DeadlineInfo]  # next 7 days, soonest first
     has_plan: bool
 
+class PasswordChange(Schema):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
 
 class PasswordForgot(Schema):  # ACC-05
     email: EmailStr

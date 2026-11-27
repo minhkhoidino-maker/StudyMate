@@ -39,6 +39,7 @@ class UserRow(Base):
     study_goal: Mapped[str | None] = mapped_column(String(200), nullable=True)
     weekly_target_hours: Mapped[float | None] = mapped_column(Float, nullable=True)
     onboarding_done: Mapped[bool] = mapped_column(Boolean, default=False)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     save_chat_history: Mapped[bool] = mapped_column(Boolean, default=True)  # v1.2: SET-05
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)

@@ -3,6 +3,20 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.16, 2026-11-27 (Hà, M5): account security
+
+Proposed account-security extension. **Needs the lead's review.**
+
+Additive changes only. The new Boolean field defaults to false.
+Existing accounts are not intended to require a password change.
+Temporary-password issuance is not implemented.
+
+| Change | Why (use case) |
+|---|---|
+| `PasswordChange {current_password, new_password}` | Request body for authenticated password changes (ACC-07 extension) |
+| `UserPublic.must_change_password` | Expose whether the account requires a password change |
+| `UserRow.must_change_password` + column `users.must_change_password` | Store the password-change requirement, default false |
+
 ## v1.15, 2026-11-26 (Quan, M3; reviewed by the lead): cheat sheet, review reminder, no shared library
 
 For LIB-08 (cheat sheet), LIB-05 (review reminder) and [ADR 0015](decisions/0015-drop-shared-library.md).

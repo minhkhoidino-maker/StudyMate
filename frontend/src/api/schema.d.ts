@@ -3648,6 +3648,11 @@ export interface components {
     }
     /** UserPublic */
     UserPublic: {
+      /**
+       * Must Change Password
+       * @default false
+       */
+      must_change_password: boolean
       /** Id */
       id: number
       /** Name */
