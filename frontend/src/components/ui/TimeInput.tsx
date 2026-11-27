@@ -2,6 +2,7 @@ import { Clock } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { formatTime, useTimeFormat } from '../../lib/dates'
+import { DateInput } from './DateInput'
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
 const HOURS_12 = ['12', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11']
@@ -302,24 +303,20 @@ export function DateTimeInput24({
   required,
   className = '',
 }: DateTimeInput24Props) {
-  const id = useId()
   const timeFormat = useTimeFormat()
   const [datePart = '', rawTime = '23:59'] = value.split('T')
   const timePart = rawTime.slice(0, 5) || '23:59'
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
+      <span className="text-sm font-medium">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          id={id}
-          type="date"
+        <DateInput
+          aria-label={label}
           required={required}
           value={datePart}
-          onChange={(e) => e.target.value && onChange(`${e.target.value}T${timePart}`)}
-          className="h-10 flex-1 rounded-md border border-line bg-surface px-3 text-ink tabular-nums"
+          className="min-w-36 flex-1"
+          onChange={(nextDate) => onChange(`${nextDate}T${timePart}`)}
         />
         <TimeInput24
           value={timePart}

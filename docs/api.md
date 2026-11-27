@@ -113,6 +113,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | GET | /free-slots | → list[FreeSlot] | SCH-03 | ✅ |
 | PUT | /free-slots/weekly | list[FreeSlotCreate] (weekday set) → list[FreeSlot]; replaces all weekly slots (grid paint) | SCH-03, ACC-06 | ✅ |
 | POST | /free-slots | FreeSlotCreate → FreeSlot 201 (one-off exception) | SCH-03 | ✅ |
+| PATCH | /free-slots/{id} | FreeSlotUpdate → FreeSlot (update course_id / label on class or busy slot) | SCH-03 | ✅ |
 | DELETE | /free-slots/{id} | → 204 | SCH-03 | ✅ |
 | GET | /tasks?status=&course_id= | → list[Task] | SCH-02 | ✅ |
 | POST | /tasks | TaskCreate → Task 201 | SCH-02, DSH-05 | ✅ |

@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarClock, ClipboardCheck, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -141,10 +141,19 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
         {sorted.map((task) => {
           const course = courses.find((c) => c.id === task.course_id)
           const done = task.status === 'done'
+          const isExam = task.type === 'exam'
+          const isQuiz = task.type === 'quiz'
+          const cardTone = done
+            ? 'bg-surface-2'
+            : isExam
+              ? 'border-l-3 border-danger bg-danger-soft/30'
+              : isQuiz
+                ? 'border-l-3 border-warn bg-warn-soft/30'
+                : 'bg-surface-2'
           return (
             <li
               key={task.id}
-              className="flex flex-wrap items-center gap-3 rounded-md bg-surface-2 px-4 py-3"
+              className={`flex flex-wrap items-center gap-3 rounded-md px-4 py-3 ${cardTone}`}
             >
               <input
                 type="checkbox"
@@ -167,10 +176,21 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
                 </p>
                 <p className="text-sm text-muted tabular-nums">
                   {course?.code} · {t(`tasks.types.${task.type}`)} ·{' '}
+                  {t(`tasks.deadlineByType.${task.type}`)}:{' '}
                   {dateTime(task.deadline, i18n.language, timeFormat)} ·{' '}
                   {t('tasks.progress', { done: task.hours_done, total: task.est_hours })}
                 </p>
               </div>
+              {(isExam || isQuiz) && (
+                <Chip tone={isExam ? 'danger' : 'warn'}>
+                  {isExam ? (
+                    <CalendarClock size={12} strokeWidth={1.75} aria-hidden />
+                  ) : (
+                    <ClipboardCheck size={12} strokeWidth={1.75} aria-hidden />
+                  )}
+                  {t(`tasks.types.${task.type}`)}
+                </Chip>
+              )}
               <Chip
                 tone={
                   task.priority === 'high'
@@ -243,7 +263,7 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
             ))}
           </Select>
           <DateTimeInput24
-            label={t('tasks.deadline')}
+            label={t(`tasks.deadlineByType.${form.type}`)}
             required
             value={form.deadline}
             onChange={(v) => setForm({ ...form, deadline: v })}

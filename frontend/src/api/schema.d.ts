@@ -429,7 +429,11 @@ export interface paths {
     delete: operations['delete_free_slot_api_v1_free_slots__slot_id__delete']
     options?: never
     head?: never
-    patch?: never
+    /**
+     * Update Free Slot
+     * @description Edit course or label on a class/busy slot (SCH-03).
+     */
+    patch: operations['update_free_slot_api_v1_free_slots__slot_id__patch']
     trace?: never
   }
   '/api/v1/tasks': {
@@ -2670,6 +2674,10 @@ export interface components {
        * Format: time
        */
       end: string
+      /** Course Id */
+      course_id?: number | null
+      /** Label */
+      label?: string | null
       /** Id */
       id: number
       /** User Id */
@@ -2692,6 +2700,17 @@ export interface components {
        * Format: time
        */
       end: string
+      /** Course Id */
+      course_id?: number | null
+      /** Label */
+      label?: string | null
+    }
+    /** FreeSlotUpdate */
+    FreeSlotUpdate: {
+      /** Course Id */
+      course_id?: number | null
+      /** Label */
+      label?: string | null
     }
     /**
      * GradedBy
@@ -4659,6 +4678,43 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  update_free_slot_api_v1_free_slots__slot_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slot_id: number
+      }
+      cookie?: {
+        sm_session?: string | null
+      }
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FreeSlotUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FreeSlot']
+        }
       }
       /** @description Validation Error */
       422: {

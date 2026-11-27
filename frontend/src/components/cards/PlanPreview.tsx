@@ -45,7 +45,8 @@ export function PlanPreview({
   const accept = useAcceptPlan()
   const [accepted, setAccepted] = useState(plan.accepted)
   const [view, setView] = useState<PreviewView>('calendar')
-  const [weekIndex, setWeekIndex] = useState(0)
+  const currentWeek = useMemo(() => isoDate(startOfWeek(new Date())), [])
+  const [selectedWeek, setSelectedWeek] = useState(currentWeek)
   const title = (id: number) => tasks.find((x) => x.id === id)?.title ?? `#${id}`
 
   const diff = useMemo(() => {
@@ -72,14 +73,14 @@ export function PlanPreview({
   }, [planned])
 
   const weeks = useMemo(() => {
-    const set = new Set<string>()
+    const set = new Set<string>([currentWeek])
     for (const s of planned) set.add(isoDate(startOfWeek(parseDate(s.on_date))))
     for (const s of diff.removed) set.add(isoDate(startOfWeek(parseDate(s.on_date))))
-    const sorted = [...set].sort()
-    return sorted.length > 0 ? sorted : [isoDate(startOfWeek(new Date()))]
-  }, [planned, diff.removed])
+    return [...set].sort()
+  }, [currentWeek, planned, diff.removed])
 
-  const safeWeekIdx = Math.min(weekIndex, weeks.length - 1)
+  const foundIdx = weeks.indexOf(selectedWeek)
+  const safeWeekIdx = foundIdx >= 0 ? foundIdx : 0
   const monday = parseDate(weeks[safeWeekIdx])
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(monday, i)), [monday])
   const weekDaySet = useMemo(() => new Set(weekDays.map(isoDate)), [weekDays])
@@ -160,7 +161,7 @@ export function PlanPreview({
                     type="button"
                     aria-label={t('plan.previousWeek')}
                     disabled={safeWeekIdx === 0}
-                    onClick={() => setWeekIndex((i) => Math.max(0, i - 1))}
+                    onClick={() => setSelectedWeek(weeks[Math.max(0, safeWeekIdx - 1)])}
                     className="grid size-7 place-items-center rounded-md text-muted hover:bg-surface-3 disabled:opacity-40"
                   >
                     <ChevronLeft size={14} strokeWidth={1.75} aria-hidden />
@@ -169,7 +170,9 @@ export function PlanPreview({
                     type="button"
                     aria-label={t('plan.nextWeek')}
                     disabled={safeWeekIdx >= weeks.length - 1}
-                    onClick={() => setWeekIndex((i) => Math.min(weeks.length - 1, i + 1))}
+                    onClick={() =>
+                      setSelectedWeek(weeks[Math.min(weeks.length - 1, safeWeekIdx + 1)])
+                    }
                     className="grid size-7 place-items-center rounded-md text-muted hover:bg-surface-3 disabled:opacity-40"
                   >
                     <ChevronRight size={14} strokeWidth={1.75} aria-hidden />

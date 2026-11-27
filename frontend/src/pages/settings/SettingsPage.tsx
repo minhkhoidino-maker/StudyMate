@@ -15,7 +15,7 @@ import {
 import { applyTheme, type Theme } from '../../app/theme'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
-import { Segmented, Toggle } from '../../components/ui/Form'
+import { Segmented, Select, Toggle } from '../../components/ui/Form'
 import { Loading } from '../../components/ui/States'
 import { TimeInput24 } from '../../components/ui/TimeInput'
 import { setLanguage, type Language } from '../../i18n'
@@ -205,10 +205,11 @@ function Study() {
     { start: '17:00', end: '19:00' },
   ]
 
+  const snappedBreak = Math.min(30, Math.max(0, Math.round(data.break_minutes / 15) * 15))
   const values = form ?? {
     session_minutes: String(data.session_minutes),
     max_hours_per_day: String(data.max_hours_per_day),
-    break_minutes: String(data.break_minutes),
+    break_minutes: String(snappedBreak),
     buffer_days_before_exam: String(data.buffer_days_before_exam),
     class_buffer_hours: String(data.class_buffer_hours ?? 2.0),
     preferred_start: data.preferred_start?.slice(0, 5) ?? '',
@@ -282,15 +283,16 @@ function Study() {
         value={values.max_hours_per_day}
         onChange={(e) => set('max_hours_per_day', e.target.value)}
       />
-      <Field
+      <Select
         label={t('settings.breakMinutes')}
         hint={t('settings.breakHint')}
-        type="number"
-        min={0}
-        max={30}
         value={values.break_minutes}
         onChange={(e) => set('break_minutes', e.target.value)}
-      />
+      >
+        <option value="0">0</option>
+        <option value="15">15</option>
+        <option value="30">30</option>
+      </Select>
       <Field
         label={t('settings.bufferDays')}
         hint={t('settings.bufferHint')}

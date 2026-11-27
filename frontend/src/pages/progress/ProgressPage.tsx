@@ -1,25 +1,44 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
+import { useMe } from '../../api/hooks/auth'
+import { useAttempts, type Attempt } from '../../api/hooks/exams'
+import { useSessions, useTasks, type StudySession, type Task } from '../../api/hooks/planner'
 import {
   useCourseProgress,
   useTopicMastery,
   useWeekProgress,
+  type CourseProgress,
+  type TopicMastery,
   type WeekProgress,
 } from '../../api/hooks/progress'
+import { Chip } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 import { addDays, dateTime, isoDate, parseDate, startOfWeek, useTimeFormat } from '../../lib/dates'
+import { buildWeeklyReport, type WeeklyInsight } from '../../lib/weeklyReport'
 
 /** Progress: planned vs actual, topic mastery, course progress, weekly report (PRG-01..04). */
 export default function ProgressPage() {
   const { t, i18n } = useTranslation()
   const timeFormat = useTimeFormat()
+  const [currentMonday] = useState(() => startOfWeek(new Date()))
   const [monday, setMonday] = useState(() => startOfWeek(new Date()))
-  const week = useWeekProgress(isoDate(monday))
+  const weekStart = isoDate(monday)
+  const weekEnd = isoDate(addDays(monday, 6))
+  const prevWeekStart = isoDate(addDays(monday, -7))
+  const isThisWeek = weekStart === isoDate(currentMonday)
+
+  const { data: user } = useMe()
+  const week = useWeekProgress(weekStart)
+  const prevWeek = useWeekProgress(prevWeekStart)
+  const sessions = useSessions(weekStart, weekEnd)
+  const tasks = useTasks()
+  const attempts = useAttempts()
   const topics = useTopicMastery()
   const courses = useCourseProgress()
+
   const fmt = (d: Date) =>
     d.toLocaleDateString(i18n.language === 'vi' ? 'vi-VN' : 'en-GB', {
       day: 'numeric',
@@ -36,6 +55,15 @@ export default function ProgressPage() {
             {t('progress.hoursTitle')}
           </h2>
           <div className="flex items-center gap-1">
+            {!isThisWeek && (
+              <button
+                type="button"
+                onClick={() => setMonday(startOfWeek(new Date()))}
+                className="pressable mr-1 h-8 rounded-md bg-surface-2 px-2.5 text-xs font-medium text-ink hover:bg-surface-3"
+              >
+                {t('progress.thisWeek')}
+              </button>
+            )}
             <button
               type="button"
               aria-label={t('schedule.previous')}
@@ -65,7 +93,17 @@ export default function ProgressPage() {
         {week.data?.has_data && (
           <>
             <WeekChart week={week.data} />
-            <WeeklyReport week={week.data} />
+            <WeeklyReport
+              week={week.data}
+              prevWeek={prevWeek.data}
+              sessions={sessions.data ?? []}
+              tasks={tasks.data ?? []}
+              courses={courses.data ?? []}
+              attempts={attempts.data ?? []}
+              topics={topics.data ?? []}
+              weeklyTargetHours={user?.weekly_target_hours}
+              rangeLabel={`${fmt(monday)} – ${fmt(addDays(monday, 6))}`}
+            />
           </>
         )}
       </section>
@@ -74,6 +112,8 @@ export default function ProgressPage() {
         <h2 id="topics-h" className="text-lg font-semibold">
           {t('progress.topicsTitle')}
         </h2>
+        {topics.isLoading && <Loading />}
+        {topics.isError && <ErrorState onRetry={() => void topics.refetch()} />}
         {topics.data?.length === 0 && (
           <EmptyState title={t('progress.noTopics')} body={t('progress.noTopicsBody')} />
         )}
@@ -112,6 +152,8 @@ export default function ProgressPage() {
         <h2 id="courses-h" className="text-lg font-semibold">
           {t('progress.coursesTitle')}
         </h2>
+        {courses.isLoading && <Loading />}
+        {courses.isError && <ErrorState onRetry={() => void courses.refetch()} />}
         {courses.data?.length === 0 && <p className="text-muted">{t('progress.noCourses')}</p>}
         <ul className="grid gap-3 md:grid-cols-2">
           {courses.data?.map((c) => {
@@ -213,28 +255,363 @@ function WeekChart({ week }: { week: WeekProgress }) {
   )
 }
 
-/** Weekly report card; the suggestion comes from rules, not the AI (PRG-04). */
-function WeeklyReport({ week }: { week: WeekProgress }) {
+function fmtHours(minutes: number): string {
+  const h = minutes / 60
+  return Number.isInteger(h) ? String(h) : h.toFixed(1)
+}
+
+/** Detailed weekly report card powered by deterministic rules (PRG-04). */
+function WeeklyReport({
+  week,
+  prevWeek,
+  sessions,
+  tasks,
+  courses,
+  attempts,
+  topics,
+  weeklyTargetHours,
+  rangeLabel,
+}: {
+  week: WeekProgress
+  prevWeek?: WeekProgress | null
+  sessions: StudySession[]
+  tasks: Task[]
+  courses: CourseProgress[]
+  attempts: Attempt[]
+  topics: TopicMastery[]
+  weeklyTargetHours?: number | null
+  rangeLabel: string
+}) {
   const { t, i18n } = useTranslation()
-  const planned = week.days.reduce((s, d) => s + d.planned_minutes, 0)
-  const actual = week.days.reduce((s, d) => s + d.actual_minutes, 0)
-  const best = [...week.days].sort((a, b) => b.actual_minutes - a.actual_minutes)[0]
-  const ratio = planned ? actual / planned : 0
-  const tip =
-    ratio >= 0.9 ? 'tipGreat' : ratio >= 0.6 ? 'tipOk' : actual === 0 ? 'tipStart' : 'tipLow'
+  const report = useMemo(
+    () =>
+      buildWeeklyReport({
+        week,
+        prevWeek,
+        sessions,
+        tasks,
+        courses,
+        attempts,
+        topics,
+        weeklyTargetHours,
+      }),
+    [week, prevWeek, sessions, tasks, courses, attempts, topics, weeklyTargetHours],
+  )
+
+  const statusTone =
+    report.status === 'great'
+      ? 'ok'
+      : report.status === 'ok'
+        ? 'accent'
+        : report.status === 'low'
+          ? 'warn'
+          : 'neutral'
+
+  const bestDayName = report.bestDay
+    ? parseDate(report.bestDay.onDate).toLocaleDateString(
+        i18n.language === 'vi' ? 'vi-VN' : 'en-GB',
+        { weekday: 'long' },
+      )
+    : null
+
+  const deltaLabel =
+    report.deltaMinutes === null
+      ? t('progress.reportDetail.noPrevWeek')
+      : report.deltaMinutes === 0
+        ? t('progress.reportDetail.sameAsLastWeek')
+        : t(
+            report.deltaMinutes > 0
+              ? 'progress.reportDetail.vsLastWeekUp'
+              : 'progress.reportDetail.vsLastWeekDown',
+            { hours: fmtHours(Math.abs(report.deltaMinutes)) },
+          )
+
+  const renderInsight = (insight: WeeklyInsight, idx: number) => {
+    switch (insight.kind) {
+      case 'missed_sessions': {
+        const text = insight.timeOfDay
+          ? t('progress.reportDetail.insightMissedWindow', {
+              count: insight.count,
+              window: t(`progress.reportDetail.windows.${insight.timeOfDay}`),
+            })
+          : t('progress.reportDetail.insightMissed', { count: insight.count })
+        return (
+          <li key={`missed-${idx}`} className="flex flex-wrap items-baseline justify-between gap-2">
+            <span>{text}</span>
+            <Link
+              to="/schedule"
+              className="inline-flex items-center gap-1 text-sm font-medium text-accent"
+            >
+              {t('progress.reportDetail.actionAdjustSchedule')}
+              <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
+            </Link>
+          </li>
+        )
+      }
+      case 'overdue_sessions': {
+        const text = insight.timeOfDay
+          ? t('progress.reportDetail.insightOverdueWindow', {
+              count: insight.count,
+              window: t(`progress.reportDetail.windows.${insight.timeOfDay}`),
+            })
+          : t('progress.reportDetail.insightOverdue', { count: insight.count })
+        return (
+          <li key={`overdue-${idx}`} className="flex flex-wrap items-baseline justify-between gap-2">
+            <span>{text}</span>
+            <Link
+              to="/schedule"
+              className="inline-flex items-center gap-1 text-sm font-medium text-accent"
+            >
+              {t('progress.reportDetail.actionOpenSchedule')}
+              <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
+            </Link>
+          </li>
+        )
+      }
+      case 'neglected_course':
+        return (
+          <li key={`neglect-${idx}`} className="flex flex-wrap items-baseline justify-between gap-2">
+            <span>
+              {t('progress.reportDetail.insightNeglected', {
+                courses: insight.codes.join(', '),
+              })}
+            </span>
+            <Link
+              to="/schedule"
+              className="inline-flex items-center gap-1 text-sm font-medium text-accent"
+            >
+              {t('progress.reportDetail.actionOpenSchedule')}
+              <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
+            </Link>
+          </li>
+        )
+      case 'cramming':
+        return (
+          <li key={`cram-${idx}`}>
+            {t('progress.reportDetail.insightCramming', {
+              pct: insight.bestPct,
+              days: insight.days,
+            })}
+          </li>
+        )
+      case 'weak_topic':
+        return (
+          <li key={`weak-${idx}`} className="flex flex-wrap items-baseline justify-between gap-2">
+            <span>
+              {t('progress.reportDetail.insightWeakTopic', {
+                topic: insight.topic,
+                pct: insight.pct,
+              })}
+            </span>
+            <Link
+              to={`/chat?prompt=${encodeURIComponent(t('progress.practicePrompt', { topic: insight.topic }))}`}
+              className="inline-flex items-center gap-1 text-sm font-medium text-accent"
+            >
+              {t('progress.practice')}
+              <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
+            </Link>
+          </li>
+        )
+      case 'upcoming_load':
+        return (
+          <li key={`up-${idx}`} className="flex flex-wrap items-baseline justify-between gap-2">
+            <span>
+              {t('progress.reportDetail.insightUpcoming', {
+                count: insight.count,
+                hours: insight.hours,
+              })}
+            </span>
+            <Link
+              to="/schedule"
+              className="inline-flex items-center gap-1 text-sm font-medium text-accent"
+            >
+              {t('progress.reportDetail.actionOpenSchedule')}
+              <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
+            </Link>
+          </li>
+        )
+      case 'best_window':
+        return (
+          <li key={`win-${idx}`}>
+            {t('progress.reportDetail.insightBestWindow', {
+              window: t(`progress.reportDetail.windows.${insight.timeOfDay}`),
+            })}
+          </li>
+        )
+      case 'fallback': {
+        const key =
+          insight.status === 'great'
+            ? 'tipGreat'
+            : insight.status === 'ok'
+              ? 'tipOk'
+              : insight.status === 'start'
+                ? 'tipStart'
+                : 'tipLow'
+        return <li key={`fb-${idx}`}>{t(`progress.${key}`)}</li>
+      }
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-1 rounded-md bg-surface-2 p-4">
-      <p className="font-medium">{t('progress.reportTitle')}</p>
-      <p className="text-muted">
-        {t('progress.report', {
-          actual: (actual / 60).toFixed(1),
-          planned: (planned / 60).toFixed(1),
-        })}
-        {best &&
-          best.actual_minutes > 0 &&
-          ` ${t('progress.bestDay', { day: parseDate(best.on_date).toLocaleDateString(i18n.language === 'vi' ? 'vi-VN' : 'en-GB', { weekday: 'long' }) })}`}
-      </p>
-      <p>{t(`progress.${tip}`)}</p>
+    <div className="flex flex-col gap-5 rounded-md bg-surface-2 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-semibold">{t('progress.reportTitle')}</h3>
+            <span className="text-xs text-muted tabular-nums">{rangeLabel}</span>
+            {report.isCurrentWeek && (
+              <span className="text-xs text-muted">· {t('progress.reportDetail.soFar')}</span>
+            )}
+          </div>
+          <p className="text-sm text-muted">
+            {t('progress.report', {
+              actual: fmtHours(report.actualMinutes),
+              planned: fmtHours(report.plannedMinutes),
+            })}
+            {bestDayName && ` ${t('progress.bestDay', { day: bestDayName })}`}
+          </p>
+        </div>
+        <Chip tone={statusTone}>{t(`progress.reportDetail.status.${report.status}`)}</Chip>
+      </div>
+
+      <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <div className="flex flex-col gap-1 rounded-md bg-surface p-3">
+          <dt className="text-xs text-muted">{t('progress.reportDetail.studyHours')}</dt>
+          <dd className="text-lg font-semibold tabular-nums">
+            {fmtHours(report.actualMinutes)}
+            {report.plannedMinutes > 0 && (
+              <span className="text-sm font-normal text-muted">
+                /{fmtHours(report.plannedMinutes)} h
+              </span>
+            )}
+            {report.plannedMinutes === 0 && ' h'}
+            <span className="ml-1.5 text-xs font-normal text-muted">
+              ({report.completionPct}%)
+            </span>
+          </dd>
+          {report.pacePct !== null && (
+            <dd className="text-xs text-muted tabular-nums">
+              {t('progress.reportDetail.paceSoFar', {
+                actual: fmtHours(report.actualMinutes),
+                planned: fmtHours(report.plannedElapsedMinutes),
+              })}
+            </dd>
+          )}
+          <dd className="text-xs text-muted tabular-nums">
+            {report.targetHours !== null
+              ? t('progress.reportDetail.ofTarget', {
+                  target: report.targetHours,
+                  pct: report.targetPct ?? 0,
+                })
+              : deltaLabel}
+          </dd>
+          {report.targetHours !== null && (
+            <dd className="text-xs text-muted tabular-nums">{deltaLabel}</dd>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1 rounded-md bg-surface p-3">
+          <dt className="text-xs text-muted">{t('progress.reportDetail.sessions')}</dt>
+          <dd className="text-lg font-semibold tabular-nums">
+            {report.sessionsDone + report.sessionsPartial}
+            <span className="text-sm font-normal text-muted">/{report.sessionsTotal}</span>
+          </dd>
+          <dd className="text-xs text-muted tabular-nums">
+            {report.sessionsMissed > 0 && report.sessionsOverdue > 0
+              ? t('progress.reportDetail.sessionsMissedAndOverdue', {
+                  missed: report.sessionsMissed,
+                  overdue: report.sessionsOverdue,
+                })
+              : report.sessionsMissed > 0
+                ? t('progress.reportDetail.sessionsMissedCount', {
+                    missed: report.sessionsMissed,
+                    partial: report.sessionsPartial,
+                  })
+                : report.sessionsOverdue > 0
+                  ? t('progress.reportDetail.sessionsOverdueCount', {
+                      overdue: report.sessionsOverdue,
+                    })
+                  : report.sessionsPartial > 0
+                    ? t('progress.reportDetail.sessionsPartialOnly', {
+                        partial: report.sessionsPartial,
+                      })
+                    : t('progress.reportDetail.sessionsNoMissed')}
+          </dd>
+        </div>
+
+        <div className="flex flex-col gap-1 rounded-md bg-surface p-3">
+          <dt className="text-xs text-muted">{t('progress.reportDetail.consistency')}</dt>
+          <dd className="text-lg font-semibold tabular-nums">
+            {t('progress.reportDetail.activeDays', { count: report.activeDays })}
+          </dd>
+          <dd className="text-xs text-muted tabular-nums">
+            {t('progress.reportDetail.streak', { count: report.streakDays })}
+          </dd>
+        </div>
+
+        <div className="flex flex-col gap-1 rounded-md bg-surface p-3">
+          <dt className="text-xs text-muted">{t('progress.reportDetail.exams')}</dt>
+          <dd className="text-lg font-semibold tabular-nums">
+            {t('progress.reportDetail.examsCount', { count: report.examsCount })}
+          </dd>
+          <dd className="text-xs text-muted tabular-nums">
+            {report.avgScorePct !== null
+              ? t('progress.reportDetail.avgScore', { pct: report.avgScorePct })
+              : t('progress.reportDetail.noExamsWeek')}
+          </dd>
+        </div>
+      </dl>
+
+      {report.courseHours.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-medium text-muted">
+            {t('progress.reportDetail.byCourseTitle')}
+          </p>
+          <ul className="flex flex-col gap-2">
+            {report.courseHours.map((c) => {
+              const widthPct = c.plannedMinutes
+                ? Math.min(Math.round((c.actualMinutes / c.plannedMinutes) * 100), 100)
+                : c.actualMinutes > 0
+                  ? 100
+                  : 0
+              return (
+                <li key={c.courseId} className="flex flex-col gap-1">
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-2 font-medium">
+                      <span
+                        aria-hidden
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ background: c.color }}
+                      />
+                      <span className="truncate">
+                        {c.code} · {c.name}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs text-muted tabular-nums">
+                      {fmtHours(c.actualMinutes)}/{fmtHours(c.plannedMinutes)} h
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${widthPct}%`, background: c.color }}
+                    />
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2">
+        <p className="text-xs font-medium text-muted">
+          {t('progress.reportDetail.insightsTitle')}
+        </p>
+        <ul className="flex flex-col gap-2 text-sm">
+          {report.insights.map((insight, idx) => renderInsight(insight, idx))}
+        </ul>
+      </div>
     </div>
   )
 }

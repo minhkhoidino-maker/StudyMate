@@ -1,4 +1,4 @@
-import { Check, Flag, Lock, Plus, Timer, Trash2 } from 'lucide-react'
+import { CalendarClock, Check, ClipboardCheck, Flag, Lock, Plus, Timer, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -10,6 +10,7 @@ import {
   useSessions,
   useTasks,
   useUpdateSession,
+  useUpdateSlot,
   type FreeSlot,
   type StudySession,
   type Task,
@@ -17,9 +18,10 @@ import {
 import { useCourses, useStudyPrefs, type Course } from '../../api/hooks/settings'
 import { SessionActions } from '../../components/cards/SessionActions'
 import { Button } from '../../components/ui/Button'
+import { DateInput } from '../../components/ui/DateInput'
 import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
-import { Select } from '../../components/ui/Form'
+import { Segmented, Select } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { TimeInput24 } from '../../components/ui/TimeInput'
 import {
@@ -39,6 +41,7 @@ import {
 import { startFocus } from '../../lib/focusTimer'
 
 export type View = 'week' | 'day' | 'month'
+type Mode = 'view' | 'edit'
 
 const START = 6 * 60
 const END = 24 * 60
@@ -77,7 +80,10 @@ export function CalendarView({
   const { data: courses = [] } = useCourses()
   const { data: prefs } = useStudyPrefs()
   const sessionMinutes = prefs?.session_minutes ?? 60
+  const [mode, setMode] = useState<Mode>('view')
+  const editable = mode === 'edit'
   const [open, setOpen] = useState<StudySession | null>(null)
+  const [editingSlot, setEditingSlot] = useState<FreeSlot | null>(null)
   const [createSlot, setCreateSlot] = useState<{ date: string; start: string } | null>(null)
 
   if (sessions.isLoading) return <Loading />
@@ -87,15 +93,26 @@ export function CalendarView({
 
   return (
     <>
-      <div className="flex items-center justify-between pb-1">
-        <Button
-          variant="secondary"
-          className="h-9 gap-1.5 px-3 text-xs"
-          onClick={() => setCreateSlot({ date: isoDate(anchor), start: '08:00' })}
-        >
-          <Plus size={15} strokeWidth={1.5} aria-hidden />
-          {t('schedule.addSession')}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+        <Segmented<Mode>
+          label={t('schedule.mode')}
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'view', label: t('schedule.viewMode') },
+            { value: 'edit', label: t('schedule.editMode') },
+          ]}
+        />
+        {editable && (
+          <Button
+            variant="secondary"
+            className="h-9 gap-1.5 px-3 text-xs"
+            onClick={() => setCreateSlot({ date: isoDate(anchor), start: '08:00' })}
+          >
+            <Plus size={15} strokeWidth={1.5} aria-hidden />
+            {t('schedule.addSession')}
+          </Button>
+        )}
       </div>
       {view === 'month' ? (
         <MonthGrid days={days} anchor={anchor} sessions={list} {...lookup} onPickDay={onPickDay} />
@@ -105,8 +122,10 @@ export function CalendarView({
           sessions={list}
           slots={slots}
           sessionMinutes={sessionMinutes}
+          editable={editable}
           {...lookup}
           onOpen={setOpen}
+          onEditSlot={setEditingSlot}
           onAddSession={(date, start) => setCreateSlot({ date, start })}
         />
       )}
@@ -115,8 +134,14 @@ export function CalendarView({
       )}
       <SessionDialog
         session={open ? (list.find((s) => s.id === open.id) ?? open) : null}
+        editable={editable}
         onClose={() => setOpen(null)}
         {...lookup}
+      />
+      <SlotDialog
+        slot={editingSlot ? (slots.find((s) => s.id === editingSlot.id) ?? editingSlot) : null}
+        courses={courses}
+        onClose={() => setEditingSlot(null)}
       />
       <CreateSessionDialog
         open={createSlot !== null}
@@ -144,14 +169,18 @@ function TimeGrid({
   tasks,
   courses,
   sessionMinutes = 60,
+  editable,
   onOpen,
+  onEditSlot,
   onAddSession,
 }: Lookup & {
   days: Date[]
   sessions: StudySession[]
   slots: FreeSlot[]
   sessionMinutes?: number
+  editable: boolean
   onOpen: (s: StudySession) => void
+  onEditSlot: (slot: FreeSlot) => void
   onAddSession: (date: string, start: string) => void
 }) {
   const { t, i18n } = useTranslation()
@@ -321,15 +350,34 @@ function TimeGrid({
           })}
 
           <div className="relative" style={{ height: (END - START) * PX }}>
-            {hours.map((h) => (
-              <span
-                key={h}
-                className="absolute right-2 -translate-y-1/2 text-xs text-muted tabular-nums"
-                style={{ top: (h * 60 - START) * PX }}
-              >
-                {formatHour(h, timeFormat)}
-              </span>
-            ))}
+            {(() => {
+              const showNowBadge =
+                nowMin >= START && nowMin < END && days.some((d) => isoDate(d) === todayIso)
+              return (
+                <>
+                  {hours.map((h) =>
+                    showNowBadge && Math.abs(h * 60 - nowMin) < 20 ? null : (
+                      <span
+                        key={h}
+                        className="absolute right-2 -translate-y-1/2 text-xs text-muted tabular-nums"
+                        style={{ top: (h * 60 - START) * PX }}
+                      >
+                        {formatHour(h, timeFormat)}
+                      </span>
+                    ),
+                  )}
+                  {showNowBadge && (
+                    <span
+                      aria-hidden
+                      className="absolute right-1.5 z-30 -translate-y-1/2 rounded bg-accent px-1 py-0.5 text-xs leading-none text-accent-ink tabular-nums shadow-xs"
+                      style={{ top: (nowMin - START) * PX }}
+                    >
+                      {formatTime(fromMinutes(nowMin), timeFormat)}
+                    </span>
+                  )}
+                </>
+              )
+            })()}
           </div>
 
           {days.map((d) => {
@@ -343,27 +391,39 @@ function TimeGrid({
                 key={iso}
                 role="group"
                 aria-label={d.toDateString()}
-                onDragEnter={(e) => {
-                  e.preventDefault()
-                  e.dataTransfer.dropEffect = 'move'
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  e.dataTransfer.dropEffect = 'move'
-                }}
-                onDrop={(e) => void onDrop(e, d)}
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) {
-                    const rect = e.currentTarget.getBoundingClientRect()
-                    const y = e.clientY - rect.top
-                    const min = Math.min(
-                      Math.max(Math.round(y / PX / SNAP) * SNAP + START, START),
-                      END - sessionMinutes,
-                    )
-                    onAddSession(iso, fromMinutes(min))
-                  }
-                }}
-                className={`relative border-l border-line/60 cursor-pointer ${iso < todayIso ? 'opacity-60' : ''}`}
+                onDragEnter={
+                  editable
+                    ? (e) => {
+                        e.preventDefault()
+                        e.dataTransfer.dropEffect = 'move'
+                      }
+                    : undefined
+                }
+                onDragOver={
+                  editable
+                    ? (e) => {
+                        e.preventDefault()
+                        e.dataTransfer.dropEffect = 'move'
+                      }
+                    : undefined
+                }
+                onDrop={editable ? (e) => void onDrop(e, d) : undefined}
+                onClick={
+                  editable
+                    ? (e) => {
+                        if (e.target === e.currentTarget) {
+                          const rect = e.currentTarget.getBoundingClientRect()
+                          const y = e.clientY - rect.top
+                          const min = Math.min(
+                            Math.max(Math.round(y / PX / SNAP) * SNAP + START, START),
+                            END - sessionMinutes,
+                          )
+                          onAddSession(iso, fromMinutes(min))
+                        }
+                      }
+                    : undefined
+                }
+                className={`relative border-l border-line/60 ${editable ? 'cursor-pointer' : ''} ${iso < todayIso ? 'opacity-60' : ''}`}
                 style={{ height: (END - START) * PX }}
               >
                 {hours.map((h) => (
@@ -380,18 +440,77 @@ function TimeGrid({
                     const top = Math.max(toMinutes(slot.start), START) - START
                     const height = toMinutes(slot.end) - Math.max(toMinutes(slot.start), START)
                     if (height <= 0) return null
+                    const isClass = slot.kind === 'class'
+                    const course =
+                      isClass && slot.course_id != null
+                        ? courses.find((c) => c.id === slot.course_id)
+                        : undefined
+                    const timeText = formatTimeRange(slot.start, slot.end, timeFormat)
+                    const titleText = isClass
+                      ? (course?.name ?? slot.label ?? t('freeTime.kinds.class'))
+                      : (slot.label ?? t('freeTime.kinds.busy'))
+                    const metaText = isClass
+                      ? [timeText, course?.code].filter(Boolean).join(' · ')
+                      : slot.label
+                        ? `${timeText} · ${t('freeTime.kinds.busy')}`
+                        : timeText
+                    const showMeta = height >= 40
+                    const showLabel = isClass && Boolean(course) && Boolean(slot.label) && height >= 60
+                    const extraRoom = height - (showLabel ? 60 : 40)
+                    const titleClamp =
+                      extraRoom >= 55
+                        ? 'line-clamp-3'
+                        : extraRoom >= 30
+                          ? 'line-clamp-2'
+                          : 'truncate'
+                    const ignoreSlotPointer = draggingId !== null || resizing !== null
+                    const tooltip = [titleText, metaText, showLabel ? null : slot.label]
+                      .filter(Boolean)
+                      .join(' · ')
                     return (
-                      <div
+                      <button
                         key={slot.id}
-                        className={`absolute inset-x-0.5 rounded-sm pointer-events-none ${
-                          slot.kind === 'busy' ? 'bg-warn-soft' : 'bg-surface-3'
-                        }`}
-                        style={{ top: top * PX, height: height * PX }}
+                        type="button"
+                        onClick={
+                          editable
+                            ? (e) => {
+                                e.stopPropagation()
+                                onEditSlot(slot)
+                              }
+                            : undefined
+                        }
+                        title={tooltip}
+                        className={`absolute inset-x-0.5 z-10 flex flex-col items-start gap-0.5 overflow-hidden rounded-sm px-2 py-1 text-left transition-colors ${
+                          slot.kind === 'busy'
+                            ? editable
+                              ? 'bg-warn-soft hover:bg-warn-soft/80'
+                              : 'bg-warn-soft'
+                            : editable
+                              ? 'bg-surface-3 hover:bg-surface-3/80'
+                              : 'bg-surface-3'
+                        } ${ignoreSlotPointer ? 'pointer-events-none' : editable ? 'cursor-pointer' : 'cursor-default'}`}
+                        style={{
+                          top: top * PX,
+                          height: height * PX,
+                          borderLeft: course ? `2px solid ${course.color}` : undefined,
+                        }}
                       >
-                        <span className="block truncate px-1.5 pt-0.5 text-xs text-muted">
-                          {t(`freeTime.kinds.${slot.kind}`)}
+                        <span
+                          className={`w-full text-xs font-medium leading-tight text-ink/90 ${titleClamp}`}
+                        >
+                          {showMeta ? titleText : `${titleText} · ${timeText}`}
                         </span>
-                      </div>
+                        {showMeta && (
+                          <span className="w-full truncate text-[11px] leading-tight text-muted tabular-nums">
+                            {metaText}
+                          </span>
+                        )}
+                        {showLabel && (
+                          <span className="w-full truncate text-[11px] leading-tight text-ink/75">
+                            {slot.label}
+                          </span>
+                        )}
+                      </button>
                     )
                   })}
                 {deadlines.map((task) => {
@@ -400,14 +519,58 @@ function TimeGrid({
                     Math.max(local.getHours() * 60 + local.getMinutes(), START),
                     END - 20,
                   )
+                  const isExam = task.type === 'exam'
+                  const isQuiz = task.type === 'quiz'
+                  const tip = `${t(`tasks.deadlineByType.${task.type}`)}: ${task.title} · ${formatTime(
+                    `${String(local.getHours()).padStart(2, '0')}:${String(local.getMinutes()).padStart(2, '0')}`,
+                    timeFormat,
+                  )}`
+                  if (isExam || isQuiz) {
+                    return (
+                      <div
+                        key={`dl-${task.id}`}
+                        title={tip}
+                        className={`pointer-events-none absolute inset-x-0.5 z-10 border-t-2 ${
+                          isExam ? 'border-danger' : 'border-warn'
+                        }`}
+                        style={{ top: (minute - START) * PX }}
+                      >
+                        <span
+                          className={`inline-flex max-w-full items-center gap-1 rounded-b-sm px-1.5 py-0.5 text-[11px] font-medium leading-tight ring-1 ring-surface ${
+                            isExam ? 'bg-danger-soft text-danger' : 'bg-warn-soft text-warn'
+                          }`}
+                        >
+                          {isExam ? (
+                            <CalendarClock
+                              size={11}
+                              strokeWidth={1.75}
+                              className="shrink-0"
+                              aria-hidden
+                            />
+                          ) : (
+                            <ClipboardCheck
+                              size={11}
+                              strokeWidth={1.75}
+                              className="shrink-0"
+                              aria-hidden
+                            />
+                          )}
+                          <span className="truncate">{task.title}</span>
+                        </span>
+                      </div>
+                    )
+                  }
                   return (
                     <div
                       key={`dl-${task.id}`}
-                      className="pointer-events-none absolute inset-x-0.5 z-10 flex items-center gap-1 border-t-2 border-danger text-xs text-danger"
+                      title={tip}
+                      className="pointer-events-none absolute inset-x-0.5 z-10 border-t border-dashed border-muted/70"
                       style={{ top: (minute - START) * PX }}
                     >
-                      <Flag size={12} strokeWidth={1.5} aria-hidden />
-                      <span className="truncate">{task.title}</span>
+                      <span className="inline-flex max-w-full items-center gap-1 rounded-b-sm bg-surface/85 px-1 py-0.5 text-[11px] leading-tight text-muted">
+                        <Flag size={10} strokeWidth={1.5} className="shrink-0" aria-hidden />
+                        <span className="truncate">{task.title}</span>
+                      </span>
                     </div>
                   )
                 })}
@@ -419,7 +582,7 @@ function TimeGrid({
                   const compact = height <= 35
                   const color = sessionColor(s, { tasks, courses })
                   const past = iso < todayIso || (iso === todayIso && toMinutes(s.end) <= nowMin)
-                  const movable = s.status === 'planned' && !past
+                  const movable = editable && s.status === 'planned' && !past
                   const task = tasks.find((x) => x.id === s.task_id)
                   const ignorePointer =
                     (draggingId !== null && draggingId !== s.id) ||
@@ -509,19 +672,22 @@ function TimeGrid({
                     </button>
                   )
                 })}
-                {iso === todayIso && nowMin >= START && (
+                {iso === todayIso && nowMin >= START && nowMin < END && (
                   <div
                     aria-hidden
-                    className="absolute inset-x-0 z-30 h-0.5 bg-accent"
+                    className="pointer-events-none absolute inset-x-0 z-30 flex items-center"
                     style={{ top: (nowMin - START) * PX }}
-                  />
+                  >
+                    <span className="-ml-1 size-2 shrink-0 rounded-full bg-accent ring-2 ring-surface" />
+                    <span className="h-0.5 flex-1 bg-accent" />
+                  </div>
                 )}
               </div>
             )
           })}
         </div>
       </div>
-      <p className="text-xs text-muted">{t('schedule.dragHint')}</p>
+      {editable && <p className="text-xs text-muted">{t('schedule.dragHint')}</p>}
     </div>
   )
 }
@@ -592,12 +758,27 @@ function MonthGrid({
             {daySessions.length > 3 && (
               <span className="text-muted">+{daySessions.length - 3}</span>
             )}
-            {deadlines.map((x) => (
-              <span key={x.id} className="flex items-center gap-1 truncate text-danger">
-                <Flag size={10} strokeWidth={1.5} aria-hidden />
-                {x.title}
-              </span>
-            ))}
+            {deadlines.map((x) => {
+              const isExam = x.type === 'exam'
+              const isQuiz = x.type === 'quiz'
+              return (
+                <span
+                  key={x.id}
+                  className={`flex items-center gap-1 truncate ${
+                    isQuiz ? 'font-medium text-warn' : isExam ? 'font-medium text-danger' : 'text-danger'
+                  }`}
+                >
+                  {isExam ? (
+                    <CalendarClock size={10} strokeWidth={1.75} className="shrink-0" aria-hidden />
+                  ) : isQuiz ? (
+                    <ClipboardCheck size={10} strokeWidth={1.75} className="shrink-0" aria-hidden />
+                  ) : (
+                    <Flag size={10} strokeWidth={1.5} className="shrink-0" aria-hidden />
+                  )}
+                  <span className="truncate">{x.title}</span>
+                </span>
+              )
+            })}
           </button>
         )
       })}
@@ -605,13 +786,14 @@ function MonthGrid({
   )
 }
 
-/** Session details: why it is here (SCH-11), actions (SCH-06/10), move by keyboard (SCH-09), timer, delete. */
+/** Session details: actions (SCH-06/10), move by keyboard (SCH-09), timer, delete. */
 function SessionDialog({
   session,
+  editable,
   onClose,
   tasks,
   courses,
-}: Lookup & { session: StudySession | null; onClose: () => void }) {
+}: Lookup & { session: StudySession | null; editable: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const timeFormat = useTimeFormat()
   const update = useUpdateSession()
@@ -648,15 +830,6 @@ function SessionDialog({
     }
   }
 
-  const daysLeft = task
-    ? Math.max(
-        Math.floor(
-          (new Date(task.deadline).getTime() - parseDate(session!.on_date).getTime()) / 86_400_000,
-        ),
-        0,
-      )
-    : 0
-
   return (
     <Dialog open={session !== null} onClose={onClose} title={task?.title ?? ''} initialFocus="dialog">
       {session && (
@@ -673,21 +846,8 @@ function SessionDialog({
             )}{' '}
             · {formatTimeRange(session.start, session.end, timeFormat)}
           </p>
-          {task && (
-            <div className="rounded-md bg-surface-2 p-3 text-sm">
-              <p className="font-medium">{t('schedule.whyTitle')}</p>
-              <p className="text-muted">
-                {t('schedule.why', {
-                  days: daysLeft,
-                  priority: t(`tasks.priorities.${task.priority}`),
-                  hours: Math.max(task.est_hours - task.hours_done, 0).toFixed(1),
-                })}
-                {session.score != null && ` ${t('schedule.score', { score: session.score })}`}
-              </p>
-            </div>
-          )}
           <SessionActions session={session} />
-          {session.status === 'planned' && (
+          {editable && session.status === 'planned' && (
             <form
               className="flex flex-wrap items-end gap-2"
               onSubmit={(e) => {
@@ -695,11 +855,11 @@ function SessionDialog({
                 void move()
               }}
             >
-              <Field
+              <DateInput
                 label={t('schedule.moveDate')}
-                type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={setDate}
+                className="w-40"
               />
               <TimeInput24
                 label={t('schedule.moveTime')}
@@ -744,42 +904,158 @@ function SessionDialog({
             ) : (
               <div />
             )}
-            {confirmingDelete ? (
-              <div className="ml-auto flex items-center gap-2">
-                <span className="text-xs text-danger">{t('schedule.confirmDelete')}</span>
+            {editable &&
+              (confirmingDelete ? (
+                <div className="ml-auto flex items-center gap-2">
+                  <span className="text-xs text-danger">{t('schedule.confirmDelete')}</span>
+                  <Button
+                    variant="ghost"
+                    className="h-8 px-2 text-xs"
+                    onClick={() => setConfirmingDelete(false)}
+                  >
+                    {t('common.cancel')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="h-8 px-3 text-xs text-danger hover:bg-danger-soft"
+                    onClick={async () => {
+                      await del.mutateAsync(session.id)
+                      setConfirmingDelete(false)
+                      onClose()
+                    }}
+                    disabled={del.isPending}
+                  >
+                    <Trash2 size={14} strokeWidth={1.5} aria-hidden />
+                    {t('common.delete')}
+                  </Button>
+                </div>
+              ) : (
                 <Button
                   variant="ghost"
-                  className="h-8 px-2 text-xs"
-                  onClick={() => setConfirmingDelete(false)}
-                >
-                  {t('common.cancel')}
-                </Button>
-                <Button
-                  variant="secondary"
-                  className="h-8 px-3 text-xs text-danger hover:bg-danger-soft"
-                  onClick={async () => {
-                    await del.mutateAsync(session.id)
-                    setConfirmingDelete(false)
-                    onClose()
-                  }}
-                  disabled={del.isPending}
+                  className="ml-auto h-8 px-2 text-xs text-danger hover:bg-danger-soft"
+                  onClick={() => setConfirmingDelete(true)}
                 >
                   <Trash2 size={14} strokeWidth={1.5} aria-hidden />
-                  {t('common.delete')}
+                  {t('schedule.deleteSession')}
                 </Button>
-              </div>
-            ) : (
-              <Button
-                variant="ghost"
-                className="ml-auto h-8 px-2 text-xs text-danger hover:bg-danger-soft"
-                onClick={() => setConfirmingDelete(true)}
-              >
-                <Trash2 size={14} strokeWidth={1.5} aria-hidden />
-                {t('schedule.deleteSession')}
-              </Button>
-            )}
+              ))}
           </div>
         </div>
+      )}
+    </Dialog>
+  )
+}
+
+/** Edit course or label of a class/busy slot directly from the calendar (SCH-03). */
+function SlotDialog({
+  slot,
+  courses,
+  onClose,
+}: {
+  slot: FreeSlot | null
+  courses: Course[]
+  onClose: () => void
+}) {
+  const { t, i18n } = useTranslation()
+  const timeFormat = useTimeFormat()
+  const update = useUpdateSlot()
+  const [courseId, setCourseId] = useState('')
+  const [label, setLabel] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (slot) {
+      setCourseId(slot.course_id != null ? String(slot.course_id) : '')
+      setLabel(slot.label ?? '')
+      setError(null)
+    }
+  }, [slot])
+
+  const isClass = slot?.kind === 'class'
+  const selectableCourses = courses.filter((c) => !c.archived || c.id === slot?.course_id)
+  const locale = i18n.language === 'vi' ? 'vi-VN' : 'en-GB'
+  const whenText = slot
+    ? slot.weekday != null
+      ? t('freeTime.everyWeek', {
+          day: addDays(startOfWeek(new Date()), slot.weekday).toLocaleDateString(locale, {
+            weekday: 'long',
+          }),
+        })
+      : parseDate(slot.on_date!).toLocaleDateString(locale, {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        })
+    : ''
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    if (!slot) return
+    setError(null)
+    try {
+      await update.mutateAsync({
+        id: slot.id,
+        body: isClass
+          ? { course_id: courseId ? Number(courseId) : null, label: label.trim() || null }
+          : { label: label.trim() || null },
+      })
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('common.error'))
+    }
+  }
+
+  return (
+    <Dialog
+      open={slot !== null}
+      onClose={onClose}
+      title={isClass ? t('freeTime.editClass') : t('freeTime.editBusy')}
+    >
+      {slot && (
+        <form onSubmit={save} className="flex flex-col gap-4">
+          <p className="text-sm text-muted tabular-nums">
+            {whenText} · {formatTimeRange(slot.start, slot.end, timeFormat)}
+          </p>
+          {isClass && (
+            <Select
+              label={t('freeTime.course')}
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+            >
+              <option value="">{t('freeTime.courseGeneric')}</option>
+              {selectableCourses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </Select>
+          )}
+          <Field
+            label={t('freeTime.label')}
+            placeholder={
+              isClass
+                ? t('freeTime.classLabelPlaceholder')
+                : t('freeTime.busyLabelPlaceholder')
+            }
+            maxLength={120}
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+          {slot.weekday != null && <p className="text-xs text-muted">{t('freeTime.weeklyNote')}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" disabled={update.isPending}>
+              {t('schedule.move')}
+            </Button>
+          </div>
+        </form>
       )}
     </Dialog>
   )
@@ -881,11 +1157,10 @@ function CreateSessionDialog({
             })}
           </Select>
         )}
-        <Field
+        <DateInput
           label={t('schedule.sessionDate')}
-          type="date"
           value={date}
-          onChange={(e) => setDate(e.target.value)}
+          onChange={setDate}
           required
         />
         <div className="grid grid-cols-2 gap-3">

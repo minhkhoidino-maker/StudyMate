@@ -20,6 +20,7 @@ from src.models.schemas import (
     DeadlineInfo,
     FreeSlot,
     FreeSlotCreate,
+    FreeSlotUpdate,
     ParsedTasks,
     RestInterval,
     SessionCreate,
@@ -80,6 +81,18 @@ def _overlaps(a: FreeSlotCreate, b: FreeSlotCreate) -> bool:
     return same_day and a.start < b.end and b.start < a.end
 
 
+def _validate_slot_courses(db: Session, user: UserRow, course_ids: set[int]) -> None:
+    if not course_ids:
+        return
+    owned = set(
+        db.scalars(
+            select(CourseRow.id).where(CourseRow.user_id == user.id, CourseRow.id.in_(course_ids))
+        )
+    )
+    if owned != course_ids:
+        raise AppError("NOT_FOUND", "Course not found", 404)
+
+
 def _slot_row(user: UserRow, body: FreeSlotCreate) -> FreeSlotRow:
     return FreeSlotRow(
         user_id=user.id,
@@ -88,6 +101,8 @@ def _slot_row(user: UserRow, body: FreeSlotCreate) -> FreeSlotRow:
         on_date=body.on_date,
         start=body.start,
         end=body.end,
+        course_id=body.course_id,
+        label=body.label,
     )
 
 
@@ -181,6 +196,7 @@ def replace_weekly_slots(
     for slot in body:
         if slot.kind == SlotKind.free and any(_overlaps(slot, c) for c in classes):
             raise AppError("SLOT_CONFLICT", "Class time can't be marked free", 409)
+    _validate_slot_courses(db, user, {s.course_id for s in body if s.course_id is not None})
     db.execute(
         delete(FreeSlotRow).where(FreeSlotRow.user_id == user.id, FreeSlotRow.weekday.is_not(None))
     )
@@ -202,6 +218,8 @@ def replace_weekly_slots(
 
 def create_slot(db: Session, user: UserRow, body: FreeSlotCreate) -> FreeSlotRow:
     """Add one slot, usually a one-off exception by date (SCH-03)."""
+    if body.course_id is not None:
+        _validate_slot_courses(db, user, {body.course_id})
     row = _slot_row(user, body)
     db.add(row)
     db.flush()
@@ -210,6 +228,25 @@ def create_slot(db: Session, user: UserRow, body: FreeSlotCreate) -> FreeSlotRow
         all_slots = planner_slots(db, user)
         _push_sessions_for_blocking_slots(db, user, [FreeSlot.model_validate(row)], all_slots)
 
+    db.commit()
+    return row
+
+
+def update_slot(db: Session, user: UserRow, slot_id: int, body: FreeSlotUpdate) -> FreeSlotRow:
+    """Update course or label of a class/busy slot (SCH-03)."""
+    row = db.get(FreeSlotRow, slot_id)
+    if row is None or row.user_id != user.id:
+        raise AppError("NOT_FOUND", "Slot not found", 404)
+    changes = body.model_dump(exclude_unset=True)
+    if "course_id" in changes:
+        if row.kind == SlotKind.class_time.value:
+            if changes["course_id"] is not None:
+                _validate_slot_courses(db, user, {changes["course_id"]})
+            row.course_id = changes["course_id"]
+        else:
+            row.course_id = None
+    if "label" in changes and row.kind != SlotKind.free.value:
+        row.label = changes["label"]
     db.commit()
     return row
 

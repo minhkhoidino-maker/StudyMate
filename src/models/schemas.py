@@ -413,12 +413,26 @@ class CourseUpdate(Schema):  # v1.1: SET-01
     archived: bool | None = None
 
 
+def _clean_optional_label(value: Any) -> Any:
+    if isinstance(value, str):
+        stripped = value.strip()
+        return stripped or None
+    return value
+
+
 class FreeSlotCreate(Schema):  # v1.1: SCH-03
     kind: SlotKind
     weekday: int | None = Field(None, ge=0, le=6)  # 0 = Monday; for weekly slots
     on_date: date | None = None  # for one-off slots
     start: time
     end: time  # must be after start
+    course_id: int | None = None  # v1.12: optional course for class slots
+    label: str | None = Field(None, max_length=120)  # v1.12: optional note (room / busy reason)
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def clean_label(cls, value: Any) -> Any:
+        return _clean_optional_label(value)
 
     @model_validator(mode="after")
     def check_slot(self) -> "FreeSlotCreate":
@@ -426,7 +440,21 @@ class FreeSlotCreate(Schema):  # v1.1: SCH-03
             raise ValueError("set exactly one of weekday or on_date")
         if self.end <= self.start:
             raise ValueError("end must be after start")
+        if self.kind != SlotKind.class_time:
+            self.course_id = None
+        if self.kind == SlotKind.free:
+            self.label = None
         return self
+
+
+class FreeSlotUpdate(Schema):  # v1.12: edit course/label of a class or busy slot (SCH-03)
+    course_id: int | None = None
+    label: str | None = Field(None, max_length=120)
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def clean_label(cls, value: Any) -> Any:
+        return _clean_optional_label(value)
 
 
 class FreeSlot(FreeSlotCreate):
