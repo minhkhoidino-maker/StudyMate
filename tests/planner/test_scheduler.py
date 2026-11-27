@@ -655,3 +655,44 @@ def test_saved_weekly_slot_turns_the_default_off() -> None:
 
     busy = FreeSlot(id=1, user_id=7, kind=SlotKind.busy, weekday=0, start="08:00", end="10:00")
     assert with_default_free([busy], user_id=7) == [busy]
+
+
+def test_random_plans_never_pass_a_deadline():
+    """SCH-04: no new session ends after its task's deadline, also after the same-day regrouping.
+
+    Seed 403 made the regrouping swap two sessions' time limits and put a session past its
+    deadline (review of PR #51)."""
+    for seed in range(500):
+        r = random.Random(seed)
+        tasks = [
+            Task(
+                id=i,
+                user_id=1,
+                course_id=r.randint(1, 3),
+                title=f"T{i}",
+                type=r.choice(list(TaskType)),
+                deadline=NOW
+                + timedelta(days=r.randint(0, 6), hours=r.randint(1, 15))
+                + timedelta(minutes=r.choice([0, 30])),
+                est_hours=r.choice([1, 2, 3, 4, 6]),
+                priority=r.choice(list(Priority)),
+                optional=r.random() < 0.2,
+                created_at=NOW,
+            )
+            for i in range(1, r.randint(3, 9))
+        ]
+        slots = []
+        for d in range(7):
+            a = r.randint(8, 16)
+            slots.append(slot(d + 1, d, a, min(23, a + r.randint(3, 8))))
+        prefs = StudyPreferences(
+            user_id=1,
+            session_minutes=r.choice([30, 45, 60, 90]),
+            break_minutes=r.choice([0, 10, 15]),
+            max_hours_per_day=r.choice([3, 4, 6]),
+        )
+        sessions, _ = plan(tasks, slots, prefs)
+        by_id = {t.id: t for t in tasks}
+        for s in sessions:
+            end = datetime.combine(s.on_date, s.end, tzinfo=TZ)
+            assert end <= by_id[s.task_id].deadline, f"seed {seed}: task {s.task_id} ends {end}"

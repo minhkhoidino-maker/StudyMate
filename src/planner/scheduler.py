@@ -543,7 +543,8 @@ def _cluster_day_sessions(
                         result[j] = sj.model_copy(update={"start": si.start, "end": si.end})
                         new_score = _adj_score(day, day_indices)
                         if new_score > cur_score:
-                            max_end_for[i], max_end_for[j] = max_end_for[j], max_end_for[i]
+                            # max_end_for stays with its session: the limit belongs to the task,
+                            # not the slot; swapping it let a later swap pass a deadline.
                             improved = True
                             break
                         result[i], result[j] = si, sj
