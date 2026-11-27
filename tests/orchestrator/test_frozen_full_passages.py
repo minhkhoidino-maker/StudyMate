@@ -43,7 +43,6 @@ def _upload(client: TestClient, name: str, text: str) -> None:
     assert client.get(f"{API}/files/{res.json()['id']}").json()["status"] == "ready"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-02")
 def test_a_fact_after_the_snippet_reaches_the_model(signed_in: TestClient, recorder):
     """The matched sentence after character 300 of a passage is in the prompt (CHT-01, BUG-02)."""
     _upload(signed_in, "notes.txt", FILLER + "The base case is n equals zero, so it stops.")
@@ -53,7 +52,6 @@ def test_a_fact_after_the_snippet_reaches_the_model(signed_in: TestClient, recor
     assert any("<source" in p and "n equals zero" in p for p in recorder)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-02")
 def test_only_the_top_three_hits_are_sent_in_full(signed_in: TestClient, recorder):
     """Four matching passages: three in full, the fourth as its snippet (CHT-01, BUG-02)."""
     for word in WORDS:
