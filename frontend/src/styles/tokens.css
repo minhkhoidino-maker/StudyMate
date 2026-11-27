@@ -6,132 +6,169 @@
 
 :root {
   /* Ground, surfaces, ink. Surfaces are separated by tone steps, not lines or shadows. */
-  /* 2026-11-26 "Bạc hà" (mint): cool teal-tinted grounds instead of the warm beige of v1.6 */
-  --color-frame: #eaf4f2; /* sidebar + top bar ground */
-  --color-surface: #ffffff; /* the page sheet */
-  --color-surface-2: #e3f1ef; /* raised blocks on the sheet, active nav pill, inputs */
-  --color-surface-3: #d3e8e5; /* hover on surface-2 */
-  --color-ink: #0e2224;
-  --color-muted: #4f6466;
-  --color-line: #cfe2df; /* form fields and real tables only */
+  /* 2026-11-27 "Penguin exhibit": cold, white-lit grounds (glacier frame, snow-white sheet,
+     ice blocks). Warm colors belong to the penguin, coins and rewards only.
+     Contrast ratios: docs/agents/agent2/palette.md (computed by contrast.py there). */
+  --color-frame: #dbe7f0; /* sidebar + top bar ground: glacier in shade */
+  --color-surface: #ffffff; /* the page sheet: snow under even top light */
+  --color-surface-2: #ebf2f7; /* raised blocks on the sheet, active nav pill, inputs: ice */
+  --color-surface-3: #dde8f0; /* hover on surface-2: ice in shade */
+  --color-ink: #0b1d2e; /* deep-water navy */
+  --color-muted: #475b6e; /* wet slate rock */
+  --color-line: #cbd9e4; /* form fields and real tables only */
 
-  /* One accent: the primary action and the current selection. Teal; not violet or indigo. */
-  --color-accent: #0d7175;
-  --color-accent-hover: #095a5d;
+  /* One accent: the primary action and the current selection. Pool blue; not violet or indigo. */
+  --color-accent: #0a5b96;
+  --color-accent-hover: #084878;
   --color-accent-ink: #ffffff;
-  --color-accent-soft: #d8eeec;
+  --color-accent-soft: #dcebf6;
 
   /* Status (deadline risk DSH-02, file badges, results) */
-  --color-ok: #1d7a46;
-  --color-ok-soft: #e1f1e7;
-  --color-warn: #a86a08;
-  --color-warn-soft: #f8ecd5;
-  --color-danger: #c2352b;
-  --color-danger-soft: #f9e2df;
+  --color-ok: #17764a;
+  --color-ok-soft: #dff1e7;
+  --color-warn: #9a5800;
+  --color-warn-soft: #fbebd3;
+  --color-danger: #bd3128;
+  --color-danger-soft: #fbe3e0;
 
-  --color-focus: #0d7175;
+  --color-focus: #0a5b96;
 
-  /* 2026-11-26: each main section's icon has its own color (glyph only, never a tinted square).
-     At least 3:1 against frame and surface-2 in both themes. */
-  --color-icon-dashboard: #008a8c;
-  --color-icon-chat: #1667d9;
-  --color-icon-schedule: #16924f;
-  --color-icon-exams: #c46a00;
-  --color-icon-library: #c4337a;
-  --color-icon-progress: #dc3f2e;
-  --color-icon-shop: #b37a00;
+  /* Each main section's icon has its own color (glyph only, never a tinted square).
+     At least 3:1 against frame, surface, surface-2 and surface-3 in both themes. */
+  --color-icon-dashboard: #0a7189;
+  --color-icon-chat: #1f5fc4;
+  --color-icon-schedule: #19804c;
+  --color-icon-exams: #b95600;
+  --color-icon-library: #b8336f;
+  --color-icon-progress: #cc3b2b;
+  --color-icon-shop: #9a6a00;
 
-  /* v1.6 (IDEA-003): playful extras for coins, streaks, rewards and the penguin mascot.
+  /* Playful extras for coins, streaks, rewards and the penguin mascot (IDEA-003).
      Use them for fun moments only; actions still use the accent. */
-  --color-sun: #f5b40a; /* coins */
-  --color-sun-ink: #6b4700;
-  --color-sun-soft: #fff2c7;
-  --color-coral: #f2685a; /* streak fire, limited items */
-  --color-coral-soft: #fde3df;
-  --color-mint: #1fae8c; /* boosts */
-  --color-mint-soft: #d8f4ec;
-  --color-sea: #2c7fd8; /* the mascot's world */
-  --color-sea-soft: #dcecfb;
-  --color-mascot-body: #2c3648; /* the penguin */
+  --color-sun: #f2a516; /* coins: a FILL only, never a lone glyph on white (2.07:1) */
+  --color-sun-ink: #573600; /* coin numbers, coin glyph stroke */
+  --color-sun-soft: #fff1cc;
+  --color-sun-on: #573600; /* text on a sun fill */
+  --color-coral: #c03d2b; /* streak fire (also used as text) */
+  --color-coral-soft: #fde4df;
+  --color-mint: #13906f; /* boosts */
+  --color-mint-soft: #d9f2ea;
+  --color-sea: #1565b0; /* the mascot's world, links in the mascot card */
+  --color-sea-soft: #dbeaf7;
+  --color-mascot-body: #1e2838; /* the penguin */
   --color-mascot-belly: #ffffff;
-  --color-mascot-beak: #f6a429;
-  --color-mascot-ink: #1b1f27;
-  --color-mascot-blush: #f6a6ae;
+  --color-mascot-beak: #f39a1d;
+  --color-mascot-ink: #141a24;
+  --color-mascot-blush: #f4a3ad;
+  --color-mascot-rim: #ffffff; /* outline that keeps the penguin visible on deep scene water */
   /* mascot outfits (same in both themes) */
   --color-snow: #ffffff;
   --color-berry: #d9413b;
   --color-pine: #2f9e5b;
   --color-gold: #e7b23a;
 
-  /* Shape: v1.6 rounder, friendlier */
+  /* The aquarium scene (tank window band, chat backdrop, auth/landing). Decorative only:
+     never behind text unless the text sits on its own surface (see frontend-design.md). */
+  --color-scene-sky: #f4f8fb;
+  --color-scene-ice: #e6f0f7;
+  --color-scene-rock: #9aabb9;
+  --color-scene-water: #7fb6dc;
+  --color-scene-deep: #2f6f9f;
+  --color-scene-caustic: #ffffff;
+
+  /* Shape */
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-sheet: 22px;
 
-  /* Motion (emil-design-eng): ease-out, under 300ms, never ease-in */
+  /* Motion (emil-design-eng). UI motion under 300ms, exits faster than entries, never ease-in.
+     Only the decorative layer (scenes, the penguin) and rare celebrations are longer. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --dur-press: 140ms;
-  --dur-fast: 180ms;
-  --dur-panel: 260ms;
+  --dur-press: 120ms;
+  --dur-fast: 160ms;
+  --dur-page: 200ms;
+  --dur-panel: 240ms;
+  --dur-exit: 170ms;
+  --dur-fade: 120ms; /* the only motion left under reduced motion: opacity fades */
+  --stagger: 40ms;
+  --dur-celebrate: 600ms;
+  --dur-scene: 1800ms;
 
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --color-frame: #0e1617;
-  --color-surface: #131d1e;
-  --color-surface-2: #1b2829;
-  --color-surface-3: #243334;
-  --color-ink: #e8f1f0;
-  --color-muted: #93a8a7;
-  --color-line: #2c3c3d;
+  /* "Night aquarium": deep-water navy, ice-cyan accent, aurora in the scenes */
+  --color-frame: #040c15;
+  --color-surface: #0c1c2b;
+  --color-surface-2: #122536;
+  --color-surface-3: #1a3146;
+  --color-ink: #e4eef7;
+  --color-muted: #94abbf;
+  --color-line: #24394d;
 
-  --color-accent: #4fc9c4;
-  --color-accent-hover: #74d7d3;
-  --color-accent-ink: #062224;
-  --color-accent-soft: #143536;
+  --color-accent: #5cc2ec;
+  --color-accent-hover: #86d4f3;
+  --color-accent-ink: #04121e;
+  --color-accent-soft: #0e3148;
 
-  --color-ok: #5cc48a;
-  --color-ok-soft: #173326;
-  --color-warn: #e3a94a;
-  --color-warn-soft: #3a2c12;
-  --color-danger: #f07a70;
-  --color-danger-soft: #3d1c19;
+  --color-ok: #5ccb8f;
+  --color-ok-soft: #123326;
+  --color-warn: #f0b257;
+  --color-warn-soft: #3a2a10;
+  --color-danger: #f5847b;
+  --color-danger-soft: #3e1b19;
 
-  --color-focus: #74d7d3;
+  --color-focus: #86d4f3;
 
-  --color-icon-dashboard: #4fc9c4;
-  --color-icon-chat: #6fb2ff;
-  --color-icon-schedule: #5cc48a;
-  --color-icon-exams: #e3a94a;
-  --color-icon-library: #ec8db8;
-  --color-icon-progress: #ff8a7d;
-  --color-icon-shop: #ffc53d;
+  --color-icon-dashboard: #4fd0df;
+  --color-icon-chat: #7fb4ff;
+  --color-icon-schedule: #5ccb8f;
+  --color-icon-exams: #f0a95a;
+  --color-icon-library: #f08fbd;
+  --color-icon-progress: #ff8b7e;
+  --color-icon-shop: #ffc848;
 
-  --color-sun: #ffc53d;
-  --color-sun-ink: #ffe29a;
-  --color-sun-soft: #3a2e0c;
-  --color-coral: #ff8a7d;
-  --color-coral-soft: #3d1f1b;
-  --color-mint: #4fd1ae;
-  --color-mint-soft: #13352c;
-  --color-sea: #6fb2ff;
-  --color-sea-soft: #16293f;
-  --color-mascot-body: #46536b; /* lighter than the dark ground */
-  --color-mascot-belly: #eef2f6;
-  --color-mascot-beak: #ffb340;
-  --color-mascot-ink: #161a21;
-  --color-mascot-blush: #e98d97;
+  --color-sun: #ffc848;
+  --color-sun-ink: #ffe2a0;
+  --color-sun-soft: #38290a;
+  --color-sun-on: #2a1c00;
+  --color-coral: #ff8b7e;
+  --color-coral-soft: #3e1f1b;
+  --color-mint: #4fd6b0;
+  --color-mint-soft: #10352c;
+  --color-sea: #7fb4ff;
+  --color-sea-soft: #132c45;
+  --color-mascot-body: #5b6e8a; /* lighter than the dark ground */
+  --color-mascot-belly: #edf2f7;
+  --color-mascot-beak: #ffbb55;
+  --color-mascot-ink: #10151d;
+  --color-mascot-blush: #e88f9a;
+  --color-mascot-rim: #9fd9f2; /* moonlight rim */
+
+  --color-scene-sky: #0a1726;
+  --color-scene-ice: #1a3047;
+  --color-scene-rock: #31465b;
+  --color-scene-water: #0f3a5c;
+  --color-scene-deep: #061a2c;
+  --color-scene-caustic: #4fd0df; /* aurora cyan */
 
   color-scheme: dark;
 }
 
+/* Reduced motion: no movement; short opacity fades stay so changes are not jarring.
+   Components that move use the --motion-* switches below (index.css). */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-press: 0ms;
-    --dur-fast: 0ms;
-    --dur-panel: 0ms;
+    --dur-fast: var(--dur-fade);
+    --dur-page: var(--dur-fade);
+    --dur-panel: var(--dur-fade);
+    --dur-exit: var(--dur-fade);
+    --stagger: 0ms;
+    --dur-celebrate: 0ms;
+    --dur-scene: 0ms;
   }
 }

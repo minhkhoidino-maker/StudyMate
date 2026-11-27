@@ -30,6 +30,7 @@
   --color-sun: var(--color-sun);
   --color-sun-ink: var(--color-sun-ink);
   --color-sun-soft: var(--color-sun-soft);
+  --color-sun-on: var(--color-sun-on);
   --color-coral: var(--color-coral);
   --color-coral-soft: var(--color-coral-soft);
   --color-mint: var(--color-mint);
@@ -41,6 +42,13 @@
   --color-mascot-belly: var(--color-mascot-belly);
   --color-mascot-ink: var(--color-mascot-ink);
   --color-mascot-blush: var(--color-mascot-blush);
+  --color-mascot-rim: var(--color-mascot-rim);
+  --color-scene-sky: var(--color-scene-sky);
+  --color-scene-ice: var(--color-scene-ice);
+  --color-scene-rock: var(--color-scene-rock);
+  --color-scene-water: var(--color-scene-water);
+  --color-scene-deep: var(--color-scene-deep);
+  --color-scene-caustic: var(--color-scene-caustic);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-sheet: var(--radius-sheet);
