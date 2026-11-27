@@ -20,7 +20,10 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
   ```json
   {"error": {"code": "EMAIL_TAKEN", "message": "This email is already registered", "details": null}}
   ```
-- **Demo account** (ACC-08): every non-GET request → `403 DEMO_READ_ONLY`, except chat and exam attempts.
+- **Demo account** (ACC-08): every non-GET request → `403 DEMO_READ_ONLY`, except chat (including
+  the plan preview a chat answer creates for its card), exam attempts, the shop
+  (`POST /progress/shop/buy`, `PUT /progress/wallet/equipped`) and marking notifications read
+  (`POST /notifications/{id}/read`, `POST /notifications/read-all`).
 
 ## Error codes
 
