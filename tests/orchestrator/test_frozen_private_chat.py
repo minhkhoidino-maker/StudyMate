@@ -26,7 +26,6 @@ def _events() -> list[SafetyEventRow]:
         return list(db.scalars(select(SafetyEventRow).order_by(SafetyEventRow.id)))
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-07")
 @pytest.mark.parametrize(
     "text,kind,rule",
     [
