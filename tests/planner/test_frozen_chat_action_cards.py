@@ -4,7 +4,6 @@
 
 from datetime import UTC, datetime, timedelta
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -37,7 +36,6 @@ def _plan(client: TestClient) -> dict:
     return client.post(f"{API}/plans/{plan['id']}/accept").json()
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-05")
 def test_move_card_proposes_a_time_with_the_default_week(signed_in: TestClient):
     """No saved free-time grid: the move card still proposes a free time that the planner
     accepts (CHT-02, SCH-09, ACC-06; BUG-05)."""
@@ -54,7 +52,6 @@ def test_move_card_proposes_a_time_with_the_default_week(signed_in: TestClient):
     assert applied.status_code == 200, applied.text
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-14")
 def test_delete_card_counts_sessions_of_the_current_plan_only(signed_in: TestClient):
     """Old plan versions keep their rows; the card counts the sessions that will really be
     removed from the current plan (CHT-02, SCH-08; BUG-14)."""
