@@ -35,7 +35,10 @@
     "close": "Đóng",
     "cancel": "Hủy",
     "save": "Lưu",
-    "delete": "Xóa"
+    "delete": "Xóa",
+    "date": "Ngày",
+    "datePlaceholder": "dd/mm/yyyy",
+    "pickDate": "Chọn ngày"
   },
   "landing": {
     "lead": "StudyMate lên lịch học theo đúng hạn nộp của bạn, trả lời từ chính tài liệu môn học kèm số trang, và tạo bài kiểm tra luyện tập từ đó.",
@@ -104,8 +107,6 @@
     "quickAdd": "Thêm nhanh",
     "quickAddPlaceholder": "Ví dụ: Bài thực hành OOP 3, hạn thứ Sáu 23:59, khoảng 4 giờ",
     "quickAddButton": "Phân tích",
-    "quickAddTitlePlaceholder": "Tên nhiệm vụ (ví dụ: Bài thực hành OOP 3)",
-    "quickAddSubmit": "Thêm",
     "quickPresetTomorrow": "Ngày mai",
     "quickPresetDays": "+{{count}} ngày",
     "week": "Tuần này",
@@ -120,7 +121,8 @@
     "readinessTopics": "Đã luyện {{answered}}/{{total}} chủ đề",
     "readinessWeakest": "yếu nhất: {{topics}}",
     "noCourse": "Chưa gắn môn",
-    "readinessPractise": "Luyện các chủ đề yếu"
+    "readinessPractise": "Luyện các chủ đề yếu",
+    "quickAddForm": "Hoặc điền biểu mẫu"
   },
   "chat": {
     "title": "Trò chuyện",

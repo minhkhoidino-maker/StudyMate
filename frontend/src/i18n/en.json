@@ -35,7 +35,10 @@
     "close": "Close",
     "cancel": "Cancel",
     "save": "Save",
-    "delete": "Delete"
+    "delete": "Delete",
+    "date": "Date",
+    "datePlaceholder": "dd/mm/yyyy",
+    "pickDate": "Choose a date"
   },
   "landing": {
     "lead": "StudyMate plans your study week around real deadlines, answers from your own course files with page citations, and builds practice exams from them.",
@@ -104,8 +107,6 @@
     "quickAdd": "Quick add",
     "quickAddPlaceholder": "e.g. OOP lab 3 due Friday 23:59, about 4 hours",
     "quickAddButton": "Read it",
-    "quickAddTitlePlaceholder": "Task title (e.g. OOP lab 3)",
-    "quickAddSubmit": "Add",
     "quickPresetTomorrow": "Tomorrow",
     "quickPresetDays": "+{{count}} days",
     "week": "This week",
@@ -120,7 +121,8 @@
     "readinessTopics": "{{answered}}/{{total}} topics practised",
     "readinessWeakest": "weakest: {{topics}}",
     "noCourse": "No course",
-    "readinessPractise": "Practise weak topics"
+    "readinessPractise": "Practise weak topics",
+    "quickAddForm": "Or fill in a form"
   },
   "chat": {
     "title": "Chat",

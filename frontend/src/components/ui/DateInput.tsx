@@ -152,8 +152,8 @@ export function DateInput({
           id={id}
           type="text"
           inputMode="numeric"
-          placeholder="dd/mm/yyyy"
-          aria-label={ariaLabel ?? label ?? 'Date'}
+          placeholder={t('common.datePlaceholder')}
+          aria-label={ariaLabel ?? label ?? t('common.date')}
           required={required}
           disabled={disabled}
           value={focused ? draft : displayValue}
@@ -180,7 +180,7 @@ export function DateInput({
         <button
           type="button"
           disabled={disabled}
-          aria-label={ariaLabel ? `${ariaLabel} picker` : label ? `${label} picker` : 'Pick date'}
+          aria-label={`${t('common.pickDate')}: ${ariaLabel ?? label ?? t('common.date')}`}
           aria-expanded={open}
           onClick={toggleOpen}
           className="grid h-full w-9 shrink-0 place-items-center border-l border-line text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-50"
@@ -192,7 +192,7 @@ export function DateInput({
       {open && (
         <div
           role="dialog"
-          aria-label={label ?? ariaLabel ?? 'Date picker'}
+          aria-label={t('common.pickDate')}
           className={`absolute top-full z-50 mt-1 flex w-64 flex-col gap-2 rounded-md border border-line bg-surface p-2.5 shadow-lg ${
             popoverAlign === 'right' ? 'right-0' : 'left-0'
           }`}
@@ -201,9 +201,7 @@ export function DateInput({
             <button
               type="button"
               aria-label={t('schedule.previous')}
-              onClick={() =>
-                setViewMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))
-              }
+              onClick={() => setViewMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
               className="grid size-7 place-items-center rounded text-muted hover:bg-surface-2 hover:text-ink"
             >
               <ChevronLeft size={15} strokeWidth={1.75} aria-hidden />
@@ -214,9 +212,7 @@ export function DateInput({
             <button
               type="button"
               aria-label={t('schedule.next')}
-              onClick={() =>
-                setViewMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))
-              }
+              onClick={() => setViewMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
               className="grid size-7 place-items-center rounded text-muted hover:bg-surface-2 hover:text-ink"
             >
               <ChevronRight size={15} strokeWidth={1.75} aria-hidden />
@@ -225,7 +221,7 @@ export function DateInput({
 
           <div className="grid grid-cols-7 gap-0.5 text-center">
             {weekdayNames.map((w) => (
-              <span key={w} className="pb-1 text-[11px] text-muted">
+              <span key={w} className="pb-1 text-xs text-muted">
                 {w}
               </span>
             ))}

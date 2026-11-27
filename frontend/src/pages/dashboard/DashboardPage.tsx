@@ -8,8 +8,10 @@ import {
   useCreateTask,
   useGeneratePlan,
   useNextSuggestion,
+  useParseTasks,
   useTasks,
   useToday,
+  type ActionCard,
   type StudyPlan,
   type StudySession,
   type Task,
@@ -22,6 +24,7 @@ import { MockExamHint } from '../../components/MockExamHint'
 import { Readiness } from '../../components/Readiness'
 import { MascotCard } from '../../components/MascotCard'
 import { SessionActions } from '../../components/cards/SessionActions'
+import { TaskConfirmCard } from '../../components/cards/TaskConfirmCard'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
@@ -40,6 +43,7 @@ import {
   useTimeFormat,
 } from '../../lib/dates'
 import { startFocus, useFocus } from '../../lib/focusTimer'
+import type { Model } from '../../api/client'
 
 const DISMISS_KEY = 'studymate.dismissedRisks'
 
@@ -145,12 +149,7 @@ export default function DashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-8">
-          <StudyNow
-            onPlan={makePlan}
-            tasks={tasks}
-            courses={courses}
-            sessions={todaySessions}
-          />
+          <StudyNow onPlan={makePlan} tasks={tasks} courses={courses} sessions={todaySessions} />
           <MockExamHint />
 
           <section aria-labelledby="today-h" className="flex flex-col gap-3">
@@ -325,12 +324,15 @@ function StudyNow({
   const hoursLeft = task ? Math.max(task.est_hours - task.hours_done, 0) : null
   const isFocusingThis = Boolean(
     focus &&
-      ((session && focus.sessionId === session.id) ||
-        (!session && task && focus.sessionId === null && focus.title === task.title)),
+    ((session && focus.sessionId === session.id) ||
+      (!session && task && focus.sessionId === null && focus.title === task.title)),
   )
 
   return (
-    <section aria-labelledby="now-h" className="flex flex-col gap-2.5 rounded-md bg-accent-soft p-5">
+    <section
+      aria-labelledby="now-h"
+      className="flex flex-col gap-2.5 rounded-md bg-accent-soft p-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="now-h" className="text-sm font-medium text-accent">
           {t('dashboard.studyNow')}
@@ -412,10 +414,13 @@ function defaultQuickDeadline(daysAhead = 7): string {
   return toLocalInput(due)
 }
 
-/** Quick add: single-line bar that opens a structured dialog, no AI dependency (DSH-05, SCH-02). */
+/** Quick add: one sentence → AI-parsed confirm card; a form for students who prefer it (DSH-05). */
 function QuickAdd({ courses }: { courses: Course[] }) {
   const { t } = useTranslation()
+  const parse = useParseTasks()
   const create = useCreateTask()
+  const [text, setText] = useState('')
+  const [card, setCard] = useState<ActionCard | null>(null)
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [courseId, setCourseId] = useState<number>(0)
@@ -426,11 +431,20 @@ function QuickAdd({ courses }: { courses: Course[] }) {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const effectiveCourseId =
-    courses.some((c) => c.id === courseId) ? courseId : (courses[0]?.id ?? 0)
+  const effectiveCourseId = courses.some((c) => c.id === courseId)
+    ? courseId
+    : (courses[0]?.id ?? 0)
+  const payload = card?.payload as
+    { tasks: Model<'TaskCreate'>[]; warnings: string[]; question: string | null } | undefined
 
-  function openDialog(e: FormEvent) {
+  async function onParse(e: FormEvent) {
     e.preventDefault()
+    if (!text.trim()) return
+    setSaved(false)
+    setCard(await parse.mutateAsync({ text }))
+  }
+
+  function openForm() {
     setError(null)
     setSaved(false)
     setDeadline(defaultQuickDeadline(7))
@@ -465,137 +479,156 @@ function QuickAdd({ courses }: { courses: Course[] }) {
       <h2 id="quick-h" className="text-lg font-semibold">
         {t('dashboard.quickAdd')}
       </h2>
-      {courses.length === 0 ? (
-        <p className="rounded-md bg-surface-2 px-4 py-3 text-sm text-muted">
+      <form onSubmit={onParse} className="flex gap-2">
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">{t('dashboard.quickAdd')}</span>
+          <input
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value)
+              if (saved) setSaved(false)
+            }}
+            maxLength={500}
+            placeholder={t('dashboard.quickAddPlaceholder')}
+            className="h-10 w-full rounded-md border border-line bg-surface px-3 placeholder:text-muted"
+          />
+        </label>
+        <Button type="submit" variant="secondary" disabled={parse.isPending || !text.trim()}>
+          {t('dashboard.quickAddButton')}
+        </Button>
+      </form>
+      {courses.length > 0 ? (
+        <button
+          type="button"
+          onClick={openForm}
+          className="pressable flex items-center gap-1.5 self-start rounded-md text-sm font-medium text-accent underline-offset-4 hover:underline"
+        >
+          <Plus size={15} strokeWidth={1.5} aria-hidden />
+          {t('dashboard.quickAddForm')}
+        </button>
+      ) : (
+        <p className="text-sm text-muted">
           {t('tasks.needCourse')}{' '}
-          <Link to="/settings" className="font-medium text-accent underline-offset-4 hover:underline">
+          <Link
+            to="/settings"
+            className="font-medium text-accent underline-offset-4 hover:underline"
+          >
             {t('nav.settings')}
           </Link>
         </p>
-      ) : (
-        <>
-          <form onSubmit={openDialog} className="flex gap-2">
-            <label className="min-w-0 flex-1">
-              <span className="sr-only">{t('tasks.title')}</span>
-              <input
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value)
-                  if (saved) setSaved(false)
-                }}
-                maxLength={120}
-                placeholder={t('dashboard.quickAddTitlePlaceholder')}
-                className="h-10 w-full rounded-md border border-line bg-surface px-3 placeholder:text-muted"
-              />
-            </label>
-            <Button type="submit" variant="secondary" className="gap-1.5">
-              <Plus size={16} strokeWidth={1.5} aria-hidden />
-              {t('dashboard.quickAddSubmit')}
-            </Button>
-          </form>
-          {saved && (
-            <p
-              role="status"
-              className="flex items-center gap-2 rounded-md bg-ok-soft px-3 py-2 text-sm text-ok"
+      )}
+      {parse.isError && <ErrorState message={parse.error.message} />}
+      {payload?.question && <p className="rounded-md bg-surface-2 px-4 py-3">{payload.question}</p>}
+      {payload && payload.tasks.length > 0 && (
+        <TaskConfirmCard
+          key={JSON.stringify(payload.tasks)}
+          tasks={payload.tasks}
+          warnings={payload.warnings}
+          onSaved={() => setText('')}
+          onCancel={() => setCard(null)}
+        />
+      )}
+      {saved && (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-md bg-ok-soft px-3 py-2 text-sm text-ok"
+        >
+          <Check size={15} strokeWidth={1.5} aria-hidden />
+          {t('tasks.saved', { count: 1 })}
+        </p>
+      )}
+      <Dialog open={open} onClose={() => setOpen(false)} title={t('tasks.addTitle')}>
+        <form onSubmit={onSubmit} className="flex flex-col gap-3">
+          <Field
+            label={t('tasks.title')}
+            required
+            maxLength={120}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              label={t('tasks.course')}
+              value={effectiveCourseId}
+              onChange={(e) => setCourseId(Number(e.target.value))}
             >
-              <Check size={15} strokeWidth={1.5} aria-hidden />
-              {t('tasks.saved', { count: 1 })}
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} · {c.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label={t('tasks.type')}
+              value={type}
+              onChange={(e) => setType(e.target.value as Task['type'])}
+            >
+              {TASK_TYPES.map((item) => (
+                <option key={item} value={item}>
+                  {t(`tasks.types.${item}`)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <DateTimeInput24
+              label={t(`tasks.deadlineByType.${type}`)}
+              value={deadline}
+              onChange={(v) => v && setDeadline(v)}
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {[1, 3, 7].map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  onClick={() => setDeadline(defaultQuickDeadline(days))}
+                  className="pressable rounded-md bg-surface-2 px-2 py-0.5 text-xs text-muted hover:bg-surface-3 hover:text-ink"
+                >
+                  {days === 1
+                    ? t('dashboard.quickPresetTomorrow')
+                    : t('dashboard.quickPresetDays', { count: days })}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              label={t('tasks.hours')}
+              hint={t('tasks.hoursHint')}
+              type="number"
+              min={0.5}
+              max={100}
+              step={0.5}
+              value={estHours}
+              onChange={(e) => setEstHours(e.target.value)}
+            />
+            <Select
+              label={t('tasks.priority')}
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as Task['priority'])}
+            >
+              {TASK_PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {t(`tasks.priorities.${p}`)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
             </p>
           )}
-          <Dialog open={open} onClose={() => setOpen(false)} title={t('tasks.addTitle')}>
-            <form onSubmit={onSubmit} className="flex flex-col gap-3">
-              <Field
-                label={t('tasks.title')}
-                required
-                maxLength={120}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Select
-                  label={t('tasks.course')}
-                  value={effectiveCourseId}
-                  onChange={(e) => setCourseId(Number(e.target.value))}
-                >
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.code} · {c.name}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  label={t('tasks.type')}
-                  value={type}
-                  onChange={(e) => setType(e.target.value as Task['type'])}
-                >
-                  {TASK_TYPES.map((item) => (
-                    <option key={item} value={item}>
-                      {t(`tasks.types.${item}`)}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <DateTimeInput24
-                  label={t(`tasks.deadlineByType.${type}`)}
-                  value={deadline}
-                  onChange={(v) => v && setDeadline(v)}
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {[1, 3, 7].map((days) => (
-                    <button
-                      key={days}
-                      type="button"
-                      onClick={() => setDeadline(defaultQuickDeadline(days))}
-                      className="pressable rounded-md bg-surface-2 px-2 py-0.5 text-xs text-muted hover:bg-surface-3 hover:text-ink"
-                    >
-                      {days === 1
-                        ? t('dashboard.quickPresetTomorrow')
-                        : t('dashboard.quickPresetDays', { count: days })}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  label={t('tasks.hours')}
-                  hint={t('tasks.hoursHint')}
-                  type="number"
-                  min={0.5}
-                  max={100}
-                  step={0.5}
-                  value={estHours}
-                  onChange={(e) => setEstHours(e.target.value)}
-                />
-                <Select
-                  label={t('tasks.priority')}
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as Task['priority'])}
-                >
-                  {TASK_PRIORITIES.map((p) => (
-                    <option key={p} value={p}>
-                      {t(`tasks.priorities.${p}`)}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              {error && (
-                <p role="alert" className="text-sm text-danger">
-                  {error}
-                </p>
-              )}
-              <div className="mt-1 flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                  {t('common.cancel')}
-                </Button>
-                <Button type="submit" disabled={create.isPending || !title.trim()}>
-                  {t('tasks.save')}
-                </Button>
-              </div>
-            </form>
-          </Dialog>
-        </>
-      )}
+          <div className="mt-1 flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" disabled={create.isPending || !title.trim()}>
+              {t('tasks.save')}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </section>
   )
 }
