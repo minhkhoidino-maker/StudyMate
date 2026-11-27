@@ -7,7 +7,7 @@ from docx import Document
 from pptx import Presentation
 from pypdf import PdfReader
 
-from src.models.schemas import IMAGE_FILE_TYPES
+from src.models.schemas import CODE_FILE_TYPES, IMAGE_FILE_TYPES
 
 PAGE_CHARS = 3000
 
@@ -79,7 +79,9 @@ def extract_pages(path: Path, file_type: str) -> list[str]:
             pages.append(clean_text(current_page))
         return pages if pages else [""]
 
-    elif file_type in ("txt", "md"):
+    elif file_type in ("txt", "md") or file_type in CODE_FILE_TYPES:
+        # v1.17, LIB-14: code is read as plain text for now (pages cut at line ends); chunking
+        # by lines with line_start/line_end comes with the library PR
         text = path.read_text(encoding="utf-8", errors="replace")
         pages = []
         while text:
