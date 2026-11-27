@@ -49,14 +49,11 @@ def _letters(text: str) -> str:
     return "".join(text.split())
 
 
-BUG_01 = pytest.mark.xfail(strict=True, reason="BUG-01")
-
-
 @pytest.mark.parametrize(
     "text",
     [
-        pytest.param(LONG_AFTER_BREAK, marks=BUG_01),
-        pytest.param(BREAK_FIRST, marks=BUG_01),
+        LONG_AFTER_BREAK,
+        BREAK_FIRST,
         "short text",
         "",
     ],
@@ -70,7 +67,6 @@ def test_split_text_ends_and_keeps_all_text(text: str):
         assert all(p.strip() for p in pages)
 
 
-@BUG_01
 def test_txt_and_photo_text_split_the_same_way(tmp_path: Path):
     """TXT/MD files and the text read from photos use one splitter (LIB-02, LIB-13, BUG-01)."""
     path = tmp_path / "notes.txt"
@@ -78,7 +74,6 @@ def test_txt_and_photo_text_split_the_same_way(tmp_path: Path):
     assert _run(_extract_txt, str(path)) == _run(_split, LONG_AFTER_BREAK)
 
 
-@BUG_01
 def test_long_line_markdown_upload_becomes_ready(signed_in: TestClient):
     """A Markdown file with a long paragraph after a line break is indexed (LIB-02, BUG-01)."""
     _run(_split, LONG_AFTER_BREAK)  # fails fast instead of hanging the upload below
