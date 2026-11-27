@@ -79,7 +79,7 @@ cooler grounds and pass 4.5:1 on their own soft backgrounds.
 | `--color-sun` | #f5b40a | **#f2a516** | #ffc53d | **#ffc848** | Coin fill. A **fill only**, never a lone glyph on white (2.07:1). The coin icon gets a `sun-ink` stroke. |
 | `--color-sun-ink` | #6b4700 | **#573600** | #ffe2a0 | **#ffe2a0** | Coin numbers on `sun-soft` / surface. |
 | `--color-sun-soft` | #fff2c7 | **#fff1cc** | #3a2e0c | **#38290a** | |
-| `--color-coral` | #f2685a | **#c03d2b** | #ff8a7d | **#ff8b7e** | Streak flame. Darker in light because MascotCard uses it as **text** (old value was 3.04:1, too low for text). |
+| `--color-coral` | #f2685a | **#b5372a** | #ff8a7d | **#ff8b7e** | Streak flame. Darker in light because MascotCard uses it as **text** (old value was 3.04:1, too low for text). Built 2026-11-27: #c03d2b failed on `coral-soft` (4.40:1, found by axe on the shop), so #b5372a. |
 | `--color-coral-soft` | #fde3df | **#fde4df** | #3d1f1b | **#3e1f1b** | |
 | `--color-mint` | #1fae8c | **#13906f** | #4fd1ae | **#4fd6b0** | Boosts (icon use). |
 | `--color-mint-soft` | #d8f4ec | **#d9f2ea** | #13352c | **#10352c** | |
@@ -156,8 +156,10 @@ reproduce). Text needs 4.5:1, icons and other non-text UI 3:1. **Result: 0 failu
 | `sun-ink` #573600 | `sun-soft` #fff1cc | 9.68:1 | 4.5:1 text | pass |
 | `sun-ink` #573600 | `surface` #ffffff | 10.86:1 | 4.5:1 text | pass |
 | `sun-on` #573600 | `sun` #f2a516 | 5.26:1 | 4.5:1 text | pass |
-| `coral` #c03d2b | `surface` #ffffff | 5.32:1 | 4.5:1 text | pass |
-| `coral` #c03d2b | `surface-2` #ebf2f7 | 4.71:1 | 4.5:1 text | pass |
+| `coral` #b5372a | `surface` #ffffff | 5.92:1 | 4.5:1 text | pass |
+| `coral` #b5372a | `surface-2` #ebf2f7 | 5.24:1 | 4.5:1 text | pass |
+| `coral` #b5372a | `coral-soft` #fde4df | 4.89:1 | 4.5:1 text | pass |
+| `coral` #b5372a | `sea-soft` #dbeaf7 | 4.83:1 | 4.5:1 text | pass |
 | `sea` #1565b0 | `surface` #ffffff | 5.97:1 | 4.5:1 text | pass |
 | `sea` #1565b0 | `sea-soft` #dbeaf7 | 4.86:1 | 4.5:1 text | pass |
 | `mint` #13906f | `surface` #ffffff | 4.00:1 | 3.0:1 icon/UI | pass |
@@ -211,6 +213,8 @@ Tone steps (information, no minimum): `sun`/`surface` 2.07 (fill only), `line`/`
 | `sun-on` #2a1c00 | `sun` #ffc848 | 10.76:1 | 4.5:1 text | pass |
 | `coral` #ff8b7e | `surface` #0c1c2b | 7.60:1 | 4.5:1 text | pass |
 | `coral` #ff8b7e | `surface-2` #122536 | 6.88:1 | 4.5:1 text | pass |
+| `coral` #ff8b7e | `coral-soft` #3e1f1b | 6.53:1 | 4.5:1 text | pass |
+| `coral` #ff8b7e | `sea-soft` #132c45 | 6.27:1 | 4.5:1 text | pass |
 | `sea` #7fb4ff | `surface` #0c1c2b | 8.12:1 | 4.5:1 text | pass |
 | `sea` #7fb4ff | `sea-soft` #132c45 | 6.70:1 | 4.5:1 text | pass |
 | `mint` #4fd6b0 | `surface` #0c1c2b | 9.52:1 | 3.0:1 icon/UI | pass |

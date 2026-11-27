@@ -26,7 +26,7 @@ export function MascotCard() {
         </h2>
         <p className="flex items-center gap-3 text-sm font-semibold tabular-nums">
           <span className="flex items-center gap-1 text-sun-ink">
-            <Coins size={14} strokeWidth={2} className="text-sun" aria-hidden />
+            <Coins size={14} strokeWidth={2} className="fill-sun text-sun-ink" aria-hidden />
             {coins}
           </span>
           <span className="flex items-center gap-1 text-coral">

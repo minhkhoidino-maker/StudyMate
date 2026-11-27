@@ -209,7 +209,7 @@ function Stat({
       <Icon size={26} strokeWidth={2} aria-hidden />
       <div>
         <p className="text-2xl font-bold leading-none tabular-nums">{value}</p>
-        <p className="text-sm font-medium opacity-80">{label}</p>
+        <p className="text-sm font-medium">{label}</p>
       </div>
     </div>
   )
@@ -288,7 +288,7 @@ function ItemCard({
             <span className="text-sm font-medium text-muted">{t('shop.comingSoon')}</span>
           ) : (
             <Button
-              className="h-8 bg-sun! text-sun-ink! [--chunky-edge:var(--color-sun-ink)] hover:brightness-95"
+              className="h-8 bg-sun! text-sun-on! [--chunky-edge:var(--color-warn)] hover:brightness-95"
               disabled={busy || full || wallet.coins < item.price}
               onClick={onBuy}
             >

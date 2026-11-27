@@ -17,7 +17,7 @@ export function CoinBadge() {
       className="pressable flex h-8 items-center gap-2 rounded-full bg-surface-2 px-3 text-sm font-semibold tabular-nums hover:bg-surface-3"
     >
       <span className="flex items-center gap-1 text-sun-ink">
-        <Coins size={15} strokeWidth={2} className="text-sun" aria-hidden />
+        <Coins size={15} strokeWidth={2} className="fill-sun text-sun-ink" aria-hidden />
         {coins}
       </span>
       <span className="flex items-center gap-1 text-coral">

@@ -15,7 +15,7 @@ LIGHT = {
     "icon-exams": "#b95600", "icon-library": "#b8336f", "icon-progress": "#cc3b2b",
     "icon-shop": "#9a6a00",
     "sun": "#f2a516", "sun-ink": "#573600", "sun-soft": "#fff1cc", "sun-on": "#573600",
-    "coral": "#c03d2b", "coral-soft": "#fde4df", "mint": "#13906f", "mint-soft": "#d9f2ea",
+    "coral": "#b5372a", "coral-soft": "#fde4df", "mint": "#13906f", "mint-soft": "#d9f2ea",
     "sea": "#1565b0", "sea-soft": "#dbeaf7",
     "mascot-body": "#1e2838", "mascot-belly": "#ffffff", "mascot-beak": "#f39a1d",
     "mascot-ink": "#141a24", "mascot-blush": "#f4a3ad", "mascot-rim": "#ffffff",
@@ -57,7 +57,8 @@ PAIRS = [
     ("danger", "surface", TEXT), ("danger", "danger-soft", TEXT),
     ("sun-ink", "sun-soft", TEXT), ("sun-ink", "surface", TEXT),
     ("sun-on", "sun", TEXT),  # label on a sun fill (proposed new token)
-    ("coral", "surface", TEXT), ("coral", "surface-2", TEXT),
+    ("coral", "surface", TEXT), ("coral", "surface-2", TEXT), ("coral", "coral-soft", TEXT),
+    ("coral", "sea-soft", TEXT),  # streak count in the mascot card
     ("sea", "surface", TEXT), ("sea", "sea-soft", TEXT),
     ("mint", "surface", ICON),
     ("surface", "ink", TEXT),  # tooltip and speech bubble: surface text on ink
