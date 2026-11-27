@@ -42,7 +42,10 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 | [IDEA-003](#idea-003-exam-feedback-round-essays-rule-first-grading-and-the-penguin-shop) | Exam feedback round: essays, rule-first grading and the penguin shop | Khôi (lead), Khoa (M4) | 2026-11-15 | Done (merged in [PR #9](https://github.com/minhkhoidino-maker/StudyMate/pull/9), 2026-11-17) | Khoa (M4) |
 | [IDEA-004](#idea-004-the-chat-ai-as-teacher-and-supporter) | The chat AI as teacher and supporter | Khoa (M4) | 2026-11-20 | In progress (built, waiting for review) | Khoa (M4) |
 | [IDEA-005](#idea-005-the-students-own-ai-key) | The student's own AI key | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (built, waiting for review) | Khoa (M4) |
-| [IDEA-006](#idea-006-canh-cut-everywhere-livelier-pages-and-a-bigger-shop) | Cánh Cụt everywhere, livelier pages and a bigger shop | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (Phase 1 built, waiting for review; Phases 2–5 after the demo) | Khoa (M4) |
+| [IDEA-006](#idea-006-canh-cut-everywhere-livelier-pages-and-a-bigger-shop) | Cánh Cụt everywhere, livelier pages and a bigger shop | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (Phase 1 built, waiting for review; Phases 2–5 after the demo; Agent 2 takes over Phases 2–3 with Khoa) | Khoa (M4) |
+| [IDEA-007](#idea-007-teaching-protocols-for-the-apps-ai) | Teaching protocols for the app's AI | Khôi (lead) | 2026-11-27 | In progress (Phase 1 research done, waiting for the lead's review) | Khôi (lead) |
+| [IDEA-008](#idea-008-penguin-aquarium-redesign) | Penguin-aquarium redesign | Khôi (lead) | 2026-11-27 | In progress (Phase 1 spec done; Phase 2 tokens started on `lead/ui-aquarium-tokens`) | Khôi (lead) |
+| [IDEA-009](#idea-009-drag-to-ask-chat-from-anywhere) | Drag-to-ask: chat from anywhere | Hà (M5) | 2026-11-27 | Proposed (postponed by the lead) | – |
 
 ## How to add an idea
 
@@ -410,6 +413,7 @@ team can see which model is smarter.
 | Status | **In progress: Phase 1 built on `m2/prg-08-mascot-everywhere`, waiting for review. Phases 2–5 planned for after the demo** |
 | Owner | Khoa (M4) (Progress / PRG-08 owns the mascot and the shop) |
 | Branch | `m2/prg-08-mascot-everywhere` (Phase 1) |
+| Update 2026-11-27 | Agent 2 (IDEA-008, the lead's sub-agent) takes over Phases 2–3 with Khoa, decided by Khôi (lead) |
 | Checked against | commit `5bc3cd6` |
 | Affects | frontend (all pages), progress (shop, rewards); PRG-06..08 |
 
@@ -456,3 +460,154 @@ nothing here may hide content, block a click or play sound by default.
 | Date | Who | What happened |
 |---|---|---|
 | 2026-11-23 | Khoa (M4) with Claude Code | Idea written down; Phase 1 (telescope while the chat thinks) built on `m2/prg-08-mascot-everywhere` |
+| 2026-11-27 | Khôi (lead) | Agent 2 (IDEA-008) takes over Phases 2–3 with Khoa. Phase 3's page enter changes to fade + 6 px, 200 ms, stagger 40 ms, at most 6 items (rule R10, [ADR 0017](decisions/0017-penguin-aquarium-theme.md)); Khoa to agree |
+
+---
+
+## IDEA-007: Teaching protocols for the app's AI
+
+| Field | Value |
+|---|---|
+| Proposed by | Khôi (lead), researched by Agent 1 (a Claude Code sub-agent of the lead's session) |
+| Date | 2026-11-27 |
+| Status | **In progress: Phase 1 (research and draft cards) done on Agent 1's branch, waiting for the lead's review. No code, schema or prompt changed yet** |
+| Owner | Khôi (lead) |
+| Branch | `worktree-agent-ac3b6d21a1ccbbe1e` (Phase 1, docs in `docs/agents/agent1/`) |
+| Checked against | commit `9e5fca1` |
+| Affects | chat, orchestrator, safeguards, ai prompts, library, exams, planner (read only), eval; CHT-01, CHT-05, CHT-14, EXM-24, new ACC-12, CHT-17, CHT-18, LIB-14, LIB-15 |
+
+### Problem
+The chat teaches with a few long prompts written for university students. Free models follow
+long prompts badly, the answer style is the same whether the deadline is in a week or in two
+hours, and younger students get university wording.
+
+### Goal
+Short teaching protocols ("cards"), one per situation, picked and checked by code, with level
+blocks for primary, middle, high school and university, so the AI teaches like a tutor: learn a
+file unit by unit, cram before a near deadline, solve a problem with hints, support a stressed
+student, grade essays fairly, and ask before scheduling.
+
+### Decisions already made
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-27 | Audience is every student; small class project, no legal review; web search on for all levels; level inferred by the AI, saved on the account, correctable by a chip ([ADR 0018](decisions/0018-teaching-protocols.md)) | Khôi (lead) |
+| 2026-11-27 | Cards are small Markdown files in `src/ai/prompts/`, picked by code, checked by code, one rewrite, then a fallback; urgency computed by code (the AI may help estimate effort) | Khôi (lead) |
+| 2026-11-27 | The full lesson plan is shown as a navigable unit tree with time estimates in a "lesson" tab of the Ask StudyMate panel (CHT-17) | Khôi (lead) |
+| 2026-11-27 | When it is unclear whether work is graded, the AI asks whether the student needs the answer or wants to learn (CHT-18); graded work is never solved in full | Khôi (lead) |
+| 2026-11-27 | Code-file uploads and diagram reading are added (LIB-14, LIB-15); crisis texts stay code-only | Khôi (lead) |
+| 2026-11-27 | Hard steps go to Claude Sonnet, cheap steps to the free providers ([ADR 0016](decisions/0016-model-tiers.md)) | Khôi (lead) |
+
+### Plan
+Each phase is its own branch and PR (AGENTS.md section 8), in Agent 1's suggested order.
+- [x] Phase 1: research, 35 situations, framework and 14 draft cards (`docs/agents/agent1/`)
+- [ ] Phase 2: `schema:` PR by the lead: learner level, urgency, lesson state, the cards' JSON
+  outputs, message parts
+- [ ] Phase 3: framework code (card rendering, urgency, card selection, checks) with stub tests
+- [ ] Phase 4: low-risk swaps first: essay grading, the stressed student, general questions, each
+  with eval before and after
+- [ ] Phase 5: scheduling interview and revisit offers
+- [ ] Phase 6: learn a file and cram review, with the lesson tab (CHT-17) and Agent 2's UI parts
+- [ ] Phase 7: guided solving, after code-file uploads and diagram reading (LIB-14, LIB-15)
+- [ ] Phase 8: exam supervision (a second AI pass over generated questions)
+- [ ] Phase 9: model tiers (ADR 0016), after the free-model branch
+
+### Open questions
+The rest of the 17 questions in Agent 1's README: unit-quiz answers and mastery (PRG-02, PRG-05),
+flagged chunks in quizzes, the urgency constants, the hard-tier budget, the revisit card (option A
+or B, IDEA-001's question), the essay `evidence` field, the supervisor's cost, a helpline number
+from an official source.
+
+### Execution log
+| Date | Who | What happened |
+|---|---|---|
+| 2026-11-27 | Khôi (lead) with Claude Code (Agent 1) | Idea written down. Phase 1 on `worktree-agent-ac3b6d21a1ccbbe1e`: references, inventory, situations, framework, 14 cards, tool contracts, message parts. Docs only |
+| 2026-11-27 | Khôi (lead) | Decisions above recorded in ADRs 0016 and 0018 on `lead/docs-three-agent-project` |
+
+---
+
+## IDEA-008: Penguin-aquarium redesign
+
+| Field | Value |
+|---|---|
+| Proposed by | Khôi (lead), designed by Agent 2 (a Claude Code sub-agent of the lead's session) with the `ui-ux-pro-max` and `emil-design-eng` skills |
+| Date | 2026-11-27 |
+| Status | **In progress: Phase 1 (references and design spec) done on Agent 2's branch; Phase 2 (tokens) started on `lead/ui-aquarium-tokens`; nothing merged** |
+| Owner | Khôi (lead) |
+| Branch | `worktree-agent-a64accf895a0829f8` (Phase 1, docs in `docs/agents/agent2/`); `lead/ui-aquarium-tokens` (Phase 2, in Agent 2's worktree, not merged) |
+| Checked against | commit `9e5fca1` |
+| Affects | frontend (all pages), docs/frontend-design.md, tokens; PRG-08, IDEA-006, new SET-07 |
+
+### Problem
+The "Bạc hà" palette uses teal for grounds, accent and icons, so the steps look alike and pages
+have no scene. Cánh Cụt does little, and the motion rules disagree with the code in places.
+
+### Goal
+A cold, white-lit penguin exhibit with a pool-blue accent and a "night aquarium" dark theme; a
+decorative scene band per page; one acting penguin per screen that never blocks a click; one
+motion system; everything tested headless before a PR.
+
+### Decisions already made
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-27 | ui-ux-pro-max is the design guide for the whole UI; every decision it leads to is written into docs/frontend-design.md ([ADR 0017](decisions/0017-penguin-aquarium-theme.md)) | Khôi (lead) |
+| 2026-11-27 | Penguin-aquarium theme replaces "Bạc hà"; rule changes R1–R10 accepted | Khôi (lead) |
+| 2026-11-27 | Aquarium scenes setting (lively / calm / off) stored on the account (SET-07) | Khôi (lead) |
+| 2026-11-27 | Agent 2 takes over IDEA-006 Phases 2–3 with Khoa (R10) | Khôi (lead) |
+
+### Plan
+Agent 2's proposed order:
+- [x] Phase 1: references, palette, assets and motion, penguin state machine, rule changes, test loop
+- [ ] Phase 2: tokens and the docs/frontend-design.md sections (R1–R10)
+- [ ] Phase 3: motion fixes F1–F13 from `assets-motion.md`
+- [ ] Phase 4: tank-window band and the penguin state machine
+- [ ] Phase 5: scenes page by page
+- [ ] Phase 6: the chat parts from Agent 1 (message-parts.md) and the lesson tab (CHT-17)
+
+### Open questions
+From Agent 2's README: approval of the references, the band height on laptops, the chat tunnel
+size, who draws the poses, and Playwright in `devDependencies`.
+
+### Execution log
+| Date | Who | What happened |
+|---|---|---|
+| 2026-11-27 | Khôi (lead) with Claude Code (Agent 2) | Idea written down. Phase 1 on `worktree-agent-a64accf895a0829f8`: 33 references, palette with a contrast table, 13 motion findings, the penguin state machine, R1–R10, test loop. Docs only; PR numbers fixed in a second commit |
+| 2026-11-27 | Khôi (lead) | Decisions above recorded in ADR 0017 on `lead/docs-three-agent-project` |
+
+---
+
+## IDEA-009: Drag-to-ask: chat from anywhere
+
+| Field | Value |
+|---|---|
+| Proposed by | Hà (M5), in PR #53 (`m5/account-security-drag-to-ask`) |
+| Date | 2026-11-27 (written down; the PR was opened earlier) |
+| Status | Proposed. **Postponed by the lead**: PR #53 was closed without merging on 2026-11-27. Nothing executed on `main` |
+| Owner | – |
+| Branch | – |
+| Checked against | commit `9e5fca1` |
+| Affects | frontend shell (Ask StudyMate button and panel), chat; global layout |
+
+### Problem
+To ask about something on a page, the student opens the Ask StudyMate panel and types or pastes
+the context by hand.
+
+### Goal
+Later, the student can start a chat from anywhere in the app, for example by dragging something
+onto the Ask button, so the question carries its context.
+
+### Decisions already made
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-27 | Postponed: done later, so the user can chat from anywhere. PR #53 closed, not merged | Khôi (lead) |
+
+### Plan
+- [ ] Phase 1: re-check the closed PR #53 against the new shell (ADR 0017) and split it into one
+  branch per use case
+
+### Open questions
+- Agent 2's question 10: should the drag line become the penguin's fishing line?
+
+### Execution log
+| Date | Who | What happened |
+|---|---|---|
+| 2026-11-27 | Khôi (lead) | Idea written down from closed PR #53 (Hà, M5). Postponed. Nothing executed |
