@@ -102,7 +102,6 @@ def test_study_window_both_ends_in_order(signed_in: TestClient):
     _invalid(signed_in.patch(f"{API}/settings/study-preferences", json=body))
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-16: one end checked against the stored one")
 @pytest.mark.parametrize("body", [{"preferred_start": "23:00:00"}, {"preferred_end": "07:00:00"}])
 def test_study_window_one_end_checked_against_the_stored_end(signed_in: TestClient, body: dict):
     """New accounts store 08:00-22:00; moving one end past the other is refused (SET-02)."""
