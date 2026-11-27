@@ -102,6 +102,18 @@ export function useCreateSlot() {
   })
 }
 
+/** Update a free slot's course or label (SCH-03). */
+export function useUpdateSlot() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: Model<'FreeSlotUpdate'> }) =>
+      api<FreeSlot>(`/free-slots/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['free-slots'] })
+    },
+  })
+}
+
 /** Delete a free slot (SCH-03). */
 export function useDeleteSlot() {
   const qc = useQueryClient()

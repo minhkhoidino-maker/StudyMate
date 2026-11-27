@@ -16,7 +16,7 @@ import {
 } from '../../api/hooks/planner'
 import { PlanPreview } from '../../components/cards/PlanPreview'
 import { Button } from '../../components/ui/Button'
-import { Field } from '../../components/ui/Field'
+import { DateInput } from '../../components/ui/DateInput'
 import { TimeInput24 } from '../../components/ui/TimeInput'
 import { dateTime, formatTimeRange, fromMinutes, hhmm, shortDate, toMinutes } from '../../lib/dates'
 
@@ -266,11 +266,10 @@ export function SessionChangeCard({
         <p className="text-muted">{when}</p>
         {op === 'session_move' && !done && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field
+            <DateInput
               label={t('chat.actions.newDay')}
-              type="date"
               value={day}
-              onChange={(e) => e.target.value && setDay(e.target.value)}
+              onChange={(v) => v && setDay(v)}
             />
             <TimeInput24 label={t('chat.actions.newStart')} value={start} onChange={setStart} />
             {!move?.start && (

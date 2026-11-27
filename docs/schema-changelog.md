@@ -3,6 +3,15 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.16, 2026-11-25 (Phong, M2): course & label on class and busy slots
+
+Additions only: two nullable columns on `free_slots` (`course_id` FK → `courses.id` `ON DELETE SET NULL`, `label`), added automatically by `init_db` on start; existing slots keep `NULL` and display the default kind name. Marked `# v1.16` in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `FreeSlotCreate.course_id`, `FreeSlotCreate.label` (inherited by `FreeSlot`) + columns `free_slots.course_id`, `free_slots.label` | Show the course name/color and optional room/note on class blocks, and an optional label on busy blocks (SCH-03, SCH-13) |
+| `FreeSlotUpdate {course_id?, label?}` | PATCH body for `/api/v1/free-slots/{id}` to edit a class or busy block directly from the calendar (SCH-03) |
+
 ## v1.15, 2026-11-26 (Quan, M3; reviewed by the lead): cheat sheet, review reminder, no shared library
 
 For LIB-08 (cheat sheet), LIB-05 (review reminder) and [ADR 0015](decisions/0015-drop-shared-library.md).

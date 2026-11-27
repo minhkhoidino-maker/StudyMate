@@ -474,3 +474,98 @@ def test_saved_grid_replaces_the_default_free_time(signed_in: TestClient) -> Non
     assert signed_in.put(f"{API}/free-slots/weekly", json=all_busy).status_code == 200
     plan = signed_in.post(f"{API}/plans/generate", json={}).json()
     assert plan["sessions"] == [] and plan["shortfalls"]
+
+
+def test_free_slot_course_and_label_crud(signed_in: TestClient) -> None:
+    c1 = signed_in.post(f"{API}/courses", json={"code": "CSC10014", "name": "CompThink"}).json()
+    c2 = signed_in.post(f"{API}/courses", json={"code": "MTH00001", "name": "Calculus"}).json()
+
+    # Weekly slots: course_id & label on class, label on busy (course_id ignored on busy)
+    weekly = [
+        {
+            "kind": "class",
+            "weekday": 0,
+            "start": "07:30:00",
+            "end": "09:30:00",
+            "course_id": c1["id"],
+            "label": "  Room E203  ",
+        },
+        {
+            "kind": "busy",
+            "weekday": 0,
+            "start": "13:00:00",
+            "end": "15:00:00",
+            "course_id": c1["id"],
+            "label": "Part-time job",
+        },
+        {
+            "kind": "free",
+            "weekday": 0,
+            "start": "15:00:00",
+            "end": "22:00:00",
+            "label": "should be cleared",
+        },
+    ]
+    res = signed_in.put(f"{API}/free-slots/weekly", json=weekly)
+    assert res.status_code == 200
+    by_kind = {s["kind"]: s for s in res.json()}
+    assert by_kind["class"]["course_id"] == c1["id"]
+    assert by_kind["class"]["label"] == "Room E203"
+    assert by_kind["busy"]["course_id"] is None
+    assert by_kind["busy"]["label"] == "Part-time job"
+    assert by_kind["free"]["label"] is None
+
+    # PATCH class slot to switch course and clear label
+    class_id = by_kind["class"]["id"]
+    patch_class = signed_in.patch(
+        f"{API}/free-slots/{class_id}",
+        json={"course_id": c2["id"], "label": "   "},
+    )
+    assert patch_class.status_code == 200
+    assert patch_class.json()["course_id"] == c2["id"]
+    assert patch_class.json()["label"] is None
+
+    # PATCH busy slot to update label (course_id stays None)
+    busy_id = by_kind["busy"]["id"]
+    patch_busy = signed_in.patch(
+        f"{API}/free-slots/{busy_id}",
+        json={"course_id": c1["id"], "label": "Club meeting"},
+    )
+    assert patch_busy.status_code == 200
+    assert patch_busy.json()["course_id"] is None
+    assert patch_busy.json()["label"] == "Club meeting"
+
+    # Reject unknown course_id with 404
+    bad_course = signed_in.patch(f"{API}/free-slots/{class_id}", json={"course_id": 999999})
+    assert bad_course.status_code == 404
+    assert bad_course.json()["error"]["code"] == "NOT_FOUND"
+
+    # One-off exception with course_id & label
+    tomorrow = (datetime.now(UTC) + timedelta(days=1)).strftime("%Y-%m-%d")
+    exc = signed_in.post(
+        f"{API}/free-slots",
+        json={
+            "kind": "class",
+            "on_date": tomorrow,
+            "start": "10:00:00",
+            "end": "11:30:00",
+            "course_id": c1["id"],
+            "label": "Makeup class",
+        },
+    )
+    assert exc.status_code == 201
+    assert exc.json()["course_id"] == c1["id"]
+    assert exc.json()["label"] == "Makeup class"
+
+    # Another user cannot patch this slot
+    other = TestClient(app)
+    other.post(
+        f"{API}/auth/signup",
+        json={
+            "name": "Other",
+            "email": "other-slot@example.com",
+            "password": "secret123",
+            "confirm_password": "secret123",
+        },
+    )
+    assert other.patch(f"{API}/free-slots/{class_id}", json={"label": "Hacked"}).status_code == 404

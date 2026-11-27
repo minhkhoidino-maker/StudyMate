@@ -135,6 +135,10 @@ class FreeSlotRow(Base):
     on_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     start: Mapped[time]
     end: Mapped[time]
+    course_id: Mapped[int | None] = mapped_column(
+        ForeignKey("courses.id", ondelete="SET NULL"), index=True, nullable=True
+    )  # v1.16
+    label: Mapped[str | None] = mapped_column(String(120), nullable=True)  # v1.16
 
 
 class TaskRow(Base):

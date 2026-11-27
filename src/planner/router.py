@@ -13,6 +13,7 @@ from src.models.schemas import (
     AiFeature,
     FreeSlot,
     FreeSlotCreate,
+    FreeSlotUpdate,
     QuickAdd,
     SessionCreate,
     SessionUpdate,
@@ -60,6 +61,17 @@ def create_free_slot(
 ) -> FreeSlotRow:
     """Add a one-off slot (SCH-03)."""
     return service.create_slot(db, user, body)
+
+
+@router.patch("/free-slots/{slot_id}", response_model=FreeSlot)
+def update_free_slot(
+    slot_id: int,
+    body: FreeSlotUpdate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> FreeSlotRow:
+    """Edit course or label on a class/busy slot (SCH-03)."""
+    return service.update_slot(db, user, slot_id, body)
 
 
 @router.delete("/free-slots/{slot_id}", status_code=204)

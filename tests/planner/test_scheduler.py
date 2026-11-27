@@ -467,6 +467,176 @@ def test_prefers_full_session_minutes_over_30min_fragments():
         assert (s.end.hour * 60 + s.end.minute) - (s.start.hour * 60 + s.start.minute) == 60
 
 
+def test_cutoff_allows_exact_min_session_before_deadline():
+    # Free slot 19:00-21:00 on day 0 (outside 17:00-19:00 rest), deadline 19:30, est_hours=0.5
+    d0 = NOW.date()
+    slots = [slot(1, d0.weekday(), 19, 21)]
+    t = Task(
+        id=1,
+        user_id=1,
+        course_id=1,
+        title="Exact30",
+        type=TaskType.assignment,
+        deadline=datetime.combine(d0, time(19, 30), tzinfo=TZ),
+        est_hours=0.5,
+        priority=Priority.normal,
+        created_at=NOW,
+    )
+    sessions, shortfalls = plan(tasks=[t], slots=slots)
+    assert shortfalls == {}
+    assert len(sessions) == 1
+    assert sessions[0].start == time(19, 0)
+    assert sessions[0].end == time(19, 30)
+
+
+def test_fixed_session_has_break_buffer():
+    d0 = NOW.date()
+    slots = [slot(1, d0.weekday(), 18, 21)]
+    fixed = [
+        StudySession(
+            id=99,
+            plan_id=1,
+            task_id=1,
+            on_date=d0,
+            start=time(18, 0),
+            end=time(19, 0),
+            status=SessionStatus.done,
+        )
+    ]
+    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=10)
+    t = task(1, 3, 1)  # needs 2 more hours after the 1h fixed session? No, hours_done=0 so 3h
+    sessions, _ = plan(tasks=[t], slots=slots, prefs=prefs, fixed=fixed)
+    new_sessions = [s for s in sessions if s.id == 0 and s.on_date == d0]
+    assert len(new_sessions) > 0
+    for s in new_sessions:
+        assert s.start >= time(19, 15), f"New session {s.start}-{s.end} lacks break after fixed"
+
+
+def test_shortfalls_exclude_tasks_beyond_horizon():
+    # Only 2 hours free per week, task due in 20 days needs 10 hours -> not a shortfall within 14d
+    slots = [slot(1, NOW.weekday(), 18, 20)]
+    t_far = task(1, 10, 20)
+    t_near = task(2, 10, 3)
+    _, shortfalls = plan(tasks=[t_far, t_near], slots=slots)
+    assert 1 not in shortfalls
+    assert 2 in shortfalls and shortfalls[2] > 0
+
+
+def test_edf_guard_prevents_priority_inversion_shortfall():
+    # High-priority task (6h, due in 5 days) vs low-priority task (2h, due tomorrow 08:00).
+    # Each day has 2h free (19:00-21:00) with break=0 -> 2h usable/day.
+    # Without EDF guard, high-priority (score 10.0) beats low-priority (8.33) on day 0 -> shortfall!
+    slots = [slot(i + 1, d, 19, 21) for i, d in enumerate(range(7))]
+    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=2.0)
+    t_high = task(1, 6, 5, priority=Priority.high)
+    t_low = task(2, 2, 1, priority=Priority.low)
+    sessions, shortfalls = plan(tasks=[t_high, t_low], slots=slots, prefs=prefs)
+    assert shortfalls == {}
+    day0_tasks = {s.task_id for s in sessions if s.on_date == NOW.date()}
+    assert 2 in day0_tasks
+
+
+def test_edf_guard_ignores_optional_tasks():
+    # Optional task due tomorrow must NOT steal day 0 from mandatory high-priority task
+    # that needs all capacity before its deadline.
+    slots = [slot(i + 1, d, 19, 21) for i, d in enumerate(range(7))]
+    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=2.0)
+    t_mandatory = task(1, 4, 2, priority=Priority.high, optional=False)
+    t_optional = task(2, 2, 1, priority=Priority.high, optional=True)
+    sessions, shortfalls = plan(tasks=[t_mandatory, t_optional], slots=slots, prefs=prefs)
+    assert 1 not in shortfalls
+    day0_tasks = {s.task_id for s in sessions if s.on_date == NOW.date()}
+    assert day0_tasks == {1}
+
+
+def test_edf_guard_respects_daily_cap():
+    # Plenty of free time (06:00-23:00), but max_hours_per_day=2.0 caps usable capacity.
+    # Task 2 (low, 4h, due tomorrow 08:00 -> needs both day 0 and day 1 06:00-08:00)
+    # must beat Task 1 (high, 6h, due in 5 days) on day 0.
+    slots = [slot(i + 1, d, 6, 23) for i, d in enumerate(range(7))]
+    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=2.0)
+    t_high = task(1, 6, 5, priority=Priority.high)
+    t_low = task(2, 4, 1, priority=Priority.low)
+    sessions, shortfalls = plan(tasks=[t_high, t_low], slots=slots, prefs=prefs)
+    assert shortfalls == {}
+    day0_tasks = {s.task_id for s in sessions if s.on_date == NOW.date()}
+    assert 2 in day0_tasks
+
+
+def test_same_course_sessions_clustered_within_day():
+    # Course 1 has two 1h tasks (id=1, id=3); Course 2 has one 1h task (id=2).
+    # Day 0 has 18:00-22:00 free (with 17:00-19:00 rest -> 19:00-22:00 = 3h).
+    # All three 1h sessions land on day 0; Course 1 sessions must be adjacent (no A -> B -> A).
+    d0 = NOW.date()
+    slots = [slot(1, d0.weekday(), 19, 22)]
+    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=3.0)
+    t1 = Task(
+        id=1, user_id=1, course_id=10, title="C1-A", type=TaskType.assignment,
+        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.high, created_at=NOW,
+    )
+    t2 = Task(
+        id=2, user_id=1, course_id=20, title="C2-A", type=TaskType.assignment,
+        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.normal, created_at=NOW,
+    )
+    t3 = Task(
+        id=3, user_id=1, course_id=10, title="C1-B", type=TaskType.assignment,
+        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.low, created_at=NOW,
+    )
+    sessions, shortfalls = plan(tasks=[t1, t2, t3], slots=slots, prefs=prefs)
+    assert shortfalls == {}
+    courses_order = [10 if s.task_id in (1, 3) else 20 for s in sessions]
+    assert courses_order in ([10, 10, 20], [20, 10, 10])
+
+
+def test_cluster_respects_intra_day_deadline():
+    # Course 2 (id=2) has a hard deadline at 20:00 on day 0 -> must stay in 19:00-20:00,
+    # even though Course 1 has two tasks (id=1, id=3) on the same day.
+    d0 = NOW.date()
+    slots = [slot(1, d0.weekday(), 19, 22)]
+    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=3.0)
+    t1 = Task(
+        id=1, user_id=1, course_id=10, title="C1-A", type=TaskType.assignment,
+        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.high, created_at=NOW,
+    )
+    t2 = Task(
+        id=2, user_id=1, course_id=20, title="C2-DueToday", type=TaskType.assignment,
+        deadline=datetime.combine(d0, time(20, 0), tzinfo=TZ),
+        est_hours=1.0, priority=Priority.low, created_at=NOW,
+    )
+    t3 = Task(
+        id=3, user_id=1, course_id=10, title="C1-B", type=TaskType.assignment,
+        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.normal, created_at=NOW,
+    )
+    sessions, shortfalls = plan(tasks=[t1, t2, t3], slots=slots, prefs=prefs)
+    assert shortfalls == {}
+    s2 = next(s for s in sessions if s.task_id == 2)
+    assert s2.end <= time(20, 0)
+
+
+def test_cluster_adjoins_fixed_session_of_same_course():
+    # Fixed session for Course 1 (task 1) at 19:00-20:00; remaining 1h of task 1 and 1h of task 2.
+    # New session of task 1 should land at 20:00-21:00 (adjacent to fixed), task 2 at 21:00-22:00.
+    d0 = NOW.date()
+    slots = [slot(1, d0.weekday(), 19, 22)]
+    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=3.0)
+    fixed = [
+        StudySession(
+            id=99, plan_id=1, task_id=1, on_date=d0,
+            start=time(19, 0), end=time(20, 0), status=SessionStatus.done,
+        )
+    ]
+    t1 = Task(
+        id=1, user_id=1, course_id=10, title="C1", type=TaskType.assignment,
+        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.low, created_at=NOW,
+    )
+    t2 = Task(
+        id=2, user_id=1, course_id=20, title="C2", type=TaskType.assignment,
+        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.high, created_at=NOW,
+    )
+    sessions, shortfalls = plan(tasks=[t1, t2], slots=slots, prefs=prefs, fixed=fixed)
+    assert shortfalls == {}
+    assert [s.task_id for s in sessions] == [1, 1, 2]
+
 # --- Default weekly free time until a grid is saved (SCH-03, ACC-06) ---
 
 
@@ -485,3 +655,44 @@ def test_saved_weekly_slot_turns_the_default_off() -> None:
 
     busy = FreeSlot(id=1, user_id=7, kind=SlotKind.busy, weekday=0, start="08:00", end="10:00")
     assert with_default_free([busy], user_id=7) == [busy]
+
+
+def test_random_plans_never_pass_a_deadline():
+    """SCH-04: no new session ends after its task's deadline, also after the same-day regrouping.
+
+    Seed 403 made the regrouping swap two sessions' time limits and put a session past its
+    deadline (review of PR #51)."""
+    for seed in range(500):
+        r = random.Random(seed)
+        tasks = [
+            Task(
+                id=i,
+                user_id=1,
+                course_id=r.randint(1, 3),
+                title=f"T{i}",
+                type=r.choice(list(TaskType)),
+                deadline=NOW
+                + timedelta(days=r.randint(0, 6), hours=r.randint(1, 15))
+                + timedelta(minutes=r.choice([0, 30])),
+                est_hours=r.choice([1, 2, 3, 4, 6]),
+                priority=r.choice(list(Priority)),
+                optional=r.random() < 0.2,
+                created_at=NOW,
+            )
+            for i in range(1, r.randint(3, 9))
+        ]
+        slots = []
+        for d in range(7):
+            a = r.randint(8, 16)
+            slots.append(slot(d + 1, d, a, min(23, a + r.randint(3, 8))))
+        prefs = StudyPreferences(
+            user_id=1,
+            session_minutes=r.choice([30, 45, 60, 90]),
+            break_minutes=r.choice([0, 10, 15]),
+            max_hours_per_day=r.choice([3, 4, 6]),
+        )
+        sessions, _ = plan(tasks, slots, prefs)
+        by_id = {t.id: t for t in tasks}
+        for s in sessions:
+            end = datetime.combine(s.on_date, s.end, tzinfo=TZ)
+            assert end <= by_id[s.task_id].deadline, f"seed {seed}: task {s.task_id} ends {end}"

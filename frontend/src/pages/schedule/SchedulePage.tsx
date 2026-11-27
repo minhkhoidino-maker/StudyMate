@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Segmented } from '../../components/ui/Form'
 import { ErrorState } from '../../components/ui/States'
-import { addDays, startOfWeek } from '../../lib/dates'
+import { addDays, isoDate, startOfWeek } from '../../lib/dates'
 import { downloadIcs } from '../../lib/ics'
 import { planOutdated, REPLAN_FLAG } from '../../lib/replan'
 import { CalendarView, type View } from './CalendarView'
@@ -122,6 +122,18 @@ export default function SchedulePage() {
     else setAnchor((a) => new Date(a.getFullYear(), a.getMonth() + direction, 1))
   }
 
+  const [today] = useState(() => new Date())
+  const towardToday: -1 | 0 | 1 = (() => {
+    if (view === 'month') {
+      const a = anchor.getFullYear() * 12 + anchor.getMonth()
+      const b = today.getFullYear() * 12 + today.getMonth()
+      return a < b ? 1 : a > b ? -1 : 0
+    }
+    const a = isoDate(view === 'week' ? startOfWeek(anchor) : anchor)
+    const b = isoDate(view === 'week' ? startOfWeek(today) : today)
+    return a < b ? 1 : a > b ? -1 : 0
+  })()
+
   const rangeLabel =
     view === 'month'
       ? anchor.toLocaleDateString(i18n.language === 'vi' ? 'vi-VN' : 'en-GB', {
@@ -202,20 +214,32 @@ export default function SchedulePage() {
                 type="button"
                 aria-label={t('schedule.previous')}
                 onClick={() => shift(-1)}
-                className="pressable grid size-8 place-items-center rounded-md text-muted hover:bg-surface-2"
+                className={`pressable grid size-8 place-items-center rounded-md ${
+                  towardToday === -1
+                    ? 'bg-accent-soft text-accent hover:bg-accent-soft/80'
+                    : 'text-muted hover:bg-surface-2'
+                }`}
               >
-                <ChevronLeft size={16} strokeWidth={1.5} aria-hidden />
+                <ChevronLeft size={16} strokeWidth={towardToday === -1 ? 2.5 : 1.5} aria-hidden />
               </button>
-              <Button variant="ghost" className="h-8 px-3" onClick={() => setAnchor(new Date())}>
+              <Button
+                variant="ghost"
+                className={`h-8 px-3 ${towardToday === 0 ? 'font-semibold text-accent' : ''}`}
+                onClick={() => setAnchor(new Date())}
+              >
                 {t('schedule.today')}
               </Button>
               <button
                 type="button"
                 aria-label={t('schedule.next')}
                 onClick={() => shift(1)}
-                className="pressable grid size-8 place-items-center rounded-md text-muted hover:bg-surface-2"
+                className={`pressable grid size-8 place-items-center rounded-md ${
+                  towardToday === 1
+                    ? 'bg-accent-soft text-accent hover:bg-accent-soft/80'
+                    : 'text-muted hover:bg-surface-2'
+                }`}
               >
-                <ChevronRight size={16} strokeWidth={1.5} aria-hidden />
+                <ChevronRight size={16} strokeWidth={towardToday === 1 ? 2.5 : 1.5} aria-hidden />
               </button>
             </div>
             <p className="text-sm font-medium" aria-live="polite">

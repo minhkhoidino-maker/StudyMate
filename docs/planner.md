@@ -85,10 +85,14 @@ for interval in timeline (chronological):
     while interval.end - cursor >= MIN_SESSION_MIN:
         cap_today = prefs.max_hours_per_day*60 - day_used[d]
         if cap_today < MIN_SESSION_MIN: break
-        candidates = tasks with remaining > 0 whose deadline_cutoff > cursor + MIN_SESSION_MIN
+        candidates = tasks with remaining > 0 whose deadline_cutoff >= cursor + MIN_SESSION_MIN
         if none: break
-        pick the candidate with the highest score(t, cursor);
-            ties: earlier deadline, then higher priority, then lower task id
+        # EDF feasibility guard: if any mandatory task has slack < min(session_minutes, MAX_SESSION_MIN)
+        # against usable capacity (respecting daily caps and breaks) before its hard deadline,
+        # pick the earliest-deadline eligible mandatory task in that urgent group;
+        # otherwise pick the candidate with the highest score(t, cursor)
+        # (with SAME_TASK_AFFINITY / SAME_COURSE_AFFINITY when continuing the previous session on that day);
+        # ties: earlier deadline, then higher priority, then lower task id
         length = min(prefs.session_minutes, MAX_SESSION_MIN, remaining[t],
                      interval.end - cursor, cap_today, deadline_cutoff(t) - cursor)
         length = floor to grid
@@ -105,10 +109,11 @@ for interval in timeline (chronological):
 
 Run the fill twice: **pass 1** with buffers; then **pass 2** on the timeline left over, without
 buffers, only for exam tasks that still have remaining minutes ("buffer day when possible").
+Finally, safely reorder same-duration new sessions within each day so sessions of the same course/task sit next to each other without violating deadlines or exam buffer days.
 
 ## Step 5: shortfalls (SCH-05)
 
-`shortfalls[t.id] = remaining[t] / 60` (hours, 2 decimals) for every task with remaining > 0.
+`shortfalls[t.id] = remaining[t] / 60` (hours, 2 decimals) for every task with remaining > 0 whose deadline is within `horizon_days`.
 Never silently drop work: the UI shows each shortfall with the options add free time / lower
 hours / mark optional.
 
