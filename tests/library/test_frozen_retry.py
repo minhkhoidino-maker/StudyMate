@@ -3,7 +3,6 @@
 status is refused with 409 FILE_NOT_FAILED, so the chunks that exam questions cite are never
 rebuilt behind the student's back."""
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -21,7 +20,6 @@ def _sources(exam_id: int) -> list[int | None]:
         return [row.source_chunk_id for row in rows]
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-08")
 def test_retry_of_a_ready_file_is_refused_and_keeps_question_sources(signed_in: TestClient):
     """A ready file used by an exam: 409 FILE_NOT_FAILED, its questions keep their source."""
     exam = make_exam(signed_in)
@@ -34,7 +32,6 @@ def test_retry_of_a_ready_file_is_refused_and_keeps_question_sources(signed_in: 
     assert _sources(exam["id"]) == before
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-08")
 def test_retry_of_a_processing_file_is_refused(signed_in: TestClient):
     """A file still processing is not started a second time (BUG-08)."""
     up = signed_in.post(
