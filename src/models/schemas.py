@@ -20,7 +20,7 @@ are wall-clock values in the app timezone (settings.APP_TIMEZONE, default Asia/H
 
 from datetime import UTC, date, datetime, time
 from enum import Enum
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -33,7 +33,23 @@ from pydantic import (
 
 HEX_COLOR = r"^#[0-9A-Fa-f]{6}$"
 MAX_FILE_BYTES = 20 * 1024 * 1024  # 20 MB (LIB-01)
-ALLOWED_FILE_TYPES = ("pdf", "docx", "pptx", "txt", "md", "png", "jpg", "jpeg", "webp")  # LIB-01
+# v1.17: LIB-14 source code, read as text and chunked by lines
+CODE_FILE_TYPES = (
+    "py", "js", "ts", "jsx", "tsx", "java", "c", "h", "cpp", "hpp",
+    "cs", "go", "rs", "kt", "php", "rb", "sql", "sh",
+)  # fmt: skip
+ALLOWED_FILE_TYPES = (
+    "pdf",
+    "docx",
+    "pptx",
+    "txt",
+    "md",
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    *CODE_FILE_TYPES,
+)  # LIB-01; v1.17: + code files (LIB-14)
 IMAGE_FILE_TYPES = ("png", "jpg", "jpeg", "webp")  # v1.2: LIB-13 photos, read by the AI
 
 
@@ -195,6 +211,7 @@ class ActionType(str, Enum):  # v1.1: typed action cards in chat
     task_delete = "task_delete"  # v1.8: CHT-02, SCH-08 delete a task, confirm first
     session_change = "session_change"  # v1.8: CHT-02 move or skip a study session, confirm first
     task_pick = "task_pick"  # v1.8: CHT-02 several tasks match: the student picks one
+    session_create = "session_create"  # v1.17: one new study session, confirm first
 
 
 class ChatActionOp(str, Enum):  # v1.8: what a chat message asks to change (CHT-02)
@@ -221,6 +238,40 @@ class SafetyKind(str, Enum):  # v1.1: red-team log (CHT-05, LIB-03)
     invalid_llm_output = "invalid_llm_output"
 
 
+class LearnerLevel(str, Enum):  # v1.17: ACC-12 who the student is; cards pick wording by it
+    primary = "primary"  # 6-11
+    middle = "middle"  # 11-15
+    high = "high"  # 15-18
+    university = "university"
+
+
+class LevelSource(str, Enum):  # v1.17: ACC-12 how learner_level was set
+    inferred = "inferred"  # guessed from messages/files; the student can correct it (chip)
+    student = "student"  # chosen by the student; never overwritten by a guess
+
+
+class AquariumScene(str, Enum):  # v1.17: SET-07 the animated aquarium scene, stored per account
+    lively = "lively"
+    calm = "calm"
+    off = "off"
+
+
+class ChunkKind(str, Enum):  # v1.17: LIB-14, LIB-15 what a chunk's text came from
+    text = "text"
+    slide = "slide"
+    code = "code"  # source code, cut at line ends (line_start/line_end)
+    image_ocr = "image_ocr"  # text read from a photo upload (LIB-13)
+    figure = "figure"  # a picture inside a file, described by read_diagram (LIB-15)
+
+
+def _not_null(value: Any) -> Any:
+    """PATCH bodies: a field whose column is NOT NULL may be left out, never sent as null
+    (v1.17, BUG-03: null used to reach the database and fail with 500)."""
+    if value is None:
+        raise ValueError("may be left out but not null")
+    return value
+
+
 # ---------------------------------------------------------------------------
 # Account
 # ---------------------------------------------------------------------------
@@ -239,6 +290,8 @@ class User(Schema):
     onboarding_done: bool = False  # v1.1: ACC-06, returning users skip onboarding
     is_demo: bool = False  # v1.1: ACC-08 read-only demo account
     save_chat_history: bool = True  # v1.2: SET-05 privacy toggle
+    learner_level: LearnerLevel | None = None  # v1.17: ACC-12, None = not known yet
+    learner_level_source: LevelSource | None = None  # v1.17: ACC-12
     created_at: datetime
 
 
@@ -254,6 +307,8 @@ class UserPublic(Schema):  # v1.1: what the API returns instead of User
     onboarding_done: bool
     is_demo: bool
     save_chat_history: bool = True  # v1.2: SET-05
+    learner_level: LearnerLevel | None = None  # v1.17: ACC-12
+    learner_level_source: LevelSource | None = None  # v1.17: ACC-12
     created_at: datetime
 
 
@@ -279,6 +334,12 @@ class UserUpdate(Schema):  # v1.1: ACC-07, SET-03
     weekly_target_hours: float | None = Field(None, ge=1, le=80)
     onboarding_done: bool | None = None
     save_chat_history: bool | None = None  # v1.2: SET-05
+    # v1.17: ACC-12 the student's own choice (the server then sets learner_level_source=student)
+    learner_level: LearnerLevel | None = None
+
+    _no_null = field_validator("name", "language", "theme", "onboarding_done", "save_chat_history")(
+        _not_null
+    )  # v1.17: BUG-03
 
 
 class LoginRequest(Schema):  # v1.1: ACC-02
@@ -322,6 +383,7 @@ class StudyPreferences(Schema):
     preferred_end: time | None = None  # v1.1
     class_buffer_hours: float = Field(2.0, ge=0.0, le=6.0)
     daily_rest_intervals: list[RestInterval] = Field(default_factory=_default_rest_intervals)
+    aquarium_scene: AquariumScene = AquariumScene.lively  # v1.17: SET-07
 
 
 class AiKeyProvider(str, Enum):  # v1.11: the student's own AI key (IDEA-005)
@@ -373,6 +435,27 @@ class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
     preferred_end: time | None = None
     class_buffer_hours: float | None = Field(None, ge=0.0, le=6.0)
     daily_rest_intervals: list[RestInterval] | None = None
+    aquarium_scene: AquariumScene | None = None  # v1.17: SET-07
+
+    _no_null = field_validator(
+        "session_minutes",
+        "max_hours_per_day",
+        "break_minutes",
+        "buffer_days_before_exam",
+        "class_buffer_hours",
+        "daily_rest_intervals",
+        "aquarium_scene",
+    )(_not_null)  # v1.17: BUG-03; preferred_start/end may be null (clears the window)
+
+    @model_validator(mode="after")
+    def window_in_order(self) -> "StudyPreferencesUpdate":
+        """v1.17, BUG-16: a study window that ends before it starts was saved and then ignored.
+        Only a body with both ends can be checked here; the service checks one end against
+        the stored other end."""
+        start, end = self.preferred_start, self.preferred_end
+        if start is not None and end is not None and end <= start:
+            raise ValueError("preferred_end must be after preferred_start")
+        return self
 
 
 class NotificationPreferences(Schema):  # v1.1: SET-04
@@ -411,6 +494,10 @@ class CourseUpdate(Schema):  # v1.1: SET-01
     credits: int | None = Field(None, ge=1, le=10)
     color: str | None = Field(None, pattern=HEX_COLOR)
     archived: bool | None = None
+
+    _no_null = field_validator("code", "name", "credits", "color", "archived")(
+        _not_null
+    )  # v1.17: BUG-03
 
 
 def _clean_optional_label(value: Any) -> Any:
@@ -489,6 +576,14 @@ class TaskUpdate(Schema):  # v1.1: SCH-08
     priority: Priority | None = None
     status: TaskStatus | None = None
     optional: bool | None = None
+
+    @field_validator("deadline")
+    @classmethod
+    def deadline_has_timezone(cls, value: datetime | None) -> datetime | None:
+        """v1.17, BUG-04: a naive deadline crashed PATCH /tasks with 500."""
+        if value is not None and value.tzinfo is None:
+            raise ValueError("deadline must include a timezone")
+        return value
 
 
 class Task(Schema):
@@ -610,6 +705,9 @@ class Chunk(Schema):
     text: str
     flagged: bool = False  # v1.1: LIB-03, this chunk holds instruction-like text
     embedding: list[float] | None = None
+    kind: ChunkKind = ChunkKind.text  # v1.17: LIB-14, LIB-15
+    line_start: int | None = Field(None, ge=1)  # v1.17: LIB-14 code chunks, 1-based
+    line_end: int | None = Field(None, ge=1)  # v1.17: LIB-14
 
 
 class Source(Schema):  # a citation shown as a chip
@@ -775,6 +873,7 @@ class Request(Schema):  # what the UI sends to the orchestrator
     page_context: str | None = None  # e.g. "exam:12" from the Ask panel
     explain_level: ExplainLevel = ExplainLevel.normal  # v1.1: CHT-10
     guided: bool = False  # v1.9: CHT-14 guided tutor mode: one step at a time, recent history
+    choice: "ChoiceAnswer | None" = None  # v1.17: a pressed chip with its value (CHT-17, CHT-18)
 
 
 class ChatSend(Schema):  # v1.1: browser body for POST /chat; server builds Request
@@ -784,6 +883,7 @@ class ChatSend(Schema):  # v1.1: browser body for POST /chat; server builds Requ
     page_context: str | None = Field(None, max_length=60)
     explain_level: ExplainLevel = ExplainLevel.normal
     guided: bool = False  # v1.9: CHT-14 guided tutor mode: one step at a time, recent history
+    choice: "ChoiceAnswer | None" = None  # v1.17: a pressed chip with its value (CHT-17, CHT-18)
 
 
 class RouteDecision(Schema):  # v1.1: output of the router step (R5)
@@ -811,6 +911,7 @@ class Response(Schema):  # what the orchestrator sends back
     message_id: int | None = None  # v1.1: needed for feedback (CHT-09)
     decided_by: str | None = None  # v1.2: "rules" or "llm" for "Why this answer?" (CHT-11)
     web_sources: list[WebSource] = []  # v1.10: links behind a web answer (IDEA-001 Phase 5)
+    parts: list["MessagePart"] = []  # v1.17: typed blocks around `text` (CHT-17)
 
 
 class ChatStreamKind(str, Enum):  # v1.14: one event of POST /chat/stream (CHT-01, ADR 0014)
@@ -826,6 +927,10 @@ class ChatStreamStep(str, Enum):  # v1.14: shown as "Searching your files…" an
     searching_files = "searching_files"
     searching_web = "searching_web"
     writing = "writing"
+    planning_lesson = "planning_lesson"  # v1.17: CHT-17 building a lesson/solve/cram plan
+    running_tool = "running_tool"  # v1.17: a read tool runs; ChatStreamEvent.tool names it
+    checking_answer = "checking_answer"  # v1.17: judging a quiz answer or a solution step
+    rewriting = "rewriting"  # v1.17: a failed check triggered the one rewrite
 
 
 class ChatStreamEvent(Schema):  # v1.14: one Server-Sent Event of POST /chat/stream
@@ -834,6 +939,7 @@ class ChatStreamEvent(Schema):  # v1.14: one Server-Sent Event of POST /chat/str
     text: str = ""  # delta: new text; replace: the whole answer; error: the message
     code: str | None = None  # error: the same codes as POST /chat (RATE_LIMITED …)
     response: Response | None = None  # done
+    tool: str | None = Field(None, max_length=40)  # v1.17: status running_tool
 
 
 class Message(Schema):
@@ -845,12 +951,13 @@ class Message(Schema):
     sources: list[Source] = []
     action: ActionCard | None = None  # v1.1: re-render cards when reopening a chat
     web_sources: list[WebSource] = []  # v1.10: re-render web links when reopening a chat
+    parts: list["MessagePart"] = []  # v1.17: re-render parts when reopening a chat (CHT-17)
     created_at: datetime
 
-    @field_validator("web_sources", mode="before")
+    @field_validator("web_sources", "parts", mode="before")
     @classmethod
     def _null_is_empty(cls, value: list | None) -> list:
-        """Messages saved before v1.10 have NULL in the new column (IDEA-001 Phase 5)."""
+        """Messages saved before v1.10 (web_sources) or v1.17 (parts) have NULL there."""
         return value or []
 
 
@@ -865,6 +972,8 @@ class Conversation(Schema):
 class ConversationUpdate(Schema):  # v1.1: CHT-08
     title: str | None = Field(None, min_length=1, max_length=120)
     pinned: bool | None = None
+
+    _no_null = field_validator("title", "pinned")(_not_null)  # v1.17: BUG-03
 
 
 class Feedback(Schema):
@@ -1175,6 +1284,15 @@ class ChatTaskIntent(Schema):  # v1.8: rule/LLM output for chat actions on tasks
     on_date: date | None = None  # session_move: the day to move to
     priority: Priority | None = None  # task_priority: the new priority
 
+    @field_validator("deadline")
+    @classmethod
+    def deadline_has_timezone(cls, value: datetime | None) -> datetime | None:
+        """v1.17, BUG-04: a naive date from the AI crashed the chat (compared with aware UTC).
+        Rejected here, so generate_json retries and then falls back to the rules."""
+        if value is not None and value.tzinfo is None:
+            raise ValueError("deadline must include a timezone")
+        return value
+
 
 class StudySuggestion(Schema):  # v1.2: GET /dashboard/next (DSH-03)
     kind: str  # "session" | "task" | "plan" | "outside_free_time" | "nothing"
@@ -1321,6 +1439,8 @@ class RubricScore(Schema):  # v1.6: how one criterion went for one essay answer 
     name: str = Field(max_length=80)
     score: float = Field(ge=0, le=1)
     comment: str = Field("", max_length=300)
+    # v1.17: the student's own words that earned the score; code checks they are in the answer
+    evidence: str = Field("", max_length=300)
 
 
 class EssayGrade(Schema):  # v1.6: LLM output when grading an essay by its rubric (EXM-24)
@@ -1428,4 +1548,552 @@ for _model in (
     AttemptResult,
     AnswerFeedback,
 ):
+    _model.model_rebuild()
+
+
+# ---------------------------------------------------------------------------
+# v1.17 (2026-11-28): teaching protocols (ACC-12, CHT-17, CHT-18, LIB-14, LIB-15)
+# Design: docs/agents/agent1/ (Agent 1's protocol drafts, approved by the lead 2026-11-27).
+# The JSON outputs below are what the protocol cards return through generate_json; nothing
+# here is used by code yet (the orchestrator PR comes after Agent 3's fixes).
+# ---------------------------------------------------------------------------
+
+
+class LevelGuess(Schema):  # v1.17: LLM output of protocols/infer_level.md (ACC-12)
+    level: LearnerLevel
+    confidence: float = Field(ge=0, le=1)
+    evidence: str = Field("", max_length=200)  # logs and evaluation only, never shown
+
+
+class UrgencyLevel(str, Enum):  # v1.17: computed by code from the planner, never by the AI
+    none = "none"  # no deadline linked, or not important
+    far = "far"  # important, deadline within the planner horizon but not near
+    near = "near"  # tomorrow, an impossible deadline within 3 days, or the next hours
+
+
+class UrgencyWindow(str, Enum):  # v1.17: only for UrgencyLevel.near
+    day = "day"
+    hours = "hours"
+
+
+class UrgencySource(str, Enum):  # v1.17
+    none = "none"
+    task = "task"  # one of the student's tasks
+    stated = "stated"  # a deadline the student wrote in the message ("mai thi")
+
+
+class Urgency(Schema):  # v1.17: one data line in every teaching prompt
+    level: UrgencyLevel = UrgencyLevel.none
+    window: UrgencyWindow | None = None
+    source: UrgencySource = UrgencySource.none
+    task_id: int | None = None
+    deadline: datetime | None = None
+    hours_to_deadline: float | None = None
+    hours_left: float | None = Field(None, ge=0)  # work left
+    free_hours: float | None = Field(None, ge=0)  # free study time before the deadline
+    risk: RiskLevel | None = None
+    minutes_available: int | None = Field(None, ge=0)
+    effort_from_ai: bool = False  # hours_left came from an AI estimate (EffortEstimate/plan)
+
+
+class EffortEstimate(Schema):  # v1.17: LLM output, an input to urgency; code decides
+    minutes: int = Field(ge=5, le=6000)
+    confidence: float = Field(ge=0, le=1)
+
+
+class ProtocolCard(str, Enum):  # v1.17: the teaching protocols chosen by code
+    general_question = "general_question"
+    file_lesson = "file_lesson"
+    cram_review = "cram_review"
+    guided_solve = "guided_solve"
+    support_stressed = "support_stressed"
+    schedule_interview = "schedule_interview"
+    offer_revisit = "offer_revisit"
+    infer_level = "infer_level"
+    exam_grade_essay = "exam_grade_essay"
+    exam_supervise = "exam_supervise"
+
+
+class ProtocolChoice(Schema):  # v1.17: what code selected, for logs and CHT-11
+    card: ProtocolCard
+    level: LearnerLevel
+    urgency: Urgency = Field(default_factory=Urgency)
+    reason: str = Field("", max_length=200)
+
+
+# --- Lesson plan (CHT-17): units -> sub-units, shown to the student as a tree -------------------
+
+
+class UnitTerm(Schema):  # v1.17: a term of a sub-unit, checked against its source passage
+    term: str = Field(min_length=1, max_length=120)
+    definition: str = Field(min_length=1, max_length=400)
+    example: str = Field("", max_length=500)
+    page: int = Field(ge=1)
+    chunk_id: int
+
+
+class CheckQuestion(Schema):  # v1.17: server-only (the answer never goes to the browser)
+    question: str = Field(min_length=1, max_length=400)
+    expected_answer: str = Field(min_length=1, max_length=600)
+
+
+class SubUnit(Schema):  # v1.17: one teaching step
+    title: str = Field(min_length=1, max_length=80)
+    goal: str = Field("", max_length=300)
+    terms: list[UnitTerm] = Field(default_factory=list, max_length=4)
+    reminder: str = Field("", max_length=300)  # earlier knowledge this step builds on
+    example_seed: str = Field("", max_length=300)  # server-only
+    variations: list[str] = Field(default_factory=list, max_length=2)
+    check_questions: list[CheckQuestion] = Field(min_length=1, max_length=2)  # server-only
+    misconceptions: list[str] = Field(default_factory=list, max_length=2)  # server-only
+    chunk_ids: list[int] = Field(default_factory=list, max_length=4)
+    est_minutes: int = Field(10, ge=5, le=60)  # AI estimate; code sums it
+
+
+class Unit(Schema):  # v1.17: a section of the material with one goal
+    title: str = Field(min_length=1, max_length=80)
+    goal: str = Field("", max_length=300)
+    sub_units: list[SubUnit] = Field(min_length=1, max_length=6)
+
+
+class UnitPlan(Schema):  # v1.17: LLM output of protocols/lesson_plan.md (hard tier)
+    topic: str = Field(min_length=1, max_length=120)
+    prior_knowledge: list[str] = Field(default_factory=list, max_length=3)
+    units: list[Unit] = Field(min_length=1, max_length=8)
+
+
+class QuizItem(Schema):  # v1.17: one quick question of a unit quiz (no essays)
+    type: QuestionType
+    text: str = Field(min_length=1, max_length=600)
+    options: list[str] = Field(default_factory=list, max_length=4)
+    answer: str = Field(min_length=1, max_length=300)  # server-only until submitted
+    explanation: str = Field("", max_length=400)
+    chunk_id: int
+    term: str = Field("", max_length=120)
+
+    @field_validator("type")
+    @classmethod
+    def no_essay(cls, value: QuestionType) -> QuestionType:
+        if value == QuestionType.essay:
+            raise ValueError("a unit quiz has no essay questions")
+        return value
+
+
+class UnitQuiz(Schema):  # v1.17: LLM output of protocols/unit_quiz.md
+    items: list[QuizItem] = Field(min_length=1, max_length=5)
+
+
+class CramPoint(Schema):  # v1.17
+    title: str = Field(min_length=1, max_length=80)
+    why: str = Field("", max_length=200)
+    key_ideas: list[str] = Field(default_factory=list, max_length=3)
+    quick_check: str = Field(min_length=1, max_length=400)
+    expected: str = Field(min_length=1, max_length=600)  # server-only
+    chunk_ids: list[int] = Field(default_factory=list, max_length=3)
+
+
+class CramPlan(Schema):  # v1.17: LLM output of protocols/cram_plan.md (near deadline)
+    points: list[CramPoint] = Field(min_length=1, max_length=7)
+    skip: list[str] = Field(default_factory=list, max_length=20)  # topics left out, shown
+
+
+# --- Guided solving (CHT-18: answer now or learn?) ------------------------------------------------
+
+
+class Integrity(str, Enum):  # v1.17: from code signals and, when unclear, the student's answer
+    graded = "graded"  # never solved in full
+    practice = "practice"
+    unknown = "unknown"  # ask the student (CHT-18)
+
+
+class LearnIntent(str, Enum):  # v1.17: CHT-18 the student's answer to "answer now or learn?"
+    answer_now = "answer_now"
+    learn = "learn"
+
+
+class SubGoal(Schema):  # v1.17
+    title: str = Field(min_length=1, max_length=80)
+    concepts: list[str] = Field(default_factory=list, max_length=8)
+    refs: list[int] = Field(default_factory=list, max_length=6)  # chunk ids
+    hints: list[str] = Field(min_length=3, max_length=3)  # server-only, gentle -> specific
+    check: str = Field(min_length=1, max_length=300)
+    common_mistakes: list[str] = Field(default_factory=list, max_length=2)
+    est_minutes: int = Field(15, ge=5, le=60)
+
+
+class SolvePlan(Schema):  # v1.17: LLM output of protocols/solve_plan.md (hard tier)
+    goal: str = Field(min_length=1, max_length=300)
+    subgoals: list[SubGoal] = Field(min_length=2, max_length=8)
+    reference_solution: str = Field(min_length=1, max_length=8000)  # server-only
+    integrity: Integrity = Integrity.unknown
+
+
+class SolveVerdict(str, Enum):  # v1.17
+    correct = "correct"
+    partly = "partly"
+    wrong = "wrong"
+    unclear = "unclear"
+
+
+class SolveCheck(Schema):  # v1.17: LLM output of protocols/solve_check.md (hard tier)
+    verdict: SolveVerdict
+    what_is_right: str = Field("", max_length=500)
+    gap: str = Field("", max_length=400)
+    next_hint_level: int = Field(0, ge=0, le=3)
+    confidence: float = Field(ge=0, le=1)
+
+
+# --- Exam supervision ------------------------------------------------------------------------
+
+
+class AuditVerdict(str, Enum):  # v1.17
+    ok = "ok"
+    fix = "fix"  # only the key is wrong and the passage gives the right one
+    drop = "drop"
+
+
+class AuditProblem(str, Enum):  # v1.17: closed list, read by code
+    not_in_source = "not_in_source"
+    key_wrong = "key_wrong"
+    two_answers = "two_answers"
+    no_answer = "no_answer"
+    ambiguous = "ambiguous"
+    leak = "leak"
+    trivial = "trivial"
+    negation_trap = "negation_trap"
+    level_mismatch = "level_mismatch"
+    language = "language"
+
+
+class QuestionAudit(Schema):  # v1.17
+    id: int
+    verdict: AuditVerdict
+    problems: list[AuditProblem] = []
+    suggested_answer: str = Field("", max_length=500)
+    note: str = Field("", max_length=300)
+    confidence: float = Field(ge=0, le=1)
+
+
+class AuditBatch(Schema):  # v1.17: LLM output of protocols/exam_supervise.md
+    items: list[QuestionAudit] = Field(min_length=1, max_length=10)
+
+
+# --- Scheduling questions and revisit offers ------------------------------------------------------
+
+
+class ScheduleQuestion(Schema):  # v1.17: LLM output of protocols/schedule_interview.md
+    question: str = Field(min_length=1, max_length=300)
+    quick_replies: list[str] = Field(default_factory=list, max_length=4)
+
+
+class RevisitOffer(Schema):  # v1.17: LLM output of protocols/offer_revisit.md
+    text: str = Field(min_length=1, max_length=300)
+
+
+# --- Lesson state (CHT-17), stored per conversation -------------------------------------------
+
+
+class LessonKind(str, Enum):  # v1.17
+    lesson = "lesson"
+    cram = "cram"
+    solve = "solve"
+
+
+class LessonStatus(str, Enum):  # v1.17
+    active = "active"
+    done = "done"
+    left = "left"  # the student stopped before the end
+
+
+class LessonFocus(str, Enum):  # v1.17: the diagnostic chip at the start of a lesson
+    novice = "novice"
+    review = "review"
+    overview = "overview"
+
+
+class UnitStatus(str, Enum):  # v1.17
+    pending = "pending"
+    teaching = "teaching"
+    done = "done"
+    weak = "weak"
+    retaught = "retaught"
+
+
+class UnitProgress(Schema):  # v1.17: sub_unit_index 0 = the unit itself (its quiz)
+    unit_index: int = Field(ge=1)
+    sub_unit_index: int = Field(0, ge=0)
+    status: UnitStatus = UnitStatus.pending
+    quiz_score: float | None = Field(None, ge=0, le=1)
+
+
+class LessonState(Schema):  # v1.17: the plan and progress of one lesson, cram or solve session
+    id: int
+    user_id: int
+    conversation_id: int
+    kind: LessonKind
+    status: LessonStatus = LessonStatus.active
+    topic: str = Field("", max_length=120)
+    file_ids: list[int] = []
+    level: LearnerLevel | None = None
+    focus: LessonFocus | None = None
+    unit_plan: UnitPlan | None = None  # kind lesson
+    cram_plan: CramPlan | None = None  # kind cram
+    solve_plan: SolvePlan | None = None  # kind solve
+    current_unit: int = Field(1, ge=1)
+    current_sub_unit: int = Field(1, ge=1)
+    progress: list[UnitProgress] = []
+    attempts: dict[str, int] = {}  # tries per sub-goal ("2" -> 1)
+    integrity: Integrity = Integrity.unknown
+    learn_intent: LearnIntent | None = None
+    revisit_declined_at: datetime | None = None
+    started_at: datetime
+    updated_at: datetime
+
+    @model_validator(mode="after")
+    def plan_matches_kind(self) -> "LessonState":
+        allowed = {
+            LessonKind.lesson: "unit_plan",
+            LessonKind.cram: "cram_plan",
+            LessonKind.solve: "solve_plan",
+        }[self.kind]
+        for name in ("unit_plan", "cram_plan", "solve_plan"):
+            if name != allowed and getattr(self, name) is not None:
+                raise ValueError(f"a {self.kind.value} keeps its plan in {allowed}")
+        return self
+
+
+class LessonAnswer(Schema):  # v1.17: a graded unit-quiz answer; counts toward mastery (PRG-02/05)
+    id: int
+    user_id: int
+    lesson_id: int
+    topic: str = Field(min_length=1, max_length=120)
+    item_type: QuestionType
+    correct: bool
+    credit: float = Field(ge=0, le=1)
+    answered_at: datetime
+
+
+# --- Message parts (CHT-17): typed blocks of an answer, docs/agents/agent1/message-parts.md -----
+
+
+class TermStatus(str, Enum):  # v1.17
+    new = "new"  # bold in the text
+    recall = "recall"  # italic in the text
+
+
+class TermView(Schema):  # v1.17: a term as the student sees it (no server-only fields)
+    term_id: str = Field(min_length=1, max_length=40)
+    term: str = Field(min_length=1, max_length=120)
+    definition: str = Field(min_length=1, max_length=400)
+    example: str = Field("", max_length=500)
+    page: int | None = Field(None, ge=1)
+    file_name: str = ""
+    chunk_id: int | None = None
+    status: TermStatus = TermStatus.new
+    unit_index: int | None = Field(None, ge=1)
+    sub_unit_index: int | None = Field(None, ge=1)
+
+
+class TextPart(Schema):  # v1.17: stands for Response.text (streamed Markdown)
+    kind: Literal["text"] = "text"
+    id: str = "text"
+
+
+class TermBlockPart(Schema):  # v1.17: the terms of a step, shown before its explanation
+    kind: Literal["term_block"] = "term_block"
+    id: str = Field(min_length=1, max_length=40)
+    unit_index: int = Field(ge=1)
+    sub_unit_index: int = Field(ge=1)
+    terms: list[TermView] = Field(min_length=1, max_length=8)
+
+
+class UnitProgressPart(Schema):  # v1.17
+    kind: Literal["unit_progress"] = "unit_progress"
+    id: str = Field(min_length=1, max_length=40)
+    lesson_id: int
+    mode: LessonKind
+    unit_index: int = Field(ge=1)
+    unit_count: int = Field(ge=1)
+    sub_unit_index: int = Field(0, ge=0)
+    sub_unit_count: int = Field(0, ge=0)
+    title: str = Field(min_length=1, max_length=80)
+    status: UnitStatus
+    minutes_left: int | None = Field(None, ge=0)
+
+
+class QuizItemPublic(Schema):  # v1.17: a quiz item without its answer
+    item_id: str = Field(min_length=1, max_length=40)
+    type: QuestionType
+    text: str = Field(min_length=1, max_length=600)
+    options: list[str] = Field(default_factory=list, max_length=4)
+    term_id: str = Field("", max_length=40)
+    from_earlier_unit: bool = False
+
+
+class UnitQuizPart(Schema):  # v1.17
+    kind: Literal["unit_quiz"] = "unit_quiz"
+    id: str = Field(min_length=1, max_length=40)
+    quiz_id: str = Field(min_length=1, max_length=60)
+    lesson_id: int
+    unit_index: int = Field(ge=1)
+    items: list[QuizItemPublic] = Field(min_length=1, max_length=5)
+
+
+class ActionPart(Schema):  # v1.17: an ActionCard placed among the parts
+    kind: Literal["action"] = "action"
+    id: str = Field(min_length=1, max_length=40)
+    card: ActionCard
+
+
+class SlotView(Schema):  # v1.17: wall-clock time in APP_TIMEZONE
+    on_date: date
+    start: time
+    end: time
+
+    @model_validator(mode="after")
+    def end_after_start(self) -> "SlotView":
+        if self.end <= self.start:
+            raise ValueError("end must be after start")
+        return self
+
+
+class RevisitOfferPart(Schema):  # v1.17: one-line offer + the card that saves it
+    kind: Literal["revisit_offer"] = "revisit_offer"
+    id: str = Field(min_length=1, max_length=40)
+    text: str = Field(min_length=1, max_length=300)
+    topic: str = Field(min_length=1, max_length=120)
+    slot: SlotView | None = None
+    card: ActionCard
+
+
+class ChoicePurpose(str, Enum):  # v1.17
+    diagnostic = "diagnostic"
+    self_rating = "self_rating"
+    pick_part = "pick_part"
+    pick_file = "pick_file"
+    level = "level"  # ACC-12: correct the guessed learner level
+    learn_intent = "learn_intent"  # CHT-18: answer now or learn?
+    tree = "tree"  # CHT-17: jump to a sub-unit from the lesson tab
+    decline = "decline"
+
+
+class ChoiceOption(Schema):  # v1.17
+    label: str = Field(min_length=1, max_length=80)
+    value: str = Field(min_length=1, max_length=60)
+
+
+class ChoicesPart(Schema):  # v1.17: chips that send a value, not only text
+    kind: Literal["choices"] = "choices"
+    id: str = Field(min_length=1, max_length=40)
+    purpose: ChoicePurpose
+    options: list[ChoiceOption] = Field(min_length=1, max_length=6)
+
+
+class HelpContact(Schema):  # v1.17: fixed by code, never by a model
+    label: str = Field(min_length=1, max_length=80)
+    number: str = Field(pattern=r"^[0-9+ ]{2,20}$")
+
+
+class SafetyBannerPart(Schema):  # v1.17: only with the fixed crisis text (IDEA-004)
+    kind: Literal["safety_banner"] = "safety_banner"
+    id: str = Field(min_length=1, max_length=40)
+    level: Literal["crisis"] = "crisis"
+    contacts: list[HelpContact] = Field(min_length=1, max_length=4)
+
+
+MessagePart = Annotated[
+    TextPart
+    | TermBlockPart
+    | UnitProgressPart
+    | UnitQuizPart
+    | ActionPart
+    | RevisitOfferPart
+    | ChoicesPart
+    | SafetyBannerPart,
+    Field(discriminator="kind"),
+]
+
+
+class ChoiceAnswer(Schema):  # v1.17: ChatSend.choice, the value of a pressed chip
+    part_id: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=60)
+
+
+# --- The side chat "lesson" tab (CHT-17) and unit quizzes ---------------------------------------
+
+
+class LessonFileRef(Schema):  # v1.17
+    id: int
+    name: str
+
+
+class SubUnitView(Schema):  # v1.17
+    index: int = Field(ge=1)
+    title: str
+    goal: str = ""
+    minutes: int = Field(ge=0)
+    status: UnitStatus = UnitStatus.pending
+
+
+class UnitView(Schema):  # v1.17
+    index: int = Field(ge=1)
+    title: str
+    goal: str = ""
+    minutes: int = Field(ge=0)
+    status: UnitStatus = UnitStatus.pending
+    sub_units: list[SubUnitView] = []
+
+
+class SubGoalView(Schema):  # v1.17
+    index: int = Field(ge=1)
+    title: str
+    minutes: int = Field(ge=0)
+    status: UnitStatus = UnitStatus.pending
+
+
+class LessonView(Schema):  # v1.17: GET /chat/conversations/{id}/lesson; the plan as a tree
+    lesson_id: int
+    mode: LessonKind
+    status: LessonStatus
+    title: str
+    files: list[LessonFileRef] = []
+    level: LearnerLevel | None = None
+    units: list[UnitView] = []
+    current_unit: int = Field(1, ge=1)
+    current_sub_unit: int = Field(1, ge=1)
+    minutes_total: int = Field(0, ge=0)
+    minutes_left: int = Field(0, ge=0)
+    terms: list[TermView] = []
+    weak: list[str] = []
+    subgoals: list[SubGoalView] = []
+
+
+class QuizAnswerIn(Schema):  # v1.17
+    item_id: str = Field(min_length=1, max_length=40)
+    answer: str = Field("", max_length=2000)
+
+
+class QuizSubmit(Schema):  # v1.17: body of POST /chat/lessons/{id}/quiz
+    quiz_id: str = Field(min_length=1, max_length=60)
+    answers: list[QuizAnswerIn] = Field(min_length=1, max_length=5)
+
+
+class QuizItemResult(Schema):  # v1.17
+    item_id: str
+    correct: bool
+    credit: float = Field(ge=0, le=1)
+    answer: str  # the correct answer, shown after submit
+    explanation: str = ""
+    source: Source | None = None
+
+
+class QuizResult(Schema):  # v1.17: graded by code
+    quiz_id: str
+    results: list[QuizItemResult]
+    score: float = Field(ge=0, le=1)
+    passed: bool
+
+
+# v1.17: these name classes defined above ("ChoiceAnswer", "MessagePart")
+for _model in (Request, ChatSend, Response, ChatStreamEvent, Message):
     _model.model_rebuild()
