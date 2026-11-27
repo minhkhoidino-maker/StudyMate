@@ -1,7 +1,6 @@
 # FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """An answer photo is never read past its size limit (EXM-25, R7; BUG-23)."""
 
-import pytest
 from fastapi.testclient import TestClient
 
 from src.exams import service
@@ -11,7 +10,6 @@ API = "/api/v1"
 LIMIT = service.MAX_PHOTO_MB * 1024 * 1024
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-23")
 def test_router_reads_at_most_one_byte_past_the_limit(signed_in: TestClient, monkeypatch):
     """A 9 MB upload reaches the service cut to limit + 1 bytes, enough to refuse it (BUG-23)."""
     seen: list[int] = []
