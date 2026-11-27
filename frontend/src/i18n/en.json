@@ -437,7 +437,7 @@
     "flagged": "This file contains text that looks like instructions to an AI. It stays usable, but StudyMate treats it only as data.",
     "delete": "Delete",
     "deleteTitle": "Delete file?",
-    "deleteBody": "\"{{name}}\", its pages and search index will be removed. Exam questions from it stay but show \"source deleted\".",
+    "deleteBody": "\"<name>{{name}}</name>\", its pages and search index will be removed. Exam questions from it stay but show \"source deleted\".",
     "editTitle": "Edit file",
     "name": "Name",
     "folder": "Folder",

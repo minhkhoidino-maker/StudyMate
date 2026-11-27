@@ -461,7 +461,7 @@
     "flagged": "Tệp này chứa văn bản giống như hướng dẫn cho AI. Nó vẫn có thể sử dụng, nhưng StudyMate chỉ xem nó như dữ liệu.",
     "delete": "Xóa",
     "deleteTitle": "Xóa tệp?",
-    "deleteBody": "\"{{name}}\", các trang và chỉ mục tìm kiếm của nó sẽ bị xóa. Các câu hỏi bài kiểm tra từ nó vẫn tồn tại nhưng sẽ hiển thị \"nguồn đã xóa\".",
+    "deleteBody": "\"<name>{{name}}</name>\", các trang và chỉ mục tìm kiếm của nó sẽ bị xóa. Các câu hỏi bài kiểm tra từ nó vẫn tồn tại nhưng sẽ hiển thị \"nguồn đã xóa\".",
     "editTitle": "Chỉnh sửa tệp",
     "name": "Tên",
     "folder": "Thư mục",

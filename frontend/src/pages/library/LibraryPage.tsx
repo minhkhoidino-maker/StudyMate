@@ -1,6 +1,6 @@
 import { FileText, Folder as FolderIcon, FolderPlus, Search, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 
 import {
@@ -290,7 +290,7 @@ export default function LibraryPage() {
                       icon={<FolderIcon size={16} strokeWidth={1.5} aria-hidden />}
                       className="flex-1"
                     >
-                      {f.name}
+                      <span translate="no">{f.name}</span>
                     </ScopeButton>
                     <button
                       type="button"
@@ -334,7 +334,7 @@ export default function LibraryPage() {
                 >
                   <option value="">{t('library.allTags')}</option>
                   {allTags.map((x) => (
-                    <option key={x} value={x}>
+                    <option key={x} value={x} translate="no">
                       {x}
                     </option>
                   ))}
@@ -473,7 +473,9 @@ export default function LibraryPage() {
                             className="min-w-0 flex-1 text-left disabled:cursor-default"
                           >
                             <span className="flex flex-wrap items-center gap-2">
-                              <span className="truncate font-medium">{f.name}</span>
+                              <span className="truncate font-medium" translate="no">
+                                {f.name}
+                              </span>
                               {f.needs_review && (
                                 <Chip tone="danger" className="shrink-0">
                                   {t('library.needsReview')}
@@ -524,6 +526,7 @@ export default function LibraryPage() {
                               <button
                                 key={x}
                                 type="button"
+                                translate="no"
                                 onClick={() => setTag((prev) => (prev === x ? null : x))}
                                 className={`pressable inline-flex h-6 cursor-pointer items-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                                   tag === x
@@ -620,7 +623,13 @@ export default function LibraryPage() {
           </>
         }
       >
-        <p>{t('library.deleteBody', { name: deleting?.name ?? '' })}</p>
+        <p>
+          <Trans
+            i18nKey="library.deleteBody"
+            values={{ name: deleting?.name ?? '' }}
+            components={{ name: <span translate="no" /> }}
+          />
+        </p>
       </Dialog>
       <Dialog
         open={confirmBulkDelete && selectedCount > 0}
@@ -656,7 +665,9 @@ export default function LibraryPage() {
             {selectedFiles.map((f) => (
               <li key={f.id} className="flex items-center gap-2">
                 <FileText size={14} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
-                <span className="truncate">{f.name}</span>
+                <span className="truncate" translate="no">
+                  {f.name}
+                </span>
               </li>
             ))}
           </ul>
@@ -796,7 +807,7 @@ function EditFileDialog({
         >
           <option value="">{t('library.noFolder')}</option>
           {folders.map((f) => (
-            <option key={f.id} value={f.id}>
+            <option key={f.id} value={f.id} translate="no">
               {f.name}
             </option>
           ))}
@@ -969,7 +980,9 @@ function UploadForm({
         {files.map((f) => (
           <li key={f.name} className="flex items-center gap-2">
             <FileText size={14} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
-            <span className="truncate">{f.name}</span>
+            <span className="truncate" translate="no">
+              {f.name}
+            </span>
           </li>
         ))}
       </ul>
@@ -993,7 +1006,7 @@ function UploadForm({
       >
         <option value="">{t('library.noFolder')}</option>
         {folders.map((f) => (
-          <option key={f.id} value={f.id}>
+          <option key={f.id} value={f.id} translate="no">
             {f.name}
           </option>
         ))}
