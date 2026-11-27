@@ -5,8 +5,6 @@
 import re
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parent.parent
 CODE = re.compile(r"AppError\(\s*\"([A-Z][A-Z0-9_]+)\"")
 TABLE_ROW = re.compile(r"^\| ([A-Z][A-Z0-9_]+) \| [0-9–-]+ \|", re.M)
@@ -26,13 +24,11 @@ def _documented() -> set[str]:
     return set(TABLE_ROW.findall((ROOT / "docs" / "api.md").read_text(encoding="utf-8")))
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-17")
 def test_every_emitted_error_code_is_documented():
     """A code the API can send but docs/api.md does not list is a contract gap (BUG-17)."""
     assert sorted(_emitted() - _documented()) == []
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-17")
 def test_free_slot_endpoints_document_move_rejected():
     """A new busy or class slot that cannot push the sessions it covers answers 409
     MOVE_REJECTED; the free-slot rows say so (SCH-03, BUG-17)."""

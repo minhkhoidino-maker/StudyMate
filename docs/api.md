@@ -42,7 +42,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
 | INVALID_TOKEN | 400 | Password reset link unknown, used or expired (ACC-05) |
-| MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09) |
+| MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09); also a new busy or class slot whose planned sessions cannot be pushed to a later free time that day (SCH-03) |
 | SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
 | TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
 | FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/txt/md/png/jpg/jpeg/webp, or an image whose signature is not a real image |
@@ -72,6 +72,9 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | AI_UNAVAILABLE | 503 | Reading an answer photo failed because the AI is off or failed; the student types the answer (EXM-25) |
 | INTERNAL_ERROR | – | Only as the `code` of an `error` event on `POST /chat/stream`, when the server failed after the stream had started (the HTTP status was already 200; CHT-01, ADR 0014) |
 | NOT_IMPLEMENTED | 501 | Stub endpoint |
+| BAD_REQUEST | 400 | A request the framework rejects before any endpoint runs (e.g. a body that is not JSON) |
+| NOT_ALLOWED | 405 | The path exists but not with this HTTP method |
+| HTTP_ERROR | – | Any other framework HTTP error; the response keeps that error's own status |
 
 ## Auth & account (owner: lead)
 
@@ -111,8 +114,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
 | GET | /free-slots | → list[FreeSlot] | SCH-03 | ✅ |
-| PUT | /free-slots/weekly | list[FreeSlotCreate] (weekday set) → list[FreeSlot]; replaces all weekly slots (grid paint) | SCH-03, ACC-06 | ✅ |
-| POST | /free-slots | FreeSlotCreate → FreeSlot 201 (one-off exception) | SCH-03 | ✅ |
+| PUT | /free-slots/weekly | list[FreeSlotCreate] (weekday set) → list[FreeSlot]; replaces all weekly slots (grid paint); new busy/class time pushes planned sessions later that day, else 409 `MOVE_REJECTED` and nothing is saved | SCH-03, ACC-06 | ✅ |
+| POST | /free-slots | FreeSlotCreate → FreeSlot 201 (one-off exception); a busy/class slot pushes planned sessions later that day, else 409 `MOVE_REJECTED` | SCH-03 | ✅ |
 | PATCH | /free-slots/{id} | FreeSlotUpdate → FreeSlot (update course_id / label on class or busy slot) | SCH-03 | ✅ |
 | DELETE | /free-slots/{id} | → 204 | SCH-03 | ✅ |
 | GET | /tasks?status=&course_id= | → list[Task] | SCH-02 | ✅ |
