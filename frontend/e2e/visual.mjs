@@ -118,7 +118,8 @@ for (const width of widths) {
                   )
                   return { name: a.animationName ?? a.transitionProperty ?? '', iterations: t.iterations, props: [...new Set(props)] }
                 })
-                .filter((a) => a.iterations === Infinity || a.props.some((p) => p !== 'opacity')),
+                // movement is never allowed; an endless loop only as an opacity-only loader
+                .filter((a) => a.props.some((p) => p !== 'opacity')),
             )
             if (bad.length) fail(where, `motion under reduce: ${JSON.stringify(bad).slice(0, 300)}`)
           }
