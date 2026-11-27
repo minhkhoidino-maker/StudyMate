@@ -220,6 +220,8 @@ SUPPORT_MAX_WORDS = 130
 def _upcoming(ctx: "Context", now: datetime) -> list[str]:
     """The student's own open tasks due in the next week, most urgent first (titles and dates
     only: no file text, names or emails go to the AI)."""
+    from src.planner.service import active_course_ids
+
     rows = ctx.db.scalars(
         select(TaskRow)
         .where(
@@ -227,6 +229,7 @@ def _upcoming(ctx: "Context", now: datetime) -> list[str]:
             TaskRow.status != "done",
             TaskRow.deadline >= utcnow(),
             TaskRow.deadline <= utcnow() + timedelta(days=SUPPORT_DAYS),
+            TaskRow.course_id.in_(active_course_ids(ctx.user)),  # SET-01: not archived
         )
         .order_by(TaskRow.deadline)
         .limit(3)

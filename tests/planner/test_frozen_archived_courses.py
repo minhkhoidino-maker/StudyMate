@@ -6,7 +6,6 @@ session may be added in the past (to log time already studied)."""
 
 from datetime import UTC, datetime, timedelta
 
-import pytest
 from fastapi.testclient import TestClient
 
 from src.planner.service import local_now
@@ -34,7 +33,6 @@ def _archive(client: TestClient, course_id: int) -> None:
     assert res.status_code == 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-25")
 def test_archived_course_tasks_are_not_planned(signed_in: TestClient):
     """A new plan has sessions for the active course only (SCH-04, SET-01)."""
     _, active = _course_task(signed_in, "CSC1", "Lab active")
@@ -46,7 +44,6 @@ def test_archived_course_tasks_are_not_planned(signed_in: TestClient):
     assert str(archived) not in plan["shortfalls"]
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-25")
 def test_archived_course_tasks_are_not_suggested(signed_in: TestClient):
     """The next-step suggestion and the chat suggestions skip it (DSH-03, CHT-13)."""
     old_course, _ = _course_task(signed_in, "CSC2", "Lab archived")
