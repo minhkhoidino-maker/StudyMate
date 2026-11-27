@@ -2,8 +2,6 @@
 """One definition of a weak topic everywhere (EXM-12, EXM-20, DSH-03, CHT-13; BUG-12).
 Lead's decision (2026-11-27): level < 70 % over the topic's last 10 answers (30 days)."""
 
-import pytest
-
 from src.exams import mastery
 from src.planner import service as planner
 
@@ -24,7 +22,6 @@ def _both(monkeypatch, events: list[tuple]) -> tuple[set[str], set[str]]:
     return dashboard, exam
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-12")
 def test_sixty_five_percent_is_weak_everywhere(monkeypatch):
     """65 % over the last 10 answers is under 70 %: weak for both (BUG-12)."""
     credits = [1] * 6 + [0.5] + [0] * 3
@@ -32,7 +29,6 @@ def test_sixty_five_percent_is_weak_everywhere(monkeypatch):
     assert dashboard == exam == {"recursion"}
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-12")
 def test_only_the_last_ten_answers_count_everywhere(monkeypatch):
     """Ten old wrong answers then ten right ones: not weak any more, for both (BUG-12)."""
     dashboard, exam = _both(monkeypatch, _events(("Stacks", [0] * 10 + [1] * 10)))
@@ -45,7 +41,6 @@ def test_a_strong_topic_is_weak_nowhere(monkeypatch):
     assert dashboard == exam == set()
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-12")
 def test_dashboard_names_keep_the_students_spelling(monkeypatch):
     """The dashboard shows the topic as written ("Đệ quy"), weakest first (DSH-03)."""
     monkeypatch.setattr(
