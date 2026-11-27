@@ -191,7 +191,9 @@ export function Mascot({
       <span
         aria-live="polite"
         className={`mascot-bubble pointer-events-none absolute -top-2 w-max max-w-48 rounded-2xl bg-ink px-3 py-1.5 text-xs leading-snug font-bold text-surface shadow-lg ${
-          bubble === 'right' ? 'left-[60%]' : 'right-[60%]'
+          bubble === 'right'
+            ? 'left-[60%] [--bubble-origin:left_bottom]'
+            : 'right-[60%] [--bubble-origin:right_bottom]'
         } ${shown ? 'is-shown' : ''}`}
       >
         {shown?.line}

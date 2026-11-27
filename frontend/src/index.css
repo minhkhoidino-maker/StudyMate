@@ -132,21 +132,39 @@ body {
   }
 }
 
+/* F4: a reward arrives from 0.96 with a small spring-like settle (it started at 0.6 and overshot
+   to 1.08, unlike every other entry). Celebrations use --dur-celebrate; under reduced motion the
+   keyframe below is opacity only. */
 @keyframes pop-in {
   0% {
-    transform: scale(0.6);
+    transform: scale(0.96);
     opacity: 0;
   }
-  70% {
-    transform: scale(1.08);
+  55% {
+    transform: scale(1.02);
     opacity: 1;
+  }
+  80% {
+    transform: scale(0.995);
   }
   100% {
     transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 .pop-in {
-  animation: pop-in var(--dur-panel) var(--ease-out) both;
+  animation: pop-in var(--dur-celebrate) var(--ease-out) both;
+}
+.pop-in.pop-later {
+  animation-delay: calc(var(--dur-celebrate) / 2); /* chains after the first pop */
 }
 
 @keyframes bob {
@@ -163,9 +181,13 @@ body {
   animation: bob 2.4s ease-in-out 3;
 }
 @media (prefers-reduced-motion: reduce) {
-  .bob,
-  .pop-in {
+  .bob {
     animation: none;
+  }
+  .pop-in,
+  .pop-in.pop-later {
+    animation: fade-in var(--dur-fade) linear both;
+    animation-delay: 0ms;
   }
 }
 
@@ -177,16 +199,25 @@ body {
 .mascot-waving .mascot-wing {
   animation: wave-once 1.2s ease-in-out;
 }
+/* F5: opacity and transform share one duration (it arrived in two parts), the bubble grows from
+   the penguin's side, and it leaves faster than it came. */
 .mascot-bubble {
   opacity: 0;
-  transform: translateY(4px) scale(0.85);
+  transform: translateY(4px) scale(0.95);
+  transform-origin: var(--bubble-origin, left bottom);
   transition:
-    opacity var(--dur-fast) var(--ease-out),
-    transform var(--dur-panel) var(--ease-out);
+    opacity var(--dur-exit) var(--ease-out),
+    transform var(--dur-exit) var(--ease-out);
 }
 .mascot-bubble.is-shown {
   opacity: 1;
   transform: none;
+  transition-duration: var(--dur-panel);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-bubble {
+    transform: none;
+  }
 }
 @keyframes wave-once {
   0%,
