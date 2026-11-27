@@ -426,8 +426,8 @@ class FreeSlotCreate(Schema):  # v1.1: SCH-03
     on_date: date | None = None  # for one-off slots
     start: time
     end: time  # must be after start
-    course_id: int | None = None  # v1.12: optional course for class slots
-    label: str | None = Field(None, max_length=120)  # v1.12: optional note (room / busy reason)
+    course_id: int | None = None  # v1.16: optional course for class slots
+    label: str | None = Field(None, max_length=120)  # v1.16: optional note (room / busy reason)
 
     @field_validator("label", mode="before")
     @classmethod
@@ -447,7 +447,7 @@ class FreeSlotCreate(Schema):  # v1.1: SCH-03
         return self
 
 
-class FreeSlotUpdate(Schema):  # v1.12: edit course/label of a class or busy slot (SCH-03)
+class FreeSlotUpdate(Schema):  # v1.16: edit course/label of a class or busy slot (SCH-03)
     course_id: int | None = None
     label: str | None = Field(None, max_length=120)
 
