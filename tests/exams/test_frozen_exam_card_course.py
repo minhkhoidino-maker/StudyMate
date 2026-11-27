@@ -1,7 +1,6 @@
 # FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """An exam card built by the AI only names the student's own course (EXM-15; BUG-15)."""
 
-import pytest
 from fastapi.testclient import TestClient
 
 from src.ai.stub import StubClient
@@ -29,7 +28,6 @@ def _card(client: TestClient, course_id: int) -> dict:
     return action["payload"]
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-15")
 def test_unknown_course_from_the_ai_is_dropped(signed_in: TestClient):
     """A course id the student does not own is left out, so "Create" works (BUG-15)."""
     payload = _card(signed_in, course_id=9999)
