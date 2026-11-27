@@ -106,13 +106,30 @@ body {
   }
 }
 
-/* v1.6 (IDEA-003): a chunky "pressable key" look for primary actions, and small celebrations */
-.chunky {
+/* v1.6 (IDEA-003): a chunky "pressable key" look for primary actions, and small celebrations.
+   F1 (2026-11-27): the key travels down 2px while its edge shrinks, in ONE transition. It used to
+   fight .pressable over `transform` (the scale never ran) and the edge snapped (not in the list). */
+.chunky,
+.pressable.chunky {
   box-shadow: 0 3px 0 0 var(--chunky-edge, var(--color-accent-hover));
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
-.chunky:active:not(:disabled) {
+.chunky:active:not(:disabled),
+.pressable.chunky:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 1px 0 0 var(--chunky-edge, var(--color-accent-hover));
+}
+@media (prefers-reduced-motion: reduce) {
+  /* no travel: the edge alone shows the press */
+  .pressable:active:not(:disabled),
+  .chunky:active:not(:disabled),
+  .pressable.chunky:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 @keyframes pop-in {
