@@ -5,7 +5,6 @@ Lead's decision (2026-11-27): split every ~3000 characters and re-process existi
 
 import io
 
-import pytest
 from docx import Document
 from docx.enum.text import WD_BREAK
 from fastapi.testclient import TestClient
@@ -36,7 +35,6 @@ def _upload(client: TestClient, data: bytes) -> dict:
     return client.get(f"{API}/files/{res.json()['id']}").json()
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-10")
 def test_docx_without_page_breaks_is_split_into_pages(signed_in: TestClient):
     """About 15,000 characters without a page break become several pages (BUG-10)."""
     file = _upload(signed_in, _docx(SENTENCES * 40))
@@ -47,7 +45,6 @@ def test_docx_without_page_breaks_is_split_into_pages(signed_in: TestClient):
     assert 0 < len(page.json()["text"]) <= 3000
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-10")
 def test_docx_page_breaks_are_kept(signed_in: TestClient):
     """A manual page break ends its page; the text after it starts the next (LIB-05, BUG-10)."""
     file = _upload(signed_in, _docx(["First page text.", "Second page text."], break_after=0))
@@ -56,7 +53,6 @@ def test_docx_page_breaks_are_kept(signed_in: TestClient):
     assert second["text"] == "Second page text."
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-10")
 def test_reprocessing_keeps_question_sources(signed_in: TestClient):
     """Processing existing DOCX files again links their questions and attempt copies to the
     new chunks (BUG-10)."""
