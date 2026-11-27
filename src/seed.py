@@ -21,10 +21,9 @@ from src.core.config import get_settings
 from src.core.security import hash_password, new_token
 from src.db import SessionLocal, init_db
 from src.exams import service as exams
-from src.library.service import delete_shared_files, process_file
+from src.library.service import delete_shared_files, delete_user_files, process_file
 from src.models.schemas import ExamCreate, FileStatus
 from src.models.tables import (
-    ChunkRow,
     CourseRow,
     NotificationPreferencesRow,
     QuestionRow,
@@ -32,7 +31,6 @@ from src.models.tables import (
     UserRow,
 )
 from src.planner import service as planner
-from src.retrieval.search import remove_chunks
 
 CORPUS = Path(__file__).resolve().parent.parent / "eval" / "corpus"
 COURSE_OF_FILE = {"ct-": "CSC10014", "pt-": "CSC10002"}  # file prefix -> demo course code
@@ -61,20 +59,12 @@ def _store(path: Path, user_id: int, course_id: int | None) -> int:
     return file_id
 
 
-def _delete_user_files(db, user_id: int) -> None:
-    files = list(db.scalars(select(StoredFileRow).where(StoredFileRow.user_id == user_id)))
-    chunks = list(db.scalars(select(ChunkRow).where(ChunkRow.file_id.in_([f.id for f in files]))))
-    remove_chunks(db, chunks)
-    for f in files:
-        Path(f.storage_path).unlink(missing_ok=True)
-
-
 def seed_demo() -> None:
     """Recreate the demo student with courses, tasks, free time, files, a plan and an exam."""
     with SessionLocal() as db:
         old = db.scalar(select(UserRow).where(UserRow.is_demo.is_(True)))
         if old is not None:
-            _delete_user_files(db, old.id)
+            delete_user_files(db, old.id)
             db.delete(old)
             db.commit()
         user = UserRow(
