@@ -159,7 +159,8 @@ body {
   }
 }
 .bob {
-  animation: bob 2.4s ease-in-out infinite;
+  /* F2/F3: an idle loop stops by itself after 3 rounds (WCAG 2.2.2), resting at its start pose */
+  animation: bob 2.4s ease-in-out 3;
 }
 @media (prefers-reduced-motion: reduce) {
   .bob,
@@ -201,17 +202,20 @@ body {
     transform: rotate(-95deg);
   }
 }
-/* sitting on the Ask button: a slow sway from the seat */
+/* sitting on the Ask button: a slow sway from the seat, 3 rounds, then still (F2/F3) */
 .sway {
   transform-origin: 50% 92%;
-  animation: sway 3.2s ease-in-out infinite;
+  animation: sway 3.2s ease-in-out 3;
 }
 @keyframes sway {
   0%,
   100% {
+    transform: rotate(0);
+  }
+  25% {
     transform: rotate(-4deg);
   }
-  50% {
+  75% {
     transform: rotate(4deg);
   }
 }

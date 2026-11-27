@@ -18,7 +18,8 @@ export function MascotCard() {
       aria-labelledby="mascot-h"
       className="flex items-center gap-3 rounded-sheet bg-sea-soft p-4"
     >
-      <Mascot wearing={equipped} size={84} greet className="bob shrink-0" />
+      {/* A still picture: the penguin on the Ask button is this screen's only actor (F2) */}
+      <Mascot wearing={equipped} size={84} className="shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h2 id="mascot-h" className="font-bold">
           {t('shop.mascotName')}
