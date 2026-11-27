@@ -9,7 +9,6 @@ Alerts are still created lazily by GET /notifications (ADR 0005).
 
 from datetime import UTC, datetime, timedelta
 
-import pytest
 from fastapi.testclient import TestClient
 
 API = "/api/v1"
@@ -49,7 +48,6 @@ def test_three_day_alert(signed_in: TestClient):
     assert len(_alerts(signed_in)) == 1  # a second poll adds nothing
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-06")
 def test_task_created_less_than_a_day_before_gets_only_the_one_day_alert(signed_in: TestClient):
     """Created 20 h before its deadline: the 1-day alert, not "due in 3 days" (NTF-02, BUG-06)."""
     task_id = _task(signed_in, hours=20)
@@ -58,7 +56,6 @@ def test_task_created_less_than_a_day_before_gets_only_the_one_day_alert(signed_
     assert "3" not in alerts[0]["text"].split(":", 1)[1]
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-06")
 def test_one_day_alert_follows_the_three_day_alert(signed_in: TestClient):
     """The 3-day alert was sent; when one day is left the 1-day alert comes too (NTF-02, BUG-06)."""
     task_id = _task(signed_in, hours=60)
@@ -68,7 +65,6 @@ def test_one_day_alert_follows_the_three_day_alert(signed_in: TestClient):
     assert _keys(signed_in) == {f"deadline:{task_id}:3d", f"deadline:{task_id}:1d"}
 
 
-@pytest.mark.xfail(strict=True, reason="NTF-05: 2-hour alert added by the lead")
 def test_two_hour_alert_before_every_deadline(signed_in: TestClient):
     """A deadline in 90 minutes gets the 2-hour alert, which names hours, not days (NTF-05)."""
     task_id = _task(signed_in, hours=1.5)
@@ -77,7 +73,6 @@ def test_two_hour_alert_before_every_deadline(signed_in: TestClient):
     assert "2" in alerts[0]["text"]
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-13")
 def test_risk_alert_uses_the_study_preferences_like_the_dashboard(signed_in: TestClient):
     """A study window of one hour a day makes a 10-hour task due in 2 days red on the dashboard,
     and the notification agrees (DSH-02, NTF-02, BUG-13)."""
