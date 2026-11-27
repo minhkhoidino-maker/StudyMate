@@ -126,23 +126,16 @@ export function buildWeeklyReport({
         ? actualMinutes / plannedMinutes
         : 0
   const pacePct =
-    isCurrentWeek && plannedElapsedMinutes > 0
-      ? Math.min(Math.round(paceRatio * 100), 999)
-      : null
+    isCurrentWeek && plannedElapsedMinutes > 0 ? Math.min(Math.round(paceRatio * 100), 999) : null
 
   const status: ReportStatus =
-    actualMinutes === 0
-      ? 'start'
-      : paceRatio >= 0.9
-        ? 'great'
-        : paceRatio >= 0.6
-          ? 'ok'
-          : 'low'
+    actualMinutes === 0 ? 'start' : paceRatio >= 0.9 ? 'great' : paceRatio >= 0.6 ? 'ok' : 'low'
 
-  const targetHours =
-    weeklyTargetHours && weeklyTargetHours > 0 ? weeklyTargetHours : null
+  const targetHours = weeklyTargetHours && weeklyTargetHours > 0 ? weeklyTargetHours : null
   const targetPct =
-    targetHours !== null ? Math.min(Math.round((actualMinutes / 60 / targetHours) * 100), 999) : null
+    targetHours !== null
+      ? Math.min(Math.round((actualMinutes / 60 / targetHours) * 100), 999)
+      : null
 
   const prevActualMinutes = prevWeek?.has_data
     ? prevWeek.days.reduce((sum, d) => sum + d.actual_minutes, 0)

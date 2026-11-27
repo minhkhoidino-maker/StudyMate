@@ -101,8 +101,7 @@ function slotDisplayText(
   fallback: string,
 ): string {
   if (cell.kind === 'class') {
-    const course =
-      cell.course_id != null ? courses.find((c) => c.id === cell.course_id) : undefined
+    const course = cell.course_id != null ? courses.find((c) => c.id === cell.course_id) : undefined
     const parts = [course?.code ?? course?.name, cell.label].filter(Boolean)
     return parts.length > 0 ? parts.join(' · ') : fallback
   }
@@ -199,9 +198,7 @@ export function FreeTimeEditor() {
               <Select
                 label={t('freeTime.course')}
                 value={paintCourseId ?? ''}
-                onChange={(e) =>
-                  setPaintCourseId(e.target.value ? Number(e.target.value) : null)
-                }
+                onChange={(e) => setPaintCourseId(e.target.value ? Number(e.target.value) : null)}
               >
                 <option value="">{t('freeTime.courseGeneric')}</option>
                 {activeCourses.map((c) => (
@@ -247,7 +244,8 @@ export function FreeTimeEditor() {
                 {grid.map((rows, d) => {
                   const cell = rows[row]
                   const rowTime = formatTime(fromMinutes(START + row * STEP), timeFormat)
-                  const isBlockStart = cell !== null && (row === 0 || !sameCell(rows[row - 1], cell))
+                  const isBlockStart =
+                    cell !== null && (row === 0 || !sameCell(rows[row - 1], cell))
                   const course =
                     cell?.kind === 'class' && cell.course_id != null
                       ? courses.find((c) => c.id === cell.course_id)

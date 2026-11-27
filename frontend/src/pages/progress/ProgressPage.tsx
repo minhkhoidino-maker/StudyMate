@@ -356,7 +356,10 @@ function WeeklyReport({
             })
           : t('progress.reportDetail.insightOverdue', { count: insight.count })
         return (
-          <li key={`overdue-${idx}`} className="flex flex-wrap items-baseline justify-between gap-2">
+          <li
+            key={`overdue-${idx}`}
+            className="flex flex-wrap items-baseline justify-between gap-2"
+          >
             <span>{text}</span>
             <Link
               to="/schedule"
@@ -370,7 +373,10 @@ function WeeklyReport({
       }
       case 'neglected_course':
         return (
-          <li key={`neglect-${idx}`} className="flex flex-wrap items-baseline justify-between gap-2">
+          <li
+            key={`neglect-${idx}`}
+            className="flex flex-wrap items-baseline justify-between gap-2"
+          >
             <span>
               {t('progress.reportDetail.insightNeglected', {
                 courses: insight.codes.join(', '),
@@ -485,9 +491,7 @@ function WeeklyReport({
               </span>
             )}
             {report.plannedMinutes === 0 && ' h'}
-            <span className="ml-1.5 text-xs font-normal text-muted">
-              ({report.completionPct}%)
-            </span>
+            <span className="ml-1.5 text-xs font-normal text-muted">({report.completionPct}%)</span>
           </dd>
           {report.pacePct !== null && (
             <dd className="text-xs text-muted tabular-nums">
@@ -605,9 +609,7 @@ function WeeklyReport({
       )}
 
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-medium text-muted">
-          {t('progress.reportDetail.insightsTitle')}
-        </p>
+        <p className="text-xs font-medium text-muted">{t('progress.reportDetail.insightsTitle')}</p>
         <ul className="flex flex-col gap-2 text-sm">
           {report.insights.map((insight, idx) => renderInsight(insight, idx))}
         </ul>

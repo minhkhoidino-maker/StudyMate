@@ -455,7 +455,8 @@ function TimeGrid({
                         ? `${timeText} · ${t('freeTime.kinds.busy')}`
                         : timeText
                     const showMeta = height >= 40
-                    const showLabel = isClass && Boolean(course) && Boolean(slot.label) && height >= 60
+                    const showLabel =
+                      isClass && Boolean(course) && Boolean(slot.label) && height >= 60
                     const extraRoom = height - (showLabel ? 60 : 40)
                     const titleClamp =
                       extraRoom >= 55
@@ -765,7 +766,11 @@ function MonthGrid({
                 <span
                   key={x.id}
                   className={`flex items-center gap-1 truncate ${
-                    isQuiz ? 'font-medium text-warn' : isExam ? 'font-medium text-danger' : 'text-danger'
+                    isQuiz
+                      ? 'font-medium text-warn'
+                      : isExam
+                        ? 'font-medium text-danger'
+                        : 'text-danger'
                   }`}
                 >
                   {isExam ? (
@@ -822,7 +827,11 @@ function SessionDialog({
     try {
       await update.mutateAsync({
         id: session.id,
-        body: { on_date: date, start: fromMinutes(startMin), end: fromMinutes(startMin + duration) },
+        body: {
+          on_date: date,
+          start: fromMinutes(startMin),
+          end: fromMinutes(startMin + duration),
+        },
       })
       setError(null)
     } catch (err) {
@@ -831,7 +840,12 @@ function SessionDialog({
   }
 
   return (
-    <Dialog open={session !== null} onClose={onClose} title={task?.title ?? ''} initialFocus="dialog">
+    <Dialog
+      open={session !== null}
+      onClose={onClose}
+      title={task?.title ?? ''}
+      initialFocus="dialog"
+    >
       {session && (
         <div className="flex flex-col gap-4">
           <p className="text-muted tabular-nums">
@@ -1033,9 +1047,7 @@ function SlotDialog({
           <Field
             label={t('freeTime.label')}
             placeholder={
-              isClass
-                ? t('freeTime.classLabelPlaceholder')
-                : t('freeTime.busyLabelPlaceholder')
+              isClass ? t('freeTime.classLabelPlaceholder') : t('freeTime.busyLabelPlaceholder')
             }
             maxLength={120}
             value={label}
@@ -1157,12 +1169,7 @@ function CreateSessionDialog({
             })}
           </Select>
         )}
-        <DateInput
-          label={t('schedule.sessionDate')}
-          value={date}
-          onChange={setDate}
-          required
-        />
+        <DateInput label={t('schedule.sessionDate')} value={date} onChange={setDate} required />
         <div className="grid grid-cols-2 gap-3">
           <TimeInput24
             label={t('schedule.sessionStart')}

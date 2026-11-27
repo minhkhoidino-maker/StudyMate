@@ -156,8 +156,7 @@ export function TimeInput24({
 
   function pickHour12(h12Str: string) {
     const h12 = Number(h12Str)
-    const h24 =
-      currentPeriod === 'AM' ? (h12 === 12 ? 0 : h12) : h12 === 12 ? 12 : h12 + 12
+    const h24 = currentPeriod === 'AM' ? (h12 === 12 ? 0 : h12) : h12 === 12 ? 12 : h12 + 12
     onChange(`${String(h24).padStart(2, '0')}:${mm || '00'}`)
   }
 

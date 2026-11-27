@@ -183,13 +183,19 @@ export function PlanPreview({
             </div>
             <div className="flex flex-wrap items-center gap-3 text-muted">
               <span className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-xs border border-accent/50 bg-accent-soft" aria-hidden />
+                <span
+                  className="size-2.5 rounded-xs border border-accent/50 bg-accent-soft"
+                  aria-hidden
+                />
                 {t('plan.legendAdded')}
               </span>
               {current && (
                 <>
                   <span className="flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-xs border border-line bg-surface" aria-hidden />
+                    <span
+                      className="size-2.5 rounded-xs border border-line bg-surface"
+                      aria-hidden
+                    />
                     {t('plan.legendKept')}
                   </span>
                   <span className="flex items-center gap-1.5">

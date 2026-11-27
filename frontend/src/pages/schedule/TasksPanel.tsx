@@ -160,7 +160,10 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
                 checked={done}
                 aria-label={t('tasks.markDone', { title: task.title })}
                 onChange={async () => {
-                  await update.mutateAsync({ id: task.id, body: { status: done ? 'todo' : 'done' } })
+                  await update.mutateAsync({
+                    id: task.id,
+                    body: { status: done ? 'todo' : 'done' },
+                  })
                   onScheduleAffected?.()
                 }}
                 className="size-4 accent-(--color-accent)"
