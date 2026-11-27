@@ -96,6 +96,27 @@ body {
   transform: scale(0.97);
 }
 
+/* F9: page entry. Pages used to snap in while panels slid. Opacity + a 6px rise over
+   --dur-page; the final keyframe has no transform, so fixed children are not trapped after it. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-enter {
+  animation: page-enter var(--dur-page) var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation-name: fade-in;
+  }
+}
+
 /* Indeterminate progress bar (LIB-01 upload) */
 @keyframes slide {
   from {

@@ -217,7 +217,8 @@ export function AppShell() {
 
         {/* Page sheet */}
         <main className="mb-16 min-h-0 flex-1 overflow-y-auto bg-surface px-4 py-6 md:mb-2 md:mr-2 md:rounded-sheet md:px-8 md:py-9">
-          <div className="mx-auto max-w-6xl pb-20">
+          {/* F9: every page enters the same way (CSS, so it stays smooth while the page loads) */}
+          <div key={location.pathname} className="page-enter mx-auto max-w-6xl pb-20">
             <Outlet />
           </div>
         </main>
