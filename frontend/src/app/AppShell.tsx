@@ -23,6 +23,7 @@ import { CoinBadge } from '../components/CoinBadge'
 import { FocusTimer } from '../components/FocusTimer'
 import { NotificationBell } from '../components/NotificationBell'
 import { Mascot } from '../components/Mascot'
+import { panelIn, panelOut } from '../lib/motion'
 import { ChatThread } from '../pages/chat/ChatThread'
 import { applyTheme } from './theme'
 
@@ -269,7 +270,7 @@ export function AppShell() {
           </button>
           {/* Cánh Cụt sits on the button, sways, and now and then says something to ask (PRG-08).
               Not on phones: with its speech bubble it covered page content at 360 px. */}
-          {!onShop && (
+          {!onShop && !askOpen && (
             <span className="hidden md:block">
               <Mascot
                 size={76}
@@ -290,13 +291,16 @@ export function AppShell() {
             role="dialog"
             aria-label={t('common.askStudyMate')}
             initial={{ x: 24, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 24, opacity: 0 }}
-            transition={{ duration: 0.26, ease: [0.32, 0.72, 0, 1] }}
+            animate={{ x: 0, opacity: 1, transition: panelIn }}
+            exit={{ x: 24, opacity: 0, transition: panelOut }}
             className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col bg-surface shadow-2xl"
           >
             <div className="flex h-12 items-center justify-between px-4">
-              <h2 className="font-semibold">{t('common.askStudyMate')}</h2>
+              {/* F6: the penguin moves from the button into the panel while it is open */}
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Mascot size={28} pose="sit" />
+                {t('common.askStudyMate')}
+              </h2>
               <button
                 type="button"
                 onClick={() => setAskOpen(false)}

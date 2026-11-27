@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router'
 
 import { useMarkAllRead, useMarkRead, useNotifications } from '../api/hooks/notifications'
 import { dateTime, useTimeFormat } from '../lib/dates'
+import { fastIn, fastOut } from '../lib/motion'
 
 const SHOWN_KEY = 'studymate.notified'
 
@@ -76,10 +77,9 @@ export function NotificationBell() {
           <motion.div
             role="dialog"
             aria-label={t('topbar.notifications')}
-            initial={{ opacity: 0, scale: 0.95, y: -4 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -4 }}
-            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+            initial={{ opacity: 0, scale: 0.96, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: fastIn }}
+            exit={{ opacity: 0, scale: 0.96, y: -4, transition: fastOut }}
             style={{ transformOrigin: 'top right' }}
             className="absolute right-0 top-10 z-40 flex max-h-[70vh] w-80 flex-col rounded-md bg-surface shadow-xl"
           >
