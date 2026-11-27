@@ -1,7 +1,6 @@
 # FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """Thumbs up/down on an answer (CHT-09; BUG-18)."""
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -27,7 +26,6 @@ def test_feedback_is_one_row_per_message(signed_in: TestClient):
     assert [(r.rating, r.reason) for r in rows] == [(-1, "unclear")]
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-18")
 def test_body_id_must_match_the_path(signed_in: TestClient):
     """A body naming another message is a validation error, not "not found" (BUG-18)."""
     mid = _message_id(signed_in)
