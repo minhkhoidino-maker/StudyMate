@@ -69,7 +69,23 @@
     "resetTitle": "Choose a new password",
     "newPassword": "New password",
     "resetButton": "Set new password",
-    "resetDone": "Your password was changed. Sign in with the new one."
+    "resetDone": "Your password was changed. Sign in with the new one.",
+    "checkInbox": "Please check your inbox or spam folder.",
+    "forgotInstruction": "Enter your registered email to receive a password reset link.",
+    "sendingResetLink": "Sending...",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "temporaryPassword": "Temporary password",
+    "differentPassword": "The new password must differ from the current password.",
+    "differentTemporaryPassword": "The new password must differ from the temporary password.",
+    "forcePasswordTitle": "Set a new password",
+    "forcePasswordInstruction": "You are signed in with a temporary password. Change it before using StudyMate.",
+    "resetSuccess": "Password reset successful!",
+    "resetSignInHint": "You can now sign in with your new password.",
+    "invalidResetLink": "The password reset link is invalid.",
+    "requestNewLink": "Request a new link",
+    "resetInstruction": "Enter a new password for your StudyMate account.",
+    "processingPassword": "Processing..."
   },
   "dashboard": {
     "greeting": "Hello, {{name}}",
@@ -235,7 +251,11 @@
     "sourcePage": "{{file}}, page {{page}}",
     "citation": "Source: {{file}}, {{page}}",
     "conversations": "Conversations",
-    "showConversations": "Show conversations"
+    "showConversations": "Show conversations",
+    "dragToAsk": "Drag the cable to the content you want to ask about",
+    "dragToAskHint": "Hold and drag the cable to the content you want explained",
+    "dragToExplain": "Drag the cable to content to explain",
+    "explainCapturedText": "Explain the following content:\n{{text}}"
   },
   "pages": {
     "schedule": "Schedule",
@@ -813,6 +833,7 @@
   "settings": {
     "sections": "Settings sections",
     "tabs": {
+      "security": "Security",
       "profile": "Profile",
       "courses": "Courses",
       "study": "Study",
@@ -914,7 +935,9 @@
     "deleteBody": "This removes your account, files, search index, chats, plans, exams and logs. It cannot be undone.",
     "deleteConfirm": "Type DELETE to confirm",
     "deleteButton": "Delete everything",
-    "aiData4": "Photos you upload for text recognition are sent to the AI once, to read them."
+    "aiData4": "Photos you upload for text recognition are sent to the AI once, to read them.",
+    "securityTitle": "Account security",
+    "minutes": "minutes"
   },
   "onboarding": {
     "step": "Step {{n}} of {{total}}",

@@ -2,6 +2,7 @@ import { Download, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { ChangePasswordForm } from '../auth/PasswordPages'
 
 import { useMe, useUpdateMe } from '../../api/hooks/auth'
 import { useNotificationPrefs, useUpdateNotificationPrefs } from '../../api/hooks/notifications'
@@ -25,7 +26,7 @@ import { AiKeySection } from './AiKeySection'
 import { AiUsageSection } from './AiUsageSection'
 import { CoursesSection } from './CoursesSection'
 
-type Tab = 'profile' | 'courses' | 'study' | 'notifications' | 'appearance' | 'ai' | 'privacy'
+type Tab = 'profile' | 'courses' | 'study' | 'notifications' | 'appearance' | 'ai' | 'security' | 'privacy'
 
 /** Settings: profile, courses, study, notifications, appearance, own AI key, privacy
  * (SET-01..05, ACC-07, ACC-10, IDEA-005). */
@@ -39,6 +40,7 @@ export default function SettingsPage() {
     'notifications',
     'appearance',
     'ai',
+    'security',
     'privacy',
   ]
   return (
@@ -64,6 +66,7 @@ export default function SettingsPage() {
             <AiUsageSection />
           </div>
         )}
+        {tab === 'security' && <Security />}
         {tab === 'privacy' && <Privacy />}
       </div>
     </section>
@@ -80,28 +83,125 @@ function Saved({ show }: { show: boolean }) {
 }
 
 /** Name, school year, goal, weekly target, email change with password (ACC-07). */
+
+/** Account security: change email and password. */
+function Security() {
+  const { t } = useTranslation()
+  const { data: user } = useMe()
+  const changeEmail = useChangeEmail()
+
+  const [email, setEmail] = useState({
+    new_email: '',
+    password: ''
+  })
+
+  if (!user) return <Loading />
+
+  async function handleChangeEmail(e: FormEvent) {
+    e.preventDefault()
+
+    try {
+      await changeEmail.mutateAsync(email)
+      setEmail({ new_email: '', password: '' })
+    } catch {
+      // Error is displayed by the form
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <h2 className="text-xl font-semibold">
+        {t('settings.securityTitle')}
+      </h2>
+
+      <form
+        onSubmit={handleChangeEmail}
+        className="flex flex-col gap-3 rounded-md bg-surface-2 p-4"
+      >
+        <p className="font-medium">
+          {t('settings.changeEmail')}
+        </p>
+
+        <p className="text-sm text-muted">
+          {t('settings.currentEmail', { email: user.email })}
+        </p>
+
+        <Field
+          label={t('settings.newEmail')}
+          type="email"
+          required
+          autoComplete="email"
+          value={email.new_email}
+          onChange={(e) =>
+            setEmail({ ...email, new_email: e.target.value })
+          }
+        />
+
+        <Field
+          label={t('auth.password')}
+          type="password"
+          required
+          autoComplete="current-password"
+          value={email.password}
+          onChange={(e) =>
+            setEmail({ ...email, password: e.target.value })
+          }
+          error={
+            changeEmail.isError
+              ? changeEmail.error.message
+              : undefined
+          }
+        />
+
+        <div className="flex items-center gap-3">
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={changeEmail.isPending}
+          >
+            {t('settings.changeEmail')}
+          </Button>
+
+          <Saved show={changeEmail.isSuccess} />
+        </div>
+      </form>
+
+      <div className="rounded-md bg-surface-2 p-4">
+        <ChangePasswordForm />
+      </div>
+    </div>
+  )
+}
+
+/** Name, school year, goal and weekly target. */
 function Profile() {
   const { t } = useTranslation()
   const { data: user } = useMe()
   const update = useUpdateMe()
-  const changeEmail = useChangeEmail()
+
   const [form, setForm] = useState({
     name: user?.name ?? '',
     school_year: user?.school_year ?? '',
     study_goal: user?.study_goal ?? '',
-    weekly_target_hours: user?.weekly_target_hours ?? '',
+    weekly_target_hours: user?.weekly_target_hours ?? ''
   })
-  const [email, setEmail] = useState({ new_email: '', password: '' })
+
   if (!user) return <Loading />
 
   async function save(e: FormEvent) {
     e.preventDefault()
+
     await update.mutateAsync({
       name: form.name.trim(),
-      school_year: form.school_year === '' ? null : Number(form.school_year),
+      school_year:
+        form.school_year === ''
+          ? null
+          : Number(form.school_year),
       study_goal: form.study_goal || null,
       weekly_target_hours:
-        form.weekly_target_hours === '' ? null : Number(form.weekly_target_hours),
+        form.weekly_target_hours === ''
+          ? null
+          : Number(form.weekly_target_hours)
     })
   }
 
@@ -113,22 +213,31 @@ function Profile() {
           required
           maxLength={80}
           value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          onChange={(e) =>
+            setForm({ ...form, name: e.target.value })
+          }
         />
+
         <Field
           label={t('settings.schoolYear')}
           type="number"
           min={1}
           max={8}
           value={form.school_year}
-          onChange={(e) => setForm({ ...form, school_year: e.target.value })}
+          onChange={(e) =>
+            setForm({ ...form, school_year: e.target.value })
+          }
         />
+
         <Field
           label={t('settings.goal')}
           maxLength={200}
           value={form.study_goal}
-          onChange={(e) => setForm({ ...form, study_goal: e.target.value })}
+          onChange={(e) =>
+            setForm({ ...form, study_goal: e.target.value })
+          }
         />
+
         <Field
           label={t('settings.weeklyTarget')}
           hint={t('settings.weeklyTargetHint')}
@@ -136,52 +245,26 @@ function Profile() {
           min={1}
           max={80}
           value={form.weekly_target_hours}
-          onChange={(e) => setForm({ ...form, weekly_target_hours: e.target.value })}
+          onChange={(e) =>
+            setForm({
+              ...form,
+              weekly_target_hours: e.target.value
+            })
+          }
         />
+
         {update.isError && (
           <p role="alert" className="text-sm text-danger">
             {update.error.message}
           </p>
         )}
+
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={update.isPending}>
             {t('common.save')}
           </Button>
+
           <Saved show={update.isSuccess} />
-        </div>
-      </form>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault()
-          await changeEmail.mutateAsync(email)
-          setEmail({ new_email: '', password: '' })
-        }}
-        className="flex flex-col gap-3 rounded-md bg-surface-2 p-4"
-      >
-        <p className="font-medium">{t('settings.changeEmail')}</p>
-        <p className="text-sm text-muted">{t('settings.currentEmail', { email: user.email })}</p>
-        <Field
-          label={t('settings.newEmail')}
-          type="email"
-          required
-          autoComplete="email"
-          value={email.new_email}
-          onChange={(e) => setEmail({ ...email, new_email: e.target.value })}
-        />
-        <Field
-          label={t('auth.password')}
-          type="password"
-          required
-          autoComplete="current-password"
-          value={email.password}
-          onChange={(e) => setEmail({ ...email, password: e.target.value })}
-          error={changeEmail.isError ? changeEmail.error.message : undefined}
-        />
-        <div className="flex items-center gap-3">
-          <Button type="submit" variant="secondary" disabled={changeEmail.isPending}>
-            {t('settings.changeEmail')}
-          </Button>
-          <Saved show={changeEmail.isSuccess} />
         </div>
       </form>
     </div>

@@ -42,6 +42,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
 | INVALID_TOKEN | 400 | Password reset link unknown, used or expired (ACC-05) |
+| SAME_PASSWORD | 400 | New password matches the current password |
+| PASSWORD_CHANGE_REQUIRED | 403 | Account must change its password before accessing protected features |
 | MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09) |
 | SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
 | TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
@@ -83,10 +85,11 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /auth/signout | – → 204, cookie cleared | ACC-03 | ✅ |
 | GET | /auth/me | – → UserPublic | ACC-02 | ✅ |
 | PATCH | /auth/me | UserUpdate → UserPublic | ACC-07, SET-03 | ✅ |
-| POST | /auth/password/forgot *public* | PasswordForgot → 202 (always the same answer; link written to the server log, no mail server in the MVP) | ACC-05 | ✅ |
+| POST | /auth/password/forgot *public* | PasswordForgot → 202 (always the same answer; reset link sent via SMTP; logged in dev/test when SMTP is not configured) | ACC-05 | ✅ |
+| POST | /auth/password/change | PasswordChange -> 204 (requires current password; revokes existing sessions and reset tokens) | ACC-07 extension | Pending review |
 | POST | /auth/password/reset *public* | PasswordReset → 204 (single use, 30 min; signs out every session) | ACC-05 | ✅ |
 | POST | /auth/demo *public* | – → UserPublic + cookie (read-only demo student; 404 "not available right now" until `python -m src.seed --demo`, the command is written to the server log, not shown to visitors) | ACC-08 | ✅ |
-| POST | /auth/email | EmailChange → UserPublic (needs the password) | ACC-07 | ✅ |
+| POST | /auth/email | EmailChange → UserPublic (needs the password; invalidates existing reset tokens) | ACC-07 | ✅ |
 | GET | /account/export | → application/zip (data.json + original files) | ACC-10 | ✅ |
 | POST | /account/delete | AccountDelete `{"confirm": "DELETE"}` → 204, cookie cleared; removes files, chunks, index rows, logs | ACC-10 | ✅ |
 | GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences | SET-02 | ✅ |

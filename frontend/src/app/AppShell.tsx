@@ -1,4 +1,5 @@
 import {
+  Cable,
   BookOpen,
   CalendarDays,
   ChartLine,
@@ -14,7 +15,12 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
@@ -89,6 +95,313 @@ export function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [askOpen, setAskOpen] = useState(false)
+  const [capturedText, setCapturedText] = useState<{
+    text: string
+    id: number
+  } | null>(null)
+
+  type Line = {
+    x1: number
+    y1: number
+    x2: number
+    y2: number
+  }
+
+  const [dragLine, setDragLine] = useState<Line | null>(null)
+  const [fixedLine, setFixedLine] = useState<Line | null>(null)
+  const [target, setTarget] = useState<HTMLElement | null>(null)
+
+  const dragRef = useRef<Line | null>(null)
+  const pointerRef = useRef<number | null>(null)
+  const selectedTargetRef = useRef<HTMLElement | null>(null)
+  const captureId = useRef(0)
+
+  const startDrag = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || !e.isPrimary) return
+
+    e.preventDefault()
+    window.getSelection()?.removeAllRanges()
+
+    selectedTargetRef.current = null
+    setFixedLine(null)
+    setTarget(null)
+
+    const rect = e.currentTarget.getBoundingClientRect()
+
+    const line = {
+      x1: rect.left + rect.width / 2,
+      y1: rect.top + rect.height / 2,
+      x2: e.clientX,
+      y2: e.clientY,
+    }
+
+    pointerRef.current = e.pointerId
+    dragRef.current = line
+    setDragLine(line)
+  }
+
+  useEffect(() => {
+    const blocked =
+      'button, a, input, textarea, select, label, form, [role="button"], [role="dialog"], [contenteditable="true"]'
+
+    let selectionPointer: number | null = null
+    let startNode: Node | null = null
+    let startOffset = 0
+    let startX = 0
+    let startY = 0
+    let suppressClick = false
+
+    function cancel() {
+      dragRef.current = null
+      pointerRef.current = null
+      selectedTargetRef.current = null
+      selectionPointer = null
+      startNode = null
+      setDragLine(null)
+      setFixedLine(null)
+      setTarget(null)
+    }
+
+    function findTarget(x: number, y: number) {
+      const element = document.elementFromPoint(x, y)
+
+      if (!element) return null
+      if (element.closest(blocked)) return null
+
+      const main = element.closest('main')
+
+      if (!(main instanceof HTMLElement)) return null
+
+      const content =
+        element.closest('article, section, [data-selectable]') ||
+        main
+
+      if (!(content instanceof HTMLElement)) return null
+      if (!main.contains(content)) return null
+      if (!content.textContent?.trim()) return null
+
+      return content
+    }
+
+    function getCaret(x: number, y: number) {
+      const position = document.caretPositionFromPoint?.(x, y)
+
+      if (position) {
+        return {
+          node: position.offsetNode,
+          offset: position.offset,
+        }
+      }
+
+      const range = document.caretRangeFromPoint?.(x, y)
+
+      return range
+        ? { node: range.startContainer, offset: range.startOffset }
+        : null
+    }
+
+    function updateSelection(x: number, y: number) {
+      const content = selectedTargetRef.current
+      const caret = getCaret(x, y)
+
+      if (!content || !startNode || !caret) return
+      if (!content.contains(startNode) || !content.contains(caret.node)) return
+
+      try {
+        window.getSelection()?.setBaseAndExtent(
+          startNode,
+          startOffset,
+          caret.node,
+          caret.offset,
+        )
+      } catch {
+        // The page content may have changed during selection.
+      }
+    }
+
+    function handleDown(e: PointerEvent) {
+      suppressClick = false
+
+      const content = selectedTargetRef.current
+      if (!content || e.button !== 0 || !e.isPrimary) return
+
+      if (!(e.target instanceof Element)) return
+
+      if (!content.contains(e.target) || e.target.closest(blocked)) {
+        cancel()
+        return
+      }
+
+      const caret = getCaret(e.clientX, e.clientY)
+      if (!caret || !content.contains(caret.node)) return
+
+      e.preventDefault()
+      e.stopPropagation()
+
+      window.getSelection()?.removeAllRanges()
+
+      selectionPointer = e.pointerId
+      startNode = caret.node
+      startOffset = caret.offset
+      startX = e.clientX
+      startY = e.clientY
+      suppressClick = true
+    }
+
+    function handleMove(e: PointerEvent) {
+      const line = dragRef.current
+
+      if (line && pointerRef.current === e.pointerId) {
+        const next = {
+          ...line,
+          x2: e.clientX,
+          y2: e.clientY,
+        }
+
+        dragRef.current = next
+        setDragLine(next)
+        setTarget(findTarget(e.clientX, e.clientY))
+        return
+      }
+
+      if (selectionPointer === e.pointerId) {
+        e.preventDefault()
+        updateSelection(e.clientX, e.clientY)
+      }
+    }
+
+    function handleUp(e: PointerEvent) {
+      const line = dragRef.current
+
+      if (line && pointerRef.current === e.pointerId) {
+        const content = findTarget(e.clientX, e.clientY)
+
+        dragRef.current = null
+        pointerRef.current = null
+        setDragLine(null)
+
+        if (!content) {
+          cancel()
+          return
+        }
+
+        selectedTargetRef.current = content
+        setTarget(content)
+
+        setFixedLine({
+          ...line,
+          x2: e.clientX,
+          y2: e.clientY,
+        })
+
+        return
+      }
+
+      if (selectionPointer !== e.pointerId) return
+
+      e.preventDefault()
+      e.stopPropagation()
+
+      updateSelection(e.clientX, e.clientY)
+      selectionPointer = null
+
+      const moved =
+        Math.abs(e.clientX - startX) > 3 ||
+        Math.abs(e.clientY - startY) > 3
+
+      const selection = window.getSelection()
+      const content = selectedTargetRef.current
+
+      if (!moved || !selection || !content) return
+
+      if (
+        !content.contains(selection.anchorNode) ||
+        !content.contains(selection.focusNode)
+      ) {
+        cancel()
+        return
+      }
+
+      const value = selection.toString().trim()
+
+      if (!value) return
+
+      captureId.current += 1
+
+      setCapturedText({
+        text: value,
+        id: captureId.current,
+      })
+
+      setAskOpen(true)
+      selection.removeAllRanges()
+      cancel()
+    }
+
+    function handleClick(e: MouseEvent) {
+      if (!suppressClick) return
+
+      suppressClick = false
+      e.preventDefault()
+      e.stopPropagation()
+    }
+
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') cancel()
+    }
+
+    window.addEventListener('pointerdown', handleDown, true)
+    window.addEventListener('pointermove', handleMove, true)
+    window.addEventListener('pointerup', handleUp, true)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('click', handleClick, true)
+    window.addEventListener('keydown', handleKey)
+    window.addEventListener('blur', cancel)
+    window.addEventListener('resize', cancel)
+    function handleScroll() {
+      const content = selectedTargetRef.current
+
+      if (!content || !content.isConnected) return
+
+      const rect = content.getBoundingClientRect()
+
+      setFixedLine((line) => {
+        if (!line) return null
+
+        return {
+          ...line,
+          x2: Math.max(rect.left, Math.min(line.x2, rect.right)),
+          y2: Math.max(rect.top, Math.min(line.y2, rect.bottom)),
+        }
+      })
+
+      setTarget(content)
+    }
+
+    window.addEventListener('scroll', handleScroll, true)
+
+    return () => {
+      window.removeEventListener('pointerdown', handleDown, true)
+      window.removeEventListener('pointermove', handleMove, true)
+      window.removeEventListener('pointerup', handleUp, true)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('click', handleClick, true)
+      window.removeEventListener('keydown', handleKey)
+      window.removeEventListener('blur', cancel)
+      window.removeEventListener('resize', cancel)
+      window.removeEventListener('scroll', handleScroll, true)
+    }
+  }, [])
+
+  useEffect(() => {
+    dragRef.current = null
+    pointerRef.current = null
+    selectedTargetRef.current = null
+    setDragLine(null)
+    setFixedLine(null)
+    setTarget(null)
+  }, [location.pathname, location.search])
+
   const [collapsed, setCollapsed] = useState(readCollapsed) // folded sidebar, this device
   const onChat = location.pathname.startsWith('/chat')
   const onShop = location.pathname.startsWith('/shop') // the shop already has the big penguin
@@ -256,7 +569,17 @@ export function AppShell() {
 
       {/* Floating Ask StudyMate (every page except Chat). Page bottom padding keeps it off content. */}
       {!onChat && (
-        <div className="fixed bottom-20 right-4 z-30 md:bottom-6 md:right-6">
+        <div className="fixed bottom-20 right-4 z-30 flex items-center gap-2 md:bottom-6 md:right-6">
+          <button
+            type="button"
+            onPointerDown={startDrag}
+            title={t('chat.dragToAsk')}
+            aria-label={t('chat.dragToAsk')}
+            className="grid size-9 touch-none place-items-center rounded-full bg-white text-blue-600 hover:bg-blue-50"
+          >
+            <Cable size={18} />
+          </button>
+
           {/* Phones: a round icon button, so it covers as little of the page as possible */}
           <button
             type="button"
@@ -284,6 +607,72 @@ export function AppShell() {
         </div>
       )}
 
+      {dragLine && (
+        <svg
+          className="pointer-events-none fixed inset-0 z-[70] h-screen w-screen"
+          aria-hidden="true"
+        >
+          <path
+            d={`
+              M ${dragLine.x1} ${dragLine.y1}
+              Q ${(dragLine.x1 + dragLine.x2) / 2} ${dragLine.y2 - 40}
+              ${dragLine.x2} ${dragLine.y2}
+            `}
+            stroke="#3b82f6"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray="8 5"
+            fill="none"
+          />
+
+          <circle
+            cx={dragLine.x2}
+            cy={dragLine.y2}
+            r="7"
+            fill="#3b82f6"
+            fillOpacity="0.4"
+          />
+        </svg>
+      )}
+
+      {fixedLine && (
+        <svg
+          className="pointer-events-none fixed inset-0 z-[70] h-screen w-screen"
+          aria-hidden="true"
+        >
+          <path
+            d={`
+              M ${fixedLine.x1} ${fixedLine.y1}
+              Q ${(fixedLine.x1 + fixedLine.x2) / 2} ${fixedLine.y2 - 40}
+              ${fixedLine.x2} ${fixedLine.y2}
+            `}
+            stroke="#3b82f6"
+            strokeWidth="3"
+            strokeLinecap="round"
+            fill="none"
+          />
+
+          <circle
+            cx={fixedLine.x2}
+            cy={fixedLine.y2}
+            r="7"
+            fill="#3b82f6"
+          />
+        </svg>
+      )}
+
+      {target && (dragLine || fixedLine) && (
+        <div
+          className="pointer-events-none fixed z-[65] rounded border-2 border-blue-500 bg-blue-400/10"
+          style={{
+            left: target.getBoundingClientRect().left,
+            top: target.getBoundingClientRect().top,
+            width: target.getBoundingClientRect().width,
+            height: target.getBoundingClientRect().height,
+          }}
+        />
+      )}
+
       <AnimatePresence>
         {askOpen && (
           <motion.aside
@@ -299,13 +688,34 @@ export function AppShell() {
               <h2 className="font-semibold">{t('common.askStudyMate')}</h2>
               <button
                 type="button"
-                onClick={() => setAskOpen(false)}
+                onPointerDown={startDrag}
+                title={t('chat.dragToAskHint')}
+                aria-label={t('chat.dragToExplain')}
+                className="ml-auto mr-3 grid size-9 touch-none place-items-center rounded-full border-2 border-blue-500 bg-blue-50 text-blue-600 hover:bg-blue-100"
+              >
+                <Cable size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAskOpen(false)
+                  setCapturedText(null)
+                }}
                 className="pressable rounded-md px-2 py-1 text-sm text-muted hover:bg-surface-2"
               >
                 {t('common.close')}
               </button>
             </div>
-            <ChatThread pageContext={pageContext(location.pathname, location.search)} compact />
+            <ChatThread
+              pageContext={pageContext(location.pathname, location.search)}
+              compact
+              captureId={capturedText?.id}
+              initialText={
+                capturedText
+                  ? t('chat.explainCapturedText', { text: capturedText.text })
+                  : null
+              }
+            />
           </motion.aside>
         )}
       </AnimatePresence>

@@ -69,7 +69,23 @@
     "resetTitle": "Chọn mật khẩu mới",
     "newPassword": "Mật khẩu mới",
     "resetButton": "Đặt mật khẩu mới",
-    "resetDone": "Mật khẩu của bạn đã được thay đổi. Đăng nhập với mật khẩu mới."
+    "resetDone": "Mật khẩu của bạn đã được thay đổi. Đăng nhập với mật khẩu mới.",
+    "checkInbox": "Vui lòng kiểm tra hộp thư đến hoặc thư rác.",
+    "forgotInstruction": "Nhập email đã đăng ký để nhận đường dẫn đặt lại mật khẩu.",
+    "sendingResetLink": "Đang gửi...",
+    "changePassword": "Đổi mật khẩu",
+    "currentPassword": "Mật khẩu hiện tại",
+    "temporaryPassword": "Mật khẩu tạm thời",
+    "differentPassword": "Mật khẩu mới phải khác mật khẩu hiện tại.",
+    "differentTemporaryPassword": "Mật khẩu mới phải khác mật khẩu tạm thời.",
+    "forcePasswordTitle": "Thiết lập mật khẩu mới",
+    "forcePasswordInstruction": "Bạn đang đăng nhập bằng mật khẩu tạm thời. Vui lòng đổi mật khẩu trước khi sử dụng StudyMate.",
+    "resetSuccess": "Đặt lại mật khẩu thành công!",
+    "resetSignInHint": "Bạn có thể đăng nhập bằng mật khẩu mới.",
+    "invalidResetLink": "Đường dẫn đặt lại mật khẩu không hợp lệ.",
+    "requestNewLink": "Yêu cầu đường dẫn mới",
+    "resetInstruction": "Vui lòng nhập mật khẩu mới cho tài khoản StudyMate.",
+    "processingPassword": "Đang xử lý..."
   },
   "dashboard": {
     "greeting": "Chào {{name}}",
@@ -235,7 +251,11 @@
     "sourcePage": "{{file}}, trang {{page}}",
     "citation": "Nguồn: {{file}}, {{page}}",
     "conversations": "Cuộc trò chuyện",
-    "showConversations": "Mở danh sách cuộc trò chuyện"
+    "showConversations": "Mở danh sách cuộc trò chuyện",
+    "dragToAsk": "Kéo dây đến nội dung muốn hỏi",
+    "dragToAskHint": "Giữ chuột và kéo dây đến nội dung cần giải thích",
+    "dragToExplain": "Kéo dây đến nội dung cần giải thích",
+    "explainCapturedText": "Giải thích nội dung sau:\n{{text}}"
   },
   "pages": {
     "schedule": "Lịch học",
@@ -837,13 +857,14 @@
   "settings": {
     "sections": "Các phần cài đặt",
     "tabs": {
+      "security": "Bảo mật",
       "profile": "Hồ sơ",
       "courses": "Khóa học",
       "study": "Học tập",
       "notifications": "Thông báo",
       "appearance": "Giao diện",
       "ai": "AI",
-      "privacy": "Bảo mật"
+      "privacy": "Quyền riêng tư"
     },
     "saved": "Đã lưu.",
     "schoolYear": "Năm học",
@@ -938,7 +959,9 @@
     "deleteBody": "Điều này sẽ xóa tài khoản, tệp, chỉ mục tìm kiếm, trò chuyện, kế hoạch, kỳ thi và nhật ký của bạn. Hành động này không thể hoàn tác.",
     "deleteConfirm": "Nhập DELETE để xác nhận",
     "deleteButton": "Xóa tất cả",
-    "aiData4": "Ảnh bạn tải lên để nhận dạng chữ được gửi cho AI một lần để đọc nội dung."
+    "aiData4": "Ảnh bạn tải lên để nhận dạng chữ được gửi cho AI một lần để đọc nội dung.",
+    "securityTitle": "Bảo mật tài khoản",
+    "minutes": "phút"
   },
   "flashcards": {
     "title": "Thẻ ghi nhớ",

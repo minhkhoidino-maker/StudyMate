@@ -19,7 +19,14 @@ export default function SignInPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     const user = await signIn.mutateAsync({ email, password, remember_me: rememberMe })
-    navigate(user.onboarding_done ? '/dashboard' : '/onboarding', { replace: true })
+    navigate(
+      user.must_change_password
+        ? '/change-password'
+        : user.onboarding_done
+          ? '/dashboard'
+          : '/onboarding',
+      { replace: true }
+    )
   }
 
   async function onGuest() {

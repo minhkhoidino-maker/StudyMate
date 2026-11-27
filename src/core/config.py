@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     WEB_SEARCH_TIMEOUT_S: float = 15.0
     WEB_SEARCH_PER_DAY: int = 20  # per user, protects the free 1000 searches a month
 
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
 
 @lru_cache
 def get_settings() -> Settings:

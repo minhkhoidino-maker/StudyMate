@@ -53,6 +53,7 @@ type Props = {
   onMissingConversation?: () => void
   initialFileId?: number | null
   initialText?: string | null
+  captureId?: number
 }
 
 const DRAFT_KEY = 'studymate.chatDraft'
@@ -118,11 +119,32 @@ export function ChatThread({
   onMissingConversation,
   initialFileId = null,
   initialText = null,
+  captureId,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [conversationId, setConversationId] = useState<number | null>(initialId)
   const [turns, setTurns] = useState<Turn[]>([])
-  const [text, setText] = useState(() => initialText ?? readPref(DRAFT_KEY, ''))
+  const [text, setText] = useState(() => {
+    const draft = readPref(DRAFT_KEY, '')
+    if (!initialText) return draft
+    if (captureId === undefined) return initialText
+
+    return (draft ? `${draft}\n\n${initialText}` : initialText).slice(0, 4000)
+  })
+
+  const lastCapture = useRef(captureId)
+
+  useEffect(() => {
+    if (!initialText || captureId === undefined) return
+    if (lastCapture.current === captureId) return
+
+    lastCapture.current = captureId
+
+    setText((previous) =>
+      (previous ? `${previous}\n\n${initialText}` : initialText).slice(0, 4000)
+    )
+  }, [initialText, captureId])
+
   const [level, setLevel] = useState<Level>('normal')
   const [guided, setGuided] = useState(() => readGuided(initialId))
   const [attached, setAttached] = useState<number[]>(initialFileId ? [initialFileId] : [])

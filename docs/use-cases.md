@@ -220,7 +220,7 @@ Totals: ✅ 92 · 🟡 4 · ⬜ 3 · ⏸ 3 = 102 (after LIB-11 was dropped on 20
 | ACC-02 | ✅ | Khôi (r1) | |
 | ACC-03 | ✅ | Khôi (r1, r5); Khôi (r49) | Fixed 2026-11-21 (r49): any 401 clears cached pages and signs the student out in the app, and a page restored by Back is checked again, so Back after sign-out lands on sign-in |
 | ACC-04 | ✅ | Khôi (r5) | |
-| ACC-05 | ✅ | Khôi (r4, r5) | Reset link is printed in the server log (no mail server) |
+| ACC-05 | ✅ | Khôi (r4, r5) | Reset link sent via SMTP; server-log fallback in dev/test when SMTP is not configured |
 | ACC-06 | ✅ | Khôi (r5); Khôi (r49) | Fixed 2026-11-21 (r49): until a grid is saved, the planner uses every day 06:00–23:59 as free time, so the first plan is not empty |
 | ACC-07 | ✅ | Khôi (r4, r5) | |
 | ACC-08 | ✅ | Khôi (r4, r5); Khôi (r49) | Fixed 2026-11-21 (r49): without `python -m src.seed --demo`, visitors see "not available right now" and a pointer to Try as guest; the command goes to the server log |

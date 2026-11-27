@@ -17,6 +17,7 @@ from src.models.schemas import (
     AiUsage,
     EmailChange,
     LoginRequest,
+    PasswordChange,
     PasswordForgot,
     PasswordReset,
     StudyPreferences,
@@ -187,13 +188,31 @@ def demo(response: Response, db: Session = Depends(get_db)) -> UserRow:
     _set_cookie(response, token, None)
     return user
 
-
 @router.post("/auth/password/forgot", status_code=202)
-def forgot_password(body: PasswordForgot, db: Session = Depends(get_db)) -> dict:
+def forgot_password(
+    body: PasswordForgot,
+    db: Session = Depends(get_db)
+) -> dict:
     """Send a reset link; same answer whether the email exists or not (ACC-05)."""
     account.request_reset(db, body.email)
-    return {"detail": "If this email has an account, a reset link was sent."}
 
+    return {
+        "detail": "If this email has an account, a password reset link has been sent."
+    }
+
+@router.post("/auth/password/change", status_code=204)
+def change_password(
+    body: PasswordChange,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db)
+) -> None:
+    """Change the password and revoke existing sessions (ACC-07 extension)."""
+    account.change_password(
+        db,
+        user,
+        body.current_password,
+        body.new_password
+    )
 
 @router.post("/auth/password/reset", status_code=204)
 def reset_password(body: PasswordReset, db: Session = Depends(get_db)) -> None:

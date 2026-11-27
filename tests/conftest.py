@@ -8,6 +8,10 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_TMP}/test.db"
 os.environ["UPLOAD_DIR"] = f"{_TMP}/uploads"
 os.environ["LLM_PROVIDER"] = "stub"
 os.environ["APP_ENV"] = "test"
+os.environ["SMTP_USER"] = ""
+os.environ["SMTP_PASSWORD"] = ""
+os.environ["SMTP_FROM"] = ""
+
 os.environ["TAVILY_API_KEY"] = ""  # no web search in tests, even when .env has a key
 for _name in (
     "OPENROUTER_API_KEY",

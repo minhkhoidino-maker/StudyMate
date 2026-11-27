@@ -2,7 +2,11 @@ import { Navigate, Outlet, Route, Routes } from 'react-router'
 
 import { useMe } from '../api/hooks/auth'
 import { ErrorState, Loading } from '../components/ui/States'
-import { ForgotPasswordPage, ResetPasswordPage } from '../pages/auth/PasswordPages'
+import {
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  ForceChangePasswordPage
+} from '../pages/auth/PasswordPages'
 import SignInPage from '../pages/auth/SignInPage'
 import SignUpPage from '../pages/auth/SignUpPage'
 import ChatPage from '../pages/chat/ChatPage'
@@ -25,7 +29,13 @@ function RequireAuth() {
   const { data: user, isLoading, isError, refetch } = useMe()
   if (isLoading) return <Loading />
   if (isError) return <ErrorState onRetry={() => void refetch()} />
-  if (!user) return <Navigate to="/signin" replace />
+  if (!user) {
+  return <Navigate to="/signin" replace />
+}
+  if (user.must_change_password) {
+    return <Navigate to="/change-password" replace />
+  }
+
   return <Outlet />
 }
 
@@ -33,9 +43,23 @@ function RequireAuth() {
 function PublicOnly() {
   const { data: user, isLoading } = useMe()
   if (isLoading) return <Loading />
-  if (user) return <Navigate to={user.onboarding_done ? '/dashboard' : '/onboarding'} replace />
+  if (user) {
+    return (
+      <Navigate
+        to={
+          user.must_change_password
+            ? '/change-password'
+            : user.onboarding_done
+              ? '/dashboard'
+              : '/onboarding'
+            }
+        replace
+      />
+    )
+  }
   return <Outlet />
 }
+
 
 export function App() {
   return (
@@ -45,10 +69,21 @@ export function App() {
         <Route path="/signin" element={<SignInPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
+
+      <Route
+        path="/reset-password"
+        element={<ResetPasswordPage />}
+      />
+
+      <Route
+        path="/change-password"
+        element={<ForceChangePasswordPage />}
+      />
+
       <Route element={<RequireAuth />}>
         <Route path="/onboarding" element={<OnboardingPage />} />
+
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/chat" element={<ChatPage />} />
@@ -63,6 +98,7 @@ export function App() {
           <Route path="/shop" element={<ShopPage />} />
         </Route>
       </Route>
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

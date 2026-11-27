@@ -167,3 +167,16 @@ export function useDeleteAiKey() {
     onSuccess: () => qc.setQueryData(aiKeyKey, null),
   })
 }
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: {
+      current_password: string
+      new_password: string
+    }) =>
+      api<void>('/auth/password/change', {
+        method: 'POST',
+        body,
+      }),
+  })
+}
