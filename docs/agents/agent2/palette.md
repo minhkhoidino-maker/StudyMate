@@ -246,23 +246,51 @@ Rules that come with the numbers:
 - Text never sits on a scene token. Scenes are behind nothing readable.
 - In dark scenes the penguin always has the `mascot-rim` outline (body alone is 2.27:1 on night water).
 
-## Where the scene lives: the "tank window"
+## Where the scene lives: the "tank window" (as built, 2026-11-27)
+
+The lead's answers (Q4–Q6) changed the first plan; this is what is built on
+`lead/ui-aquarium-scene` (`frontend/src/components/aquarium/`).
 
 - A decorative band at the **top of the page sheet**, above the page title, the full sheet width,
-  inside the sheet's rounded corner (the sheet is the tank glass). Heights: **112 px** at ≥1024 px,
-  **88 px** at 768–1023 px, **none below 768 px** (phones get a 2 px water-line rule under the top
-  bar instead, still image, no penguin, the same as today's "hidden under 768 px").
+  inside the sheet's rounded corner (the sheet is the tank glass).
+- **Fluid height for every screen**: `clamp(56px, 5cqi + 40px, 200px)`, where `cqi` is the
+  sheet's width (the sheet is a size container). Measured: 58 px on a 360 px phone, about 92 px at
+  1280 px, 200 px on a 3440 px ultrawide. The sky and water span the whole sheet; the props and the
+  penguin stay inside the content column (`max-w-6xl`), so on an ultrawide the scene does not drift
+  away from the page.
 - It **scrolls away with the page**, so it costs no space while working.
 - It is inline SVG drawn from `--color-scene-*` tokens (no image files, no downloads), `aria-hidden`,
-  `pointer-events: none`. Each scene has a **still frame** that is the reduced-motion and
-  print/screenshot version (lesson A9).
-- Layout inside the band: left 55 % is quiet sky/ice (calm area under the title start); the right
-  45 % is the "stage" where the penguin plays. Content never overlaps the band, so the penguin can
-  never cover content (rule in `penguin.md`).
-- Focus pages get a **quiet tank**: Take exam, file reading view, and Focus timer running show only a
-  still 24 px water line (no penguin, no motion).
-- A Settings switch "Aquarium scenes: lively / calm / off" (lesson A8, WCAG 2.2.2): calm = still
-  frame plus the penguin's page-start act only; off = no band.
+  `pointer-events: none`. The still frame is the reduced-motion, "calm" and screenshot version
+  (lesson A9). At night an aurora ribbon (cyan, `scene-caustic`) crosses the sky.
+- Content never overlaps the band, so the penguin can never cover content. The penguin actor is
+  hidden under 768 px (the band itself shows on phones, still).
+- Focus pages get a **quiet tank**: Take exam and the file reading view show only a still 24 px water
+  line (no penguin, no motion).
+- **Chat**: no band. The tunnel is a **transparent layer behind the conversation** (lead, Q5):
+  water at 10–25 % opacity, the tunnel glass and light at 12–15 %. Text sits straight on it and
+  keeps ≥ 4.5:1 (table below). Settings has an on/off switch "Aquarium behind the chat".
+- **Settings → "Aquarium scenes: lively / calm / off"** (lesson A8, WCAG 2.2.2): lively = water
+  light drifts and bubbles rise (3 rounds), the penguin plays its page-start act and greets once;
+  calm = still frame plus the act; off = no band, no actor (the penguin on the Ask button stays as
+  a still picture). Stored on the device until the account field from the schema branch exists
+  (lead, Q6).
+
+### Chat backdrop contrast (computed by `contrast.py`)
+
+| Text | Backdrop (layer at opacity over `surface`) | Light | Dark |
+|---|---|---|---|
+| `ink` | `scene-water` at 0.20 | 14.76:1 | 13.78:1 |
+| `muted` | `scene-water` at 0.20 | 6.07:1 | 6.81:1 |
+| `accent` | `scene-water` at 0.20 | 6.15:1 | 8.00:1 |
+| `ink` | `scene-deep` at 0.25 | 12.06:1 | 14.72:1 |
+| `muted` | `scene-deep` at 0.25 | 4.96:1 | 7.28:1 |
+| `accent` | `scene-deep` at 0.25 | 5.03:1 | 8.55:1 |
+| `ink` | `scene-caustic` at 0.15 | 17.08:1 | 10.71:1 |
+| `muted` | `scene-caustic` at 0.15 | 7.02:1 | 5.29:1 |
+| `accent` | `scene-caustic` at 0.15 | 7.12:1 | 6.22:1 |
+
+The limits: light `scene-deep` may not pass 0.25 (muted drops to 4.27:1 at 0.35); dark
+`scene-caustic` may not pass 0.18 (muted 4.12:1 at 0.25).
 
 ## Per-page scenes
 

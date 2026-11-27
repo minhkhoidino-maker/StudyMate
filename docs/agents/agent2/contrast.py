@@ -113,7 +113,35 @@ def report(name: str, pal: dict, theme: str) -> int:
     return fails
 
 
+def blend(fg: str, bg: str, alpha: float) -> str:
+    f = [int(fg[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(bg[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(round(alpha * x + (1 - alpha) * y) for x, y in zip(f, b))
+
+
+# The chat backdrop (TankWindow mode="backdrop"): scene colours at these opacities over the
+# sheet, with message text drawn straight on top. The opacities are the ones in TankWindow.tsx.
+CHAT_LAYERS = [("scene-water", 0.2), ("scene-deep", 0.25), ("scene-caustic", 0.15)]
+
+
+def report_chat(name: str, pal: dict) -> int:
+    fails = 0
+    print(f"\n### Chat backdrop, {name}\n")
+    print("| Text | Backdrop (layer at opacity over `surface`) | Ratio | Result |")
+    print("|---|---|---|---|")
+    for layer, alpha in CHAT_LAYERS:
+        bg = blend(pal[layer], pal["surface"], alpha)
+        for fg in ("ink", "muted", "accent"):
+            r = ratio(pal[fg], bg)
+            ok = r >= TEXT
+            fails += not ok
+            print(f"| `{fg}` | `{layer}` at {alpha:.2f} = {bg} | {r:.2f}:1 | "
+                  f"{'pass' if ok else 'FAIL'} |")
+    return fails
+
+
 if __name__ == "__main__":
     total = report("Light (day exhibit)", LIGHT, "light")
     total += report("Dark (night aquarium)", DARK, "dark")
+    total += report_chat("light", LIGHT) + report_chat("dark", DARK)
     print(f"\nFailures: {total}")
