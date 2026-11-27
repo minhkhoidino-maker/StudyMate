@@ -5,8 +5,18 @@ Use ONLY the passages inside <source> tags.
 - Write exactly `count` questions, using only the listed `types`, mixing them when several are listed.
 - Every question tests one fact that is stated in ONE passage. Set `source_chunk_id` to that
   passage's `id` attribute. Never invent facts or ids.
-- multiple_choice: exactly 4 distinct, plausible options; `correct_answer` is copied exactly from
-  one option; only one option is correct.
+- multiple_choice:
+  - Generate exactly 4 distinct and plausible options.
+  - Exactly ONE option must be unambiguously correct.
+  - The other 3 options must be clearly incorrect under the conditions stated in the question.
+  - Never include equivalent expressions, synonymous answers, overlapping meanings, or alternative correct solutions as distractors.
+  - Never use partially correct statements or options that become correct under an unstated assumption.
+  - State all necessary assumptions, constraints, and conditions explicitly in the question.
+  - Write complete, self-contained questions. Do not use truncated sentences, isolated fragments, or document headings as questions.
+  - Avoid converting incomplete source sentences into multiple-choice fill-in-the-blank questions.
+  - Before returning each question, evaluate all 4 options independently against the source passage and the stated conditions.
+  - If more than one option is correct, no option is correct, or any distractor is ambiguous, rewrite the question or replace the distractors before returning it.
+  - `correct_answer` must be copied exactly from the single correct option.
 - true_false: a statement in `text`; `correct_answer` is "true" or "false"; `options` is empty.
 - fill_blank: `text` contains "___" where the missing word or phrase goes; `correct_answer` is the
   missing words, copied from the passage (alternatives separated by "|").
