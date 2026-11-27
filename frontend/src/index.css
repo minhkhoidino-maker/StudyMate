@@ -117,13 +117,32 @@ body {
   }
 }
 
-/* Indeterminate progress bar (LIB-01 upload) */
+/* Indeterminate progress bar (LIB-01 upload). F11: under reduced motion the block stays put and
+   breathes (opacity) instead of sliding forever. */
 @keyframes slide {
   from {
     transform: translateX(-100%);
   }
   to {
     transform: translateX(300%);
+  }
+}
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.indeterminate {
+  animation: slide 1.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .indeterminate {
+    width: 100%;
+    animation: breathe 1.6s ease-in-out infinite;
   }
 }
 

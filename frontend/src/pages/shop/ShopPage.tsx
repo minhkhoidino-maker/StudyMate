@@ -113,8 +113,10 @@ export default function ShopPage() {
             </p>
             <div className="h-3 overflow-hidden rounded-full bg-surface" aria-hidden>
               <div
-                className="h-full rounded-full bg-coral transition-[width] duration-(--dur-panel)"
-                style={{ width: `${((wallet.answer_streak % STREAK_STEP) / STREAK_STEP) * 100}%` }}
+                className="h-full origin-left rounded-full bg-coral transition-transform duration-(--dur-panel) ease-(--ease-out)"
+                style={{
+                  transform: `scaleX(${(wallet.answer_streak % STREAK_STEP) / STREAK_STEP})`,
+                }}
               />
             </div>
           </div>
