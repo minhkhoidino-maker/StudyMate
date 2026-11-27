@@ -501,7 +501,7 @@ function Appearance() {
           }))}
         />
       </div>
-      {/* Aquarium scenes: a pause control for the decorative layer (WCAG 2.2.2) */}
+      {/* SET-07 aquarium scenes: a pause control for the decorative layer (WCAG 2.2.2) */}
       <div className="flex flex-col gap-2">
         <p className="font-medium">{t('settings.scenes')}</p>
         <Segmented<SceneLevel>

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * The aquarium's decorative layer, chosen in Settings (frontend-design: Motion; WCAG 2.2.2).
+ * The aquarium's decorative layer, chosen in Settings (SET-07; frontend-design: Motion; WCAG 2.2.2).
  *   lively: scenes move a little, the penguin plays at page start and idles
  *   calm:   still scenes; the penguin plays at page start only
  *   off:    no scene band, no penguin actor
@@ -52,13 +52,13 @@ function chatNow(): boolean {
   return read(CHAT_KEY) !== '0'
 }
 
-/** The current scene level and a setter (SET-03 style device preference). */
+/** The current scene level and a setter (SET-07). */
 export function useSceneLevel(): [SceneLevel, (level: SceneLevel) => void] {
   const level = useSyncExternalStore(subscribe, levelNow, () => 'lively' as SceneLevel)
   return [level, (next) => write(LEVEL_KEY, next)]
 }
 
-/** Whether the chat shows the aquarium behind the conversation, and a setter. */
+/** Whether the chat shows the aquarium behind the conversation, and a setter (SET-07). */
 export function useChatBackdrop(): [boolean, (on: boolean) => void] {
   const on = useSyncExternalStore(subscribe, chatNow, () => true)
   return [on, (next) => write(CHAT_KEY, next ? '1' : '0')]

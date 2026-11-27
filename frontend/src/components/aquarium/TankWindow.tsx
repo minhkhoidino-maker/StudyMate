@@ -202,11 +202,12 @@ function ChatTunnel({ moving }: { moving: boolean }) {
           fill="none"
         />
       </svg>
+      {/* bubbles stay as faint as the rest of the backdrop (text on top keeps 4.5:1) */}
       {moving &&
         [12, 30, 70, 88].map((left, i) => (
           <span
             key={left}
-            className="bubble-rise tunnel-bubble absolute bottom-0 size-2 rounded-full bg-scene-caustic"
+            className="bubble-rise tunnel-bubble absolute bottom-0 size-2 rounded-full bg-scene-caustic/20"
             style={{ left: `${left}%`, animationDelay: `${i * 2.3}s` }}
           />
         ))}

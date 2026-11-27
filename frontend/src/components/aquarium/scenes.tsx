@@ -78,11 +78,11 @@ export const SCENES: Record<SceneId, SceneSpec> = {
         {/* the shelf's flat top continues to the band's left edge, outside the column */}
         <div
           className="absolute right-full bottom-0 w-screen border-t-[3px] bg-scene-ice"
-          style={{ top: '34%', borderColor: C.snow }}
+          style={{ top: '44%', borderColor: C.snow }}
         />
         <Prop viewBox="0 0 320 100" style={{ left: 0, bottom: 0, height: '100%' }}>
-          <path d="M0 34H150Q205 36 250 62L320 100H0Z" fill={C.ice} />
-          <path d="M0 34H150Q205 36 250 62" stroke={C.snow} strokeWidth="3" fill="none" />
+          <path d="M0 44H150Q205 46 250 66L320 100H0Z" fill={C.ice} />
+          <path d="M0 44H150Q205 46 250 66" stroke={C.snow} strokeWidth="3" fill="none" />
           <path d="M40 62H120M70 76H170" stroke={C.water} strokeWidth="2" opacity="0.5" />
         </Prop>
         <Prop viewBox="0 0 160 40" style={{ right: '4%', bottom: '30%', height: '14%' }}>

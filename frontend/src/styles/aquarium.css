@@ -81,16 +81,19 @@
 }
 @keyframes act-dashboard {
   0% {
-    transform: translate(-70%, -36%);
+    transform: translate(-84%, -10%);
   }
-  35% {
-    transform: translate(-52%, -30%);
+  30% {
+    transform: translate(-66%, -10%);
   }
-  55% {
-    transform: translate(-34%, 30%);
+  50% {
+    transform: translate(-50%, 22%);
   }
-  80% {
-    transform: translate(-8%, 14%);
+  75% {
+    transform: translate(-12%, 10%);
+  }
+  90% {
+    transform: translate(-2%, -10%);
   }
   100% {
     transform: none;
@@ -100,17 +103,17 @@
   animation-name: act-dashboard-pose;
 }
 @keyframes act-dashboard-pose {
-  0% {
-    transform: none;
+  0%,
+  30% {
+    transform: rotate(78deg); /* lying on its belly, tobogganing */
   }
-  20%,
-  45% {
-    transform: rotate(78deg);
-  }
-  60% {
+  50% {
     transform: rotate(110deg);
   }
-  85% {
+  75% {
+    transform: rotate(80deg); /* swimming */
+  }
+  90% {
     transform: rotate(-8deg);
   }
   100% {
@@ -164,13 +167,13 @@
     transform: translate(0, 90%);
   }
   45% {
-    transform: translate(0, -34%);
+    transform: translate(0, -14%);
   }
   70% {
-    transform: translate(0, -6%);
+    transform: translate(0, -2%);
   }
   85% {
-    transform: translate(0, -12%);
+    transform: translate(0, -6%);
   }
   100% {
     transform: none;

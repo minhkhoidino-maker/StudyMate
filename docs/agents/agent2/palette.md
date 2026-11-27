@@ -254,8 +254,8 @@ The lead's answers (Q4–Q6) changed the first plan; this is what is built on
 - A decorative band at the **top of the page sheet**, above the page title, the full sheet width,
   inside the sheet's rounded corner (the sheet is the tank glass).
 - **Fluid height for every screen**: `clamp(56px, 5cqi + 40px, 200px)`, where `cqi` is the
-  sheet's width (the sheet is a size container). Measured: 58 px on a 360 px phone, about 92 px at
-  1280 px, 200 px on a 3440 px ultrawide. The sky and water span the whole sheet; the props and the
+  sheet's width (the sheet is a size container). Measured by the visual loop: 56 px on a 360 px phone, 89 px at
+  1280 px, 197 px on a 3440 px ultrawide. The sky and water span the whole sheet; the props and the
   penguin stay inside the content column (`max-w-6xl`), so on an ultrawide the scene does not drift
   away from the page.
 - It **scrolls away with the page**, so it costs no space while working.
