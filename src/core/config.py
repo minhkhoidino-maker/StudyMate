@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     OPENAI_BASE_URL: str = ""
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = ""
+    # [Antigravity 2026-11-28 ADR-0016] Smart/hard tier (e.g. Claude Sonnet) + spending cap.
+    HARD_LLM_PROVIDER: str = ""
+    HARD_LLM_API_KEY: str = ""
+    HARD_LLM_MODEL: str = "claude-sonnet-5-5"
+    HARD_LLM_BASE_URL: str = "https://api.anthropic.com/v1"
+    HARD_LLM_TOKEN_CAP: int = 0
     LLM_TIMEOUT_S: float = 20.0
     LLM_MAX_RETRIES: int = 1
     LLM_COOLDOWN_S: float = 60.0  # a failed provider is tried last for this long

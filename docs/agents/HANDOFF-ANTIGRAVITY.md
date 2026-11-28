@@ -2,9 +2,9 @@
 # Antigravity Handoff Beacon (for Claude at 12:30)
 
 - **Started:** 2026-11-28 08:39 (+07:00)
-- **Last Checkpoint:** 2026-11-28 11:50 (+07:00)
+- **Last Checkpoint:** 2026-11-28 12:00 (+07:00)
 - **Operator:** Antigravity (working for Khôi, lead)
-- **Status:** `Stage 5 COMPLETE & VERIFIED (891 passed, 0 xfailed) on lead/integration-phase2; Stage 6 starting`
+- **Status:** `COMPLETE — Stages 0–6 finished and verified (894 passed, 0 xfailed) on lead/integration-phase2`
 - **Main branch (`9e5fca1`) & Phase 1 checkpoint (`lead/integration-phase1` at `57e2501`):** untouched.
 - **Claude's `.claude/worktrees/` folders:** all 4 preserved intact and clean.
 
@@ -52,20 +52,22 @@ Intermediate branches created/updated in `agent-ac3b6d21a1ccbbe1e`:
   - Wired `support_stressed` + crisis `SafetyBannerPart` (`S11`–`S14`), fileless topic-only `cram_review` (`S03` review, `S26` with `hoảng` mood detection and stressed workload venting carve-out).
   - Wired `schedule_interview` (`S20`), `session_create` action card (`S22` + frontend `SessionCreateCard` & i18n keys), `exam_grade_essay` (`S15`), and `_supervise_questions` / `exam_supervise` (`S18`).
   - Enabled all **15** remaining `@WAIT` frozen tests across `test_frozen_learner_level.py` (1) and `test_frozen_protocol_situations.py` (14).
+- [x] **Stage 6 (Branch B / `ADR 0016` Smart & Cheap Model Tiers):**
+  - Added `HARD_LLM_PROVIDER`, `HARD_LLM_API_KEY`, `HARD_LLM_MODEL`, `HARD_LLM_BASE_URL`, `HARD_LLM_TOKEN_CAP` in `src/core/config.py`.
+  - Added `HardTierClient`, `tier`/`tier_fallback` on `LLMClient`, hard-tier token tracking & budget cap (`get_hard_tokens_used`, `reset_hard_budget`), and `get_llm(tier="hard")` with automatic `"tier_fallback"` to the cheap chain in `src/ai/{llm,fallback,openai_compat}.py`.
+  - Wired `tier="hard"` into `lesson_plan`, `solve_plan`, `solve_check`, `exam_grade_essay`, and card rewrites (`src/chat/service.py`, `src/orchestrator/pipeline.py`, `src/orchestrator/teaching.py`, `src/exams/service.py`).
+  - Added `tests/ai/test_model_tiers.py` (3 tests).
 
-## Verification Results (on `lead/integration-phase2`, after Stage 5 edits)
+## Verification Results (on `lead/integration-phase2`, after Stage 6 edits)
 
 - `ruff check .` → **All checks passed!**
-- `python -m pytest -q` (stub provider, `BypassSandbox: true`) → **891 passed, 0 xfailed, 0 failed**
-- `npm --prefix frontend run lint` (`oxlint src`) → **0 errors** (20 pre-existing warnings)
-- `npm --prefix frontend test` (`vitest run`) → **47 passed (9 files)**
-- `npm --prefix frontend run build` (`tsc -b && vite build`) → **clean (804 ms)**
+- `python -m pytest -q` (stub provider, `BypassSandbox: true`) → **894 passed, 0 xfailed, 0 failed**
+- Frontend (verified after Stage 5 UI edits, unchanged in Stage 6): `oxlint src` (**0 errors**), `vitest run` (**47 passed**), `tsc -b && vite build` (**clean, 804 ms**).
 *(Note: `frontend/node_modules` in `agent-ac3b6d21a1ccbbe1e` is an NTFS junction to `agent-a64accf895a0829f8/frontend/node_modules`, git-ignored.)*
 
-## Next for Claude at 12:30
+## Next for Claude at 12:30 (Phase 3 Remaining)
 
-1. **Stage 6 / Branch B (`ADR 0016`):** Check whether Stage 6 checkpoint commit landed below or finish if interrupted.
-2. **Phase 3 (Integration & Hardening):**
-   - Agent 2: run `frontend/e2e/visual.mjs` & `parts-shot.mjs` on `lead/integration-phase2` (360/1280 px, light/dark, vi/en, reduced motion, axe).
-   - Agent 3: security/CSRF pass (`D10`: Origin/CSRF check on writes, session rotation/expiry) + held-out red-team & `eval/cases/protocol_quality.jsonl` real-provider before/after runs.
-3. **Lead Review:** Confirm `test_s25` behavior (skipping `learn_intent` when files are attached), review schema changelog `v1.17`–`v1.19`, and open PRs from `lead/integration-phase2` (or split branches) into `main`.
+1. **Phase 3 (Integration & Hardening):**
+   - Agent 2: run `frontend/e2e/visual.mjs` & `parts-shot.mjs` on `lead/integration-phase2` (360/1280 px, light/dark, vi/en, reduced motion, axe), and run a `web-design-guidelines/` audit pass.
+   - Agent 3: security/CSRF pass (`D10`: Origin/CSRF check on writes, session rotation/expiry) + held-out red-team & real-provider `eval/cases/protocol_quality.jsonl` / `eval/run_eval.py` before/after comparison (cheap vs hard tier).
+2. **Lead Review:** Confirm `test_s25` behavior (skipping `learn_intent` when files are attached), review schema changelog `v1.17`–`v1.19` and ADR `0016`–`0018` wiring, and open PRs from `lead/integration-phase2` (or split branches) into `main`.

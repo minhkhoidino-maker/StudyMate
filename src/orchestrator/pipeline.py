@@ -101,6 +101,7 @@ class Context:
     level: LearnerLevel | None = None
     lesson: LessonStateRow | None = None  # the conversation's active lesson, drill or solve
     mood: str | None = None
+    hard_llm: LLMClient | None = None  # [Antigravity 2026-11-28 ADR-0016]
 
     def step(self, step: ChatStreamStep) -> None:
         """Tell a streaming chat what happens now; does nothing for POST /chat."""
@@ -244,6 +245,7 @@ def run(
     last_route: Route | None,
     llm: LLMClient,
     progress: Callable[[ChatStreamStep], None] | None = None,
+    hard_llm: LLMClient | None = None,  # [Antigravity 2026-11-28 ADR-0016]
 ) -> tuple[Response, RouteDecision]:
     """Run one request through the pipeline and return the response and the routing decision.
 
@@ -318,6 +320,7 @@ def run(
         level=level,
         lesson=lesson,
         mood=detect_mood(request.text),
+        hard_llm=hard_llm,
     )
     level_parts = teaching.refresh_level(ctx) if user.save_chat_history else []
     # [Antigravity 2026-11-28 CHT-14] Compute urgency/protocol for support & planner routes too.

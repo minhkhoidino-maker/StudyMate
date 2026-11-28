@@ -266,12 +266,20 @@ def _choice(ctx: "Context", purpose: ChoicePurpose) -> str | None:
     return choice.value if choice is not None and choice.part_id == purpose.value else None
 
 
+def _hard_llm(ctx: "Context"):
+    """Hard-tier client when set on Context, else ctx.llm (ADR 0016)."""
+    return ctx.hard_llm or ctx.llm
+
+
 def _respond(ctx: "Context", text: str, parts: list, checks_passed: list[str], **extra) -> Response:
+    passed = list(checks_passed)
+    if getattr(_hard_llm(ctx), "tier_fallback", False) and "tier_fallback" not in passed:
+        passed.append("tier_fallback")
     return Response(
         route=Route.explain,
         text=text,
         parts=[*parts, TextPart()] if parts else [TextPart()],
-        checks_passed=checks_passed,
+        checks_passed=passed,
         **extra,
     )
 
@@ -626,7 +634,7 @@ def build_lesson_plan(ctx: "Context", row: LessonStateRow) -> UnitPlan | None:
         return failed
 
     plan, _, _ = checks.run_json_card(
-        ctx.llm,
+        _hard_llm(ctx),
         render_card("lesson_plan", level),
         user,
         UnitPlan,
@@ -1645,7 +1653,7 @@ def build_solve_plan(ctx: "Context", row: LessonStateRow) -> SolvePlan | None:
         ]
     )
     plan, _, _ = checks.run_json_card(
-        ctx.llm,
+        _hard_llm(ctx),
         render_card("solve_plan", level),
         user,
         SolvePlan,
@@ -1674,7 +1682,7 @@ def judge_attempt(ctx: "Context", row: LessonStateRow, plan: SolvePlan) -> Solve
         ]
     )
     result, _, _ = checks.run_json_card(
-        ctx.llm,
+        _hard_llm(ctx),
         render_card("solve_check"),
         user,
         SolveCheck,
@@ -1879,6 +1887,7 @@ def general_turn(ctx: "Context") -> Response:
                 t, level, ctx.request.explain_level.value, ctx.lang, mode
             ),
             None,
+            rewrite_llm=_hard_llm(ctx),
         )
         if "no_html" in failed:
             text, how = fallback(), "fallback"

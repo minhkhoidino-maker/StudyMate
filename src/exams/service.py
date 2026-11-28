@@ -880,10 +880,10 @@ def grade_essay(question: Question, answer: str) -> Answer:
     vietnamese = grading.is_vietnamese(question.text + question.correct_answer)
     rubric = question.rubric or grading.default_rubric(vietnamese)
     share = grading.coverage(question.correct_answer, answer)
-    # [Antigravity 2026-11-28 CHT-14] Use exam_grade_essay protocol card with shared exam_protocol.
+    # [Antigravity 2026-11-28 ADR-0016] Hard tier grades essays with fallback to cheap chain.
     grade_prompt = f"{render_card('exam_grade_essay')}\n\n---\n\n{load_prompt('exam_protocol')}"
     grade, _failed, _how = proto_checks.run_json_card(
-        get_llm(),
+        get_llm(tier="hard"),
         grade_prompt,
         _essay_request(question, rubric, answer),
         EssayGrade,

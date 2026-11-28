@@ -37,8 +37,14 @@ class FallbackClient(LLMClient):
     name = "fallback"
     _resting_until: dict[str, float] = {}  # provider name → monotonic time; shared by requests
 
-    def __init__(self, names: list[str], first: list[LLMClient] | None = None) -> None:
+    def __init__(
+        self,
+        names: list[str],
+        first: list[LLMClient] | None = None,
+        hard_name: str | None = None,  # [Antigravity 2026-11-28 ADR-0016]
+    ) -> None:
         super().__init__()
+        self._hard_name = hard_name
         self.clients: list[LLMClient] = list(first or [])  # IDEA-005: the student's own key
         own = len(self.clients)
         missing = []
@@ -86,6 +92,9 @@ class FallbackClient(LLMClient):
         self.calls += _take_pick_calls(client)
         self._resting_until.pop(client.name, None)
         self.answered_by = client.name
+        # [Antigravity 2026-11-28 ADR-0016] Flag when a hard-tier request fell back to cheap.
+        if self._hard_name and client.name != self._hard_name:
+            self.tier_fallback = True
 
     def _first_answer(self, clients: list[LLMClient], hook: str, *args):
         errors: list[str] = []

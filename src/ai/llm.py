@@ -28,6 +28,19 @@ T = TypeVar("T", bound=BaseModel)
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 # v1.13 (SET-05): clients built by get_llm() inside collect_clients(), so usage can be summed
 _collected: ContextVar[list["LLMClient"] | None] = ContextVar("llm_collected", default=None)
+# [Antigravity 2026-11-28 ADR-0016] Process-wide hard-tier token counter & budget cap.
+_hard_tokens_used: int = 0
+
+
+def get_hard_tokens_used() -> int:
+    """Return total tokens consumed by the hard tier so far (ADR 0016)."""
+    return _hard_tokens_used
+
+
+def reset_hard_budget() -> None:
+    """Reset the in-memory hard-tier token counter (tests)."""
+    global _hard_tokens_used
+    _hard_tokens_used = 0
 
 
 class LLMError(Exception):
@@ -48,18 +61,24 @@ class LLMClient:
         self.tokens_in = 0  # v1.12: prompt tokens the provider reported (SET-05)
         self.tokens_out = 0  # v1.12: answer tokens
         self.usage: dict[str, list[int]] = {}  # provider name → [tokens_in, tokens_out]
+        self.tier: str = "cheap"  # [Antigravity 2026-11-28 ADR-0016] "cheap" | "hard"
+        self.tier_fallback: bool = False  # True when hard tier fell back to cheap
         # v1.14 (CHT-01, ADR 0014): set by POST /chat/stream. The next generate_text call streams
         # its answer here piece by piece; an empty piece first means "started writing".
         self.on_text: Callable[[str], None] | None = None
 
     def add_usage(self, tokens_in: int | None, tokens_out: int | None, name: str = "") -> None:
         """Count the tokens one answer used, as the provider reported them (SET-05)."""
+        global _hard_tokens_used
         tin, tout = int(tokens_in or 0), int(tokens_out or 0)
         self.tokens_in += tin
         self.tokens_out += tout
-        row = self.usage.setdefault(name or self.name, [0, 0])
+        provider = name or self.name
+        row = self.usage.setdefault(provider, [0, 0])
         row[0] += tin
         row[1] += tout
+        if self.tier == "hard" and provider.startswith("hard-"):
+            _hard_tokens_used += tin + tout
 
     @property
     def main_provider(self) -> str | None:
@@ -199,17 +218,48 @@ def provider_names() -> list[str]:
     return [n.strip().lower() for n in get_settings().LLM_PROVIDER.split(",") if n.strip()]
 
 
-def get_llm(user_key: tuple[str, str, str, int] | None = None) -> LLMClient:
+def get_llm(
+    user_key: tuple[str, str, str, int] | None = None,
+    tier: str = "cheap",  # [Antigravity 2026-11-28 ADR-0016]
+) -> LLMClient:
     """Return a fresh client for the configured provider(s) (fresh = per-request call counter).
 
-    One name → that provider. Several names → a FallbackClient that tries them in order.
-    `user_key` = (provider, api_key, model, user_id): the student's own key (IDEA-005), tried
-    before the team's providers, which stay as the fallback.
+    `tier` routes "hard" steps (ADR 0016) to the configured HARD_LLM_* model (e.g. Claude
+    Sonnet) when within HARD_LLM_TOKEN_CAP, falling back to the cheap chain otherwise.
+    `user_key` = (provider, api_key, model, user_id): the student's own key (IDEA-005).
     """
-    client = _build(provider_names() or ["stub"], user_key)
+    names = provider_names() or ["stub"]
+    selected_tier = "hard" if tier == "hard" else "cheap"
+    if selected_tier == "hard" and user_key is None:
+        client = _build_hard(names)
+    else:
+        client = _build(names, user_key)
+    client.tier = selected_tier
     collected = _collected.get()
     if collected is not None:
         collected.append(client)
+    return client
+
+
+def _build_hard(names: list[str]) -> LLMClient:
+    """Build a hard-tier client with automatic fallback to `names` (ADR 0016)."""
+    s = get_settings()
+    cap_hit = s.HARD_LLM_TOKEN_CAP > 0 and _hard_tokens_used >= s.HARD_LLM_TOKEN_CAP
+    if s.HARD_LLM_API_KEY and not cap_hit:
+        from src.ai.fallback import FallbackClient
+        from src.ai.openai_compat import USER_KEY_URLS, HardTierClient
+
+        base_url = s.HARD_LLM_BASE_URL or USER_KEY_URLS.get(
+            s.HARD_LLM_PROVIDER.lower(), "https://api.anthropic.com/v1"
+        )
+        try:
+            hard = HardTierClient(base_url, s.HARD_LLM_API_KEY, s.HARD_LLM_MODEL)
+            return FallbackClient(names, first=[hard], hard_name=hard.name)
+        except LLMError:
+            pass
+    client = _build(names, None)
+    if cap_hit or names != ["stub"]:
+        client.tier_fallback = True
     return client
 
 
