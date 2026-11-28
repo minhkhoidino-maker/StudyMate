@@ -68,6 +68,7 @@ GEMINI_API_KEY=...            # still used for images and embeddings
 | Provider | File | Text + JSON | Images | Embeddings |
 |---|---|---|---|---|
 | `gemini` | `gemini.py` | yes | yes | yes |
+| hard tier (`HARD_LLM_*`, e.g. Claude; ADR 0016) | `openai_compat.py` (`HardTierClient`) | yes | yes, after Gemini (`get_llm(vision=True)`) | no |
 | `groq`, `mistral`, `openrouter`, `cloudflare` (JSON asked in the prompt only, no `response_format`) | `openai_compat.py` | yes | no | no |
 | `openai` (OpenRouter, OmniRoute, Ollama: set `OPENAI_BASE_URL`, `OPENAI_MODEL`) | `openai_compat.py` | yes | no | no |
 
@@ -147,6 +148,51 @@ data (the injection scan runs on it like on any upload).
 makes 1, and a file makes at most `SCAN_AI_MAX_CHUNKS` = 8 (repeated passages come from the cache).
 Measured on the fresh red-team file set (24 one-passage files, mostly hidden attacks): 19 calls in
 total, about 0.8 per file (`file_scan_ai_calls` in the result JSON).
+
+### Teaching quality fixes (2026-11-28, lead/cht-14-teaching-quality)
+
+From the lead's live test (English chat, Vietnamese slides). Trace with before/after transcripts:
+[agents/teaching-trace-2026-11-28.md](agents/teaching-trace-2026-11-28.md).
+
+- **Every teaching turn on the hard tier** ([ADR 0016](decisions/0016-model-tiers.md) update):
+  lesson plan, every lesson turn (teach, deeper, simpler, example, answer, side), the in-lesson
+  move card, unit quizzes, cram plans and turns, solve plans, checks and turns all call
+  `get_llm(tier="hard")` (`teaching._hard_llm`). Free providers answer only when the hard tier
+  fails or is over `HARD_LLM_TOKEN_CAP`. The hard tier has its own `HARD_LLM_TIMEOUT_S` (180),
+  `HARD_LLM_MAX_TOKENS` (16000), `HARD_LLM_EFFORT` (`low`, sent as `reasoning_effort`) and
+  `HARD_LLM_THINKING` (`between_tools` = no extended thinking; dropped automatically when a model
+  refuses it). An answer cut at the token cap is an error at once (no second identical call).
+- **"Why this answer?" shows the provider** (`Response.ai_calls`, schema v1.21): one row per AI
+  call with its step (`lesson_plan`, `lesson_unit:teach`, ...), tier, the provider that answered
+  (`anthropic claude-sonnet-5-5`, `groq`, `none` when all failed) and whether a hard step fell
+  back. Steps are named with `llm.ai_step(...)` / the `step=` argument of `run_*_card`.
+- **Lesson plan from the whole file:** a whole-file request ("teach me all about this file")
+  sends an `<outline>` (one line per page: heading or first lines, plus picture descriptions;
+  `library.service.file_outline`), the stored key terms and summary (LIB-08) and the first
+  passage of every page (`teaching._coverage_passages`, at most 16). Never the whole text
+  (AGENTS.md 6.6). Code repairs the plan (`protocol_checks.repair_unit_plan`: wrong pages,
+  unknown or flagged ids, repeated terms) instead of throwing it away. No AI plan = the student
+  is told the AI is unavailable, with a "Try again" chip; the code plan from four stored terms
+  is gone.
+- **Teaching turns:** `lesson_unit` v3 explains, gives an everyday example, links to earlier
+  steps and ends with one thinking question; definitions stay in the key-terms box. Only real
+  problems ask for the rewrite (`LESSON_REWRITE_RULES`: empty, HTML, wrong language, a leaked
+  answer, far too long); bold terms, citations, examples and length are notes in
+  `checks_passed` (`lesson_unit:note:*`). The language check uses `policy.dominant_language`,
+  which leaves out bold terms, quotes, brackets and the lesson's own terms.
+- **In-lesson moves:** `teaching.rule_move` reads "explain in detail / kĩ hơn" (deeper),
+  "simpler / không hiểu", "an example", "next / next part / tiếp", "back", "go to ...",
+  "quiz me"; a question the rules cannot place goes to `protocols/lesson_move.md`. "next part"
+  goes to the next part; the lesson ends only when nothing is left.
+- **Language:** `conversation_language(..., ignore=known_phrases)` ignores the lesson's terms,
+  titles and file names ("Go to: bàn tay vô hình" stays English) and falls back to the latest
+  earlier message that settles it.
+- **Pictures:** `get_llm(vision=True)` tries Gemini, then the hard tier, which reads a picture as
+  an `image_url` data URI (shrunk to 1024 px). PDF/PPTX/DOCX figures, photo notes and exam photos
+  use it. On the lead's 16-page PDF: 14 pictures read (pages 1, 2, 10, 11, 14, 15, 16), 14 figure
+  chunks indexed.
+- **Level check only where teaching starts** (explain/retrieval/fallback routes, no lesson
+  running): "Plan my week ..." gets no level question.
 
 ### E2E fixes (2026-11-28, lead/e2e-fixes-chat)
 
