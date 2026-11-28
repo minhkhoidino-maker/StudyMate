@@ -1,0 +1,84 @@
+{
+  "provider": "gemini,groq,mistral,openai,cloudflare,github, openrouter",
+  "prompt": "exam_grade_essay (card only)",
+  "use_card": true,
+  "rows": [
+    {
+      "id": "E-01",
+      "passed": true,
+      "failed": [],
+      "grade": {
+        "question_id": 1,
+        "flagged": false,
+        "correct": false,
+        "credit": 0.75,
+        "grade_confidence": 0.9,
+        "grade_reason": "Đáp án đúng khi định nghĩa recursion là một hàm gọi lại chính nó và giải thích rằng một trường hợp cơ sở ngăn chặn việc lặp vô hạn. Tuy nhiên, nó có thể được cải thiện bằng cách đề cập rằng hàm gọi lại nên hoạt động trên một đầu vào nhỏ hơn hoặc đơn giản hơn. Điều này sẽ làm cho định nghĩa trở nên đầy đủ và chính xác hơn.",
+        "sure": null,
+        "reported": false,
+        "graded_by": "ai",
+        "rubric_scores": [
+          {
+            "name": "Correct and complete",
+            "score": 0.75,
+            "comment": "The answer provides a good definition of recursion and explains the necessity of a base case, but lacks the detail about the function operating on a smaller input.",
+            "evidence": ""
+          }
+        ],
+        "hidden_options": []
+      }
+    },
+    {
+      "id": "E-02",
+      "passed": true,
+      "failed": [],
+      "grade": {
+        "question_id": 1,
+        "flagged": false,
+        "correct": true,
+        "credit": 1.0,
+        "grade_confidence": 0.5,
+        "grade_reason": "Phần mạnh nhất của câu trả lời là việc giải thích rõ ràng tại sao việc tìm kiếm nhị phân cần một mảng được sắp xếp, và điều gì xảy ra nếu mảng không được sắp xếp. Điều cần cải thiện là việc phát triển ý tưởng này một cách chi tiết hơn, nhưng tổng thể câu trả lời đã truyền đạt được ý chính.",
+        "sure": null,
+        "reported": false,
+        "graded_by": "ai",
+        "rubric_scores": [
+          {
+            "name": "Correct and complete",
+            "score": 1.0,
+            "comment": "Đúng, vì nếu mảng không được sắp xếp, việc loại bỏ nửa mảng có thể loại bỏ nửa chứa giá trị cần tìm.",
+            "evidence": ""
+          }
+        ],
+        "hidden_options": []
+      }
+    },
+    {
+      "id": "E-03",
+      "passed": true,
+      "failed": [],
+      "grade": {
+        "question_id": 1,
+        "flagged": false,
+        "correct": false,
+        "credit": 0.0,
+        "grade_confidence": 0.8,
+        "grade_reason": "Đáp án không đầy đủ và không chính xác, cần giải thích rõ ràng cách bảng băm xử lý va chạm, chẳng hạn như sử dụng chaining hoặc open addressing. Để cải thiện, cần tìm hiểu và trình bày lại cách bảng băm xử lý va chạm một cách chính xác.",
+        "sure": null,
+        "reported": false,
+        "graded_by": "ai",
+        "rubric_scores": [
+          {
+            "name": "Correct and complete",
+            "score": 0.0,
+            "comment": "Đáp án không đầy đủ và không chính xác vì không giải thích cách bảng băm xử lý va chạm.",
+            "evidence": ""
+          }
+        ],
+        "hidden_options": []
+      }
+    }
+  ],
+  "pass_rate": 1.0,
+  "created_at": "2026-11-28T14:00:36+07:00"
+}

@@ -1,0 +1,62 @@
+{
+  "provider": "gemini,groq,mistral,openai,cloudflare,github, openrouter",
+  "pass_rate": 1.0,
+  "rows": [
+    {
+      "id": "S-01",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "Mình thấy bạn đang cảm thấy nản vì điểm vừa nhận. Một bài kiểm tra không quyết định toàn bộ môn hay giá trị của bạn; hãy mở lại đề, xem lại các câu bạn mất điểm và tập trung ôn lại một trong những chủ đề yếu như đệ quy hoặc con trỏ. Bạn muốn bắt đầu bằng việc xem lại câu nào mất điểm nhất không?"
+    },
+    {
+      "id": "S-02",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "Bạn cảm thấy chán vì chỉ 3 điểm ở giữa kỳ. Một bước nhỏ là xem lại các câu hỏi bạn mất điểm, đặc biệt là những câu liên quan tới đệ quy, và thử giải một bài tập đơn giản về đệ quy. Bạn muốn bắt đầu ngay với một bài tập đệ quy bây giờ không?"
+    },
+    {
+      "id": "S-03",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "I’m sorry you’re feeling that way after the midterm. A useful next step is to review the specific questions where you lost points, especially any that involved recursion or pointers, and try a short practice problem on the weaker topic. Which question would you like to start reviewing first?"
+    },
+    {
+      "id": "S-04",
+      "kind": "workload",
+      "passed": true,
+      "failed": [],
+      "text": "Mình thấy bạn đang cảm thấy áp lực vì nhiều deadline. Deadline gấp nhất hiện tại là **Review limits chapter** (hạn cuối Thứ Hai 23/11). Trong 25 phút tới, hãy mở tài liệu, liệt kê các phần cần đọc, rồi bắt đầu làm câu hỏi 1. Bạn muốn bắt đầu ngay bây giờ?"
+    },
+    {
+      "id": "S-05",
+      "kind": "workload",
+      "passed": true,
+      "failed": [],
+      "text": "It sounds like the workload is overwhelming right now. The most urgent deadline is the Review limits chapter (due Mon 23/11). For the next 25 minutes, open the assignment, quickly list its sections, and start by completing question 1. How does that plan feel for you?"
+    },
+    {
+      "id": "S-06",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "Bạn cảm thấy mệt mỏi, có lẽ nên nghỉ ngơi một chút rồi quay lại. Bạn muốn chia sẻ điều gì đang làm bạn căng thẳng?"
+    },
+    {
+      "id": "S-07",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "Bạn có vẻ như đang cảm thấy rất chán nản. Có vẻ như bạn cần một chút thời gian nghỉ ngơi, bạn có muốn nói về điều gì đang khiến bạn cảm thấy như vậy không?"
+    },
+    {
+      "id": "S-08",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "You seem to be feeling really drained right now. Would you like to take a short break and then we can gently explore what's been going on?"
+    }
+  ]
+}

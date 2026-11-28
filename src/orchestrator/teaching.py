@@ -11,7 +11,7 @@ conversation). Check-question answers, misconceptions, hints and the reference s
 there; the browser only gets the parts built here and the lesson tab view.
 
 Not wired yet (they replace prompts and need eval before/after on a real provider):
-general_question (explain_general.md), exam_grade_essay (grade_essay.md); and
+general_question (explain_general.md, still used for quiz-answer grading); and
 schedule_interview, offer_revisit's AI wording, exam_supervise.
 """
 

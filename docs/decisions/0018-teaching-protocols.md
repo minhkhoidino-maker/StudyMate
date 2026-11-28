@@ -59,8 +59,9 @@ contracts and the chat message parts for Agent 2
 - Build order follows Agent 1's README: one `schema:` PR first (learner level, urgency, lesson
   state, the cards' JSON outputs, message parts), then the framework with stub tests, then card by
   card, each prompt change with an eval before and after (docs/ai-integration.md).
-- `support.md` (done: replaced by the `support_stressed` card), `grade_essay.md` and
-  `explain_general.md` would be replaced by cards, one PR each.
+- `support.md` and `grade_essay.md` are replaced by the `support_stressed` and
+  `exam_grade_essay` cards (2026-11-28, evals in `eval/results/*-after-followups.json`);
+  `explain_general.md` stays for the quiz-answer grading path of `compose_answer`.
 - Every prompt and the README still say "university students"; they change in the card PRs and a
   small docs PR, not here.
 - The proposed endpoint `GET /chat/conversations/{id}/lesson` and the message parts in
