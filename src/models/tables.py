@@ -243,6 +243,8 @@ class StoredFileRow(Base):
 
 class ChunkRow(Base):
     __tablename__ = "chunks"
+    # v1.18: ids of deleted chunks are never given out again (src/db.py upgrades old databases)
+    __table_args__ = {"sqlite_autoincrement": True}
     id: Mapped[int] = mapped_column(primary_key=True)
     file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
     page: Mapped[int]

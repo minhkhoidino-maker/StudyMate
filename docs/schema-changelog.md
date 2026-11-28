@@ -3,6 +3,15 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.18, 2026-11-28 (Agent 3 for Khôi, lead): chunk ids are never reused
+
+Branch `lead/schema-chunk-ids`, stacked on v1.17. No change to `schemas.py`; one table option in
+`tables.py`. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `ChunkRow.__table_args__ = {"sqlite_autoincrement": True}`: `chunks.id` is `INTEGER PRIMARY KEY AUTOINCREMENT` | SQLite gave a new row the highest id + 1, so after a file was deleted or re-processed its chunk ids came back for another file. A question or an attempt's copy that still named a deleted chunk then opened the wrong passage instead of "source no longer available" (LIB-07, EXM-10, EXM-21; found while fixing BUG-08/BUG-10) |
+| `src/db.py` `ensure_chunk_autoincrement()`, called by `init_db` after `_add_missing_columns` | Upgrade path for an existing `data/studymate.db`: the `chunks` table is rebuilt once with the same rows and ids, foreign keys off meanwhile (questions keep `source_chunk_id`), index recreated; the FTS index is keyed by chunk id and stays valid. Tried on a copy of a real local database: 74 chunks and 35 question links kept, `foreign_key_check` empty, FTS integrity check passes. Ids deleted before the upgrade can still come back once (SQLite never stored them) |
 ## v1.17, 2026-11-28 (Agent 1 for Khôi, lead): teaching protocols, aquarium scene, PATCH validation
 
 One schema PR for the three-agent project (branch `lead/schema-teaching-protocols`). Design:
