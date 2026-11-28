@@ -6,6 +6,7 @@ import { useGuest } from '../../api/hooks/auth'
 import { useDemo } from '../../api/hooks/settings'
 import { SceneBand } from '../../components/aquarium/TankWindow'
 import { setLanguage } from '../../i18n'
+import { errorText } from '../../lib/apiError'
 
 /** Public landing page (spec 1. Account). TODO (member 5): add the plan-view screenshot. */
 export default function LandingPage() {
@@ -79,12 +80,12 @@ export default function LandingPage() {
           <p role="alert" className="text-sm text-danger">
             {demo.error instanceof ApiError && demo.error.status === 404
               ? t('landing.demoUnavailable')
-              : demo.error.message}
+              : errorText(t, demo.error)}
           </p>
         )}
         {guest.isError && (
           <p role="alert" className="text-sm text-danger">
-            {guest.error.message}
+            {errorText(t, guest.error)}
           </p>
         )}
       </main>

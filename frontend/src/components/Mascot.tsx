@@ -338,8 +338,8 @@ function Face({ mood }: { mood: MascotMood }) {
           {dot(116)}
           {mood === 'sad' && (
             <>
-              <path d="M75 75L91 79" stroke={C.ink} strokeWidth="3" strokeLinecap="round" />
-              <path d="M125 75L109 79" stroke={C.ink} strokeWidth="3" strokeLinecap="round" />
+              <path d="M75 79L91 74" stroke={C.ink} strokeWidth="3" strokeLinecap="round" />
+              <path d="M125 79L109 74" stroke={C.ink} strokeWidth="3" strokeLinecap="round" />
             </>
           )}
           {mood === 'think' && (
@@ -347,7 +347,7 @@ function Face({ mood }: { mood: MascotMood }) {
           )}
         </>
       )}
-      {/* beak: open when cheering or amazed, pointing down when sad */}
+      {/* sad brows slope up toward the middle (worried, not angry: E2E-10). beak: open when cheering or amazed, pointing down when sad */}
       {mood === 'cheer' || mood === 'love' ? (
         <>
           <path d="M89 96Q100 90 111 96L100 101Z" fill={C.beak} />

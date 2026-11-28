@@ -22,6 +22,7 @@ import { dateTime, useTimeFormat } from '../../lib/dates'
 import { ExamForm } from './ExamForm'
 import { usePracticeMode } from '../../lib/practiceMode'
 import { StopToggle } from './StopToggle'
+import { errorText } from '../../lib/apiError'
 
 const WEAK_BELOW = 0.7 // same line as the weak-topic exam (EXM-20)
 const MODES = ['practice', 'exam'] as const
@@ -139,7 +140,7 @@ export default function ExamsPage() {
             <p role="alert" className="text-sm">
               {weakExam.error instanceof ApiError && weakExam.error.code === 'NO_WEAK_TOPICS'
                 ? t('exams.weakNone')
-                : weakExam.error.message}
+                : errorText(t, weakExam.error)}
             </p>
           )}
         </section>
@@ -154,7 +155,7 @@ export default function ExamsPage() {
         </div>
         {exams.isLoading && <Loading />}
         {exams.isError && <ErrorState onRetry={() => void exams.refetch()} />}
-        {start.isError && <ErrorState message={start.error.message} />}
+        {start.isError && <ErrorState message={errorText(t, start.error)} />}
         {exams.data?.length === 0 && (
           <EmptyState
             title={t('exams.emptyTitle')}

@@ -17,6 +17,7 @@ import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Chip, TextArea } from '../../components/ui/Form'
 import { disputeLink, shownAnswer, sourceLink } from '../../lib/exams'
+import { errorText } from '../../lib/apiError'
 
 type Reason = Model<'ReportReason'>
 const REASONS: Reason[] = ['wrong_answer', 'unclear', 'not_in_source']
@@ -150,7 +151,7 @@ function ReportStep({
       <p className="text-sm text-muted">{t('exams.disputeHint')}</p>
       {report.isError && (
         <p role="alert" className="text-sm text-danger">
-          {report.error.message}
+          {errorText(t, report.error)}
         </p>
       )}
       <div className="flex justify-end gap-2">
@@ -361,7 +362,7 @@ export function DisputePanel({
       )}
       {resolve.isError && !unsupported && (
         <p role="alert" className="text-sm text-danger">
-          {resolve.error.message}
+          {errorText(t, resolve.error)}
         </p>
       )}
 

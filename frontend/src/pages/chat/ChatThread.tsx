@@ -39,6 +39,7 @@ import { ActionCardView } from './ActionCards'
 import { ChatMarkdown } from './ChatMarkdown'
 import { knownParts, MessageParts } from './parts/MessageParts'
 import { SourceChips } from './SourceChips'
+import { errorText } from '../../lib/apiError'
 
 type Turn = {
   role: 'user' | 'assistant'
@@ -143,6 +144,8 @@ export function ChatThread({
   const [guided, setGuided] = useState(() => readGuided(initialId))
   const [attached, setAttached] = useState<number[]>(initialFileId ? [initialFileId] : [])
   const [picking, setPicking] = useState(false)
+  // E2E-04: "Start a lesson from a file" waits here for a file, then sends the teach request
+  const [pendingStart, setPendingStart] = useState<string | null>(null)
   // CHT-07: files uploaded from the chat go to the Library root and are attached right away
   const [uploaded, setUploaded] = useState<Record<number, string>>({})
   const [uploadError, setUploadError] = useState('')
@@ -272,6 +275,7 @@ export function ChatThread({
   ) {
     const trimmed = value.trim()
     if (!trimmed || send.isPending || waitingForFile) return
+    setPendingStart(null)
     const guidedNow = guidedAsked || ASKS_TO_BE_TAUGHT.test(trimmed)
     if (guidedNow && !guided) toggleGuided(true) // CHT-14
     setText('')
@@ -326,9 +330,13 @@ export function ChatThread({
   useEffect(() => {
     if (!startRequest || lastStart.current === startRequest.id) return
     lastStart.current = startRequest.id
-    setText(startRequest.text)
     setPicking(true)
-    input.current?.focus()
+    if (attached.length > 0) {
+      void submit(startRequest.text, true) // a file is already attached: teach it now
+    } else {
+      setPendingStart(startRequest.text)
+      input.current?.focus()
+    }
   }, [startRequest])
 
   function onSubmit(e: FormEvent) {
@@ -370,6 +378,16 @@ export function ChatThread({
   const statusOf = (id: number) =>
     fileById.get(id)?.status ?? (uploaded[id] ? 'processing' : 'ready')
   const waitingForFile = upload.isPending || processingIds.length > 0
+
+  // E2E-04: the file the student picked (or uploaded) starts the lesson
+  useEffect(() => {
+    if (pendingStart === null || attached.length === 0 || waitingForFile || send.isPending) return
+    const prompt = pendingStart
+    setPendingStart(null)
+    setPicking(false)
+    void submit(prompt, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingStart, attached.length, waitingForFile])
   const prompts = suggestions.data?.length
     ? suggestions.data
     : ['chat.suggest1', 'chat.suggest2', 'chat.suggest3', 'chat.suggest4'].map((k) => t(k))
@@ -567,7 +585,7 @@ export function ChatThread({
             </div>
           )}
           {send.isError && !isMissingConversation(send.error) && (
-            <ErrorState message={send.error.message} />
+            <ErrorState message={errorText(t, send.error)} />
           )}
           <div ref={bottom} />
         </div>

@@ -19,6 +19,7 @@ import { Field } from '../../components/ui/Field'
 import { Segmented, TextArea } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { getNote, saveNote } from '../../lib/notes'
+import { errorText } from '../../lib/apiError'
 
 const IMAGE_TYPES = ['png', 'jpg', 'jpeg', 'webp']
 
@@ -178,7 +179,7 @@ export function FileViewer({
         (text.isLoading ? (
           <Loading />
         ) : text.isError ? (
-          <ErrorState message={text.error.message} />
+          <ErrorState message={errorText(t, text.error)} />
         ) : (
           <article className="max-h-[65vh] overflow-y-auto whitespace-pre-wrap rounded-md bg-surface-2 p-5 leading-relaxed">
             {parts ? (
@@ -198,7 +199,10 @@ export function FileViewer({
         (summary.isLoading ? (
           <Loading />
         ) : summary.isError ? (
-          <ErrorState message={summary.error.message} onRetry={() => void summary.refetch()} />
+          <ErrorState
+            message={errorText(t, summary.error)}
+            onRetry={() => void summary.refetch()}
+          />
         ) : (
           summary.data && (
             <div className="flex flex-col gap-4">
@@ -242,7 +246,7 @@ export function FileViewer({
           <Loading />
         ) : cheatSheet.isError ? (
           <ErrorState
-            message={cheatSheet.error.message}
+            message={errorText(t, cheatSheet.error)}
             onRetry={() => void cheatSheet.refetch()}
           />
         ) : (
@@ -375,7 +379,7 @@ function CheatSheetPanel({
 
       {update.isError && (
         <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
-          {update.error instanceof Error ? update.error.message : t('common.error')}
+          {update.error instanceof Error ? errorText(t, update.error) : t('common.error')}
         </p>
       )}
 

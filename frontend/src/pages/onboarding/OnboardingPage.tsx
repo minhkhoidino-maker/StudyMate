@@ -13,6 +13,7 @@ import { Field } from '../../components/ui/Field'
 import { DUR, EASE_OUT, panelOut } from '../../lib/motion'
 import { FreeTimeEditor } from '../schedule/FreeTimeEditor'
 import { CoursesSection } from '../settings/CoursesSection'
+import { errorText } from '../../lib/apiError'
 
 const STEPS = ['courses', 'time', 'goal', 'upload'] as const
 
@@ -133,7 +134,7 @@ export default function OnboardingPage() {
                 </label>
                 {upload.isError && (
                   <p role="alert" className="text-sm text-danger">
-                    {upload.error.message}
+                    {errorText(t, upload.error)}
                   </p>
                 )}
                 {uploaded.length > 0 && (

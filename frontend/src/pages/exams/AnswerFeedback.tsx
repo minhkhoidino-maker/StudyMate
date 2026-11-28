@@ -8,6 +8,7 @@ import { shownAnswer } from '../../lib/exams'
 import { CrossReferenceList } from './CrossReferenceList'
 import { GradedBy, RubricScores } from './Rubric'
 import { SourceChip } from './SourceChip'
+import { errorText, serverText } from '../../lib/apiError'
 
 const LOW_CONFIDENCE = 0.6 // EXM-09: below this the grade says "check yourself"
 
@@ -87,7 +88,7 @@ export function AnswerFeedback({
       {question.explanation && <p>{question.explanation}</p>}
       {answer.grade_reason && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span>{answer.grade_reason}</span>
+          <span>{serverText(t, answer.grade_reason)}</span>
           <GradedBy by={answer.graded_by} />
           {answer.grade_confidence != null && answer.grade_confidence < LOW_CONFIDENCE && (
             <span className="font-medium text-warn">{t('exams.checkYourself')}</span>
@@ -159,7 +160,7 @@ function WhyPanel({
     <div className="flex flex-col gap-2 rounded-md border border-ok/30 bg-ok-soft p-4 text-sm">
       <p className="font-semibold text-ok">{t('exams.whyTitle')}</p>
       {why.isLoading && <p className="text-muted">{t('exams.whyLoading')}</p>}
-      {why.isError && <p role="alert">{why.error.message}</p>}
+      {why.isError && <p role="alert">{errorText(t, why.error)}</p>}
       {why.data && (
         <>
           {why.data.text && <p className="leading-relaxed">{why.data.text}</p>}

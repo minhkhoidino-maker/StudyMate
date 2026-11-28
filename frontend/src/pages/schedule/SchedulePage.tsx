@@ -14,6 +14,7 @@ import { planOutdated, REPLAN_FLAG } from '../../lib/replan'
 import { CalendarView, type View } from './CalendarView'
 import { FreeTimeEditor } from './FreeTimeEditor'
 import { TasksPanel } from './TasksPanel'
+import { errorText } from '../../lib/apiError'
 
 type Tab = 'calendar' | 'tasks' | 'free'
 
@@ -165,7 +166,7 @@ export default function SchedulePage() {
         </div>
       </header>
 
-      {generate.isError && <ErrorState message={generate.error.message} />}
+      {generate.isError && <ErrorState message={errorText(t, generate.error)} />}
 
       {changed && (
         <div

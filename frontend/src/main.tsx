@@ -4,16 +4,16 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 
-import { ApiError } from './api/client'
 import { meKey } from './api/hooks/auth'
 import { App } from './app/App'
 import { applyTheme } from './app/theme'
 import './i18n'
+import { isSessionLost } from './lib/apiError'
 import './index.css'
 
 applyTheme('system')
 
-const isUnauthorized = (error: unknown) => error instanceof ApiError && error.status === 401
+const isUnauthorized = isSessionLost
 
 /**
  * ACC-03: a 401 while signed in means the session is gone (signed out, expired, or signed out in

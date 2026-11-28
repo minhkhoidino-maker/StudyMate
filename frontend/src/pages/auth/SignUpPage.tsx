@@ -6,6 +6,7 @@ import { useSignUp } from '../../api/hooks/auth'
 import { EntranceScene } from '../../components/aquarium/TankWindow'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
+import { errorText } from '../../lib/apiError'
 
 /** Create account (ACC-01), then onboarding (ACC-06). */
 export default function SignUpPage() {
@@ -49,7 +50,7 @@ export default function SignUpPage() {
           required
           value={form.email}
           onChange={update('email')}
-          error={signUp.isError ? signUp.error.message : undefined}
+          error={signUp.isError ? errorText(t, signUp.error) : undefined}
         />
         <Field
           label={t('auth.password')}

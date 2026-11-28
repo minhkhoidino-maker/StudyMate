@@ -27,6 +27,7 @@ import { Chip, Select } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 import { shortDate } from '../../lib/dates'
 import { searchNotes } from '../../lib/notes'
+import { serverText } from '../../lib/apiError'
 import { FileViewer } from './FileViewer'
 
 type Scope = { kind: 'all' } | { kind: 'folder'; id: number }
@@ -547,7 +548,9 @@ export default function LibraryPage() {
                               <Chip tone="accent">{t('library.processing')}</Chip>
                             )}
                             {f.status === 'failed' && (
-                              <Chip tone="danger">{f.error ?? t('library.failed')}</Chip>
+                              <Chip tone="danger">
+                                {f.error ? serverText(t, f.error) : t('library.failed')}
+                              </Chip>
                             )}
                           </div>
                         )}

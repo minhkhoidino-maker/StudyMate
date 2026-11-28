@@ -8,6 +8,7 @@ import { useCourses } from '../../api/hooks/settings'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Select } from '../../components/ui/Form'
+import { errorText } from '../../lib/apiError'
 
 type ExamCreate = Model<'ExamCreate'>
 const TYPES = ['multiple_choice', 'true_false', 'fill_blank', 'short_answer', 'essay'] as const
@@ -240,7 +241,7 @@ export function ExamForm({
       )}
       {create.isError && (
         <p role="alert" className="text-sm text-danger">
-          {create.error.message}
+          {errorText(t, create.error)}
         </p>
       )}
       <Button

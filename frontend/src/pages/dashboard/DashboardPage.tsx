@@ -44,6 +44,7 @@ import {
 } from '../../lib/dates'
 import { startFocus, useFocus } from '../../lib/focusTimer'
 import type { Model } from '../../api/client'
+import { errorText } from '../../lib/apiError'
 
 const DISMISS_KEY = 'studymate.dismissedRisks'
 
@@ -517,7 +518,7 @@ function QuickAdd({ courses }: { courses: Course[] }) {
           </Link>
         </p>
       )}
-      {parse.isError && <ErrorState message={parse.error.message} />}
+      {parse.isError && <ErrorState message={errorText(t, parse.error)} />}
       {payload?.question && <p className="rounded-md bg-surface-2 px-4 py-3">{payload.question}</p>}
       {payload && payload.tasks.length > 0 && (
         <TaskConfirmCard

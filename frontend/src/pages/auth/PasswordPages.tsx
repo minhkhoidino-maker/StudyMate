@@ -6,6 +6,7 @@ import { useForgotPassword, useResetPassword } from '../../api/hooks/settings'
 import { EntranceScene } from '../../components/aquarium/TankWindow'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
+import { errorText } from '../../lib/apiError'
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -90,7 +91,9 @@ export function ResetPasswordPage() {
             required
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            error={mismatch ? t('auth.mismatch') : reset.isError ? reset.error.message : undefined}
+            error={
+              mismatch ? t('auth.mismatch') : reset.isError ? errorText(t, reset.error) : undefined
+            }
           />
           <Button type="submit" disabled={reset.isPending || mismatch}>
             {t('auth.resetButton')}

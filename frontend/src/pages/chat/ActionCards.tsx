@@ -31,6 +31,7 @@ import {
   TaskDeleteCard,
   TaskUpdateCard,
 } from './ChatActionCards'
+import { errorText } from '../../lib/apiError'
 
 /** Renders the confirm card of an answer. Nothing changes until the user presses its button. */
 export function ActionCardView({ card }: { card: ActionCard }) {
@@ -222,7 +223,7 @@ function InlineQuiz({ attemptId }: { attemptId: number }) {
       )}
       {check.isError && (
         <p role="alert" className="text-sm text-danger">
-          {check.error.message}
+          {errorText(t, check.error)}
         </p>
       )}
       {feedback === null ? (
