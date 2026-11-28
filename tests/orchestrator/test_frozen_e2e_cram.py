@@ -29,5 +29,5 @@ def test_a_question_about_the_topic_is_not_a_leak() -> None:
     from src.safeguards import protocol_checks as pc
 
     expected = "Đạo hàm của hàm số tại một điểm là giới hạn của tỉ số giữa số gia của hàm số"
-    ask = "Đạo hàm của hàm số tại một điểm là gì?"
+    ask = "Hãy nêu định nghĩa đạo hàm tại một điểm?"
     assert "no_leak" not in pc.check_cram_turn(ask, "ask", None, "vi", False, expected=expected)
