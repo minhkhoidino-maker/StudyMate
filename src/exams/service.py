@@ -880,8 +880,9 @@ def grade_essay(question: Question, answer: str) -> Answer:
     vietnamese = grading.is_vietnamese(question.text + question.correct_answer)
     rubric = question.rubric or grading.default_rubric(vietnamese)
     share = grading.coverage(question.correct_answer, answer)
-    # Hard tier grades essays with fallback to cheap chain.
-    grade_prompt = f"{render_card('exam_grade_essay')}\n\n---\n\n{load_prompt('exam_protocol')}"
+    # The card and _rules.md already carry the rubric rules; exam_protocol.md would push the prompt
+    # over small free-tier limits (Groq 8000 tokens/minute). Hard tier, with fallback to the chain.
+    grade_prompt = render_card("exam_grade_essay")
     grade, _failed, _how = proto_checks.run_json_card(
         get_llm(tier="hard"),
         grade_prompt,

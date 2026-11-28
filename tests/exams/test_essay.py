@@ -41,7 +41,7 @@ def _essay_exam(client: TestClient) -> tuple[int, int]:
 
 def _grade(scores: tuple[float, float], confidence: float = 0.9):
     def fixture(system, user):
-        assert "<rubric>" in user and "Exam protocol" in system
+        assert "<rubric>" in user and "rubric" in system.lower()
         return EssayGrade(
             scores=[  # out of order on purpose: matched by name
                 RubricScore(name="clear steps", score=scores[1], comment="ok"),
