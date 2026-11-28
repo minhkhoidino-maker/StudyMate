@@ -15,6 +15,7 @@ from src.core.config import get_settings
 from src.core.errors import AppError
 from src.core.security import hash_password, hash_token, new_token, verify_password
 from src.db import utcnow
+from src.library.service import delete_user_files
 from src.models.schemas import (
     Attempt,
     Conversation,
@@ -35,7 +36,6 @@ from src.models.schemas import (
 from src.models.tables import (
     AttemptRow,
     AuthSessionRow,
-    ChunkRow,
     ConversationRow,
     CourseRow,
     ExamRow,
@@ -44,6 +44,7 @@ from src.models.tables import (
     NotificationRow,
     PasswordResetRow,
     QuestionRow,
+    SafetyEventRow,
     StoredFileRow,
     StudyPlanRow,
     StudyPreferencesRow,
@@ -51,7 +52,6 @@ from src.models.tables import (
     TaskRow,
     UserRow,
 )
-from src.retrieval.search import remove_chunks
 
 log = logging.getLogger("studymate.mail")
 RESET_MINUTES = 30  # ACC-05: link valid 30 min, single use
@@ -205,10 +205,9 @@ def delete_account(db: Session, user: UserRow, confirm: str) -> None:
         raise AppError("VALIDATION_ERROR", 'Type "DELETE" to confirm', 422)
     if user.is_demo:
         raise AppError("DEMO_READ_ONLY", "The demo account is read-only", 403)
-    files = _rows(db, StoredFileRow, StoredFileRow.user_id == user.id)
-    chunks = _rows(db, ChunkRow, ChunkRow.file_id.in_([f.id for f in files]))
-    remove_chunks(db, chunks)  # the FTS index is not covered by foreign-key cascades
-    for f in files:
-        Path(f.storage_path).unlink(missing_ok=True)
+    # files, the text read from photos and FTS rows are not covered by foreign-key cascades
+    delete_user_files(db, user.id)
+    # the red-team log keeps user_id SET NULL; the lead decided it goes with the account (BUG-07)
+    db.execute(delete(SafetyEventRow).where(SafetyEventRow.user_id == user.id))
     db.delete(user)  # every other table cascades on users.id
     db.commit()
