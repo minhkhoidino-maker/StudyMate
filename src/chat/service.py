@@ -75,6 +75,7 @@ def send_message(
         sources=[s.model_dump() for s in response.sources],
         action=response.action.model_dump(mode="json") if response.action else None,
         web_sources=[w.model_dump() for w in response.web_sources],
+        parts=[p.model_dump(mode="json") for p in response.parts],  # v1.17: CHT-17
     )
     db.add(message)
     db.flush()
