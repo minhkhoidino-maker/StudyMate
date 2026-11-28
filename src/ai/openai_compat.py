@@ -23,6 +23,7 @@ class OpenAICompatClient(LLMClient):
 
     name = "openai"
     json_mode = True  # sends response_format for JSON; off where the service rejects it
+    send_temperature = True  # off where the model rejects `temperature` (newer Claude models)
     picks_model = False  # True: an empty model is chosen by _pick_model on the first call
 
     def __init__(self) -> None:
@@ -67,12 +68,13 @@ class OpenAICompatClient(LLMClient):
         self._ensure_model()
         body: dict = {
             "model": self.model,
-            "temperature": 0.2,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
         }
+        if self.send_temperature:
+            body["temperature"] = 0.2
         if json_mode and self.json_mode:
             body["response_format"] = {"type": "json_object"}
         for attempt in range(RELAY_RETRIES + 1):
@@ -106,7 +108,6 @@ class OpenAICompatClient(LLMClient):
         self._ensure_model()
         body: dict = {
             "model": self.model,
-            "temperature": 0.2,
             "stream": True,
             "stream_options": {"include_usage": True},
             "messages": [
@@ -114,6 +115,8 @@ class OpenAICompatClient(LLMClient):
                 {"role": "user", "content": user},
             ],
         }
+        if self.send_temperature:
+            body["temperature"] = 0.2
         whole = False
         try:
             with httpx.stream(
@@ -344,6 +347,9 @@ class UserKeyClient(OpenAICompatClient):
     def __init__(self, provider: str, api_key: str, model: str, user_id: int = 0) -> None:
         self.name = f"user{user_id}-{provider}"
         self._settings = (USER_KEY_URLS[provider], api_key, model)
+        if provider == "anthropic":  # Claude rejects `temperature` and ignores response_format
+            self.send_temperature = False
+            self.json_mode = False
         super().__init__()
 
     def _config(self) -> tuple[str, str, str]:
@@ -354,6 +360,8 @@ class HardTierClient(OpenAICompatClient):
     """Hard tier client (e.g. Claude Sonnet) configured from HARD_LLM_* settings."""
 
     name = "hard-tier"
+    send_temperature = False  # newer Claude models answer 400 "`temperature` is deprecated"
+    json_mode = False  # the prompt asks for JSON and generate_json validates it
 
     def __init__(self, base_url: str, api_key: str, model: str) -> None:
         self._settings = (base_url, api_key, model)
