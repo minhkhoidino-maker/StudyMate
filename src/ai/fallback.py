@@ -3,7 +3,8 @@
 - Text and JSON: the first provider that answers wins. A provider that fails (quota 429, server
   error, timeout, wrong key) rests for LLM_COOLDOWN_S seconds, so later requests start with the
   next one instead of waiting on the same error again.
-- Images: only providers that can read images (Gemini) are tried.
+- Images: only providers that can read images are tried: Gemini, then the hard tier (Claude)
+  when get_llm(vision=True) adds it at the end (LIB-15, 2026-11-28).
 - Embeddings: always the first provider that has them, never a fallback. Vectors from two
   providers cannot be compared, so mixing them would break search; on failure, search uses keywords.
 - A provider without a key in .env is left out when the client is built; when none has a key,
@@ -41,7 +42,8 @@ class FallbackClient(LLMClient):
         self,
         names: list[str],
         first: list[LLMClient] | None = None,
-        hard_name: str | None = None,  # ADR 0016: the name of the hard-tier client in `first`
+        hard_name: str | None = None,  # ADR 0016: the name of the hard-tier client
+        last: list[LLMClient] | None = None,  # LIB-15: tried after the team's providers
     ) -> None:
         super().__init__()
         self._hard_name = hard_name
@@ -58,7 +60,12 @@ class FallbackClient(LLMClient):
         if len(self.clients) == own:  # no team key: answer offline instead of failing every request
             log.warning("No AI provider has a key; using the offline stub")
             self.clients.append(_provider("stub")())
+        self.clients += list(last or [])
         self.answered_by = ""  # name of the provider that gave the last answer
+
+    def answered_name(self) -> str:
+        """The provider that gave the last answer (CHT-11)."""
+        return self.answered_by or self.name
 
     @classmethod
     def reset(cls) -> None:
@@ -98,7 +105,7 @@ class FallbackClient(LLMClient):
         self._resting_until.pop(client.name, None)
         self.answered_by = client.name
         # Flag when a hard-tier request fell back to cheap.
-        if self._hard_name and client.name != self._hard_name:
+        if self._hard_name and self.tier == "hard" and client.name != self._hard_name:
             self.tier_fallback = True
 
     def _first_answer(self, clients: list[LLMClient], hook: str, *args):

@@ -235,9 +235,7 @@ def _supervise_questions(
             f"{q.text}\noptions: {q.options}\nkey: {q.correct_answer}\n</q>"
             for i, q in enumerate(chunk_qs, 1)
         ]
-        used_chunks = {
-            cid: by_id[cid] for q in chunk_qs if (cid := q.source_chunk_id) in by_id
-        }
+        used_chunks = {cid: by_id[cid] for q in chunk_qs if (cid := q.source_chunk_id) in by_id}
         src_block = _source_block(list(used_chunks.values()), names)
         user = f"{chr(10).join(q_lines)}\n\n{src_block}".strip()
         batch, _failed, _how = proto_checks.run_json_card(
@@ -1043,7 +1041,8 @@ def read_answer_photo(
     if len(data) > MAX_PHOTO_MB * 1024 * 1024:
         raise AppError("FILE_TOO_LARGE", f"Photos up to {MAX_PHOTO_MB} MB", 413)
     try:
-        return get_llm().read_image(load_prompt("read_handwriting"), data, mime_type, OcrResult)
+        reader = get_llm(vision=True)  # Gemini, then the hard tier when configured (LIB-15)
+        return reader.read_image(load_prompt("read_handwriting"), data, mime_type, OcrResult)
     except LLMError as exc:
         raise AppError(
             "AI_UNAVAILABLE", "Reading a photo needs the AI; type the answer", 503
