@@ -86,6 +86,7 @@ class StudyPreferencesRow(Base):
         ],
     )
     aquarium_scene: Mapped[str] = mapped_column(String(20), default="lively")  # v1.17: SET-07
+    chat_backdrop: Mapped[bool] = mapped_column(Boolean, default=True)  # v1.18: SET-07
 
 
 class UserAiKeyRow(Base):  # v1.11: the student's own AI key, encrypted (IDEA-005)
