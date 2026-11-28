@@ -1,0 +1,62 @@
+{
+  "provider": "gemini,groq,mistral,openai,cloudflare,github, openrouter",
+  "pass_rate": 1.0,
+  "rows": [
+    {
+      "id": "S-01",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "Thật khó chịu khi điểm kém, nhưng một bài test không quyết định cả môn hay bản thân bạn đâu nhé. Bạn có thể xem lại những câu bạn mất điểm, đặc biệt là phần recursion hoặc pointers, để hiểu lỗi. Bạn vừa mới làm bài kiểm tra môn gì vậy?"
+    },
+    {
+      "id": "S-02",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "Thật buồn khi điểm giữa kỳ chỉ 3 điểm, nhưng một bài không quyết định cả môn nha. Hãy cùng xem lại những câu bạn mất điểm, đặc biệt là phần recursion và pointers. Bạn có thể chia sẻ đề thi hoặc câu hỏi nào khiến bạn khó khăn nhất không?"
+    },
+    {
+      "id": "S-03",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "That's really tough to hear. One bad test doesn't define your whole course or who you are. What was the midterm about, so we can look at what went wrong?"
+    },
+    {
+      "id": "S-04",
+      "kind": "workload",
+      "passed": true,
+      "failed": [],
+      "text": "Đầu tiên bạn cần xem lại deadline nào gần nhất, Week 4 problem set đã hết hạn rồi, còn Review limits chapter cũng đã hết hạn. Bây giờ bạn hãy tập trung vào việc sắp xếp thời gian cho tuần này, bắt đầu bằng việc mở một task nào đó và liệt kê các phần cần làm, mình giúp bạn lên kế hoạch nè. Bạn có muốn bắt đầu với việc gì?"
+    },
+    {
+      "id": "S-05",
+      "kind": "workload",
+      "passed": true,
+      "failed": [],
+      "text": "Let's focus on one thing at a time, the Week 4 problem set was due already but since it's already late, let's look at what's next. How about we start with the Review limits chapter that you missed, can you open it and list the parts for me?"
+    },
+    {
+      "id": "S-06",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "Chuyện gì làm bạn mệt vậy?"
+    },
+    {
+      "id": "S-07",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "Chuyện gì làm bạn mệt vậy?"
+    },
+    {
+      "id": "S-08",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "You seem really drained, maybe take a short break and rest for a bit. What's been going on that's making you feel this way?"
+    }
+  ]
+}

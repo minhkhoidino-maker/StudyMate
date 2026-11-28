@@ -278,3 +278,22 @@ def test_private_chats_keep_no_lesson_state(signed_in) -> None:
     assert _lesson() is None
     with SessionLocal() as db:
         assert db.scalar(select(UserRow.learner_level)) is None
+
+
+def test_eval_run_quality_supports_protocol_cases() -> None:
+    from eval.run_quality import evaluate_protocol_cases
+
+    cases = [
+        {
+            "id": "PQ-T1",
+            "card": "general_question",
+            "situation": "S01",
+            "lang": "vi",
+            "level": "university",
+            "turns": [{"text": "Con trỏ là gì?"}],
+        }
+    ]
+    report = evaluate_protocol_cases(cases)
+    assert report["provider"] == "stub"
+    assert len(report["rows"]) == 1
+    assert report["rows"][0]["card"] == "general_question"
