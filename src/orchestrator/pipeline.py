@@ -20,14 +20,17 @@ press calls the module endpoint (docs/api.md "Action cards").
 """
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMClient, LLMError, load_prompt
 from src.models.schemas import (
     ChatStreamStep,
+    FileStatus,
     LearnerLevel,
     LessonKind,
     ProtocolChoice,
@@ -39,7 +42,7 @@ from src.models.schemas import (
     TextPart,
     Urgency,
 )
-from src.models.tables import LessonStateRow, SafetyEventRow, UserRow
+from src.models.tables import LessonStateRow, MessageRow, SafetyEventRow, StoredFileRow, UserRow
 from src.orchestrator import handlers, teaching
 from src.orchestrator.memory import (
     GUIDED_MESSAGES,
@@ -263,6 +266,45 @@ HANDLERS: dict[Route, Callable[[Context], Response]] = {
 }
 
 
+ATTACH_WAIT_S = 20.0  # how long a message waits for a file that is still being read (CHT-07)
+
+
+def _taught_earlier(db: Session, request: Request) -> bool:
+    """True when the student asked to be taught in a recent message of this conversation: guided
+    tutor mode stays on without a toggle (CHT-14)."""
+    texts = db.scalars(
+        select(MessageRow.text)
+        .where(MessageRow.conversation_id == request.conversation_id, MessageRow.role == "user")
+        .order_by(MessageRow.id.desc())
+        .limit(GUIDED_MESSAGES // 2)
+    ).all()
+    return any(asks_to_be_taught(text) for text in texts)
+
+
+def _attached_still_processing(db: Session, user: UserRow, request: Request) -> bool:
+    """Wait up to ATTACH_WAIT_S for the attached files to be read; True if one still is.
+
+    The browser waits too, but a fast sender (or the API) can send a file the Library has not
+    finished: without this the lesson or answer started without the file's passages (CHT-07).
+    """
+
+    def processing() -> bool:
+        db.commit()  # free SQLite's write lock for the background job, and see its result
+        rows = db.scalars(
+            select(StoredFileRow.status).where(
+                StoredFileRow.id.in_(request.attached_file_ids), StoredFileRow.user_id == user.id
+            )
+        ).all()
+        return any(status == FileStatus.processing.value for status in rows)
+
+    deadline = time.monotonic() + ATTACH_WAIT_S
+    while processing():
+        if time.monotonic() >= deadline:
+            return True
+        time.sleep(0.4)
+    return False
+
+
 def run(
     db: Session,
     user: UserRow,
@@ -280,8 +322,20 @@ def run(
     release_lock_before_llm(db, llm, hard_llm)
     if progress is not None:
         progress(ChatStreamStep.understanding)
-    if not request.guided and asks_to_be_taught(request.text):
+    if not request.guided and (
+        asks_to_be_taught(request.text) or _taught_earlier(db, request)
+    ):  # no toggle in the UI: the words (or an earlier "teach me") switch it on
         request = request.model_copy(update={"guided": True})
+    if request.attached_file_ids and _attached_still_processing(db, user, request):
+        return (
+            Response(
+                route=Route.explain,
+                text=msg("file_processing", conversation_language(request.text, [], user.language)),
+            ),
+            RouteDecision(
+                route=Route.explain, confidence=1.0, decided_by="rules", reason="file processing"
+            ),
+        )
     # v1.17 (CHT-17): a lesson, drill or solve session in progress keeps its card
     lesson = None
     if user.save_chat_history:

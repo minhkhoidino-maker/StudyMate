@@ -106,3 +106,20 @@ export function linkCitations(text: string, sources: SourceRef[], pageLabel: str
     return pieces.join(' ')
   })
 }
+
+/** A response whose sources are worth showing: it used passages of the student's files. Level
+ *  checks, diagnostic questions, file choices and clarifying questions only ask something, so
+ *  they carry no source chips (CHT-01, CHT-17). */
+export function showsSources(
+  response:
+    | {
+        route: string
+        sources: unknown[]
+        parts?: readonly { kind: string; purpose?: string }[] | null
+      }
+    | undefined,
+): boolean {
+  if (!response || response.sources.length === 0 || response.route === 'clarify') return false
+  const asks = ['diagnostic', 'self_rating', 'pick_part', 'pick_file', 'learn_intent']
+  return !(response.parts ?? []).some((p) => p.kind === 'choices' && asks.includes(p.purpose ?? ''))
+}

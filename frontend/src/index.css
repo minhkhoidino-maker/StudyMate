@@ -80,6 +80,16 @@ body {
   outline-offset: 2px;
 }
 
+/* The chat composer shows one focus ring, on its rounded frame, not a square one on the textarea
+   inside it (AGENTS 7.7: still visible for keyboard users) */
+.composer-field:focus-visible {
+  outline: none;
+}
+.composer:has(.composer-field:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 /* CHT-01: a long formula scrolls sideways inside its answer instead of widening the chat */
 .chat-markdown .katex-display {
   overflow-x: auto;
