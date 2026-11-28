@@ -108,9 +108,12 @@ def extract_pages(path: Path, file_type: str) -> list[str]:
     elif file_type == "docx":
         return _docx_pages(path)
 
-    elif file_type in ("txt", "md") or file_type in CODE_FILE_TYPES:
-        # v1.17, LIB-14: code is read as plain text for now (pages cut at line ends)
+    elif file_type in ("txt", "md"):
         return _split_text(path.read_text(encoding="utf-8", errors="replace"))
+
+    elif file_type in CODE_FILE_TYPES:
+        # LIB-14: code pages keep their leading indentation
+        return _split_code_pages(path.read_text(encoding="utf-8", errors="replace"))
 
     else:
         raise ValueError(f"unsupported file type: {file_type}")
