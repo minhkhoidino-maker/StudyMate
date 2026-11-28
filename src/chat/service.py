@@ -125,11 +125,16 @@ SUGGESTIONS = {
 
 def suggested_prompts(db: Session, user: UserRow) -> list[str]:
     """Four prompts built from rules on deadlines, files and weak topics, not the LLM (CHT-13)."""
-    from src.planner.service import list_tasks, weak_topics
+    from src.planner.service import active_course_ids, list_tasks, weak_topics
 
     text = SUGGESTIONS.get(user.language, SUGGESTIONS["en"])
     prompts = []
-    open_tasks = [t for t in list_tasks(db, user) if t.status != "done" and t.deadline > utcnow()]
+    active = set(db.scalars(active_course_ids(user)))  # archived courses are not suggested
+    open_tasks = [
+        t
+        for t in list_tasks(db, user)
+        if t.status != "done" and t.deadline > utcnow() and t.course_id in active
+    ]
     if open_tasks:
         prompts.append(text["plan"].format(title=open_tasks[0].title))
     weak = weak_topics(db, user)

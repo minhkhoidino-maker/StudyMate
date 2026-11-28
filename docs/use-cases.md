@@ -4,6 +4,9 @@ Source: "StudyMate Web App Spec" (Oct 25, 2026, @Khôi). This file is the machin
 for the team. **IDs are permanent**: reference them in branches, commits, tests and issues.
 "Accept" lists the rules a reviewer checks; they are the acceptance criteria.
 
+Audience: every student, primary, middle and high school and university (widened from university
+students by the lead on 2026-11-27, [ADR 0018](decisions/0018-teaching-protocols.md)).
+
 Priority: **Must** = MVP by week 5 (course requirements R1–R8). **Should** = weeks 6–8 once Musts
 are stable. **Could** = only after evaluation is done; drop freely.
 
@@ -38,6 +41,7 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | ACC-09 | Google sign-in | Could | – | L | **Deferred (lead, 2026-10-26):** email/password accounts (ACC-01–05) are the sign-in method; Google sign-in may be added later by the team, only after email/password is stable |
 | ACC-10 | Export / delete my data | Could | – | L+M3 | ZIP (JSON + files); delete after typing "DELETE"; show what will be removed; removes chunks and logs |
 | ACC-11 | Guest account | Should | 3 | L | "Continue as guest" → new private, writable account (name "Guest", random `guest-…@guest.example.com`, unknown password) with sample courses, tasks and weekly free time; onboarding skipped; 7-day cookie; signing out ends it for good; off with `GUEST_ENABLED=false` |
+| ACC-12 | Learner level | Should | 9 | L | Added 2026-11-27 ([ADR 0018](decisions/0018-teaching-protocols.md)). Level primary / middle / high / university, inferred by the AI from what the student posts and saved on the account (proposed field `User.learner_level`, needs a `schema:` PR); a chip shows the level and lets the student correct it; the student's correction wins over the AI's guess; prompts use the level for wording, sentence length and examples (Agent 1's framework §3) |
 
 ## 2. Dashboard (DSH)
 
@@ -68,6 +72,8 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | CHT-12 | Voice input | Could | – | M5 | Browser speech recognition (vi + en); text editable before send |
 | CHT-13 | Suggested prompts | Could | – | M5+M2 | 4 prompts from rules on deadlines, not from the LLM |
 | CHT-14 | Guided tutor mode (1-1) | Could | – | L | "Guide me" toggle; AI asks one question at a time and gives hints in steps (hint → partial step → full explanation only after the student tries); graded homework is never solved in full (same policy as CHT-05); cites the user's files when it uses them; *2026-11-20: teacher rules (hints first, check understanding) and the supporter role built without a toggle, see IDEA-004*; *2026-11-21: built as the "Học từng bước" toggle (asks first, one step + one question per turn, the last 6 messages as memory, up to 16 since 2026-11-23, full solution only when asked or after two attempts), see ADR 0009* |
+| CHT-17 | Lesson tab in the side chat | Should | 9 | L | Added 2026-11-27 ([ADR 0018](decisions/0018-teaching-protocols.md)). A "lesson" tab in the existing Ask StudyMate panel shows the current lesson's plan as a navigable tree of units with a time estimate each, the terms learned so far with their pages, and the current unit; check-question answers, quiz answers before submit and reference solutions never reach the browser; loading, empty and error states; side panel at 1280 px, bottom sheet at 360 px. Data from a proposed endpoint (`GET /chat/conversations/{id}/lesson`, not in api.md yet) |
+| CHT-18 | Need the answer or want to learn? | Should | 9 | L | Added 2026-11-27 (ADR 0018). When code cannot tell whether a task is graded, the AI asks one question with two choices ("I need the answer" / "I want to learn") before answering; graded work is never solved in full whatever the choice (CHT-05, ADR 0009) |
 
 ## 4. Schedule (SCH). Main deterministic capability (R2)
 
@@ -144,6 +150,8 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | LIB-11 | Shared course library (dropped) | – | – | M3 | Dropped by the lead on 2026-11-26 ([ADR 0015](decisions/0015-drop-shared-library.md)): every file belongs to one student. Was: read-only for all; `user_id = None`; source, license, date shown |
 | LIB-12 | Highlight + note | Could | – | M3 | Private, searchable notes |
 | LIB-13 | Photo of handwritten notes | Could | – | M3 | Upload PNG/JPG/WEBP → Gemini reads the text (via `src/ai/llm.py`) → indexed like any file; confidence shown, warning below 0.6; without the AI the file fails with a Retry hint |
+| LIB-14 | Upload code files | Should | 9 | L | Added 2026-11-27 (ADR 0018). Source files (Agent 1 proposes py, js, ts, java, c, cpp, cs, go) upload like TXT, ≤ 20 MB and within the quota; chunked by lines, citations give line ranges; the code is read, never run; the injection scan (LIB-03) runs on it |
+| LIB-15 | Read a diagram | Could | 9 | L | Added 2026-11-27 (ADR 0018). A picture of a diagram (workflow, flowchart, sequence) is read by the AI (through `src/ai/llm.py`) into text that keeps boxes, arrows and labels, not one `[diagram: …]` line; indexed like LIB-13 photos; confidence shown; without the AI the file fails with a Retry hint |
 
 ## 7. Progress (PRG)
 
@@ -166,6 +174,7 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | NTF-02 | Deadline alert | Should | 7 | M5 | 3 days and 1 day before + when at risk; no duplicates (`dedupe_key`) |
 | NTF-03 | Notification center | Should | 6 | M5 | Newest first, mark read / all read, link to page, keep 30 days |
 | NTF-04 | Email digest | Could | – | M5 | **Not done (skipped by lead, 2026-10-26):** needs a mail account and a weekly scheduler the local MVP does not have. The weekly report on Progress (PRG-04) shows the same information. `NotificationPreferences.email_digest` exists but nothing reads it; the Settings switch is hidden |
+| NTF-05 | 2-hour deadline alert | Should | 9 | L | Added 2026-11-27. A last alert 2 hours before a task's deadline when the task is not done, in-app + browser (only after permission); no duplicates (`dedupe_key`); not sent for done tasks or deadlines already past |
 
 ## 9. Settings (SET)
 
@@ -176,6 +185,7 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | SET-03 | Appearance + language | Should | 6 | M5 | Light/dark/system; vi/en UI; assistant replies in the language the user writes in |
 | SET-04 | Notification preferences | Should | 7 | M5 | Toggle per type, lead time |
 | SET-05 | Privacy controls | Should | 7 | M5 | Shows what is sent to the AI (only retrieved passages, never whole files); toggle chat history saving; link to ACC-10 |
+| SET-07 | Aquarium scenes | Could | 9 | L | Added 2026-11-27 ([ADR 0017](decisions/0017-penguin-aquarium-theme.md)). "Aquarium scenes: lively / calm / off" stored on the account (proposed field, needs a `schema:` PR); off = still pictures only, as under `prefers-reduced-motion`; the system's reduced-motion setting always wins |
 
 ## 10. Wellbeing (WEL)
 
@@ -199,7 +209,10 @@ Added 2026-10-30 (proposed by Khoa (M4), approved by lead; owners not assigned y
 If week 4 slips, cut first: non-MC question types, drag-and-drop, onboarding step 4.
 
 Count: 33 Must, 41 Should, 28 Could = 102 (counted 2026-11-20, after EXM-16–25 and PRG-05–08 were
-added). SET-01 is counted Must in the spec.
+added). SET-01 is counted Must in the spec. Since 2026-11-27: 33 Must, 46 Should, 30 Could = 109,
+after ACC-12, CHT-17, CHT-18, LIB-14, LIB-15, NTF-05 and SET-07 were added. CHT-15, CHT-16 and
+SET-06 are skipped on purpose: those IDs were already used in branch names
+(`m2/cht-15-longer-memory`, `m2/cht-16-web-search`, `m2/set-06-user-ai-key`).
 
 ## Build status
 
@@ -213,6 +226,7 @@ the lead's scaffold sessions (rows 1–11). Member 3 (Quan) first built in PR #4
 🟡 partly: an acceptance rule fails or is missing · ⬜ not built · ⏸ deferred or skipped by the lead
 
 Totals: ✅ 92 · 🟡 4 · ⬜ 3 · ⏸ 3 = 102 (after LIB-11 was dropped on 2026-11-26, row 105).
+Since 2026-11-27: ✅ 92 · 🟡 4 · ⬜ 10 · ⏸ 3 = 109 (seven new use cases, not built).
 
 | ID | Status | Built by | Notes from the 2026-11-20 check |
 |---|---|---|---|
@@ -227,6 +241,7 @@ Totals: ✅ 92 · 🟡 4 · ⬜ 3 · ⏸ 3 = 102 (after LIB-11 was dropped on 20
 | ACC-09 | ⏸ | – | Deferred by the lead (2026-10-26) |
 | ACC-10 | ✅ | Khôi (r4, r5) | |
 | ACC-11 | ✅ | Khôi (r3); Phong (r18) | |
+| ACC-12 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
 | DSH-01 | ✅ | Khôi (r5) | |
 | DSH-02 | ✅ | Khôi (r5); Phong (r19, r21, r25) | |
 | DSH-03 | ✅ | Khôi (r4, r5); Phong (r21, r25) | |
@@ -247,6 +262,8 @@ Totals: ✅ 92 · 🟡 4 · ⬜ 3 · ⏸ 3 = 102 (after LIB-11 was dropped on 20
 | CHT-12 | ✅ | Khôi (r5) | |
 | CHT-13 | ✅ | Khôi (r4, r5); Khôi (r49) | Fixed 2026-11-21 (r49): a new account takes the language chosen on the landing page, and signing in switches the UI to the account language |
 | CHT-14 | ⬜ | Use case written by Khoa (r12) | Not built |
+| CHT-17 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
+| CHT-18 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
 | SCH-01 | ✅ | Khôi (r5); Phong (r17, r22, r24, r37, r38) | |
 | SCH-02 | ✅ | Khôi (r4, r5); Phong (r30, r32–36) | |
 | SCH-03 | ✅ | Khôi (r4, r5); Phong (r17, r26, r27); Khôi (r49) | Fixed 2026-11-21 (r49): the untouched grid now counts as free time (see ACC-06); grid cells are read out with the day name ("Monday 06:00 Free") |
@@ -299,6 +316,8 @@ Totals: ✅ 92 · 🟡 4 · ⬜ 3 · ⏸ 3 = 102 (after LIB-11 was dropped on 20
 | LIB-11 | ⏸ | Khôi (r4); Quan (r104) | Dropped by the lead on 2026-11-26 (ADR 0015); removed in PR #46 and its follow-up (r105) |
 | LIB-12 | 🟡 | Khôi (r6) | Notes are kept in the browser only; the student cannot highlight text (only cited passages are highlighted) |
 | LIB-13 | ✅ | Khôi (r7) | |
+| LIB-14 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
+| LIB-15 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
 | PRG-01 | ✅ | Khôi (r4, r5) | |
 | PRG-02 | ✅ | Khôi (r4, r5); Khoa (r43) | |
 | PRG-03 | 🟡 | Khôi (r4, r5) | The course card opens the Schedule but does not filter it by course |
@@ -311,10 +330,12 @@ Totals: ✅ 92 · 🟡 4 · ⬜ 3 · ⏸ 3 = 102 (after LIB-11 was dropped on 20
 | NTF-02 | ✅ | Khôi (r4) | |
 | NTF-03 | ✅ | Khôi (r5); Khôi (r49) | Fixed 2026-11-21 (r49): texts follow the account language, which now matches the UI (see CHT-13) |
 | NTF-04 | ⏸ | – | Skipped by the lead (r8) |
+| NTF-05 | ⬜ | – | Added 2026-11-27; not built |
 | SET-01 | ✅ | Khôi (r1, r5); Khôi (r49) | Fixed 2026-11-21 (r49): an active course code can't be added twice (warning while typing, `COURSE_CODE_TAKEN` from the server); colour buttons have names |
 | SET-02 | ✅ | Khôi (r5); Phong (r21, r24, r25) | |
 | SET-03 | ✅ | Khôi (r5); Phong (r38); Khôi (r49) | Fixed 2026-11-21 (r49): the landing-page language is saved to a new account |
 | SET-04 | ✅ | Khôi (r4, r5) | |
 | SET-05 | ✅ | Khôi (r5) | |
+| SET-07 | ⬜ | – | Added 2026-11-27 (ADR 0017); not built |
 | WEL-01 | ⬜ | Use case written by Khoa (r12) | Not built, no owner |
 | WEL-02 | ⬜ | Use case written by Khoa (r12) | Not built, no owner |

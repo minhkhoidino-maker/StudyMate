@@ -262,7 +262,8 @@ async def read_answer_photo(
     db: Session = Depends(get_db),
 ) -> OcrResult:
     """Read a photo of a handwritten essay answer into editable text; saves nothing (EXM-25)."""
-    data = await file.read()
+    # never more than one byte past the limit, which is enough to refuse it (R7, BUG-23)
+    data = await file.read(service.MAX_PHOTO_MB * 1024 * 1024 + 1)
     return service.read_answer_photo(
         db, user, attempt_id, question_id, data, file.content_type or ""
     )

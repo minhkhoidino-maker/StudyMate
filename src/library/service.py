@@ -33,7 +33,16 @@ from src.models.schemas import (
     StoredFileUpdate,
     TermItem,
 )
-from src.models.tables import ChunkRow, CourseRow, FolderRow, SafetyEventRow, StoredFileRow, UserRow
+from src.models.tables import (
+    AttemptRow,
+    ChunkRow,
+    CourseRow,
+    FolderRow,
+    QuestionRow,
+    SafetyEventRow,
+    StoredFileRow,
+    UserRow,
+)
 from src.retrieval.search import STOPWORDS, _fold, index_chunks, remove_chunks
 from src.safeguards.injection import scan_text
 
@@ -222,12 +231,15 @@ def save_upload(
     return row
 
 
-def _clear_chunks(db: Session, row: StoredFileRow) -> None:
-    chunks = list(db.scalars(select(ChunkRow).where(ChunkRow.file_id == row.id)))
+def _drop_chunks(db: Session, chunks: list[ChunkRow]) -> None:
     remove_chunks(db, chunks)
     for chunk in chunks:
         db.delete(chunk)
     db.flush()
+
+
+def _clear_chunks(db: Session, row: StoredFileRow) -> None:
+    _drop_chunks(db, list(db.scalars(select(ChunkRow).where(ChunkRow.file_id == row.id))))
 
 
 MIME_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
@@ -269,10 +281,13 @@ def process_file(file_id: int) -> None:
         if row is None:
             return
         try:
-            _clear_chunks(db, row)
+            # Old chunks go only after the new ones exist, so a re-processed file never reuses
+            # their ids and nothing that still cites an old id points at another passage (BUG-10).
+            old_chunks = list(db.scalars(select(ChunkRow).where(ChunkRow.file_id == row.id)))
             if row.file_type in IMAGE_FILE_TYPES:
                 failure = _read_photo(row)
                 if failure:
+                    _drop_chunks(db, old_chunks)
                     row.status, row.error = FileStatus.failed.value, failure
                     db.commit()
                     return
@@ -289,6 +304,7 @@ def process_file(file_id: int) -> None:
                 chunk.chunk_index = i
                 chunk.flagged = bool(scan_text(chunk.text))
             if not chunks:
+                _drop_chunks(db, old_chunks)
                 row.status, row.error = FileStatus.failed.value, "No text found"
                 db.commit()
                 return
@@ -304,6 +320,7 @@ def process_file(file_id: int) -> None:
             db.add_all(chunks)
             db.flush()
             index_chunks(db, chunks)
+            _drop_chunks(db, old_chunks)
             row.flagged = any(c.flagged for c in chunks)
             if row.flagged:
                 found = next(scan_text(c.text) for c in chunks if c.flagged)
@@ -331,9 +348,68 @@ def process_file(file_id: int) -> None:
                 db.commit()
 
 
+def _closest_chunk(text: str, chunks: list[ChunkRow]) -> int:
+    """The id of the chunk that shares the most words with `text`; first one on a tie."""
+    wanted = set(re.findall(r"\w+", _fold(text)))
+    best = max(chunks, key=lambda c: (len(wanted & set(re.findall(r"\w+", _fold(c.text)))), -c.id))
+    return best.id
+
+
+def reprocess_files(file_type: str) -> int:
+    """Process every ready file of one type again after a parser change (BUG-10: DOCX pages),
+    keeping what cites its chunks: each old chunk maps to the new chunk of the same file that
+    shares the most words, and questions and attempt copies follow the map (LIB-02, LIB-05).
+    Run with `python -m src.seed --reprocess docx`. Returns the number of files."""
+    with SessionLocal() as db:
+        ids = list(
+            db.scalars(
+                select(StoredFileRow.id).where(
+                    StoredFileRow.file_type == file_type,
+                    StoredFileRow.status == FileStatus.ready.value,
+                )
+            )
+        )
+    for file_id in ids:
+        with SessionLocal() as db:
+            old = {
+                c.id: c.text
+                for c in db.scalars(select(ChunkRow).where(ChunkRow.file_id == file_id))
+            }
+            linked = {
+                q.id: q.source_chunk_id
+                for q in db.scalars(select(QuestionRow).where(QuestionRow.source_chunk_id.in_(old)))
+            }
+            row = db.get(StoredFileRow, file_id)
+            owner = row.user_id
+            row.summary = row.cheat_sheet = None  # both point at the old pages
+            db.commit()
+        process_file(file_id)
+        with SessionLocal() as db:
+            new = list(db.scalars(select(ChunkRow).where(ChunkRow.file_id == file_id)))
+            moved = (
+                {old_id: _closest_chunk(text, new) for old_id, text in old.items()} if new else {}
+            )
+            for question_id, old_id in linked.items():
+                db.get(QuestionRow, question_id).source_chunk_id = moved.get(old_id)
+            for attempt in db.scalars(select(AttemptRow).where(AttemptRow.user_id == owner)):
+                copies = attempt.questions or []
+                if any(q.get("source_chunk_id") in old for q in copies):
+                    attempt.questions = [
+                        {**q, "source_chunk_id": moved.get(q["source_chunk_id"])}
+                        if q.get("source_chunk_id") in old
+                        else q
+                        for q in copies
+                    ]
+            db.commit()
+    return len(ids)
+
+
 def retry_file(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
-    """Put a failed file back into processing (LIB-02)."""
+    """Put a failed file back into processing (LIB-02). Any other status is refused: rebuilding
+    the chunks of a ready file would take away the source of its exam questions (BUG-08)."""
     row = owned_file(db, user, file_id)
+    if row.status != FileStatus.failed.value:
+        raise AppError("FILE_NOT_FAILED", "Only a file that failed can be processed again", 409)
     row.status, row.error = FileStatus.processing.value, None
     db.commit()
     return row
@@ -360,6 +436,17 @@ def _delete_file_row(db: Session, row: StoredFileRow) -> None:
     Path(row.storage_path).unlink(missing_ok=True)
     ocr_path(Path(row.storage_path)).unlink(missing_ok=True)
     db.delete(row)
+
+
+def delete_user_files(db: Session, user_id: int) -> None:
+    """Delete every file of a user with its chunks, index rows, bytes and the text read from
+    photos, then the user's empty upload folder; does not commit (ACC-10, R7)."""
+    for row in db.scalars(select(StoredFileRow).where(StoredFileRow.user_id == user_id)).all():
+        _delete_file_row(db, row)
+    db.flush()
+    folder = get_settings().UPLOAD_DIR / str(user_id)
+    if folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
 
 
 def delete_shared_files(db: Session) -> int:
