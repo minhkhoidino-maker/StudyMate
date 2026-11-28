@@ -103,7 +103,8 @@ export interface paths {
     head?: never
     /**
      * Update Me
-     * @description Update profile, language or theme (ACC-07, SET-03).
+     * @description Update profile, language or theme (ACC-07, SET-03); a learner level sent here is the
+     *     student's own choice, which a later guess never overwrites (ACC-12).
      */
     patch: operations['update_me_api_v1_auth_me_patch']
     trace?: never
@@ -1878,6 +1879,17 @@ export interface components {
         [key: string]: unknown
       }
     }
+    /** ActionPart */
+    ActionPart: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'action'
+      /** Id */
+      id: string
+      card: components['schemas']['ActionCard']
+    }
     /**
      * ActionType
      * @enum {string}
@@ -1891,6 +1903,7 @@ export interface components {
       | 'task_delete'
       | 'session_change'
       | 'task_pick'
+      | 'session_create'
     /**
      * AiFeature
      * @enum {string}
@@ -2080,6 +2093,11 @@ export interface components {
       /** Sure */
       sure?: boolean | null
     }
+    /**
+     * AquariumScene
+     * @enum {string}
+     */
+    AquariumScene: 'lively' | 'calm' | 'off'
     /** AttemptCreate */
     AttemptCreate: {
       /** @default practice */
@@ -2255,6 +2273,7 @@ export interface components {
        * @default false
        */
       guided: boolean
+      choice?: components['schemas']['ChoiceAnswer'] | null
     }
     /** ChatStreamEvent */
     ChatStreamEvent: {
@@ -2268,6 +2287,8 @@ export interface components {
       /** Code */
       code?: string | null
       response?: components['schemas']['Response'] | null
+      /** Tool */
+      tool?: string | null
     }
     /**
      * ChatStreamKind
@@ -2278,7 +2299,55 @@ export interface components {
      * ChatStreamStep
      * @enum {string}
      */
-    ChatStreamStep: 'understanding' | 'searching_files' | 'searching_web' | 'writing'
+    ChatStreamStep:
+      | 'understanding'
+      | 'searching_files'
+      | 'searching_web'
+      | 'writing'
+      | 'planning_lesson'
+      | 'running_tool'
+      | 'checking_answer'
+      | 'rewriting'
+    /** ChoiceAnswer */
+    ChoiceAnswer: {
+      /** Part Id */
+      part_id: string
+      /** Value */
+      value: string
+    }
+    /** ChoiceOption */
+    ChoiceOption: {
+      /** Label */
+      label: string
+      /** Value */
+      value: string
+    }
+    /**
+     * ChoicePurpose
+     * @enum {string}
+     */
+    ChoicePurpose:
+      | 'diagnostic'
+      | 'self_rating'
+      | 'pick_part'
+      | 'pick_file'
+      | 'level'
+      | 'learn_intent'
+      | 'tree'
+      | 'decline'
+    /** ChoicesPart */
+    ChoicesPart: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'choices'
+      /** Id */
+      id: string
+      purpose: components['schemas']['ChoicePurpose']
+      /** Options */
+      options: components['schemas']['ChoiceOption'][]
+    }
     /** CoinEvent */
     CoinEvent: {
       /** Id */
@@ -2722,6 +2791,13 @@ export interface components {
       /** Detail */
       detail?: components['schemas']['ValidationError'][]
     }
+    /** HelpContact */
+    HelpContact: {
+      /** Label */
+      label: string
+      /** Number */
+      number: string
+    }
     /**
      * ItemKind
      * @enum {string}
@@ -2732,6 +2808,21 @@ export interface components {
      * @enum {string}
      */
     Language: 'vi' | 'en'
+    /**
+     * LearnerLevel
+     * @enum {string}
+     */
+    LearnerLevel: 'primary' | 'middle' | 'high' | 'university'
+    /**
+     * LessonKind
+     * @enum {string}
+     */
+    LessonKind: 'lesson' | 'cram' | 'solve'
+    /**
+     * LevelSource
+     * @enum {string}
+     */
+    LevelSource: 'inferred' | 'student'
     /** LoginRequest */
     LoginRequest: {
       /**
@@ -2768,6 +2859,20 @@ export interface components {
        * @default []
        */
       web_sources: components['schemas']['WebSource'][]
+      /**
+       * Parts
+       * @default []
+       */
+      parts: (
+        | components['schemas']['TextPart']
+        | components['schemas']['TermBlockPart']
+        | components['schemas']['UnitProgressPart']
+        | components['schemas']['UnitQuizPart']
+        | components['schemas']['ActionPart']
+        | components['schemas']['RevisitOfferPart']
+        | components['schemas']['ChoicesPart']
+        | components['schemas']['SafetyBannerPart']
+      )[]
       /**
        * Created At
        * Format: date-time
@@ -3100,6 +3205,26 @@ export interface components {
       /** Text */
       text: string
     }
+    /** QuizItemPublic */
+    QuizItemPublic: {
+      /** Item Id */
+      item_id: string
+      type: components['schemas']['QuestionType']
+      /** Text */
+      text: string
+      /** Options */
+      options?: string[]
+      /**
+       * Term Id
+       * @default
+       */
+      term_id: string
+      /**
+       * From Earlier Unit
+       * @default false
+       */
+      from_earlier_unit: boolean
+    }
     /**
      * ReportReason
      * @enum {string}
@@ -3142,6 +3267,20 @@ export interface components {
        * @default []
        */
       web_sources: components['schemas']['WebSource'][]
+      /**
+       * Parts
+       * @default []
+       */
+      parts: (
+        | components['schemas']['TextPart']
+        | components['schemas']['TermBlockPart']
+        | components['schemas']['UnitProgressPart']
+        | components['schemas']['UnitQuizPart']
+        | components['schemas']['ActionPart']
+        | components['schemas']['RevisitOfferPart']
+        | components['schemas']['ChoicesPart']
+        | components['schemas']['SafetyBannerPart']
+      )[]
     }
     /** RestInterval */
     RestInterval: {
@@ -3155,6 +3294,22 @@ export interface components {
        * Format: time
        */
       end: string
+    }
+    /** RevisitOfferPart */
+    RevisitOfferPart: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'revisit_offer'
+      /** Id */
+      id: string
+      /** Text */
+      text: string
+      /** Topic */
+      topic: string
+      slot?: components['schemas']['SlotView'] | null
+      card: components['schemas']['ActionCard']
     }
     /**
      * RiskLevel
@@ -3194,6 +3349,29 @@ export interface components {
        * @default
        */
       comment: string
+      /**
+       * Evidence
+       * @default
+       */
+      evidence: string
+    }
+    /** SafetyBannerPart */
+    SafetyBannerPart: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'safety_banner'
+      /** Id */
+      id: string
+      /**
+       * Level
+       * @default crisis
+       * @constant
+       */
+      level: 'crisis'
+      /** Contacts */
+      contacts: components['schemas']['HelpContact'][]
     }
     /** SearchHit */
     SearchHit: {
@@ -3300,6 +3478,24 @@ export interface components {
      * @enum {string}
      */
     SlotKind: 'free' | 'class' | 'busy'
+    /** SlotView */
+    SlotView: {
+      /**
+       * On Date
+       * Format: date
+       */
+      on_date: string
+      /**
+       * Start
+       * Format: time
+       */
+      start: string
+      /**
+       * End
+       * Format: time
+       */
+      end: string
+    }
     /** Source */
     Source: {
       /** File Id */
@@ -3448,6 +3644,8 @@ export interface components {
       class_buffer_hours: number
       /** Daily Rest Intervals */
       daily_rest_intervals?: components['schemas']['RestInterval'][]
+      /** @default lively */
+      aquarium_scene: components['schemas']['AquariumScene']
     }
     /** StudyPreferencesUpdate */
     StudyPreferencesUpdate: {
@@ -3467,6 +3665,7 @@ export interface components {
       class_buffer_hours?: number | null
       /** Daily Rest Intervals */
       daily_rest_intervals?: components['schemas']['RestInterval'][] | null
+      aquarium_scene?: components['schemas']['AquariumScene'] | null
     }
     /** StudySession */
     StudySession: {
@@ -3603,6 +3802,22 @@ export interface components {
       /** Optional */
       optional?: boolean | null
     }
+    /** TermBlockPart */
+    TermBlockPart: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'term_block'
+      /** Id */
+      id: string
+      /** Unit Index */
+      unit_index: number
+      /** Sub Unit Index */
+      sub_unit_index: number
+      /** Terms */
+      terms: components['schemas']['TermView'][]
+    }
     /** TermItem */
     TermItem: {
       /** Term */
@@ -3611,6 +3826,53 @@ export interface components {
       definition: string
       /** Page */
       page: number
+    }
+    /**
+     * TermStatus
+     * @enum {string}
+     */
+    TermStatus: 'new' | 'recall'
+    /** TermView */
+    TermView: {
+      /** Term Id */
+      term_id: string
+      /** Term */
+      term: string
+      /** Definition */
+      definition: string
+      /**
+       * Example
+       * @default
+       */
+      example: string
+      /** Page */
+      page?: number | null
+      /**
+       * File Name
+       * @default
+       */
+      file_name: string
+      /** Chunk Id */
+      chunk_id?: number | null
+      /** @default new */
+      status: components['schemas']['TermStatus']
+      /** Unit Index */
+      unit_index?: number | null
+      /** Sub Unit Index */
+      sub_unit_index?: number | null
+    }
+    /** TextPart */
+    TextPart: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'text'
+      /**
+       * Id
+       * @default text
+       */
+      id: string
     }
     /**
      * Theme
@@ -3651,6 +3913,61 @@ export interface components {
       /** Total */
       total: number
     }
+    /** UnitProgressPart */
+    UnitProgressPart: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'unit_progress'
+      /** Id */
+      id: string
+      /** Lesson Id */
+      lesson_id: number
+      mode: components['schemas']['LessonKind']
+      /** Unit Index */
+      unit_index: number
+      /** Unit Count */
+      unit_count: number
+      /**
+       * Sub Unit Index
+       * @default 0
+       */
+      sub_unit_index: number
+      /**
+       * Sub Unit Count
+       * @default 0
+       */
+      sub_unit_count: number
+      /** Title */
+      title: string
+      status: components['schemas']['UnitStatus']
+      /** Minutes Left */
+      minutes_left?: number | null
+    }
+    /** UnitQuizPart */
+    UnitQuizPart: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'unit_quiz'
+      /** Id */
+      id: string
+      /** Quiz Id */
+      quiz_id: string
+      /** Lesson Id */
+      lesson_id: number
+      /** Unit Index */
+      unit_index: number
+      /** Items */
+      items: components['schemas']['QuizItemPublic'][]
+    }
+    /**
+     * UnitStatus
+     * @enum {string}
+     */
+    UnitStatus: 'pending' | 'teaching' | 'done' | 'weak' | 'retaught'
     /** UserCreate */
     UserCreate: {
       /** Name */
@@ -3693,6 +4010,8 @@ export interface components {
        * @default true
        */
       save_chat_history: boolean
+      learner_level?: components['schemas']['LearnerLevel'] | null
+      learner_level_source?: components['schemas']['LevelSource'] | null
       /**
        * Created At
        * Format: date-time
@@ -3715,6 +4034,7 @@ export interface components {
       onboarding_done?: boolean | null
       /** Save Chat History */
       save_chat_history?: boolean | null
+      learner_level?: components['schemas']['LearnerLevel'] | null
     }
     /** ValidationError */
     ValidationError: {
