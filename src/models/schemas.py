@@ -384,6 +384,7 @@ class StudyPreferences(Schema):
     class_buffer_hours: float = Field(2.0, ge=0.0, le=6.0)
     daily_rest_intervals: list[RestInterval] = Field(default_factory=_default_rest_intervals)
     aquarium_scene: AquariumScene = AquariumScene.lively  # v1.17: SET-07
+    chat_backdrop: bool = True  # v1.18: SET-07 aquarium scene behind the chat, on or off
 
 
 class AiKeyProvider(str, Enum):  # v1.11: the student's own AI key (IDEA-005)
@@ -436,6 +437,7 @@ class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
     class_buffer_hours: float | None = Field(None, ge=0.0, le=6.0)
     daily_rest_intervals: list[RestInterval] | None = None
     aquarium_scene: AquariumScene | None = None  # v1.17: SET-07
+    chat_backdrop: bool | None = None  # v1.18: SET-07
 
     _no_null = field_validator(
         "session_minutes",
@@ -445,6 +447,7 @@ class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
         "class_buffer_hours",
         "daily_rest_intervals",
         "aquarium_scene",
+        "chat_backdrop",
     )(_not_null)  # v1.17: BUG-03; preferred_start/end may be null (clears the window)
 
     @model_validator(mode="after")
