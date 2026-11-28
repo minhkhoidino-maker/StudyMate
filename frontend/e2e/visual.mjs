@@ -1,5 +1,7 @@
 // Headless visual loop (docs/agents/agent2/test-loop.md). Never drives a person's keyboard/mouse.
 //
+//   FRONTEND_ORIGIN=http://localhost:5181 uvicorn src.main:app --port 8011   (the CSRF check
+//     rejects the chat POST from another origin, so the e2e backend must allow :5181)
 //   npx vite --config e2e/vite.e2e.config.ts          (dev server on :5181 -> backend :8011)
 //   node e2e/visual.mjs [label] [--views=dashboard,chat] [--widths=360,1280,3440] [--quick]
 //
@@ -65,9 +67,20 @@ async function openLessonTab(page, lang) {
     .getByRole('button', { name: lang === 'en' ? 'Ask StudyMate' : 'Hỏi StudyMate' })
     .click()
   await page.getByRole('dialog').getByRole('textbox').fill('hello')
+  // Wait for the answer to finish (not a fixed pause: a wide screen is slower), so the
+  // conversation exists before the Lesson tab asks for its lesson at every width.
+  const answered = page.waitForResponse(
+    (r) => r.url().includes('/api/v1/chat/stream') && r.request().method() === 'POST',
+    { timeout: 15000 },
+  )
   await page.keyboard.press('Enter')
-  await page.waitForTimeout(1500)
+  await answered
+  await page.waitForTimeout(800)
+  const lesson = page.waitForResponse(/\/api\/v1\/chat\/conversations\/\d+\/lesson/, {
+    timeout: 8000,
+  })
   await page.getByRole('tab', { name: lang === 'en' ? 'Lesson' : /Bài học/ }).click()
+  await lesson
   await page.waitForTimeout(400)
 }
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useLesson } from '../../api/hooks/lesson'
 import type { LessonView, SubGoalView, SubUnitView, UnitView } from '../../api/lessonTypes'
+import { Button } from '../../components/ui/Button'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 
 export type TreeJump = { label: string; value: string }
@@ -12,17 +13,26 @@ export type TreeJump = { label: string; value: string }
 export function LessonTab({
   conversationId,
   onJump,
+  onStart,
 }: {
   conversationId: number | null
   onJump: (jump: TreeJump) => void
+  /** Opens the chat with a lesson prompt and the file picker (the empty state's button). */
+  onStart: () => void
 }) {
   const { t } = useTranslation()
   const lesson = useLesson(conversationId)
-  if (conversationId === null || lesson.data === null)
-    return <EmptyState title={t('chat.lesson.empty')} />
+  const empty = (
+    <EmptyState
+      title={t('chat.lesson.empty')}
+      body={t('chat.lesson.emptyBody')}
+      action={<Button onClick={onStart}>{t('chat.lesson.start')}</Button>}
+    />
+  )
+  if (conversationId === null || lesson.data === null) return empty
   if (lesson.isLoading) return <Loading />
   if (lesson.isError) return <ErrorState message={t('chat.lesson.error')} />
-  if (!lesson.data) return <EmptyState title={t('chat.lesson.empty')} />
+  if (!lesson.data) return empty
   return <LessonTree lesson={lesson.data} onJump={onJump} />
 }
 
