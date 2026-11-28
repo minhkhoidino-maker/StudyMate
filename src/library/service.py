@@ -435,6 +435,17 @@ def _delete_file_row(db: Session, row: StoredFileRow) -> None:
     db.delete(row)
 
 
+def delete_user_files(db: Session, user_id: int) -> None:
+    """Delete every file of a user with its chunks, index rows, bytes and the text read from
+    photos, then the user's empty upload folder; does not commit (ACC-10, R7)."""
+    for row in db.scalars(select(StoredFileRow).where(StoredFileRow.user_id == user_id)).all():
+        _delete_file_row(db, row)
+    db.flush()
+    folder = get_settings().UPLOAD_DIR / str(user_id)
+    if folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
+
+
 def delete_shared_files(db: Session) -> int:
     """Delete every file with no owner (the dropped shared library) with its chunks, index rows
     and bytes; questions keep a null source, as in LIB-07. One-time clean-up (ADR 0015)."""
