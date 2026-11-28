@@ -996,6 +996,15 @@
       "dark": "Tối",
       "system": "Hệ thống"
     },
+    "scenes": "Cảnh thủy cung",
+    "scenesHint": "Thủy cung của chim cánh cụt ở đầu mỗi trang. Tĩnh: cảnh đứng yên; Tắt: ẩn cảnh và trò chơi của cánh cụt.",
+    "sceneLevels": {
+      "lively": "Sinh động",
+      "calm": "Tĩnh",
+      "off": "Tắt"
+    },
+    "chatBackdrop": "Thủy cung sau khung trò chuyện",
+    "chatBackdropHint": "Cảnh đường hầm mờ phía sau cuộc trò chuyện. Chữ vẫn dễ đọc.",
     "language": "Ngôn ngữ",
     "replyLanguage": "Trợ lý sẽ trả lời bằng ngôn ngữ bạn đang sử dụng.",
     "timeFormat": "Định dạng giờ",

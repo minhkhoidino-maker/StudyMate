@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
+@import './styles/aquarium.css';
 
 /* Map tokens to Tailwind utilities: bg-surface, text-muted, border-line, bg-accent, ... */
 @theme inline {

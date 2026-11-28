@@ -16,6 +16,11 @@ import { applyTheme, type Theme } from '../../app/theme'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Segmented, Select, Toggle } from '../../components/ui/Form'
+import {
+  useChatBackdrop,
+  useSceneLevel,
+  type SceneLevel,
+} from '../../components/aquarium/sceneSettings'
 import { Loading } from '../../components/ui/States'
 import { TimeInput24 } from '../../components/ui/TimeInput'
 import { setLanguage, type Language } from '../../i18n'
@@ -476,6 +481,8 @@ function Appearance() {
   const { data: user } = useMe()
   const update = useUpdateMe()
   const timeFormat = useTimeFormat()
+  const [sceneLevel, setSceneLevel] = useSceneLevel()
+  const [chatBackdrop, setChatBackdrop] = useChatBackdrop()
   if (!user) return <Loading />
   return (
     <div className="flex flex-col gap-6">
@@ -492,6 +499,26 @@ function Appearance() {
             value: x,
             label: t(`settings.themes.${x}`),
           }))}
+        />
+      </div>
+      {/* SET-07 aquarium scenes: a pause control for the decorative layer (WCAG 2.2.2) */}
+      <div className="flex flex-col gap-2">
+        <p className="font-medium">{t('settings.scenes')}</p>
+        <Segmented<SceneLevel>
+          label={t('settings.scenes')}
+          value={sceneLevel}
+          onChange={setSceneLevel}
+          options={(['lively', 'calm', 'off'] as const).map((x) => ({
+            value: x,
+            label: t(`settings.sceneLevels.${x}`),
+          }))}
+        />
+        <p className="text-sm text-muted">{t('settings.scenesHint')}</p>
+        <Toggle
+          label={t('settings.chatBackdrop')}
+          hint={t('settings.chatBackdropHint')}
+          checked={chatBackdrop}
+          onChange={setChatBackdrop}
         />
       </div>
       <div className="flex flex-col gap-2">

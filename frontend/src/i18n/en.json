@@ -972,6 +972,15 @@
       "dark": "Dark",
       "system": "System"
     },
+    "scenes": "Aquarium scenes",
+    "scenesHint": "The penguin's aquarium at the top of each page. Calm keeps it still; off hides it and the penguin's play.",
+    "sceneLevels": {
+      "lively": "Lively",
+      "calm": "Calm",
+      "off": "Off"
+    },
+    "chatBackdrop": "Aquarium behind the chat",
+    "chatBackdropHint": "A faint tunnel scene behind the conversation. Text stays easy to read.",
     "language": "Language",
     "replyLanguage": "The assistant replies in the language you write in.",
     "timeFormat": "Time format",
