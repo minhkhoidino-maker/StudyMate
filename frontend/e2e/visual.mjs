@@ -37,6 +37,8 @@ const VIEWS = {
   settings: '/settings',
   onboarding: '/onboarding',
   signin: '/signin',
+  signup: '/signup',
+  forgot: '/forgot-password',
   landing: '/',
 }
 const views = opt('views', Object.keys(VIEWS))
@@ -44,7 +46,7 @@ const widths = opt('widths', ['360', '1280', '3440']).map(Number)
 const themes = quick ? ['light', 'dark'] : opt('themes', ['light', 'dark'])
 const langs = quick ? ['vi'] : opt('langs', ['vi', 'en'])
 const motions = quick ? ['no-preference'] : opt('motions', ['no-preference', 'reduce'])
-const PUBLIC = new Set(['signin', 'landing'])
+const PUBLIC = new Set(['signin', 'signup', 'forgot', 'landing'])
 
 const out = join(here, 'shots', label)
 mkdirSync(out, { recursive: true })
@@ -185,6 +187,23 @@ for (const width of widths) {
             if (tank.actorShown && tank.seat) fail(where, 'two penguin actors at once')
             results.push({ where, bandHeight: tank.height })
           }
+
+          // Scene penguins never overlap a form or card (auth entrance, onboarding)
+          const covered = await page.evaluate(() => {
+            const cards = [...document.querySelectorAll('main form, main .rounded-sheet')].map(
+              (el) => el.getBoundingClientRect(),
+            )
+            return [...document.querySelectorAll('.penguin-actor')]
+              .filter((a) => a.getClientRects().length > 0 && !a.closest('.rounded-sheet'))
+              .some((a) => {
+                const r = a.getBoundingClientRect()
+                return cards.some(
+                  (c) =>
+                    r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top,
+                )
+              })
+          })
+          if (covered) fail(where, 'scene penguin overlaps a form or card')
 
           // Keyboard focus: the first Tab lands on a visible control with a focus ring
           if (motion === 'no-preference' && lang === langs[0] && theme === themes[0]) {
