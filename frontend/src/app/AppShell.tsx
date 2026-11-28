@@ -101,6 +101,11 @@ export function AppShell() {
   useDialogFocus(askOpen, askPanelRef)
   const [askConversation, setAskConversation] = useState<number | null>(null)
   const [jump, setJump] = useState<{ id: number; label: string; value: string } | null>(null)
+  const [startLesson, setStartLesson] = useState<{ id: number; text: string } | null>(null)
+  function startLessonFromFile() {
+    setStartLesson((prev) => ({ id: (prev?.id ?? 0) + 1, text: t('chat.lesson.startPrompt') }))
+    setAskTab('chat') // the lesson is started in the chat, with the file picker open
+  }
   function jumpTo(to: TreeJump) {
     setJump((prev) => ({ id: (prev?.id ?? 0) + 1, ...to }))
     setAskTab('chat') // the jump is answered in the chat
@@ -395,6 +400,7 @@ export function AppShell() {
                       }
                     : null
                 }
+                startRequest={startLesson}
                 onOpenTree={() => setAskTab('lesson')}
               />
             </div>
@@ -406,7 +412,11 @@ export function AppShell() {
               className="page-enter flex min-h-0 flex-1 flex-col"
             >
               {askTab === 'lesson' && (
-                <LessonTab conversationId={askConversation} onJump={jumpTo} />
+                <LessonTab
+                  conversationId={askConversation}
+                  onJump={jumpTo}
+                  onStart={startLessonFromFile}
+                />
               )}
             </div>
           </motion.aside>
