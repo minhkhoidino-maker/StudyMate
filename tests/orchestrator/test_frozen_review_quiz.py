@@ -22,7 +22,9 @@ from src.orchestrator import teaching
 def _plan() -> UnitPlan:
     def unit(title: str) -> Unit:
         check = CheckQuestion(question="q?", expected_answer="a")
-        sub = SubUnit(title=title, goal=title, check_questions=[check], chunk_ids=[1], est_minutes=5)
+        sub = SubUnit(
+            title=title, goal=title, check_questions=[check], chunk_ids=[1], est_minutes=5
+        )
         return Unit(title=title, goal=title, sub_units=[sub])
 
     return UnitPlan(topic="T", units=[unit("Một"), unit("Hai"), unit("Ba")])
@@ -63,9 +65,7 @@ def _lesson(db, current_unit: int) -> tuple[UserRow, LessonStateRow]:
 
 def _status(row: LessonStateRow, unit: int, sub: int) -> str:
     return next(
-        p["status"]
-        for p in row.progress
-        if p["unit_index"] == unit and p["sub_unit_index"] == sub
+        p["status"] for p in row.progress if p["unit_index"] == unit and p["sub_unit_index"] == sub
     )
 
 

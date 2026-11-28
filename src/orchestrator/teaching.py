@@ -1615,17 +1615,22 @@ def solve_turn(ctx: "Context") -> Response | None:
         row = _new_row(ctx, LessonKind.solve, file_ids, text)
         row.integrity = integrity.value
         ctx.lesson = row
-        # [Antigravity 2026-11-28 CHT-18] Ask "answer or learn?" when unknown and no files attached.
+        # Ask "answer or learn?" when unknown and no files attached.
         if integrity == Integrity.unknown and not file_ids:
             return _ask_learn_intent(ctx)
-    if row.integrity == Integrity.unknown.value:
-        intent = _choice(ctx, ChoicePurpose.learn_intent) or LearnIntent.learn.value
-        row.learn_intent = intent
-        row.integrity = Integrity.practice.value
-    elif (
+    if (
         row.integrity != Integrity.graded.value and integrity_from_signals(text) == Integrity.graded
     ):
         row.integrity = Integrity.graded.value  # graded signals later in the chat (CHT-18)
+    if row.integrity == Integrity.unknown.value:
+        intent = _choice(ctx, ChoicePurpose.learn_intent)
+        if intent is not None:
+            row.learn_intent = intent
+            row.integrity = Integrity.practice.value
+        elif row.solve_plan is not None and _reveal_point(row, text):
+            # Unclear whether the work is graded (files, no question asked): the plan came
+            # first, but a full solution waits until the student says what they want.
+            return _ask_learn_intent(ctx)
     if row.solve_plan is None:
         plan = build_solve_plan(ctx, row)
         if plan is None:
@@ -1637,6 +1642,12 @@ def solve_turn(ctx: "Context") -> Response | None:
     plan = SolvePlan.model_validate(row.solve_plan)
     judgement = judge_attempt(ctx, row, plan)
     return _solve_reply(ctx, row, plan, "feedback", judgement)
+
+
+def _reveal_point(row: LessonStateRow, text: str) -> bool:
+    """True when a full solution would come now: the student asked for it or tried twice."""
+    tries = (row.attempts or {}).get(str(row.current_unit), 0)
+    return bool(_REVEAL.search(text)) or tries >= 2
 
 
 def _ask_learn_intent(ctx: "Context") -> Response:
@@ -1659,7 +1670,6 @@ def build_solve_plan(ctx: "Context", row: LessonStateRow) -> SolvePlan | None:
         [
             f"Reply in {_language(ctx)}.",
             f"Level: {level.value}",
-            # [Antigravity 2026-11-28 CHT-18] Pass computed urgency to solve_plan (S10).
             *([urgency_line(ctx.urgency)] if ctx.urgency else []),
             f"Integrity: {row.integrity}",
             "Known terms: none",
@@ -1722,7 +1732,9 @@ def _solve_reply(
     reveal = reveal_allowed(
         Integrity(row.integrity), wants_now, attempts, bool(_REVEAL.search(ctx.request.text))
     )
-    hint = 0 if correct else (judgement.next_hint_level if judgement else min(3, attempts))
+    # Hint 3 is the example solution: only where a full answer may come out.
+    max_hint = 2 if graded or row.integrity == Integrity.unknown.value else 3
+    hint = 0 if correct else min(max_hint, judgement.next_hint_level if judgement else attempts)
     goal = plan.subgoals[index - 1]
     if correct and index >= len(plan.subgoals):
         row.status = LessonStatus.done.value
@@ -1737,7 +1749,6 @@ def _solve_reply(
     data = [
         f"Reply in {_language(ctx)}.",
         f"Level: {level.value}",
-        # [Antigravity 2026-11-28 CHT-18] Pass computed urgency to solve_turn (S10).
         *([urgency_line(ctx.urgency)] if ctx.urgency else []),
         f"Turn: {turn}",
         f"Sub-goal: {row.current_unit} of {len(plan.subgoals)}",
@@ -1753,7 +1764,7 @@ def _solve_reply(
         f"<steps>\n{steps}\n</steps>",
         f"<subgoal>\n{current.title}\nrefs: {', '.join(name for _, name in passages) or 'none'}\n"
         "hints:\n"
-        + "\n".join(f"{i}. {h}" for i, h in enumerate(current.hints, 1))
+        + "\n".join(f"{i}. {h}" for i, h in enumerate(current.hints[:max_hint], 1))
         + f"\ncheck: {current.check}\n</subgoal>",
     ]
     if judgement is not None:
@@ -1773,8 +1784,6 @@ def _solve_reply(
     files = sorted({name for _, name in passages})
 
     def fallback() -> str:
-        # [Antigravity 2026-11-28 CHT-18] Never expose level-3 hint (example solution) on graded.
-        max_hint = 2 if graded else 3
         hint_text = current.hints[min(max(hint, 1), max_hint) - 1] if hint else current.check
         return f"**{current.title}**\n\n{hint_text}\n\n{goal.check}?"
 
