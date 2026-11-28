@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 
 import { api } from '../api/client'
 import { useAttempts, type QuestionReview } from '../api/hooks/exams'
+import { fastIn } from '../lib/motion'
 import { Button } from './ui/Button'
 import { Dialog } from './ui/Dialog'
 
@@ -116,7 +117,7 @@ export function Flashcards() {
                   initial={{ opacity: 0, scale: 0.97 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.97 }}
-                  transition={{ duration: 0.16 }}
+                  transition={fastIn}
                   className={flipped ? 'font-semibold' : ''}
                 >
                   {flipped

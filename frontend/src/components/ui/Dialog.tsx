@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { panelIn, panelOut } from '../../lib/motion'
+
 type Props = {
   open: boolean
   onClose: () => void
@@ -13,7 +15,8 @@ type Props = {
   initialFocus?: 'first-input' | 'dialog'
 }
 
-/** Modal dialog: Escape and the backdrop close it, focus moves inside (frontend-design: 260ms). */
+/** Modal dialog: Escape and the backdrop close it, focus moves inside (frontend-design: 240ms in,
+ *  170ms out; overlay and panel share the timing, F7). */
 export function Dialog({
   open,
   onClose,
@@ -58,9 +61,8 @@ export function Dialog({
             aria-hidden
             className="absolute inset-0 bg-frame/80"
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            animate={{ opacity: 1, transition: panelIn }}
+            exit={{ opacity: 0, transition: panelOut }}
             onClick={onClose}
           />
           <motion.div
@@ -69,10 +71,9 @@ export function Dialog({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.26, ease: [0.32, 0.72, 0, 1] }}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1, transition: panelIn }}
+            exit={{ opacity: 0, scale: 0.96, transition: panelOut }}
             className={`relative flex max-h-[90vh] w-full flex-col rounded-sheet bg-surface shadow-2xl focus:outline-none ${
               wide ? 'max-w-3xl' : 'max-w-lg'
             }`}

@@ -26,3 +26,6 @@ Thumbs.db
 
 # graphify knowledge-graph output (local only)
 graphify-out/
+
+# Headless visual loop screenshots (frontend/e2e/visual.mjs)
+frontend/e2e/shots/

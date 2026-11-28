@@ -18,14 +18,15 @@ export function MascotCard() {
       aria-labelledby="mascot-h"
       className="flex items-center gap-3 rounded-sheet bg-sea-soft p-4"
     >
-      <Mascot wearing={equipped} size={84} greet className="bob shrink-0" />
+      {/* A still picture: the penguin on the Ask button is this screen's only actor (F2) */}
+      <Mascot wearing={equipped} size={84} className="shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h2 id="mascot-h" className="font-bold">
           {t('shop.mascotName')}
         </h2>
         <p className="flex items-center gap-3 text-sm font-semibold tabular-nums">
           <span className="flex items-center gap-1 text-sun-ink">
-            <Coins size={14} strokeWidth={2} className="text-sun" aria-hidden />
+            <Coins size={14} strokeWidth={2} className="fill-sun text-sun-ink" aria-hidden />
             {coins}
           </span>
           <span className="flex items-center gap-1 text-coral">

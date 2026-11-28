@@ -6,14 +6,15 @@ import { useTranslation } from 'react-i18next'
  * skins the student bought. Pure SVG drawn from tokens (--color-mascot-*, --color-sun/coral/mint/
  * sea), so it follows light and dark mode. Decorative by default; pass `label` to give it a name.
  *
- * `greet`: every 10 s it waves a wing and says a random line (cheer-up or playful, from `lines`
- * in i18n) with a cute face. Not on hover: that made it talk too much. Off with
- * prefers-reduced-motion. `pose="sit"`: sitting on an edge with its feet hanging in front.
+ * `greet`: once per visit, a few seconds after the page settles, it waves a wing and says a
+ * random line (cheer-up or playful, from `lines` in i18n) with a cute face. Only the one "actor"
+ * penguin on a screen greets (docs/agents/agent2/penguin.md); every other penguin is a still
+ * picture. Never in a hidden tab, never with prefers-reduced-motion.
+ * `pose="sit"`: sitting on an edge with its feet hanging in front.
  */
 export type MascotMood = 'happy' | 'cheer' | 'sad' | 'think' | 'love' | 'wink' | 'wow'
 
-const GREET_EVERY_MS = 10_000
-const FIRST_GREET_MS = 1_500
+const FIRST_GREET_MS = 8_000 // after the page-start act, so the two never overlap
 const GREET_SHOWN_MS = 2_600
 const GREET_MOODS: MascotMood[] = ['cheer', 'love', 'wink', 'wow', 'happy']
 
@@ -48,7 +49,8 @@ function reducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }
 
-/** A random line and cute face, shown for a moment every GREET_EVERY_MS. */
+/** A random line and cute face, shown once per visit (F2/F3: it used to talk every 10 s, also in
+ *  a hidden tab, and two penguins on one page talked over each other). */
 function useGreeting(greet: boolean, linesKey: string) {
   const { t } = useTranslation()
   const [shown, setShown] = useState<{ line: string; mood: MascotMood } | null>(null)
@@ -71,17 +73,24 @@ function useGreeting(greet: boolean, linesKey: string) {
 
   useEffect(() => {
     if (!greet || reducedMotion()) return
-    let every: number | undefined
-    const first = window.setTimeout(
-      () => {
+    let timer: number | undefined
+    const start = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (document.hidden) return // waits for the tab to come back (below)
         sayRef.current()
-        every = window.setInterval(() => sayRef.current(), GREET_EVERY_MS)
-      },
-      FIRST_GREET_MS + Math.random() * 4_000,
-    ) // two penguins on a page do not talk at once
+        document.removeEventListener('visibilitychange', onVisible)
+      }, FIRST_GREET_MS)
+    }
+    const onVisible = () => {
+      if (document.hidden) window.clearTimeout(timer)
+      else start()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    if (!document.hidden) start()
     return () => {
-      window.clearTimeout(first)
-      window.clearInterval(every)
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [greet])
   useEffect(() => () => window.clearTimeout(hide.current), [])
@@ -182,7 +191,9 @@ export function Mascot({
       <span
         aria-live="polite"
         className={`mascot-bubble pointer-events-none absolute -top-2 w-max max-w-48 rounded-2xl bg-ink px-3 py-1.5 text-xs leading-snug font-bold text-surface shadow-lg ${
-          bubble === 'right' ? 'left-[60%]' : 'right-[60%]'
+          bubble === 'right'
+            ? 'left-[60%] [--bubble-origin:left_bottom]'
+            : 'right-[60%] [--bubble-origin:right_bottom]'
         } ${shown ? 'is-shown' : ''}`}
       >
         {shown?.line}

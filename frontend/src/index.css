@@ -30,6 +30,7 @@
   --color-sun: var(--color-sun);
   --color-sun-ink: var(--color-sun-ink);
   --color-sun-soft: var(--color-sun-soft);
+  --color-sun-on: var(--color-sun-on);
   --color-coral: var(--color-coral);
   --color-coral-soft: var(--color-coral-soft);
   --color-mint: var(--color-mint);
@@ -41,6 +42,13 @@
   --color-mascot-belly: var(--color-mascot-belly);
   --color-mascot-ink: var(--color-mascot-ink);
   --color-mascot-blush: var(--color-mascot-blush);
+  --color-mascot-rim: var(--color-mascot-rim);
+  --color-scene-sky: var(--color-scene-sky);
+  --color-scene-ice: var(--color-scene-ice);
+  --color-scene-rock: var(--color-scene-rock);
+  --color-scene-water: var(--color-scene-water);
+  --color-scene-deep: var(--color-scene-deep);
+  --color-scene-caustic: var(--color-scene-caustic);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-sheet: var(--radius-sheet);
@@ -88,7 +96,29 @@ body {
   transform: scale(0.97);
 }
 
-/* Indeterminate progress bar (LIB-01 upload) */
+/* F9: page entry. Pages used to snap in while panels slid. Opacity + a 6px rise over
+   --dur-page; the final keyframe has no transform, so fixed children are not trapped after it. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-enter {
+  animation: page-enter var(--dur-page) var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation-name: fade-in;
+  }
+}
+
+/* Indeterminate progress bar (LIB-01 upload). F11: under reduced motion the block stays put and
+   breathes (opacity) instead of sliding forever. */
 @keyframes slide {
   from {
     transform: translateX(-100%);
@@ -97,31 +127,84 @@ body {
     transform: translateX(300%);
   }
 }
-
-/* v1.6 (IDEA-003): a chunky "pressable key" look for primary actions, and small celebrations */
-.chunky {
-  box-shadow: 0 3px 0 0 var(--chunky-edge, var(--color-accent-hover));
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
 }
-.chunky:active:not(:disabled) {
+.indeterminate {
+  animation: slide 1.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .indeterminate {
+    width: 100%;
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+}
+
+/* v1.6 (IDEA-003): a chunky "pressable key" look for primary actions, and small celebrations.
+   F1 (2026-11-27): the key travels down 2px while its edge shrinks, in ONE transition. It used to
+   fight .pressable over `transform` (the scale never ran) and the edge snapped (not in the list). */
+.chunky,
+.pressable.chunky {
+  box-shadow: 0 3px 0 0 var(--chunky-edge, var(--color-accent-hover));
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.chunky:active:not(:disabled),
+.pressable.chunky:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 1px 0 0 var(--chunky-edge, var(--color-accent-hover));
 }
+@media (prefers-reduced-motion: reduce) {
+  /* no travel: the edge alone shows the press */
+  .pressable:active:not(:disabled),
+  .chunky:active:not(:disabled),
+  .pressable.chunky:active:not(:disabled) {
+    transform: none;
+  }
+}
 
+/* F4: a reward arrives from 0.96 with a small spring-like settle (it started at 0.6 and overshot
+   to 1.08, unlike every other entry). Celebrations use --dur-celebrate; under reduced motion the
+   keyframe below is opacity only. */
 @keyframes pop-in {
   0% {
-    transform: scale(0.6);
+    transform: scale(0.96);
     opacity: 0;
   }
-  70% {
-    transform: scale(1.08);
+  55% {
+    transform: scale(1.02);
     opacity: 1;
+  }
+  80% {
+    transform: scale(0.995);
   }
   100% {
     transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 .pop-in {
-  animation: pop-in var(--dur-panel) var(--ease-out) both;
+  animation: pop-in var(--dur-celebrate) var(--ease-out) both;
+}
+.pop-in.pop-later {
+  animation-delay: calc(var(--dur-celebrate) / 2); /* chains after the first pop */
 }
 
 @keyframes bob {
@@ -134,12 +217,17 @@ body {
   }
 }
 .bob {
-  animation: bob 2.4s ease-in-out infinite;
+  /* F2/F3: an idle loop stops by itself after 3 rounds (WCAG 2.2.2), resting at its start pose */
+  animation: bob 2.4s ease-in-out 3;
 }
 @media (prefers-reduced-motion: reduce) {
-  .bob,
-  .pop-in {
+  .bob {
     animation: none;
+  }
+  .pop-in,
+  .pop-in.pop-later {
+    animation: fade-in var(--dur-fade) linear both;
+    animation-delay: 0ms;
   }
 }
 
@@ -151,16 +239,25 @@ body {
 .mascot-waving .mascot-wing {
   animation: wave-once 1.2s ease-in-out;
 }
+/* F5: opacity and transform share one duration (it arrived in two parts), the bubble grows from
+   the penguin's side, and it leaves faster than it came. */
 .mascot-bubble {
   opacity: 0;
-  transform: translateY(4px) scale(0.85);
+  transform: translateY(4px) scale(0.95);
+  transform-origin: var(--bubble-origin, left bottom);
   transition:
-    opacity var(--dur-fast) var(--ease-out),
-    transform var(--dur-panel) var(--ease-out);
+    opacity var(--dur-exit) var(--ease-out),
+    transform var(--dur-exit) var(--ease-out);
 }
 .mascot-bubble.is-shown {
   opacity: 1;
   transform: none;
+  transition-duration: var(--dur-panel);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-bubble {
+    transform: none;
+  }
 }
 @keyframes wave-once {
   0%,
@@ -176,17 +273,20 @@ body {
     transform: rotate(-95deg);
   }
 }
-/* sitting on the Ask button: a slow sway from the seat */
+/* sitting on the Ask button: a slow sway from the seat, 3 rounds, then still (F2/F3) */
 .sway {
   transform-origin: 50% 92%;
-  animation: sway 3.2s ease-in-out infinite;
+  animation: sway 3.2s ease-in-out 3;
 }
 @keyframes sway {
   0%,
   100% {
+    transform: rotate(0);
+  }
+  25% {
     transform: rotate(-4deg);
   }
-  50% {
+  75% {
     transform: rotate(4deg);
   }
 }
