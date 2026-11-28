@@ -264,11 +264,11 @@ export function AppShell() {
               key={to}
               to={to}
               aria-label={t(key)}
-              className="flex flex-1 items-center justify-center"
+              className="flex min-w-0 flex-1 items-center justify-center"
             >
               {({ isActive }) => (
                 <span
-                  className={`grid h-8 w-12 place-items-center rounded-full ${tone} ${isActive ? 'bg-surface-3' : ''}`}
+                  className={`grid h-8 w-10 place-items-center rounded-full ${tone} ${isActive ? 'bg-surface-3' : ''}`}
                 >
                   <Icon
                     size={20}
@@ -322,8 +322,11 @@ export function AppShell() {
             aria-modal="true"
             tabIndex={-1}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setAskOpen(false)
-              else trapTab(e)
+              if (e.key === 'Escape') {
+                setAskOpen(false)
+                setAskConversation(null)
+                setAskTab('chat')
+              } else trapTab(e)
             }}
             aria-label={t('common.askStudyMate')}
             initial={{ x: 24, opacity: 0 }}
@@ -373,7 +376,11 @@ export function AppShell() {
               </div>
               <button
                 type="button"
-                onClick={() => setAskOpen(false)}
+                onClick={() => {
+                  setAskOpen(false)
+                  setAskConversation(null) // the reopened chat is new: its lesson tab must match
+                  setAskTab('chat')
+                }}
                 className="pressable rounded-md px-2 py-1 text-sm text-muted hover:bg-surface-2"
               >
                 {t('common.close')}

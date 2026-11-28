@@ -21,8 +21,10 @@ import {
 } from '../../api/hooks/chat'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
+import { tabListKeys } from '../../app/askPanelA11y'
 import { DisputeCard } from '../exams/DisputeCard'
 import { ChatThread } from './ChatThread'
+import { LessonTab, type TreeJump } from './LessonTree'
 
 /** Chat with the conversation list: new, search, rename, pin, delete (CHT-01..13). */
 export default function ChatPage() {
@@ -45,6 +47,18 @@ export default function ChatPage() {
   const [gone, setGone] = useState(false) // CHT-08: the linked conversation did not exist
   const list = q.trim() ? (found.data ?? []) : (all.data ?? [])
   const drawer = useRef<HTMLDialogElement>(null)
+  // E2E-04: the conversation's lesson is shown here, where the chat says the plan lives
+  const [tab, setTab] = useState<'chat' | 'lesson'>('chat')
+  const [jump, setJump] = useState<{ id: number; label: string; value: string } | null>(null)
+  const [startLesson, setStartLesson] = useState<{ id: number; text: string } | null>(null)
+  function startLessonFromFile() {
+    setStartLesson((prev) => ({ id: (prev?.id ?? 0) + 1, text: t('chat.lesson.startPrompt') }))
+    setTab('chat') // the lesson is started in the chat, with the file picker open
+  }
+  function jumpTo(to: TreeJump) {
+    setJump((prev) => ({ id: (prev?.id ?? 0) + 1, ...to }))
+    setTab('chat')
+  }
 
   /** New chat, search and the conversation list; in the phone drawer the row buttons are
    *  always shown (no hover on touch) and picking a chat closes the drawer (CHT-08). */
@@ -177,7 +191,35 @@ export default function ChatPage() {
           >
             <MessagesSquare size={18} strokeWidth={1.5} aria-hidden />
           </button>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('chat.title')}</h1>
+          <h1 className="text-xl font-semibold tracking-tight whitespace-nowrap sm:text-2xl">
+            {t('chat.title')}
+          </h1>
+          <div
+            role="tablist"
+            aria-label={t('chat.lesson.tabs')}
+            className="ml-auto inline-flex rounded-md bg-surface-2 p-0.5"
+            onKeyDown={(e) =>
+              tabListKeys(e, ['chat', 'lesson'] as const, tab, setTab, (x) => `chat-tab-${x}`)
+            }
+          >
+            {(['chat', 'lesson'] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                id={`chat-tab-${name}`}
+                aria-selected={tab === name}
+                tabIndex={tab === name ? 0 : -1}
+                aria-controls={`chat-panel-${name}`}
+                onClick={() => setTab(name)}
+                className={`pressable h-8 rounded-sm px-2.5 text-sm whitespace-nowrap ${
+                  tab === name ? 'bg-surface font-medium text-ink' : 'text-muted hover:text-ink'
+                }`}
+              >
+                {t(`chat.lesson.tab.${name}`)}
+              </button>
+            ))}
+          </div>
         </div>
         {dispute !== null && disputeExam !== null && (
           <DisputeCard
@@ -196,26 +238,52 @@ export default function ChatPage() {
             {t('chat.conversationGone')}
           </p>
         )}
-        <ChatThread
-          key={current ?? 'new'}
-          conversationId={current}
-          initialFileId={fileId}
-          initialText={prompt}
-          onMissingConversation={() => {
-            // CHT-08: drop the dead id from the address; the thread remounts as a new chat
-            setGone(true)
-            const next = new URLSearchParams(params)
-            next.delete('c')
-            setParams(next, { replace: true })
-          }}
-          onConversation={(id) => {
-            // Keep the dispute panel open while its conversation gets an id
-            const next = new URLSearchParams(params)
-            next.set('c', String(id))
-            next.delete('prompt')
-            setParams(next, { replace: true })
-          }}
-        />
+        <div
+          id="chat-panel-chat"
+          role="tabpanel"
+          aria-labelledby="chat-tab-chat"
+          hidden={tab !== 'chat'}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <ChatThread
+            key={current ?? 'new'}
+            conversationId={current}
+            initialFileId={fileId}
+            initialText={prompt}
+            choiceRequest={
+              jump
+                ? { id: jump.id, label: jump.label, choice: { part_id: 'tree', value: jump.value } }
+                : null
+            }
+            startRequest={startLesson}
+            onOpenTree={() => setTab('lesson')}
+            onMissingConversation={() => {
+              // CHT-08: drop the dead id from the address; the thread remounts as a new chat
+              setGone(true)
+              const next = new URLSearchParams(params)
+              next.delete('c')
+              setParams(next, { replace: true })
+            }}
+            onConversation={(id) => {
+              // Keep the dispute panel open while its conversation gets an id
+              const next = new URLSearchParams(params)
+              next.set('c', String(id))
+              next.delete('prompt')
+              setParams(next, { replace: true })
+            }}
+          />
+        </div>
+        <div
+          id="chat-panel-lesson"
+          role="tabpanel"
+          aria-labelledby="chat-tab-lesson"
+          hidden={tab !== 'lesson'}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        >
+          {tab === 'lesson' && (
+            <LessonTab conversationId={current} onJump={jumpTo} onStart={startLessonFromFile} />
+          )}
+        </div>
       </div>
 
       <Dialog
