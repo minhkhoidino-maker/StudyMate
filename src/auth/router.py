@@ -92,9 +92,13 @@ def me(user: UserRow = Depends(current_user)) -> UserRow:
 def update_me(
     body: UserUpdate, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
 ) -> UserRow:
-    """Update profile, language or theme (ACC-07, SET-03)."""
-    for field, value in body.model_dump(exclude_unset=True).items():
+    """Update profile, language or theme (ACC-07, SET-03); a learner level sent here is the
+    student's own choice, which a later guess never overwrites (ACC-12)."""
+    changes = body.model_dump(exclude_unset=True)
+    for field, value in changes.items():
         setattr(user, field, value)
+    if "learner_level" in changes:
+        user.learner_level_source = "student" if changes["learner_level"] is not None else None
     db.commit()
     return user
 
