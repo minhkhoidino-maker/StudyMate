@@ -230,8 +230,8 @@ HARD_LLM_API_KEY=sk-ant-...paste-your-key-here
 HARD_LLM_TOKEN_CAP=200000
 ```
 
-Leave `HARD_LLM_MODEL` and `HARD_LLM_BASE_URL` out: the defaults in `src/core/config.py` are used.
-Do not write an empty `HARD_LLM_MODEL=` line: an empty model name is sent as it is and the call fails.
+Leave `HARD_LLM_MODEL` and `HARD_LLM_BASE_URL` out (or empty): the defaults in
+`src/core/config.py` are used. An empty `KEY=` line for these settings means "use the default".
 
 **Step 3: set a token cap**
 
@@ -265,7 +265,7 @@ this way instead:
 | `hard-tier failed` with an authentication or 401 reason | the key is wrong, copied with a space, or deleted | copy the key again into `HARD_LLM_API_KEY` (no quotes); restart the backend. Until then the free providers answer |
 | `tier_fallback` in **Why this answer?**, no error line | the token cap is used up | raise `HARD_LLM_TOKEN_CAP`, or restart the backend to reset the counter; `0` removes the cap |
 | `hard-tier failed` with a 404 or "model" reason | the model name is not available to your key | remove the `HARD_LLM_MODEL` line, or set a current model name from Anthropic's models overview; restart |
-| The backend does not start, with a validation error about `HARD_LLM_TOKEN_CAP` | the line is empty | write a number (`0` for no cap) or delete the line |
+| The backend does not start, with a validation error about `HARD_LLM_TOKEN_CAP` | the value is not a whole number (an empty line is fine: it uses the default) | write a whole number (`0` for no cap) or delete the line |
 
 To go back to free providers only, comment out `HARD_LLM_API_KEY` and restart the backend.
 
