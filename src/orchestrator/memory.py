@@ -119,19 +119,41 @@ def history_block(
     return f"<{tag}>\n{turns}\n</{tag}>"
 
 
-def conversation_language(text: str, history: History, default: str) -> str:
-    """Reply language: Vietnamese letters mean vi; a real English sentence means en; a short or
-    code-only message ("c++ pointer", "if n == 1: return 1") keeps the language of the student's
-    earlier messages, else the interface language (SET-03)."""
+def _without(text: str, ignore: tuple[str, ...]) -> str:
+    """The text without the file's own phrases (lesson terms, step titles, file names)."""
+    for phrase in sorted((p.strip() for p in ignore if p and p.strip()), key=len, reverse=True):
+        text = re.sub(re.escape(phrase), " ", text, flags=re.IGNORECASE)
+    return text
+
+
+def _decided_language(text: str) -> str | None:
+    """vi or en when one message settles it, else None (too short or code only)."""
     if detect_language(text) == "vi":
         return "vi"
     if len(_PLAIN_WORD.findall(text)) >= ENGLISH_MIN_WORDS:
         return "en"
     if any(w.lower() in _ENGLISH_WORDS for w in _WORD.findall(text)):
         return "en"  # short but plainly English (E2E-02)
-    earlier = " ".join(t for role, t in history if role == "user")
-    if earlier.strip():
-        return detect_language(earlier)
+    return None
+
+
+def conversation_language(
+    text: str, history: History, default: str, ignore: tuple[str, ...] = ()
+) -> str:
+    """Reply language: Vietnamese letters mean vi; a real English sentence means en; a short or
+    code-only message ("c++ pointer", "if n == 1: return 1") keeps the language of the student's
+    latest earlier message that settles it, else the interface language (SET-03).
+
+    `ignore`: the file's own phrases (CHT-14, 2026-11-28 trace): "Go to: bàn tay vô hình" in an
+    English lesson on a Vietnamese file names a step; it does not switch the lesson's language."""
+    decided = _decided_language(_without(text, ignore))
+    if decided is not None:
+        return decided
+    for role, earlier in reversed(history):
+        if role == "user":
+            decided = _decided_language(_without(earlier, ignore))
+            if decided is not None:
+                return decided
     return default if default in ("vi", "en") else "en"
 
 

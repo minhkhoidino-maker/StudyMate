@@ -248,6 +248,31 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "vi": "Bài này có {units} phần, khoảng {minutes} phút. Cây bài học ở tab Bài học.",
     },
+    "lesson_start_one": {
+        "en": "This lesson has one part, about {minutes} minutes. The plan is in the Lesson tab.",
+        "vi": "Bài này có một phần, khoảng {minutes} phút. Cây bài học ở tab Bài học.",
+    },
+    # 2026-11-28: when no AI answered, say so; never a list of definitions posing as a lesson
+    "lesson_plan_unavailable": {
+        "en": (
+            "The AI is not available right now, so I can't plan this lesson yet. "
+            'Press "Try again" in a minute and I\'ll build it.'
+        ),
+        "vi": (
+            "AI đang tạm thời không khả dụng nên mình chưa lập được kế hoạch bài học. "
+            'Bấm "Thử lại" sau một phút nhé.'
+        ),
+    },
+    "lesson_turn_unavailable": {
+        "en": (
+            "The AI is not available right now, so I can't teach this step yet. "
+            'Press "Try again" in a minute and we\'ll go on from here.'
+        ),
+        "vi": (
+            "AI đang tạm thời không khả dụng nên mình chưa giảng được bước này. "
+            'Bấm "Thử lại" sau một phút, mình sẽ học tiếp từ đây nhé.'
+        ),
+    },
     "lesson_done": {
         "en": "That's the whole lesson. What you covered:",
         "vi": "Xong cả bài rồi. Những gì bạn đã học:",

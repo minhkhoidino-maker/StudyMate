@@ -222,6 +222,7 @@ export function ChatThread({
                 action: m.action ?? null,
                 quick_replies: [],
                 checks_passed: [],
+                ai_calls: [],
                 message_id: m.id,
               } as ChatResponse)),
       })),
@@ -988,6 +989,27 @@ function AnswerFooter({
           <dd>{t(`chat.routes.${response.route}`)}</dd>
           <dt className="text-muted">{t('chat.whyDecidedBy')}</dt>
           <dd>{response.decided_by ? t(`chat.decidedBy.${response.decided_by}`) : '—'}</dd>
+          <dt className="text-muted">{t('chat.whyAi')}</dt>
+          <dd>
+            {(response.ai_calls ?? []).length ? (
+              <ul className="space-y-0.5">
+                {(response.ai_calls ?? []).map((call, i) => (
+                  <li key={i}>
+                    <span className="font-medium">{call.step}</span>
+                    {': '}
+                    {call.ok ? call.provider : t('chat.whyAiFailed')}
+                    {' · '}
+                    {t(`chat.whyTier.${call.tier === 'hard' ? 'hard' : 'cheap'}`)}
+                    {call.fallback && (
+                      <span className="text-accent"> · {t('chat.whyAiFallback')}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              t('chat.whyAiNone')
+            )}
+          </dd>
           <dt className="text-muted">{t('chat.whyChecks')}</dt>
           <dd>{response.checks_passed.length ? response.checks_passed.join(', ') : '—'}</dd>
           <dt className="text-muted">{t('chat.whySources')}</dt>

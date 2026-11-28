@@ -25,7 +25,7 @@ def test_there_is_one_file_per_card_and_step() -> None:
     expected = {
         "general_question", "lesson_plan", "lesson_unit", "unit_quiz", "cram_plan", "cram_turn",
         "solve_plan", "solve_turn", "solve_check", "support_stressed", "exam_grade_essay",
-        "exam_supervise", "schedule_interview", "offer_revisit", "infer_level",
+        "exam_supervise", "schedule_interview", "offer_revisit", "infer_level", "lesson_move",
     }  # fmt: skip
     assert set(CARD_FILES) == expected
     for card in ProtocolCard:
@@ -52,7 +52,7 @@ def test_render_keeps_one_level_and_one_turn_and_no_comments(name: str) -> None:
             assert text.count("Always:\n") == 1
             others = [w for lv, w in LEVEL_WORDS.items() if lv != level]
             assert not any(w in text for w in others), (name, level)
-            if name not in ("infer_level", "solve_check"):  # same for every level
+            if name not in ("infer_level", "solve_check", "lesson_move"):  # same for every level
                 assert LEVEL_WORDS[level] in text, (name, level)
             for other in turns:
                 if turn and other != turn:
@@ -72,7 +72,9 @@ def test_without_a_level_the_university_block_is_used() -> None:
 
 
 def test_multi_turn_cards_need_a_known_turn() -> None:
-    assert card_turns("lesson_unit") == ["teach", "answer", "reteach"]
+    assert card_turns("lesson_unit") == [
+        "teach", "deeper", "simpler", "example", "answer", "side", "reteach",
+    ]  # fmt: skip
     with pytest.raises(ValueError):
         render_card("lesson_unit", LearnerLevel.middle)
     with pytest.raises(ValueError):
