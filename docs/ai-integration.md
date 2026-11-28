@@ -18,13 +18,14 @@
 | Explain why an answer is right and the student's is not (`explain_why.md` → `WhyText`, only the source passage; stored per answer and reused) | language | EXM-22 | show the stored explanation and the source sentence |
 | Re-check a reported answer against its source passage (`recheck_answer.md` → `AnswerCheck`; the AI is not shown the stored answer; saves nothing) | judgment | EXM-17 | 503: the student fixes the answer by hand or drops the question |
 | File summary + key terms | synthesis | LIB-08 | hide the panel section |
+| Check a borderline passage of an uploaded file for prompt injection (`scan_injection.md` → `InjectionVerdict`; cheap tier; only passages the rules cannot settle: text addressed to an AI, hidden markup, decoded payloads, orders to the reader, weak rule hits such as "developer mode"; at most `SCAN_AI_MAX_CHUNKS` = 8 per file, the most suspicious first; cached by passage hash; clear rule hits and clean passages make no call) | wording the rules cannot list | LIB-03 | the rules' decision stands, the upload is never blocked; a flag only marks the passage |
 | Read a photo of notes (OCR, `llm.read_image` → `OcrResult`) | handwriting recognition | LIB-13 | file marked failed with "needs the AI" + Retry; nothing indexed |
 
 **Not AI (deterministic):** planner, risk colors, MC/TF/fill-in grading, question verification
 (seen in practice and not reported), the checks on reworded questions and on fixed answers, the
 sure/guess matrix, the weak-topic exam, exam readiness (PRG-05), the clear cases of short-answer grading and the essay total
 (EXM-09, EXM-24), coins, streaks and the shop (PRG-06..08), all validation, decline
-rules, injection scan, suggested prompts (CHT-13), "what should I study now" (DSH-03 picks by rules;
+rules, the clear cases of the injection scan, suggested prompts (CHT-13), "what should I study now" (DSH-03 picks by rules;
 only the wording may use AI).
 
 ## Provider
