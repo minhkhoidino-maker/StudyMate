@@ -3646,6 +3646,11 @@ export interface components {
       daily_rest_intervals?: components['schemas']['RestInterval'][]
       /** @default lively */
       aquarium_scene: components['schemas']['AquariumScene']
+      /**
+       * Chat Backdrop
+       * @default true
+       */
+      chat_backdrop: boolean
     }
     /** StudyPreferencesUpdate */
     StudyPreferencesUpdate: {
@@ -3666,6 +3671,8 @@ export interface components {
       /** Daily Rest Intervals */
       daily_rest_intervals?: components['schemas']['RestInterval'][] | null
       aquarium_scene?: components['schemas']['AquariumScene'] | null
+      /** Chat Backdrop */
+      chat_backdrop?: boolean | null
     }
     /** StudySession */
     StudySession: {
