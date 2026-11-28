@@ -111,4 +111,15 @@ describe('Ask panel keyboard (CHT-17)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(screen.getByText('open'))
   })
+
+  it('reopen on the Lesson tab → focus inside the dialog', async () => {
+    const user = await openPanel()
+    screen.getByRole('tab', { name: 'chat' }).focus()
+    await user.keyboard('{ArrowRight}')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByText('open'))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'lesson' }))
+  })
 })

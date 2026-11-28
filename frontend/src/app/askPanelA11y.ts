@@ -3,13 +3,19 @@ import { useEffect, type KeyboardEvent, type RefObject } from 'react'
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+/** True when the element is not inside a hidden, inert, aria-hidden or display:none ancestor. */
+function isVisible(el: HTMLElement): boolean {
+  if (el.closest('[hidden], [inert], [aria-hidden="true"]')) return false
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    if (getComputedStyle(node).display === 'none') return false
+  }
+  return true
+}
+
 /** Tabbable elements inside a container, in DOM order; skips hidden panels (CHT-17). */
 export function tabbables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) =>
-      el.getAttribute('tabindex') !== '-1' &&
-      !el.closest('[hidden], [inert]') &&
-      el.getAttribute('aria-hidden') !== 'true',
+    (el) => el.getAttribute('tabindex') !== '-1' && isVisible(el),
   )
 }
 
@@ -45,8 +51,8 @@ export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const root = ref.current
     if (root) {
-      const target =
-        root.querySelector<HTMLElement>('textarea:not([disabled])') ?? tabbables(root)[0]
+      const items = tabbables(root)
+      const target = items.find((el) => el.tagName === 'TEXTAREA') ?? items[0]
       ;(target ?? root).focus({ preventScroll: true })
     }
     return () => {
