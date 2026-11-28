@@ -244,8 +244,15 @@ def run(
         saved = teaching.apply_level_choice(chip)
         if saved is not None:
             return saved, rules_decision.model_copy(update={"reason": "level chip"})
+    # [Antigravity 2026-11-28 CHT-17]
+    if request.choice is not None and request.choice.value == "decline":
+        declined_ctx = Context(db, user, request, rules_decision, lang, llm, history, progress)
+        return teaching.decline_revisit(declined_ctx), rules_decision.model_copy(
+            update={"reason": "revisit declined"}
+        )
     if lesson is not None and teaching.leave_lesson(lesson, request.text):
-        left = Response(route=Route.explain, text=msg("lesson_left", lang), parts=[TextPart()])
+        # [Antigravity 2026-11-28 CHT-17]
+        left = teaching.leave_response(db, user, request, lang, llm, history, progress, lesson)
         return left, rules_decision.model_copy(update={"reason": LEFT_REASON})
     decision = route_request(
         request.text,

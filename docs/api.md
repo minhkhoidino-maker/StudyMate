@@ -208,6 +208,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | PATCH | /conversations/{id} | ConversationUpdate → Conversation | CHT-08 | ✅ |
 | DELETE | /conversations/{id} | → 204 (also deletes its RequestLog rows) | CHT-08 | ✅ |
 | POST | /messages/{id}/feedback | Feedback → 204 (upsert) | CHT-09 | ✅ |
+| GET | /chat/conversations/{id}/lesson | → LessonView (the plan tree, time estimates, learned terms; 404 when no lesson; server-only fields omitted) <!-- [Antigravity 2026-11-28 CHT-17] --> | CHT-17 | ✅ |
+| POST | /chat/lessons/{id}/quiz | QuizSubmit → QuizResult (deterministic grading by code; reveals answers/explanations/sources only here and counts toward topic mastery) <!-- [Antigravity 2026-11-28 CHT-17] --> | CHT-17 | ✅ |
 
 ### Action cards (`Response.action`)
 

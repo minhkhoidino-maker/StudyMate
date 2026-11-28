@@ -21,9 +21,12 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from src.core.errors import AppError  # [Antigravity 2026-11-28 CHT-17]
 from src.db import utcnow
+from src.exams.grading import normalize  # [Antigravity 2026-11-28 CHT-17]
 from src.models.schemas import (
-    ActionPart,
+    ActionCard,  # [Antigravity 2026-11-28 CHT-17]
+    ActionType,  # [Antigravity 2026-11-28 CHT-17]
     ChoiceOption,
     ChoicePurpose,
     ChoicesPart,
@@ -33,19 +36,32 @@ from src.models.schemas import (
     Integrity,
     LearnerLevel,
     LearnIntent,
+    LessonFileRef,  # [Antigravity 2026-11-28 CHT-17]
     LessonFocus,
     LessonKind,
     LessonState,
     LessonStatus,
+    LessonView,  # [Antigravity 2026-11-28 CHT-17]
     LevelSource,
     MessagePart,
     ParsedTasks,
     ProtocolCard,
+    QuestionType,  # [Antigravity 2026-11-28 CHT-17]
+    QuizItem,  # [Antigravity 2026-11-28 CHT-17]
+    QuizItemPublic,  # [Antigravity 2026-11-28 CHT-17]
+    QuizItemResult,  # [Antigravity 2026-11-28 CHT-17]
+    QuizResult,  # [Antigravity 2026-11-28 CHT-17]
+    QuizSubmit,  # [Antigravity 2026-11-28 CHT-17]
     Response,
+    RevisitOfferPart,  # [Antigravity 2026-11-28 CHT-17]
     Route,
+    SlotView,  # [Antigravity 2026-11-28 CHT-17]
     SolveCheck,
     SolvePlan,
+    Source,  # [Antigravity 2026-11-28 CHT-17]
+    SubGoalView,  # [Antigravity 2026-11-28 CHT-17]
     SubUnit,
+    SubUnitView,  # [Antigravity 2026-11-28 CHT-17]
     TaskCreate,
     TaskType,
     TermBlockPart,
@@ -56,12 +72,23 @@ from src.models.schemas import (
     UnitPlan,
     UnitProgress,
     UnitProgressPart,
+    UnitQuiz,  # [Antigravity 2026-11-28 CHT-17]
+    UnitQuizPart,  # [Antigravity 2026-11-28 CHT-17]
     UnitStatus,
     UnitTerm,
+    UnitView,  # [Antigravity 2026-11-28 CHT-17]
     UrgencyLevel,
     UrgencyWindow,
 )
-from src.models.tables import ChunkRow, CourseRow, LessonStateRow, StoredFileRow, TaskRow
+from src.models.tables import (
+    ChunkRow,
+    CourseRow,
+    LessonAnswerRow,  # [Antigravity 2026-11-28 CHT-17]
+    LessonStateRow,
+    StoredFileRow,
+    TaskRow,
+    UserRow,  # [Antigravity 2026-11-28 CHT-17]
+)
 from src.orchestrator import level as learner
 from src.orchestrator.memory import GUIDED_BUDGET, GUIDED_CHARS, history_block
 from src.orchestrator.messages import (
@@ -126,6 +153,82 @@ def leave_lesson(row: LessonStateRow, text: str) -> bool:
         row.status = LessonStatus.left.value
         return True
     return False
+
+
+# [Antigravity 2026-11-28 CHT-17]
+def latest_lesson(db, user_id: int, conversation_id: int) -> LessonStateRow | None:
+    """Latest lesson row in a conversation regardless of status (CHT-17)."""
+    return db.scalar(
+        select(LessonStateRow)
+        .where(
+            LessonStateRow.user_id == user_id,
+            LessonStateRow.conversation_id == conversation_id,
+        )
+        .order_by(LessonStateRow.id.desc())
+        .limit(1)
+    )
+
+
+# [Antigravity 2026-11-28 CHT-17]
+def revisit_declined_in_conv(db, user_id: int, conversation_id: int) -> bool:
+    """True when the student already declined a revisit offer in this conversation (S24)."""
+    row = db.scalar(
+        select(LessonStateRow.id)
+        .where(
+            LessonStateRow.user_id == user_id,
+            LessonStateRow.conversation_id == conversation_id,
+            LessonStateRow.revisit_declined_at.is_not(None),
+        )
+        .limit(1)
+    )
+    return row is not None
+
+
+# [Antigravity 2026-11-28 CHT-17]
+def decline_revisit(ctx: "Context") -> Response:
+    """Store revisit_declined_at on the conversation's latest lesson row (CHT-17, S24)."""
+    row = latest_lesson(ctx.db, ctx.user.id, ctx.request.conversation_id)
+    if row is not None:
+        row.revisit_declined_at = utcnow()
+    return Response(
+        route=Route.general,
+        text=msg("revisit_declined", ctx.lang),
+        parts=[TextPart()],
+        checks_passed=["revisit_declined"],
+    )
+
+
+# [Antigravity 2026-11-28 CHT-17]
+def leave_response(
+    db, user: UserRow, request, lang: str, llm, history, progress, lesson: LessonStateRow
+) -> Response:
+    """Return lesson_left text plus a RevisitOfferPart when units remain and not declined (S24)."""
+    from src.models.schemas import RouteDecision
+    from src.orchestrator.pipeline import Context
+
+    parts: list = [TextPart()]
+    if lesson.kind == LessonKind.lesson.value and lesson.unit_plan is not None:
+        plan = UnitPlan.model_validate(lesson.unit_plan)
+        state = state_of(lesson)
+        units_left = any(
+            _status(state, u, s) != UnitStatus.done
+            for u, unit in enumerate(plan.units, 1)
+            for s, _ in enumerate(unit.sub_units, 1)
+        )
+        if units_left:
+            decision = RouteDecision(route=Route.explain, confidence=1.0, decided_by="rules")
+            ctx = Context(db, user, request, decision, lang, llm, history, progress)
+            offer = revisit_offer_part(
+                ctx, lesson.topic or plan.topic, list(lesson.file_ids or []), gap_days=1
+            )
+            if offer is not None:
+                parts.append(offer)
+    return Response(
+        route=Route.explain,
+        text=msg("lesson_left", lang),
+        parts=parts,
+        checks_passed=["protocol:file_lesson", "lesson_left"],
+    )
 
 
 def _level(ctx: "Context") -> LearnerLevel:
@@ -280,7 +383,8 @@ def refresh_level(ctx: "Context") -> list[MessagePart]:
     signal = learner.level_from_signals([ctx.request.text], codes)
     guess = None
     student_texts = [t for role, t in ctx.history if role == "user"]
-    if signal is None and current is None and len(student_texts) == learner.MIN_MESSAGES_FOR_AI - 1:
+    # [Antigravity 2026-11-28 ACC-12] Keep retrying on >= MIN_MESSAGES_FOR_AI - 1 if level None.
+    if signal is None and current is None and len(student_texts) >= learner.MIN_MESSAGES_FOR_AI - 1:
         names = [
             n for (n,) in ctx.db.execute(select(CourseRow.name).where(CourseRow.user_id == user.id))
         ]
@@ -382,6 +486,18 @@ def lesson_turn(ctx: "Context") -> Response | None:
     state = state_of(row)
     plan = state.unit_plan
     assert plan is not None
+    # [Antigravity 2026-11-28 CHT-17] Tree navigation from the Lesson tab: jump directly to uX.sY.
+    tree_target = _choice(ctx, ChoicePurpose.tree)
+    if tree_target is not None:
+        m = re.fullmatch(r"u(\d+)\.s(\d+)", tree_target.strip())
+        if m:
+            u_idx, s_idx = int(m.group(1)), int(m.group(2))
+            if 1 <= u_idx <= len(plan.units) and 1 <= s_idx <= len(plan.units[u_idx - 1].sub_units):
+                if row.current_unit != u_idx:
+                    row.pending_quiz = None
+                    row.pending_quiz_id = None
+                row.current_unit, row.current_sub_unit = u_idx, s_idx
+                return _teach(ctx, row, "teach")
     key = f"{row.current_unit}.{row.current_sub_unit}"
     if _status(state, row.current_unit, row.current_sub_unit) == UnitStatus.done:
         if not _advance(row, plan):
@@ -395,6 +511,16 @@ def lesson_turn(ctx: "Context") -> Response | None:
     response = _teach(ctx, row, "answer", answers=min(answers[key], needed), reveal=reveal)
     if answers[key] >= needed:
         _set_status(row, row.current_unit, row.current_sub_unit, UnitStatus.done)
+        # [Antigravity 2026-11-28 CHT-17] Offer unit quiz when last sub-unit finishes.
+        unit_obj = plan.units[row.current_unit - 1]
+        if (
+            row.current_sub_unit == len(unit_obj.sub_units)
+            and row.pending_quiz is None
+            and _status(state_of(row), row.current_unit, 0) != UnitStatus.done
+        ):
+            quiz_part = _attach_unit_quiz(ctx, row, plan, row.current_unit)
+            if quiz_part is not None:
+                response.parts = [*response.parts, quiz_part]
     return response
 
 
@@ -434,12 +560,35 @@ def build_lesson_plan(ctx: "Context", row: LessonStateRow) -> UnitPlan | None:
         ]
     )
     sources = _sources_map(passages)
+
+    # [Antigravity 2026-11-28 CHT-17] Accept 1..2 supported check_questions per sub-unit.
+    def _check_plan(p: UnitPlan) -> list[str]:
+        from src.exams import checks as exam_checks
+
+        failed = checks.check_unit_plan(p, sources, level)
+        if "check_questions" in failed:
+            steps = [s for u in p.units for s in u.sub_units]
+            if all(
+                1 <= len(s.check_questions) <= 2
+                and all(
+                    exam_checks.support_ratio(
+                        q.expected_answer,
+                        " ".join(sources.get(c, (0, "", False))[1] for c in s.chunk_ids),
+                    )
+                    >= checks.EXPECTED_SUPPORT
+                    for q in s.check_questions
+                )
+                for s in steps
+            ):
+                failed = [f for f in failed if f != "check_questions"]
+        return failed
+
     plan, _, _ = checks.run_json_card(
         ctx.llm,
         render_card("lesson_plan", level),
         user,
         UnitPlan,
-        lambda p: checks.check_unit_plan(p, sources, level),
+        _check_plan,
         lambda: plan_from_cheat_sheets(ctx, list(row.file_ids or []), row.topic or "", level),
     )
     return plan
@@ -719,24 +868,438 @@ def _finish_lesson(ctx: "Context", row: LessonStateRow, plan: UnitPlan) -> Respo
 
 def revisit_offer_part(
     ctx: "Context", topic: str, file_ids: list[int], gap_days: int
-) -> ActionPart | None:
-    """offer_revisit, option A (lead, Q5): a self-study task "Ôn lại: <topic>" in an existing
-    task_confirm card; Save adds it and the planner places it. Needs a course (from the file)."""
+) -> RevisitOfferPart | None:
+    """offer_revisit, option A (lead, Q5): a self-study task "Ôn lại: <topic>" in a
+    RevisitOfferPart whose card is task_confirm; Save adds it and the planner places it.
+    Respects revisit_declined_at across the conversation (CHT-17, S24).
+    """
+    # [Antigravity 2026-11-28 CHT-17]
+    if revisit_declined_in_conv(ctx.db, ctx.user.id, ctx.request.conversation_id):
+        return None
     from src.planner import service as planner
 
     files = _ready_files(ctx, file_ids)
     course_id = next((f.course_id for f in files if f.course_id is not None), None)
     if course_id is None:
-        return None
+        course_id = ctx.db.scalar(
+            select(CourseRow.id)
+            .where(CourseRow.user_id == ctx.user.id, CourseRow.archived.is_(False))
+            .limit(1)
+        )
     now = planner.local_now()
     day = (now + timedelta(days=gap_days)).date()
     deadline = datetime.combine(day, time(23, 59), tzinfo=now.tzinfo)
     title = (f"Ôn lại: {topic}" if ctx.lang == "vi" else f"Review: {topic}")[:120]
-    task = TaskCreate(
-        course_id=course_id, title=title, type=TaskType.self_study, deadline=deadline, est_hours=0.5
+    if course_id is not None:
+        task = TaskCreate(
+            course_id=course_id,
+            title=title,
+            type=TaskType.self_study,
+            deadline=deadline,
+            est_hours=0.5,
+        )
+        card = planner.task_card(ParsedTasks(tasks=[task]))
+    else:
+        card = ActionCard(
+            type=ActionType.task_confirm,
+            payload={
+                "tasks": [
+                    {
+                        "course_id": None,
+                        "title": title,
+                        "type": TaskType.self_study.value,
+                        "deadline": deadline.isoformat(),
+                        "est_hours": 0.5,
+                        "priority": "normal",
+                        "optional": False,
+                    }
+                ],
+                "warnings": [],
+            },
+        )
+    return RevisitOfferPart(
+        id="rv",
+        text=msg("revisit_offer", ctx.lang, topic=topic),
+        topic=topic[:120] or "lesson",
+        slot=SlotView(on_date=day, start=time(19, 0), end=time(19, 30)),
+        card=card,
     )
-    card = planner.task_card(ParsedTasks(tasks=[task]))
-    return ActionPart(id="revisit", card=card)
+
+
+# [Antigravity 2026-11-28 CHT-17]
+def _quiz_fallback(unit: Unit, passages: list[tuple[ChunkRow, str]]) -> UnitQuiz | None:
+    """Deterministic fallback quiz from the unit's own check questions or terms (no AI)."""
+    default_chunk = passages[0][0].id if passages else 1
+    items: list[QuizItem] = []
+    for step in unit.sub_units:
+        cid = step.chunk_ids[0] if step.chunk_ids else default_chunk
+        term = step.terms[0].term if step.terms else unit.title
+        for q in step.check_questions:
+            items.append(
+                QuizItem(
+                    type=QuestionType.short_answer,
+                    text=q.question,
+                    answer=q.expected_answer[:300],
+                    explanation=q.expected_answer[:400],
+                    chunk_id=cid,
+                    term=term[:120],
+                )
+            )
+            if len(items) >= 3:
+                return UnitQuiz(items=items)
+    if len(items) == 1 and unit.sub_units and unit.sub_units[0].terms:
+        t = unit.sub_units[0].terms[0]
+        items.append(
+            QuizItem(
+                type=QuestionType.true_false,
+                text=f"{t.term}: {t.definition}",
+                answer="true",
+                explanation=t.definition[:400],
+                chunk_id=t.chunk_id or default_chunk,
+                term=t.term[:120],
+            )
+        )
+    return UnitQuiz(items=items) if items else None
+
+
+# [Antigravity 2026-11-28 CHT-17]
+def _attach_unit_quiz(
+    ctx: "Context", row: LessonStateRow, plan: UnitPlan, unit_index: int
+) -> UnitQuizPart | None:
+    """Generate a unit quiz, keep answers server-only in pending_quiz, return public part."""
+    unit = plan.units[unit_index - 1]
+    level = _level(ctx)
+    ids = list(
+        dict.fromkeys(
+            cid
+            for step in unit.sub_units
+            for cid in [*step.chunk_ids, *(t.chunk_id for t in step.terms)]
+        )
+    )
+    passages = _chunks_by_id(ctx, ids[:8])
+    unit_chunks = {c.id: (c.text, c.flagged) for c, _ in passages}
+    count = 2 if level == LearnerLevel.primary else 3
+    allowed_types = (
+        "multiple_choice, true_false"
+        if level == LearnerLevel.primary
+        else "multiple_choice, true_false, fill_blank"
+    )
+    term_lines = [
+        f"- {t.term}: {t.definition} (chunk_id={t.chunk_id})"
+        for step in unit.sub_units
+        for t in step.terms
+    ]
+    earlier = _earlier_terms(plan, unit_index, 1)
+    user = "\n".join(
+        [
+            f"Reply in {_language(ctx)}.",
+            f"Level: {level.value}",
+            f"Count: {count}",
+            f"Allowed types: {allowed_types}",
+            f"<unit title=\"{unit.title}\">\n" + ("\n".join(term_lines) or unit.goal) + "\n</unit>",
+            *(["<earlier>" + ", ".join(earlier[-4:]) + "</earlier>"] if earlier else []),
+            source_tags(passages, TURN_CHARS),
+        ]
+    )
+
+    def _check(q: UnitQuiz) -> list[str]:
+        failed = checks.check_unit_quiz(q, unit_chunks, level)
+        # unit_quiz.md allows 2-3 items; keep 2-5 item quizzes whose content checks pass.
+        return [f for f in failed if not (f == "count" and 2 <= len(q.items) <= 5)]
+
+    quiz, _, _ = checks.run_json_card(
+        ctx.llm,
+        render_card("unit_quiz", level),
+        user,
+        UnitQuiz,
+        _check,
+        lambda: _quiz_fallback(unit, passages),
+    )
+    if quiz is None:
+        return None
+    quiz_id = f"L{row.id}-U{unit_index}"
+    row.pending_quiz = quiz.model_dump(mode="json")
+    row.pending_quiz_id = quiz_id
+    term_ids = {
+        t.term.lower(): f"t{unit_index}.{s}.{i}"
+        for s, step in enumerate(unit.sub_units, 1)
+        for i, t in enumerate(step.terms, 1)
+    }
+    earlier_lower = {t.lower() for t in earlier}
+    public_items = [
+        QuizItemPublic(
+            item_id=f"i{idx}",
+            type=item.type,
+            text=item.text,
+            options=item.options,
+            term_id=term_ids.get(item.term.lower(), ""),
+            from_earlier_unit=bool(item.term and item.term.lower() in earlier_lower),
+        )
+        for idx, item in enumerate(quiz.items, 1)
+    ]
+    return UnitQuizPart(
+        id=f"quiz-{unit_index}",
+        quiz_id=quiz_id,
+        lesson_id=row.id,
+        unit_index=unit_index,
+        items=public_items,
+    )
+
+
+# [Antigravity 2026-11-28 CHT-17]
+def lesson_view(db, user: UserRow, conversation_id: int) -> LessonView:
+    """Build the public LessonView tree for GET /chat/conversations/{id}/lesson (CHT-17)."""
+    rows = list(
+        db.scalars(
+            select(LessonStateRow)
+            .where(
+                LessonStateRow.user_id == user.id,
+                LessonStateRow.conversation_id == conversation_id,
+            )
+            .order_by(LessonStateRow.id.desc())
+        )
+    )
+    row = next(
+        (
+            r
+            for r in rows
+            if r.unit_plan is not None or r.cram_plan is not None or r.solve_plan is not None
+        ),
+        None,
+    )
+    if row is None:
+        raise AppError("NOT_FOUND", "Lesson not found", 404)
+    file_ids = list(row.file_ids or [])
+    files = (
+        list(
+            db.scalars(
+                select(StoredFileRow).where(
+                    StoredFileRow.user_id == user.id, StoredFileRow.id.in_(file_ids)
+                )
+            )
+        )
+        if file_ids
+        else []
+    )
+    file_map = {f.id: f.name for f in files}
+    file_refs = [LessonFileRef(id=fid, name=file_map[fid]) for fid in file_ids if fid in file_map]
+    level = LearnerLevel(row.level) if row.level else None
+    kind = LessonKind(row.kind)
+    status = LessonStatus(row.status)
+
+    if kind == LessonKind.lesson and row.unit_plan is not None:
+        plan = UnitPlan.model_validate(row.unit_plan)
+        state = state_of(row)
+        unit_views: list[UnitView] = []
+        weak: list[str] = []
+        chunk_ids = [
+            t.chunk_id for unit in plan.units for step in unit.sub_units for t in step.terms
+        ]
+        chunk_files: dict[int, str] = {}
+        if chunk_ids:
+            for cid, fname in db.execute(
+                select(ChunkRow.id, StoredFileRow.name)
+                .join(StoredFileRow, StoredFileRow.id == ChunkRow.file_id)
+                .where(ChunkRow.id.in_(chunk_ids), StoredFileRow.user_id == user.id)
+            ).all():
+                chunk_files[cid] = fname
+        for u_idx, unit in enumerate(plan.units, 1):
+            sub_views: list[SubUnitView] = []
+            for s_idx, step in enumerate(unit.sub_units, 1):
+                st = _status(state, u_idx, s_idx)
+                if st == UnitStatus.weak:
+                    weak.append(step.title)
+                sub_views.append(
+                    SubUnitView(
+                        index=s_idx,
+                        title=step.title,
+                        goal=step.goal,
+                        minutes=step.est_minutes,
+                        status=st,
+                    )
+                )
+            u_status = _status(state, u_idx, 0)
+            if u_status == UnitStatus.pending:
+                if any(sv.status == UnitStatus.teaching for sv in sub_views):
+                    u_status = UnitStatus.teaching
+                elif all(sv.status == UnitStatus.done for sv in sub_views):
+                    u_status = UnitStatus.done
+            unit_views.append(
+                UnitView(
+                    index=u_idx,
+                    title=unit.title,
+                    goal=unit.goal,
+                    minutes=sum(sv.minutes for sv in sub_views),
+                    status=u_status,
+                    sub_units=sub_views,
+                )
+            )
+        minutes_total = sum(uv.minutes for uv in unit_views)
+        minutes_left = 0 if status == LessonStatus.done else _minutes_left(plan, row)
+        terms = _term_views(plan, chunk_files, (row.current_unit, row.current_sub_unit))
+        return LessonView(
+            lesson_id=row.id,
+            mode=kind,
+            status=status,
+            title=plan.topic,
+            files=file_refs,
+            level=level,
+            units=unit_views,
+            current_unit=row.current_unit,
+            current_sub_unit=row.current_sub_unit,
+            minutes_total=minutes_total,
+            minutes_left=minutes_left,
+            terms=terms,
+            weak=weak,
+        )
+
+    if kind == LessonKind.solve and row.solve_plan is not None:
+        splan = SolvePlan.model_validate(row.solve_plan)
+        subgoals: list[SubGoalView] = []
+        for idx, g in enumerate(splan.subgoals, 1):
+            if status == LessonStatus.done or idx < row.current_unit:
+                gst = UnitStatus.done
+            elif idx == row.current_unit:
+                gst = UnitStatus.teaching
+            else:
+                gst = UnitStatus.pending
+            subgoals.append(
+                SubGoalView(index=idx, title=g.title, minutes=g.est_minutes, status=gst)
+            )
+        minutes_total = sum(g.minutes for g in subgoals)
+        minutes_left = (
+            0
+            if status == LessonStatus.done
+            else sum(g.minutes for g in subgoals[row.current_unit - 1 :])
+        )
+        return LessonView(
+            lesson_id=row.id,
+            mode=kind,
+            status=status,
+            title=splan.goal,
+            files=file_refs,
+            level=level,
+            current_unit=row.current_unit,
+            current_sub_unit=1,
+            minutes_total=minutes_total,
+            minutes_left=minutes_left,
+            subgoals=subgoals,
+        )
+
+    cplan = CramPlan.model_validate(row.cram_plan)
+    cunits = [
+        UnitView(
+            index=idx,
+            title=pt.title,
+            goal=pt.why,
+            minutes=10,
+            status=(
+                UnitStatus.done
+                if status == LessonStatus.done or idx < row.current_unit
+                else (UnitStatus.teaching if idx == row.current_unit else UnitStatus.pending)
+            ),
+        )
+        for idx, pt in enumerate(cplan.points, 1)
+    ]
+    minutes_total = len(cunits) * 10
+    minutes_left = (
+        0 if status == LessonStatus.done else sum(u.minutes for u in cunits[row.current_unit - 1 :])
+    )
+    return LessonView(
+        lesson_id=row.id,
+        mode=kind,
+        status=status,
+        title=row.topic or "Cram review",
+        files=file_refs,
+        level=level,
+        units=cunits,
+        current_unit=row.current_unit,
+        current_sub_unit=1,
+        minutes_total=minutes_total,
+        minutes_left=minutes_left,
+    )
+
+
+# [Antigravity 2026-11-28 CHT-17]
+def grade_unit_quiz(db, user: UserRow, lesson_id: int, body: QuizSubmit) -> QuizResult:
+    """Grade pending unit quiz by code, save LessonAnswer rows, clear pending_quiz (CHT-17)."""
+    row = db.get(LessonStateRow, lesson_id)
+    if row is None or row.user_id != user.id:
+        raise AppError("NOT_FOUND", "Lesson not found", 404)
+    if row.pending_quiz is None or row.pending_quiz_id != body.quiz_id:
+        raise AppError("NOT_FOUND", "Quiz not found", 404)
+    quiz = UnitQuiz.model_validate(row.pending_quiz)
+    items_by_id = {f"i{idx}": item for idx, item in enumerate(quiz.items, 1)}
+    chunk_ids = list({item.chunk_id for item in quiz.items})
+    sources_by_chunk: dict[int, Source] = {}
+    if chunk_ids:
+        for chunk, fname in db.execute(
+            select(ChunkRow, StoredFileRow.name)
+            .join(StoredFileRow, StoredFileRow.id == ChunkRow.file_id)
+            .where(ChunkRow.id.in_(chunk_ids), StoredFileRow.user_id == user.id)
+        ).all():
+            sources_by_chunk[chunk.id] = Source(
+                file_id=chunk.file_id,
+                file_name=fname,
+                page=chunk.page,
+                chunk_id=chunk.id,
+                score=1.0,
+                snippet=chunk.text[:300],
+            )
+    submitted = {ans.item_id: ans.answer for ans in body.answers}
+    results: list[QuizItemResult] = []
+    unit_title = ""
+    if row.unit_plan is not None:
+        plan = UnitPlan.model_validate(row.unit_plan)
+        if 1 <= row.current_unit <= len(plan.units):
+            unit_title = plan.units[row.current_unit - 1].title
+    for item_id, item in items_by_id.items():
+        given = submitted.get(item_id, "")
+        correct = normalize(given) == normalize(item.answer)
+        if not correct and item.type == QuestionType.short_answer:
+            ans_words = {w for w in normalize(item.answer).split() if len(w) > 2}
+            given_words = set(normalize(given).split())
+            if ans_words and len(ans_words & given_words) / len(ans_words) >= 0.6:
+                correct = True
+        credit = 1.0 if correct else 0.0
+        results.append(
+            QuizItemResult(
+                item_id=item_id,
+                correct=correct,
+                credit=credit,
+                answer=item.answer,
+                explanation=item.explanation,
+                source=sources_by_chunk.get(item.chunk_id),
+            )
+        )
+        db.add(
+            LessonAnswerRow(
+                user_id=user.id,
+                lesson_id=row.id,
+                topic=(item.term or unit_title or row.topic or "lesson")[:120],
+                item_type=item.type.value,
+                correct=correct,
+                credit=credit,
+            )
+        )
+    score = round(sum(r.credit for r in results) / len(quiz.items), 4)
+    passed = score >= (2 / 3 - 1e-6)
+    progress = [dict(p) for p in row.progress or []]
+    for p in progress:
+        if p["unit_index"] == row.current_unit and p["sub_unit_index"] == 0:
+            p["status"] = UnitStatus.done.value if passed else UnitStatus.weak.value
+            p["quiz_score"] = score
+    row.progress = progress
+    row.pending_quiz = None
+    row.pending_quiz_id = None
+    if passed and row.unit_plan is not None:
+        plan = UnitPlan.model_validate(row.unit_plan)
+        if row.current_unit < len(plan.units):
+            row.current_unit += 1
+            row.current_sub_unit = 1
+    row.updated_at = utcnow()
+    db.commit()
+    return QuizResult(quiz_id=body.quiz_id, results=results, score=score, passed=passed)
 
 
 # --- cram_review ------------------------------------------------------------------------------

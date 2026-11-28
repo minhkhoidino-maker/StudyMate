@@ -296,6 +296,15 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Shall we add a short review of {topic} to your plan?",
         "vi": "Thêm một buổi ôn lại {topic} vào kế hoạch nhé?",
     },
+    # [Antigravity 2026-11-28 CHT-17]
+    "revisit_declined": {
+        "en": "Okay, I won't schedule a review for this lesson.",
+        "vi": "Được, mình sẽ không nhắc đặt lịch ôn lại cho bài này nữa nhé.",
+    },
+    "unit_quiz_ready": {
+        "en": "Quick check for {unit}: answer the questions below.",
+        "vi": "Kiểm tra nhanh phần {unit}: bạn trả lời các câu dưới đây nhé.",
+    },
 }
 
 LEVEL_NAMES: dict[str, dict[str, str]] = {  # ACC-12 chip labels
