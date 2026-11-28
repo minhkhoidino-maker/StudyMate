@@ -113,7 +113,7 @@ rewritten once with the failed rules named, and only a passing answer gets `prot
 Section 5 of the protocol makes the chat AI a **teacher and a supporter** (IDEA-004).
 `src/safeguards/wellbeing.detect_mood` (keywords, no AI) decides: crisis words get fixed safe
 text from `messages.support_crisis` before any other rule; a stressed message with no study request
-goes to `handlers.support` with `support.md` and the student's own upcoming deadlines; a stressed
+goes to `handlers.support` with the `support_stressed` card and the student's own upcoming deadlines; a stressed
 study question is answered normally with "Student mood: stressed" added to the prompt.
 
 ## Prompt rules
