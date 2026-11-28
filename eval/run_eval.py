@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from eval import configure_console
 from src.ai.llm import get_llm
 from src.core.config import get_settings
 from src.orchestrator.pipeline import route_request
@@ -81,6 +82,7 @@ def evaluate(cases: list[dict]) -> dict:
 
 
 def main() -> None:
+    configure_console()
     parser = argparse.ArgumentParser()
     parser.add_argument("--label", default="run", help="short name, e.g. baseline or after-fix")
     args = parser.parse_args()

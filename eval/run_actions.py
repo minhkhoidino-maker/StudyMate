@@ -15,6 +15,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from eval import configure_console
 from src.ai.llm import get_llm
 from src.core.config import get_settings
 from src.planner.chat_actions import detect_intent, intent_with_llm, looks_like_action
@@ -60,6 +61,7 @@ def evaluate(use_ai: bool) -> dict:
 
 
 def main() -> None:
+    configure_console()
     parser = argparse.ArgumentParser()
     parser.add_argument("--label", default="run")
     parser.add_argument("--no-ai", action="store_true")
