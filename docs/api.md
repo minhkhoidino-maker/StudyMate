@@ -50,6 +50,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | FILE_TOO_LARGE | 413 | > 20 MB (answer photos: > 8 MB) |
 | QUOTA_EXCEEDED | 413 | User storage full (LIB-09) |
 | FILE_NOT_READY | 409 | File still processing / failed |
+| FILE_NOT_FAILED | 409 | Retry asked for a file that is not `failed` (ready or still processing) (LIB-02) |
 | NOT_ENOUGH_CONTENT | 422 | Sources too short for N questions (EXM-01) |
 | EXAM_EMPTY | 409 | Publishing an exam with 0 questions (EXM-04) |
 | ATTEMPT_SUBMITTED | 409 | Changing a submitted attempt (also when a timed attempt ran out) |
@@ -146,7 +147,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | DELETE | /files/{id} | → 204 (removes chunks + FTS rows + disk file) | LIB-07 | ✅ |
 | GET | /files/{id}/download | → original bytes | LIB-07, LIB-05 | ✅ |
 | GET | /files/{id}/pages/{page} | → PageText | LIB-05, CHT-03 | ✅ |
-| POST | /files/{id}/retry | → StoredFile 202 | LIB-02 | ✅ |
+| POST | /files/{id}/retry | → StoredFile 202 (only a `failed` file; otherwise 409 `FILE_NOT_FAILED`) | LIB-02 | ✅ |
 | GET | /files/{id}/summary | → FileSummary (generated once, cached) | LIB-08 | ✅ |
 | GET | /files/{id}/cheat-sheet | → FileCheatSheet (extracted LaTeX formulas & definitions) | LIB-08 | ✅ |
 | PATCH | /files/{id}/cheat-sheet | FileCheatSheetUpdate → FileCheatSheet (add/remove formulas & terms) | LIB-08 | ✅ |
