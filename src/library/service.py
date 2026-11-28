@@ -188,7 +188,7 @@ def file_type_of(name: str) -> str:
     if ext not in ALLOWED_FILE_TYPES:
         raise AppError(
             "FILE_TYPE_NOT_ALLOWED",
-            "Only PDF, DOCX, PPTX, TXT, MD and photos (PNG, JPG, WEBP) are allowed",
+            "Only PDF, DOCX, PPTX, TXT, MD, code files and photos (PNG, JPG, WEBP) are allowed",
             415,
         )
     return ext
