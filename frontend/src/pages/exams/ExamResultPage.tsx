@@ -18,6 +18,7 @@ import { shownAnswer } from '../../lib/exams'
 import { AnswerFeedback } from './AnswerFeedback'
 import { ReportDialog } from './ReportDialog'
 import { RewardCard } from './RewardCard'
+import { errorText } from '../../lib/apiError'
 
 type Filter = 'all' | 'wrong' | 'misconception'
 const CELLS = ['sure_right', 'sure_wrong', 'guess_right', 'guess_wrong'] as const
@@ -44,7 +45,7 @@ export default function ExamResultPage() {
   const [reporting, setReporting] = useState<Question | null>(null)
 
   if (result.isLoading) return <Loading />
-  if (result.isError) return <ErrorState message={result.error.message} />
+  if (result.isError) return <ErrorState message={errorText(t, result.error)} />
   const r = result.data!
   const mode = r.attempt.mode
   const byId = new Map(r.attempt.answers.map((a) => [a.question_id, a]))
@@ -165,7 +166,7 @@ export default function ExamResultPage() {
         </div>
       </div>
       {(start.isError || retry.isError) && (
-        <ErrorState message={(start.error ?? retry.error)?.message} />
+        <ErrorState message={errorText(t, start.error ?? retry.error)} />
       )}
 
       {review.length > 0 && (

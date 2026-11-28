@@ -15,6 +15,7 @@ import { Field } from '../../components/ui/Field'
 import { Select } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { dateTime } from '../../lib/dates'
+import { errorText } from '../../lib/apiError'
 
 const PROVIDERS: AiKeyProvider[] = [
   'openrouter',
@@ -97,7 +98,7 @@ export function AiKeySection() {
           </Select>
           {setModel.isError && (
             <p role="alert" className="text-sm text-danger">
-              {setModel.error.message}
+              {errorText(t, setModel.error)}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -149,7 +150,7 @@ export function AiKeySection() {
           maxLength={300}
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
-          error={save.isError ? save.error.message : undefined}
+          error={save.isError ? errorText(t, save.error) : undefined}
         />
         <Button type="submit" className="self-start" disabled={save.isPending || !apiKey.trim()}>
           {save.isPending ? t('aiKey.checking') : t('aiKey.save')}

@@ -6,6 +6,7 @@ import { useGuest, useSignIn } from '../../api/hooks/auth'
 import { EntranceScene } from '../../components/aquarium/TankWindow'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
+import { errorText } from '../../lib/apiError'
 
 /** Sign in (ACC-02, ACC-04). The server's message is shown as-is: one generic text on failure. */
 export default function SignInPage() {
@@ -51,7 +52,7 @@ export default function SignInPage() {
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          error={signIn.isError ? signIn.error.message : undefined}
+          error={signIn.isError ? errorText(t, signIn.error) : undefined}
         />
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -80,7 +81,7 @@ export default function SignInPage() {
           <p className="text-xs text-muted">{t('auth.guestHint')}</p>
           {guest.isError && (
             <p role="alert" className="text-sm text-danger">
-              {guest.error.message}
+              {errorText(t, guest.error)}
             </p>
           )}
         </div>

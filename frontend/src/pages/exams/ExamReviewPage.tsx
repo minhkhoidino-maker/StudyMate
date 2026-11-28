@@ -26,6 +26,7 @@ import { SourceChip } from './SourceChip'
 import { usePracticeMode } from '../../lib/practiceMode'
 import { StopToggle } from './StopToggle'
 import { letter, shownAnswer } from '../../lib/exams'
+import { errorText } from '../../lib/apiError'
 
 /** A question whose answer the student has already seen: it can be shown, edited and reported. */
 type Seen = QuestionReview & { correct_answer: string; explanation: string }
@@ -54,7 +55,7 @@ export default function ExamReviewPage() {
   const { stopAt3, setStopAt3, practiceMode } = usePracticeMode()
 
   if (exam.isLoading || questions.isLoading) return <Loading />
-  if (exam.isError) return <ErrorState message={exam.error.message} />
+  if (exam.isError) return <ErrorState message={errorText(t, exam.error)} />
   const list = questions.data ?? []
   const hidden = list.filter((q) => q.status === 'unverified').length
   const waiting = list.filter((q) => q.status === 'reported').length
@@ -99,7 +100,7 @@ export default function ExamReviewPage() {
           </Button>
         </div>
       </header>
-      {start.isError && <ErrorState message={start.error.message} />}
+      {start.isError && <ErrorState message={errorText(t, start.error)} />}
 
       {hidden > 0 && (
         <div className="flex flex-col gap-1 rounded-md bg-accent-soft p-4">
@@ -186,7 +187,7 @@ function QuestionCard({
       </div>
       {regenerate.isError && (
         <p role="alert" className="text-sm text-danger">
-          {regenerate.error.message}
+          {errorText(t, regenerate.error)}
         </p>
       )}
 
@@ -371,7 +372,7 @@ function QuestionEditor({ question, onDone }: { question: Seen; onDone: () => vo
       />
       {update.isError && (
         <p role="alert" className="text-sm text-danger">
-          {update.error.message}
+          {errorText(t, update.error)}
         </p>
       )}
       <div className="flex gap-2">
@@ -490,7 +491,7 @@ function AddQuestion({ examId }: { examId: number }) {
       />
       {add.isError && (
         <p role="alert" className="text-sm text-danger">
-          {add.error.message}
+          {errorText(t, add.error)}
         </p>
       )}
       <Button

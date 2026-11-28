@@ -8,6 +8,7 @@ import type { QuizResult } from '../../../api/lessonTypes'
 import { penguinReact } from '../../../components/aquarium/penguinBus'
 import { Button } from '../../../components/ui/Button'
 import type { OnChoice } from './SmallParts'
+import { errorText } from '../../../lib/apiError'
 
 type Part = Model<'UnitQuizPart'>
 type Item = Model<'QuizItemPublic'>
@@ -90,7 +91,7 @@ export function UnitQuiz({
           </Button>
           {submit.isError && (
             <p role="alert" className="text-sm text-danger">
-              {submit.error.message}
+              {errorText(t, submit.error)}
             </p>
           )}
         </div>

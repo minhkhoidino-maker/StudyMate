@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { usePhotoAnswer, type QuestionPublic } from '../../api/hooks/exams'
 import { letter } from '../../lib/exams'
+import { errorText } from '../../lib/apiError'
 
 const LOW_READ = 0.6 // below this the photo text needs a careful look
 
@@ -212,7 +213,7 @@ function PhotoAnswer({
       )}
       {read.isError && (
         <p role="alert" className="text-sm text-danger">
-          {read.error.message}
+          {errorText(t, read.error)}
         </p>
       )}
     </div>

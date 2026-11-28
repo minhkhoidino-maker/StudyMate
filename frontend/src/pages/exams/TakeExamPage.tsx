@@ -24,6 +24,7 @@ import { ErrorState, Loading } from '../../components/ui/States'
 import { AnswerFeedback } from './AnswerFeedback'
 import { QuestionInput } from './QuestionInput'
 import { ReportDialog } from './ReportDialog'
+import { errorText } from '../../lib/apiError'
 
 type Draft = { answer: string; flagged: boolean; sure: boolean | null }
 type Drafts = Record<number, Draft>
@@ -307,7 +308,7 @@ export default function TakeExamPage() {
   }
 
   if (questions.isLoading || !attempt) return <Loading />
-  if (questions.isError) return <ErrorState message={questions.error.message} />
+  if (questions.isError) return <ErrorState message={errorText(t, questions.error)} />
 
   const progress = instant ? checkedCount : list.length - unanswered
   const primaryLabel = !result
@@ -521,7 +522,7 @@ export default function TakeExamPage() {
           )}
           {fifty.isError && (
             <p role="alert" className="text-sm text-danger">
-              {fifty.error.message}
+              {errorText(t, fifty.error)}
             </p>
           )}
 
@@ -595,7 +596,7 @@ export default function TakeExamPage() {
         (call, i) =>
           call.isError && (
             <p key={i} role="alert" className="text-sm text-danger">
-              {call.error.message}
+              {errorText(t, call.error)}
             </p>
           ),
       )}
