@@ -34,9 +34,16 @@ export type ChatStreamStep = Model<'ChatStreamStep'>
 
 /** What the assistant is doing while a message is sent: the current step and the answer text
  *  written so far (CHT-01, ADR 0014). */
-export type LiveAnswer = { step: ChatStreamStep | null; text: string }
+export type LiveAnswer = {
+  step: ChatStreamStep | null
+  /** the tool behind a `running_tool` step (v1.17 ChatStreamEvent.tool) */
+  tool: string | null
+  /** every step of this turn in order: a turn can plan, run tools, check and rewrite */
+  steps: ChatStreamStep[]
+  text: string
+}
 
-const NO_ANSWER: LiveAnswer = { step: null, text: '' }
+const NO_ANSWER: LiveAnswer = { step: null, tool: null, steps: [], text: '' }
 // Answers that were shown piece by piece before they arrived whole
 const streamedAnswers = new WeakSet<ChatResponse>()
 
@@ -53,7 +60,13 @@ export function useSendMessage() {
       let streamed = false
       let failure: ApiError | null = null
       await apiStream<ChatStreamEvent>('/chat/stream', body, (event) => {
-        if (event.kind === 'status') setLive((prev) => ({ ...prev, step: event.step ?? null }))
+        if (event.kind === 'status')
+          setLive((prev) => ({
+            ...prev,
+            step: event.step ?? null,
+            tool: event.tool ?? null,
+            steps: event.step ? [...prev.steps, event.step] : prev.steps,
+          }))
         else if (event.kind === 'delta') {
           streamed = true
           setLive((prev) => ({ ...prev, text: prev.text + event.text }))
