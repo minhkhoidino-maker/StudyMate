@@ -116,7 +116,8 @@ def report(name: str, pal: dict, theme: str) -> int:
 def blend(fg: str, bg: str, alpha: float) -> str:
     f = [int(fg[i:i + 2], 16) for i in (1, 3, 5)]
     b = [int(bg[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#%02x%02x%02x" % tuple(round(alpha * x + (1 - alpha) * y) for x, y in zip(f, b))
+    mixed = (round(alpha * x + (1 - alpha) * y) for x, y in zip(f, b, strict=True))
+    return "#" + "".join(f"{c:02x}" for c in mixed)
 
 
 # The chat backdrop (TankWindow mode="backdrop"): scene colours at these opacities over the
