@@ -1,4 +1,4 @@
-# [Antigravity 2026-11-28 ADR-0016] Smart/cheap model tier routing & spending cap tests.
+# Smart/cheap model tier routing & spending cap tests.
 """Unit tests for ADR 0016 smart (hard) and cheap model tiers in src/ai/llm.py."""
 
 import httpx

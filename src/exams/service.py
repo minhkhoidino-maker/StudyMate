@@ -34,8 +34,8 @@ from src.models.schemas import (
     AttemptMode,
     AttemptPublic,
     AttemptResult,
-    AuditBatch,  # [Antigravity 2026-11-28 CHT-14]
-    AuditVerdict,  # [Antigravity 2026-11-28 CHT-14]
+    AuditBatch,
+    AuditVerdict,
     EssayGrade,
     ExamCreate,
     ExamStatus,
@@ -74,7 +74,7 @@ from src.models.tables import (
     StoredFileRow,
     UserRow,
 )
-from src.orchestrator.protocols import render_card  # [Antigravity 2026-11-28 CHT-14]
+from src.orchestrator.protocols import render_card
 from src.progress import rewards, shop
 from src.retrieval.crossref import find_question_references
 from src.retrieval.search import _fold, search
@@ -224,7 +224,6 @@ def _supervise_questions(
     names: dict[int, str],
 ) -> list[GeneratedQuestion]:
     """Run exam_supervise on questions; keep unchanged if AI unavailable (S18)."""
-    # [Antigravity 2026-11-28 CHT-14]
     if not kept:
         return kept
     out: list[GeneratedQuestion] = []
@@ -302,7 +301,7 @@ def generate_questions(
             if len(kept) < wanted and key not in seen:
                 seen.add(key)
                 kept.append(q)
-    return _supervise_questions(llm, kept, by_id, names)  # [Antigravity 2026-11-28 CHT-14]
+    return _supervise_questions(llm, kept, by_id, names)
 
 
 def create_exam(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
@@ -881,7 +880,7 @@ def grade_essay(question: Question, answer: str) -> Answer:
     vietnamese = grading.is_vietnamese(question.text + question.correct_answer)
     rubric = question.rubric or grading.default_rubric(vietnamese)
     share = grading.coverage(question.correct_answer, answer)
-    # [Antigravity 2026-11-28 ADR-0016] Hard tier grades essays with fallback to cheap chain.
+    # Hard tier grades essays with fallback to cheap chain.
     grade_prompt = f"{render_card('exam_grade_essay')}\n\n---\n\n{load_prompt('exam_protocol')}"
     grade, _failed, _how = proto_checks.run_json_card(
         get_llm(tier="hard"),

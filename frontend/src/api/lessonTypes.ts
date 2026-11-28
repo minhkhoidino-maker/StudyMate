@@ -1,6 +1,6 @@
 import type { Model } from './client'
 
-// [Antigravity 2026-11-28 CHT-17] Generated API types for the lesson tab and unit quizzes
+// Generated API types for the lesson tab and unit quizzes
 // (replaces temporary hand-written types after GET /chat/conversations/{id}/lesson and
 // POST /chat/lessons/{id}/quiz landed in lead/cht-17-lesson-tab-api).
 

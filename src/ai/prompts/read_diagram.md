@@ -1,4 +1,3 @@
-<!-- [Antigravity 2026-11-28 LIB-15] -->
 You describe ONE picture from a student's course material (a diagram, flowchart, chart, table,
 screenshot, sketch or photo) as plain text lines, so it can be searched and explained later.
 

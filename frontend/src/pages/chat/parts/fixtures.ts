@@ -185,7 +185,7 @@ export const LESSON: LessonView = {
       goal: 'Biết biến nằm ở đâu trong bộ nhớ',
       minutes: 20,
       status: 'done',
-      // [Antigravity 2026-11-28 CHT-17] Match generated SubUnitView.goal: string.
+      // Match generated SubUnitView.goal: string.
       sub_units: [
         { index: 1, title: 'Biến là gì', goal: '', minutes: 10, status: 'done' },
         { index: 2, title: 'Địa chỉ ô nhớ', goal: '', minutes: 10, status: 'weak' },

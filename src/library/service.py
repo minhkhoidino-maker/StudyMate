@@ -14,18 +14,18 @@ from src.core.config import get_settings
 from src.core.errors import AppError
 from src.db import SessionLocal, utcnow
 from src.library.parsing import (
-    chunk_code,  # [Antigravity 2026-11-28 LIB-14]
+    chunk_code,
     chunk_text,
-    extract_page_images,  # [Antigravity 2026-11-28 LIB-15]
+    extract_page_images,
     extract_pages,
     ocr_path,
 )
 from src.models.schemas import (
     ALLOWED_FILE_TYPES,
-    CODE_FILE_TYPES,  # [Antigravity 2026-11-28 LIB-14]
+    CODE_FILE_TYPES,
     IMAGE_FILE_TYPES,
     MAX_FILE_BYTES,
-    ChunkKind,  # [Antigravity 2026-11-28 LIB-14]
+    ChunkKind,
     FileAnalysis,
     FileCheatSheet,
     FileCheatSheetUpdate,
@@ -353,7 +353,7 @@ def process_file(file_id: int) -> None:
                     return
             pages = extract_pages(Path(row.storage_path), row.file_type)
             row.page_count = len(pages)
-            # [Antigravity 2026-11-28 LIB-14] Line-based code chunking preserving lines.
+            # Line-based code chunking preserving lines.
             if row.file_type in CODE_FILE_TYPES:
                 raw_code = Path(row.storage_path).read_text(encoding="utf-8", errors="replace")
                 chunks = [
@@ -390,7 +390,7 @@ def process_file(file_id: int) -> None:
                         chunk_text(page, settings.CHUNK_CHARS, settings.CHUNK_OVERLAP)
                     )
                 ]
-            # [Antigravity 2026-11-28 LIB-15] Extract embedded pictures as figure chunks.
+            # Extract embedded pictures as figure chunks.
             if row.file_type in ("pptx", "pdf", "docx"):
                 for page_no, img_bytes, img_mime in extract_page_images(
                     Path(row.storage_path), row.file_type

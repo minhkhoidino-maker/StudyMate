@@ -296,7 +296,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Shall we add a short review of {topic} to your plan?",
         "vi": "Thêm một buổi ôn lại {topic} vào kế hoạch nhé?",
     },
-    # [Antigravity 2026-11-28 CHT-17]
     "revisit_declined": {
         "en": "Okay, I won't schedule a review for this lesson.",
         "vi": "Được, mình sẽ không nhắc đặt lịch ôn lại cho bài này nữa nhé.",
@@ -309,7 +308,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "I didn't find that topic in your files. Which file would you like to study?",
         "vi": "Mình chưa thấy phần này trong tài liệu khớp câu hỏi. Bạn muốn học từ file nào?",
     },
-    # [Antigravity 2026-11-28 CHT-14]
     "session_create_card": {
         "en": "Here is a study session I prepared for you. Confirm to add it to your schedule.",
         "vi": "Mình đã chuẩn bị buổi học này cho bạn. Bấm Xác nhận để thêm vào lịch nhé.",

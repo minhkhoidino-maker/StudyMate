@@ -350,7 +350,7 @@ class UserKeyClient(OpenAICompatClient):
         return self._settings
 
 
-class HardTierClient(OpenAICompatClient):  # [Antigravity 2026-11-28 ADR-0016]
+class HardTierClient(OpenAICompatClient):
     """Hard tier client (e.g. Claude Sonnet) configured from HARD_LLM_* settings."""
 
     name = "hard-tier"

@@ -53,7 +53,7 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
         _rx(
             r"\b(plan|schedule|reschedule|replan)\b.{0,30}\b(week|study|exam|day|time|my)\b",
             r"\bfree\b.{0,15}\b\d+\s*(h|hours?)\b",
-            # [Antigravity 2026-11-28 CHT-14] Include single-session "đặt lịch" requests (S22).
+            # Include single-session "đặt lịch" requests (S22).
             r"\b(lên|lập|xếp|đặt)\b.{0,10}\b(lịch|kế hoạch|buổi\s+học|buổi\s+ôn)\b",
             r"\brảnh\b.{0,20}\b\d+\s*(h|tiếng|giờ)\b",
             r"\b(add|new)\b.{0,30}\b(task|deadline|assignment|lab|quiz|exam|report|homework)\b",
@@ -211,7 +211,7 @@ def classify_by_rules(text: str) -> RouteDecision | None:
             route=Route.explain, confidence=RULE_CONFIDENCE, decided_by="rules", reason=STUDY_REASON
         )
     teach = asks_to_be_taught(text)
-    # [Antigravity 2026-11-28 CHT-18] Problem-solving questions do not route to planner on "nộp".
+    # Problem-solving questions do not route to planner on "nộp".
     from src.orchestrator.protocols import PROBLEM_WORDS
 
     is_problem = bool(PROBLEM_WORDS.search(text))

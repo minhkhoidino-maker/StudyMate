@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ApiError } from '../../api/client'
 import {
-  useCreateSession, // [Antigravity 2026-11-28 CHT-14]
+  useCreateSession,
   useDeleteSession,
   useDeleteTask,
   useGeneratePlan,
@@ -291,7 +291,7 @@ export function SessionChangeCard({
   )
 }
 
-/** [Antigravity 2026-11-28 CHT-14] S22: confirm creating a single study session. */
+/** S22: confirm creating a single study session. */
 export function SessionCreateCard({
   taskId,
   taskTitle,

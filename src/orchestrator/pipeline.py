@@ -19,7 +19,7 @@ The pipeline never writes tasks, plans or exams. Handlers return action cards; t
 press calls the module endpoint (docs/api.md "Action cards").
 """
 
-import re  # [Antigravity 2026-11-28 CHT-14]
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -51,7 +51,7 @@ from src.orchestrator.memory import (
     recent_messages,
 )
 from src.orchestrator.messages import LEVEL_NAMES, msg
-from src.orchestrator.protocols import (  # [Antigravity 2026-11-28 CHT-14]
+from src.orchestrator.protocols import (
     LESSON_WORDS,
     REVIEW_WORDS,
     select_protocol,
@@ -75,7 +75,7 @@ from src.safeguards.policy import asks_web_for_graded_work
 from src.safeguards.wellbeing import detect_mood, detect_situation, names_a_topic
 
 MIN_LLM_CONFIDENCE = 0.6
-# [Antigravity 2026-11-28 CHT-14] Explicit planner verbs win over workload venting.
+# Explicit planner verbs win over workload venting.
 _PLANNER_ACTION = re.compile(
     r"\b(lên|lập|xếp|đặt|thêm|dời|lùi|xóa|nộp|plan|schedule|reschedule|replan|add|new|due)\b",
     re.IGNORECASE,
@@ -101,7 +101,7 @@ class Context:
     level: LearnerLevel | None = None
     lesson: LessonStateRow | None = None  # the conversation's active lesson, drill or solve
     mood: str | None = None
-    hard_llm: LLMClient | None = None  # [Antigravity 2026-11-28 ADR-0016]
+    hard_llm: LLMClient | None = None
 
     def step(self, step: ChatStreamStep) -> None:
         """Tell a streaming chat what happens now; does nothing for POST /chat."""
@@ -164,7 +164,7 @@ def route_request(
         and detect_situation(text) == "workload"
         and not _PLANNER_ACTION.search(text)
     ):
-        # [Antigravity 2026-11-28 CHT-14] Workload venting without action verb -> support (S13).
+        # Workload venting without action verb -> support (S13).
         decision = RouteDecision(
             route=Route.general, confidence=0.9, decided_by="rules", reason=SUPPORT_REASON
         )
@@ -173,7 +173,7 @@ def route_request(
             route=Route.explain, confidence=0.9, decided_by="rules", reason=ANSWER_REASON
         )
     hard_topic = detect_situation(text) == "hard_topic" and (bool(history) or names_a_topic(text))
-    # [Antigravity 2026-11-28 CHT-14] Stressed + review/study words go to teacher (S26).
+    # Stressed + review/study words go to teacher (S26).
     wants_study = bool(REVIEW_WORDS.search(text) or LESSON_WORDS.search(text))
     if decision is None and mood == "stressed" and (hard_topic or wants_study):
         decision = RouteDecision(
@@ -245,7 +245,7 @@ def run(
     last_route: Route | None,
     llm: LLMClient,
     progress: Callable[[ChatStreamStep], None] | None = None,
-    hard_llm: LLMClient | None = None,  # [Antigravity 2026-11-28 ADR-0016]
+    hard_llm: LLMClient | None = None,
 ) -> tuple[Response, RouteDecision]:
     """Run one request through the pipeline and return the response and the routing decision.
 
@@ -280,7 +280,6 @@ def run(
             update={"reason": "revisit declined"}
         )
     if lesson is not None and teaching.leave_lesson(lesson, request.text):
-        # [Antigravity 2026-11-28 CHT-17]
         left = teaching.leave_response(db, user, request, lang, llm, history, progress, lesson)
         return left, rules_decision.model_copy(update={"reason": LEFT_REASON})
     decision = route_request(
@@ -326,7 +325,7 @@ def run(
         hard_llm=hard_llm,
     )
     level_parts = teaching.refresh_level(ctx) if user.save_chat_history else []
-    # [Antigravity 2026-11-28 CHT-14] Compute urgency/protocol for support & planner routes too.
+    # Compute urgency/protocol for support & planner routes too.
     if decision.route in (Route.explain, Route.retrieval, Route.fallback, Route.planner) or (
         decision.route == Route.general and decision.reason == SUPPORT_REASON
     ):

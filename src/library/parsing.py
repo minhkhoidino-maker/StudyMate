@@ -1,27 +1,27 @@
 """Extract text per page and split it into chunks (LIB-02)."""
 
-import hashlib  # [Antigravity 2026-11-28 LIB-15]
-import io  # [Antigravity 2026-11-28 LIB-15]
+import hashlib
+import io
 import re
 from pathlib import Path
 
 from docx import Document
 from docx.oxml.ns import qn
-from PIL import Image  # [Antigravity 2026-11-28 LIB-15]
+from PIL import Image
 from pptx import Presentation
-from pptx.enum.shapes import MSO_SHAPE_TYPE  # [Antigravity 2026-11-28 LIB-15]
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pypdf import PdfReader
 
 from src.models.schemas import CODE_FILE_TYPES, IMAGE_FILE_TYPES
 
 PAGE_CHARS = 3000
-MAX_CODE_LINES = 50  # [Antigravity 2026-11-28 LIB-14]
-MAX_CODE_CHARS = 2200  # [Antigravity 2026-11-28 LIB-14]
-MIN_IMAGE_BYTES = 100  # [Antigravity 2026-11-28 LIB-15]
-MIN_IMAGE_WIDTH = 200  # [Antigravity 2026-11-28 LIB-15]
-MIN_IMAGE_HEIGHT = 150  # [Antigravity 2026-11-28 LIB-15]
-MAX_IMAGES_PER_PAGE = 3  # [Antigravity 2026-11-28 LIB-15]
-MAX_IMAGES_PER_FILE = 20  # [Antigravity 2026-11-28 LIB-15]
+MAX_CODE_LINES = 50
+MAX_CODE_CHARS = 2200
+MIN_IMAGE_BYTES = 100
+MIN_IMAGE_WIDTH = 200
+MIN_IMAGE_HEIGHT = 150
+MAX_IMAGES_PER_PAGE = 3
+MAX_IMAGES_PER_FILE = 20
 
 
 def clean_text(text: str) -> str:

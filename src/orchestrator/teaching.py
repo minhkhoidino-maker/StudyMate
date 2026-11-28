@@ -25,11 +25,11 @@ from sqlalchemy import select
 from src.ai.llm import LLMError
 from src.core.errors import AppError
 from src.db import utcnow
-from src.exams.grading import normalize  # [Antigravity 2026-11-28 CHT-17]
+from src.exams.grading import normalize
 from src.models.schemas import (
-    ActionCard,  # [Antigravity 2026-11-28 CHT-17]
-    ActionPart,  # [Antigravity 2026-11-28 CHT-14]
-    ActionType,  # [Antigravity 2026-11-28 CHT-17]
+    ActionCard,
+    ActionPart,
+    ActionType,
     ChoiceOption,
     ChoicePurpose,
     ChoicesPart,
@@ -39,35 +39,35 @@ from src.models.schemas import (
     Integrity,
     LearnerLevel,
     LearnIntent,
-    LessonFileRef,  # [Antigravity 2026-11-28 CHT-17]
+    LessonFileRef,
     LessonFocus,
     LessonKind,
     LessonState,
     LessonStatus,
-    LessonView,  # [Antigravity 2026-11-28 CHT-17]
+    LessonView,
     LevelSource,
     MessagePart,
     ParsedTasks,
     ProtocolCard,
-    QuestionType,  # [Antigravity 2026-11-28 CHT-17]
-    QuizItem,  # [Antigravity 2026-11-28 CHT-17]
-    QuizItemPublic,  # [Antigravity 2026-11-28 CHT-17]
-    QuizItemResult,  # [Antigravity 2026-11-28 CHT-17]
-    QuizResult,  # [Antigravity 2026-11-28 CHT-17]
-    QuizSubmit,  # [Antigravity 2026-11-28 CHT-17]
+    QuestionType,
+    QuizItem,
+    QuizItemPublic,
+    QuizItemResult,
+    QuizResult,
+    QuizSubmit,
     Response,
-    RevisitOfferPart,  # [Antigravity 2026-11-28 CHT-17]
+    RevisitOfferPart,
     Route,
-    ScheduleQuestion,  # [Antigravity 2026-11-28 CHT-14]
-    SlotView,  # [Antigravity 2026-11-28 CHT-17]
+    ScheduleQuestion,
+    SlotView,
     SolveCheck,
     SolvePlan,
-    Source,  # [Antigravity 2026-11-28 CHT-17]
-    SubGoalView,  # [Antigravity 2026-11-28 CHT-17]
+    Source,
+    SubGoalView,
     SubUnit,
-    SubUnitView,  # [Antigravity 2026-11-28 CHT-17]
+    SubUnitView,
     TaskCreate,
-    TaskStatus,  # [Antigravity 2026-11-28 CHT-14]
+    TaskStatus,
     TaskType,
     TermBlockPart,
     TermStatus,
@@ -77,23 +77,23 @@ from src.models.schemas import (
     UnitPlan,
     UnitProgress,
     UnitProgressPart,
-    UnitQuiz,  # [Antigravity 2026-11-28 CHT-17]
-    UnitQuizPart,  # [Antigravity 2026-11-28 CHT-17]
+    UnitQuiz,
+    UnitQuizPart,
     UnitStatus,
     UnitTerm,
-    UnitView,  # [Antigravity 2026-11-28 CHT-17]
+    UnitView,
     UrgencyLevel,
-    UrgencySource,  # [Antigravity 2026-11-28 CHT-14]
+    UrgencySource,
     UrgencyWindow,
 )
 from src.models.tables import (
     ChunkRow,
     CourseRow,
-    LessonAnswerRow,  # [Antigravity 2026-11-28 CHT-17]
+    LessonAnswerRow,
     LessonStateRow,
     StoredFileRow,
     TaskRow,
-    UserRow,  # [Antigravity 2026-11-28 CHT-17]
+    UserRow,
 )
 from src.orchestrator import level as learner
 from src.orchestrator.memory import GUIDED_BUDGET, GUIDED_CHARS, history_block
@@ -101,12 +101,12 @@ from src.orchestrator.messages import (
     DIAGNOSTIC_CHOICES,
     LEARN_INTENT_CHOICES,
     LEVEL_NAMES,
-    SUPPORT_REPLIES,  # [Antigravity 2026-11-28 CHT-14]
+    SUPPORT_REPLIES,
     msg,
 )
 from src.orchestrator.next_steps import topic_of
 from src.orchestrator.protocols import (
-    definition_mode,  # [Antigravity 2026-11-28 CHT-14]
+    definition_mode,
     integrity_from_signals,
     render_card,
     reveal_allowed,
@@ -120,7 +120,7 @@ from src.safeguards.wellbeing import detect_situation
 if TYPE_CHECKING:
     from src.orchestrator.pipeline import Context
 
-# [Antigravity 2026-11-28 CHT-14] All Phase 2 chat protocol cards wired.
+# All Phase 2 chat protocol cards wired.
 WIRED_CARDS = {
     ProtocolCard.general_question,
     ProtocolCard.file_lesson,
@@ -133,7 +133,7 @@ PLAN_PASSAGES = 16  # passages sent to a lesson/drill/solve plan
 PLAN_CHARS = 300  # characters per passage in a plan call (the token budget)
 TURN_CHARS = 800  # a teaching turn sends its own chunks in full (≤ 4)
 SOLVE_PER_FILE = 3  # per-file retrieval for guided solving
-# [Antigravity 2026-11-28 CHT-17] Allow "thôi, dừng bài học" as well as "thôi" / "dừng bài học".
+# Allow "thôi, dừng bài học" as well as "thôi" / "dừng bài học".
 LEAVE_WORDS = re.compile(
     r"^\s*(thôi([,\s]+dừng(\s+bài(\s+học)?)?(\s+lại)?)?|"
     r"dừng(\s+bài(\s+học)?)?(\s+lại)?|nghỉ thôi|stop(\s+the\s+lesson)?|quit|exit)\s*[.!]*\s*$",
@@ -181,7 +181,6 @@ def leave_lesson(row: LessonStateRow, text: str) -> bool:
     return False
 
 
-# [Antigravity 2026-11-28 CHT-17]
 def latest_lesson(db, user_id: int, conversation_id: int) -> LessonStateRow | None:
     """Latest lesson row in a conversation regardless of status (CHT-17)."""
     return db.scalar(
@@ -195,7 +194,6 @@ def latest_lesson(db, user_id: int, conversation_id: int) -> LessonStateRow | No
     )
 
 
-# [Antigravity 2026-11-28 CHT-17]
 def revisit_declined_in_conv(db, user_id: int, conversation_id: int) -> bool:
     """True when the student already declined a revisit offer in this conversation (S24)."""
     row = db.scalar(
@@ -210,7 +208,6 @@ def revisit_declined_in_conv(db, user_id: int, conversation_id: int) -> bool:
     return row is not None
 
 
-# [Antigravity 2026-11-28 CHT-17]
 def decline_revisit(ctx: "Context") -> Response:
     """Store revisit_declined_at on the conversation's latest lesson row (CHT-17, S24)."""
     row = latest_lesson(ctx.db, ctx.user.id, ctx.request.conversation_id)
@@ -224,7 +221,6 @@ def decline_revisit(ctx: "Context") -> Response:
     )
 
 
-# [Antigravity 2026-11-28 CHT-17]
 def leave_response(
     db, user: UserRow, request, lang: str, llm, history, progress, lesson: LessonStateRow
 ) -> Response:
@@ -421,7 +417,7 @@ def refresh_level(ctx: "Context") -> list[MessagePart]:
     signal = learner.level_from_signals([ctx.request.text], codes)
     guess = None
     student_texts = [t for role, t in ctx.history if role == "user"]
-    # [Antigravity 2026-11-28 ACC-12] Keep retrying on >= MIN_MESSAGES_FOR_AI - 1 if level None.
+    # Keep retrying on >= MIN_MESSAGES_FOR_AI - 1 if level None.
     if signal is None and current is None and len(student_texts) >= learner.MIN_MESSAGES_FOR_AI - 1:
         names = [
             n for (n,) in ctx.db.execute(select(CourseRow.name).where(CourseRow.user_id == user.id))
@@ -443,7 +439,7 @@ def run_card(ctx: "Context") -> Response | None:
     choice = ctx.protocol
     if choice is None or choice.card not in WIRED_CARDS:
         return None
-    # [Antigravity 2026-11-28 CHT-14] Private chats keep no lesson state (SET-05),
+    # Private chats keep no lesson state (SET-05),
     # while stateless cards (general_question, support_stressed) still run cleanly.
     if choice.card in STATEFUL_CARDS and not ctx.user.save_chat_history:
         return None
@@ -506,7 +502,7 @@ def lesson_turn(ctx: "Context") -> Response | None:
         else:
             file_ids = _scope_files(ctx)
         if not file_ids:
-            # [Antigravity 2026-11-28 CHT-17] S28: offer pick_file chips if ready files exist.
+            # S28: offer pick_file chips if ready files exist.
             ready = _ready_files(ctx)
             if ready:
                 opts = [ChoiceOption(label=f.name[:80], value=str(f.id)) for f in ready[:6]]
@@ -548,7 +544,7 @@ def lesson_turn(ctx: "Context") -> Response | None:
     state = state_of(row)
     plan = state.unit_plan
     assert plan is not None
-    # [Antigravity 2026-11-28 CHT-17] Tree navigation from the Lesson tab: jump directly to uX.sY.
+    # Tree navigation from the Lesson tab: jump directly to uX.sY.
     tree_target = _choice(ctx, ChoicePurpose.tree)
     if tree_target is not None:
         m = re.fullmatch(r"u(\d+)\.s(\d+)", tree_target.strip())
@@ -573,7 +569,7 @@ def lesson_turn(ctx: "Context") -> Response | None:
     response = _teach(ctx, row, "answer", answers=min(answers[key], needed), reveal=reveal)
     if answers[key] >= needed:
         _set_status(row, row.current_unit, row.current_sub_unit, UnitStatus.done)
-        # [Antigravity 2026-11-28 CHT-17] Offer unit quiz when last sub-unit finishes.
+        # Offer unit quiz when last sub-unit finishes.
         unit_obj = plan.units[row.current_unit - 1]
         if (
             row.current_sub_unit == len(unit_obj.sub_units)
@@ -623,7 +619,7 @@ def build_lesson_plan(ctx: "Context", row: LessonStateRow) -> UnitPlan | None:
     )
     sources = _sources_map(passages)
 
-    # [Antigravity 2026-11-28 CHT-17] Accept 1..2 supported check_questions per sub-unit.
+    # Accept 1..2 supported check_questions per sub-unit.
     def _check_plan(p: UnitPlan) -> list[str]:
         from src.exams import checks as exam_checks
 
@@ -996,7 +992,6 @@ def revisit_offer_part(
     )
 
 
-# [Antigravity 2026-11-28 CHT-17]
 def _quiz_fallback(unit: Unit, passages: list[tuple[ChunkRow, str]]) -> UnitQuiz | None:
     """Deterministic fallback quiz from the unit's own check questions or terms (no AI)."""
     default_chunk = passages[0][0].id if passages else 1
@@ -1032,7 +1027,6 @@ def _quiz_fallback(unit: Unit, passages: list[tuple[ChunkRow, str]]) -> UnitQuiz
     return UnitQuiz(items=items) if items else None
 
 
-# [Antigravity 2026-11-28 CHT-17]
 def _attach_unit_quiz(
     ctx: "Context", row: LessonStateRow, plan: UnitPlan, unit_index: int
 ) -> UnitQuizPart | None:
@@ -1116,7 +1110,6 @@ def _attach_unit_quiz(
     )
 
 
-# [Antigravity 2026-11-28 CHT-17]
 def lesson_view(db, user: UserRow, conversation_id: int) -> LessonView:
     """Build the public LessonView tree for GET /chat/conversations/{id}/lesson (CHT-17)."""
     rows = list(
@@ -1702,7 +1695,7 @@ def judge_attempt(ctx: "Context", row: LessonStateRow, plan: SolvePlan) -> Solve
     """solve_check (hard tier); None when the AI is down (the turn then gives the next hint)."""
     goal = plan.subgoals[row.current_unit - 1]
     tries = dict(row.attempts or {})
-    # [Antigravity 2026-11-28 CHT-18] Asking for full solution is not a real attempt on graded work.
+    # Asking for full solution is not a real attempt on graded work.
     if not (_REVEAL.search(ctx.request.text) and row.integrity == Integrity.graded.value):
         tries[str(row.current_unit)] = tries.get(str(row.current_unit), 0) + 1
         row.attempts = tries
@@ -1837,13 +1830,13 @@ def _solve_progress(
     )
 
 
-# [Antigravity 2026-11-28 CHT-14] general_question, support_stressed & schedule_interview turns ---
+# general_question, support_stressed & schedule_interview turns ---
 
 
 def _open_tasks_sorted(ctx: "Context") -> list[TaskRow]:
     from src.planner import service as planner
 
-    # [Antigravity 2026-11-28 CHT-14] Execute Select from active_course_ids.
+    # Execute Select from active_course_ids.
     active = set(ctx.db.scalars(planner.active_course_ids(ctx.user)))
     now = utcnow()
     return [

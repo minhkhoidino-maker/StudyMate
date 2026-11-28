@@ -217,7 +217,7 @@ function Step({
   value,
   onJump,
 }: {
-  // [Antigravity 2026-11-28 CHT-17] SubGoalView has no goal field.
+  // SubGoalView has no goal field.
   step: SubUnitView | SubGoalView
   here: boolean
   value: string

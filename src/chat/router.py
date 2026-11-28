@@ -17,10 +17,10 @@ from src.models.schemas import (
     Conversation,
     ConversationUpdate,
     Feedback,
-    LessonView,  # [Antigravity 2026-11-28 CHT-17]
+    LessonView,
     Message,
-    QuizResult,  # [Antigravity 2026-11-28 CHT-17]
-    QuizSubmit,  # [Antigravity 2026-11-28 CHT-17]
+    QuizResult,
+    QuizSubmit,
     Response,
 )
 from src.models.tables import (
@@ -30,7 +30,7 @@ from src.models.tables import (
     RequestLogRow,
     UserRow,
 )
-from src.orchestrator import teaching  # [Antigravity 2026-11-28 CHT-17]
+from src.orchestrator import teaching
 
 router = APIRouter(tags=["chat"])
 
@@ -144,7 +144,6 @@ def give_feedback(
     db.commit()
 
 
-# [Antigravity 2026-11-28 CHT-17]
 @router.get("/chat/conversations/{conversation_id}/lesson", response_model=LessonView)
 def get_conversation_lesson(
     conversation_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
@@ -154,7 +153,6 @@ def get_conversation_lesson(
     return teaching.lesson_view(db, user, conversation_id)
 
 
-# [Antigravity 2026-11-28 CHT-17]
 @router.post("/chat/lessons/{lesson_id}/quiz", response_model=QuizResult)
 def submit_lesson_quiz(
     lesson_id: int,

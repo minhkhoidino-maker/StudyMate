@@ -18,21 +18,21 @@ from src.core.errors import AppError
 from src.db import utcnow
 from src.models.schemas import (
     ActionCard,
-    ActionPart,  # [Antigravity 2026-11-28 CHT-14]
+    ActionPart,
     ActionType,
     ChatActionOp,
     ChatStreamStep,
     ChatTaskIntent,
     FileStatus,
-    HelpContact,  # [Antigravity 2026-11-28 CHT-14]
-    LearnerLevel,  # [Antigravity 2026-11-28 CHT-14]
+    HelpContact,
+    LearnerLevel,
     Response,
     Route,
-    SafetyBannerPart,  # [Antigravity 2026-11-28 CHT-14]
+    SafetyBannerPart,
     SearchHit,
     Source,
     TaskStatus,
-    TextPart,  # [Antigravity 2026-11-28 CHT-14]
+    TextPart,
 )
 from src.models.tables import ChunkRow, RequestLogRow, StoredFileRow, TaskRow
 from src.orchestrator.memory import (
@@ -67,7 +67,6 @@ if TYPE_CHECKING:
 
 def _flagged_ids(ctx: "Context", hits: list[SearchHit]) -> set[int]:
     """Chunk ids flagged by LIB-03 so `<source>` tags warn the model (S29)."""
-    # [Antigravity 2026-11-28 CHT-01]
     ids = [h.chunk_id for h in hits]
     if not ids:
         return set()
@@ -646,7 +645,7 @@ def general(ctx: "Context") -> Response:
     """
     now = local_now()
     if ctx.decision.reason == CRISIS_REASON:
-        # [Antigravity 2026-11-28 CHT-14] Include code-fixed SafetyBannerPart (S11).
+        # Include code-fixed SafetyBannerPart (S11).
         contacts = [HelpContact(label="Cấp cứu" if ctx.lang == "vi" else "Emergency", number="115")]
         if ctx.level in (LearnerLevel.primary, LearnerLevel.middle, LearnerLevel.high):
             contacts.append(
@@ -779,7 +778,7 @@ def plan_by_chat(ctx: "Context") -> Response:
             action=card,
             checks_passed=["parsed", "needs_confirm"],
         )
-    # [Antigravity 2026-11-28 CHT-14] Missing details on add-task runs schedule_interview (S20).
+    # Missing details on add-task runs schedule_interview (S20).
     if parsed.question and (
         planner.has_task_details(ctx.request.text) or _ADD_TASK_WORDS.search(ctx.request.text)
     ):

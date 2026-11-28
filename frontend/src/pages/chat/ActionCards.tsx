@@ -27,7 +27,7 @@ import { QuestionInput } from '../exams/QuestionInput'
 import {
   PickCard,
   SessionChangeCard,
-  SessionCreateCard, // [Antigravity 2026-11-28 CHT-14]
+  SessionCreateCard,
   TaskDeleteCard,
   TaskUpdateCard,
 } from './ChatActionCards'
@@ -74,7 +74,7 @@ export function ActionCardView({ card }: { card: ActionCard }) {
       />
     )
   }
-  // [Antigravity 2026-11-28 CHT-14] S22 single-session creation card.
+  // S22 single-session creation card.
   if (card.type === 'session_create') {
     return (
       <SessionCreateCard

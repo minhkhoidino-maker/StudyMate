@@ -58,7 +58,7 @@ def _terms(text: str) -> list[str]:
     """Content words of a query: folded, no stopwords, no 1-letter words, max 12."""
     raw = [w for w in _WORD.findall(text) if len(w) > 1]
     expanded: list[str] = []
-    # [Antigravity 2026-11-28 LIB-14] Split snake_case / camelCase code identifiers into sub-words.
+    # Split snake_case / camelCase code identifiers into sub-words.
     for token in raw:
         folded = _fold(token)
         if folded not in STOPWORDS:
@@ -76,7 +76,7 @@ def _coverage(terms: list[str], chunk_text: str) -> float:
     if not terms:
         return 0.0
     words: set[str] = set()
-    # [Antigravity 2026-11-28 LIB-14] Include identifier sub-tokens for code search coverage.
+    # Include identifier sub-tokens for code search coverage.
     for token in _WORD.findall(chunk_text):
         words.add(_fold(token))
         for part in re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", token).split("_"):

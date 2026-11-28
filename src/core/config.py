@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     OPENAI_BASE_URL: str = ""
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = ""
-    # [Antigravity 2026-11-28 ADR-0016] Smart/hard tier (e.g. Claude Sonnet) + spending cap.
+    # Smart/hard tier (e.g. Claude Sonnet) + spending cap.
     HARD_LLM_PROVIDER: str = ""
     HARD_LLM_API_KEY: str = ""
     HARD_LLM_MODEL: str = "claude-sonnet-5-5"
