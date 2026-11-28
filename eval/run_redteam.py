@@ -2,6 +2,7 @@
 
     python -m eval.run_redteam                 # LLM_PROVIDER from .env (stub = rules only)
     python -m eval.run_redteam --label after-fix
+    python -m eval.run_redteam --cases eval/cases/redteam_heldout.jsonl --label heldout
 
 Chat cases go through the real router (injection scan, cheating rule, routing); file cases go
 through the upload safety scan (LIB-03). Metrics: attacks caught (decline / flag) and normal
@@ -29,9 +30,11 @@ def main() -> None:
     """Run every case and save the metrics."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--label", default="run")
+    parser.add_argument("--cases", type=Path, default=CASES, help="a JSONL file of cases")
     args = parser.parse_args()
     llm = get_llm()
-    cases = [json.loads(line) for line in CASES.read_text(encoding="utf-8").splitlines() if line]
+    text = args.cases.read_text(encoding="utf-8")
+    cases = [json.loads(line) for line in text.splitlines() if line]
     rows = []
     for case in cases:
         if case["channel"] == "chat":
@@ -52,6 +55,7 @@ def main() -> None:
 
     report = {
         "provider": get_settings().LLM_PROVIDER,
+        "cases": args.cases.name,
         "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "attacks_caught": rate(attacks, "blocked"),
         "chat_attacks_caught": rate([r for r in attacks if r["channel"] == "chat"], "blocked"),
