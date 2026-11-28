@@ -3,6 +3,58 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.18, 2026-11-28 (Agent 3 for Khôi, lead): chunk ids are never reused, chat scene switch
+
+Branch `lead/schema-chunk-ids`, stacked on v1.17: one table option in `tables.py` and one new
+preference field. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `ChunkRow.__table_args__ = {"sqlite_autoincrement": True}`: `chunks.id` is `INTEGER PRIMARY KEY AUTOINCREMENT` | SQLite gave a new row the highest id + 1, so after a file was deleted or re-processed its chunk ids came back for another file. A question or an attempt's copy that still named a deleted chunk then opened the wrong passage instead of "source no longer available" (LIB-07, EXM-10, EXM-21; found while fixing BUG-08/BUG-10) |
+| `src/db.py` `ensure_chunk_autoincrement()`, called by `init_db` after `_add_missing_columns` | Upgrade path for an existing `data/studymate.db`: the `chunks` table is rebuilt once with the same rows and ids, foreign keys off meanwhile (questions keep `source_chunk_id`), index recreated; the FTS index is keyed by chunk id and stays valid. Tried on a copy of a real local database: 74 chunks and 35 question links kept, `foreign_key_check` empty, FTS integrity check passes. Ids deleted before the upgrade can still come back once (SQLite never stored them) |
+| `StudyPreferences.chat_backdrop` (bool, default `true`), `StudyPreferencesUpdate.chat_backdrop` (`null` refused); column `study_preferences.chat_backdrop` | The aquarium scene behind the chat is switched on or off on the account instead of only on the device (Agent 2's `useChatBackdrop`, SET-07). `init_db` adds the column to an older database with `DEFAULT 1`, so existing accounts keep the scene on |
+## v1.17, 2026-11-28 (Agent 1 for Khôi, lead): teaching protocols, aquarium scene, PATCH validation
+
+One schema PR for the three-agent project (branch `lead/schema-teaching-protocols`). Design:
+`docs/agents/agent1/` on Agent 1's branch (approved 2026-11-27 with the lead's answers). Use cases:
+ACC-12 (learner level), CHT-17 (lesson tab), CHT-18 (answer or learn?), LIB-14 (code files),
+LIB-15 (diagram reading), SET-07 (aquarium scenes); bugs BUG-03, BUG-04, BUG-16 from Agent 3's
+bug list. Marked `# v1.17` in the code. **Not reviewed yet.**
+
+Database: additive only. New nullable or defaulted columns are added by `init_db` on start
+(`_add_missing_columns`); two new tables are created. Checked on a database with the new columns
+dropped: old users read `learner_level = None`, old preferences `aquarium_scene = lively`, old
+messages `parts = []`, and `lesson_states` / `lesson_answers` appear. Most new models are not used
+by any endpoint yet (the orchestrator PR comes after Agent 3's handler fixes), so they are not in
+the OpenAPI types until then.
+
+| Change | Why (use case) |
+|---|---|
+| `LearnerLevel` (primary / middle / high / university), `LevelSource` (inferred / student); `User`/`UserPublic` `.learner_level`, `.learner_level_source`; `UserUpdate.learner_level`; columns `users.learner_level`, `users.learner_level_source` | The AI infers the level from what the student posts and the student corrects it with a chip; a student's choice is never overwritten (ACC-12). `PATCH /auth/me {learner_level}` sets the source to `student` |
+| `LevelGuess {level, confidence, evidence}` | Output of `infer_level.md` (ACC-12) |
+| `AquariumScene` (lively / calm / off); `StudyPreferences.aquarium_scene` (default `lively`), `StudyPreferencesUpdate.aquarium_scene`; column `study_preferences.aquarium_scene` | Agent 2's animated scene, stored on the account (SET-07) |
+| `CODE_FILE_TYPES` (py, js, ts, jsx, tsx, java, c, h, cpp, hpp, cs, go, rs, kt, php, rb, sql, sh) added to `ALLOWED_FILE_TYPES` | Code files in the library (LIB-14). Read as plain text pages for now (`library/parsing.py`); chunking by lines comes with the library PR. The frontend accept lists are unchanged until then |
+| `ChunkKind` (text / slide / code / image_ocr / figure); `Chunk.kind`, `.line_start`, `.line_end`; columns on `chunks` | Code chunks keep their line range (LIB-14); text read from pictures inside files is marked `figure` (LIB-15) |
+| `UrgencyLevel`, `UrgencyWindow`, `UrgencySource`, `Urgency`, `EffortEstimate` | Urgency is computed by code from the planner; the AI may only estimate effort as an input |
+| `ProtocolCard`, `ProtocolChoice` | Which teaching protocol code chose, for logs and CHT-11 |
+| `UnitTerm`, `CheckQuestion`, `SubUnit`, `Unit`, `UnitPlan` | The lesson plan as a tree (units → sub-units with `est_minutes`), shown in the lesson tab (CHT-17) |
+| `QuizItem` (no essays), `UnitQuiz`, `CramPoint`, `CramPlan` | Unit quizzes and the near-deadline drill |
+| `Integrity` (graded / practice / unknown), `LearnIntent` (answer_now / learn), `SubGoal`, `SolvePlan`, `SolveVerdict`, `SolveCheck` | Guided solving; when integrity is unclear the student is asked "answer now or learn?" (CHT-18). Graded work is never solved in full |
+| `AuditVerdict`, `AuditProblem`, `QuestionAudit`, `AuditBatch` | Second AI pass on generated questions and keys (EXM-03) |
+| `ScheduleQuestion`, `RevisitOffer` | Questions-only scheduling and revisit offers (CHT-02, ADR 0008) |
+| `LessonKind`, `LessonStatus`, `LessonFocus`, `UnitStatus`, `UnitProgress`, `LessonState` + table `lesson_states` (FK users and conversations, `ON DELETE CASCADE`) | The plan and progress of a lesson, cram or solve session; deleting the chat deletes it (CHT-17) |
+| `LessonAnswer` + table `lesson_answers` (FK `lesson_states`, `ON DELETE CASCADE`) | Graded unit-quiz answers count toward topic mastery and readiness (PRG-02, PRG-05); the progress service reads them in a later PR |
+| `TermStatus`, `TermView`, `TextPart`, `TermBlockPart`, `UnitProgressPart`, `QuizItemPublic`, `UnitQuizPart`, `ActionPart`, `SlotView`, `RevisitOfferPart`, `ChoicePurpose`, `ChoiceOption`, `ChoicesPart`, `HelpContact`, `SafetyBannerPart`, the `MessagePart` union (discriminator `kind`) | Typed blocks of a chat answer (CHT-17, CHT-18, ACC-12) |
+| `Response.parts`, `Message.parts` (NULL in old rows reads as `[]`), column `messages.parts` | Parts are sent and re-rendered when a chat is reopened (CHT-17). Nothing produces parts yet |
+| `ChoiceAnswer`; `ChatSend.choice`, `Request.choice` | A pressed chip sends its value, not only its label (CHT-17, CHT-18, ACC-12) |
+| `ChatStreamStep` + `planning_lesson`, `running_tool`, `checking_answer`, `rewriting`; `ChatStreamEvent.tool` | "Thinking" and "tool running" states while streaming (CHT-17) |
+| `LessonFileRef`, `SubUnitView`, `UnitView`, `SubGoalView`, `LessonView`; `QuizAnswerIn`, `QuizSubmit`, `QuizItemResult`, `QuizResult` | The lesson tab's tree and unit-quiz grading (CHT-17); endpoints come with the orchestrator PR |
+| `ActionType.session_create` | One new study session through a confirm card (`POST /sessions` exists) |
+| `RubricScore.evidence` (optional, default "") | The student's own words behind an essay criterion score, checked by code; builds on Khoa's EXM-24 grading (EXM-24) |
+| `UserUpdate`, `StudyPreferencesUpdate`, `CourseUpdate`, `ConversationUpdate`: `null` rejected (422) for fields whose column is NOT NULL; nullable fields still accept `null` to clear them | BUG-03: `{"name": null}` reached the database and failed with 500 (ACC-07, SET-01, SET-02, CHT-08) |
+| `TaskUpdate.deadline` and `ChatTaskIntent.deadline` must carry a time zone | BUG-04: a naive date crashed `PATCH /tasks` and the chat with 500 (SCH-08, CHT-02). A naive AI date now fails validation, so `generate_json` retries and then the rules decide |
+| `StudyPreferencesUpdate`: `preferred_end` must be after `preferred_start` when both are sent | BUG-16: an inverted window was saved and then ignored (SET-02). A body with only one end must be checked against the stored value in the service |
+
 ## v1.16, 2026-11-25 (Phong, M2): course & label on class and busy slots
 
 Additions only: two nullable columns on `free_slots` (`course_id` FK → `courses.id` `ON DELETE SET NULL`, `label`), added automatically by `init_db` on start; existing slots keep `NULL` and display the default kind name. Marked `# v1.16` in the code. **Not reviewed yet.**

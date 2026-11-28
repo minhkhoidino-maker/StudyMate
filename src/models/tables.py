@@ -41,6 +41,8 @@ class UserRow(Base):
     onboarding_done: Mapped[bool] = mapped_column(Boolean, default=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     save_chat_history: Mapped[bool] = mapped_column(Boolean, default=True)  # v1.2: SET-05
+    learner_level: Mapped[str | None] = mapped_column(String(20), nullable=True)  # v1.17: ACC-12
+    learner_level_source: Mapped[str | None] = mapped_column(String(20), nullable=True)  # v1.17
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -83,6 +85,8 @@ class StudyPreferencesRow(Base):
             {"start": "17:00:00", "end": "19:00:00"},
         ],
     )
+    aquarium_scene: Mapped[str] = mapped_column(String(20), default="lively")  # v1.17: SET-07
+    chat_backdrop: Mapped[bool] = mapped_column(Boolean, default=True)  # v1.18: SET-07
 
 
 class UserAiKeyRow(Base):  # v1.11: the student's own AI key, encrypted (IDEA-005)
@@ -240,6 +244,8 @@ class StoredFileRow(Base):
 
 class ChunkRow(Base):
     __tablename__ = "chunks"
+    # v1.18: ids of deleted chunks are never given out again (src/db.py upgrades old databases)
+    __table_args__ = {"sqlite_autoincrement": True}
     id: Mapped[int] = mapped_column(primary_key=True)
     file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
     page: Mapped[int]
@@ -247,6 +253,9 @@ class ChunkRow(Base):
     text: Mapped[str] = mapped_column(Text)
     flagged: Mapped[bool] = mapped_column(Boolean, default=False)
     embedding: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    kind: Mapped[str] = mapped_column(String(20), default="text")  # v1.17: LIB-14, LIB-15
+    line_start: Mapped[int | None] = mapped_column(Integer, nullable=True)  # v1.17: LIB-14
+    line_end: Mapped[int | None] = mapped_column(Integer, nullable=True)  # v1.17: LIB-14
 
 
 class ExamRow(Base):
@@ -342,7 +351,49 @@ class MessageRow(Base):
     sources: Mapped[list] = mapped_column(JSON, default=list)
     action: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     web_sources: Mapped[list] = mapped_column(JSON, default=list)  # v1.10 (IDEA-001 Phase 5)
+    parts: Mapped[list | None] = mapped_column(JSON, default=list, nullable=True)  # v1.17: CHT-17
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class LessonStateRow(Base):  # v1.17: CHT-17 one lesson, cram or solve session of a conversation
+    __tablename__ = "lesson_states"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default="active")
+    topic: Mapped[str] = mapped_column(String(120), default="")
+    file_ids: Mapped[list] = mapped_column(JSON, default=list)
+    level: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    focus: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    unit_plan: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    cram_plan: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    solve_plan: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    current_unit: Mapped[int] = mapped_column(Integer, default=1)
+    current_sub_unit: Mapped[int] = mapped_column(Integer, default=1)
+    progress: Mapped[list] = mapped_column(JSON, default=list)
+    attempts: Mapped[dict] = mapped_column(JSON, default=dict)
+    integrity: Mapped[str] = mapped_column(String(20), default="unknown")
+    learn_intent: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    revisit_declined_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class LessonAnswerRow(Base):  # v1.17: graded unit-quiz answers; count toward PRG-02 / PRG-05
+    __tablename__ = "lesson_answers"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    lesson_id: Mapped[int] = mapped_column(
+        ForeignKey("lesson_states.id", ondelete="CASCADE"), index=True
+    )
+    topic: Mapped[str] = mapped_column(String(120))
+    item_type: Mapped[str] = mapped_column(String(20))
+    correct: Mapped[bool] = mapped_column(Boolean)
+    credit: Mapped[float] = mapped_column(Float)
+    answered_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class FeedbackRow(Base):
