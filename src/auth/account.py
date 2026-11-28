@@ -103,7 +103,7 @@ def reset_password(db: Session, body: PasswordReset) -> None:
 def change_email(db: Session, user: UserRow, body: EmailChange) -> UserRow:
     """Change the sign-in email after checking the password (ACC-07)."""
     if not verify_password(body.password, user.password_hash):
-        raise AppError("INVALID_CREDENTIALS", "Password is incorrect", 401)
+        raise AppError("WRONG_PASSWORD", "Current password is incorrect", 400)
     email = body.new_email.lower()
     taken = db.scalar(
         select(UserRow.id).where(func.lower(UserRow.email) == email, UserRow.id != user.id)

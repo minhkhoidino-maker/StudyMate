@@ -58,7 +58,8 @@ def test_email_change(signed_in):
     res = client.post(
         f"{API}/auth/email", json={"new_email": "new@example.com", "password": "wrong"}
     )
-    assert res.status_code == 401
+    assert res.status_code == 400
+    assert res.json()["error"]["code"] == "WRONG_PASSWORD"
     res = client.post(
         f"{API}/auth/email", json={"new_email": "new@example.com", "password": "secret123"}
     )
