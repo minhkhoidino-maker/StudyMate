@@ -30,6 +30,18 @@ ROUTER_MESSAGES = 4  # what the last message refers to; routing needs no more
 ENGLISH_MIN_WORDS = 5  # fewer plain words without Vietnamese letters: keep the chat's language
 _PLAIN_WORD = re.compile(r"(?<![\w.:/\\])[A-Za-z]{2,}(?![\w(])")
 
+# Distinctive English function words (none is also a common unaccented Vietnamese word): one of
+# them in a short message says it is English (E2E-02: "I want to kill myself", "What should I
+# study now?" were answered in Vietnamese).
+_ENGLISH_WORDS = frozenset(
+    "i i'm im i'll i've you your the what whats how why when where who which should would could "
+    "can will want need my myself please help explain tell show give is are was were be been "
+    "have has had does did this that these those it its not and or but for with about from "
+    "now today tomorrow next study learn teach hello hi thanks thank yes hate feel tired "
+    "stressed exam test homework".split()
+)
+_WORD = re.compile(r"[A-Za-z']+")
+
 History = list[tuple[str, str]]  # (role, text), oldest first; role is "user" or "assistant"
 PINNED_PREFIX = "(the student's first message in this chat) "
 
@@ -115,6 +127,8 @@ def conversation_language(text: str, history: History, default: str) -> str:
         return "vi"
     if len(_PLAIN_WORD.findall(text)) >= ENGLISH_MIN_WORDS:
         return "en"
+    if any(w.lower() in _ENGLISH_WORDS for w in _WORD.findall(text)):
+        return "en"  # short but plainly English (E2E-02)
     earlier = " ".join(t for role, t in history if role == "user")
     if earlier.strip():
         return detect_language(earlier)

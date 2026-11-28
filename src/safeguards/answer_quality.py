@@ -79,6 +79,14 @@ def has_program_code(text: str) -> bool:
     return any(is_program_code(m[1], m[2]) for m in _CODE_BLOCK.finditer(text))
 
 
+_INLINE_MATH = re.compile(r"\$[^$\n]+\$")  # $x^3$
+_BARE_EXPONENT = re.compile(r"[A-Za-z0-9)\]]\^[\w({\-−]")  # x^3, 2^8, (a+b)^2: no spaces around ^
+
+
+def _without_blocks(text: str) -> str:
+    return _CODE_BLOCK.sub(" ", text)
+
+
 def math_in_code(text: str) -> bool:
     """True when a formula sits in a code block or in backticks instead of $$ … $$.
 
@@ -91,6 +99,10 @@ def math_in_code(text: str) -> bool:
         formula = _FORMULA.search(body) or _EQUATION.search(body)
         if tag in MATH_LANGS or (not is_program_code(m[1], body) and formula and _mathy(body)):
             return True
+    bare = _DOLLAR_MATH.sub(" ", _without_blocks(text))
+    bare = _INLINE_MATH.sub(" ", _INLINE_CODE.sub(" ", bare))
+    if _BARE_EXPONENT.search(bare):
+        return True  # `x^3` as plain text: math must be $x^3$ or $$x^3$$ (E2E quality note)
     if has_program_code(text):
         return False
     prose = _DOLLAR_MATH.sub(" ", _CODE_BLOCK.sub(" ", text))

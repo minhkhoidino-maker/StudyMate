@@ -281,6 +281,16 @@ def check_lesson_unit(
     return failed
 
 
+def _gives_away(question: str, expected: str) -> bool:
+    """True when the question restates most of the expected answer. Measured against the
+    answer's own words: a short question about the topic always shares words with a long
+    answer, which made every real AI question fail and the drill fall back (E2E-08)."""
+    answer = set(re.findall(r"\w+", expected.lower()))
+    if len(answer) < 3:
+        return False
+    return len(answer & set(re.findall(r"\w+", question.lower()))) / len(answer) > 0.6
+
+
 def check_cram_turn(
     text: str,
     turn: str,
@@ -308,9 +318,13 @@ def check_cram_turn(
             failed.append("exam_tip")
     if len(bold_spans(text)) > max(3, len(list(point_terms))):
         failed.append("no_new_topic")
-    if turn == "ask" and expected and word_overlap(text, expected) > 0.3:
+    if turn == "ask" and _gives_away(text, expected):
         failed.append("no_leak")
     return failed
+
+
+# (x-2)(x-3) = 0: a solved-out factorisation (two factors with a variable, set to zero)
+_FACTORISED = re.compile(r"\([^()]*[A-Za-z][^()]*\)\s*\([^()]*[A-Za-z][^()]*\)\s*\$?\s*=\s*0")
 
 
 def check_solve_turn(
@@ -337,6 +351,8 @@ def check_solve_turn(
         too_long = any(len(b.strip().splitlines()) > MAX_CODE_LINES for b in blocks)
         if too_long or any(leaks(b, reference_solution) for b in blocks if b.strip()):
             failed.append("no_leak")
+        if turn in ("overview", "try") and _FACTORISED.search(text):
+            failed.append("no_leak")  # hint first: no factorised answer before an attempt
     files = [f for f in ref_files if f]
     if turn == "try" and files and not any(fold(f) in fold(text) for f in files):
         failed.append("reference_named")

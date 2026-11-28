@@ -113,6 +113,31 @@ class Context:
         self.step(ChatStreamStep.planning_lesson)
 
 
+_LLM_CALLS = ("generate_text", "generate_json", "read_image", "embed")
+
+
+def release_lock_before_llm(db: Session, *clients: LLMClient | None) -> None:
+    """Commit the open transaction before every call to the AI (E2E-06).
+
+    A write (new conversation, user message, lesson row) takes SQLite's single write lock, and
+    an AI call takes 20-35 s: other requests (GET /notifications) failed with "database is
+    locked". The chat's session commits right before each call instead, so the lock is free
+    while the AI thinks; what the pipeline writes afterwards is committed by the chat service.
+    """
+    for client in {id(c): c for c in clients if c is not None}.values():
+        if getattr(client, "_commits_first", False):
+            continue
+        for name in _LLM_CALLS:
+            original = getattr(client, name)
+
+            def wrapped(*args, _original=original, **kwargs):
+                db.commit()
+                return _original(*args, **kwargs)
+
+            setattr(client, name, wrapped)
+        client._commits_first = True
+
+
 def log_safety(db: Session, user_id: int | None, kind: SafetyKind, detail: str) -> None:
     """Record a red-team event (CHT-05, LIB-03)."""
     db.add(SafetyEventRow(user_id=user_id, kind=kind.value, detail=detail[:500]))
@@ -252,6 +277,7 @@ def run(
     A request to be taught ("dạy mình phần 1", "teach me recursion") starts guided tutor mode
     (CHT-14). The chat page reads the same words and keeps the mode on for the next messages.
     """
+    release_lock_before_llm(db, llm, hard_llm)
     if progress is not None:
         progress(ChatStreamStep.understanding)
     if not request.guided and asks_to_be_taught(request.text):

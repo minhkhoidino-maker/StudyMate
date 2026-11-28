@@ -43,7 +43,10 @@ if _settings.DATABASE_URL.startswith("sqlite:///"):
         parents=True, exist_ok=True
     )
 
-engine = create_engine(_settings.DATABASE_URL, connect_args={"check_same_thread": False})
+engine = create_engine(
+    _settings.DATABASE_URL,
+    connect_args={"check_same_thread": False, "timeout": 30},
+)
 
 
 @event.listens_for(engine, "connect")
@@ -51,6 +54,7 @@ def _sqlite_pragmas(dbapi_conn, _record) -> None:
     cursor = dbapi_conn.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA busy_timeout=30000")  # wait for another writer, not "database is locked"
     cursor.close()
 
 

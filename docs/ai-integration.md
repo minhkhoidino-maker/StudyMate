@@ -147,3 +147,15 @@ data (the injection scan runs on it like on any upload).
 makes 1, and a file makes at most `SCAN_AI_MAX_CHUNKS` = 8 (repeated passages come from the cache).
 Measured on the fresh red-team file set (24 one-passage files, mostly hidden attacks): 19 calls in
 total, about 0.8 per file (`file_scan_ai_calls` in the result JSON).
+
+### E2E fixes (2026-11-28, lead/e2e-fixes-chat)
+
+- **Language (E2E-02):** `conversation_language` also recognises a short English message by its
+  common English words, so "I want to kill myself" gets the English crisis text.
+- **No write lock during AI calls (E2E-06):** `pipeline.release_lock_before_llm` commits the
+  chat's session before every LLM call; SQLite has `busy_timeout` 30 s.
+- **Cram (E2E-08):** the `no_leak` check compares the question with the expected answer's own
+  words; the code fallback plan has a clean title and a plain question, never file text.
+- **Chips (E2E-09):** chips come only from a detected topic; a statement ("Chưa học gì") has none.
+- **Quality:** a bare `x^3` in text fails `math_not_code` (write `$x^3$`); in the overview and
+  try turns of guided solving a factorised form such as `(x-2)(x-3)=0` fails `no_leak`.
