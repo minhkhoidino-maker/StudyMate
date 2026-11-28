@@ -192,6 +192,7 @@ export function ChatThread({
                 text: m.text,
                 sources: m.sources,
                 web_sources: m.web_sources ?? [],
+                parts: m.parts ?? [],
                 action: m.action ?? null,
                 quick_replies: [],
                 checks_passed: [],
