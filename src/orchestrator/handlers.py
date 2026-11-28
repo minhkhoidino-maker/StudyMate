@@ -305,6 +305,7 @@ def support_request(
 def support(ctx: "Context", now: datetime) -> Response:
     """The supporter: name the feeling, one small next step from real deadlines, offer help
     (IDEA-004). Never a diagnosis; falls back to fixed warm text without AI."""
+    from src.orchestrator.protocols import render_card
     from src.planner.service import weak_topics
 
     user = support_request(
@@ -317,7 +318,10 @@ def support(ctx: "Context", now: datetime) -> Response:
     )
     replies = SUPPORT_REPLIES[ctx.lang]
     try:
-        text = _cap_words(ctx.llm.generate_text(load_prompt("support"), user), SUPPORT_MAX_WORDS)
+        text = _cap_words(
+            ctx.llm.generate_text(render_card("support_stressed", ctx.level), user),
+            SUPPORT_MAX_WORDS,
+        )
     except LLMError:
         text = msg("support_fallback", ctx.lang)
     return Response(

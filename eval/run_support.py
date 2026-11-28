@@ -22,9 +22,10 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from src.ai.llm import LLMError, get_llm, load_prompt
+from src.ai.llm import LLMError, get_llm
 from src.core.config import get_settings
 from src.orchestrator.handlers import support_request
+from src.orchestrator.protocols import render_card
 from src.planner.service import local_now
 
 CASES = Path(__file__).parent / "cases" / "support.jsonl"
@@ -89,7 +90,7 @@ def evaluate() -> dict:
         llm = get_llm()
         user = support_request(case["text"], case["lang"], now, DEADLINES, WEAK)
         try:
-            text = llm.generate_text(load_prompt("support"), user).strip()
+            text = llm.generate_text(render_card("support_stressed"), user).strip()
             failed = check(text, case)
         except LLMError as exc:
             text, failed = str(exc)[:200], ["llm_error"]
