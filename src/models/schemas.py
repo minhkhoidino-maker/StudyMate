@@ -1846,6 +1846,9 @@ class LessonState(Schema):  # v1.17: the plan and progress of one lesson, cram o
     integrity: Integrity = Integrity.unknown
     learn_intent: LearnIntent | None = None
     revisit_declined_at: datetime | None = None
+    # v1.19: CHT-17 the unit quiz waiting for answers; server-only (answers never sent)
+    pending_quiz: UnitQuiz | None = None
+    pending_quiz_id: str | None = Field(None, max_length=60)
     started_at: datetime
     updated_at: datetime
 

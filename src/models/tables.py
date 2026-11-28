@@ -377,6 +377,8 @@ class LessonStateRow(Base):  # v1.17: CHT-17 one lesson, cram or solve session o
     integrity: Mapped[str] = mapped_column(String(20), default="unknown")
     learn_intent: Mapped[str | None] = mapped_column(String(20), nullable=True)
     revisit_declined_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    pending_quiz: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v1.19: CHT-17
+    pending_quiz_id: Mapped[str | None] = mapped_column(String(60), nullable=True)  # v1.19
     started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 

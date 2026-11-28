@@ -3,6 +3,15 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.19, 2026-11-28 (Agent 1 for Khôi, lead): the pending unit quiz
+
+For CHT-17 (lesson tab and unit quizzes). Additive: two nullable columns on `lesson_states`,
+added by `init_db` on start. Marked `# v1.19` in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `LessonState.pending_quiz: UnitQuiz \| None`, `LessonState.pending_quiz_id` + columns `lesson_states.pending_quiz`, `lesson_states.pending_quiz_id` | A unit quiz is shown as a `unit_quiz` part without its answers; the answers wait on the server until `POST /chat/lessons/{id}/quiz` grades them by code, then they are cleared (CHT-17) |
+
 ## v1.18, 2026-11-28 (Agent 3 for Khôi, lead): chunk ids are never reused
 
 Branch `lead/schema-chunk-ids`, stacked on v1.17. No change to `schemas.py`; one table option in
