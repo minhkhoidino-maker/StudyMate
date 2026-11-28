@@ -310,6 +310,7 @@ export function AppShell() {
         {askOpen && (
           <motion.aside
             role="dialog"
+            onKeyDown={(e) => e.key === 'Escape' && setAskOpen(false)}
             aria-label={t('common.askStudyMate')}
             initial={{ x: 24, opacity: 0 }}
             animate={{ x: 0, opacity: 1, transition: panelIn }}
@@ -336,7 +337,7 @@ export function AppShell() {
                     aria-selected={askTab === tab}
                     aria-controls={`ask-panel-${tab}`}
                     onClick={() => setAskTab(tab)}
-                    className={`pressable h-8 rounded-[6px] px-3 text-sm ${
+                    className={`pressable h-8 rounded-sm px-3 text-sm ${
                       askTab === tab
                         ? 'bg-surface font-medium text-ink'
                         : 'text-muted hover:text-ink'
