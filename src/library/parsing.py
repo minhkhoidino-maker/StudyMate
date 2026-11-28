@@ -112,41 +112,48 @@ def extract_pages(path: Path, file_type: str) -> list[str]:
         return _split_text(path.read_text(encoding="utf-8", errors="replace"))
 
     elif file_type in CODE_FILE_TYPES:
-        # [Antigravity 2026-11-28 LIB-14] Preserve leading indentation in code pages.
+        # Preserve leading indentation in code pages.
         return _split_code_pages(path.read_text(encoding="utf-8", errors="replace"))
 
     else:
         raise ValueError(f"unsupported file type: {file_type}")
 
 
-# [Antigravity 2026-11-28 LIB-14]
+def _code_line_pages(lines: list[str]) -> list[int]:
+    """The page (1-based, ~PAGE_CHARS each, cut at line breaks) of every line: one rule for the
+    viewer's pages and for the chunks' page numbers (LIB-14)."""
+    pages: list[int] = []
+    page, cur_len = 1, 0
+    for line in lines:
+        add_len = len(line) + (1 if cur_len else 0)
+        if cur_len and cur_len + add_len > PAGE_CHARS:
+            page, cur_len = page + 1, len(line)
+        else:
+            cur_len += add_len
+        pages.append(page)
+    return pages
+
+
 def _split_code_pages(text: str) -> list[str]:
     """Split code into ~PAGE_CHARS pages at line breaks without collapsing indentation."""
     if not text.strip():
         return [""]
     lines = text.splitlines()
-    pages: list[str] = []
-    cur: list[str] = []
-    cur_len = 0
-    for line in lines:
-        add_len = len(line) + (1 if cur else 0)
-        if cur and cur_len + add_len > PAGE_CHARS:
-            pages.append("\n".join(cur))
-            cur, cur_len = [line], len(line)
-        else:
-            cur.append(line)
-            cur_len += add_len
-    if cur:
-        pages.append("\n".join(cur))
-    return pages or [""]
+    pages: list[list[str]] = []
+    for line, page in zip(lines, _code_line_pages(lines), strict=True):
+        if page > len(pages):
+            pages.append([])
+        pages[page - 1].append(line)
+    return ["\n".join(page) for page in pages] or [""]
 
 
-# [Antigravity 2026-11-28 LIB-14]
 def chunk_code(text: str) -> list[tuple[str, int, int, int]]:
-    """Split code into line-aligned chunks: [(text, line_start, line_end, page)] (LIB-14)."""
+    """Split code into line-aligned chunks: [(text, line_start, line_end, page)] (LIB-14).
+    A single line longer than MAX_CODE_CHARS is cut into several chunks with the same line."""
     lines = text.splitlines()
     if not any(line.strip() for line in lines):
         return []
+    line_page = _code_line_pages(lines)
     blocks: list[tuple[int, int]] = []
     block_start: int | None = None
     prev_blank = True
@@ -208,7 +215,24 @@ def chunk_code(text: str) -> list[tuple[str, int, int, int]]:
     chunks: list[tuple[str, int, int, int]] = []
     pack_s: int | None = None
     pack_e: int | None = None
+
+    def flush() -> None:
+        nonlocal pack_s, pack_e
+        if pack_s is not None and pack_e is not None:
+            chunk_body = "\n".join(lines[pack_s - 1 : pack_e]).strip()
+            if chunk_body:
+                chunks.append((chunk_body, pack_s, pack_e, line_page[pack_s - 1]))
+        pack_s = pack_e = None
+
     for bs, be in sized_blocks:
+        if bs == be and len(lines[bs - 1]) > MAX_CODE_CHARS:
+            flush()
+            long_line = lines[bs - 1]
+            for start in range(0, len(long_line), MAX_CODE_CHARS):
+                piece = long_line[start : start + MAX_CODE_CHARS].strip()
+                if piece:
+                    chunks.append((piece, bs, bs, line_page[bs - 1]))
+            continue
         if pack_s is None:
             pack_s, pack_e = bs, be
             continue
@@ -217,18 +241,12 @@ def chunk_code(text: str) -> list[tuple[str, int, int, int]]:
         if cand_lines <= MAX_CODE_LINES and len(cand_text) <= MAX_CODE_CHARS:
             pack_e = be
         else:
-            chunk_body = "\n".join(lines[pack_s - 1 : pack_e]).strip()
-            if chunk_body:
-                chunks.append((chunk_body, pack_s, pack_e, 1 + (pack_s - 1) // 200))
+            flush()
             pack_s, pack_e = bs, be
-    if pack_s is not None and pack_e is not None:
-        chunk_body = "\n".join(lines[pack_s - 1 : pack_e]).strip()
-        if chunk_body:
-            chunks.append((chunk_body, pack_s, pack_e, 1 + (pack_s - 1) // 200))
+    flush()
     return chunks
 
 
-# [Antigravity 2026-11-28 LIB-15]
 def _usable_image(blob: bytes) -> str | None:
     """Return mime type if blob is a PNG/JPEG/WEBP of at least 200x150 px, else None."""
     if not blob or len(blob) < MIN_IMAGE_BYTES:
