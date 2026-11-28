@@ -202,6 +202,73 @@ than `.env` in the project folder.
 
 To go back to offline mode, set `LLM_PROVIDER=stub` and restart.
 
+## Turning on the Claude smart tier (optional)
+
+**What it does.** Some steps need a stronger model than the free providers: building a lesson or
+unit plan, checking a student's solution, grading an essay, and rewriting an answer after a failed
+check. With the smart tier on, those steps go to Claude. Everything else (explanations, examples,
+summaries, rewording) stays on the free providers from the section above. If Claude fails, or the
+token cap is reached, the free providers take over. The answer then lists `tier_fallback` under
+checks passed in **Why this answer?**, so you can see it happened.
+
+It is optional and paid. The app works without it; turn it on only when you test the lesson, essay
+or solution features, or demo them.
+
+**Step 1: create an Anthropic API key**
+1. Go to the Anthropic Console (https://console.anthropic.com) and sign in.
+2. Open **API keys** and click **Create key**. Copy it once; the console does not show it again.
+   Anthropic API use is billed per token, so the account usually needs credit before calls work.
+
+**Step 2: put the lines in `.env`**
+
+Open `.env` in the repo root and uncomment the Claude lines at the end of the file (they are
+commented out in `.env.example`), then fill in the key:
+
+```
+HARD_LLM_PROVIDER=anthropic
+HARD_LLM_API_KEY=sk-ant-...paste-your-key-here
+HARD_LLM_TOKEN_CAP=200000
+```
+
+Leave `HARD_LLM_MODEL` and `HARD_LLM_BASE_URL` out: the defaults in `src/core/config.py` are used.
+Do not write an empty `HARD_LLM_MODEL=` line: an empty model name is sent as it is and the call fails.
+
+**Step 3: set a token cap**
+
+`HARD_LLM_TOKEN_CAP` is the most tokens (input plus output of all Claude calls) the smart tier may
+spend. The counter starts at zero each time the backend starts. When it is used up, the free
+providers answer. `0` means no cap; do not use `0` while you test. 200000 is a small test budget.
+
+**Step 4: restart the backend**
+
+Settings are read only at start-up: stop `uvicorn` (Ctrl+C) and start it again.
+
+**Step 5: check that it works**
+
+`python -m src.ai.check` tests the free providers only; it does not test the smart tier. Check it
+this way instead:
+- Ask Chat for a lesson plan on one of your files or a topic. Watch the backend terminal: a line
+  `AI provider hard-tier failed (...)` means Claude did not answer, and the reason is in brackets.
+- No such line and no `tier_fallback` under **Why this answer?** means Claude answered.
+
+**Cost and keeping the key private**
+- Each Claude call costs money. Keep the cap low while you test, and watch the usage on the
+  Anthropic Console.
+- Never paste the key into a chat, a commit, a screenshot or a shared file. `.env` is listed in
+  `.gitignore`, so git does not upload it, but it is still your secret.
+- If a key leaks, delete it in the Anthropic Console and create a new one.
+
+**If something goes wrong**
+
+| You see | Meaning | Fix |
+|---|---|---|
+| `hard-tier failed` with an authentication or 401 reason | the key is wrong, copied with a space, or deleted | copy the key again into `HARD_LLM_API_KEY` (no quotes); restart the backend. Until then the free providers answer |
+| `tier_fallback` in **Why this answer?**, no error line | the token cap is used up | raise `HARD_LLM_TOKEN_CAP`, or restart the backend to reset the counter; `0` removes the cap |
+| `hard-tier failed` with a 404 or "model" reason | the model name is not available to your key | remove the `HARD_LLM_MODEL` line, or set a current model name from Anthropic's models overview; restart |
+| The backend does not start, with a validation error about `HARD_LLM_TOKEN_CAP` | the line is empty | write a number (`0` for no cap) or delete the line |
+
+To go back to free providers only, comment out `HARD_LLM_API_KEY` and restart the backend.
+
 ## Running the routing benchmark (for evaluation, optional)
 
 **Do I need this?** Only if you work on the chat routing, prompts or evaluation (lead, member 5).
@@ -251,6 +318,10 @@ false positives). Results go to `eval/results/`; see docs/evaluation.md.
 | Frontend build / lint / format | `cd frontend && npm run build && npm run lint && npm run format` |
 | Regenerate frontend API types after a backend change | `cd frontend && npm run gen:types` |
 | Reset local database (after a schema change) | stop the backend, delete `data/studymate.db` |
+
+For the end-to-end visual suite (`frontend/e2e/visual.mjs`, lead and frontend team), the backend
+must allow the Vite origin of that run: start it with `FRONTEND_ORIGIN` set to that origin (for
+example `http://localhost:5181`), or the chat POST is refused by the CSRF check.
 
 ## Documentation
 
