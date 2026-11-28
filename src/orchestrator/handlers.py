@@ -81,6 +81,25 @@ def _as_sources(hits: list[SearchHit]) -> list[Source]:
     return sources
 
 
+FULL_PASSAGES = 3  # CHT-01 (lead, 2026-11-27): the best hits go to the model in full
+
+
+def _full_passages(ctx: "Context", hits: list[SearchHit]) -> list[SearchHit]:
+    """The hits as the model reads them: the best FULL_PASSAGES carry their whole chunk text,
+    the others the 300-character snippet (CHT-01, BUG-02). Source chips keep the snippet."""
+    top = [h.chunk_id for h in hits[:FULL_PASSAGES]]
+    if not top:
+        return hits
+    rows = ctx.db.execute(select(ChunkRow.id, ChunkRow.text).where(ChunkRow.id.in_(top))).all()
+    texts = {chunk_id: text for chunk_id, text in rows}
+    return [
+        h.model_copy(update={"snippet": texts.get(h.chunk_id, h.snippet)})
+        if i < FULL_PASSAGES
+        else h
+        for i, h in enumerate(hits)
+    ]
+
+
 def _opening_passages(ctx: "Context", limit: int) -> list[SearchHit]:
     """The first passages of the attached files, in page order, when the message names nothing
     the search can find ("dạy mình phần 1", "tóm tắt file này") (CHT-07)."""
@@ -149,7 +168,13 @@ def answer_question(ctx: "Context") -> Response:
     if hits:
         try:
             text, checks = compose_answer(
-                ctx.llm, ctx.request.text, level, ctx.lang, hits, mood=mood, history=ctx.history
+                ctx.llm,
+                ctx.request.text,
+                level,
+                ctx.lang,
+                _full_passages(ctx, hits),
+                mood=mood,
+                history=ctx.history,
             )
         except LLMError:
             quotes = "\n".join(
@@ -458,7 +483,10 @@ def guided_answer(ctx: "Context", hits: list[SearchHit], mood: str | None) -> Re
     """Guided tutor mode (CHT-14): one step, one question, full solution only after a try."""
     replies = GUIDED_REPLIES[ctx.lang]
     try:
-        text, checks = compose_guided(ctx.llm, ctx.request.text, ctx.lang, hits, ctx.history, mood)
+        passages = _full_passages(ctx, hits)
+        text, checks = compose_guided(
+            ctx.llm, ctx.request.text, ctx.lang, passages, ctx.history, mood
+        )
     except LLMError:
         return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))
     return Response(
