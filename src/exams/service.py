@@ -1558,6 +1558,9 @@ def parse_exam_request(
             pass
     allowed = {f.id for f in files}
     data["source_file_ids"] = [i for i in data.get("source_file_ids") or [] if i in allowed]
+    own_courses = set(db.scalars(select(CourseRow.id).where(CourseRow.user_id == user.id)))
+    if data.get("course_id") not in own_courses:
+        data["course_id"] = None  # the AI named a course the student does not have (BUG-15)
     settings = dict(data.get("settings") or {})
     if quiz:
         settings = {"num_questions": 5, "types": ["multiple_choice", "true_false"]}
