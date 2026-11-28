@@ -321,6 +321,9 @@
         "lesson": "Bài học"
       },
       "empty": "Chưa có bài học nào trong cuộc trò chuyện này",
+      "emptyBody": "Mở cuộc trò chuyện, đính kèm một tệp và nhờ mình dạy. Kế hoạch bài học, thời gian còn lại và các thuật ngữ bạn đã học sẽ hiện ở đây.",
+      "start": "Bắt đầu bài học từ một tệp",
+      "startPrompt": "Hãy dạy mình tệp này từng bước: ",
       "error": "Không tải được lộ trình bài học",
       "plan": "Lộ trình bài học",
       "left": "còn {{left}}/{{total}} phút",
@@ -409,6 +412,9 @@
     "task": "Nhiệm vụ {{n}}",
     "title": "Tiêu đề",
     "course": "Khóa học",
+    "pickCourse": "Chọn môn học",
+    "noCourse": "Hãy thêm một môn học trước: mỗi nhiệm vụ thuộc về một môn.",
+    "addCourse": "Thêm môn học",
     "type": "Loại",
     "deadline": "Mốc thời gian",
     "deadlineByType": {

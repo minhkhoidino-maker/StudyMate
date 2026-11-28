@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
@@ -29,6 +29,7 @@ import { Mascot } from '../components/Mascot'
 import { panelIn, panelOut } from '../lib/motion'
 import { ChatThread } from '../pages/chat/ChatThread'
 import { LessonTab, type TreeJump } from '../pages/chat/LessonTree'
+import { tabListKeys, trapTab, useDialogFocus } from './askPanelA11y'
 import { applyTheme } from './theme'
 
 // tone: the section's own icon color (tokens --color-icon-*), a full class so Tailwind keeps it
@@ -96,8 +97,15 @@ export function AppShell() {
   const [askOpen, setAskOpen] = useState(false)
   // CHT-17: the side chat has a Chat tab and a Lesson tab (the lesson's plan as a tree)
   const [askTab, setAskTab] = useState<'chat' | 'lesson'>('chat')
+  const askPanelRef = useRef<HTMLElement>(null)
+  useDialogFocus(askOpen, askPanelRef)
   const [askConversation, setAskConversation] = useState<number | null>(null)
   const [jump, setJump] = useState<{ id: number; label: string; value: string } | null>(null)
+  const [startLesson, setStartLesson] = useState<{ id: number; text: string } | null>(null)
+  function startLessonFromFile() {
+    setStartLesson((prev) => ({ id: (prev?.id ?? 0) + 1, text: t('chat.lesson.startPrompt') }))
+    setAskTab('chat') // the lesson is started in the chat, with the file picker open
+  }
   function jumpTo(to: TreeJump) {
     setJump((prev) => ({ id: (prev?.id ?? 0) + 1, ...to }))
     setAskTab('chat') // the jump is answered in the chat
@@ -309,7 +317,14 @@ export function AppShell() {
       <AnimatePresence>
         {askOpen && (
           <motion.aside
+            ref={askPanelRef}
             role="dialog"
+            aria-modal="true"
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setAskOpen(false)
+              else trapTab(e)
+            }}
             aria-label={t('common.askStudyMate')}
             initial={{ x: 24, opacity: 0 }}
             animate={{ x: 0, opacity: 1, transition: panelIn }}
@@ -326,6 +341,15 @@ export function AppShell() {
                 role="tablist"
                 aria-label={t('chat.lesson.tabs')}
                 className="mr-auto inline-flex rounded-md bg-surface-2 p-0.5"
+                onKeyDown={(e) =>
+                  tabListKeys(
+                    e,
+                    ['chat', 'lesson'] as const,
+                    askTab,
+                    setAskTab,
+                    (x) => `ask-tab-${x}`,
+                  )
+                }
               >
                 {(['chat', 'lesson'] as const).map((tab) => (
                   <button
@@ -334,9 +358,10 @@ export function AppShell() {
                     role="tab"
                     id={`ask-tab-${tab}`}
                     aria-selected={askTab === tab}
+                    tabIndex={askTab === tab ? 0 : -1}
                     aria-controls={`ask-panel-${tab}`}
                     onClick={() => setAskTab(tab)}
-                    className={`pressable h-8 rounded-[6px] px-3 text-sm ${
+                    className={`pressable h-8 rounded-sm px-3 text-sm ${
                       askTab === tab
                         ? 'bg-surface font-medium text-ink'
                         : 'text-muted hover:text-ink'
@@ -375,6 +400,7 @@ export function AppShell() {
                       }
                     : null
                 }
+                startRequest={startLesson}
                 onOpenTree={() => setAskTab('lesson')}
               />
             </div>
@@ -386,7 +412,11 @@ export function AppShell() {
               className="page-enter flex min-h-0 flex-1 flex-col"
             >
               {askTab === 'lesson' && (
-                <LessonTab conversationId={askConversation} onJump={jumpTo} />
+                <LessonTab
+                  conversationId={askConversation}
+                  onJump={jumpTo}
+                  onStart={startLessonFromFile}
+                />
               )}
             </div>
           </motion.aside>

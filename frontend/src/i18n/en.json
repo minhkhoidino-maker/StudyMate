@@ -321,6 +321,9 @@
         "lesson": "Lesson"
       },
       "empty": "No lesson in this conversation yet",
+      "emptyBody": "Open the chat, attach a file and ask for a lesson. The plan, the time left and the terms you learn show up here.",
+      "start": "Start a lesson from a file",
+      "startPrompt": "Teach me this file step by step: ",
       "error": "Could not load the lesson plan",
       "plan": "Lesson plan",
       "left": "{{left}} of {{total}} min left",
@@ -393,6 +396,9 @@
     "task": "Task {{n}}",
     "title": "Title",
     "course": "Course",
+    "pickCourse": "Choose a course",
+    "noCourse": "Add a course first: a task belongs to one course.",
+    "addCourse": "Add a course",
     "type": "Type",
     "deadline": "Due / date",
     "deadlineByType": {

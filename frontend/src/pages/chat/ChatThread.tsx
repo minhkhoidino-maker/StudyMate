@@ -59,6 +59,8 @@ type Props = {
   initialText?: string | null
   /** CHT-17: a jump picked in the lesson tab, sent as a chat turn with its choice value */
   choiceRequest?: { id: number; label: string; choice: Model<'ChoiceAnswer'> } | null
+  /** CHT-17: fill the composer with a prompt and open the file picker (lesson tab's empty state) */
+  startRequest?: { id: number; text: string } | null
   /** CHT-17: open the lesson tab (the "See the plan" link of a unit progress line) */
   onOpenTree?: () => void
 }
@@ -130,6 +132,7 @@ export function ChatThread({
   initialFileId = null,
   initialText = null,
   choiceRequest = null,
+  startRequest = null,
   onOpenTree,
 }: Props) {
   const { t, i18n } = useTranslation()
@@ -318,6 +321,15 @@ export function ChatThread({
     void submit(choiceRequest.label, guided, choiceRequest.choice)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choiceRequest])
+
+  const lastStart = useRef(startRequest?.id)
+  useEffect(() => {
+    if (!startRequest || lastStart.current === startRequest.id) return
+    lastStart.current = startRequest.id
+    setText(startRequest.text)
+    setPicking(true)
+    input.current?.focus()
+  }, [startRequest])
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()

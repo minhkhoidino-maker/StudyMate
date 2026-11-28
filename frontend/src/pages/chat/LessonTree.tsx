@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useLesson } from '../../api/hooks/lesson'
 import type { LessonView, SubGoalView, SubUnitView, UnitView } from '../../api/lessonTypes'
+import { Button } from '../../components/ui/Button'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 
 export type TreeJump = { label: string; value: string }
@@ -12,17 +13,26 @@ export type TreeJump = { label: string; value: string }
 export function LessonTab({
   conversationId,
   onJump,
+  onStart,
 }: {
   conversationId: number | null
   onJump: (jump: TreeJump) => void
+  /** Opens the chat with a lesson prompt and the file picker (the empty state's button). */
+  onStart: () => void
 }) {
   const { t } = useTranslation()
   const lesson = useLesson(conversationId)
-  if (conversationId === null || lesson.data === null)
-    return <EmptyState title={t('chat.lesson.empty')} />
+  const empty = (
+    <EmptyState
+      title={t('chat.lesson.empty')}
+      body={t('chat.lesson.emptyBody')}
+      action={<Button onClick={onStart}>{t('chat.lesson.start')}</Button>}
+    />
+  )
+  if (conversationId === null || lesson.data === null) return empty
   if (lesson.isLoading) return <Loading />
   if (lesson.isError) return <ErrorState message={t('chat.lesson.error')} />
-  if (!lesson.data) return <EmptyState title={t('chat.lesson.empty')} />
+  if (!lesson.data) return empty
   return <LessonTree lesson={lesson.data} onJump={onJump} />
 }
 
@@ -76,7 +86,7 @@ export function LessonTree({
 
   const items = lesson.mode === 'lesson' ? lesson.units : []
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-4">
       <header className="flex flex-col gap-1">
         <h3 className="font-semibold">{lesson.title}</h3>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
@@ -231,11 +241,11 @@ function Step({
       aria-current={here ? 'step' : undefined}
       aria-label={`${step.title}, ${t(`chat.lesson.status.${step.status}`)}, ${t('chat.lesson.minutes', { n: step.minutes })}${here ? `, ${t('chat.lesson.here')}` : ''}`}
       onClick={() => onJump({ label: t('chat.lesson.goTo', { title: step.title }), value })}
-      className={`pressable flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-surface-3 ${
+      className={`pressable flex min-h-9 w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-surface-3 ${
         here ? 'bg-accent-soft font-medium' : ''
       }`}
     >
-      <span className="min-w-0 flex-1 truncate">{step.title}</span>
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{step.title}</span>
       {here && (
         <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-accent">
           <span className="here-dot size-2 rounded-full bg-accent" aria-hidden />

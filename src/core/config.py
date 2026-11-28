@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     LLM_COOLDOWN_S: float = 60.0  # a failed provider is tried last for this long
     RETRIEVAL_TOP_K: int = 6
     RETRIEVAL_MIN_SCORE: float = 0.25
+    SCAN_AI_MAX_CHUNKS: int = 8  # LIB-03: AI checks per uploaded file; 0 = rules only
 
     # Web search (IDEA-001 Phase 5, ADR 0011): Tavily; no key = the chat says it cannot search
     TAVILY_API_KEY: str = ""

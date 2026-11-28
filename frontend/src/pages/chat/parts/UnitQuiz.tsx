@@ -167,7 +167,7 @@ function QuizItem({
       )}
       {result && (
         <p
-          className={`part-enter flex flex-wrap items-start gap-1.5 text-sm ${result.correct ? 'text-ok' : 'text-ink'}`}
+          className={`part-enter flex items-start gap-1.5 text-sm ${result.correct ? 'text-ok' : 'text-ink'}`}
           style={{ ['--i' as string]: index }}
         >
           {result.correct ? (
@@ -175,7 +175,7 @@ function QuizItem({
           ) : (
             <X size={16} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0 text-muted" />
           )}
-          <span>
+          <span className="min-w-0">
             {result.correct
               ? t('chat.parts.correct')
               : t('chat.parts.answerWas', { answer: result.answer })}
