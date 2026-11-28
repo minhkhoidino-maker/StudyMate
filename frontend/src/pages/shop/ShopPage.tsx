@@ -113,8 +113,10 @@ export default function ShopPage() {
             </p>
             <div className="h-3 overflow-hidden rounded-full bg-surface" aria-hidden>
               <div
-                className="h-full rounded-full bg-coral transition-[width] duration-(--dur-panel)"
-                style={{ width: `${((wallet.answer_streak % STREAK_STEP) / STREAK_STEP) * 100}%` }}
+                className="h-full origin-left rounded-full bg-coral transition-transform duration-(--dur-panel) ease-(--ease-out)"
+                style={{
+                  transform: `scaleX(${(wallet.answer_streak % STREAK_STEP) / STREAK_STEP})`,
+                }}
               />
             </div>
           </div>
@@ -207,7 +209,7 @@ function Stat({
       <Icon size={26} strokeWidth={2} aria-hidden />
       <div>
         <p className="text-2xl font-bold leading-none tabular-nums">{value}</p>
-        <p className="text-sm font-medium opacity-80">{label}</p>
+        <p className="text-sm font-medium">{label}</p>
       </div>
     </div>
   )
@@ -286,7 +288,7 @@ function ItemCard({
             <span className="text-sm font-medium text-muted">{t('shop.comingSoon')}</span>
           ) : (
             <Button
-              className="h-8 bg-sun! text-sun-ink! [--chunky-edge:var(--color-sun-ink)] hover:brightness-95"
+              className="h-8 bg-sun! text-sun-on! [--chunky-edge:var(--color-warn)] hover:brightness-95"
               disabled={busy || full || wallet.coins < item.price}
               onClick={onBuy}
             >

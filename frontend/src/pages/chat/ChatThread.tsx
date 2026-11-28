@@ -32,6 +32,7 @@ import { useFiles, useUploadFile } from '../../api/hooks/library'
 import { Mascot } from '../../components/Mascot'
 import { ErrorState } from '../../components/ui/States'
 import { hostOf } from '../../lib/chat'
+import { DUR, EASE_OUT, fastIn, fastOut } from '../../lib/motion'
 import { ActionCardView } from './ActionCards'
 import { ChatMarkdown } from './ChatMarkdown'
 import { SourceChips } from './SourceChips'
@@ -54,6 +55,9 @@ type Props = {
   initialFileId?: number | null
   initialText?: string | null
 }
+
+/** A message rises from the composer (docs/agents/agent2/assets-motion.md, Chat). */
+const bubbleIn = { duration: DUR.page, ease: EASE_OUT }
 
 const DRAFT_KEY = 'studymate.chatDraft'
 // CHT-01: keep following a streaming answer while the end is this close below the screen
@@ -385,7 +389,7 @@ export function ChatThread({
                 key={i}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                transition={bubbleIn}
                 className="flex justify-end"
               >
                 <span className="sr-only">{t('chat.you')}</span>
@@ -398,7 +402,7 @@ export function ChatThread({
                 key={i}
                 initial={turn.streamed ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                transition={bubbleIn}
                 className="group flex gap-3"
               >
                 <span aria-hidden className="mt-0.5 shrink-0">
@@ -484,18 +488,20 @@ export function ChatThread({
               <span aria-hidden className="shrink-0">
                 <Mascot size={compact ? 32 : 40} mood="think" holding="telescope" />
               </span>
-              <p className="flex items-center gap-2 text-sm text-muted">
-                <span className="inline-flex gap-1" aria-hidden>
-                  {[0, 1, 2].map((d) => (
-                    <motion.span
-                      key={d}
-                      className="size-1.5 rounded-full bg-muted"
-                      animate={{ opacity: [0.3, 1, 0.3] }}
-                      transition={{ duration: 1, repeat: Infinity, delay: d * 0.15 }}
-                    />
-                  ))}
-                </span>
-                {send.live.step ? t(`chat.steps.${send.live.step}`) : t('chat.thinking')}
+              {/* F8: one rhythm. The penguin's telescope carries the "working" beat; the step
+                  label crossfades between steps (the three dots on their own 1s loop clashed). */}
+              <p className="grid items-center text-sm text-muted">
+                <AnimatePresence initial={false}>
+                  <motion.span
+                    key={send.live.step ?? 'thinking'}
+                    className="col-start-1 row-start-1"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1, transition: fastIn }}
+                    exit={{ opacity: 0, transition: fastOut }}
+                  >
+                    {send.live.step ? t(`chat.steps.${send.live.step}`) : t('chat.thinking')}
+                  </motion.span>
+                </AnimatePresence>
               </p>
             </div>
           )}
@@ -544,8 +550,8 @@ export function ChatThread({
               <motion.ul
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-                transition={{ duration: 0.18 }}
+                exit={{ opacity: 0, y: 8, transition: fastOut }}
+                transition={fastIn}
                 className="mb-2 flex max-h-40 flex-col overflow-y-auto rounded-md bg-surface-2 py-1"
               >
                 <li>
@@ -602,7 +608,7 @@ export function ChatThread({
           )}
           <form
             onSubmit={onSubmit}
-            className="rounded-2xl border border-line bg-surface p-2 transition-colors duration-150 focus-within:border-accent"
+            className="rounded-2xl border border-line bg-surface p-2 transition-colors duration-(--dur-fast) focus-within:border-accent"
           >
             <label className="block">
               <span className="sr-only">{t('chat.placeholder')}</span>
@@ -730,7 +736,7 @@ function AnswerFooter({
   return (
     <div className="flex flex-col gap-2">
       <div
-        className={`-ml-1.5 flex items-center gap-0.5 transition-opacity duration-150 ${
+        className={`-ml-1.5 flex items-center gap-0.5 transition-opacity duration-(--dur-fast) ${
           alwaysVisible || rating !== null || whyOpen
             ? ''
             : 'md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100'

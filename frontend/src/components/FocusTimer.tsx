@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useUpdateSession } from '../api/hooks/planner'
 import { nextPhase, pauseOrResume, remaining, stopFocus, useFocus } from '../lib/focusTimer'
+import { panelIn } from '../lib/motion'
 import { Button } from './ui/Button'
 
 function mmss(ms: number): string {
@@ -47,7 +48,7 @@ export function FocusTimer() {
       aria-label={t('focus.label')}
       initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.26, ease: [0.32, 0.72, 0, 1] }}
+      transition={panelIn}
       className="fixed bottom-20 left-4 z-30 flex items-center gap-3 rounded-full bg-surface py-1.5 pl-4 pr-1.5 shadow-lg md:bottom-6 md:left-64"
     >
       <div className="flex flex-col leading-tight">

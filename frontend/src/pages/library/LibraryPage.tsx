@@ -233,7 +233,7 @@ export default function LibraryPage() {
         <div role="status" className="flex flex-col gap-1">
           <p className="text-sm text-muted">{t('library.uploading')}</p>
           <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full w-1/3 animate-[slide_1.2s_linear_infinite] rounded-full bg-accent" />
+            <div className="indeterminate h-full w-1/3 rounded-full bg-accent" />
           </div>
         </div>
       )}

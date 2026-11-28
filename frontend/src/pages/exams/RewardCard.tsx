@@ -36,8 +36,9 @@ export function RewardCard({
         </h2>
         {reward && reward.total > 0 ? (
           <>
-            <p className="pop-in inline-flex items-center gap-2 self-center text-3xl font-bold text-sun-ink sm:self-start">
-              <Coins size={28} strokeWidth={2} className="text-sun" aria-hidden />+{reward.total}
+            <p className="pop-in pop-later inline-flex items-center gap-2 self-center text-3xl font-bold text-sun-ink sm:self-start">
+              <Coins size={28} strokeWidth={2} className="fill-sun text-sun-ink" aria-hidden />+
+              {reward.total}
               <span className="text-base font-semibold">{t('shop.coins')}</span>
             </p>
             <ul className="flex flex-wrap justify-center gap-1.5 text-sm sm:justify-start">
