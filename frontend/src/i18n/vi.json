@@ -409,6 +409,9 @@
     "task": "Nhiệm vụ {{n}}",
     "title": "Tiêu đề",
     "course": "Khóa học",
+    "pickCourse": "Chọn môn học",
+    "noCourse": "Hãy thêm một môn học trước: mỗi nhiệm vụ thuộc về một môn.",
+    "addCourse": "Thêm môn học",
     "type": "Loại",
     "deadline": "Mốc thời gian",
     "deadlineByType": {

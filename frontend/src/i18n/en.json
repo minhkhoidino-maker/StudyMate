@@ -393,6 +393,9 @@
     "task": "Task {{n}}",
     "title": "Title",
     "course": "Course",
+    "pickCourse": "Choose a course",
+    "noCourse": "Add a course first: a task belongs to one course.",
+    "addCourse": "Add a course",
     "type": "Type",
     "deadline": "Due / date",
     "deadlineByType": {
