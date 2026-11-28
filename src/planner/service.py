@@ -415,11 +415,12 @@ def generate_plan(db: Session, user: UserRow) -> StudyPlan:
         now, _open_tasks(db, user), slots, _prefs(db, user), fixed
     )
 
-    db.execute(
-        delete(StudyPlanRow).where(
-            StudyPlanRow.user_id == user.id, StudyPlanRow.accepted.is_(False)
-        )
+    # Only the newest preview keeps its sessions (BUG-22). The older preview rows stay, empty, so
+    # their ids are never given to a new plan and their buttons answer PLAN_REPLACED.
+    older = select(StudyPlanRow.id).where(
+        StudyPlanRow.user_id == user.id, StudyPlanRow.accepted.is_(False)
     )
+    db.execute(delete(StudySessionRow).where(StudySessionRow.plan_id.in_(older)))
     last = db.scalar(select(func.max(StudyPlanRow.version)).where(StudyPlanRow.user_id == user.id))
     plan = StudyPlanRow(
         user_id=user.id,
@@ -439,6 +440,13 @@ def accept_plan(db: Session, user: UserRow, plan_id: int) -> StudyPlan:
     plan = db.get(StudyPlanRow, plan_id)
     if plan is None or plan.user_id != user.id:
         raise AppError("NOT_FOUND", "Plan not found", 404)
+    newer = db.scalar(
+        select(StudyPlanRow.id).where(
+            StudyPlanRow.user_id == user.id, StudyPlanRow.version > plan.version
+        )
+    )
+    if not plan.accepted and newer is not None:  # BUG-22: a newer plan replaced this preview
+        raise AppError("PLAN_REPLACED", "A newer plan replaced this preview; make a new one", 409)
     if not plan.accepted:
         now = local_now()
         # Sessions marked or locked since the preview was made win over the preview's copies.
