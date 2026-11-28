@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { panelIn, panelOut } from '../../lib/motion'
@@ -53,7 +54,10 @@ export function Dialog({
     }
   }, [open, initialFocus])
 
-  return (
+  // E2E-05: rendered on <body>. The page sheet is a size container (`@container`), which makes
+  // it the containing block of `position: fixed` children, so a dialog inside it was placed
+  // against the scrolled page instead of the screen (off-screen at 360 px).
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4">
@@ -96,6 +100,7 @@ export function Dialog({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }
