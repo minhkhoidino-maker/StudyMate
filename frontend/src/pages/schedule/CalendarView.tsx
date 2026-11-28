@@ -423,7 +423,9 @@ function TimeGrid({
                       }
                     : undefined
                 }
-                className={`relative border-l border-line/60 ${editable ? 'cursor-pointer' : ''} ${iso < todayIso ? 'opacity-60' : ''}`}
+                // Past days: a tinted column instead of opacity-60, which faded the free-time and
+                // class labels below 4.5:1 (axe, headless visual loop 2026-11-27)
+                className={`relative border-l border-line/60 ${editable ? 'cursor-pointer' : ''} ${iso < todayIso ? 'bg-surface-2/60' : ''}`}
                 style={{ height: (END - START) * PX }}
               >
                 {hours.map((h) => (
