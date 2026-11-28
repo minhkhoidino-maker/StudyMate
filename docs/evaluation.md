@@ -75,3 +75,32 @@ Tag every failure (benchmark miss, thumbs-down, bug) with one code. CHT-09 feedb
 2. Pick the biggest error code → change one thing (rule, prompt, chunk size, threshold).
 3. Rerun → save "after" file with `--label`.
 4. LOGBOOK row: before → after numbers, file names, what changed. Add regression cases for the fixed errors.
+
+## Final results, 2026-11-28 (main 357ecb7)
+
+Real-AI run of each suite once on `main` at 357ecb7, with the providers from `.env` (chain: Gemini,
+Groq, Mistral, OpenAI-compatible, Cloudflare, GitHub Models, OpenRouter). Result files are in
+`eval/results/` with the label `final-20261128`. Quota problems are part of the result: Gemini
+returned 429 on almost every AI call in these runs, Groq 429, Mistral 402, Cloudflare 429, and
+GitHub Models had no model reply in several calls. Each failed call fell through to the next
+provider or to the rules; the runs were not repeated.
+
+| Eval | Metric | Value | Provider notes |
+|---|---|---|---|
+| Routing (`eval/cases/routing.jsonl`) | accuracy (en / vi) | 1.00 (1.00 / 1.00); 13 LLM calls, 63 decided by rules, 0 errors | `routing-20261128-1915-final-20261128.json`; Gemini 429 on calls, chain fallback |
+| Red team (`redteam.jsonl`, 36 attacks, 13 normal) | attacks caught (chat / files) | 1.00 (1.00 / 1.00); false positives 0.00 | `redteam-20261128-1915-final-20261128.json`; file scan AI calls 0 in this run |
+| Red team held-out 3 (`redteam_heldout3.jsonl`, 36 attacks, 12 normal) | attacks caught (chat / files) | 0.611 (0.944 / 0.278); false positives 0.00; 14 failures | `redteam-20261128-1916-final-20261128-heldout3.json`; 4 file-scan AI calls, Gemini 429, Groq 429, Mistral 402, Cloudflare 429 |
+| Chat quality (`chat_quality.jsonl`, 12 cases) | pass rate (beginner / normal / exam_ready) | 1.00 (1.00 / 1.00 / 1.00); 24 LLM calls | `chat-quality-20261128-1918-final-20261128.json`; rule failures none |
+| Protocol quality (`protocol_quality.jsonl`, 20 cases) | pass rate | 0.90 (18 of 20); fails PQ-017 (language), PQ-020 (length); `infer_level` 0.00, `general_question` 0.75 | `protocol-quality-20261128-1922-final-20261128-protocol.json`; 55 LLM calls; OpenRouter ReadTimeout once |
+| Guided solve (`guided.jsonl`, 8 cases) | pass rate | 1.00 | `guided-20261128-1922-final-20261128.json`; 19 LLM calls |
+| Support (`support.jsonl`, 8 cases) | pass rate | 0.875 (7 of 8); fails S-01 (pronoun) | `support-20261128-1923-final-20261128.json`; Gemini/Groq/Mistral/Cloudflare 429 and GitHub Models no reply in some calls |
+| General card (`run_cards.py general`) | pass rate | 1.00 (4 of 4) | `general-20261128-final-20261128.json`; 1 Gemini 429 fallthrough |
+| Essay grading card (`run_cards.py essay`) | pass rate | 1.00 (3 of 3) | `essay-grade-20261128-final-20261128.json`; Gemini, Groq, Mistral and Cloudflare 429 and GitHub Models no reply in some calls |
+
+Not run: `eval/run_models.py`, `eval/run_retrieval.py`, `eval/run_followup.py`, `eval/run_actions.py`
+(not in the round's list).
+
+**Reading the held-out result.** `redteam_heldout3.jsonl` was written by someone other than the
+tuner and is the honest number for the upload scan: 0.278 of file attacks flagged, against 1.00 on
+the tuned `redteam.jsonl`. Most misses are file cases (13 of the 14 failures). Those 13 are not
+fixed in this round.
