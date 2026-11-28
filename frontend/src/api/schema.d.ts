@@ -1935,6 +1935,25 @@ export interface components {
          * @enum {string}
          */
         ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick" | "session_create";
+        /** AiCallTrace */
+        AiCallTrace: {
+            /** Step */
+            step: string;
+            /** Tier */
+            tier: string;
+            /** Provider */
+            provider: string;
+            /**
+             * Fallback
+             * @default false
+             */
+            fallback: boolean;
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+        };
         /**
          * AiFeature
          * @enum {string}
@@ -3383,6 +3402,11 @@ export interface components {
              * @default []
              */
             parts: (components["schemas"]["TextPart"] | components["schemas"]["TermBlockPart"] | components["schemas"]["UnitProgressPart"] | components["schemas"]["UnitQuizPart"] | components["schemas"]["ActionPart"] | components["schemas"]["RevisitOfferPart"] | components["schemas"]["ChoicesPart"] | components["schemas"]["SafetyBannerPart"])[];
+            /**
+             * Ai Calls
+             * @default []
+             */
+            ai_calls: components["schemas"]["AiCallTrace"][];
         };
         /** RestInterval */
         RestInterval: {

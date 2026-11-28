@@ -3,6 +3,17 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.21, 2026-11-28 (Agent for Khôi, lead): AI provenance and lesson moves
+
+From the teaching-quality trace (`docs/agents/teaching-trace-2026-11-28.md`, branch
+`lead/cht-14-teaching-quality`), asked by the lead. Additive, no table change: both are response
+or LLM-output shapes and are never stored. Marked `# v1.21` in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `AiCallTrace` (`step`, `tier`, `provider`, `fallback`, `ok`) and `Response.ai_calls: list[AiCallTrace]` | "Why this answer?" shows which provider and tier answered every AI call of the answer and whether a hard step fell back, so the lead can see Claude is used without the Anthropic console (CHT-11, ADR 0016) |
+| `LessonMove` (`answer`, `deeper`, `simpler`, `example`, `next`, `back`, `goto`, `quiz`, `side`) and `LessonMoveGuess` (`move`, `confidence`) | A free-form message inside a lesson is read as a move, rules first and then the AI (`protocols/lesson_move.md`): "explain in detail" teaches deeper, "next part" goes on instead of ending the lesson (CHT-17) |
+
 ## v1.20, 2026-11-28 (Agent for Khôi, lead): verdict of the AI file scan
 
 For the AI check of the upload safety scan (LIB-03), approved by the lead. Additive, no table
