@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 from src.auth.guest_seed import seed_guest_data
 from src.core.config import get_settings
 from src.core.errors import AppError
-from src.core.security import hash_password, hash_token, new_token, verify_password
+from src.core.security import (
+    hash_password,
+    hash_token,
+    new_session_token,
+    new_token,
+    verify_password,
+)
 from src.db import utcnow
 from src.models.schemas import LoginRequest, UserCreate
 from src.models.tables import (
@@ -21,6 +27,7 @@ from src.models.tables import (
 from src.planner.scheduler import DEFAULT_STUDY_END, DEFAULT_STUDY_START
 
 GENERIC_LOGIN_ERROR = "Email or password is incorrect"
+_DUMMY_HASH = hash_password("studymate-no-such-user")
 GUEST_EMAIL_DOMAIN = "guest.example.com"  # reserved domain: never a real inbox
 
 
@@ -71,6 +78,7 @@ def authenticate(db: Session, body: LoginRequest) -> UserRow:
     user = db.scalar(select(UserRow).where(func.lower(UserRow.email) == body.email.lower()))
     now = utcnow()
     if user is None:
+        verify_password(body.password, _DUMMY_HASH)  # same time as a wrong password (R7)
         raise AppError("INVALID_CREDENTIALS", GENERIC_LOGIN_ERROR, 401)
     if user.locked_until and user.locked_until > now:
         raise AppError("ACCOUNT_LOCKED", "Too many attempts. Try again in a few minutes", 423)
@@ -94,7 +102,7 @@ def start_session(db: Session, user: UserRow, remember_me: bool) -> tuple[str, i
         lifetime = timedelta(days=settings.REMEMBER_ME_DAYS)
     else:
         lifetime = timedelta(hours=settings.SESSION_IDLE_HOURS)
-    token = new_token()
+    token = new_session_token()
     db.add(
         AuthSessionRow(
             token_hash=hash_token(token),

@@ -28,6 +28,7 @@ import { NotificationBell } from '../components/NotificationBell'
 import { Mascot } from '../components/Mascot'
 import { panelIn, panelOut } from '../lib/motion'
 import { ChatThread } from '../pages/chat/ChatThread'
+import { LessonTab, type TreeJump } from '../pages/chat/LessonTree'
 import { applyTheme } from './theme'
 
 // tone: the section's own icon color (tokens --color-icon-*), a full class so Tailwind keeps it
@@ -93,6 +94,14 @@ export function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [askOpen, setAskOpen] = useState(false)
+  // CHT-17: the side chat has a Chat tab and a Lesson tab (the lesson's plan as a tree)
+  const [askTab, setAskTab] = useState<'chat' | 'lesson'>('chat')
+  const [askConversation, setAskConversation] = useState<number | null>(null)
+  const [jump, setJump] = useState<{ id: number; label: string; value: string } | null>(null)
+  function jumpTo(to: TreeJump) {
+    setJump((prev) => ({ id: (prev?.id ?? 0) + 1, ...to }))
+    setAskTab('chat') // the jump is answered in the chat
+  }
   const [collapsed, setCollapsed] = useState(readCollapsed) // folded sidebar, this device
   const onChat = location.pathname.startsWith('/chat')
   const onShop = location.pathname.startsWith('/shop') // the shop already has the big penguin
@@ -307,12 +316,36 @@ export function AppShell() {
             exit={{ x: 24, opacity: 0, transition: panelOut }}
             className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col bg-surface shadow-2xl"
           >
-            <div className="flex h-12 items-center justify-between px-4">
+            <div className="flex h-12 items-center justify-between gap-2 px-4">
               {/* F6: the penguin moves from the button into the panel while it is open */}
               <h2 className="flex items-center gap-2 font-semibold">
                 <Mascot size={28} pose="sit" />
-                {t('common.askStudyMate')}
+                <span className="sr-only md:not-sr-only">{t('common.askStudyMate')}</span>
               </h2>
+              <div
+                role="tablist"
+                aria-label={t('chat.lesson.tabs')}
+                className="mr-auto inline-flex rounded-md bg-surface-2 p-0.5"
+              >
+                {(['chat', 'lesson'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    id={`ask-tab-${tab}`}
+                    aria-selected={askTab === tab}
+                    aria-controls={`ask-panel-${tab}`}
+                    onClick={() => setAskTab(tab)}
+                    className={`pressable h-8 rounded-[6px] px-3 text-sm ${
+                      askTab === tab
+                        ? 'bg-surface font-medium text-ink'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {t(`chat.lesson.tab.${tab}`)}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => setAskOpen(false)}
@@ -321,7 +354,41 @@ export function AppShell() {
                 {t('common.close')}
               </button>
             </div>
-            <ChatThread pageContext={pageContext(location.pathname, location.search)} compact />
+            {/* both stay mounted so switching tabs keeps the conversation and the draft */}
+            <div
+              id="ask-panel-chat"
+              role="tabpanel"
+              aria-labelledby="ask-tab-chat"
+              hidden={askTab !== 'chat'}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <ChatThread
+                pageContext={pageContext(location.pathname, location.search)}
+                compact
+                onConversation={setAskConversation}
+                choiceRequest={
+                  jump
+                    ? {
+                        id: jump.id,
+                        label: jump.label,
+                        choice: { part_id: 'tree', value: jump.value },
+                      }
+                    : null
+                }
+                onOpenTree={() => setAskTab('lesson')}
+              />
+            </div>
+            <div
+              id="ask-panel-lesson"
+              role="tabpanel"
+              aria-labelledby="ask-tab-lesson"
+              hidden={askTab !== 'lesson'}
+              className="page-enter flex min-h-0 flex-1 flex-col"
+            >
+              {askTab === 'lesson' && (
+                <LessonTab conversationId={askConversation} onJump={jumpTo} />
+              )}
+            </div>
           </motion.aside>
         )}
       </AnimatePresence>

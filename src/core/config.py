@@ -18,7 +18,10 @@ class Settings(BaseSettings):
 
     # Auth (ACC-02, ACC-04)
     SESSION_IDLE_HOURS: int = 2
+    SESSION_MAX_HOURS: int = 12  # R7: absolute life of a session without "remember me"
+    COOKIE_SAMESITE: str = "lax"  # lax | strict | none (none = API on another site; needs HTTPS)
     REMEMBER_ME_DAYS: int = 7
+    AUTH_PER_MINUTE: int = 30  # R7: sign-in, sign-up and reset requests per IP address per minute
     MAX_FAILED_LOGINS: int = 5
     LOCKOUT_MINUTES: int = 5
     GUEST_ENABLED: bool = True  # ACC-11: one-click guest accounts (turn off for a public deploy)
@@ -58,6 +61,12 @@ class Settings(BaseSettings):
     OPENAI_BASE_URL: str = ""
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = ""
+    # Smart/hard tier (e.g. Claude Sonnet) + spending cap.
+    HARD_LLM_PROVIDER: str = ""
+    HARD_LLM_API_KEY: str = ""
+    HARD_LLM_MODEL: str = "claude-sonnet-5-5"
+    HARD_LLM_BASE_URL: str = "https://api.anthropic.com/v1"
+    HARD_LLM_TOKEN_CAP: int = 0
     LLM_TIMEOUT_S: float = 20.0
     LLM_MAX_RETRIES: int = 1
     LLM_COOLDOWN_S: float = 60.0  # a failed provider is tried last for this long

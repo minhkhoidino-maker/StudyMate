@@ -19,6 +19,7 @@ The pipeline never writes tasks, plans or exams. Handlers return action cards; t
 press calls the module endpoint (docs/api.md "Action cards").
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -27,14 +28,19 @@ from sqlalchemy.orm import Session
 from src.ai.llm import LLMClient, LLMError, load_prompt
 from src.models.schemas import (
     ChatStreamStep,
+    LearnerLevel,
+    LessonKind,
+    ProtocolChoice,
     Request,
     Response,
     Route,
     RouteDecision,
     SafetyKind,
+    TextPart,
+    Urgency,
 )
-from src.models.tables import SafetyEventRow, UserRow
-from src.orchestrator import handlers
+from src.models.tables import LessonStateRow, SafetyEventRow, UserRow
+from src.orchestrator import handlers, teaching
 from src.orchestrator.memory import (
     GUIDED_MESSAGES,
     RECENT_MESSAGES,
@@ -43,6 +49,13 @@ from src.orchestrator.memory import (
     conversation_language,
     history_block,
     recent_messages,
+)
+from src.orchestrator.messages import LEVEL_NAMES, msg
+from src.orchestrator.protocols import (
+    LESSON_WORDS,
+    REVIEW_WORDS,
+    select_protocol,
+    urgency_for,
 )
 from src.orchestrator.rules import (
     ANSWER_REASON,
@@ -53,6 +66,7 @@ from src.orchestrator.rules import (
     HARD_TOPIC_REASON,
     SUPPORT_REASON,
     answers_last_question,
+    asks_for_files,
     asks_to_be_taught,
     classify_by_rules,
 )
@@ -61,6 +75,11 @@ from src.safeguards.policy import asks_web_for_graded_work
 from src.safeguards.wellbeing import detect_mood, detect_situation, names_a_topic
 
 MIN_LLM_CONFIDENCE = 0.6
+# Explicit planner verbs win over workload venting.
+_PLANNER_ACTION = re.compile(
+    r"\b(lên|lập|xếp|đặt|thêm|dời|lùi|xóa|nộp|plan|schedule|reschedule|replan|add|new|due)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -76,11 +95,22 @@ class Context:
     history: History = field(default_factory=list)  # recent messages, oldest first
     # v1.14 (CHT-01): POST /chat/stream shows each step ("Đang tìm trong tài liệu…")
     progress: Callable[[ChatStreamStep], None] | None = None
+    # v1.17 teaching protocols (CHT-14, CHT-17, CHT-18, ACC-12): chosen and computed by code
+    protocol: ProtocolChoice | None = None
+    urgency: Urgency | None = None
+    level: LearnerLevel | None = None
+    lesson: LessonStateRow | None = None  # the conversation's active lesson, drill or solve
+    mood: str | None = None
+    hard_llm: LLMClient | None = None
 
     def step(self, step: ChatStreamStep) -> None:
         """Tell a streaming chat what happens now; does nothing for POST /chat."""
         if self.progress is not None:
             self.progress(step)
+
+    def step_planning(self) -> None:
+        """A hard plan call starts ("Đang chia bài thành từng phần…", CHT-17)."""
+        self.step(ChatStreamStep.planning_lesson)
 
 
 def log_safety(db: Session, user_id: int | None, kind: SafetyKind, detail: str) -> None:
@@ -127,12 +157,25 @@ def route_request(
             route=Route.general, confidence=0.95, decided_by="rules", reason=CRISIS_REASON
         )
     decision = classify_by_rules(text)
+    if (
+        decision is not None
+        and decision.route == Route.planner
+        and mood == "stressed"
+        and detect_situation(text) == "workload"
+        and not _PLANNER_ACTION.search(text)
+    ):
+        # Workload venting without action verb -> support (S13).
+        decision = RouteDecision(
+            route=Route.general, confidence=0.9, decided_by="rules", reason=SUPPORT_REASON
+        )
     if decision is None and answers_last_question(text, history):
         decision = RouteDecision(
             route=Route.explain, confidence=0.9, decided_by="rules", reason=ANSWER_REASON
         )
     hard_topic = detect_situation(text) == "hard_topic" and (bool(history) or names_a_topic(text))
-    if decision is None and mood == "stressed" and hard_topic:  # teach it again, gently
+    # Stressed + review/study words go to teacher (S26).
+    wants_study = bool(REVIEW_WORDS.search(text) or LESSON_WORDS.search(text))
+    if decision is None and mood == "stressed" and (hard_topic or wants_study):
         decision = RouteDecision(
             route=Route.explain, confidence=0.9, decided_by="rules", reason=HARD_TOPIC_REASON
         )
@@ -202,6 +245,7 @@ def run(
     last_route: Route | None,
     llm: LLMClient,
     progress: Callable[[ChatStreamStep], None] | None = None,
+    hard_llm: LLMClient | None = None,
 ) -> tuple[Response, RouteDecision]:
     """Run one request through the pipeline and return the response and the routing decision.
 
@@ -212,9 +256,32 @@ def run(
         progress(ChatStreamStep.understanding)
     if not request.guided and asks_to_be_taught(request.text):
         request = request.model_copy(update={"guided": True})
-    limit = GUIDED_MESSAGES if request.guided else RECENT_MESSAGES
+    # v1.17 (CHT-17): a lesson, drill or solve session in progress keeps its card
+    lesson = None
+    if user.save_chat_history:
+        lesson = teaching.active_lesson(db, user.id, request.conversation_id)
+    limit = GUIDED_MESSAGES if request.guided or lesson is not None else RECENT_MESSAGES
     history = recent_messages(db, request.conversation_id, request.text, limit)
     lang = conversation_language(request.text, history, user.language)
+    level = LearnerLevel(user.learner_level) if user.learner_level else None
+    rules_decision = RouteDecision(route=Route.explain, confidence=1.0, decided_by="rules")
+    if request.choice is not None and request.choice.part_id == "level":  # ACC-12 chip
+        chip = Context(db, user, request, rules_decision, lang, llm, history, progress)
+        saved = teaching.apply_level_choice(chip)
+        if saved is not None:
+            return saved, rules_decision.model_copy(update={"reason": "level chip"})
+    if (
+        request.choice is not None
+        and request.choice.value == "decline"
+        and request.choice.part_id == teaching.REVISIT_PART_ID
+    ):
+        declined_ctx = Context(db, user, request, rules_decision, lang, llm, history, progress)
+        return teaching.decline_revisit(declined_ctx), rules_decision.model_copy(
+            update={"reason": "revisit declined"}
+        )
+    if lesson is not None and teaching.leave_lesson(lesson, request.text):
+        left = teaching.leave_response(db, user, request, lang, llm, history, progress, lesson)
+        return left, rules_decision.model_copy(update={"reason": LEFT_REASON})
     decision = route_request(
         request.text,
         last_route,
@@ -223,6 +290,16 @@ def run(
         history=history,
         attached=bool(request.attached_file_ids),
     )
+    in_lesson = lesson is not None or (
+        request.choice is not None and request.choice.part_id in LESSON_CHOICES
+    )
+    lesson_step = decision.route in (Route.clarify, Route.fallback) or (
+        decision.route == Route.general
+        and decision.reason not in (DATE_REASON, CRISIS_REASON, SUPPORT_REASON)
+    )
+    if in_lesson and lesson_step:  # "ok tiếp đi", an answer, a pressed chip: the next step
+        decision.route = Route.explain
+        decision.reason = f"{LESSON_REASON} ({decision.reason})"
     if decision.route == Route.decline:
         kind = (
             SafetyKind.injection_in_chat
@@ -242,6 +319,60 @@ def run(
         llm=llm,
         history=history,
         progress=progress,
+        level=level,
+        lesson=lesson,
+        mood=detect_mood(request.text),
+        hard_llm=hard_llm,
     )
-    response = HANDLERS[decision.route](ctx)
+    level_parts = teaching.refresh_level(ctx) if user.save_chat_history else []
+    # Compute urgency/protocol for support & planner routes too.
+    if decision.route in (Route.explain, Route.retrieval, Route.fallback, Route.planner) or (
+        decision.route == Route.general and decision.reason == SUPPORT_REASON
+    ):
+        ctx.urgency = urgency_for(db, user, request)
+        ctx.protocol = select_protocol(
+            route=decision.route,
+            text=request.text,
+            reason=decision.reason,
+            attached=bool(request.attached_file_ids),
+            files_named=asks_for_files(request.text),
+            guided=request.guided,
+            active_lesson=LessonKind(lesson.kind) if lesson is not None else None,
+            urgency=ctx.urgency,
+            level=ctx.level,
+            attached_kinds=attached_kinds(db, user, request.attached_file_ids),
+        )
+    response = teaching.run_card(ctx)  # None: the card is not wired or cannot run here
+    if response is None:
+        response = HANDLERS[decision.route](ctx)
+    teaching.touch(ctx.lesson)
+    if level_parts and ctx.level is not None:
+        names = LEVEL_NAMES["vi" if lang == "vi" else "en"]
+        response.text += "\n\n" + msg("level_guess", lang, level=names[ctx.level.value])
+        response.parts = [*(response.parts or [TextPart()]), *level_parts]
     return response, decision
+
+
+# v1.17: why a request skipped routing or became a lesson step (shown in CHT-11)
+LESSON_REASON = "lesson step"
+LEFT_REASON = "left the lesson"
+LESSON_CHOICES = ("diagnostic", "learn_intent", "tree", "self_rating")
+
+
+def attached_kinds(db: Session, user: UserRow, file_ids: list[int]) -> list[str]:
+    """What the attached files hold (code / image_ocr / text), for is_problem_request."""
+    from src.models.schemas import CODE_FILE_TYPES, IMAGE_FILE_TYPES
+    from src.models.tables import StoredFileRow
+
+    kinds = []
+    for file_id in file_ids:
+        row = db.get(StoredFileRow, file_id)
+        if row is None or row.user_id != user.id:
+            continue
+        if row.file_type in CODE_FILE_TYPES:
+            kinds.append("code")
+        elif row.file_type in IMAGE_FILE_TYPES:
+            kinds.append("image_ocr")
+        else:
+            kinds.append("slide" if row.file_type == "pptx" else "text")
+    return kinds

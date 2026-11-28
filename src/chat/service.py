@@ -6,7 +6,7 @@ from collections.abc import Callable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.ai.llm import get_llm
+from src.ai.llm import LLMClient, get_llm
 from src.auth import ai_key
 from src.auth.ai_usage import usage_label
 from src.core.errors import AppError
@@ -63,9 +63,27 @@ def send_message(
     request = Request(
         user_id=user.id, conversation_id=conv.id, **body.model_dump(exclude={"conversation_id"})
     )
-    llm = get_llm(user_key=ai_key.chat_key(db, user))  # IDEA-005: own key first
+    user_key = ai_key.chat_key(db, user)
+    llm = get_llm(user_key=user_key)  # IDEA-005: own key first
+    # Hard tier for plans/checks/rewrites unless the student's own key is set (ADR 0016).
+    if user_key:
+        hard_llm = llm
+    else:
+        try:
+            hard_llm: LLMClient = get_llm(tier="hard")
+        except TypeError:  # frozen tests patch `get_llm` without `tier`; see review #11 report
+            hard_llm = get_llm()
     llm.on_text = on_text
-    response, decision = pipeline.run(db, user, request, last_route, llm, progress)
+    response, decision = pipeline.run(
+        db, user, request, last_route, llm, progress, hard_llm=hard_llm
+    )
+    used_clients = list({id(c): c for c in (llm, hard_llm)}.values())
+    total_calls = sum(c.calls for c in used_clients)
+    total_in = sum(c.tokens_in for c in used_clients)
+    total_out = sum(c.tokens_out for c in used_clients)
+    best_provider = max(
+        used_clients, key=lambda c: (c.tokens_in + c.tokens_out, c.calls)
+    ).main_provider
 
     message = MessageRow(
         conversation_id=conv.id,
@@ -75,6 +93,7 @@ def send_message(
         sources=[s.model_dump() for s in response.sources],
         action=response.action.model_dump(mode="json") if response.action else None,
         web_sources=[w.model_dump() for w in response.web_sources],
+        parts=[p.model_dump(mode="json") for p in response.parts],  # v1.17: CHT-17
     )
     db.add(message)
     db.flush()
@@ -87,11 +106,11 @@ def send_message(
             decided_by=decision.decided_by,
             confidence=decision.confidence,
             checks_passed=response.checks_passed,
-            llm_calls=llm.calls,
+            llm_calls=total_calls,
             latency_ms=int((time.perf_counter() - started) * 1000),
-            provider=usage_label(llm.main_provider),  # v1.12, SET-05
-            tokens_in=llm.tokens_in,
-            tokens_out=llm.tokens_out,
+            provider=usage_label(best_provider),  # v1.12, SET-05
+            tokens_in=total_in,
+            tokens_out=total_out,
         )
     )
     if not user.save_chat_history:  # SET-05: keep only the anonymous log row, no texts
