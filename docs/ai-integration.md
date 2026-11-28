@@ -12,7 +12,7 @@
 | Extract exam settings from text | free text → ExamCreate | EXM-15 | open the exam builder |
 | Write exam questions from passages | synthesis | EXM-03 | error + retry; never unsourced questions |
 | Grade short answers vs reference, **only the unclear ones** (v1.6: code grades exact answers, ≥ 85 % or < 20 % key-word coverage itself) | judgment | EXM-09 | key-word share, mark "check yourself", show reference |
-| Grade essays by rubric (`grade_essay.md` → `EssayGrade`: a 0–1 score per criterion; code adds them up by weight and compares with key-word coverage) | judgment | EXM-24 | key-word coverage of the model answer, "check yourself" |
+| Grade essays by rubric (`exam_grade_essay` card → `EssayGrade`: a 0–1 score per criterion; code adds them up by weight and compares with key-word coverage) | judgment | EXM-24 | key-word coverage of the model answer, "check yourself" |
 | Read a photo of a handwritten essay answer (`read_handwriting.md` → `OcrResult`; the student checks the text; the photo is not stored) | handwriting recognition | EXM-25 | 503: the student types the answer |
 | Reword verified questions for the real exam (`reword_questions.md` → `RewordedBatch`, one call per 10 questions, result stored and reused) | language | EXM-18 | the exam asks the original wording; a reworded text that fails `checks.reword_problem` (same blank, same numbers, same polarity, key words kept, no answer leak) is dropped |
 | Explain why an answer is right and the student's is not (`explain_why.md` → `WhyText`, only the source passage; stored per answer and reused) | language | EXM-22 | show the stored explanation and the source sentence |
@@ -113,7 +113,7 @@ rewritten once with the failed rules named, and only a passing answer gets `prot
 Section 5 of the protocol makes the chat AI a **teacher and a supporter** (IDEA-004).
 `src/safeguards/wellbeing.detect_mood` (keywords, no AI) decides: crisis words get fixed safe
 text from `messages.support_crisis` before any other rule; a stressed message with no study request
-goes to `handlers.support` with `support.md` and the student's own upcoming deadlines; a stressed
+goes to `handlers.support` with the `support_stressed` card and the student's own upcoming deadlines; a stressed
 study question is answered normally with "Student mood: stressed" added to the prompt.
 
 ## Prompt rules

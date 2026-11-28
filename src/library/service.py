@@ -267,6 +267,19 @@ def save_upload(
     return row
 
 
+def flag_chunks(chunks: list[ChunkRow], pages: list[str]) -> None:
+    """Mark chunks that hold instruction-like text (LIB-03). A chunk is scanned alone; when none
+    of a page's chunks hits but the whole page does, the attack was cut by a chunk boundary, so
+    every chunk of that page is marked (flagged chunks stay usable, they are only labelled)."""
+    for chunk in chunks:
+        chunk.flagged = bool(scan_text(chunk.text))
+    for page_no, page_text in enumerate(pages, start=1):
+        on_page = [c for c in chunks if c.page == page_no]
+        if on_page and not any(c.flagged for c in on_page) and scan_text(page_text):
+            for chunk in on_page:
+                chunk.flagged = True
+
+
 def _drop_chunks(db: Session, chunks: list[ChunkRow]) -> None:
     remove_chunks(db, chunks)
     for chunk in chunks:
@@ -413,7 +426,7 @@ def process_file(file_id: int) -> None:
                         )
             for i, chunk in enumerate(chunks):
                 chunk.chunk_index = i
-                chunk.flagged = bool(scan_text(chunk.text))
+            flag_chunks(chunks, pages)
             if not chunks:
                 _drop_chunks(db, old_chunks)
                 row.status, row.error = FileStatus.failed.value, "No text found"

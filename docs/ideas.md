@@ -325,7 +325,7 @@ anyone else. A study companion should also help a student keep going.
   No AI, nothing stored, not a diagnosis.
 - Crisis words are handled **before** every other rule with fixed text: talk to someone you trust
   or the university's counselling service; in danger, call 115. No LLM call, no SafetyEvent.
-- A stressed message with no study request goes to the **supporter** (`support.md`): one natural
+- A stressed message with no study request goes to the **supporter** (`support_stressed` card): one natural
   sentence about what is hard, one 25-minute next step built from the student's own most urgent
   deadline (titles and dates only), and an offer (break, plan the week, explain again), plus
   quick replies. Fixed fallback text when the AI is down.

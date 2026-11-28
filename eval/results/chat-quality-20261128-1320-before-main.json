@@ -1,0 +1,150 @@
+{
+  "provider": "gemini,groq,mistral,openai,cloudflare,github, openrouter",
+  "protocol": true,
+  "pass_rate": 0.917,
+  "by_level": {
+    "beginner": 1.0,
+    "normal": 0.75,
+    "exam_ready": 1.0
+  },
+  "rule_failures": {
+    "check_question": 1
+  },
+  "llm_calls": 18,
+  "rows": [
+    {
+      "id": "Q-01",
+      "level": "beginner",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 151,
+      "llm_calls": 2,
+      "error": "",
+      "answer": "Đệ quy là kỹ thuật lập trình mà **một hàm gọi lại chính nó** để giải quyết một vấn đề. Thay vì xử lý toàn bộ vấn đề một lúc, hàm sẽ chia nó thành các phần nhỏ hơn, mỗi phần lại được giải bằng cùng một hàm cho đến khi đạt tới một trường hợp đơn giản nhất mà có thể trả lời ngay (gọi là *base case*)[pt-recursion.md, p. 1].  \n\n**Ví dụ:** Hàm tính giai thừa của số n (`n!`).  \n- *Base case*: nếu n = 0, trả về 1.  \n- *Recursive case*: trả về n × factorial(n‑1). Khi n giảm dần, cuối cùng sẽ tới 0 và dừng lại.  \n\nBạn có thể nghĩ đến việc mở một hộp quà: mỗi hộp chứa một hộp nhỏ hơn cho tới khi gặp hộp cuối cùng không còn hộp bên trong.  \n\nBạn đã hiểu được ý tưởng “gọi lại chính mình” chưa?"
+    },
+    {
+      "id": "Q-02",
+      "level": "beginner",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 101,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "A base case is the simplest version of a problem that can be solved directly, without calling the function again. It tells the recursive algorithm when to stop, so it doesn’t run forever.  \n\nFor example, in a factorial function the recursion keeps multiplying numbers until it reaches the input 0 or 1; at that point the function returns 1 immediately—this is the base case [pt-recursion.md, p. 1].  \n\nThink of it like climbing down a ladder: each step moves you lower, but the ground floor (the base case) is where you stop.  \n\nDo you see how the base case prevents endless recursion?"
+    },
+    {
+      "id": "Q-03",
+      "level": "beginner",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 157,
+      "llm_calls": 4,
+      "error": "",
+      "answer": "Con trỏ trong C++ là một biến đặc biệt lưu trữ địa chỉ của một biến khác. Ví dụ, nếu bạn có một biến `x` chứa giá trị 10, con trỏ có thể lưu trữ địa chỉ của biến `x`. Điều này cho phép bạn truy cập và thay đổi giá trị của biến `x` thông qua con trỏ.\n\nCon trỏ thường được sử dụng để truyền dữ liệu giữa các hàm, hoặc để quản lý bộ nhớ động. Bạn có thể hình dung con trỏ như một bản đồ chỉ dẫn đến vị trí của một biến trong bộ nhớ.\n\nBạn có thể hiểu con trỏ bằng cách tự hỏi: \"Nếu tôi muốn thay đổi giá trị của một biến từ một hàm khác, làm thế nào tôi có thể làm được điều đó?\" \nVậy con trỏ có thể giúp bạn làm việc với biến ở những nơi khác nhau trong chương trình như thế nào?"
+    },
+    {
+      "id": "Q-04",
+      "level": "beginner",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 139,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "A linked list is a way to store a collection of items in a computer's memory. Imagine you have a bunch of boxes, and each box has a piece of paper with some information on it, and a map that shows where the next box is. This way, you can find the next box by following the map, and then the next one, and so on.\n\nFor example, think of a train with many cars. Each car is like a box, and it has a connection to the next car, so you can move from one car to the next. This is similar to how a linked list works, where each item is connected to the next one, allowing you to move through the list. Can you think of a situation where using a linked list would be helpful?"
+    },
+    {
+      "id": "Q-05",
+      "level": "normal",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 179,
+      "llm_calls": 2,
+      "error": "",
+      "answer": "Phân rã (decomposition) là quá trình chia nhỏ một vấn đề phức tạp thành các phần nhỏ hơn, dễ quản lý hơn [ct-week2-decomposition-abstraction.md, p. 1]. Điều này cho phép các cá nhân tập trung vào việc giải quyết từng phần riêng lẻ, làm cho vấn đề tổng thể trở nên dễ dàng hơn.\n\nTrong tư duy tính toán, phân rã là rất quan trọng vì nó giúp đơn giản hóa các nhiệm vụ phức tạp và xác định các bước cần thiết để giải quyết một vấn đề [ct-week2-decomposition-abstraction.md, p. 1]. Ví dụ, khi bạn muốn xây dựng một chương trình máy tính, bạn có thể sử dụng phân rã để chia nhỏ chương trình thành các phần nhỏ hơn, như thiết kế giao diện, xây dựng chức năng, và kiểm tra lỗi. Điều này giúp bạn tập trung vào từng phần của chương trình và đảm bảo rằng chương trình hoạt động chính xác. Bạn có thể nghĩ về một ví dụ trong cuộc sống hàng ngày mà phân rã có thể giúp giải quyết vấn đề không?"
+    },
+    {
+      "id": "Q-06",
+      "level": "normal",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 111,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "The call stack works with recursion by adding a new frame to the stack each time a function calls itself, storing information such as local variables and the return address [file, pt-recursion.md, p. 2]. When the recursive function returns, its frame is removed from the stack. This process continues until the base case is reached, at which point the function stops calling itself and the frames are removed from the stack one by one. \n\nDeep recursion can cause a stack overflow because it adds many frames to the stack, which can exceed the stack's limited size [file, pt-recursion.md, p. 2]. Do you understand how the call stack handles recursive function calls?"
+    },
+    {
+      "id": "Q-07",
+      "level": "normal",
+      "lang": "vi",
+      "passed": false,
+      "failed": [
+        "check_question"
+      ],
+      "words": 198,
+      "llm_calls": 2,
+      "error": "",
+      "answer": "Stack và queue là hai loại cấu trúc dữ liệu cơ bản trong lập trình. \n\n- Stack (ngăn xếp) là một loại cấu trúc dữ liệu mà các phần tử được thêm và xóa theo nguyên tắc LIFO (Last In, First Out), tức là phần tử được thêm vào cuối cùng sẽ là phần tử được xóa đầu tiên.\n- Queue (hàng đợi) là một loại cấu trúc dữ liệu mà các phần tử được thêm và xóa theo nguyên tắc FIFO (First In, First Out), tức là phần tử được thêm vào đầu tiên sẽ là phần tử được xóa đầu tiên.\n\nVí dụ, khi bạn thêm các phần tử vào stack theo thứ tự 1, 2, 3, thì khi bạn xóa các phần tử, thứ tự sẽ là 3, 2, 1. Ngược lại, khi bạn thêm các phần tử vào queue theo thứ tự 1, 2, 3, thì khi bạn xóa các phần tử, thứ tự sẽ là 1, 2, 3.\n\nĐể hiểu rõ hơn về sự khác biệt giữa stack và queue, bạn có thể thử tưởng tượng một tình huống thực tế, chẳng hạn như một hàng người chờ đợi để mua vé hoặc"
+    },
+    {
+      "id": "Q-08",
+      "level": "normal",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 140,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "A class is a blueprint or a template that defines the properties and behaviors of an object, whereas an object is an instance of a class, representing a specific entity with its own set of attributes and methods. \n\nIn other words, a class is like a design pattern or a template, while an object is the actual implementation of that design. For example, a class called \"Car\" might define properties like color, model, and year, as well as methods like \"startEngine\" and \"accelerate\". An object, on the other hand, would be a specific car, like a \"Toyota Camry 2022\", with its own attributes and methods based on the \"Car\" class.\n\nTo clarify the difference, consider uploading your relevant lecture notes for a more detailed explanation. \n\nWhat is your understanding of how classes and objects relate to each other in programming?"
+    },
+    {
+      "id": "Q-09",
+      "level": "exam_ready",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 121,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "Đệ quy là một kỹ thuật lập trình trong đó một hàm gọi lại chính nó. Để đảm bảo đệ quy hoạt động đúng, cần có hai phần: trường hợp cơ sở và trường hợp đệ quy. \n- Trường hợp cơ sở là trường hợp đơn giản nhất của vấn đề có thể được giải quyết mà không cần đệ quy thêm [pt-recursion.md, p. 1].\n- Trường hợp đệ quy phải cuối cùng đạt đến trường hợp cơ sở để đảm bảo kết thúc [pt-recursion.md, p. 1].\nMẹo thi: Lưu ý rằng nếu không có trường hợp cơ sở được định nghĩa đúng, hàm đệ quy có thể dẫn đến tràn ngăn xếp do số lượng cuộc gọi hàm quá lớn."
+    },
+    {
+      "id": "Q-10",
+      "level": "exam_ready",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 60,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "Key points about abstraction:\n- Focus on important information only\n- Ignore irrelevant details\n- Helps build a general model of a problem\n- Works with decomposition and pattern recognition [file, p. 2]\nExam tip: Abstraction is often confused with decomposition, but remember that abstraction is about simplifying the problem, while decomposition is about breaking it down into smaller parts."
+    },
+    {
+      "id": "Q-11",
+      "level": "exam_ready",
+      "lang": "vi",
+      "passed": true,
+      "failed": [],
+      "words": 79,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "| Thuật toán | Độ phức tạp (trung bình) |\n| --- | --- |\n| Bubble Sort | O(n^2) |\n| Selection Sort | O(n^2) |\n| Insertion Sort | O(n^2) |\n| Merge Sort | O(n log n) |\n| Quick Sort | O(n log n) |\n\nMẹo thi: Lưu ý rằng độ phức tạp có thể thay đổi tùy thuộc vào trường hợp cụ thể, ví dụ như khi dữ liệu đã được sắp xếp trước."
+    },
+    {
+      "id": "Q-12",
+      "level": "exam_ready",
+      "lang": "en",
+      "passed": true,
+      "failed": [],
+      "words": 101,
+      "llm_calls": 1,
+      "error": "",
+      "answer": "**Binary Search Key Points:**\n| Point | Description |\n| --- | --- |\n| Input | Sorted array, target value |\n| Output | Index of target value if found, -1 otherwise |\n| Time Complexity | O(log n) |\n| Space Complexity | O(1) |\n\n**Exam Tip:** Common mistakes include incorrect calculation of the mid index and not updating the search range correctly. Make sure to use `mid = (low + high) // 2` and update `low` and `high` based on the comparison with the target value. \n\nTo get a more detailed explanation, consider uploading your relevant lecture notes."
+    }
+  ]
+}

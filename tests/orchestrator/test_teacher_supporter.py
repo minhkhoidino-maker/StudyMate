@@ -99,7 +99,7 @@ class Recorder(LLMClient):
 
     def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
         self.users.append(user)
-        assert "Two roles: teacher and supporter" in system
+        assert "patient teacher" in system  # the general_question card (mood is a data line)
         return "x"
 
 
