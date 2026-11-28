@@ -5,7 +5,6 @@ EXM-10, EXM-21). A question or an attempt's copy of it that still names a delete
 
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
@@ -30,7 +29,6 @@ def _chunk_ids(file_id: int) -> list[int]:
         return list(db.scalars(select(ChunkRow.id).where(ChunkRow.file_id == file_id)))
 
 
-@pytest.mark.xfail(strict=True, reason="chunk ids reused after delete (integration finding)")
 def test_chunk_ids_of_a_deleted_file_are_never_reused(signed_in: TestClient):
     """Delete the file with the highest chunk ids, upload another: all new ids are higher."""
     first = _upload(signed_in, "a.txt")
@@ -79,7 +77,6 @@ def _old_style_database(path: Path):
     return engine
 
 
-@pytest.mark.xfail(strict=True, reason="chunk ids reused after delete (integration finding)")
 def test_an_old_database_is_upgraded_in_place(tmp_path: Path):
     """The upgrade keeps every chunk and every question link, and later ids keep growing."""
     from src.db import ensure_chunk_autoincrement
