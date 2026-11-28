@@ -45,12 +45,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
 | INVALID_TOKEN | 400 | Password reset link unknown, used or expired (ACC-05) |
-<<<<<<< HEAD
 | PLAN_REPLACED | 409 | "Add to schedule" on a preview that a newer plan replaced (only the newest preview is kept) (SCH-04, BUG-22) |
-| MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09) |
-=======
 | MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09); also a new busy or class slot whose planned sessions cannot be pushed to a later free time that day (SCH-03) |
->>>>>>> origin/main
 | SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
 | TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
 | FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/txt/md/png/jpg/jpeg/webp, or an image whose signature is not a real image |
