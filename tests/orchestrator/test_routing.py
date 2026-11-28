@@ -133,7 +133,8 @@ def test_general_question_does_not_search_files(signed_in: TestClient) -> None:
     body = _chat(signed_in, "Explain AVL tree balancing")
     assert body["sources"] == []
     assert "not from your files" not in body["text"]
-    assert body["quick_replies"][-1] == "Tìm AVL tree balancing trong tài liệu của mình"
+    # the message is English, so the chip is too (E2E-02)
+    assert body["quick_replies"][-1] == "Find AVL tree balancing in my files"
     again = _chat(signed_in, body["quick_replies"][-1], body["conversation_id"])
     assert again["route"] == "retrieval"
     assert again["sources"][0]["file_name"] == "DSA_Chapter4.pdf"
