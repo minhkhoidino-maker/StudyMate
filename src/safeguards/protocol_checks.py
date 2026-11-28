@@ -281,6 +281,16 @@ def check_lesson_unit(
     return failed
 
 
+def _gives_away(question: str, expected: str) -> bool:
+    """True when the question restates most of the expected answer. Measured against the
+    answer's own words: a short question about the topic always shares words with a long
+    answer, which made every real AI question fail and the drill fall back (E2E-08)."""
+    answer = set(re.findall(r"\w+", expected.lower()))
+    if len(answer) < 3:
+        return False
+    return len(answer & set(re.findall(r"\w+", question.lower()))) / len(answer) > 0.6
+
+
 def check_cram_turn(
     text: str,
     turn: str,
@@ -308,7 +318,7 @@ def check_cram_turn(
             failed.append("exam_tip")
     if len(bold_spans(text)) > max(3, len(list(point_terms))):
         failed.append("no_new_topic")
-    if turn == "ask" and expected and word_overlap(text, expected) > 0.3:
+    if turn == "ask" and _gives_away(text, expected):
         failed.append("no_leak")
     return failed
 

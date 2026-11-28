@@ -1457,7 +1457,7 @@ def cram_turn(ctx: "Context") -> Response | None:
             user,
             CramPlan,
             lambda p: checks.check_cram_plan(p, sources, budget),
-            lambda: cram_plan_from_passages(passages, budget),
+            lambda: cram_plan_from_passages(passages, budget, ctx.lang),
         )
         if plan is None:
             return None
@@ -1485,8 +1485,27 @@ def cram_turn(ctx: "Context") -> Response | None:
     return response
 
 
-def cram_plan_from_passages(passages: list[tuple[ChunkRow, str]], budget: int) -> CramPlan | None:
-    """Code fallback: one point per unflagged passage, the best sentence as the key idea."""
+def _passage_title(text: str) -> str:
+    """A short clean title for a passage: its Markdown heading, else its first few words (E2E-08:
+    the title was the raw first sentence, "# Đạo hàm\n ...")."""
+    for line in text.splitlines():
+        line = line.strip()
+        if line:
+            break
+    else:
+        return "..."
+    line = re.sub(r"^[#>*\-\s]+", "", line).strip(" *_`:.")
+    words = line.split()
+    if len(words) > 6:
+        words = [*words[:6], "…"]
+    return " ".join(words)[:60] or "..."
+
+
+def cram_plan_from_passages(
+    passages: list[tuple[ChunkRow, str]], budget: int, lang: str = "vi"
+) -> CramPlan | None:
+    """Code fallback: one point per unflagged passage. The title is the passage's heading or its
+    first words, the quick check a plain question about that title: never the file's own text."""
     from src.exams.checks import best_sentence
 
     points = []
@@ -1494,11 +1513,17 @@ def cram_plan_from_passages(passages: list[tuple[ChunkRow, str]], budget: int) -
         if chunk.flagged or len(points) >= budget:
             continue
         sentence = best_sentence(chunk.text, "", "") or chunk.text[:200]
+        title = _passage_title(chunk.text)
         points.append(
             CramPoint(
-                title=sentence[:60] or "...",
+                title=title,
                 key_ideas=[sentence[:200]],
-                quick_check=f"{sentence[:120]} ...?",
+                quick_check=(
+                    f"Bạn nhớ gì về “{title}”? Nêu ý chính trong một hai câu nhé?"
+                    if lang == "vi"
+                    else f"What do you remember about “{title}”? Give the main idea in "
+                    "a sentence or two?"
+                ),
                 expected=sentence[:600] or "-",
                 chunk_ids=[chunk.id],
             )
