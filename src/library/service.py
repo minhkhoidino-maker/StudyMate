@@ -12,11 +12,19 @@ from src.ai.llm import LLMError, get_llm, load_prompt
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.db import SessionLocal, utcnow
-from src.library.parsing import chunk_text, extract_pages, ocr_path
+from src.library.parsing import (
+    chunk_code,  # [Antigravity 2026-11-28 LIB-14]
+    chunk_text,
+    extract_page_images,  # [Antigravity 2026-11-28 LIB-15]
+    extract_pages,
+    ocr_path,
+)
 from src.models.schemas import (
     ALLOWED_FILE_TYPES,
+    CODE_FILE_TYPES,  # [Antigravity 2026-11-28 LIB-14]
     IMAGE_FILE_TYPES,
     MAX_FILE_BYTES,
+    ChunkKind,  # [Antigravity 2026-11-28 LIB-14]
     FileAnalysis,
     FileCheatSheet,
     FileCheatSheetUpdate,
@@ -204,6 +212,18 @@ def save_upload(
         raise AppError(
             "FILE_TYPE_NOT_ALLOWED", "This file is not a real PNG, JPG or WEBP image", 415
         )
+    # [Antigravity 2026-11-28 LIB-14] Reject binary files disguised as code or plain text.
+    if file_type in CODE_FILE_TYPES or file_type in ("txt", "md"):
+        if b"\x00" in data[:8192]:
+            raise AppError(
+                "FILE_TYPE_NOT_ALLOWED", "Binary file is not allowed as text or code", 415
+            )
+        decoded = data.decode("utf-8", errors="replace")
+        bad = decoded.count("\ufffd")
+        if bad > max(1, len(decoded) * 0.01):
+            raise AppError(
+                "FILE_TYPE_NOT_ALLOWED", "Binary file is not allowed as text or code", 415
+            )
     usage = storage_usage(db, user)
     if usage.used_bytes + len(data) > usage.limit_bytes:
         raise AppError("QUOTA_EXCEEDED", "Your storage is full. Delete files to upload more", 413)
@@ -256,21 +276,32 @@ def _looks_like_image(data: bytes) -> bool:
     )
 
 
-def _read_photo(row: StoredFileRow) -> str | None:
-    """Ask the AI to read a photo of notes; keep the text next to it. Return an error or None
-    (LIB-13). The photo is the user's own upload and is sent to the AI only for this step."""
+def _read_photo(row: StoredFileRow) -> tuple[str | None, bool]:
+    """Ask the AI to read a photo of notes; if mostly a drawing, re-read with read_diagram
+    (LIB-13, LIB-15). Returns (error_or_none, is_diagram).
+    """
     path = Path(row.storage_path)
+    raw_bytes = path.read_bytes()
+    mime = MIME_TYPES[row.file_type]
     try:
-        result = get_llm().read_image(
-            load_prompt("read_handwriting"), path.read_bytes(), MIME_TYPES[row.file_type], OcrResult
-        )
+        result = get_llm().read_image(load_prompt("read_handwriting"), raw_bytes, mime, OcrResult)
     except LLMError:
-        return PHOTO_NEEDS_AI
+        return PHOTO_NEEDS_AI, False
     row.ocr_confidence = round(result.confidence, 2)
     if not result.text.strip():
-        return PHOTO_EMPTY
+        return PHOTO_EMPTY, False
+    # [Antigravity 2026-11-28 LIB-15] Drawing photo: second pass with read_diagram.md.
+    is_diagram = "[diagram" in result.text.lower() or len(result.text.split()) < 40
+    if is_diagram:
+        try:
+            diagram = get_llm().read_image(load_prompt("read_diagram"), raw_bytes, mime, OcrResult)
+            if diagram.text.strip():
+                result = diagram
+                row.ocr_confidence = round(diagram.confidence, 2)
+        except LLMError:
+            is_diagram = False
     ocr_path(path).write_text(result.text, encoding="utf-8")
-    return None
+    return None, is_diagram
 
 
 def process_file(file_id: int) -> None:
@@ -284,8 +315,9 @@ def process_file(file_id: int) -> None:
             # Old chunks go only after the new ones exist, so a re-processed file never reuses
             # their ids and nothing that still cites an old id points at another passage (BUG-10).
             old_chunks = list(db.scalars(select(ChunkRow).where(ChunkRow.file_id == row.id)))
+            is_diagram = False
             if row.file_type in IMAGE_FILE_TYPES:
-                failure = _read_photo(row)
+                failure, is_diagram = _read_photo(row)
                 if failure:
                     _drop_chunks(db, old_chunks)
                     row.status, row.error = FileStatus.failed.value, failure
@@ -293,13 +325,64 @@ def process_file(file_id: int) -> None:
                     return
             pages = extract_pages(Path(row.storage_path), row.file_type)
             row.page_count = len(pages)
-            chunks = [
-                ChunkRow(file_id=row.id, page=page_no, chunk_index=i, text=text)
-                for page_no, page in enumerate(pages, start=1)
-                for i, text in enumerate(
-                    chunk_text(page, settings.CHUNK_CHARS, settings.CHUNK_OVERLAP)
+            # [Antigravity 2026-11-28 LIB-14] Line-based code chunking preserving lines.
+            if row.file_type in CODE_FILE_TYPES:
+                raw_code = Path(row.storage_path).read_text(encoding="utf-8", errors="replace")
+                chunks = [
+                    ChunkRow(
+                        file_id=row.id,
+                        page=page_no,
+                        chunk_index=i,
+                        text=text,
+                        kind=ChunkKind.code.value,
+                        line_start=line_start,
+                        line_end=line_end,
+                    )
+                    for i, (text, line_start, line_end, page_no) in enumerate(chunk_code(raw_code))
+                ]
+            else:
+                doc_kind = (
+                    ChunkKind.slide.value if row.file_type == "pptx" else ChunkKind.text.value
                 )
-            ]
+                text_kind = (
+                    (ChunkKind.figure.value if is_diagram else ChunkKind.image_ocr.value)
+                    if row.file_type in IMAGE_FILE_TYPES
+                    else doc_kind
+                )
+                chunks = [
+                    ChunkRow(
+                        file_id=row.id,
+                        page=page_no,
+                        chunk_index=i,
+                        text=text,
+                        kind=text_kind,
+                    )
+                    for page_no, page in enumerate(pages, start=1)
+                    for i, text in enumerate(
+                        chunk_text(page, settings.CHUNK_CHARS, settings.CHUNK_OVERLAP)
+                    )
+                ]
+            # [Antigravity 2026-11-28 LIB-15] Extract embedded pictures as figure chunks.
+            if row.file_type in ("pptx", "pdf", "docx"):
+                for page_no, img_bytes, img_mime in extract_page_images(
+                    Path(row.storage_path), row.file_type
+                ):
+                    try:
+                        ocr = get_llm().read_image(
+                            load_prompt("read_diagram"), img_bytes, img_mime, OcrResult
+                        )
+                    except LLMError:
+                        continue
+                    if ocr.text.strip():
+                        chunks.append(
+                            ChunkRow(
+                                file_id=row.id,
+                                page=page_no,
+                                chunk_index=len(chunks),
+                                text=f"[Hình p. {page_no}]\n{ocr.text.strip()}",
+                                kind=ChunkKind.figure.value,
+                            )
+                        )
             for i, chunk in enumerate(chunks):
                 chunk.chunk_index = i
                 chunk.flagged = bool(scan_text(chunk.text))

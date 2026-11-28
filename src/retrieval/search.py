@@ -56,15 +56,32 @@ def _fold(text: str) -> str:
 
 def _terms(text: str) -> list[str]:
     """Content words of a query: folded, no stopwords, no 1-letter words, max 12."""
-    words = [w for w in _WORD.findall(_fold(text)) if len(w) > 1 and w not in STOPWORDS]
-    return list(dict.fromkeys(words))[:12]
+    raw = [w for w in _WORD.findall(text) if len(w) > 1]
+    expanded: list[str] = []
+    # [Antigravity 2026-11-28 LIB-14] Split snake_case / camelCase code identifiers into sub-words.
+    for token in raw:
+        folded = _fold(token)
+        if folded not in STOPWORDS:
+            expanded.append(folded)
+        camel_split = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", token)
+        for part in camel_split.split("_"):
+            p = _fold(part)
+            if len(p) > 1 and p not in STOPWORDS:
+                expanded.append(p)
+    return list(dict.fromkeys(expanded))[:12]
 
 
 def _coverage(terms: list[str], chunk_text: str) -> float:
     """Relevance score 0..1 = share of query terms found in the chunk (explainable, R3)."""
     if not terms:
         return 0.0
-    words = set(_WORD.findall(_fold(chunk_text)))
+    words: set[str] = set()
+    # [Antigravity 2026-11-28 LIB-14] Include identifier sub-tokens for code search coverage.
+    for token in _WORD.findall(chunk_text):
+        words.add(_fold(token))
+        for part in re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", token).split("_"):
+            if len(part) > 1:
+                words.add(_fold(part))
     return round(sum(1 for t in terms if t in words) / len(terms), 4)
 
 
