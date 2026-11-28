@@ -14,7 +14,7 @@ import logging
 import time
 from collections.abc import Iterator
 
-from src.ai.llm import LLMClient, LLMError, _provider
+from src.ai.llm import LLMClient, LLMError, _provider, hard_cap_reached
 from src.core.config import get_settings
 
 log = logging.getLogger("studymate.ai")
@@ -41,7 +41,7 @@ class FallbackClient(LLMClient):
         self,
         names: list[str],
         first: list[LLMClient] | None = None,
-        hard_name: str | None = None,  # [Antigravity 2026-11-28 ADR-0016]
+        hard_name: str | None = None,  # ADR 0016: the name of the hard-tier client in `first`
     ) -> None:
         super().__init__()
         self._hard_name = hard_name
@@ -67,6 +67,11 @@ class FallbackClient(LLMClient):
 
     def _ordered(self, clients: list[LLMClient]) -> list[LLMClient]:
         """Ready providers first, resting ones last (still tried when nothing else is left)."""
+        if self._hard_name and hard_cap_reached():  # the cap is checked on every call (ADR 0016)
+            skipped = [c for c in clients if c.name == self._hard_name]
+            if skipped:
+                self.tier_fallback = True
+                clients = [c for c in clients if c.name != self._hard_name]
         now = time.monotonic()
         ready = [c for c in clients if self._resting_until.get(c.name, 0.0) <= now]
         return ready + [c for c in clients if c not in ready]
@@ -92,7 +97,7 @@ class FallbackClient(LLMClient):
         self.calls += _take_pick_calls(client)
         self._resting_until.pop(client.name, None)
         self.answered_by = client.name
-        # [Antigravity 2026-11-28 ADR-0016] Flag when a hard-tier request fell back to cheap.
+        # Flag when a hard-tier request fell back to cheap.
         if self._hard_name and client.name != self._hard_name:
             self.tier_fallback = True
 

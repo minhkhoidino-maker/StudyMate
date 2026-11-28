@@ -13,6 +13,7 @@ errors, so callers have exactly one failure type to turn into a fallback path.
 """
 
 import json
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -28,19 +29,36 @@ T = TypeVar("T", bound=BaseModel)
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 # v1.13 (SET-05): clients built by get_llm() inside collect_clients(), so usage can be summed
 _collected: ContextVar[list["LLMClient"] | None] = ContextVar("llm_collected", default=None)
-# [Antigravity 2026-11-28 ADR-0016] Process-wide hard-tier token counter & budget cap.
+# Process-wide hard-tier token counter and budget cap (ADR 0016); the lock makes the counter
+# safe when several requests run at once.
 _hard_tokens_used: int = 0
+_hard_lock = threading.Lock()
 
 
 def get_hard_tokens_used() -> int:
     """Return total tokens consumed by the hard tier so far (ADR 0016)."""
-    return _hard_tokens_used
+    with _hard_lock:
+        return _hard_tokens_used
 
 
 def reset_hard_budget() -> None:
     """Reset the in-memory hard-tier token counter (tests)."""
     global _hard_tokens_used
-    _hard_tokens_used = 0
+    with _hard_lock:
+        _hard_tokens_used = 0
+
+
+def hard_cap_reached() -> bool:
+    """True when HARD_LLM_TOKEN_CAP is set and the hard tier has used it up (checked per call)."""
+    cap = get_settings().HARD_LLM_TOKEN_CAP
+    return cap > 0 and get_hard_tokens_used() >= cap
+
+
+def _charge_hard(tokens: int) -> None:
+    """Add one call's tokens to the hard-tier counter."""
+    global _hard_tokens_used
+    with _hard_lock:
+        _hard_tokens_used += tokens
 
 
 class LLMError(Exception):
@@ -61,7 +79,7 @@ class LLMClient:
         self.tokens_in = 0  # v1.12: prompt tokens the provider reported (SET-05)
         self.tokens_out = 0  # v1.12: answer tokens
         self.usage: dict[str, list[int]] = {}  # provider name → [tokens_in, tokens_out]
-        self.tier: str = "cheap"  # [Antigravity 2026-11-28 ADR-0016] "cheap" | "hard"
+        self.tier: str = "cheap"  # "cheap" | "hard" (ADR 0016)
         self.tier_fallback: bool = False  # True when hard tier fell back to cheap
         # v1.14 (CHT-01, ADR 0014): set by POST /chat/stream. The next generate_text call streams
         # its answer here piece by piece; an empty piece first means "started writing".
@@ -69,7 +87,6 @@ class LLMClient:
 
     def add_usage(self, tokens_in: int | None, tokens_out: int | None, name: str = "") -> None:
         """Count the tokens one answer used, as the provider reported them (SET-05)."""
-        global _hard_tokens_used
         tin, tout = int(tokens_in or 0), int(tokens_out or 0)
         self.tokens_in += tin
         self.tokens_out += tout
@@ -78,7 +95,7 @@ class LLMClient:
         row[0] += tin
         row[1] += tout
         if self.tier == "hard" and provider.startswith("hard-"):
-            _hard_tokens_used += tin + tout
+            _charge_hard(tin + tout)
 
     @property
     def main_provider(self) -> str | None:
@@ -220,7 +237,7 @@ def provider_names() -> list[str]:
 
 def get_llm(
     user_key: tuple[str, str, str, int] | None = None,
-    tier: str = "cheap",  # [Antigravity 2026-11-28 ADR-0016]
+    tier: str = "cheap",
 ) -> LLMClient:
     """Return a fresh client for the configured provider(s) (fresh = per-request call counter).
 
@@ -244,7 +261,7 @@ def get_llm(
 def _build_hard(names: list[str]) -> LLMClient:
     """Build a hard-tier client with automatic fallback to `names` (ADR 0016)."""
     s = get_settings()
-    cap_hit = s.HARD_LLM_TOKEN_CAP > 0 and _hard_tokens_used >= s.HARD_LLM_TOKEN_CAP
+    cap_hit = hard_cap_reached()
     if s.HARD_LLM_API_KEY and not cap_hit:
         from src.ai.fallback import FallbackClient
         from src.ai.openai_compat import USER_KEY_URLS, HardTierClient

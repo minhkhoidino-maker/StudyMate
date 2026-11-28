@@ -6,7 +6,7 @@ from collections.abc import Callable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.ai.llm import LLMClient, get_llm  # [Antigravity 2026-11-28 ADR-0016]
+from src.ai.llm import LLMClient, get_llm
 from src.auth import ai_key
 from src.auth.ai_usage import usage_label
 from src.core.errors import AppError
@@ -65,13 +65,13 @@ def send_message(
     )
     user_key = ai_key.chat_key(db, user)
     llm = get_llm(user_key=user_key)  # IDEA-005: own key first
-    # [Antigravity 2026-11-28 ADR-0016] Hard tier for plans/checks/rewrites unless own key set.
+    # Hard tier for plans/checks/rewrites unless the student's own key is set (ADR 0016).
     if user_key:
         hard_llm = llm
     else:
         try:
             hard_llm: LLMClient = get_llm(tier="hard")
-        except TypeError:  # legacy test monkeypatches `get_llm` without `**kwargs`
+        except TypeError:  # frozen tests patch `get_llm` without `tier`; see review #11 report
             hard_llm = get_llm()
     llm.on_text = on_text
     response, decision = pipeline.run(
