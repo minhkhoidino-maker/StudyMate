@@ -250,53 +250,70 @@ def _usable_image(blob: bytes) -> str | None:
     return mimes.get(fmt)
 
 
-# [Antigravity 2026-11-28 LIB-15]
 def extract_page_images(path: Path, file_type: str) -> list[tuple[int, bytes, str]]:
-    """Extract embedded diagrams/pictures as (page_no, bytes, mime), deduped & capped (LIB-15)."""
-    raw_items: list[tuple[int, bytes]] = []
+    """Extract embedded diagrams/pictures as (page_no, bytes, mime), deduped & capped (LIB-15).
+    The caps are applied while iterating, and one unreadable image is skipped, not fatal."""
+    seen_hashes: set[str] = set()
+    per_page: dict[int, int] = {}
+    out: list[tuple[int, bytes, str]] = []
+
+    def file_full() -> bool:
+        return len(out) >= MAX_IMAGES_PER_FILE
+
+    def page_full(page_no: int) -> bool:
+        return per_page.get(page_no, 0) >= MAX_IMAGES_PER_PAGE
+
+    def take(page_no: int, blob: bytes) -> None:
+        mime = _usable_image(blob)
+        if mime is None:
+            return
+        digest = hashlib.sha256(blob).hexdigest()
+        if digest in seen_hashes:
+            return
+        seen_hashes.add(digest)
+        per_page[page_no] = per_page.get(page_no, 0) + 1
+        out.append((page_no, blob, mime))
+
     if file_type == "pptx":
         pres = Presentation(str(path))
         for page_no, slide in enumerate(pres.slides, start=1):
             for shape in slide.shapes:
-                if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
-                    try:
-                        raw_items.append((page_no, shape.image.blob))
-                    except Exception:
-                        continue
+                if file_full():
+                    return out
+                if page_full(page_no):
+                    break
+                try:
+                    if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                        take(page_no, shape.image.blob)
+                except Exception:
+                    continue
     elif file_type == "pdf":
         reader = PdfReader(str(path))
         for page_no, page in enumerate(reader.pages, start=1):
-            for img in getattr(page, "images", []):
+            if file_full():
+                break
+            try:
+                images = page.images
+                count = len(images)
+            except Exception:
+                continue
+            for index in range(count):
+                if file_full() or page_full(page_no):
+                    break
                 try:
-                    raw_items.append((page_no, img.data))
+                    take(page_no, images[index].data)
                 except Exception:
                     continue
     elif file_type == "docx":
         doc = Document(str(path))
         for rel in doc.part.rels.values():
+            if file_full():
+                break
             if "image" in rel.reltype:
                 try:
-                    raw_items.append((1, rel.target_part.blob))
+                    take(1, rel.target_part.blob)
                 except Exception:
                     continue
-
-    seen_hashes: set[str] = set()
-    per_page: dict[int, int] = {}
-    out: list[tuple[int, bytes, str]] = []
-    for page_no, blob in raw_items:
-        if len(out) >= MAX_IMAGES_PER_FILE:
-            break
-        if per_page.get(page_no, 0) >= MAX_IMAGES_PER_PAGE:
-            continue
-        mime = _usable_image(blob)
-        if mime is None:
-            continue
-        digest = hashlib.sha256(blob).hexdigest()
-        if digest in seen_hashes:
-            continue
-        seen_hashes.add(digest)
-        per_page[page_no] = per_page.get(page_no, 0) + 1
-        out.append((page_no, blob, mime))
     return out
 
 
