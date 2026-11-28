@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import bcrypt
@@ -23,6 +24,21 @@ def verify_password(password: str, password_hash: str) -> bool:
 def new_token() -> str:
     """Return a random URL-safe token for sessions and reset links."""
     return secrets.token_urlsafe(32)
+
+
+def new_session_token(issued: datetime | None = None) -> str:
+    """Session token "<issue time>.<random>"; the whole string is hashed, so the time cannot be
+    changed by the client, and the server can end a session at an absolute age (R7)."""
+    stamp = int((issued or datetime.now(UTC)).timestamp())
+    return f"{stamp}.{secrets.token_urlsafe(32)}"
+
+
+def session_issued_at(token: str) -> datetime | None:
+    """When a session token was issued; None for a token from before this format."""
+    head, _, rest = token.partition(".")
+    if not rest or not head.isdigit():
+        return None
+    return datetime.fromtimestamp(int(head), UTC)
 
 
 def hash_token(token: str) -> str:

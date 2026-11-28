@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from src.core.config import get_settings
 from src.core.errors import AppError
-from src.core.security import hash_token
+from src.core.security import hash_token, session_issued_at
 from src.db import get_db, utcnow
 from src.models.tables import AuthSessionRow, UserRow
 
@@ -22,7 +22,17 @@ def current_user(
         raise AppError("UNAUTHORIZED", "Please sign in", 401)
     row = db.get(AuthSessionRow, hash_token(sm_session))
     now = utcnow()
-    if row is None or row.expires_at <= now:
+    if row is None:
+        raise AppError("UNAUTHORIZED", "Your session has expired, please sign in again", 401)
+    issued = session_issued_at(sm_session)
+    too_old = (
+        issued is not None
+        and not row.remember_me
+        and now - issued > timedelta(hours=get_settings().SESSION_MAX_HOURS)
+    )
+    if row.expires_at <= now or too_old:  # R7: an ended session leaves no row behind
+        db.delete(row)
+        db.commit()
         raise AppError("UNAUTHORIZED", "Your session has expired, please sign in again", 401)
     if not row.remember_me:
         row.expires_at = now + timedelta(hours=get_settings().SESSION_IDLE_HOURS)
