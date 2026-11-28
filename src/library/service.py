@@ -405,8 +405,11 @@ def reprocess_files(file_type: str) -> int:
 
 
 def retry_file(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
-    """Put a failed file back into processing (LIB-02)."""
+    """Put a failed file back into processing (LIB-02). Any other status is refused: rebuilding
+    the chunks of a ready file would take away the source of its exam questions (BUG-08)."""
     row = owned_file(db, user, file_id)
+    if row.status != FileStatus.failed.value:
+        raise AppError("FILE_NOT_FAILED", "Only a file that failed can be processed again", 409)
     row.status, row.error = FileStatus.processing.value, None
     db.commit()
     return row
