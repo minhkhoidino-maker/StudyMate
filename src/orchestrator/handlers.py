@@ -45,6 +45,7 @@ from src.orchestrator.memory import (
 )
 from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REPLIES, msg
 from src.orchestrator.next_steps import teacher_replies, topic_of, topic_with_history
+from src.orchestrator.protocols import definition_mode, render_card
 from src.orchestrator.rules import (
     ANSWER_REASON,
     CRISIS_REASON,
@@ -379,9 +380,15 @@ def compose_answer(
             f"Explanation level: {level}\nReply in language: {lang}\n\n"
             f"{_sources_block(hits, flagged_ids)}\n\nQuestion: {question}"
         )
-    else:
+    elif grading:  # an answer to the quiz question is graded, not explained: the old short prompt
         name, checks = "explain_general", ["labelled"]
         user = f"Explanation level: {level}\nReply in language: {lang}\n\n{question}"
+    else:  # the general_question card (CHT-14): its data lines, the question inside <message>
+        name, checks = "general_question", ["labelled"]
+        user = (
+            f"Reply in language: {lang}\nExplanation level: {level}\n"
+            f"Mode: {definition_mode(question)}\n<message>{question}</message>"
+        )
     previous = last_answer(history or [])
     if history:  # chat_protocol.md section 1: answer the new message in this context
         user = f"{history_block(history)}\n\n{user}"
@@ -401,9 +408,10 @@ def compose_answer(
         )
     if mood == "stressed":  # chat_protocol.md section 5: supporter line first, then teach
         user = f"Student mood: stressed\n{user}"
+    card = name == "general_question"  # the card carries its own rules; no chat_protocol appended
     if not protocol:
-        return llm.generate_text(load_prompt(name), user), checks
-    system = _with_protocol(name)
+        return llm.generate_text(render_card(name) if card else load_prompt(name), user), checks
+    system = render_card(name) if card else _with_protocol(name)
     text = _tidy(llm.generate_text(system, user))
     if grading:  # a graded answer is short and has no explanation table to pass
         return text, checks
