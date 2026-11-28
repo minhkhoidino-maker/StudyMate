@@ -103,8 +103,11 @@ def guess_level(
         guess = llm.generate_json(render_card("infer_level"), "\n".join(parts), LevelGuess)
     except LLMError:
         return None
-    # [Antigravity 2026-11-28 ACC-12] Only check evidence_real when evidence is non-empty.
-    if guess.evidence.strip() and check_level_guess(guess, [*texts, file_start]):
+    failed = check_level_guess(guess, [*texts, file_start])
+    if not guess.evidence.strip():
+        # No evidence to point at: only the evidence_real part is waived, never child_evidence.
+        failed = [rule for rule in failed if rule != "evidence_real"]
+    if failed:
         return None
     return guess
 

@@ -524,6 +524,17 @@ def check_cram_plan(plan: CramPlan, sources: Sources, budget: int) -> list[str]:
     return list(dict.fromkeys(failed))
 
 
+def check_cram_plan_fileless(plan: CramPlan, budget: int) -> list[str]:
+    """cram_plan from a topic alone (no files): 1..budget points, and no point may cite a file
+    passage the student never gave (CHT-14, S03)."""
+    failed: list[str] = []
+    if not 1 <= len(plan.points) <= budget:
+        failed.append("points")
+    if any(point.chunk_ids for point in plan.points):
+        failed.append("no_sources")
+    return failed
+
+
 def check_solve_plan(plan: SolvePlan, sources: Sources, files_given: int = 0) -> list[str]:
     """solve_plan (guided_solve.md §10): every reference is a given passage (not flagged),
     each sub-goal has a check, the reference solution exists."""

@@ -15,13 +15,15 @@ general_question (explain_general.md), support_stressed (support.md), exam_grade
 (grade_essay.md); and schedule_interview, offer_revisit's AI wording, exam_supervise.
 """
 
+import logging
 import re
 from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from src.core.errors import AppError  # [Antigravity 2026-11-28 CHT-17]
+from src.ai.llm import LLMError
+from src.core.errors import AppError
 from src.db import utcnow
 from src.exams.grading import normalize  # [Antigravity 2026-11-28 CHT-17]
 from src.models.schemas import (
@@ -112,7 +114,8 @@ from src.orchestrator.protocols import (
 )
 from src.retrieval.search import search
 from src.safeguards import protocol_checks as checks
-from src.safeguards.wellbeing import detect_situation  # [Antigravity 2026-11-28 CHT-14]
+from src.safeguards.source_tag import source_tag
+from src.safeguards.wellbeing import detect_situation
 
 if TYPE_CHECKING:
     from src.orchestrator.pipeline import Context
@@ -159,6 +162,11 @@ def active_lesson(db, user_id: int, conversation_id: int) -> LessonStateRow | No
         .order_by(LessonStateRow.id.desc())
         .limit(1)
     )
+
+
+log = logging.getLogger("studymate.chat")
+
+REVISIT_PART_ID = "rv"  # the revisit offer part; its "decline" chip is the only revisit decline
 
 
 def state_of(row: LessonStateRow) -> LessonState:
@@ -352,11 +360,15 @@ def source_tags(rows: list[tuple[ChunkRow, str]], chars: int) -> str:
     parts = []
     for chunk, name in rows:
         kind = chunk.kind or "text"
-        lines = f' lines="{chunk.line_start}-{chunk.line_end}"' if chunk.line_start else ""
-        flagged = ' flagged="true"' if chunk.flagged else ""
+        extra: dict[str, object] = {}
+        if chunk.line_start:
+            extra["lines"] = f"{chunk.line_start}-{chunk.line_end}"
+        if chunk.flagged:
+            extra["flagged"] = "true"
         parts.append(
-            f'<source id="{chunk.id}" file="{name}" page="{chunk.page}" kind="{kind}"'
-            f"{lines}{flagged}>\n{chunk.text[:chars]}\n</source>"
+            source_tag(
+                chunk.text[:chars], id=chunk.id, file=name, page=chunk.page, kind=kind, **extra
+            )
         )
     return "\n".join(parts)
 
@@ -714,7 +726,16 @@ def _advance(row: LessonStateRow, plan: UnitPlan) -> bool:
     if row.current_sub_unit < len(unit.sub_units):
         row.current_sub_unit += 1
         return True
-    _set_status(row, row.current_unit, 0, UnitStatus.done)
+    weak = any(
+        p["unit_index"] == row.current_unit
+        and p["sub_unit_index"] == 0
+        and p["status"] == UnitStatus.weak.value
+        for p in row.progress or []
+    )
+    if not weak:
+        _set_status(row, row.current_unit, 0, UnitStatus.done)  # a weak quiz result stays weak
+    row.pending_quiz = None  # the quiz belongs to the unit being left
+    row.pending_quiz_id = None
     if row.current_unit < len(plan.units):
         row.current_unit += 1
         row.current_sub_unit = 1
@@ -923,7 +944,6 @@ def revisit_offer_part(
     RevisitOfferPart whose card is task_confirm; Save adds it and the planner places it.
     Respects revisit_declined_at across the conversation (CHT-17, S24).
     """
-    # [Antigravity 2026-11-28 CHT-17]
     if revisit_declined_in_conv(ctx.db, ctx.user.id, ctx.request.conversation_id):
         return None
     from src.planner import service as planner
@@ -968,7 +988,7 @@ def revisit_offer_part(
             },
         )
     return RevisitOfferPart(
-        id="rv",
+        id=REVISIT_PART_ID,
         text=msg("revisit_offer", ctx.lang, topic=topic),
         topic=topic[:120] or "lesson",
         slot=SlotView(on_date=day, start=time(19, 0), end=time(19, 30)),
@@ -1270,7 +1290,12 @@ def lesson_view(db, user: UserRow, conversation_id: int) -> LessonView:
     )
 
 
-# [Antigravity 2026-11-28 CHT-17]
+def _quiz_unit(quiz_id: str) -> int:
+    """The unit index encoded in a quiz id "L<lesson>-U<unit>" (CHT-17); 0 when malformed."""
+    match = re.fullmatch(r"L\d+-U(\d+)", quiz_id)
+    return int(match.group(1)) if match else 0
+
+
 def grade_unit_quiz(db, user: UserRow, lesson_id: int, body: QuizSubmit) -> QuizResult:
     """Grade pending unit quiz by code, save LessonAnswer rows, clear pending_quiz (CHT-17)."""
     row = db.get(LessonStateRow, lesson_id)
@@ -1299,10 +1324,11 @@ def grade_unit_quiz(db, user: UserRow, lesson_id: int, body: QuizSubmit) -> Quiz
     submitted = {ans.item_id: ans.answer for ans in body.answers}
     results: list[QuizItemResult] = []
     unit_title = ""
+    quiz_unit = _quiz_unit(body.quiz_id)  # the unit the quiz belongs to, not the current one
     if row.unit_plan is not None:
         plan = UnitPlan.model_validate(row.unit_plan)
-        if 1 <= row.current_unit <= len(plan.units):
-            unit_title = plan.units[row.current_unit - 1].title
+        if 1 <= quiz_unit <= len(plan.units):
+            unit_title = plan.units[quiz_unit - 1].title
     for item_id, item in items_by_id.items():
         given = submitted.get(item_id, "")
         correct = normalize(given) == normalize(item.answer)
@@ -1336,13 +1362,13 @@ def grade_unit_quiz(db, user: UserRow, lesson_id: int, body: QuizSubmit) -> Quiz
     passed = score >= (2 / 3 - 1e-6)
     progress = [dict(p) for p in row.progress or []]
     for p in progress:
-        if p["unit_index"] == row.current_unit and p["sub_unit_index"] == 0:
+        if p["unit_index"] == quiz_unit and p["sub_unit_index"] == 0:
             p["status"] = UnitStatus.done.value if passed else UnitStatus.weak.value
             p["quiz_score"] = score
     row.progress = progress
     row.pending_quiz = None
     row.pending_quiz_id = None
-    if passed and row.unit_plan is not None:
+    if passed and row.unit_plan is not None and row.current_unit == quiz_unit:
         plan = UnitPlan.model_validate(row.unit_plan)
         if row.current_unit < len(plan.units):
             row.current_unit += 1
@@ -1375,7 +1401,7 @@ def cram_turn(ctx: "Context") -> Response | None:
         file_ids = _scope_files(ctx)
         budget = cram_budget(ctx)
         if not file_ids:
-            # [Antigravity 2026-11-28 CHT-14] Allow fileless topic-only cram drills (S03, S26).
+            # Fileless topic-only cram drills (S03, S26).
             ctx.step_planning()
             topic = _topic(ctx.request.text)
             user = "\n".join(
@@ -1393,7 +1419,7 @@ def cram_turn(ctx: "Context") -> Response | None:
                 render_card("cram_plan", level),
                 user,
                 CramPlan,
-                lambda p: [],
+                lambda p: checks.check_cram_plan_fileless(p, budget),
                 lambda: CramPlan(
                     points=[
                         CramPoint(
@@ -1600,17 +1626,22 @@ def solve_turn(ctx: "Context") -> Response | None:
         row = _new_row(ctx, LessonKind.solve, file_ids, text)
         row.integrity = integrity.value
         ctx.lesson = row
-        # [Antigravity 2026-11-28 CHT-18] Ask "answer or learn?" when unknown and no files attached.
+        # Ask "answer or learn?" when unknown and no files attached.
         if integrity == Integrity.unknown and not file_ids:
             return _ask_learn_intent(ctx)
-    if row.integrity == Integrity.unknown.value:
-        intent = _choice(ctx, ChoicePurpose.learn_intent) or LearnIntent.learn.value
-        row.learn_intent = intent
-        row.integrity = Integrity.practice.value
-    elif (
+    if (
         row.integrity != Integrity.graded.value and integrity_from_signals(text) == Integrity.graded
     ):
         row.integrity = Integrity.graded.value  # graded signals later in the chat (CHT-18)
+    if row.integrity == Integrity.unknown.value:
+        intent = _choice(ctx, ChoicePurpose.learn_intent)
+        if intent is not None:
+            row.learn_intent = intent
+            row.integrity = Integrity.practice.value
+        elif row.solve_plan is not None and _reveal_point(row, text):
+            # Unclear whether the work is graded (files, no question asked): the plan came
+            # first, but a full solution waits until the student says what they want.
+            return _ask_learn_intent(ctx)
     if row.solve_plan is None:
         plan = build_solve_plan(ctx, row)
         if plan is None:
@@ -1622,6 +1653,12 @@ def solve_turn(ctx: "Context") -> Response | None:
     plan = SolvePlan.model_validate(row.solve_plan)
     judgement = judge_attempt(ctx, row, plan)
     return _solve_reply(ctx, row, plan, "feedback", judgement)
+
+
+def _reveal_point(row: LessonStateRow, text: str) -> bool:
+    """True when a full solution would come now: the student asked for it or tried twice."""
+    tries = (row.attempts or {}).get(str(row.current_unit), 0)
+    return bool(_REVEAL.search(text)) or tries >= 2
 
 
 def _ask_learn_intent(ctx: "Context") -> Response:
@@ -1644,7 +1681,6 @@ def build_solve_plan(ctx: "Context", row: LessonStateRow) -> SolvePlan | None:
         [
             f"Reply in {_language(ctx)}.",
             f"Level: {level.value}",
-            # [Antigravity 2026-11-28 CHT-18] Pass computed urgency to solve_plan (S10).
             *([urgency_line(ctx.urgency)] if ctx.urgency else []),
             f"Integrity: {row.integrity}",
             "Known terms: none",
@@ -1707,7 +1743,9 @@ def _solve_reply(
     reveal = reveal_allowed(
         Integrity(row.integrity), wants_now, attempts, bool(_REVEAL.search(ctx.request.text))
     )
-    hint = 0 if correct else (judgement.next_hint_level if judgement else min(3, attempts))
+    # Hint 3 is the example solution: only where a full answer may come out.
+    max_hint = 2 if graded or row.integrity == Integrity.unknown.value else 3
+    hint = 0 if correct else min(max_hint, judgement.next_hint_level if judgement else attempts)
     goal = plan.subgoals[index - 1]
     if correct and index >= len(plan.subgoals):
         row.status = LessonStatus.done.value
@@ -1722,7 +1760,6 @@ def _solve_reply(
     data = [
         f"Reply in {_language(ctx)}.",
         f"Level: {level.value}",
-        # [Antigravity 2026-11-28 CHT-18] Pass computed urgency to solve_turn (S10).
         *([urgency_line(ctx.urgency)] if ctx.urgency else []),
         f"Turn: {turn}",
         f"Sub-goal: {row.current_unit} of {len(plan.subgoals)}",
@@ -1738,7 +1775,7 @@ def _solve_reply(
         f"<steps>\n{steps}\n</steps>",
         f"<subgoal>\n{current.title}\nrefs: {', '.join(name for _, name in passages) or 'none'}\n"
         "hints:\n"
-        + "\n".join(f"{i}. {h}" for i, h in enumerate(current.hints, 1))
+        + "\n".join(f"{i}. {h}" for i, h in enumerate(current.hints[:max_hint], 1))
         + f"\ncheck: {current.check}\n</subgoal>",
     ]
     if judgement is not None:
@@ -1758,8 +1795,6 @@ def _solve_reply(
     files = sorted({name for _, name in passages})
 
     def fallback() -> str:
-        # [Antigravity 2026-11-28 CHT-18] Never expose level-3 hint (example solution) on graded.
-        max_hint = 2 if graded else 3
         hint_text = current.hints[min(max(hint, 1), max_hint) - 1] if hint else current.check
         return f"**{current.title}**\n\n{hint_text}\n\n{goal.check}?"
 
@@ -1891,7 +1926,10 @@ def general_turn(ctx: "Context") -> Response:
         )
         if "no_html" in failed:
             text, how = fallback(), "fallback"
+    except LLMError:
+        text, how = fallback(), "fallback"
     except Exception:
+        log.exception("%s: unexpected error, using the fixed text", "general_question")
         text, how = fallback(), "fallback"
     replies = _handlers.teacher_replies(ctx.request.text, ctx.lang, ctx.history)
     parts: list[MessagePart] = [TextPart()]
@@ -1995,7 +2033,10 @@ def support_turn(ctx: "Context") -> Response:
         )
         if "no_html" in failed:
             text, how = fallback(), "fallback"
+    except LLMError:
+        text, how = fallback(), "fallback"
     except Exception:
+        log.exception("%s: unexpected error, using the fixed text", "support_stressed")
         text, how = fallback(), "fallback"
     replies = list(SUPPORT_REPLIES[ctx.lang])
     if ctx.urgency is not None and ctx.urgency.level == UrgencyLevel.near:

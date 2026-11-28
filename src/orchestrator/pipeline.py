@@ -270,8 +270,11 @@ def run(
         saved = teaching.apply_level_choice(chip)
         if saved is not None:
             return saved, rules_decision.model_copy(update={"reason": "level chip"})
-    # [Antigravity 2026-11-28 CHT-17]
-    if request.choice is not None and request.choice.value == "decline":
+    if (
+        request.choice is not None
+        and request.choice.value == "decline"
+        and request.choice.part_id == teaching.REVISIT_PART_ID
+    ):
         declined_ctx = Context(db, user, request, rules_decision, lang, llm, history, progress)
         return teaching.decline_revisit(declined_ctx), rules_decision.model_copy(
             update={"reason": "revisit declined"}
