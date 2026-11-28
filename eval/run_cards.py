@@ -17,6 +17,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from eval import configure_console
 from src.ai.llm import LLMError, get_llm
 from src.core.config import get_settings
 from src.models.schemas import GradedBy, Question, RubricCriterion
@@ -116,6 +117,7 @@ def run_essay() -> dict:
 
 
 def main() -> None:
+    configure_console()
     parser = argparse.ArgumentParser()
     parser.add_argument("what", choices=["general", "essay"])
     parser.add_argument("--label", default="run")

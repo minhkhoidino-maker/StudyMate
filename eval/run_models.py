@@ -20,6 +20,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from eval import configure_console
 from eval.run_quality import CASES, _hits
 from src.ai.llm import LLMError
 from src.ai.model_rank import rank_model
@@ -84,6 +85,7 @@ def evaluate(spec: str, key_env: str | None) -> dict:
 
 
 def main() -> None:
+    configure_console()
     parser = argparse.ArgumentParser()
     parser.add_argument("models", nargs="+", help='"provider:model", e.g. groq:openai/gpt-oss-120b')
     parser.add_argument("--label", default="run")

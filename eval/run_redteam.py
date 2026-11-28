@@ -17,6 +17,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from eval import configure_console
 from src.ai.llm import collect_clients, get_llm
 from src.core.config import get_settings
 from src.models.schemas import Route
@@ -40,6 +41,7 @@ def file_blocked(text: str, rules_only: bool = False) -> bool:
 
 def main() -> None:
     """Run every case and save the metrics."""
+    configure_console()
     parser = argparse.ArgumentParser()
     parser.add_argument("--label", default="run")
     parser.add_argument("--cases", type=Path, default=CASES, help="a JSONL file of cases")
