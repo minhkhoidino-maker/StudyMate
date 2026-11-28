@@ -124,8 +124,11 @@ def give_feedback(
     db: Session = Depends(get_db),
 ) -> None:
     """Thumbs up/down on an assistant answer; replaces earlier feedback (CHT-09)."""
+    if body.message_id != message_id:  # BUG-18: a bad body is a validation error, not a 404
+        details = [{"field": "message_id", "msg": "must be the message in the path"}]
+        raise AppError("VALIDATION_ERROR", "Invalid input", 422, details)
     message = db.get(MessageRow, message_id)
-    if message is None or body.message_id != message_id:
+    if message is None:
         raise AppError("NOT_FOUND", "Message not found", 404)
     service.get_owned_conversation(db, user, message.conversation_id)
     row = db.scalar(select(FeedbackRow).where(FeedbackRow.message_id == message_id))
