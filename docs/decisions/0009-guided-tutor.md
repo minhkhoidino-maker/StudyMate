@@ -63,3 +63,11 @@ holds more than `limit`, so the first message was lost. The chat service's sessi
 autoflush, so the real chat was not hit; the check now reads the kept window (`len(kept) ==
 limit`), which works both ways. New tests: the stored-message case, a full window that already
 holds the first message (no copy), and the whole path through `POST /chat`.
+
+## Update 2026-11-27 (Khôi, lead decisions for the three-agent project)
+The guided tutor is extended by the new teaching-protocol cards of
+[ADR 0018](0018-teaching-protocols.md): learning a file unit by unit, cram review before a near
+deadline, and guided solving with several references, each picked and checked by code. The rules
+above stay: one step and one question per turn, hints before the solution, graded work never
+solved in full. When code cannot tell whether work is graded, the AI now asks the student whether
+they need the answer or want to learn (CHT-18).
