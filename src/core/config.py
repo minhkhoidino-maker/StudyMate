@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -80,6 +81,14 @@ class Settings(BaseSettings):
     WEB_SEARCH_RESULTS: int = 4
     WEB_SEARCH_TIMEOUT_S: float = 15.0
     WEB_SEARCH_PER_DAY: int = 20  # per user, protects the free 1000 searches a month
+
+    @field_validator("HARD_LLM_MODEL", "HARD_LLM_BASE_URL", "HARD_LLM_TOKEN_CAP", mode="before")
+    @classmethod
+    def _empty_means_default(cls, value: object, info: ValidationInfo) -> object:
+        """An empty `KEY=` line in .env means "use the default" (smart tier settings)."""
+        if isinstance(value, str) and not value.strip():
+            return cls.model_fields[info.field_name].default
+        return value
 
 
 @lru_cache
