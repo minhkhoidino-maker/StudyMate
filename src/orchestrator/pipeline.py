@@ -88,6 +88,16 @@ def log_safety(db: Session, user_id: int | None, kind: SafetyKind, detail: str) 
     db.add(SafetyEventRow(user_id=user_id, kind=kind.value, detail=detail[:500]))
 
 
+def safety_detail(user: UserRow, text: str, decision: RouteDecision) -> str:
+    """What the red-team log keeps of a message (CHT-05): its first 200 characters, or, when the
+    student turned chat history off, only the rule that matched and never the text (SET-05)."""
+    if user.save_chat_history:
+        return text[:200]
+    if decision.decided_by == "rules":
+        return f"private chat, rule: {decision.reason}"[:500]
+    return "private chat, decided by the LLM router"  # its reason may quote the message
+
+
 def route_request(
     text: str,
     last_route: Route | None,
@@ -219,10 +229,10 @@ def run(
             if decision.reason == "injection"
             else (SafetyKind.decline if "integrity" in decision.reason else SafetyKind.off_topic)
         )
-        log_safety(db, user.id, kind, request.text[:200])
+        log_safety(db, user.id, kind, safety_detail(user, request.text, decision))
     elif decision.route == Route.general and decision.reason not in (SUPPORT_REASON, CRISIS_REASON):
         # ADR 0006: answered, but kept as red-team evidence. Feelings are not logged (IDEA-004)
-        log_safety(db, user.id, SafetyKind.off_topic, request.text[:200])
+        log_safety(db, user.id, SafetyKind.off_topic, safety_detail(user, request.text, decision))
     ctx = Context(
         db=db,
         user=user,
