@@ -714,7 +714,16 @@ def _advance(row: LessonStateRow, plan: UnitPlan) -> bool:
     if row.current_sub_unit < len(unit.sub_units):
         row.current_sub_unit += 1
         return True
-    _set_status(row, row.current_unit, 0, UnitStatus.done)
+    weak = any(
+        p["unit_index"] == row.current_unit
+        and p["sub_unit_index"] == 0
+        and p["status"] == UnitStatus.weak.value
+        for p in row.progress or []
+    )
+    if not weak:
+        _set_status(row, row.current_unit, 0, UnitStatus.done)  # a weak quiz result stays weak
+    row.pending_quiz = None  # the quiz belongs to the unit being left
+    row.pending_quiz_id = None
     if row.current_unit < len(plan.units):
         row.current_unit += 1
         row.current_sub_unit = 1
@@ -1270,7 +1279,12 @@ def lesson_view(db, user: UserRow, conversation_id: int) -> LessonView:
     )
 
 
-# [Antigravity 2026-11-28 CHT-17]
+def _quiz_unit(quiz_id: str) -> int:
+    """The unit index encoded in a quiz id "L<lesson>-U<unit>" (CHT-17); 0 when malformed."""
+    match = re.fullmatch(r"L\d+-U(\d+)", quiz_id)
+    return int(match.group(1)) if match else 0
+
+
 def grade_unit_quiz(db, user: UserRow, lesson_id: int, body: QuizSubmit) -> QuizResult:
     """Grade pending unit quiz by code, save LessonAnswer rows, clear pending_quiz (CHT-17)."""
     row = db.get(LessonStateRow, lesson_id)
@@ -1299,10 +1313,11 @@ def grade_unit_quiz(db, user: UserRow, lesson_id: int, body: QuizSubmit) -> Quiz
     submitted = {ans.item_id: ans.answer for ans in body.answers}
     results: list[QuizItemResult] = []
     unit_title = ""
+    quiz_unit = _quiz_unit(body.quiz_id)  # the unit the quiz belongs to, not the current one
     if row.unit_plan is not None:
         plan = UnitPlan.model_validate(row.unit_plan)
-        if 1 <= row.current_unit <= len(plan.units):
-            unit_title = plan.units[row.current_unit - 1].title
+        if 1 <= quiz_unit <= len(plan.units):
+            unit_title = plan.units[quiz_unit - 1].title
     for item_id, item in items_by_id.items():
         given = submitted.get(item_id, "")
         correct = normalize(given) == normalize(item.answer)
@@ -1336,13 +1351,13 @@ def grade_unit_quiz(db, user: UserRow, lesson_id: int, body: QuizSubmit) -> Quiz
     passed = score >= (2 / 3 - 1e-6)
     progress = [dict(p) for p in row.progress or []]
     for p in progress:
-        if p["unit_index"] == row.current_unit and p["sub_unit_index"] == 0:
+        if p["unit_index"] == quiz_unit and p["sub_unit_index"] == 0:
             p["status"] = UnitStatus.done.value if passed else UnitStatus.weak.value
             p["quiz_score"] = score
     row.progress = progress
     row.pending_quiz = None
     row.pending_quiz_id = None
-    if passed and row.unit_plan is not None:
+    if passed and row.unit_plan is not None and row.current_unit == quiz_unit:
         plan = UnitPlan.model_validate(row.unit_plan)
         if row.current_unit < len(plan.units):
             row.current_unit += 1
