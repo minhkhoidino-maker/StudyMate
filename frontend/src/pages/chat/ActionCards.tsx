@@ -24,7 +24,13 @@ import { TaskConfirmCard } from '../../components/cards/TaskConfirmCard'
 import { Button } from '../../components/ui/Button'
 import { ExamForm } from '../exams/ExamForm'
 import { QuestionInput } from '../exams/QuestionInput'
-import { PickCard, SessionChangeCard, TaskDeleteCard, TaskUpdateCard } from './ChatActionCards'
+import {
+  PickCard,
+  SessionChangeCard,
+  SessionCreateCard,
+  TaskDeleteCard,
+  TaskUpdateCard,
+} from './ChatActionCards'
 
 /** Renders the confirm card of an answer. Nothing changes until the user presses its button. */
 export function ActionCardView({ card }: { card: ActionCard }) {
@@ -65,6 +71,18 @@ export function ActionCardView({ card }: { card: ActionCard }) {
         session={payload.session as StudySession}
         taskTitle={String(payload.task_title ?? '')}
         move={payload.move as { on_date: string; start: string | null; end: string | null } | null}
+      />
+    )
+  }
+  // S22 single-session creation card.
+  if (card.type === 'session_create') {
+    return (
+      <SessionCreateCard
+        taskId={typeof payload.task_id === 'number' ? payload.task_id : null}
+        taskTitle={String(payload.task_title ?? '')}
+        onDate={String(payload.on_date ?? '')}
+        start={String(payload.start ?? '19:00:00')}
+        end={String(payload.end ?? '20:00:00')}
       />
     )
   }

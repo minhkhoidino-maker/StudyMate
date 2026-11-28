@@ -9,6 +9,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 
 import { cleanAnswer, linkCitations, mathToDollars, type SourceRef } from '../../lib/chat'
+import { TermMark, useTermFor } from './parts/terms'
 
 // CHT-01: formulas as KaTeX ("k × m", "2⁸"); only $$ … $$ is math (see mathToDollars)
 const remarkPlugins: Options['remarkPlugins'] = [
@@ -71,9 +72,24 @@ function textOf(node: ReactNode): string {
   return ''
 }
 
+/** **bold**: a new term of this teaching turn gets its mark and definition (CHT-17). */
+function Strong({ children }: { children?: ReactNode }) {
+  const term = useTermFor(textOf(children), 'new')
+  if (term) return <TermMark term={term}>{children}</TermMark>
+  return <strong className="font-semibold text-ink">{children}</strong>
+}
+
+/** *italic*: a term learned earlier gets the recall mark (CHT-17). */
+function Emphasis({ children }: { children?: ReactNode }) {
+  const term = useTermFor(textOf(children), 'recall')
+  if (term) return <TermMark term={term}>{children}</TermMark>
+  return <em>{children}</em>
+}
+
 const components: Components = {
   p: ({ children }) => <p className="my-2 first:mt-0 last:mb-0">{children}</p>,
-  strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
+  strong: ({ children }) => <Strong>{children}</Strong>,
+  em: ({ children }) => <Emphasis>{children}</Emphasis>,
   ul: ({ children }) => (
     <ul className="my-2 list-disc space-y-1 pl-5 marker:text-muted">{children}</ul>
   ),

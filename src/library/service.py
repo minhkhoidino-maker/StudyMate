@@ -1,6 +1,7 @@
 """Library logic: folders, upload, processing, viewer, summary, quota (LIB-01..09)."""
 
 import re
+import unicodedata
 import uuid
 from collections import Counter
 from pathlib import Path
@@ -12,11 +13,19 @@ from src.ai.llm import LLMError, get_llm, load_prompt
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.db import SessionLocal, utcnow
-from src.library.parsing import chunk_text, extract_pages, ocr_path
+from src.library.parsing import (
+    chunk_code,
+    chunk_text,
+    extract_page_images,
+    extract_pages,
+    ocr_path,
+)
 from src.models.schemas import (
     ALLOWED_FILE_TYPES,
+    CODE_FILE_TYPES,
     IMAGE_FILE_TYPES,
     MAX_FILE_BYTES,
+    ChunkKind,
     FileAnalysis,
     FileCheatSheet,
     FileCheatSheetUpdate,
@@ -45,6 +54,7 @@ from src.models.tables import (
 )
 from src.retrieval.search import STOPWORDS, _fold, index_chunks, remove_chunks
 from src.safeguards.injection import scan_text
+from src.safeguards.source_tag import source_tag
 
 QUOTA_WARN_RATIO = 0.9  # LIB-09: the UI warns at 90 %
 SUMMARY_CHUNKS = 6
@@ -178,10 +188,28 @@ def file_type_of(name: str) -> str:
     if ext not in ALLOWED_FILE_TYPES:
         raise AppError(
             "FILE_TYPE_NOT_ALLOWED",
-            "Only PDF, DOCX, PPTX, TXT, MD and photos (PNG, JPG, WEBP) are allowed",
+            "Only PDF, DOCX, PPTX, TXT, MD, code files and photos (PNG, JPG, WEBP) are allowed",
             415,
         )
     return ext
+
+
+def _decode_text(data: bytes) -> str | None:
+    """Text of an uploaded text/code file, or None when it looks binary (LIB-01, LIB-14).
+    UTF-8 (with or without a BOM) first, then the legacy Vietnamese code page cp1258; only when
+    neither fits, more than 1 % undecodable characters means binary. A NUL byte always does."""
+    if b"\x00" in data[:8192]:
+        return None
+    for encoding in ("utf-8-sig", "cp1258"):
+        try:
+            text = data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+        return unicodedata.normalize("NFC", text) if encoding == "cp1258" else text
+    text = data.decode("utf-8", errors="replace")
+    if text.count("�") > max(1, len(text) * 0.01):
+        return None
+    return text
 
 
 def save_upload(
@@ -204,6 +232,14 @@ def save_upload(
         raise AppError(
             "FILE_TYPE_NOT_ALLOWED", "This file is not a real PNG, JPG or WEBP image", 415
         )
+    # Reject binary files disguised as code or plain text; text is stored as UTF-8.
+    if file_type in CODE_FILE_TYPES or file_type in ("txt", "md"):
+        decoded = _decode_text(data)
+        if decoded is None:
+            raise AppError(
+                "FILE_TYPE_NOT_ALLOWED", "Binary file is not allowed as text or code", 415
+            )
+        data = decoded.encode("utf-8")
     usage = storage_usage(db, user)
     if usage.used_bytes + len(data) > usage.limit_bytes:
         raise AppError("QUOTA_EXCEEDED", "Your storage is full. Delete files to upload more", 413)
@@ -256,21 +292,44 @@ def _looks_like_image(data: bytes) -> bool:
     )
 
 
-def _read_photo(row: StoredFileRow) -> str | None:
-    """Ask the AI to read a photo of notes; keep the text next to it. Return an error or None
-    (LIB-13). The photo is the user's own upload and is sent to the AI only for this step."""
+_DIAGRAM_MARK = re.compile(r"\[diagram[^\]]*\]?", re.IGNORECASE)
+MAX_WORDS_BESIDE_DRAWING = 25
+
+
+def _mostly_drawing(text: str) -> bool:
+    """True when the first read marks a drawing and has almost no other text (LIB-15)."""
+    if not _DIAGRAM_MARK.search(text):
+        return False
+    return len(_DIAGRAM_MARK.sub(" ", text).split()) < MAX_WORDS_BESIDE_DRAWING
+
+
+def _read_photo(row: StoredFileRow) -> tuple[str | None, bool]:
+    """Ask the AI to read a photo of notes; if mostly a drawing, re-read with read_diagram
+    (LIB-13, LIB-15). Returns (error_or_none, is_diagram).
+    """
     path = Path(row.storage_path)
+    raw_bytes = path.read_bytes()
+    mime = MIME_TYPES[row.file_type]
     try:
-        result = get_llm().read_image(
-            load_prompt("read_handwriting"), path.read_bytes(), MIME_TYPES[row.file_type], OcrResult
-        )
+        result = get_llm().read_image(load_prompt("read_handwriting"), raw_bytes, mime, OcrResult)
     except LLMError:
-        return PHOTO_NEEDS_AI
+        return PHOTO_NEEDS_AI, False
     row.ocr_confidence = round(result.confidence, 2)
     if not result.text.strip():
-        return PHOTO_EMPTY
+        return PHOTO_EMPTY, False
+    # Drawing photo: second pass with read_diagram.md, only when the first read itself says
+    # "[diagram: ...]" and little else; a short note is just a short note.
+    is_diagram = _mostly_drawing(result.text)
+    if is_diagram:
+        try:
+            diagram = get_llm().read_image(load_prompt("read_diagram"), raw_bytes, mime, OcrResult)
+            if diagram.text.strip():
+                result = diagram
+                row.ocr_confidence = round(diagram.confidence, 2)
+        except LLMError:
+            is_diagram = False
     ocr_path(path).write_text(result.text, encoding="utf-8")
-    return None
+    return None, is_diagram
 
 
 def process_file(file_id: int) -> None:
@@ -284,8 +343,9 @@ def process_file(file_id: int) -> None:
             # Old chunks go only after the new ones exist, so a re-processed file never reuses
             # their ids and nothing that still cites an old id points at another passage (BUG-10).
             old_chunks = list(db.scalars(select(ChunkRow).where(ChunkRow.file_id == row.id)))
+            is_diagram = False
             if row.file_type in IMAGE_FILE_TYPES:
-                failure = _read_photo(row)
+                failure, is_diagram = _read_photo(row)
                 if failure:
                     _drop_chunks(db, old_chunks)
                     row.status, row.error = FileStatus.failed.value, failure
@@ -293,13 +353,64 @@ def process_file(file_id: int) -> None:
                     return
             pages = extract_pages(Path(row.storage_path), row.file_type)
             row.page_count = len(pages)
-            chunks = [
-                ChunkRow(file_id=row.id, page=page_no, chunk_index=i, text=text)
-                for page_no, page in enumerate(pages, start=1)
-                for i, text in enumerate(
-                    chunk_text(page, settings.CHUNK_CHARS, settings.CHUNK_OVERLAP)
+            # Line-based code chunking preserving lines.
+            if row.file_type in CODE_FILE_TYPES:
+                raw_code = Path(row.storage_path).read_text(encoding="utf-8", errors="replace")
+                chunks = [
+                    ChunkRow(
+                        file_id=row.id,
+                        page=page_no,
+                        chunk_index=i,
+                        text=text,
+                        kind=ChunkKind.code.value,
+                        line_start=line_start,
+                        line_end=line_end,
+                    )
+                    for i, (text, line_start, line_end, page_no) in enumerate(chunk_code(raw_code))
+                ]
+            else:
+                doc_kind = (
+                    ChunkKind.slide.value if row.file_type == "pptx" else ChunkKind.text.value
                 )
-            ]
+                text_kind = (
+                    (ChunkKind.figure.value if is_diagram else ChunkKind.image_ocr.value)
+                    if row.file_type in IMAGE_FILE_TYPES
+                    else doc_kind
+                )
+                chunks = [
+                    ChunkRow(
+                        file_id=row.id,
+                        page=page_no,
+                        chunk_index=i,
+                        text=text,
+                        kind=text_kind,
+                    )
+                    for page_no, page in enumerate(pages, start=1)
+                    for i, text in enumerate(
+                        chunk_text(page, settings.CHUNK_CHARS, settings.CHUNK_OVERLAP)
+                    )
+                ]
+            # Extract embedded pictures as figure chunks.
+            if row.file_type in ("pptx", "pdf", "docx"):
+                for page_no, img_bytes, img_mime in extract_page_images(
+                    Path(row.storage_path), row.file_type
+                ):
+                    try:
+                        ocr = get_llm().read_image(
+                            load_prompt("read_diagram"), img_bytes, img_mime, OcrResult
+                        )
+                    except LLMError:
+                        continue
+                    if ocr.text.strip():
+                        chunks.append(
+                            ChunkRow(
+                                file_id=row.id,
+                                page=page_no,
+                                chunk_index=len(chunks),
+                                text=f"[Hình p. {page_no}]\n{ocr.text.strip()}",
+                                kind=ChunkKind.figure.value,
+                            )
+                        )
             for i, chunk in enumerate(chunks):
                 chunk.chunk_index = i
                 chunk.flagged = bool(scan_text(chunk.text))
@@ -525,8 +636,7 @@ def file_summary(db: Session, user: UserRow, file_id: int) -> FileSummary:
         return FileSummary.model_validate(row.summary)
     chunks = _summary_chunks(db, row)
     sources = "\n".join(
-        f'<source id="{c.id}" file="{row.name}" page="{c.page}">\n{c.text}\n</source>'
-        for c in chunks
+        source_tag(c.text, id=c.id, file=row.name, page=c.page) for c in chunks
     )
     try:
         summary = get_llm().generate_json(
@@ -564,7 +674,7 @@ def _analyze_file(row: StoredFileRow, pages: list[str]) -> FileAnalysis | None:
     if not sample_pages:
         return None
     sources = "\n".join(
-        f'<source id="{p}" file="{row.name}" page="{p}">\n{text[:4000]}\n</source>'
+        source_tag(text[:4000], id=p, file=row.name, page=p)
         for p, text in enumerate(sample_pages, start=1)
         if text.strip()
     )

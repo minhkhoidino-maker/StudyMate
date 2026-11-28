@@ -16,12 +16,15 @@ for _name in (
     "CLOUDFLARE_ACCOUNT_ID",
     "GITHUB_MODELS_TOKEN",
     "GITHUB_MODELS_MODEL",
+    "HARD_LLM_PROVIDER",
+    "HARD_LLM_API_KEY",
 ):
     os.environ[_name] = ""  # tests never use the team's real keys (they set fakes themselves)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from src.ai import llm as llm_module  # noqa: E402
 from src.ai.stub import StubClient  # noqa: E402
 from src.core import ratelimit  # noqa: E402
 from src.db import Base, engine, init_db  # noqa: E402
@@ -37,6 +40,7 @@ def fresh_db():
     init_db()
     StubClient.clear()
     ratelimit.reset()
+    llm_module.reset_hard_budget()
     yield
 
 

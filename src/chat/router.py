@@ -17,7 +17,10 @@ from src.models.schemas import (
     Conversation,
     ConversationUpdate,
     Feedback,
+    LessonView,
     Message,
+    QuizResult,
+    QuizSubmit,
     Response,
 )
 from src.models.tables import (
@@ -27,6 +30,7 @@ from src.models.tables import (
     RequestLogRow,
     UserRow,
 )
+from src.orchestrator import teaching
 
 router = APIRouter(tags=["chat"])
 
@@ -138,3 +142,23 @@ def give_feedback(
     row.rating = body.rating
     row.reason = body.reason.value if body.reason else None
     db.commit()
+
+
+@router.get("/chat/conversations/{conversation_id}/lesson", response_model=LessonView)
+def get_conversation_lesson(
+    conversation_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> LessonView:
+    """Return the active/latest lesson tree of a conversation, or 404 (CHT-17)."""
+    service.get_owned_conversation(db, user, conversation_id)
+    return teaching.lesson_view(db, user, conversation_id)
+
+
+@router.post("/chat/lessons/{lesson_id}/quiz", response_model=QuizResult)
+def submit_lesson_quiz(
+    lesson_id: int,
+    body: QuizSubmit,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> QuizResult:
+    """Grade a unit quiz deterministically by code and record LessonAnswer rows (CHT-17)."""
+    return teaching.grade_unit_quiz(db, user, lesson_id, body)

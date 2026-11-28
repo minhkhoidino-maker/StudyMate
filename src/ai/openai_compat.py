@@ -350,6 +350,19 @@ class UserKeyClient(OpenAICompatClient):
         return self._settings
 
 
+class HardTierClient(OpenAICompatClient):
+    """Hard tier client (e.g. Claude Sonnet) configured from HARD_LLM_* settings."""
+
+    name = "hard-tier"
+
+    def __init__(self, base_url: str, api_key: str, model: str) -> None:
+        self._settings = (base_url, api_key, model)
+        super().__init__()
+
+    def _config(self) -> tuple[str, str, str]:
+        return self._settings
+
+
 def list_models(provider: str, api_key: str) -> list[str]:
     """Model ids the key can use, from the service's /models list (IDEA-005). Raises LLMError
     with the service's short message when the key is refused or the service is down."""

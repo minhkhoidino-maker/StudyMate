@@ -36,6 +36,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | EMAIL_TAKEN | 409 | Sign-up with existing email |
 | NOT_FOUND | 404 | Missing or not yours |
 | DEMO_READ_ONLY | 403 | Write attempt on demo account |
+| CSRF_REJECTED | 403 | A POST/PUT/PATCH/DELETE whose `Origin` (else `Referer`) is neither `FRONTEND_ORIGIN` nor the API's own host, or that a browser marks `Sec-Fetch-Site: cross-site`; in production also one that carries the session cookie but no `Origin`/`Referer` (ACC-02, R7) |
 | GUEST_DISABLED | 403 | Guest sign-in while `GUEST_ENABLED=false` |
 | AI_KEY_INVALID | 400 | The student's own AI key was refused or its test call failed (`message` = the service's short reason; IDEA-005) |
 | AI_KEY_MODEL_UNKNOWN | 400 | The chosen model is not in the key's model list (IDEA-005) |
@@ -49,7 +50,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09); also a new busy or class slot whose planned sessions cannot be pushed to a later free time that day (SCH-03) |
 | SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
 | TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
-| FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/txt/md/png/jpg/jpeg/webp, or an image whose signature is not a real image |
+| FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/txt/md, a code file (py, js, ts, jsx, tsx, java, c, h, cpp, hpp, cs, go, rs, kt, php, rb, sql, sh) or png/jpg/jpeg/webp; an image whose signature is not a real image; a txt/md/code file that looks binary (NUL byte, or neither UTF-8 nor cp1258 text) (LIB-01, LIB-14) |
 | UNSUPPORTED_FILE | 415 | An answer photo that is not a real PNG/JPG/WEBP image (EXM-25) |
 | FILE_TOO_LARGE | 413 | > 20 MB (answer photos: > 8 MB) |
 | QUOTA_EXCEEDED | 413 | User storage full (LIB-09) |
@@ -97,7 +98,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /auth/email | EmailChange → UserPublic (needs the password) | ACC-07 | ✅ |
 | GET | /account/export | → application/zip (data.json + original files) | ACC-10 | ✅ |
 | POST | /account/delete | AccountDelete `{"confirm": "DELETE"}` → 204, cookie cleared; removes files, chunks, index rows, logs | ACC-10 | ✅ |
-| GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences. Fields other than `preferred_start`/`preferred_end` sent as `null` → `422 VALIDATION_ERROR`; a study window with `preferred_end` at or before `preferred_start` → `422 VALIDATION_ERROR` (a single end is checked against the stored start, and the reverse). `aquarium_scene` (lively / calm / off, default lively) is stored per account | SET-02, SET-07 | ✅ |
+| GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences. Fields other than `preferred_start`/`preferred_end` sent as `null` → `422 VALIDATION_ERROR`; a study window with `preferred_end` at or before `preferred_start` → `422 VALIDATION_ERROR` (a single end is checked against the stored start, and the reverse). `aquarium_scene` (lively / calm / off, default lively) is stored per account; `chat_backdrop` (bool, default `true`, v1.18) switches the aquarium scene behind the chat on or off, PATCH refuses `null` | SET-02, SET-07 | ✅ |
 | GET | /settings/ai-key | → AiKeyPublic or `null` (never the key; `key_hint` = last 4 characters) | IDEA-005 | ✅ |
 | PUT | /settings/ai-key | AiKeyCreate → AiKeyPublic. Reads the key's model list, picks `model` or the strongest one (`ai.model_rank`), makes one test call, then stores the key encrypted; a failing key is not stored (`AI_KEY_INVALID`, `AI_KEY_MODEL_UNKNOWN`, `AI_KEY_NO_MODEL`); refused while `SECRET_KEY` is the default (`AI_KEY_SECRET_NOT_SET`). PUT, PATCH and POST …/test count towards `AI_KEY_CHECKS_PER_HOUR` (`RATE_LIMITED`) | IDEA-005 | ✅ |
 | PATCH | /settings/ai-key | AiKeyUpdate → AiKeyPublic (another model of the saved key, tested first) | IDEA-005 | ✅ |
@@ -105,6 +106,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | DELETE | /settings/ai-key | → 204 | IDEA-005 | ✅ |
 | GET | /settings/ai-usage | → AiUsage {today, last_7_days, today_by_feature, last_7_days_by_feature}: requests and tokens per AI service (`own:<provider>` for the student's own key), chat and other features together, most tokens first, with the known free tokens-per-minute limit; and per feature (chat, exam, library, planner, v1.13). Days are local (`APP_TIMEZONE`). Requests answered by the offline stub are not shown | SET-05 | ✅ |
 | GET / PATCH | /settings/notification-preferences | – / NotificationPreferencesUpdate → NotificationPreferences | SET-04 | ✅ |
+
+**Session and cookie rules (R7).** Every sign-in, sign-up, guest and demo start issues a new token and deletes the token the browser presented (no session fixation). Sign-out, password reset and account delete remove the server-side rows. A session without "remember me" ends after `SESSION_IDLE_HOURS` idle or `SESSION_MAX_HOURS` in all; "remember me" and guest sessions last `REMEMBER_ME_DAYS` and do not slide. The cookie is `HttpOnly; Path=/; SameSite=<COOKIE_SAMESITE, default lax>` and `Secure` when the request is HTTPS (`X-Forwarded-Proto`), when `APP_ENV=prod`, or when `COOKIE_SAMESITE=none`. Sign-in, sign-up, guest and reset requests are limited to `AUTH_PER_MINUTE` per IP address (`RATE_LIMITED` 429). Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: same-origin`, a `Content-Security-Policy` (API answers: `default-src 'none'; frame-ancestors 'self'`) and, over HTTPS or in production, `Strict-Transport-Security`.
 
 ## Courses (owner: member 5)
 
@@ -146,7 +149,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /folders | FolderCreate → Folder 201 | LIB-04 | ✅ |
 | PATCH | /folders/{id} | FolderCreate → Folder | LIB-04 | ✅ |
 | DELETE | /folders/{id}?files=move_to_root\|delete | → 204 | LIB-04 | ✅ |
-| POST | /files | multipart `file`, `folder_id?`, `course_id?` → StoredFile 202 (status=processing). Photos (png/jpg/jpeg/webp) are read by the AI; `ocr_confidence` is set, failure without AI = `failed` + Retry | LIB-01, LIB-02, LIB-13 | ✅ |
+| POST | /files | multipart `file`, `folder_id?`, `course_id?` → StoredFile 202 (status=processing). Photos (png/jpg/jpeg/webp) are read by the AI; `ocr_confidence` is set, failure without AI = `failed` + Retry. Code files (py, js, ts, ..., sh; LIB-14) are chunked at line ends (`Chunk.line_start`/`line_end`); txt/md/code text is stored as UTF-8 (a BOM is dropped, legacy cp1258 Vietnamese is converted) | LIB-01, LIB-02, LIB-13 | ✅ |
 | GET | /files?folder_id=&course_id=&tag= | → list[StoredFile] (files needing review > 7 days unopened first) | LIB-04 | ✅ |
 | GET | /files/{id} | → StoredFile | LIB-05 | ✅ |
 | POST | /files/{id}/open | → StoredFile (updates `last_opened_at`, clears `needs_review`) | LIB-05 | ✅ |
@@ -200,7 +203,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
-| POST | /chat | ChatSend → Response (incl. `decided_by`); `ChatSend.guided=true` = guided tutor mode: reads up to the last 16 messages (9000 characters), one step per turn (v1.9, ADR 0009); Route `web` (v1.10, ADR 0011): `Response.web_sources` = `WebSource {title, url, snippet}` link chips, also returned by `GET /conversations/{id}/messages` | CHT-01–07, CHT-10, CHT-14, EXM-15, IDEA-001 P5 | ✅ |
+| POST | /chat | ChatSend → Response (incl. `decided_by`); `ChatSend.guided=true` = guided tutor mode: reads up to the last 16 messages (9000 characters), one step per turn (v1.9, ADR 0009); Route `web` (v1.10, ADR 0011): `Response.web_sources` = `WebSource {title, url, snippet}` link chips, also returned by `GET /conversations/{id}/messages`; `Response.parts` (v1.17) = typed blocks around `text`, kinds `text`, `term_block`, `unit_progress`, `unit_quiz`, `action`, `revisit_offer`, `choices`, `safety_banner` (a pressed chip is sent back as `ChatSend.choice {part_id, value}`); `revisit_offer` = `RevisitOfferPart {id, text, topic, slot, card}`: a one-line offer to review later whose `card` is a `task_confirm` for a self-study task, nothing is saved until Save, and its decline chip (`choice {part_id: "rv", value: "decline"}`) stores the decline for the conversation | CHT-01–07, CHT-10, CHT-14, EXM-15, IDEA-001 P5 | ✅ |
 | POST | /chat/stream | ChatSend → `text/event-stream` of `ChatStreamEvent {kind, step, text, code, response}` (v1.14, ADR 0014): `status` steps, `delta` answer pieces, `replace` when the checks rewrote the answer, then `done` with the same Response as POST /chat (stored the same way), or `error` {code, text} (`code` from the error table, `INTERNAL_ERROR` for an unexpected failure). Rate limit (429) and an unknown conversation (404) are normal JSON errors before the stream starts | CHT-01 | ✅ |
 | GET | /chat/suggestions | → list[str] (4 prompts from rules, not the LLM) | CHT-13 | ✅ |
 | GET | /conversations?q= | → list[Conversation] (pinned first, newest first) | CHT-08 | ✅ |
@@ -208,6 +211,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | PATCH | /conversations/{id} | ConversationUpdate → Conversation | CHT-08 | ✅ |
 | DELETE | /conversations/{id} | → 204 (also deletes its RequestLog rows) | CHT-08 | ✅ |
 | POST | /messages/{id}/feedback | Feedback → 204 (upsert). The body's `message_id` must equal the path id: a different one is `422 VALIDATION_ERROR` (`details` = `[{field: "message_id", msg}]`); a missing message is `404 NOT_FOUND` | CHT-09 | ✅ |
+| GET | /chat/conversations/{id}/lesson | → LessonView (the plan tree, time estimates, learned terms; 404 when no lesson; server-only fields omitted) | CHT-17 | ✅ |
+| POST | /chat/lessons/{id}/quiz | QuizSubmit → QuizResult (deterministic grading by code; reveals answers/explanations/sources only here and counts toward topic mastery) | CHT-17 | ✅ |
 
 ### Action cards (`Response.action`)
 
@@ -222,7 +227,8 @@ module endpoint** with the card's payload. One write path per object.
 | task_update | `{"op": "task_done" \| "task_deadline" \| "task_priority", "task": Task, "changes": {status \| deadline \| priority}}` | "Confirm" → `PATCH /tasks/{id}` with `changes` (CHT-02, SCH-08) |
 | task_delete | `{"task": Task, "sessions": int}` (future planned sessions removed too) | "Delete" → `DELETE /tasks/{id}` (CHT-02, SCH-08) |
 | session_change | `{"op": "session_move" \| "session_skip", "session": StudySession, "task_title": str, "move": {on_date, start, end} \| null}` (`start`/`end` null when no free time fits) | Move: "Move" → `PATCH /sessions/{id}` with the (editable) day and time (SCH-09); skip: "Skip session" → `DELETE /sessions/{id}`, then "Update my plan" → `POST /plans/generate` |
-| task_pick | `{"op": ChatActionOp, "options": [{"label": str, "card": ActionCard}]}` (max 5) | a button shows that option's own card; nothing is called yet |
+| task_pick | `{"op": ChatActionOp (absent when it picks a task for a session_create), "options": [{"label": str, "card": ActionCard}]}` (max 5) | a button shows that option's own card; nothing is called yet |
+| session_create | `{"task_id": int \| null, "task_title": str, "on_date": date, "start": time, "end": time}` (one study session, S22; day and time editable on the card). When the message names no task the card is a `task_pick` with one `session_create` option per open task, so `task_id` is only null when the student has no open task | "Create" → `POST /sessions` with `SessionCreate` (`locked: true`) (CHT-14, SCH-01) |
 | exam_settings + `"quiz": true` | `{"exam": ExamCreate (5 questions), "warnings": [], "quiz": true}` | "Start" → `POST /exams`, `POST /exams/{id}/attempts` (practice); each question is graded by `POST /attempts/{id}/check`, shown one at a time in chat (CHT-06, EXM-16) |
 
 `warnings` holds out-of-range or guessed values to show on the card (EXM-15: never silently changed).

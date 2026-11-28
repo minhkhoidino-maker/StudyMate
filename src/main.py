@@ -10,6 +10,7 @@ from src.auth.router import router as auth_router
 from src.chat.router import router as chat_router
 from src.core.config import get_settings
 from src.core.errors import install_error_handlers
+from src.core.http_security import CsrfMiddleware, SecurityHeadersMiddleware
 from src.courses.router import router as courses_router
 from src.db import init_db
 from src.exams.router import router as exams_router
@@ -30,13 +31,15 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="StudyMate API", version="0.1.0", lifespan=lifespan)
 install_error_handlers(app)
 app.add_middleware(AiUsageMiddleware)  # SET-05: AI use outside chat
+app.add_middleware(CsrfMiddleware)  # R7: unsafe requests must come from FRONTEND_ORIGIN
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[get_settings().FRONTEND_ORIGIN],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "Accept", "Accept-Language"],
 )
+app.add_middleware(SecurityHeadersMiddleware)  # R7: outermost, so every answer carries them
 
 for router in (
     auth_router,
