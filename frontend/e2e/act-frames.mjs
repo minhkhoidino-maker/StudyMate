@@ -17,19 +17,28 @@ const ctx = await browser.newContext({ viewport: { width: Number(width), height:
 await ctx.request.post(`${BASE}/api/v1/auth/guest`)
 await ctx.request.patch(`${BASE}/api/v1/auth/me`, { data: { theme, language: 'vi' } })
 const page = await ctx.newPage()
-// start on another page, then navigate client-side so the act plays on a settled shell
-await page.goto(`${BASE}/${scene === 'settings' ? 'dashboard' : 'settings'}`, {
-  waitUntil: 'networkidle',
-})
-await page.waitForTimeout(500)
-const t0 = Date.now()
-await page.evaluate((path) => {
-  history.pushState({}, '', path)
-  dispatchEvent(new PopStateEvent('popstate'))
-}, `/${scene}`)
+const PUBLIC = { landing: '/', entrance: '/signin' }
+let t0
+if (PUBLIC[scene]) {
+  // signed-out pages: load directly (a signed-in user is redirected away)
+  await ctx.clearCookies()
+  t0 = Date.now()
+  await page.goto(BASE + PUBLIC[scene])
+} else {
+  // start on another page, then navigate client-side so the act plays on a settled shell
+  await page.goto(`${BASE}/${scene === 'settings' ? 'dashboard' : 'settings'}`, {
+    waitUntil: 'networkidle',
+  })
+  await page.waitForTimeout(500)
+  t0 = Date.now()
+  await page.evaluate((path) => {
+    history.pushState({}, '', path)
+    dispatchEvent(new PopStateEvent('popstate'))
+  }, `/${scene}`)
+}
 for (const ms of [150, 500, 900, 1300, 1700, 2400]) {
   await page.waitForTimeout(Math.max(0, ms - (Date.now() - t0)))
-  const band = page.locator('.tank-window')
+  const band = page.locator(`[data-scene="${scene}"]`).first()
   await band.screenshot({ path: join(out, `${scene}-${theme}-${String(ms).padStart(4, '0')}.png`) })
 }
 await browser.close()

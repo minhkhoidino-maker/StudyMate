@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 
 import { useGuest, useSignIn } from '../../api/hooks/auth'
+import { EntranceScene } from '../../components/aquarium/TankWindow'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 
@@ -28,10 +29,11 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="grid min-h-full place-items-center bg-frame px-4 py-12">
+    <main className="relative grid min-h-full place-items-center overflow-hidden bg-frame px-4 py-12">
+      <EntranceScene />
       <form
         onSubmit={onSubmit}
-        className="flex w-full max-w-sm flex-col gap-5 rounded-sheet bg-surface p-8"
+        className="flex w-full max-w-sm flex-col gap-5 relative rounded-sheet bg-surface p-8"
       >
         <h1 className="text-2xl font-semibold tracking-tight">{t('auth.signInTitle')}</h1>
         <Field

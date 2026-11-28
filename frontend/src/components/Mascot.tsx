@@ -10,13 +10,33 @@ import { useTranslation } from 'react-i18next'
  * random line (cheer-up or playful, from `lines` in i18n) with a cute face. Only the one "actor"
  * penguin on a screen greets (docs/agents/agent2/penguin.md); every other penguin is a still
  * picture. Never in a hidden tab, never with prefers-reduced-motion.
- * `pose="sit"`: sitting on an edge with its feet hanging in front.
+ * `pose="sit"`: sitting on an edge with its feet hanging in front. In the aquarium scenes:
+ * `toboggan` (sliding on its belly, head first), `swim` (horizontal, a flipper stroking) and
+ * `dive` (head down, wings swept back). `rim`: a moonlight outline in the dark theme, so the dark
+ * body stays visible on night water (--color-mascot-rim, docs/agents/agent2/palette.md).
  */
+export type MascotPose = 'stand' | 'sit' | 'toboggan' | 'swim' | 'dive'
 export type MascotMood = 'happy' | 'cheer' | 'sad' | 'think' | 'love' | 'wink' | 'wow'
 
 const FIRST_GREET_MS = 8_000 // after the page-start act, so the two never overlap
 const GREET_SHOWN_MS = 2_600
 const GREET_MOODS: MascotMood[] = ['cheer', 'love', 'wink', 'wow', 'happy']
+
+// The scene poses turn the whole body (head first) and set the wings; feet trail at the tail
+const TURN: Partial<Record<MascotPose, string>> = {
+  toboggan: 'rotate(80 100 104)',
+  swim: 'rotate(72 100 104)',
+  dive: 'rotate(168 100 104)',
+}
+function wingTransforms(pose: MascotPose, holding: boolean): [string, string] {
+  if (pose === 'toboggan') return ['rotate(4 45 124)', 'rotate(-4 155 124)'] // tucked in, sliding
+  if (pose === 'swim') return ['rotate(58 45 98)', 'rotate(-26 155 124)'] // one flipper strokes
+  if (pose === 'dive') return ['rotate(-6 45 124)', 'rotate(6 155 124)'] // swept back, streamlined
+  return [
+    'rotate(16 45 124)',
+    holding ? 'rotate(-62 151 98) rotate(-16 155 124)' : 'rotate(-16 155 124)',
+  ]
+}
 
 const C = {
   body: 'var(--color-mascot-body)',
@@ -109,6 +129,7 @@ export function Mascot({
   bubble = 'right',
   pose = 'stand',
   holding,
+  rim = false,
 }: {
   wearing?: string[]
   mood?: MascotMood
@@ -116,7 +137,9 @@ export function Mascot({
   label?: string
   className?: string
   greet?: boolean
-  pose?: 'stand' | 'sit'
+  pose?: MascotPose
+  /** A moonlight outline in the dark theme (scene penguins). */
+  rim?: boolean
   /** Something in its wing: a telescope while the AI is looking for an answer (IDEA-006). */
   holding?: 'telescope'
   /** i18n key of the list of lines it says when greeting. */
@@ -128,6 +151,8 @@ export function Mascot({
   const has = (id: string) => wearing.includes(id)
   const shown = useGreeting(greet, lines)
   const sitting = pose === 'sit'
+  const turn = TURN[pose]
+  const [leftWing, rightWing] = wingTransforms(pose, !!holding)
   // A greeting brightens the face, but a sad result keeps its comforting look
   const face = shown && mood !== 'sad' ? shown.mood : mood
   const art = (
@@ -145,7 +170,7 @@ export function Mascot({
           <path d={BODY} />
         </clipPath>
       </defs>
-      {!sitting && (
+      {pose === 'stand' && (
         <>
           <ellipse cx="100" cy="191" rx="54" ry="6" fill={C.ink} opacity="0.12" />
           {/* feet */}
@@ -153,26 +178,63 @@ export function Mascot({
           <ellipse cx="120" cy="183" rx="17" ry="7" fill={C.beak} />
         </>
       )}
-      <path d={BODY} fill={C.body} />
-      <path d={BELLY} fill={C.belly} />
-      <Body clip={clip} has={has} />
-      {/* wings: the right one waves hello (mascot-wing in index.css) */}
-      <ellipse cx="45" cy="124" rx="11" ry="32" fill={C.body} transform="rotate(16 45 124)" />
-      <g className="mascot-wing">
-        <ellipse
-          cx="155"
-          cy="124"
-          rx="11"
-          ry="32"
-          fill={C.body}
-          transform={holding ? 'rotate(-62 151 98) rotate(-16 155 124)' : 'rotate(-16 155 124)'}
-        />
+      <g transform={turn}>
+        {turn && (
+          <>
+            {/* feet trail at the tail; a toboggan kicks up a little snow */}
+            <ellipse cx="88" cy="188" rx="8" ry="13" fill={C.beak} transform="rotate(10 88 188)" />
+            <ellipse
+              cx="112"
+              cy="188"
+              rx="8"
+              ry="13"
+              fill={C.beak}
+              transform="rotate(-10 112 188)"
+            />
+            {pose === 'toboggan' &&
+              [
+                [84, 200],
+                [100, 203],
+                [116, 199],
+              ].map(([x, y]) => (
+                <circle key={x} cx={x} cy={y} r="3.5" fill={C.white} opacity="0.85" />
+              ))}
+          </>
+        )}
+        {rim && (
+          <g
+            className="mascot-rim"
+            fill="none"
+            stroke="var(--color-mascot-rim)"
+            strokeWidth="6"
+            strokeLinejoin="round"
+          >
+            <path d={BODY} />
+            <ellipse cx="45" cy="124" rx="11" ry="32" transform={leftWing} />
+            <ellipse cx="155" cy="124" rx="11" ry="32" transform={rightWing} />
+          </g>
+        )}
+        <path d={BODY} fill={C.body} />
+        <path d={BELLY} fill={C.belly} />
+        <Body clip={clip} has={has} />
+        {/* wings: the right one waves hello (mascot-wing in index.css) */}
+        <ellipse cx="45" cy="124" rx="11" ry="32" fill={C.body} transform={leftWing} />
+        <g className="mascot-wing">
+          <ellipse cx="155" cy="124" rx="11" ry="32" fill={C.body} transform={rightWing} />
+        </g>
+        <Face mood={face} />
+        <Neck has={has} />
+        {has('glasses') && <Glasses />}
+        <Head has={has} />
+        {holding === 'telescope' && <Telescope />}
       </g>
-      <Face mood={face} />
-      <Neck has={has} />
-      {has('glasses') && <Glasses />}
-      <Head has={has} />
-      {holding === 'telescope' && <Telescope />}
+      {pose === 'swim' && (
+        <g fill={C.white} stroke={C.sea} strokeWidth="2" opacity="0.9">
+          {/* bubbles ahead of the beak */}
+          <circle cx="184" cy="74" r="5" />
+          <circle cx="193" cy="58" r="3.5" />
+        </g>
+      )}
       {sitting && (
         <>
           {/* sitting on an edge: the feet hang down in front */}

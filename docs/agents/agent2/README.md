@@ -13,7 +13,8 @@ decided) and `emil-design-eng` (how motion feels).
 | (a) tokens + rules R1–R10 in `docs/frontend-design.md` | `lead/ui-aquarium-tokens` | Done |
 | (b) motion and colour faults F1–F13 (`assets-motion.md` §1) | `lead/ui-aquarium-tokens` | Done (one commit per fix or pair) |
 | (c) fluid tank window, chat backdrop, penguin actor (enter → idle, reactions), scene settings | `lead/ui-aquarium-scene` (on top of the tokens branch) | First version: scenes for dashboard, schedule, exams, library, progress, shop, settings, chat; quiet tank for focus pages |
-| (d) richer scenes page by page, auth/landing/onboarding scenes, new poses (toboggan, swim, dive) | — | Next |
+| (d) new poses (toboggan, swim, dive) used in the acts, dark-theme moonlight rim, auth entrance / landing / onboarding scenes | `lead/ui-aquarium-scene` | Done (pose review sheet: `frontend/e2e/poses.html`) |
+| SET-07 scene level on the account (`StudyPreferences.aquarium_scene`, schema v1.17); chat switch stays on the device (no account field) | `lead/set-07-scene-setting-account` (scene branch + `lead/schema-teaching-protocols`) | Done (`frontend/e2e/scene-setting.mjs`) |
 | (e) Agent 1's chat parts | — | Last |
 
 Test loop: `frontend/e2e/visual.mjs` (headless Chrome via Playwright, 360/1280/3440, light/dark,

@@ -17,7 +17,9 @@ import { chromium } from '@playwright/test'
 const BASE = process.env.E2E_BASE ?? 'http://localhost:5181'
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
-const label = args.find((a) => !a.startsWith('--')) ?? new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')
+const label =
+  args.find((a) => !a.startsWith('--')) ??
+  new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')
 const opt = (name, fallback) => {
   const hit = args.find((a) => a.startsWith(`--${name}=`))
   return hit ? hit.split('=')[1].split(',') : fallback
@@ -33,6 +35,7 @@ const VIEWS = {
   progress: '/progress',
   shop: '/shop',
   settings: '/settings',
+  onboarding: '/onboarding',
   signin: '/signin',
   landing: '/',
 }
@@ -102,7 +105,13 @@ for (const width of widths) {
               .withRules(['color-contrast', 'button-name', 'link-name', 'image-alt', 'label'])
               .analyze()
             for (const v of axe.violations)
-              fail(where, `axe ${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' ; ')}`)
+              fail(
+                where,
+                `axe ${v.id}: ${v.nodes
+                  .slice(0, 3)
+                  .map((n) => n.target.join(' '))
+                  .join(' ; ')}`,
+              )
           }
 
           // Reduced motion: only opacity may animate, nothing loops forever
@@ -114,9 +123,15 @@ for (const width of widths) {
                 .map((a) => {
                   const t = a.effect?.getTiming?.() ?? {}
                   const props = (a.effect?.getKeyframes?.() ?? []).flatMap((k) =>
-                    Object.keys(k).filter((p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p)),
+                    Object.keys(k).filter(
+                      (p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p),
+                    ),
                   )
-                  return { name: a.animationName ?? a.transitionProperty ?? '', iterations: t.iterations, props: [...new Set(props)] }
+                  return {
+                    name: a.animationName ?? a.transitionProperty ?? '',
+                    iterations: t.iterations,
+                    props: [...new Set(props)],
+                  }
                 })
                 // movement is never allowed; an endless loop only as an opacity-only loader
                 .filter((a) => a.props.some((p) => p !== 'opacity')),
@@ -126,13 +141,18 @@ for (const width of widths) {
 
           // The penguin never takes a click: the Ask button's centre hits the button
           const blocked = await page.evaluate(() => {
-            const ask = [...document.querySelectorAll('button')].find((b) =>
-              b.closest('.fixed') && b.querySelector('svg') && b.className.includes('rounded-full bg-accent'),
+            const ask = [...document.querySelectorAll('button')].find(
+              (b) =>
+                b.closest('.fixed') &&
+                b.querySelector('svg') &&
+                b.className.includes('rounded-full bg-accent'),
             )
             if (!ask || !ask.offsetParent) return null
             const r = ask.getBoundingClientRect()
             const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-            return hit && (hit === ask || ask.contains(hit)) ? null : (hit?.outerHTML ?? 'nothing').slice(0, 120)
+            return hit && (hit === ask || ask.contains(hit))
+              ? null
+              : (hit?.outerHTML ?? 'nothing').slice(0, 120)
           })
           if (blocked) fail(where, `Ask button covered by ${blocked}`)
 
@@ -143,14 +163,18 @@ for (const width of widths) {
             const content = document.querySelector('main .page-enter')
             if (!band || !content) return { band: false }
             const actor = band.querySelector('.penguin-actor')
-            const actorShown = !!actor && getComputedStyle(actor.parentElement).display !== 'none'
+            // rendered at all: a display:none ancestor leaves no boxes
+            const actorShown = !!actor && actor.getClientRects().length > 0
             const seat = [...document.querySelectorAll('.fixed svg')].some(
-              (s) => s.closest('.hidden.md\\:block') && getComputedStyle(s.closest('.hidden.md\\:block')).display !== 'none',
+              (s) =>
+                s.closest('.hidden.md\\:block') &&
+                getComputedStyle(s.closest('.hidden.md\\:block')).display !== 'none',
             )
             return {
               band: true,
               height: Math.round(band.getBoundingClientRect().height),
-              overlap: band.getBoundingClientRect().bottom > content.getBoundingClientRect().top + 0.5,
+              overlap:
+                band.getBoundingClientRect().bottom > content.getBoundingClientRect().top + 0.5,
               actorShown,
               seat,
             }
@@ -169,7 +193,9 @@ for (const width of widths) {
               const el = document.activeElement
               if (!el || el === document.body) return 'nothing focused'
               const s = getComputedStyle(el)
-              return s.outlineStyle === 'none' && s.boxShadow === 'none' ? `no ring on ${el.tagName}` : null
+              return s.outlineStyle === 'none' && s.boxShadow === 'none'
+                ? `no ring on ${el.tagName}`
+                : null
             })
             if (focus) fail(where, `focus: ${focus}`)
           }

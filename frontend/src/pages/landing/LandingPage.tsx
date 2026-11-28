@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../../api/client'
 import { useGuest } from '../../api/hooks/auth'
 import { useDemo } from '../../api/hooks/settings'
+import { SceneBand } from '../../components/aquarium/TankWindow'
 import { setLanguage } from '../../i18n'
 
 /** Public landing page (spec 1. Account). TODO (member 5): add the plan-view screenshot. */
@@ -87,6 +88,8 @@ export default function LandingPage() {
           </p>
         )}
       </main>
+      {/* The big glass: an iceberg above the water line; the penguin dives in (decorative) */}
+      <SceneBand scene="landing" className="h-[clamp(140px,18vw,340px)] shrink-0" />
     </div>
   )
 }
