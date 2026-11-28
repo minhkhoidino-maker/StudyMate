@@ -954,12 +954,16 @@ def next_suggestion(db: Session, user: UserRow) -> StudySuggestion:
     return StudySuggestion(kind=kind, task_id=best.id, reason=reason)
 
 
-def weak_topics(db: Session, user: UserRow, threshold: float = 0.6) -> list[str]:
-    """Topics with at least 3 answers and accuracy below the threshold (EXM-12, DSH-03)."""
-    from src.progress.service import topic_mastery
+def weak_topics(db: Session, user: UserRow) -> list[str]:
+    """Weak topics as the student wrote them, weakest first (EXM-12, DSH-03, CHT-13). The one rule
+    of the app (BUG-12): level < 70 % over the topic's last 10 answers of 30 days, the same as
+    the weak-topic exam (`exams.mastery`, EXM-20)."""
+    from src.exams import mastery
+    from src.exams.service import HISTORY_DAYS, answer_events
 
-    return [
-        t.topic
-        for t in topic_mastery(db, user)
-        if t.accuracy is not None and t.accuracy < threshold
-    ]
+    events = answer_events(db, user, utcnow() - timedelta(days=HISTORY_DAYS))
+    names: dict[str, str] = {}
+    for _, topic, _, _, _ in events:
+        names.setdefault(mastery.topic_key(topic), topic or "General")
+    levels = mastery.topic_levels([(topic, credit) for _, topic, credit, _, _ in events])
+    return [names[key] for key in mastery.weak_topics(levels)]
