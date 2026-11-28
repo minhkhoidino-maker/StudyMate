@@ -226,7 +226,7 @@ the lead's scaffold sessions (rows 1–11). Member 3 (Quan) first built in PR #4
 🟡 partly: an acceptance rule fails or is missing · ⬜ not built · ⏸ deferred or skipped by the lead
 
 Totals: ✅ 92 · 🟡 4 · ⬜ 3 · ⏸ 3 = 102 (after LIB-11 was dropped on 2026-11-26, row 105).
-Since 2026-11-27: ✅ 92 · 🟡 4 · ⬜ 10 · ⏸ 3 = 109 (seven new use cases, not built).
+Since 2026-11-27: ✅ 99 · 🟡 4 · ⬜ 3 · ⏸ 3 = 109 (the seven new use cases were built on 2026-11-28; CHT-14, WEL-01 and WEL-02 are not built).
 
 | ID | Status | Built by | Notes from the 2026-11-20 check |
 |---|---|---|---|
@@ -241,7 +241,7 @@ Since 2026-11-27: ✅ 92 · 🟡 4 · ⬜ 10 · ⏸ 3 = 109 (seven new use cases
 | ACC-09 | ⏸ | – | Deferred by the lead (2026-10-26) |
 | ACC-10 | ✅ | Khôi (r4, r5) | |
 | ACC-11 | ✅ | Khôi (r3); Phong (r18) | |
-| ACC-12 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
+| ACC-12 | ✅ | Khôi ([#57](https://github.com/minhkhoidino-maker/StudyMate/pull/57), [#60](https://github.com/minhkhoidino-maker/StudyMate/pull/60), [#83](https://github.com/minhkhoidino-maker/StudyMate/pull/83)) | Built 2026-11-28; learner level kept on the account (ADR 0018) |
 | DSH-01 | ✅ | Khôi (r5) | |
 | DSH-02 | ✅ | Khôi (r5); Phong (r19, r21, r25) | |
 | DSH-03 | ✅ | Khôi (r4, r5); Phong (r21, r25) | |
@@ -262,8 +262,8 @@ Since 2026-11-27: ✅ 92 · 🟡 4 · ⬜ 10 · ⏸ 3 = 109 (seven new use cases
 | CHT-12 | ✅ | Khôi (r5) | |
 | CHT-13 | ✅ | Khôi (r4, r5); Khôi (r49) | Fixed 2026-11-21 (r49): a new account takes the language chosen on the landing page, and signing in switches the UI to the account language |
 | CHT-14 | ⬜ | Use case written by Khoa (r12) | Not built |
-| CHT-17 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
-| CHT-18 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
+| CHT-17 | ✅ | Khôi ([#60](https://github.com/minhkhoidino-maker/StudyMate/pull/60), [#83](https://github.com/minhkhoidino-maker/StudyMate/pull/83), [#84](https://github.com/minhkhoidino-maker/StudyMate/pull/84), [#88](https://github.com/minhkhoidino-maker/StudyMate/pull/88)) | Built 2026-11-28: lesson tab, `GET /chat/conversations/{id}/lesson` |
+| CHT-18 | ✅ | Khôi ([#60](https://github.com/minhkhoidino-maker/StudyMate/pull/60), [#83](https://github.com/minhkhoidino-maker/StudyMate/pull/83)) | Built 2026-11-28 (ADR 0018) |
 | SCH-01 | ✅ | Khôi (r5); Phong (r17, r22, r24, r37, r38) | |
 | SCH-02 | ✅ | Khôi (r4, r5); Phong (r30, r32–36) | |
 | SCH-03 | ✅ | Khôi (r4, r5); Phong (r17, r26, r27); Khôi (r49) | Fixed 2026-11-21 (r49): the untouched grid now counts as free time (see ACC-06); grid cells are read out with the day name ("Monday 06:00 Free") |
@@ -316,8 +316,8 @@ Since 2026-11-27: ✅ 92 · 🟡 4 · ⬜ 10 · ⏸ 3 = 109 (seven new use cases
 | LIB-11 | ⏸ | Khôi (r4); Quan (r104) | Dropped by the lead on 2026-11-26 (ADR 0015); removed in PR #46 and its follow-up (r105) |
 | LIB-12 | 🟡 | Khôi (r6) | Notes are kept in the browser only; the student cannot highlight text (only cited passages are highlighted) |
 | LIB-13 | ✅ | Khôi (r7) | |
-| LIB-14 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
-| LIB-15 | ⬜ | – | Added 2026-11-27 (ADR 0018); not built |
+| LIB-14 | ✅ | Khôi ([#83](https://github.com/minhkhoidino-maker/StudyMate/pull/83)) | Built 2026-11-28 (code files upload and read) |
+| LIB-15 | ✅ | Khôi ([#83](https://github.com/minhkhoidino-maker/StudyMate/pull/83)) | Built 2026-11-28: prompt `read_diagram.md`; the PR title names LIB-14 only |
 | PRG-01 | ✅ | Khôi (r4, r5) | |
 | PRG-02 | ✅ | Khôi (r4, r5); Khoa (r43) | |
 | PRG-03 | 🟡 | Khôi (r4, r5) | The course card opens the Schedule but does not filter it by course |
@@ -330,12 +330,12 @@ Since 2026-11-27: ✅ 92 · 🟡 4 · ⬜ 10 · ⏸ 3 = 109 (seven new use cases
 | NTF-02 | ✅ | Khôi (r4) | |
 | NTF-03 | ✅ | Khôi (r5); Khôi (r49) | Fixed 2026-11-21 (r49): texts follow the account language, which now matches the UI (see CHT-13) |
 | NTF-04 | ⏸ | – | Skipped by the lead (r8) |
-| NTF-05 | ⬜ | – | Added 2026-11-27; not built |
+| NTF-05 | ✅ | Khôi ([#65](https://github.com/minhkhoidino-maker/StudyMate/pull/65)) | Built 2026-11-28 with the NTF-02 deadline alerts |
 | SET-01 | ✅ | Khôi (r1, r5); Khôi (r49) | Fixed 2026-11-21 (r49): an active course code can't be added twice (warning while typing, `COURSE_CODE_TAKEN` from the server); colour buttons have names |
 | SET-02 | ✅ | Khôi (r5); Phong (r21, r24, r25) | |
 | SET-03 | ✅ | Khôi (r5); Phong (r38); Khôi (r49) | Fixed 2026-11-21 (r49): the landing-page language is saved to a new account |
 | SET-04 | ✅ | Khôi (r4, r5) | |
 | SET-05 | ✅ | Khôi (r5) | |
-| SET-07 | ⬜ | – | Added 2026-11-27 (ADR 0017); not built |
+| SET-07 | ✅ | Khôi ([#58](https://github.com/minhkhoidino-maker/StudyMate/pull/58), [#82](https://github.com/minhkhoidino-maker/StudyMate/pull/82)) | Built 2026-11-28: scene setting saved on the account (ADR 0017) |
 | WEL-01 | ⬜ | Use case written by Khoa (r12) | Not built, no owner |
 | WEL-02 | ⬜ | Use case written by Khoa (r12) | Not built, no owner |

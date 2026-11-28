@@ -43,8 +43,8 @@ becomes real when it is approved and built through the normal workflow in [AGENT
 | [IDEA-004](#idea-004-the-chat-ai-as-teacher-and-supporter) | The chat AI as teacher and supporter | Khoa (M4) | 2026-11-20 | In progress (built, waiting for review) | Khoa (M4) |
 | [IDEA-005](#idea-005-the-students-own-ai-key) | The student's own AI key | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (built, waiting for review) | Khoa (M4) |
 | [IDEA-006](#idea-006-canh-cut-everywhere-livelier-pages-and-a-bigger-shop) | Cánh Cụt everywhere, livelier pages and a bigger shop | Team meeting (lead), written by Khoa (M4) | 2026-11-23 | In progress (Phase 1 built, waiting for review; Phases 2–5 after the demo; Agent 2 takes over Phases 2–3 with Khoa) | Khoa (M4) |
-| [IDEA-007](#idea-007-teaching-protocols-for-the-apps-ai) | Teaching protocols for the app's AI | Khôi (lead) | 2026-11-27 | In progress (Phase 1 research done, waiting for the lead's review) | Khôi (lead) |
-| [IDEA-008](#idea-008-penguin-aquarium-redesign) | Penguin-aquarium redesign | Khôi (lead) | 2026-11-27 | In progress (Phase 1 spec done; Phase 2 tokens started on `lead/ui-aquarium-tokens`) | Khôi (lead) |
+| [IDEA-007](#idea-007-teaching-protocols-for-the-apps-ai) | Teaching protocols for the app's AI | Khôi (lead) | 2026-11-27 | Done (merged in [PRs #56–#58 and #60](https://github.com/minhkhoidino-maker/StudyMate/pulls) and [#83–#88](https://github.com/minhkhoidino-maker/StudyMate/pulls), 2026-11-28) | Khôi (lead) |
+| [IDEA-008](#idea-008-penguin-aquarium-redesign) | Penguin-aquarium redesign | Khôi (lead) | 2026-11-27 | Done (merged in [PRs #79–#82](https://github.com/minhkhoidino-maker/StudyMate/pulls), 2026-11-28) | Khôi (lead) |
 | [IDEA-009](#idea-009-drag-to-ask-chat-from-anywhere) | Drag-to-ask: chat from anywhere | Hà (M5) | 2026-11-27 | Proposed (postponed by the lead) | – |
 
 ## How to add an idea
@@ -470,7 +470,7 @@ nothing here may hide content, block a click or play sound by default.
 |---|---|
 | Proposed by | Khôi (lead), researched by Agent 1 (a Claude Code sub-agent of the lead's session) |
 | Date | 2026-11-27 |
-| Status | **In progress: Phase 1 (research and draft cards) done on Agent 1's branch, waiting for the lead's review. No code, schema or prompt changed yet** |
+| Status | **Done: all phases merged. PRs [#56](https://github.com/minhkhoidino-maker/StudyMate/pull/56), [#57](https://github.com/minhkhoidino-maker/StudyMate/pull/57), [#58](https://github.com/minhkhoidino-maker/StudyMate/pull/58), [#60](https://github.com/minhkhoidino-maker/StudyMate/pull/60), [#83](https://github.com/minhkhoidino-maker/StudyMate/pull/83)–[#88](https://github.com/minhkhoidino-maker/StudyMate/pull/88), merged 2026-11-28** |
 | Owner | Khôi (lead) |
 | Branch | `worktree-agent-ac3b6d21a1ccbbe1e` (Phase 1, docs in `docs/agents/agent1/`) |
 | Checked against | commit `9e5fca1` |
@@ -522,6 +522,7 @@ from an official source.
 |---|---|---|
 | 2026-11-27 | Khôi (lead) with Claude Code (Agent 1) | Idea written down. Phase 1 on `worktree-agent-ac3b6d21a1ccbbe1e`: references, inventory, situations, framework, 14 cards, tool contracts, message parts. Docs only |
 | 2026-11-27 | Khôi (lead) | Decisions above recorded in ADRs 0016 and 0018 on `lead/docs-three-agent-project` |
+| 2026-11-28 | Khôi (lead) with Claude Code | Merged: #56 docs and decisions; #57 schema v1.17 (ACC-12, CHT-17, CHT-18, LIB-14, LIB-15); #58 schema v1.18 (chunk ids, scene switch); #60 protocol framework; #83 Phase 2 core (teaching protocols, lesson tab, code files, hardening); #84 and #88 lesson tab UI; #85 cards replace the old prompts (Phase 4); #86 LIB-03 AI file scan; #87 eval runners and red-team set 3. The Plan boxes above were not ticked: the PR titles do not show each phase one by one. The lead confirms the phases before this status is final |
 
 ---
 
@@ -531,7 +532,7 @@ from an official source.
 |---|---|
 | Proposed by | Khôi (lead), designed by Agent 2 (a Claude Code sub-agent of the lead's session) with the `ui-ux-pro-max` and `emil-design-eng` skills |
 | Date | 2026-11-27 |
-| Status | **In progress: Phase 1 (references and design spec) done on Agent 2's branch; Phase 2 (tokens) started on `lead/ui-aquarium-tokens`; nothing merged** |
+| Status | **Done: merged in [PRs #79–#82](https://github.com/minhkhoidino-maker/StudyMate/pulls) on 2026-11-28 (tokens, rules R1–R10 and motion fixes F1–F13; schedule contrast; penguin poses and scenes; SET-07 scene setting on the account)** |
 | Owner | Khôi (lead) |
 | Branch | `worktree-agent-a64accf895a0829f8` (Phase 1, docs in `docs/agents/agent2/`); `lead/ui-aquarium-tokens` (Phase 2, in Agent 2's worktree, not merged) |
 | Checked against | commit `9e5fca1` |
@@ -572,6 +573,7 @@ size, who draws the poses, and Playwright in `devDependencies`.
 |---|---|---|
 | 2026-11-27 | Khôi (lead) with Claude Code (Agent 2) | Idea written down. Phase 1 on `worktree-agent-a64accf895a0829f8`: 33 references, palette with a contrast table, 13 motion findings, the penguin state machine, R1–R10, test loop. Docs only; PR numbers fixed in a second commit |
 | 2026-11-27 | Khôi (lead) | Decisions above recorded in ADR 0017 on `lead/docs-three-agent-project` |
+| 2026-11-28 | Khôi (lead) with Claude Code | Merged: #79 tokens, rules R1–R10 and motion fixes F1–F13; #80 schedule past-day contrast; #81 penguin poses (toboggan, swim, dive), aquarium scenes and act frames; #82 SET-07 scene setting saved on the account. The Plan boxes above were not ticked: the PR titles do not show each phase one by one. The lead confirms the phases before this status is final |
 
 ---
 
