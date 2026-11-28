@@ -53,6 +53,7 @@ from src.models.tables import (
 )
 from src.retrieval.search import STOPWORDS, _fold, index_chunks, remove_chunks
 from src.safeguards.injection import scan_text
+from src.safeguards.source_tag import source_tag
 
 QUOTA_WARN_RATIO = 0.9  # LIB-09: the UI warns at 90 %
 SUMMARY_CHUNKS = 6
@@ -620,8 +621,7 @@ def file_summary(db: Session, user: UserRow, file_id: int) -> FileSummary:
         return FileSummary.model_validate(row.summary)
     chunks = _summary_chunks(db, row)
     sources = "\n".join(
-        f'<source id="{c.id}" file="{row.name}" page="{c.page}">\n{c.text}\n</source>'
-        for c in chunks
+        source_tag(c.text, id=c.id, file=row.name, page=c.page) for c in chunks
     )
     try:
         summary = get_llm().generate_json(
@@ -659,7 +659,7 @@ def _analyze_file(row: StoredFileRow, pages: list[str]) -> FileAnalysis | None:
     if not sample_pages:
         return None
     sources = "\n".join(
-        f'<source id="{p}" file="{row.name}" page="{p}">\n{text[:4000]}\n</source>'
+        source_tag(text[:4000], id=p, file=row.name, page=p)
         for p, text in enumerate(sample_pages, start=1)
         if text.strip()
     )

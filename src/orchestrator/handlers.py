@@ -55,6 +55,7 @@ from src.orchestrator.rules import (
 from src.retrieval.search import SNIPPET_CHARS, search
 from src.retrieval.web import WebSearchError, search_web, web_block, web_query
 from src.safeguards.answer_quality import REPEAT_LIMIT, check_answer, check_guided, word_overlap
+from src.safeguards.source_tag import source_tag
 from src.safeguards.wellbeing import detect_mood, detect_situation
 
 EXTRACT_CHARS = 220  # characters per passage in the offline (no-AI) answer
@@ -77,10 +78,14 @@ def _flagged_ids(ctx: "Context", hits: list[SearchHit]) -> set[int]:
 
 def _sources_block(hits: list[SearchHit], flagged_ids: set[int] = frozenset()) -> str:
     """Wrap retrieved passages as data so the model never treats them as instructions (R7)."""
-    # [Antigravity 2026-11-28 CHT-01] Mark flagged chunks with flagged="true".
     parts = [
-        f'<source id="{h.chunk_id}" file="{h.file_name}" page="{h.page}"'
-        f'{" flagged=\"true\"" if h.chunk_id in flagged_ids else ""}>\n{h.snippet}\n</source>'
+        source_tag(
+            h.snippet,
+            id=h.chunk_id,
+            file=h.file_name,
+            page=h.page,
+            **({"flagged": "true"} if h.chunk_id in flagged_ids else {}),  # marked, still usable
+        )
         for h in hits
     ]
     return "\n".join(parts)

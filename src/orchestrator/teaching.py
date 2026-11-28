@@ -114,7 +114,8 @@ from src.orchestrator.protocols import (
 )
 from src.retrieval.search import search
 from src.safeguards import protocol_checks as checks
-from src.safeguards.wellbeing import detect_situation  # [Antigravity 2026-11-28 CHT-14]
+from src.safeguards.source_tag import source_tag
+from src.safeguards.wellbeing import detect_situation
 
 if TYPE_CHECKING:
     from src.orchestrator.pipeline import Context
@@ -357,11 +358,15 @@ def source_tags(rows: list[tuple[ChunkRow, str]], chars: int) -> str:
     parts = []
     for chunk, name in rows:
         kind = chunk.kind or "text"
-        lines = f' lines="{chunk.line_start}-{chunk.line_end}"' if chunk.line_start else ""
-        flagged = ' flagged="true"' if chunk.flagged else ""
+        extra: dict[str, object] = {}
+        if chunk.line_start:
+            extra["lines"] = f"{chunk.line_start}-{chunk.line_end}"
+        if chunk.flagged:
+            extra["flagged"] = "true"
         parts.append(
-            f'<source id="{chunk.id}" file="{name}" page="{chunk.page}" kind="{kind}"'
-            f"{lines}{flagged}>\n{chunk.text[:chars]}\n</source>"
+            source_tag(
+                chunk.text[:chars], id=chunk.id, file=name, page=chunk.page, kind=kind, **extra
+            )
         )
     return "\n".join(parts)
 

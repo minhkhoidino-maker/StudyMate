@@ -78,7 +78,8 @@ from src.orchestrator.protocols import render_card  # [Antigravity 2026-11-28 CH
 from src.progress import rewards, shop
 from src.retrieval.crossref import find_question_references
 from src.retrieval.search import _fold, search
-from src.safeguards import protocol_checks as proto_checks  # [Antigravity 2026-11-28 CHT-14]
+from src.safeguards import protocol_checks as proto_checks
+from src.safeguards.source_tag import source_tag
 
 WORDS_PER_QUESTION = 150  # EXM-01: fewer words than this per question -> warn
 QUESTIONS_PER_CALL = 5
@@ -187,7 +188,7 @@ def _source_block(chunks: list[ChunkRow], names: dict[int, str]) -> str:
     parts = []
     for c in chunks:
         name = names.get(c.file_id, "")
-        parts.append(f'<source id="{c.id}" file="{name}" page="{c.page}">\n{c.text}\n</source>')
+        parts.append(source_tag(c.text, id=c.id, file=name, page=c.page))
     return "\n".join(parts)
 
 
@@ -1309,8 +1310,7 @@ def recheck_question(db: Session, user: UserRow, question_id: int) -> AnswerProp
     file = db.get(StoredFileRow, chunk.file_id)
     options = "".join(f"\n<option>{o}</option>" for o in row.options or [])
     request = (
-        f'<source id="{chunk.id}" file="{file.name if file else ""}" page="{chunk.page}">\n'
-        f"{chunk.text}\n</source>\n"
+        f"{source_tag(chunk.text, id=chunk.id, file=file.name if file else '', page=chunk.page)}\n"
         f'<question type="{row.type}">{row.text}</question>{options}'
     )
     try:
@@ -1395,7 +1395,7 @@ def explain_why(db: Session, user: UserRow, question_id: int, body: WhyRequest) 
         return WhyExplanation(text=cached, sentence=sentence, from_ai=True)
     parts = []
     if chunk is not None:
-        parts += [f'<source id="{chunk.id}" page="{chunk.page}">', chunk.text, "</source>"]
+        parts.append(source_tag(chunk.text, id=chunk.id, page=chunk.page))
     parts.append(f'<question type="{row.type}">{row.text}</question>')
     parts += [f"<option>{o}</option>" for o in row.options or []]
     parts.append(f"<correct_answer>{row.correct_answer.split('|')[0]}</correct_answer>")
