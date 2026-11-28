@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 
+import type { MascotPose } from '../Mascot'
+
 /**
  * The aquarium scenes (docs/agents/agent2/palette.md, "Per-page scenes"). Pure SVG drawn from
  * the --color-scene-* tokens, decorative only. Each scene has a water level (percent from the top
@@ -7,7 +9,17 @@ import type { CSSProperties, ReactNode } from 'react'
  * page-start act.
  */
 export type SceneId =
-  'dashboard' | 'schedule' | 'exams' | 'library' | 'progress' | 'shop' | 'settings' | 'chat'
+  | 'dashboard'
+  | 'schedule'
+  | 'exams'
+  | 'library'
+  | 'progress'
+  | 'shop'
+  | 'settings'
+  | 'chat'
+  | 'entrance'
+  | 'landing'
+  | 'onboarding'
 
 /** Which scene a route shows; null = a focus page with only a still water line ("quiet tank"). */
 export function sceneFor(pathname: string, search: string): SceneId | 'quiet' | null {
@@ -33,6 +45,10 @@ export type SceneSpec = {
   /** where the penguin stands at the end of its act, inside the content column */
   end: { right: string; bottom: string }
   props: ReactNode
+  /** extra poses shown in turn during the page-start act (styles/aquarium.css times them) */
+  actPoses?: MascotPose[]
+  /** the pose it rests in after the act (default: standing) */
+  rest?: MascotPose
 }
 
 const C = {
@@ -73,6 +89,7 @@ export const SCENES: Record<SceneId, SceneSpec> = {
   dashboard: {
     water: 62,
     end: { right: '4.5%', bottom: '34%' },
+    actPoses: ['toboggan', 'swim'],
     props: (
       <>
         {/* the shelf's flat top continues to the band's left edge, outside the column */}
@@ -112,6 +129,7 @@ export const SCENES: Record<SceneId, SceneSpec> = {
     water: 70,
     // standing at the tip of the board (the board scales with the band height)
     end: { right: 'calc(var(--band-h) * 1.6)', bottom: '43%' },
+    actPoses: ['swim'],
     props: (
       <Prop viewBox="0 0 260 100" style={{ right: 0, bottom: 0, height: '100%' }}>
         <path d="M150 30Q170 20 260 24V100H140Q132 60 150 30Z" fill={C.rock} />
@@ -148,6 +166,7 @@ export const SCENES: Record<SceneId, SceneSpec> = {
   progress: {
     water: 26,
     end: { right: '14%', bottom: '18%' },
+    actPoses: ['dive'],
     props: (
       <Prop viewBox="0 0 40 100" style={{ right: '3%', bottom: 0, height: '100%' }}>
         {[34, 46, 58, 70, 82, 94].map((y, i) => (
@@ -196,5 +215,67 @@ export const SCENES: Record<SceneId, SceneSpec> = {
     water: 0,
     end: { right: '6%', bottom: '10%' },
     props: null,
+  },
+  // Sign in / up / password: the entrance, an iceberg facade with a crevasse and a waterfall
+  entrance: {
+    water: 78,
+    end: { right: '58%', bottom: '20%' },
+    props: (
+      <Prop viewBox="0 0 360 100" style={{ right: 0, bottom: 0, height: '100%' }}>
+        <path d="M0 82L40 30L96 22L150 6L232 14L300 28L360 40V82Z" fill={C.ice} />
+        <path
+          d="M40 30L96 22L150 6L232 14L300 28L360 40"
+          stroke={C.snow}
+          strokeWidth="3"
+          fill="none"
+        />
+        {/* the crevasse and its waterfall */}
+        <path d="M150 6L136 82H170Z" fill={C.deep} opacity="0.55" />
+        <rect x="150" y="30" width="3" height="52" fill={C.caustic} opacity="0.75" />
+        <rect x="156" y="40" width="2" height="42" fill={C.caustic} opacity="0.5" />
+        <path d="M60 60H120M200 50H280" stroke={C.water} strokeWidth="2" opacity="0.5" />
+      </Prop>
+    ),
+  },
+  // Landing: the big glass. An iceberg above the water line, the deep tank below
+  landing: {
+    water: 48,
+    end: { right: '30%', bottom: '14%' },
+    actPoses: ['dive'],
+    rest: 'swim',
+    props: (
+      <>
+        <Prop viewBox="0 0 300 100" style={{ left: 0, bottom: 0, height: '100%' }}>
+          <path d="M0 48L30 18L80 10L120 22L170 48Z" fill={C.ice} />
+          <path d="M30 18L80 10L120 22" stroke={C.snow} strokeWidth="3" fill="none" />
+          <path d="M0 48H170L140 84L60 92L0 80Z" fill={C.ice} opacity="0.35" />
+        </Prop>
+        <Prop viewBox="0 0 120 100" style={{ right: '6%', bottom: 0, height: '100%' }}>
+          {[20, 44, 70].map((x, i) => (
+            <circle key={x} cx={x} cy={88 - i * 22} r={4 - i} fill={C.caustic} opacity="0.6" />
+          ))}
+        </Prop>
+      </>
+    ),
+  },
+  // Onboarding: the first swim. A pool deck on the left, the pool on the right; each step brings
+  // the penguin closer to the water (SceneBand's `shift`), the last step it swims.
+  onboarding: {
+    water: 62,
+    end: { right: '14%', bottom: '24%' },
+    props: (
+      <>
+        {/* the deck continues to the band's left edge, outside the column */}
+        <div
+          className="absolute right-full bottom-0 w-screen border-t-[3px] bg-scene-ice"
+          style={{ top: '50%', borderColor: C.snow }}
+        />
+        <Prop viewBox="0 0 400 100" style={{ left: 0, bottom: 0, height: '100%' }}>
+          <path d="M0 50H300V100H0Z" fill={C.ice} />
+          <path d="M0 50H300" stroke={C.snow} strokeWidth="3" />
+          <path d="M300 50V100" stroke={C.rock} strokeWidth="4" />
+        </Prop>
+      </>
+    ),
   },
 }

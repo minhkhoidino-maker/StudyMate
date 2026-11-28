@@ -1,7 +1,7 @@
 import { useReducedMotion } from 'motion/react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 
-import { Mascot, type MascotMood } from '../Mascot'
+import { Mascot, type MascotMood, type MascotPose } from '../Mascot'
 import { onPenguinReact } from './penguinBus'
 import { useSceneLevel, type SceneLevel } from './sceneSettings'
 import { SCENES, type SceneId } from './scenes'
@@ -59,7 +59,6 @@ export function TankWindow({
     )
   }
 
-  const spec = SCENES[scene]
   const moving = level === 'lively' && !reduced
 
   if (mode === 'backdrop') {
@@ -71,18 +70,56 @@ export function TankWindow({
   }
 
   return (
+    <div ref={box} className="-mx-4 -mt-6 mb-6 md:-mx-8 md:-mt-9 md:mb-8">
+      <SceneBand scene={scene} className="tank-window" />
+    </div>
+  )
+}
+
+/**
+ * One aquarium scene as a band: sky and water across its full width, the props and the penguin
+ * actor inside a centred content column. Used by the tank window and by the signed-out pages
+ * (auth entrance, landing) and onboarding; the caller gives the height (className/style).
+ * `shift` moves the penguin along (onboarding steps); `rest` overrides the pose it rests in.
+ */
+export function SceneBand({
+  scene,
+  className = '',
+  style,
+  shift,
+  rest,
+}: {
+  scene: SceneId
+  className?: string
+  style?: CSSProperties
+  shift?: string
+  rest?: MascotPose
+}) {
+  const [level] = useSceneLevel()
+  const reduced = useReducedMotion() ?? false
+  if (level === 'off') return null
+  const spec = SCENES[scene]
+  const moving = level === 'lively' && !reduced
+  return (
     <div
-      ref={box}
       aria-hidden
       data-scene={scene}
-      className="tank-window pointer-events-none relative -mx-4 -mt-6 mb-6 overflow-hidden md:-mx-8 md:-mt-9 md:mb-8"
+      className={`pointer-events-none relative overflow-hidden ${className}`}
+      style={style}
     >
       <Backdrop water={spec.water} />
       {moving && spec.water !== null && <WaterLife water={spec.water} />}
       <div className="relative mx-auto h-full max-w-6xl px-4 md:px-8">
         <div className="relative h-full">
           {spec.props}
-          <PenguinActor key={scene} scene={scene} level={level} reduced={reduced} />
+          <PenguinActor
+            key={scene}
+            scene={scene}
+            level={level}
+            reduced={reduced}
+            shift={shift}
+            rest={rest ?? spec.rest ?? 'stand'}
+          />
         </div>
       </div>
     </div>
@@ -230,10 +267,14 @@ function PenguinActor({
   scene,
   level,
   reduced,
+  shift,
+  rest,
 }: {
   scene: SceneId
   level: SceneLevel
   reduced: boolean
+  shift?: string
+  rest: MascotPose
 }) {
   const [state, setState] = useState<'enter' | 'idle'>(() => {
     const last = recent.get(scene) ?? 0
@@ -269,25 +310,57 @@ function PenguinActor({
     }
   }, [])
 
-  const { end } = SCENES[scene]
+  const { end, actPoses = [] } = SCENES[scene]
   const acting = state === 'enter'
+  const layered = acting && actPoses.length > 0
   return (
-    <div className={`absolute inset-0 hidden md:block ${acting ? `act-track act-${scene}` : ''}`}>
-      <div
-        className={`penguin-actor absolute aspect-square h-[58%] ${acting ? `act-pose act-${scene}-pose` : ''} ${
-          reaction && !reduced ? 'actor-hop' : ''
-        }`}
-        style={{ right: end.right, bottom: end.bottom }}
-      >
-        <Mascot
-          size={120}
-          mood={reaction ?? 'happy'}
-          greet={level === 'lively' && !reduced && !acting}
-          bubble="left"
-          lines="shop.chatLines"
-          className="block size-full [&_svg]:size-full"
-        />
+    // `shift` moves the whole penguin along with a transition (onboarding steps)
+    <div
+      className="actor-shift absolute inset-0 hidden md:block"
+      style={shift ? { transform: shift } : undefined}
+    >
+      <div className={`absolute inset-0 ${acting ? `act-track act-${scene}` : ''}`}>
+        <div
+          className={`penguin-actor absolute aspect-square h-[58%] ${acting ? `act-pose act-${scene}-pose` : ''} ${
+            reaction && !reduced ? 'actor-hop' : ''
+          }`}
+          style={{ right: end.right, bottom: end.bottom }}
+        >
+          {/* The resting pose; during an act with extra poses it waits (opacity) until the end */}
+          <Mascot
+            size={120}
+            pose={rest}
+            rim
+            mood={reaction ?? 'happy'}
+            greet={level === 'lively' && !reduced && !acting && rest === 'stand'}
+            bubble="left"
+            lines="shop.chatLines"
+            className={`block size-full [&_svg]:size-full ${layered ? `act-layer act-${scene}-rest` : ''}`}
+          />
+          {layered &&
+            actPoses.map((pose, i) => (
+              <Mascot
+                key={pose}
+                size={120}
+                pose={pose}
+                rim
+                className={`act-layer act-${scene}-l${i} absolute inset-0 size-full`}
+              />
+            ))}
+        </div>
       </div>
+    </div>
+  )
+}
+
+/** The entrance scene behind the sign-in, sign-up and password forms (bottom of the page). */
+export function EntranceScene() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-[clamp(120px,26vh,300px)]"
+    >
+      <SceneBand scene="entrance" className="h-full" />
     </div>
   )
 }

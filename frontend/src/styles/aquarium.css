@@ -49,6 +49,14 @@
   animation-duration: 9s;
 }
 
+/* The penguin's moonlight outline (Mascot rim): the night aquarium only */
+.mascot-rim {
+  display: none;
+}
+:root[data-theme='dark'] .mascot-rim {
+  display: inline;
+}
+
 /* A reaction: one small hop (penguinReact) */
 @keyframes actor-hop {
   0%,
@@ -105,16 +113,17 @@
 @keyframes act-dashboard-pose {
   0%,
   30% {
-    transform: rotate(78deg); /* lying on its belly, tobogganing */
+    transform: none; /* toboggan pose, flat on the shelf */
   }
-  50% {
-    transform: rotate(110deg);
+  44% {
+    transform: rotate(24deg); /* down the slope */
   }
-  75% {
-    transform: rotate(80deg); /* swimming */
+  60%,
+  80% {
+    transform: none; /* swim pose */
   }
   90% {
-    transform: rotate(-8deg);
+    transform: rotate(-6deg);
   }
   100% {
     transform: none;
@@ -184,12 +193,12 @@
 }
 @keyframes act-exams-pose {
   0% {
-    transform: rotate(-24deg);
+    transform: rotate(-80deg); /* swim pose pointing up: shooting out of the pool */
   }
   45% {
-    transform: rotate(12deg);
+    transform: rotate(-60deg);
   }
-  70%,
+  62%,
   100% {
     transform: none;
   }
@@ -257,14 +266,12 @@
   animation-name: act-dive;
 }
 @keyframes act-dive {
-  0% {
-    transform: none;
-  }
-  45% {
-    transform: rotate(160deg);
-  }
+  0%,
   100% {
-    transform: rotate(360deg);
+    transform: none; /* the dive pose is already head down */
+  }
+  50% {
+    transform: rotate(-10deg);
   }
 }
 
@@ -311,7 +318,148 @@
   animation-name: act-tilt;
 }
 
+/* Landing: dives off the iceberg through the water line and swims */
+.act-landing {
+  animation-name: act-landing;
+}
+@keyframes act-landing {
+  0% {
+    transform: translate(-58%, -40%); /* standing on the iceberg */
+  }
+  40% {
+    transform: translate(-44%, -10%);
+  }
+  70% {
+    transform: translate(-20%, 8%);
+  }
+  100% {
+    transform: none;
+  }
+}
+.act-landing-pose {
+  animation-name: act-dive;
+}
+
+/* Entrance and onboarding: a small hello tilt */
+.act-entrance-pose,
+.act-onboarding-pose {
+  animation-name: act-tilt;
+}
+
+/* Act poses (Mascot toboggan / swim / dive) are stacked layers; these show each in turn with a
+   short crossfade. -rest is the pose it ends in. */
+.act-layer {
+  animation-duration: var(--dur-scene);
+  animation-fill-mode: both;
+  animation-timing-function: linear;
+}
+.act-dashboard-l0 {
+  animation-name: layer-0-48;
+}
+.act-dashboard-l1 {
+  animation-name: layer-48-84;
+}
+.act-dashboard-rest {
+  animation-name: layer-from-84;
+}
+.act-exams-l0 {
+  animation-name: layer-0-60;
+}
+.act-exams-rest {
+  animation-name: layer-from-60;
+}
+.act-progress-l0,
+.act-landing-l0 {
+  animation-name: layer-0-76;
+}
+.act-progress-rest,
+.act-landing-rest {
+  animation-name: layer-from-76;
+}
+@keyframes layer-0-48 {
+  0%,
+  46% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes layer-48-84 {
+  0%,
+  46% {
+    opacity: 0;
+  }
+  50%,
+  82% {
+    opacity: 1;
+  }
+  86%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes layer-from-84 {
+  0%,
+  82% {
+    opacity: 0;
+  }
+  86%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes layer-0-60 {
+  0%,
+  58% {
+    opacity: 1;
+  }
+  62%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes layer-from-60 {
+  0%,
+  58% {
+    opacity: 0;
+  }
+  62%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes layer-0-76 {
+  0%,
+  74% {
+    opacity: 1;
+  }
+  78%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes layer-from-76 {
+  0%,
+  74% {
+    opacity: 0;
+  }
+  78%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Onboarding: each step walks the penguin closer to the pool */
+.actor-shift {
+  transition: transform var(--dur-celebrate) var(--ease-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .actor-shift {
+    transition: none;
+  }
   .caustic-drift,
   .actor-hop,
   .act-track,

@@ -3,13 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 
 import { useForgotPassword, useResetPassword } from '../../api/hooks/settings'
+import { EntranceScene } from '../../components/aquarium/TankWindow'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <main className="grid min-h-full place-items-center bg-frame px-4 py-12">
-      <div className="flex w-full max-w-sm flex-col gap-5 rounded-sheet bg-surface p-8">
+    <main className="relative grid min-h-full place-items-center overflow-hidden bg-frame px-4 py-12">
+      <EntranceScene />
+      <div className="flex w-full max-w-sm flex-col gap-5 relative rounded-sheet bg-surface p-8">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {children}
       </div>
