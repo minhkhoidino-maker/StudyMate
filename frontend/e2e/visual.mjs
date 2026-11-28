@@ -40,16 +40,36 @@ const VIEWS = {
   signup: '/signup',
   forgot: '/forgot-password',
   landing: '/',
+  // CHT-17: the side chat's lesson tab (mock lesson via route) and the sheet of every chat part
+  lesson: '/dashboard',
+  parts: '/e2e/parts.html',
 }
 const views = opt('views', Object.keys(VIEWS))
 const widths = opt('widths', ['360', '1280', '3440']).map(Number)
 const themes = quick ? ['light', 'dark'] : opt('themes', ['light', 'dark'])
 const langs = quick ? ['vi'] : opt('langs', ['vi', 'en'])
 const motions = quick ? ['no-preference'] : opt('motions', ['no-preference', 'reduce'])
-const PUBLIC = new Set(['signin', 'signup', 'forgot', 'landing'])
+const PUBLIC = new Set(['signin', 'signup', 'forgot', 'landing', 'parts'])
 
 const out = join(here, 'shots', label)
 mkdirSync(out, { recursive: true })
+
+// Open the Ask panel, send one message so a conversation exists, serve the mock lesson for it,
+// then switch to the Lesson tab (the stub provider has no lesson of its own).
+async function openLessonTab(page, lang) {
+  await page.route('**/api/v1/chat/conversations/*/lesson', async (route) => {
+    const { LESSON } = await page.evaluate(() => import('/src/pages/chat/parts/fixtures.ts'))
+    await route.fulfill({ json: LESSON })
+  })
+  await page
+    .getByRole('button', { name: lang === 'en' ? 'Ask StudyMate' : 'Hỏi StudyMate' })
+    .click()
+  await page.getByRole('dialog').getByRole('textbox').fill('hello')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1500)
+  await page.getByRole('tab', { name: lang === 'en' ? 'Lesson' : /Bài học/ }).click()
+  await page.waitForTimeout(400)
+}
 
 const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? 'chrome' })
 const results = []
@@ -91,7 +111,9 @@ for (const width of widths) {
           // Public pages redirect a signed-in user, so they run signed out
           await ctx.clearCookies()
           if (!PUBLIC.has(view)) await ctx.addCookies(storage.cookies)
-          await page.goto(BASE + VIEWS[view], { waitUntil: 'networkidle' })
+          const url = view === 'parts' ? `${VIEWS[view]}?theme=${theme}&lang=${lang}` : VIEWS[view]
+          await page.goto(BASE + url, { waitUntil: 'networkidle' })
+          if (view === 'lesson') await openLessonTab(page, lang)
           await page.waitForTimeout(motion === 'reduce' ? 600 : 2600) // let entries settle
           const file = `${view}-${width}-${theme}-${lang}${motion === 'reduce' ? '-reduced' : ''}.png`
           await page.screenshot({ path: join(out, file), fullPage: width < 3000 })
@@ -149,7 +171,7 @@ for (const width of widths) {
                 b.querySelector('svg') &&
                 b.className.includes('rounded-full bg-accent'),
             )
-            if (!ask || !ask.offsetParent) return null
+            if (!ask || !ask.offsetParent || document.querySelector('[role=dialog]')) return null
             const r = ask.getBoundingClientRect()
             const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
             return hit && (hit === ask || ask.contains(hit))

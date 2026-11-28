@@ -59,7 +59,7 @@ export function TermMark({ term, children }: { term: TermView; children: ReactNo
         <span
           role="tooltip"
           id={id}
-          className="term-pop absolute bottom-full left-0 z-20 mb-1.5 w-64 rounded-md bg-ink px-3 py-2 text-left text-sm font-normal not-italic text-surface shadow-lg"
+          className="term-pop absolute bottom-full left-0 z-20 mb-1.5 w-64 max-w-[80vw] rounded-md bg-ink px-3 py-2 text-left text-sm font-normal not-italic text-surface shadow-lg"
         >
           <span className="block font-semibold">{term.term}</span>
           <span className="block">{term.definition}</span>
