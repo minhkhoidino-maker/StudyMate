@@ -699,7 +699,7 @@ def _session_create_card(ctx: "Context", now: datetime) -> Response:
     ]
     codes = actions._course_codes(ctx.db, ctx.user)
     matches = actions.match_tasks(text, open_tasks, codes)
-    task = matches[0] if matches else (open_tasks[0] if open_tasks else None)
+    task = matches[0] if matches else None
     low = text.lower()
     day = quick_add._find_date(low, now.date()) or (now.date() + timedelta(days=1))
     part_of_day = actions._part_of_day(text)
@@ -709,16 +709,28 @@ def _session_create_card(ctx: "Context", now: datetime) -> Response:
         start_str, end_str = "14:00:00", "15:00:00"
     else:
         start_str, end_str = "09:00:00", "10:00:00"
-    card = ActionCard(
-        type=ActionType.session_create,
-        payload={
-            "task_id": task.id if task is not None else None,
-            "task_title": task.title if task is not None else text.strip()[:120],
-            "on_date": day.isoformat(),
-            "start": start_str,
-            "end": end_str,
-        },
-    )
+
+    def session_card(chosen: "TaskRow | None") -> ActionCard:
+        return ActionCard(
+            type=ActionType.session_create,
+            payload={
+                "task_id": chosen.id if chosen is not None else None,
+                "task_title": chosen.title if chosen is not None else text.strip()[:120],
+                "on_date": day.isoformat(),
+                "start": start_str,
+                "end": end_str,
+            },
+        )
+
+    if task is None and open_tasks:
+        # No task was named: never bind the session to an arbitrary one, the student picks.
+        options = [
+            {"label": t.title, "card": session_card(t).model_dump(mode="json")}
+            for t in open_tasks[: actions.MAX_OPTIONS]
+        ]
+        card = ActionCard(type=ActionType.task_pick, payload={"options": options})
+    else:
+        card = session_card(task)
     return Response(
         route=Route.planner,
         text=msg("session_create_card", ctx.lang),
@@ -745,7 +757,7 @@ def plan_by_chat(ctx: "Context") -> Response:
     if intent is not None and intent.op is not None:
         return chat_action(ctx, intent)
 
-    # [Antigravity 2026-11-28 CHT-14] Single-session scheduling returns session_create card (S22).
+    # Single-session scheduling returns a session_create card (S22).
     if _SINGLE_SESSION_RE.search(ctx.request.text):
         return _session_create_card(ctx, now)
 
