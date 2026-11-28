@@ -323,6 +323,10 @@ def check_cram_turn(
     return failed
 
 
+# (x-2)(x-3) = 0: a solved-out factorisation (two factors with a variable, set to zero)
+_FACTORISED = re.compile(r"\([^()]*[A-Za-z][^()]*\)\s*\([^()]*[A-Za-z][^()]*\)\s*\$?\s*=\s*0")
+
+
 def check_solve_turn(
     text: str,
     turn: str,
@@ -347,6 +351,8 @@ def check_solve_turn(
         too_long = any(len(b.strip().splitlines()) > MAX_CODE_LINES for b in blocks)
         if too_long or any(leaks(b, reference_solution) for b in blocks if b.strip()):
             failed.append("no_leak")
+        if turn in ("overview", "try") and _FACTORISED.search(text):
+            failed.append("no_leak")  # hint first: no factorised answer before an attempt
     files = [f for f in ref_files if f]
     if turn == "try" and files and not any(fold(f) in fold(text) for f in files):
         failed.append("reference_named")
