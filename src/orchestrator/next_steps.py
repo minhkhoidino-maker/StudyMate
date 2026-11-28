@@ -18,6 +18,13 @@ FILLER = set(
     "can you could".split()
 )
 
+# Words of a statement or an answer, not of a subject: "Chưa học gì", "mình không biết" (E2E-09)
+NOT_A_TOPIC = set(
+    "chưa không chẳng chả gì mình tôi em ừ ừm vâng dạ ok okay rồi i i'm im we you "
+    "my me haven't havent don't dont didn't nothing yes no yeah sure thanks thank hello hi "
+    "not never".split()
+)
+
 _LEAD = re.compile(
     r"^\s*(bạn\s+|hãy\s+|làm ơn\s+|cho\s+(mình|tôi|em)\s+hỏi\s+)*"
     r"((giải\s+thích(\s+(giúp|cho|giùm)(\s+(mình|tôi|em))?)?|so\s+sánh|nói\s+về|tìm\s+hiểu(\s+về)?|"
@@ -48,7 +55,8 @@ def topic_of(question: str) -> str:
     words = text.split()
     if not words or len(words) > MAX_TOPIC_WORDS:
         return ""
-    if all(w.lower().strip(",.?!") in FILLER for w in words):
+    folded = [w.lower().strip(",.?!") for w in words]
+    if all(w in FILLER for w in folded) or any(w in NOT_A_TOPIC for w in folded):
         return ""
     return text
 
