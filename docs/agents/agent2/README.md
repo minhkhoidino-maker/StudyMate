@@ -6,6 +6,26 @@ Phase 1 = references and a design spec only. **No app code, token or rule is cha
 Written 2026-11-27 with Claude Code, using the `ui-ux-pro-max` skill (design guide, as the lead
 decided) and `emil-design-eng` (how motion feels).
 
+## Build status (2026-11-27, Phase 2 started after the lead's approval)
+
+| Step | Branch | State |
+|---|---|---|
+| (a) tokens + rules R1–R10 in `docs/frontend-design.md` | `lead/ui-aquarium-tokens` | Done |
+| (b) motion and colour faults F1–F13 (`assets-motion.md` §1) | `lead/ui-aquarium-tokens` | Done (one commit per fix or pair) |
+| (c) fluid tank window, chat backdrop, penguin actor (enter → idle, reactions), scene settings | `lead/ui-aquarium-scene` (on top of the tokens branch) | First version: scenes for dashboard, schedule, exams, library, progress, shop, settings, chat; quiet tank for focus pages |
+| (d) richer scenes page by page, auth/landing/onboarding scenes, new poses (toboggan, swim, dive) | — | Next |
+| (e) Agent 1's chat parts | — | Last |
+
+Test loop: `frontend/e2e/visual.mjs` (headless Chrome via Playwright, 360/1280/3440, light/dark,
+vi/en, reduced motion, axe, "penguin never takes a click", one actor, band never overlaps
+content). Screenshots go to `frontend/e2e/shots/` (git-ignored).
+
+The lead's answers to the Phase 1 questions: references and pool-blue accent approved; new tokens
+yes; band fluid from 360 px to 3440 px; chat scene as a transparent layer with an on/off switch;
+scene level stored on the account (device fallback until the schema field exists); R1–R10
+accepted; Agent 2 draws the poses; Playwright and axe added; build order approved; drag-to-ask
+postponed (fishing-line idea dropped for now).
+
 ## Files
 
 | File | What it is |

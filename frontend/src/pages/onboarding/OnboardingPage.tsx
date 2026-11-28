@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router'
 import { useMe, useUpdateMe } from '../../api/hooks/auth'
 import { useUploadFile } from '../../api/hooks/library'
 import { useCourses } from '../../api/hooks/settings'
+import { SceneBand } from '../../components/aquarium/TankWindow'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { DUR, EASE_OUT, panelOut } from '../../lib/motion'
@@ -44,7 +45,18 @@ export default function OnboardingPage() {
 
   return (
     <main className="min-h-full bg-frame px-4 py-10">
-      <div className="mx-auto flex max-w-3xl flex-col gap-6 rounded-sheet bg-surface p-6 md:p-10">
+      <div className="mx-auto flex max-w-3xl flex-col gap-6 overflow-hidden rounded-sheet bg-surface p-6 md:p-10">
+        {/* The first swim: each step walks the penguin closer to the pool; at the last it swims */}
+        <SceneBand
+          scene="onboarding"
+          className="-mx-6 -mt-6 h-[clamp(72px,10vw,140px)] shrink-0 md:-mx-10 md:-mt-10"
+          shift={
+            step < STEPS.length - 1
+              ? `translate(${-(STEPS.length - 1 - step) * 14}%, -21%)`
+              : undefined
+          }
+          rest={step < STEPS.length - 1 ? 'stand' : 'swim'}
+        />
         <header className="flex flex-col gap-3">
           <p className="text-sm text-muted tabular-nums">
             {t('onboarding.step', { n: step + 1, total: STEPS.length })}

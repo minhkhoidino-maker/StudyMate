@@ -14,5 +14,6 @@ await page.goto(`${BASE}/${path.replace(/^\/+/, '')}`, { waitUntil: 'networkidle
 await page.waitForTimeout(2500)
 const axe = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()
 for (const v of axe.violations)
-  for (const n of v.nodes) console.log(n.target.join(' '), '\n  ', n.failureSummary?.replace(/\s+/g, ' '))
+  for (const n of v.nodes)
+    console.log(n.target.join(' '), '\n  ', n.failureSummary?.replace(/\s+/g, ' '))
 await browser.close()

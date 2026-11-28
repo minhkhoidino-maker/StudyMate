@@ -19,6 +19,9 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { useMe, useSignOut } from '../api/hooks/auth'
+import { TankWindow } from '../components/aquarium/TankWindow'
+import { useChatBackdrop, useSceneLevel } from '../components/aquarium/sceneSettings'
+import { sceneFor } from '../components/aquarium/scenes'
 import { CoinBadge } from '../components/CoinBadge'
 import { FocusTimer } from '../components/FocusTimer'
 import { NotificationBell } from '../components/NotificationBell'
@@ -93,6 +96,12 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(readCollapsed) // folded sidebar, this device
   const onChat = location.pathname.startsWith('/chat')
   const onShop = location.pathname.startsWith('/shop') // the shop already has the big penguin
+  const scene = sceneFor(location.pathname, location.search)
+  const [sceneLevel] = useSceneLevel()
+  const [chatBackdrop] = useChatBackdrop()
+  // One actor per screen: the band's penguin while the band is on screen, else the seat penguin
+  const [bandInView, setBandInView] = useState(false)
+  const showBand = scene !== null && scene !== 'chat' && sceneLevel !== 'off'
 
   useEffect(() => {
     if (user) applyTheme(user.theme)
@@ -216,9 +225,12 @@ export function AppShell() {
         </header>
 
         {/* Page sheet */}
-        <main className="mb-16 min-h-0 flex-1 overflow-y-auto bg-surface px-4 py-6 md:mb-2 md:mr-2 md:rounded-sheet md:px-8 md:py-9">
+        <main className="@container relative mb-16 min-h-0 flex-1 overflow-y-auto bg-surface px-4 py-6 md:mb-2 md:mr-2 md:rounded-sheet md:px-8 md:py-9">
+          {/* The tank window: this page's aquarium scene (decorative, scrolls away with the page) */}
+          {showBand && scene && <TankWindow key={scene} scene={scene} onInView={setBandInView} />}
+          {scene === 'chat' && chatBackdrop && <TankWindow scene="chat" mode="backdrop" />}
           {/* F9: every page enters the same way (CSS, so it stays smooth while the page loads) */}
-          <div key={location.pathname} className="page-enter mx-auto max-w-6xl pb-20">
+          <div key={location.pathname} className="page-enter relative mx-auto max-w-6xl pb-20">
             <Outlet />
           </div>
         </main>
@@ -271,15 +283,14 @@ export function AppShell() {
           </button>
           {/* Cánh Cụt sits on the button, sways, and now and then says something to ask (PRG-08).
               Not on phones: with its speech bubble it covered page content at 360 px. */}
-          {!onShop && !askOpen && (
+          {!onShop && !askOpen && !(showBand && bandInView) && (
             <span className="hidden md:block">
               <Mascot
                 size={76}
                 pose="sit"
-                greet
-                lines="shop.chatLines"
-                bubble="left"
-                className="sway pointer-events-none absolute right-2 bottom-[calc(100%-6px)]"
+                className={`pointer-events-none absolute right-2 bottom-[calc(100%-6px)] ${
+                  sceneLevel === 'lively' ? 'sway' : ''
+                }`}
               />
             </span>
           )}
