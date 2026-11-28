@@ -133,6 +133,7 @@ TEACH_PATTERNS = _rx(
     r"\b(dạy|giảng)\s+(cho\s+)?(tôi|mình|em|tớ|tui)\b",
     r"\bteach\s+me\b",
     r"\bhướng\s+dẫn\b.{0,30}\btừng\s+(bước|phần)\b",
+    r"^\s*học\s+.{1,100}\s+từng\s+(bước|phần)\s*$",  # the next-step chip "Học … từng bước"
 )
 
 

@@ -4,38 +4,43 @@ import { Link } from 'react-router'
 
 import { groupSources, sourceHref, type SourceRef } from '../../lib/chat'
 
-/** File sources under an answer: one compact chip per file with its cited pages; the file name
- *  shows on hover or keyboard focus, and each page opens the Library there (CHT-01, CHT-03). */
+/** File sources under an answer, labelled: "From your files", then one chip per file with its
+ *  name and the cited pages ("p. 2, 3" / "tr. 2, 3"); each page opens the Library there
+ *  (CHT-01, CHT-03). */
 export function SourceChips({ sources }: { sources: SourceRef[] }) {
   const { t } = useTranslation()
   if (sources.length === 0) return null
   return (
-    <ul aria-label={t('chat.sources')} className="flex flex-wrap gap-2">
-      {groupSources(sources).map((group) => (
-        <li
-          key={group.fileId}
-          className="group/src relative inline-flex max-w-full items-center gap-0.5 rounded-full bg-surface-2 py-0.5 pr-1 pl-2.5 text-sm"
-        >
-          <FileText size={14} strokeWidth={1.5} aria-hidden className="mr-1 shrink-0 text-muted" />
-          {group.pages.map((source) => (
-            <Link
-              key={source.page}
-              to={sourceHref(source)}
-              aria-label={t('chat.sourcePage', { file: group.fileName, page: source.page })}
-              className="pressable min-w-7 rounded-full px-1.5 py-0.5 text-center tabular-nums hover:bg-surface-3"
-            >
-              {source.page}
-            </Link>
-          ))}
-          <span
-            aria-hidden
-            translate="no"
-            className="pointer-events-none absolute bottom-full left-0 z-10 mb-1.5 hidden max-w-[min(20rem,80vw)] truncate rounded-md bg-ink px-2 py-1 text-xs text-surface shadow-lg group-focus-within/src:block group-hover/src:block"
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs text-muted">{t('chat.sourcesLabel')}</p>
+      <ul aria-label={t('chat.sources')} className="flex flex-wrap gap-2">
+        {groupSources(sources).map((group) => (
+          <li
+            key={group.fileId}
+            className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 py-0.5 pr-1.5 pl-2.5 text-sm"
           >
-            {group.fileName}
-          </span>
-        </li>
-      ))}
-    </ul>
+            <FileText size={14} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted" />
+            <span className="max-w-[14rem] truncate" title={group.fileName} translate="no">
+              {group.fileName}
+            </span>
+            <span className="shrink-0 text-muted">{t('chat.sourcePagesShort')}</span>
+            <span className="flex shrink-0 items-center">
+              {group.pages.map((source, i) => (
+                <span key={source.page} className="inline-flex items-center">
+                  <Link
+                    to={sourceHref(source)}
+                    aria-label={t('chat.sourcePage', { file: group.fileName, page: source.page })}
+                    className="pressable rounded-full px-1 py-0.5 text-center tabular-nums hover:bg-surface-3"
+                  >
+                    {source.page}
+                  </Link>
+                  {i < group.pages.length - 1 && <span aria-hidden>,</span>}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
