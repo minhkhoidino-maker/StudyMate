@@ -5,6 +5,7 @@ import {
   FileText,
   Footprints,
   Globe,
+  Wrench,
   GraduationCap,
   Info,
   Mic,
@@ -14,6 +15,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -35,6 +37,7 @@ import { hostOf } from '../../lib/chat'
 import { DUR, EASE_OUT, fastIn, fastOut } from '../../lib/motion'
 import { ActionCardView } from './ActionCards'
 import { ChatMarkdown } from './ChatMarkdown'
+import { knownParts, MessageParts } from './parts/MessageParts'
 import { SourceChips } from './SourceChips'
 
 type Turn = {
@@ -54,6 +57,10 @@ type Props = {
   onMissingConversation?: () => void
   initialFileId?: number | null
   initialText?: string | null
+  /** CHT-17: a jump picked in the lesson tab, sent as a chat turn with its choice value */
+  choiceRequest?: { id: number; label: string; choice: Model<'ChoiceAnswer'> } | null
+  /** CHT-17: open the lesson tab (the "See the plan" link of a unit progress line) */
+  onOpenTree?: () => void
 }
 
 /** A message rises from the composer (docs/agents/agent2/assets-motion.md, Chat). */
@@ -122,6 +129,8 @@ export function ChatThread({
   onMissingConversation,
   initialFileId = null,
   initialText = null,
+  choiceRequest = null,
+  onOpenTree,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [conversationId, setConversationId] = useState<number | null>(initialId)
@@ -142,6 +151,7 @@ export function ChatThread({
   const input = useRef<HTMLTextAreaElement>(null)
   const me = useMe()
   const send = useSendMessage()
+  const qc = useQueryClient()
   const history = useMessages(initialId)
   const suggestions = useSuggestions()
   const files = useFiles({})
@@ -252,7 +262,11 @@ export function ChatThread({
     }
   }
 
-  async function submit(value: string, guidedAsked = guided) {
+  async function submit(
+    value: string,
+    guidedAsked = guided,
+    choice: Model<'ChoiceAnswer'> | null = null,
+  ) {
     const trimmed = value.trim()
     if (!trimmed || send.isPending || waitingForFile) return
     const guidedNow = guidedAsked || ASKS_TO_BE_TAUGHT.test(trimmed)
@@ -266,6 +280,7 @@ export function ChatThread({
       attached_file_ids: attached,
       explain_level: level,
       guided: guidedNow,
+      choice, // CHT-17: a chip, quiz or tree press carries its value, not only its wording
     }
     let res: ChatResponse
     try {
@@ -288,12 +303,21 @@ export function ChatThread({
       setConversationId(res.conversation_id)
       onConversation?.(res.conversation_id)
     }
+    void qc.invalidateQueries({ queryKey: ['lesson'] }) // the lesson tab follows each turn
     const streamed = send.finishLive(res) // same update as the new turn: the text never blinks
     setTurns((prev) => [
       ...prev,
       { role: 'assistant', text: res.text, response: res, messageId: res.message_id, streamed },
     ])
   }
+
+  const lastChoice = useRef(choiceRequest?.id)
+  useEffect(() => {
+    if (!choiceRequest || lastChoice.current === choiceRequest.id) return
+    lastChoice.current = choiceRequest.id
+    void submit(choiceRequest.label, guided, choiceRequest.choice)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choiceRequest])
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -410,7 +434,17 @@ export function ChatThread({
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <span className="text-sm font-semibold">{t('chat.assistant')}</span>
-                  <ChatMarkdown text={turn.text} sources={turn.response?.sources} />
+                  {knownParts(turn.response?.parts).length > 0 ? (
+                    <MessageParts
+                      parts={knownParts(turn.response?.parts)}
+                      text={<ChatMarkdown text={turn.text} sources={turn.response?.sources} />}
+                      live={i === turns.length - 1 && !send.isPending}
+                      onChoice={(label, choice) => void submit(label, guided, choice)}
+                      onOpenTree={onOpenTree}
+                    />
+                  ) : (
+                    <ChatMarkdown text={turn.text} sources={turn.response?.sources} />
+                  )}
                   <SourceChips sources={turn.response?.sources ?? []} />
                   {turn.response && (turn.response.web_sources ?? []).length > 0 && (
                     <ul aria-label={t('chat.webSources')} className="flex flex-wrap gap-2">
@@ -434,7 +468,10 @@ export function ChatThread({
                       ))}
                     </ul>
                   )}
-                  {turn.response?.action && <ActionCardView card={turn.response.action} />}
+                  {turn.response?.action &&
+                    !knownParts(turn.response.parts).some((p) => p.kind === 'action') && (
+                      <ActionCardView card={turn.response.action} />
+                    )}
                   {turn.response &&
                     turn.response.quick_replies.length > 0 &&
                     i === turns.length - 1 && (
@@ -493,13 +530,25 @@ export function ChatThread({
               <p className="grid items-center text-sm text-muted">
                 <AnimatePresence initial={false}>
                   <motion.span
-                    key={send.live.step ?? 'thinking'}
+                    key={`${send.live.steps.length}-${send.live.step ?? 'thinking'}`}
                     className="col-start-1 row-start-1"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1, transition: fastIn }}
                     exit={{ opacity: 0, transition: fastOut }}
                   >
-                    {send.live.step ? t(`chat.steps.${send.live.step}`) : t('chat.thinking')}
+                    {send.live.step === 'running_tool' ? (
+                      // CHT-17: the tool-running chip names what it is looking at
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-ink">
+                        <Wrench size={14} strokeWidth={1.75} aria-hidden />
+                        {t(`chat.tools.${send.live.tool ?? 'default'}`, {
+                          defaultValue: t('chat.tools.default'),
+                        })}
+                      </span>
+                    ) : send.live.step ? (
+                      t(`chat.steps.${send.live.step}`)
+                    ) : (
+                      t('chat.thinking')
+                    )}
                   </motion.span>
                 </AnimatePresence>
               </p>
