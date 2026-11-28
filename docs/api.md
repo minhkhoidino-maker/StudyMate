@@ -90,14 +90,14 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /auth/guest *public* | – → UserPublic 201 + 7-day cookie; new writable account with sample courses, tasks, free slots | ACC-11 | ✅ |
 | POST | /auth/signout | – → 204, cookie cleared | ACC-03 | ✅ |
 | GET | /auth/me | – → UserPublic | ACC-02 | ✅ |
-| PATCH | /auth/me | UserUpdate → UserPublic. `name`, `language`, `theme`, `onboarding_done`, `save_chat_history` may be left out but not sent as `null` (`422 VALIDATION_ERROR`) | ACC-07, SET-03 | ✅ |
+| PATCH | /auth/me | UserUpdate → UserPublic. `name`, `language`, `theme`, `onboarding_done`, `save_chat_history` may be left out but not sent as `null` (`422 VALIDATION_ERROR`). `learner_level` (primary / middle / high / university) sent here is the student's own choice: the server sets `learner_level_source` to `student`, so a later inferred guess never overwrites it; `null` clears both | ACC-07, SET-03, ACC-12 | ✅ |
 | POST | /auth/password/forgot *public* | PasswordForgot → 202 (always the same answer; link written to the server log, no mail server in the MVP) | ACC-05 | ✅ |
 | POST | /auth/password/reset *public* | PasswordReset → 204 (single use, 30 min; signs out every session) | ACC-05 | ✅ |
 | POST | /auth/demo *public* | – → UserPublic + cookie (read-only demo student; 404 "not available right now" until `python -m src.seed --demo`, the command is written to the server log, not shown to visitors) | ACC-08 | ✅ |
 | POST | /auth/email | EmailChange → UserPublic (needs the password) | ACC-07 | ✅ |
 | GET | /account/export | → application/zip (data.json + original files) | ACC-10 | ✅ |
 | POST | /account/delete | AccountDelete `{"confirm": "DELETE"}` → 204, cookie cleared; removes files, chunks, index rows, logs | ACC-10 | ✅ |
-| GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences. Fields other than `preferred_start`/`preferred_end` sent as `null` → `422 VALIDATION_ERROR`; a study window with `preferred_end` at or before `preferred_start` → `422 VALIDATION_ERROR` (a single end is checked against the stored start, and the reverse) | SET-02 | ✅ |
+| GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences. Fields other than `preferred_start`/`preferred_end` sent as `null` → `422 VALIDATION_ERROR`; a study window with `preferred_end` at or before `preferred_start` → `422 VALIDATION_ERROR` (a single end is checked against the stored start, and the reverse). `aquarium_scene` (lively / calm / off, default lively) is stored per account | SET-02, SET-07 | ✅ |
 | GET | /settings/ai-key | → AiKeyPublic or `null` (never the key; `key_hint` = last 4 characters) | IDEA-005 | ✅ |
 | PUT | /settings/ai-key | AiKeyCreate → AiKeyPublic. Reads the key's model list, picks `model` or the strongest one (`ai.model_rank`), makes one test call, then stores the key encrypted; a failing key is not stored (`AI_KEY_INVALID`, `AI_KEY_MODEL_UNKNOWN`, `AI_KEY_NO_MODEL`); refused while `SECRET_KEY` is the default (`AI_KEY_SECRET_NOT_SET`). PUT, PATCH and POST …/test count towards `AI_KEY_CHECKS_PER_HOUR` (`RATE_LIMITED`) | IDEA-005 | ✅ |
 | PATCH | /settings/ai-key | AiKeyUpdate → AiKeyPublic (another model of the saved key, tested first) | IDEA-005 | ✅ |

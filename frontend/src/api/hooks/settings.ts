@@ -37,11 +37,14 @@ export function useUpdateCourse() {
   })
 }
 
-/** Get study preferences (SET-02). */
-export function useStudyPrefs() {
+export const studyPrefsKey = ['study-prefs']
+
+/** Get study preferences (SET-02, SET-07). `enabled: false` skips it on signed-out pages. */
+export function useStudyPrefs({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: ['study-prefs'],
+    queryKey: studyPrefsKey,
     queryFn: () => api<StudyPreferences>('/settings/study-preferences'),
+    enabled,
   })
 }
 
@@ -52,7 +55,7 @@ export function useUpdateStudyPrefs() {
     mutationFn: (body: Model<'StudyPreferencesUpdate'>) =>
       api<StudyPreferences>('/settings/study-preferences', { method: 'PATCH', body }),
     onSuccess: (data) => {
-      qc.setQueryData(['study-prefs'], data)
+      qc.setQueryData(studyPrefsKey, data)
     },
   })
 }

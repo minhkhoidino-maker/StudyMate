@@ -219,7 +219,9 @@ export const SCENES: Record<SceneId, SceneSpec> = {
   // Sign in / up / password: the entrance, an iceberg facade with a crevasse and a waterfall
   entrance: {
     water: 78,
-    end: { right: '58%', bottom: '20%' },
+    // left of the form at every width: the form card is at most 384px wide and centred, the
+    // column is centred too, so 50% + 216px puts the penguin's right edge clear of the card
+    end: { right: 'calc(50% + 216px)', bottom: '20%' },
     props: (
       <Prop viewBox="0 0 360 100" style={{ right: 0, bottom: 0, height: '100%' }}>
         <path d="M0 82L40 30L96 22L150 6L232 14L300 28L360 40V82Z" fill={C.ice} />
