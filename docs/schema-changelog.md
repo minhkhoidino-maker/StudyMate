@@ -3,6 +3,16 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.20, 2026-11-28 (Agent for Khôi, lead): verdict of the AI file scan
+
+For the AI check of the upload safety scan (LIB-03), approved by the lead. Additive, no table
+change: the verdict is an LLM output model and is never stored. Marked `# v1.20` in the code.
+**Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `InjectionVerdict` (`verdict`: `"attack"` or `"benign"`, `reason`) | One cheap AI call per borderline passage returns it; the passage is flagged when the verdict is `attack`. The reason is kept out of answers and only used in the SafetyEvent detail (LIB-03) |
+
 ## v1.19, 2026-11-28 (Agent 1 for Khôi, lead): the pending unit quiz
 
 For CHT-17 (lesson tab and unit quizzes). Additive: two nullable columns on `lesson_states`,
