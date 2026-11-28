@@ -25,16 +25,19 @@ def ocr_path(path: Path) -> Path:
 
 
 def _split_text(text: str) -> list[str]:
+    """Cut plain text into "pages" of at most PAGE_CHARS, at the last line break when there is
+    one (LIB-02). Every pass consumes text, so it always ends (BUG-01); empty pages are dropped."""
     pages = []
     while text:
         if len(text) <= PAGE_CHARS:
             pages.append(clean_text(text))
             break
         split_idx = text.rfind("\n", 0, PAGE_CHARS)
-        if split_idx == -1:
+        if split_idx <= 0:  # no line break, or only one at the very start
             split_idx = PAGE_CHARS
         pages.append(clean_text(text[:split_idx]))
-        text = text[split_idx:]
+        text = text[split_idx:].lstrip("\n")
+    pages = [page for page in pages if page]
     return pages if pages else [""]
 
 
@@ -82,18 +85,7 @@ def extract_pages(path: Path, file_type: str) -> list[str]:
     elif file_type in ("txt", "md") or file_type in CODE_FILE_TYPES:
         # v1.17, LIB-14: code is read as plain text for now (pages cut at line ends); chunking
         # by lines with line_start/line_end comes with the library PR
-        text = path.read_text(encoding="utf-8", errors="replace")
-        pages = []
-        while text:
-            if len(text) <= PAGE_CHARS:
-                pages.append(clean_text(text))
-                break
-            split_idx = text.rfind("\n", 0, PAGE_CHARS)
-            if split_idx == -1:
-                split_idx = PAGE_CHARS
-            pages.append(clean_text(text[:split_idx]))
-            text = text[split_idx:]
-        return pages if pages else [""]
+        return _split_text(path.read_text(encoding="utf-8", errors="replace"))
 
     else:
         raise ValueError(f"unsupported file type: {file_type}")
