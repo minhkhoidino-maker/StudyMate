@@ -2,6 +2,7 @@
 
     python -m src.seed --demo         # (re)create the read-only demo student; rerun nightly
     python -m src.seed --drop-shared  # once, after a backup: delete the old shared library
+    python -m src.seed --reprocess docx  # once: re-read every DOCX into ~3000-character pages
 
 Course files come from eval/corpus/ (original notes written for this project, CC BY 4.0), so the
 demo and the retrieval benchmark use the same documents.
@@ -21,10 +22,14 @@ from src.core.config import get_settings
 from src.core.security import hash_password, new_token
 from src.db import SessionLocal, init_db
 from src.exams import service as exams
-from src.library.service import delete_shared_files, process_file
+from src.library.service import (
+    delete_shared_files,
+    delete_user_files,
+    process_file,
+    reprocess_files,
+)
 from src.models.schemas import ExamCreate, FileStatus
 from src.models.tables import (
-    ChunkRow,
     CourseRow,
     NotificationPreferencesRow,
     QuestionRow,
@@ -32,7 +37,6 @@ from src.models.tables import (
     UserRow,
 )
 from src.planner import service as planner
-from src.retrieval.search import remove_chunks
 
 CORPUS = Path(__file__).resolve().parent.parent / "eval" / "corpus"
 COURSE_OF_FILE = {"ct-": "CSC10014", "pt-": "CSC10002"}  # file prefix -> demo course code
@@ -61,20 +65,12 @@ def _store(path: Path, user_id: int, course_id: int | None) -> int:
     return file_id
 
 
-def _delete_user_files(db, user_id: int) -> None:
-    files = list(db.scalars(select(StoredFileRow).where(StoredFileRow.user_id == user_id)))
-    chunks = list(db.scalars(select(ChunkRow).where(ChunkRow.file_id.in_([f.id for f in files]))))
-    remove_chunks(db, chunks)
-    for f in files:
-        Path(f.storage_path).unlink(missing_ok=True)
-
-
 def seed_demo() -> None:
     """Recreate the demo student with courses, tasks, free time, files, a plan and an exam."""
     with SessionLocal() as db:
         old = db.scalar(select(UserRow).where(UserRow.is_demo.is_(True)))
         if old is not None:
-            _delete_user_files(db, old.id)
+            delete_user_files(db, old.id)
             db.delete(old)
             db.commit()
         user = UserRow(
@@ -159,13 +155,21 @@ def main() -> None:
         action="store_true",
         help="once, after a backup: delete the old shared course library (ADR 0015)",
     )
+    parser.add_argument(
+        "--reprocess",
+        choices=["docx", "pdf", "pptx", "txt", "md"],
+        help="process every ready file of this type again, keeping exam question sources",
+    )
     args = parser.parse_args()
-    if not (args.demo or args.drop_shared):
+    if not (args.demo or args.drop_shared or args.reprocess):
         parser.print_help()
         return
     init_db()
     if args.drop_shared:
         drop_shared()
+    if args.reprocess:
+        count = reprocess_files(args.reprocess)
+        print(f"Processed {count} {args.reprocess} file(s) again.")
     if args.demo:
         seed_demo()
 

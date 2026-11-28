@@ -20,7 +20,10 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
   ```json
   {"error": {"code": "EMAIL_TAKEN", "message": "This email is already registered", "details": null}}
   ```
-- **Demo account** (ACC-08): every non-GET request → `403 DEMO_READ_ONLY`, except chat and exam attempts.
+- **Demo account** (ACC-08): every non-GET request → `403 DEMO_READ_ONLY`, except chat (including
+  the plan preview a chat answer creates for its card), exam attempts, the shop
+  (`POST /progress/shop/buy`, `PUT /progress/wallet/equipped`) and marking notifications read
+  (`POST /notifications/{id}/read`, `POST /notifications/read-all`).
 
 ## Error codes
 
@@ -42,7 +45,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
 | INVALID_TOKEN | 400 | Password reset link unknown, used or expired (ACC-05) |
-| MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09) |
+| PLAN_REPLACED | 409 | "Add to schedule" on a preview that a newer plan replaced (only the newest preview is kept) (SCH-04, BUG-22) |
+| MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09); also a new busy or class slot whose planned sessions cannot be pushed to a later free time that day (SCH-03) |
 | SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
 | TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
 | FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/txt/md/png/jpg/jpeg/webp, or an image whose signature is not a real image |
@@ -50,6 +54,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | FILE_TOO_LARGE | 413 | > 20 MB (answer photos: > 8 MB) |
 | QUOTA_EXCEEDED | 413 | User storage full (LIB-09) |
 | FILE_NOT_READY | 409 | File still processing / failed |
+| FILE_NOT_FAILED | 409 | Retry asked for a file that is not `failed` (ready or still processing) (LIB-02) |
 | NOT_ENOUGH_CONTENT | 422 | Sources too short for N questions (EXM-01) |
 | EXAM_EMPTY | 409 | Publishing an exam with 0 questions (EXM-04) |
 | ATTEMPT_SUBMITTED | 409 | Changing a submitted attempt (also when a timed attempt ran out) |
@@ -72,6 +77,9 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | AI_UNAVAILABLE | 503 | Reading an answer photo failed because the AI is off or failed; the student types the answer (EXM-25) |
 | INTERNAL_ERROR | – | Only as the `code` of an `error` event on `POST /chat/stream`, when the server failed after the stream had started (the HTTP status was already 200; CHT-01, ADR 0014) |
 | NOT_IMPLEMENTED | 501 | Stub endpoint |
+| BAD_REQUEST | 400 | A request the framework rejects before any endpoint runs (e.g. a body that is not JSON) |
+| NOT_ALLOWED | 405 | The path exists but not with this HTTP method |
+| HTTP_ERROR | – | Any other framework HTTP error; the response keeps that error's own status |
 
 ## Auth & account (owner: lead)
 
@@ -82,14 +90,14 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /auth/guest *public* | – → UserPublic 201 + 7-day cookie; new writable account with sample courses, tasks, free slots | ACC-11 | ✅ |
 | POST | /auth/signout | – → 204, cookie cleared | ACC-03 | ✅ |
 | GET | /auth/me | – → UserPublic | ACC-02 | ✅ |
-| PATCH | /auth/me | UserUpdate → UserPublic. `learner_level` (primary / middle / high / university) sent here is the student's own choice: the server sets `learner_level_source` to `student`, so a later inferred guess never overwrites it; `null` clears both | ACC-07, SET-03, ACC-12 | ✅ |
+| PATCH | /auth/me | UserUpdate → UserPublic. `name`, `language`, `theme`, `onboarding_done`, `save_chat_history` may be left out but not sent as `null` (`422 VALIDATION_ERROR`). `learner_level` (primary / middle / high / university) sent here is the student's own choice: the server sets `learner_level_source` to `student`, so a later inferred guess never overwrites it; `null` clears both | ACC-07, SET-03, ACC-12 | ✅ |
 | POST | /auth/password/forgot *public* | PasswordForgot → 202 (always the same answer; link written to the server log, no mail server in the MVP) | ACC-05 | ✅ |
 | POST | /auth/password/reset *public* | PasswordReset → 204 (single use, 30 min; signs out every session) | ACC-05 | ✅ |
 | POST | /auth/demo *public* | – → UserPublic + cookie (read-only demo student; 404 "not available right now" until `python -m src.seed --demo`, the command is written to the server log, not shown to visitors) | ACC-08 | ✅ |
 | POST | /auth/email | EmailChange → UserPublic (needs the password) | ACC-07 | ✅ |
 | GET | /account/export | → application/zip (data.json + original files) | ACC-10 | ✅ |
 | POST | /account/delete | AccountDelete `{"confirm": "DELETE"}` → 204, cookie cleared; removes files, chunks, index rows, logs | ACC-10 | ✅ |
-| GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences. `aquarium_scene` (lively / calm / off, default lively) is stored per account; sent as `null` → `422 VALIDATION_ERROR` | SET-02, SET-07 | ✅ |
+| GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences. Fields other than `preferred_start`/`preferred_end` sent as `null` → `422 VALIDATION_ERROR`; a study window with `preferred_end` at or before `preferred_start` → `422 VALIDATION_ERROR` (a single end is checked against the stored start, and the reverse). `aquarium_scene` (lively / calm / off, default lively) is stored per account | SET-02, SET-07 | ✅ |
 | GET | /settings/ai-key | → AiKeyPublic or `null` (never the key; `key_hint` = last 4 characters) | IDEA-005 | ✅ |
 | PUT | /settings/ai-key | AiKeyCreate → AiKeyPublic. Reads the key's model list, picks `model` or the strongest one (`ai.model_rank`), makes one test call, then stores the key encrypted; a failing key is not stored (`AI_KEY_INVALID`, `AI_KEY_MODEL_UNKNOWN`, `AI_KEY_NO_MODEL`); refused while `SECRET_KEY` is the default (`AI_KEY_SECRET_NOT_SET`). PUT, PATCH and POST …/test count towards `AI_KEY_CHECKS_PER_HOUR` (`RATE_LIMITED`) | IDEA-005 | ✅ |
 | PATCH | /settings/ai-key | AiKeyUpdate → AiKeyPublic (another model of the saved key, tested first) | IDEA-005 | ✅ |
@@ -104,24 +112,24 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 |---|---|---|---|---|
 | GET | /courses?include_archived=false | → list[Course] | SET-01 | ✅ |
 | POST | /courses | CourseCreate → Course 201 (`COURSE_CODE_TAKEN` if an active course has this code) | SET-01, ACC-06 | ✅ |
-| PATCH | /courses/{id} | CourseUpdate → Course (`COURSE_CODE_TAKEN` when a new code or unarchiving clashes with an active course) | SET-01 | ✅ |
+| PATCH | /courses/{id} | CourseUpdate → Course (`COURSE_CODE_TAKEN` when a new code or unarchiving clashes with an active course; `code`, `name`, `credits`, `color`, `archived` sent as `null` → `422 VALIDATION_ERROR`) | SET-01 | ✅ |
 
 ## Schedule & dashboard (owner: member 2)
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
 | GET | /free-slots | → list[FreeSlot] | SCH-03 | ✅ |
-| PUT | /free-slots/weekly | list[FreeSlotCreate] (weekday set) → list[FreeSlot]; replaces all weekly slots (grid paint) | SCH-03, ACC-06 | ✅ |
-| POST | /free-slots | FreeSlotCreate → FreeSlot 201 (one-off exception) | SCH-03 | ✅ |
+| PUT | /free-slots/weekly | list[FreeSlotCreate] (weekday set) → list[FreeSlot]; replaces all weekly slots (grid paint); new busy/class time pushes planned sessions later that day, else 409 `MOVE_REJECTED` and nothing is saved | SCH-03, ACC-06 | ✅ |
+| POST | /free-slots | FreeSlotCreate → FreeSlot 201 (one-off exception); a busy/class slot pushes planned sessions later that day, else 409 `MOVE_REJECTED` | SCH-03 | ✅ |
 | PATCH | /free-slots/{id} | FreeSlotUpdate → FreeSlot (update course_id / label on class or busy slot) | SCH-03 | ✅ |
 | DELETE | /free-slots/{id} | → 204 | SCH-03 | ✅ |
 | GET | /tasks?status=&course_id= | → list[Task] | SCH-02 | ✅ |
 | POST | /tasks | TaskCreate → Task 201 | SCH-02, DSH-05 | ✅ |
 | POST | /tasks/parse | QuickAdd → ActionCard task_confirm (`payload.tasks`, `warnings`, `question`); saves nothing | DSH-05 | ✅ |
-| PATCH | /tasks/{id} | TaskUpdate → Task | SCH-08 | ✅ |
+| PATCH | /tasks/{id} | TaskUpdate → Task (a `deadline` without a time zone → `422 VALIDATION_ERROR`) | SCH-08 | ✅ |
 | DELETE | /tasks/{id} | → 204 (also deletes its future sessions) | SCH-08 | ✅ |
-| POST | /plans/generate | – → StudyPlan (accepted=false preview, incl. shortfalls) | SCH-04, SCH-05, SCH-07 | ✅ |
-| POST | /plans/{id}/accept | – → StudyPlan (accepted=true; replaces future unlocked sessions) | SCH-04 | ✅ |
+| POST | /plans/generate | – → StudyPlan (accepted=false preview, incl. shortfalls); older previews lose their sessions | SCH-04, SCH-05, SCH-07 | ✅ |
+| POST | /plans/{id}/accept | – → StudyPlan (accepted=true; replaces future unlocked sessions); 409 `PLAN_REPLACED` when a newer plan exists | SCH-04 | ✅ |
 | GET | /plans/current | → StudyPlan (latest accepted) or 404 | SCH-01 | ✅ |
 | GET | /sessions?start=YYYY-MM-DD&end=YYYY-MM-DD | → list[StudySession] of the current plan | SCH-01 | ✅ |
 | POST | /sessions | SessionCreate → StudySession (manually create a session; `TASK_DONE` 400 for a done task, `SESSION_CONFLICT` 409 when the time breaks a scheduling rule) | SCH-01 | ✅ |
@@ -146,7 +154,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | DELETE | /files/{id} | → 204 (removes chunks + FTS rows + disk file) | LIB-07 | ✅ |
 | GET | /files/{id}/download | → original bytes | LIB-07, LIB-05 | ✅ |
 | GET | /files/{id}/pages/{page} | → PageText | LIB-05, CHT-03 | ✅ |
-| POST | /files/{id}/retry | → StoredFile 202 | LIB-02 | ✅ |
+| POST | /files/{id}/retry | → StoredFile 202 (only a `failed` file; otherwise 409 `FILE_NOT_FAILED`) | LIB-02 | ✅ |
 | GET | /files/{id}/summary | → FileSummary (generated once, cached) | LIB-08 | ✅ |
 | GET | /files/{id}/cheat-sheet | → FileCheatSheet (extracted LaTeX formulas & definitions) | LIB-08 | ✅ |
 | PATCH | /files/{id}/cheat-sheet | FileCheatSheetUpdate → FileCheatSheet (add/remove formulas & terms) | LIB-08 | ✅ |
@@ -199,7 +207,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | GET | /conversations/{id}/messages | → list[Message] | CHT-08 | ✅ |
 | PATCH | /conversations/{id} | ConversationUpdate → Conversation | CHT-08 | ✅ |
 | DELETE | /conversations/{id} | → 204 (also deletes its RequestLog rows) | CHT-08 | ✅ |
-| POST | /messages/{id}/feedback | Feedback → 204 (upsert) | CHT-09 | ✅ |
+| POST | /messages/{id}/feedback | Feedback → 204 (upsert). The body's `message_id` must equal the path id: a different one is `422 VALIDATION_ERROR` (`details` = `[{field: "message_id", msg}]`); a missing message is `404 NOT_FOUND` | CHT-09 | ✅ |
 
 ### Action cards (`Response.action`)
 

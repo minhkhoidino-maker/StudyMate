@@ -15,29 +15,37 @@ from src.models.schemas import (
     NotificationType,
     RiskLevel,
     SessionStatus,
+    StudyPreferences,
     TaskStatus,
 )
 from src.models.tables import (
     CourseRow,
     NotificationPreferencesRow,
     NotificationRow,
+    StudyPreferencesRow,
     StudySessionRow,
     TaskRow,
     UserRow,
 )
 
 KEEP_DAYS = 30  # NTF-03
-ALERT_DAYS = (3, 1)  # NTF-02: alerts 3 days and 1 day before a deadline
+# NTF-02: alerts 3 days and 1 day before every deadline; NTF-05: and 2 hours before, nearest
+# first. Created lazily on GET /notifications like every alert (ADR 0005), so the 2-hour alert
+# appears at the first poll inside the last two hours. Only the nearest threshold reached is
+# added: a task created 20 h before its deadline gets the 1-day alert, never "due in 3 days".
+ALERTS = (("2h", timedelta(hours=2)), ("1d", timedelta(days=1)), ("3d", timedelta(days=3)))
 
 TEXT = {
     "en": {
         "session": "{course}: {title} starts at {start}",
         "deadline": "{course}: {title} is due in {days} day(s)",
+        "deadline_hours": "{course}: {title} is due in {hours} hours: finish it now",
         "risk": "{course}: {title} is at risk: {left:.1f} h needed, {free:.1f} h free",
     },
     "vi": {
         "session": "{course}: {title} bắt đầu lúc {start}",
         "deadline": "{course}: {title} còn {days} ngày đến hạn",
+        "deadline_hours": "{course}: {title} còn {hours} giờ đến hạn, làm ngay nhé",
         "risk": "{course}: {title} có nguy cơ trễ: cần {left:.1f} giờ, còn {free:.1f} giờ rảnh",
     },
 }
@@ -131,26 +139,35 @@ def refresh(db: Session, user: UserRow, now: datetime | None = None) -> None:
 
     if prefs.deadline_alert:
         slots = planner_slots(db, user)
+        study = db.get(StudyPreferencesRow, user.id)  # the same inputs as the dashboard (BUG-13)
+        study_prefs = StudyPreferences.model_validate(study) if study else None
         for task in tasks.values():
             left = task.deadline - local
             if left.total_seconds() <= 0:
                 continue
             course = courses.get(task.course_id, "")
-            for days in ALERT_DAYS:
-                if left <= timedelta(days=days):
-                    body = text["deadline"].format(course=course, title=task.title, days=days)
-                    _add(
-                        db,
-                        user,
-                        NotificationType.deadline_alert,
-                        body,
-                        f"/schedule?task={task.id}",
-                        f"deadline:{task.id}:{days}d",
+            label, window = next(((k, w) for k, w in ALERTS if left <= w), (None, None))
+            if label is not None:  # the nearest threshold reached (BUG-06)
+                if window < timedelta(days=1):
+                    hours = round(window.total_seconds() / 3600)
+                    body = text["deadline_hours"].format(
+                        course=course, title=task.title, hours=hours
                     )
-                    break
+                else:
+                    body = text["deadline"].format(
+                        course=course, title=task.title, days=window.days
+                    )
+                _add(
+                    db,
+                    user,
+                    NotificationType.deadline_alert,
+                    body,
+                    f"/schedule?task={task.id}",
+                    f"deadline:{task.id}:{label}",
+                )
             if left <= timedelta(days=7):
                 hours_left = max(task.est_hours - task.hours_done, 0)
-                free = scheduler.free_hours_before(local, task.deadline, slots)
+                free = scheduler.free_hours_before(local, task.deadline, slots, prefs=study_prefs)
                 if scheduler.risk_level(hours_left, free) == RiskLevel.red:
                     body = text["risk"].format(
                         course=course, title=task.title, left=hours_left, free=free

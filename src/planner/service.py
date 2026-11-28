@@ -153,7 +153,7 @@ def _push_sessions_for_blocking_slots(
     if not by_day:
         return
 
-    all_tasks = {t.id: Task.model_validate(t) for t in _open_tasks(db, user)}
+    all_tasks = {t.id: Task.model_validate(t) for t in _open_tasks(db, user, include_archived=True)}
     row_map = {s.id: s for s in all_sessions}
 
     for day, day_overlapping in sorted(by_day.items()):
@@ -375,11 +375,20 @@ def _prefs(db: Session, user: UserRow) -> StudyPreferences:
     return StudyPreferences.model_validate(db.get(StudyPreferencesRow, user.id))
 
 
-def _open_tasks(db: Session, user: UserRow) -> list[Task]:
-    rows = db.scalars(
-        select(TaskRow).where(TaskRow.user_id == user.id, TaskRow.status != TaskStatus.done.value)
+def _open_tasks(db: Session, user: UserRow, include_archived: bool = False) -> list[Task]:
+    """Tasks not done. Tasks of an archived course are not planned or suggested (SET-01,
+    BUG-25); `include_archived` keeps them where their existing sessions still have to move."""
+    query = select(TaskRow).where(
+        TaskRow.user_id == user.id, TaskRow.status != TaskStatus.done.value
     )
-    return [Task.model_validate(r) for r in rows]
+    if not include_archived:
+        query = query.where(TaskRow.course_id.in_(active_course_ids(user)))
+    return [Task.model_validate(r) for r in db.scalars(query)]
+
+
+def active_course_ids(user: UserRow):
+    """Subquery of the user's courses that are not archived (SET-01)."""
+    return select(CourseRow.id).where(CourseRow.user_id == user.id, CourseRow.archived.is_(False))
 
 
 def _copy_session(plan_id: int, s: StudySession) -> StudySessionRow:
@@ -406,11 +415,12 @@ def generate_plan(db: Session, user: UserRow) -> StudyPlan:
         now, _open_tasks(db, user), slots, _prefs(db, user), fixed
     )
 
-    db.execute(
-        delete(StudyPlanRow).where(
-            StudyPlanRow.user_id == user.id, StudyPlanRow.accepted.is_(False)
-        )
+    # Only the newest preview keeps its sessions (BUG-22). The older preview rows stay, empty, so
+    # their ids are never given to a new plan and their buttons answer PLAN_REPLACED.
+    older = select(StudyPlanRow.id).where(
+        StudyPlanRow.user_id == user.id, StudyPlanRow.accepted.is_(False)
     )
+    db.execute(delete(StudySessionRow).where(StudySessionRow.plan_id.in_(older)))
     last = db.scalar(select(func.max(StudyPlanRow.version)).where(StudyPlanRow.user_id == user.id))
     plan = StudyPlanRow(
         user_id=user.id,
@@ -430,6 +440,13 @@ def accept_plan(db: Session, user: UserRow, plan_id: int) -> StudyPlan:
     plan = db.get(StudyPlanRow, plan_id)
     if plan is None or plan.user_id != user.id:
         raise AppError("NOT_FOUND", "Plan not found", 404)
+    newer = db.scalar(
+        select(StudyPlanRow.id).where(
+            StudyPlanRow.user_id == user.id, StudyPlanRow.version > plan.version
+        )
+    )
+    if not plan.accepted and newer is not None:  # BUG-22: a newer plan replaced this preview
+        raise AppError("PLAN_REPLACED", "A newer plan replaced this preview; make a new one", 409)
     if not plan.accepted:
         now = local_now()
         # Sessions marked or locked since the preview was made win over the preview's copies.
@@ -600,7 +617,9 @@ def update_session(
             if reason:
                 raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
 
-            all_tasks = {t.id: Task.model_validate(t) for t in _open_tasks(db, user)}
+            all_tasks = {
+                t.id: Task.model_validate(t) for t in _open_tasks(db, user, include_archived=True)
+            }
             if task.id not in all_tasks:
                 all_tasks[task.id] = Task.model_validate(task)
 
@@ -954,12 +973,16 @@ def next_suggestion(db: Session, user: UserRow) -> StudySuggestion:
     return StudySuggestion(kind=kind, task_id=best.id, reason=reason)
 
 
-def weak_topics(db: Session, user: UserRow, threshold: float = 0.6) -> list[str]:
-    """Topics with at least 3 answers and accuracy below the threshold (EXM-12, DSH-03)."""
-    from src.progress.service import topic_mastery
+def weak_topics(db: Session, user: UserRow) -> list[str]:
+    """Weak topics as the student wrote them, weakest first (EXM-12, DSH-03, CHT-13). The one rule
+    of the app (BUG-12): level < 70 % over the topic's last 10 answers of 30 days, the same as
+    the weak-topic exam (`exams.mastery`, EXM-20)."""
+    from src.exams import mastery
+    from src.exams.service import HISTORY_DAYS, answer_events
 
-    return [
-        t.topic
-        for t in topic_mastery(db, user)
-        if t.accuracy is not None and t.accuracy < threshold
-    ]
+    events = answer_events(db, user, utcnow() - timedelta(days=HISTORY_DAYS))
+    names: dict[str, str] = {}
+    for _, topic, _, _, _ in events:
+        names.setdefault(mastery.topic_key(topic), topic or "General")
+    levels = mastery.topic_levels([(topic, credit) for _, topic, credit, _, _ in events])
+    return [names[key] for key in mastery.weak_topics(levels)]

@@ -72,6 +72,7 @@ def init_db() -> None:
 
     Base.metadata.create_all(engine)
     _add_missing_columns()
+    ensure_chunk_autoincrement(engine)
     with engine.begin() as conn:
         conn.exec_driver_sql(
             "CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5("
@@ -108,3 +109,50 @@ def _add_missing_columns() -> None:
                 conn.exec_driver_sql(
                     f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {col_type}{literal}'
                 )
+
+
+def ensure_chunk_autoincrement(target=None) -> None:
+    """Make `chunks` an AUTOINCREMENT table in a database created before it was one.
+
+    SQLite gives a new row the highest id + 1, so the ids of deleted chunks came back for new
+    files, and a question or an attempt's copy that still named a deleted chunk showed another
+    file's passage. The table is rebuilt once with the same rows and ids: foreign keys are off
+    meanwhile (questions keep their links) and the FTS index, keyed by chunk id, stays valid.
+    """
+    from sqlalchemy.schema import CreateIndex, CreateTable
+
+    target = target or engine
+    table = Base.metadata.tables["chunks"]
+    raw = target.raw_connection()
+    try:
+        conn = raw.driver_connection
+        row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='chunks'"
+        ).fetchone()
+        if row is None or "AUTOINCREMENT" in row[0].upper():
+            return
+        old_columns = [r[1] for r in conn.execute('PRAGMA table_info("chunks")')]
+        columns = ", ".join(f'"{c.name}"' for c in table.columns if c.name in old_columns)
+        isolation, conn.isolation_level = conn.isolation_level, None  # explicit BEGIN/COMMIT
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("PRAGMA legacy_alter_table=ON")  # do not repoint questions to chunks_old
+        try:
+            conn.execute("BEGIN")
+            conn.execute('ALTER TABLE "chunks" RENAME TO "chunks_old"')
+            for index in table.indexes:
+                conn.execute(f'DROP INDEX IF EXISTS "{index.name}"')
+            conn.execute(str(CreateTable(table).compile(dialect=target.dialect)))
+            for index in table.indexes:
+                conn.execute(str(CreateIndex(index).compile(dialect=target.dialect)))
+            conn.execute(f'INSERT INTO "chunks" ({columns}) SELECT {columns} FROM "chunks_old"')
+            conn.execute('DROP TABLE "chunks_old"')
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.execute("PRAGMA legacy_alter_table=OFF")
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.isolation_level = isolation
+    finally:
+        raw.close()

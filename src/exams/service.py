@@ -326,12 +326,20 @@ def list_questions(db: Session, user: UserRow, exam_id: int) -> list[QuestionRev
     return [_review(row) for row in _questions(db, exam_id)]
 
 
+def _field_errors(exc: ValueError) -> list[dict]:
+    """A Pydantic error as the API's `details` list of {field, msg} (docs/api.md, BUG-17)."""
+    errors = exc.errors() if hasattr(exc, "errors") else [{"loc": (), "msg": str(exc)}]
+    return [{"field": ".".join(map(str, e["loc"])), "msg": e["msg"]} for e in errors]
+
+
 def _validated(row: QuestionRow, changes: dict) -> None:
     merged = Question.model_validate(row).model_copy(update=changes)
     try:
         Question.model_validate(merged.model_dump())
     except ValueError as exc:
-        raise AppError("VALIDATION_ERROR", "This question is not valid", 422, str(exc)) from exc
+        raise AppError(
+            "VALIDATION_ERROR", "This question is not valid", 422, _field_errors(exc)
+        ) from exc
     probe = GeneratedQuestion(
         type=merged.type,
         text=merged.text,
@@ -413,7 +421,9 @@ def add_question(db: Session, user: UserRow, exam_id: int, body: QuestionCreate)
             }
         )
     except ValueError as exc:
-        raise AppError("VALIDATION_ERROR", "This question is not valid", 422, str(exc)) from exc
+        raise AppError(
+            "VALIDATION_ERROR", "This question is not valid", 422, _field_errors(exc)
+        ) from exc
     db.add(row)
     db.commit()
     return _review(row)
@@ -1558,6 +1568,9 @@ def parse_exam_request(
             pass
     allowed = {f.id for f in files}
     data["source_file_ids"] = [i for i in data.get("source_file_ids") or [] if i in allowed]
+    own_courses = set(db.scalars(select(CourseRow.id).where(CourseRow.user_id == user.id)))
+    if data.get("course_id") not in own_courses:
+        data["course_id"] = None  # the AI named a course the student does not have (BUG-15)
     settings = dict(data.get("settings") or {})
     if quiz:
         settings = {"num_questions": 5, "types": ["multiple_choice", "true_false"]}
