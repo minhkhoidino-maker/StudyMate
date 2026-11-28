@@ -18,7 +18,10 @@ class Settings(BaseSettings):
 
     # Auth (ACC-02, ACC-04)
     SESSION_IDLE_HOURS: int = 2
+    SESSION_MAX_HOURS: int = 12  # R7: absolute life of a session without "remember me"
+    COOKIE_SAMESITE: str = "lax"  # lax | strict | none (none = API on another site; needs HTTPS)
     REMEMBER_ME_DAYS: int = 7
+    AUTH_PER_MINUTE: int = 30  # R7: sign-in, sign-up and reset requests per IP address per minute
     MAX_FAILED_LOGINS: int = 5
     LOCKOUT_MINUTES: int = 5
     GUEST_ENABLED: bool = True  # ACC-11: one-click guest accounts (turn off for a public deploy)
