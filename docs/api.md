@@ -42,6 +42,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
 | INVALID_TOKEN | 400 | Password reset link unknown, used or expired (ACC-05) |
+| PLAN_REPLACED | 409 | "Add to schedule" on a preview that a newer plan replaced (only the newest preview is kept) (SCH-04, BUG-22) |
 | MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09) |
 | SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
 | TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
@@ -120,8 +121,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /tasks/parse | QuickAdd → ActionCard task_confirm (`payload.tasks`, `warnings`, `question`); saves nothing | DSH-05 | ✅ |
 | PATCH | /tasks/{id} | TaskUpdate → Task | SCH-08 | ✅ |
 | DELETE | /tasks/{id} | → 204 (also deletes its future sessions) | SCH-08 | ✅ |
-| POST | /plans/generate | – → StudyPlan (accepted=false preview, incl. shortfalls) | SCH-04, SCH-05, SCH-07 | ✅ |
-| POST | /plans/{id}/accept | – → StudyPlan (accepted=true; replaces future unlocked sessions) | SCH-04 | ✅ |
+| POST | /plans/generate | – → StudyPlan (accepted=false preview, incl. shortfalls); older previews lose their sessions | SCH-04, SCH-05, SCH-07 | ✅ |
+| POST | /plans/{id}/accept | – → StudyPlan (accepted=true; replaces future unlocked sessions); 409 `PLAN_REPLACED` when a newer plan exists | SCH-04 | ✅ |
 | GET | /plans/current | → StudyPlan (latest accepted) or 404 | SCH-01 | ✅ |
 | GET | /sessions?start=YYYY-MM-DD&end=YYYY-MM-DD | → list[StudySession] of the current plan | SCH-01 | ✅ |
 | POST | /sessions | SessionCreate → StudySession (manually create a session; `TASK_DONE` 400 for a done task, `SESSION_CONFLICT` 409 when the time breaks a scheduling rule) | SCH-01 | ✅ |

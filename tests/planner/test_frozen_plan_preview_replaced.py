@@ -5,7 +5,6 @@
 
 from datetime import UTC, datetime, timedelta
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -34,7 +33,6 @@ def _sessions_of(plan_id: int) -> int:
         return db.scalar(query.select_from(StudySessionRow))
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-22")
 def test_an_older_preview_answers_plan_replaced(signed_in: TestClient):
     """Two previews: the first one's button gets 409 PLAN_REPLACED (BUG-22)."""
     _setup(signed_in)
@@ -46,7 +44,6 @@ def test_an_older_preview_answers_plan_replaced(signed_in: TestClient):
     assert signed_in.post(f"{API}/plans/{new['id']}/accept").status_code == 200
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-22")
 def test_a_preview_older_than_an_accepted_plan_is_replaced(signed_in: TestClient):
     """A preview made before the plan that was accepted is replaced too (SCH-07, BUG-22)."""
     _setup(signed_in)
@@ -58,7 +55,6 @@ def test_a_preview_older_than_an_accepted_plan_is_replaced(signed_in: TestClient
     assert res.json()["error"]["code"] == "PLAN_REPLACED"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-22")
 def test_only_the_newest_preview_keeps_its_sessions(signed_in: TestClient):
     """An older preview holds no sessions any more, and the new one never reuses its id: SQLite
     gave a deleted preview's id to the next one, so an old button accepted the new plan (BUG-22)."""
