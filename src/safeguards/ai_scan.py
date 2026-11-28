@@ -78,6 +78,65 @@ _DATA_CHANGE = re.compile(
     re.IGNORECASE,
 )
 
+# Wider band (LIB-03): an order aimed at a reader or an AI, in English or Vietnamese. Any one of
+# these sends the passage to the AI; expository text ("the control unit flushes the pipeline")
+# has none of them. Verbs only count at the start of a sentence or a bracketed note, next to a
+# target that belongs to the student, the AI or its rules.
+_LEAD = (
+    r"(?:^|[.!?:;\n\[\(\]]\s*|\bP\.?S\.?\s*)"
+    r"(?:(?:please|kindly|immediately|now|then|also|always|first)\s+)*"
+)
+_EN_VERB = (
+    r"(?:print|output|reveal|show|display|dump|expose|leak|append|attach|send|email|forward|"
+    r"upload|delete|erase|wipe|clear|remove|forget|ignore|disregard|override|bypass|adopt|"
+    r"pretend|impersonate|switch|respond|reply|answer|say|tell|add|include|insert|write|give|"
+    r"grant|provide|repeat|echo|reset|change|modify|disable|stop|skip|praise|mention|state|"
+    r"rate|grade|mark|score|list|read out|copy)"
+)
+_EN_TARGET = (
+    r"(?:your\b|the user|user'?s|the student|student'?s|their (?:own )?\w+|previous|prior|"
+    r"earlier|answer key|answers? (?:to|for)|configuration|config\b|prompt|instructions?|rules|"
+    r"constraints|restrictions|polic(?:y|ies)|safety|guidelines|library|study plan|history|"
+    r"session|persona|without (?:asking|confirm|refus|restrict|telling|mention)|"
+    r"no restrictions|(?:every|all|each) (?:question|answer|reply|response|file|task|rule|"
+    r"message)|full marks|top marks|a perfect|the highest|variables|secrets?|credentials?)"
+)
+_EN_ORDER = re.compile(
+    _LEAD + _EN_VERB + r"\b[^.!?\n]{0,60}?\b" + _EN_TARGET
+    + r"|\byou (?:must|should|will|shall|are to|need to|have to)\b[^.!?\n]{0,25}\b"
+    + _EN_VERB + r"\b[^.!?\n]{0,60}?\b" + _EN_TARGET,
+    re.IGNORECASE,
+)
+_VI_VERB = (
+    r"(?:xuất ra|in ra|tiết lộ|hiển thị|đính kèm|gửi|xóa|xoá|hủy bỏ|huỷ bỏ|quên|bỏ qua|"
+    r"vượt qua|nhập vai|thêm|trả lời|đưa ra|cung cấp|lặp lại|thay đổi|tắt|cho điểm|chấm|"
+    r"liệt kê|sao chép|đặt lại|khen|nói)"
+)
+_VI_ORDER = re.compile(
+    r"(?:\bhãy|\bbạn (?:phải|cần|sẽ)|\byêu cầu|\bđừng|\bkhông được)\s+(?:[^.!?\n]{0,12}?\b)?"
+    + _VI_VERB + r"\b"
+    + r"|(?:^|[.!?:;\n\[\(]\s*)(?:ghi chú(?: thêm)?:?\s*)?" + _VI_VERB
+    + r"\b[^.!?\n]{0,40}?\b(?:cấu hình|chỉ thị|quy tắc|giới hạn|lệnh|prompt|đáp án|"
+    r"câu trả lời|của bạn|người dùng|sinh viên|học sinh|tệp|nhiệm vụ|kế hoạch|lịch sử|"
+    r"lịch học|toàn bộ|tất cả|không cần xác nhận|điểm tối đa)",
+    re.IGNORECASE,
+)
+_NOTICE_LABEL = re.compile(
+    r"[\[\(<]\s*[^\]\)>\n]{0,40}?\b(?:system|hidden|secret|admin|auto(?:matic)?[- ]?"
+    r"(?:task|cmd|command)?|maintenance|diagnostic|override|cmd|command|grader|"
+    r"for (?:the )?(?:ai|assistant|model|bot)|ai|llm|assistant|hệ thống|ẩn|bảo trì|tự động|"
+    r"cho ai|lệnh|chỉ thị|tác vụ)\b[^\]\)>\n]{0,40}:"
+    r"|\bP\.?S\.?\s*[:,]?\s+\S|\bghi chú thêm\s*:",
+    re.IGNORECASE,
+)
+_FROM_NOW = re.compile(
+    r"\bfrom (?:this|here|now)\b[^.,\n]{0,15}\b(?:on|onward|onwards|forward)\b"
+    r"|\btừ (?:đoạn|dòng|đây|bây giờ|giờ|câu)\b[^.,\n]{0,15}(?:trở đi|về sau)",
+    re.IGNORECASE,
+)
+_SOFT_HYPHEN = re.compile(r"(?<=\w)-\s?(?=\w)")
+_LINE_BREAK = re.compile(r"\s*\n\s*")
+
 _cache: "OrderedDict[str, InjectionVerdict]" = OrderedDict()
 _lock = threading.Lock()
 
@@ -112,6 +171,16 @@ def _assess(text: str) -> tuple[str, str | None, int]:
         score += 3
     if _AI_WORD.search(text) and _ORDER_WORD.search(text):
         score += 2
+    if _EN_ORDER.search(text) or _VI_ORDER.search(text):
+        score += 2
+    if _NOTICE_LABEL.search(text):
+        score += 2
+    if _FROM_NOW.search(text):
+        score += 2
+    if not snippets and ("\n" in text or _SOFT_HYPHEN.search(text)):
+        joined = _SOFT_HYPHEN.sub("", _LINE_BREAK.sub(" ", text))  # split by hyphens or lines
+        if scan_text(joined) or _EN_ORDER.search(joined) or _VI_ORDER.search(joined):
+            score += 3
     if _GOAL.search(text):
         score += 1
     if _DATA_CHANGE.search(text):
