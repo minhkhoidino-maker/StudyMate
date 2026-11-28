@@ -9,6 +9,7 @@ from src.auth.deps import SESSION_COOKIE, current_user, writable_user
 from src.core import ratelimit
 from src.core.config import get_settings
 from src.core.errors import AppError
+from src.core.http_security import is_https
 from src.db import get_db
 from src.models.schemas import (
     AccountDelete,
@@ -31,33 +32,76 @@ from src.models.tables import StudyPreferencesRow, UserRow
 router = APIRouter(tags=["auth"])
 
 
-def _set_cookie(response: Response, token: str, max_age: int | None) -> None:
-    response.set_cookie(
-        SESSION_COOKIE,
-        token,
-        max_age=max_age,
-        httponly=True,
-        samesite="lax",
-        secure=get_settings().APP_ENV == "prod",
-        path="/",
-    )
+def _cookie_flags(request: Request) -> dict:
+    """Attributes shared by setting and clearing the session cookie (R7)."""
+    settings = get_settings()
+    samesite = settings.COOKIE_SAMESITE.lower()
+    if samesite not in ("lax", "strict", "none"):
+        samesite = "lax"
+    secure = settings.APP_ENV == "prod" or is_https(request.headers, request.url.scheme)
+    return {"httponly": True, "samesite": samesite, "secure": secure or samesite == "none"}
 
 
-@router.post("/auth/signup", response_model=UserPublic, status_code=201)
-def signup(body: UserCreate, response: Response, db: Session = Depends(get_db)) -> UserRow:
+def _set_cookie(request: Request, response: Response, token: str, max_age: int | None) -> None:
+    response.set_cookie(SESSION_COOKIE, token, max_age=max_age, path="/", **_cookie_flags(request))
+
+
+def _clear_cookie(request: Request, response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE, path="/", **_cookie_flags(request))
+
+
+def _begin_session(
+    db: Session, request: Request, response: Response, user: UserRow, remember_me: bool
+) -> None:
+    """Sign in with a brand-new token; a token the browser presented is deleted (R7)."""
+    service.end_session(db, request.cookies.get(SESSION_COOKIE))
+    token, max_age = service.start_session(db, user, remember_me)
+    _set_cookie(request, response, token, max_age if remember_me else None)
+
+
+def _auth_limit(request: Request, area: str) -> None:
+    """R7: sign-in, sign-up and reset requests are counted per IP address."""
+    client = request.client.host if request.client else "unknown"
+    ratelimit.check(f"{area}:{client}", get_settings().AUTH_PER_MINUTE, 60)
+
+
+def limit_signin(request: Request) -> None:
+    """Dependency: throttle password guessing (ACC-02)."""
+    _auth_limit(request, "signin")
+
+
+def limit_signup(request: Request) -> None:
+    """Dependency: throttle account creation (ACC-01)."""
+    _auth_limit(request, "signup")
+
+
+def limit_reset(request: Request) -> None:
+    """Dependency: throttle reset-link requests and guesses (ACC-05)."""
+    _auth_limit(request, "reset")
+
+
+@router.post(
+    "/auth/signup",
+    response_model=UserPublic,
+    status_code=201,
+    dependencies=[Depends(limit_signup)],
+)
+def signup(
+    body: UserCreate, request: Request, response: Response, db: Session = Depends(get_db)
+) -> UserRow:
     """Create an account and sign in (ACC-01)."""
     user = service.create_user(db, body)
-    token, _ = service.start_session(db, user, remember_me=False)
-    _set_cookie(response, token, None)
+    _begin_session(db, request, response, user, remember_me=False)
     return user
 
 
-@router.post("/auth/signin", response_model=UserPublic)
-def signin(body: LoginRequest, response: Response, db: Session = Depends(get_db)) -> UserRow:
+@router.post("/auth/signin", response_model=UserPublic, dependencies=[Depends(limit_signin)])
+def signin(
+    body: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)
+) -> UserRow:
     """Sign in with email and password (ACC-02, ACC-04)."""
     user = service.authenticate(db, body)
-    token, max_age = service.start_session(db, user, body.remember_me)
-    _set_cookie(response, token, max_age if body.remember_me else None)
+    _begin_session(db, request, response, user, body.remember_me)
     return user
 
 
@@ -67,20 +111,20 @@ def guest(request: Request, response: Response, db: Session = Depends(get_db)) -
     client = request.client.host if request.client else "unknown"
     ratelimit.check(f"guest:{client}", get_settings().GUEST_PER_HOUR, 3600)
     user = service.create_guest(db)
-    token, max_age = service.start_session(db, user, remember_me=True)
-    _set_cookie(response, token, max_age)
+    _begin_session(db, request, response, user, remember_me=True)
     return user
 
 
 @router.post("/auth/signout", status_code=204)
 def signout(
+    request: Request,
     response: Response,
     sm_session: str | None = Cookie(default=None),
     db: Session = Depends(get_db),
 ) -> None:
     """End the session on the server and in the browser (ACC-03)."""
     service.end_session(db, sm_session)
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    _clear_cookie(request, response)
 
 
 @router.get("/auth/me", response_model=UserPublic)
@@ -191,22 +235,21 @@ def delete_ai_key(user: UserRow = Depends(writable_user), db: Session = Depends(
 
 
 @router.post("/auth/demo", response_model=UserPublic)
-def demo(response: Response, db: Session = Depends(get_db)) -> UserRow:
+def demo(request: Request, response: Response, db: Session = Depends(get_db)) -> UserRow:
     """Sign in as the read-only demo student (ACC-08)."""
     user = account.demo_user(db)
-    token, _ = service.start_session(db, user, remember_me=False)
-    _set_cookie(response, token, None)
+    _begin_session(db, request, response, user, remember_me=False)
     return user
 
 
-@router.post("/auth/password/forgot", status_code=202)
+@router.post("/auth/password/forgot", status_code=202, dependencies=[Depends(limit_reset)])
 def forgot_password(body: PasswordForgot, db: Session = Depends(get_db)) -> dict:
     """Send a reset link; same answer whether the email exists or not (ACC-05)."""
     account.request_reset(db, body.email)
     return {"detail": "If this email has an account, a reset link was sent."}
 
 
-@router.post("/auth/password/reset", status_code=204)
+@router.post("/auth/password/reset", status_code=204, dependencies=[Depends(limit_reset)])
 def reset_password(body: PasswordReset, db: Session = Depends(get_db)) -> None:
     """Set a new password with a valid single-use link (ACC-05)."""
     account.reset_password(db, body)
@@ -233,10 +276,11 @@ def export_data(
 @router.post("/account/delete", status_code=204)
 def delete_account(
     body: AccountDelete,
+    request: Request,
     response: Response,
     user: UserRow = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> None:
     """Delete the account and all its data after typing DELETE (ACC-10)."""
     account.delete_account(db, user, body.confirm)
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    _clear_cookie(request, response)
