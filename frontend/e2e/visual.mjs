@@ -171,7 +171,7 @@ for (const width of widths) {
                 b.querySelector('svg') &&
                 b.className.includes('rounded-full bg-accent'),
             )
-            if (!ask || !ask.offsetParent) return null
+            if (!ask || !ask.offsetParent || document.querySelector('[role=dialog]')) return null
             const r = ask.getBoundingClientRect()
             const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
             return hit && (hit === ask || ask.contains(hit))
