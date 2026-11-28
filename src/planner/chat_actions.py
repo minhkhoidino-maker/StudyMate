@@ -18,7 +18,6 @@ from src.models.schemas import (
     ActionType,
     ChatActionOp,
     ChatTaskIntent,
-    FreeSlot,
     Priority,
     SessionStatus,
     StudySession,
@@ -240,7 +239,7 @@ def propose_slot(
     task = db.get(TaskRow, row.task_id)
     plan_rows = planner._session_rows(db, row.plan_id)
     others = [StudySession.model_validate(s) for s in plan_rows if s.id != row.id]
-    slots = [FreeSlot.model_validate(s) for s in planner.list_slots(db, user)]
+    slots = planner.planner_slots(db, user)  # the same free time the planner uses (BUG-05)
     length = scheduler.minutes_between(row.start, row.end)
     first = scheduler._tod(row.start)
     starts = [first] + [m for m in range(0, 24 * 60 - length + 1, 15) if m != first]
@@ -282,10 +281,14 @@ def session_label(row: StudySessionRow, title: str) -> str:
 def task_card(intent: ChatTaskIntent, task: TaskRow, db: Session) -> ActionCard:
     """Confirm card for one task: update (done / deadline / priority) or delete."""
     if intent.op == ChatActionOp.task_delete:
+        plan = planner.current_plan_row(db, db.get(UserRow, task.user_id))
+        rows = planner._session_rows(db, plan.id) if plan else []  # current plan only (BUG-14)
         future = [
             s
-            for s in db.scalars(select(StudySessionRow).where(StudySessionRow.task_id == task.id))
-            if s.status == SessionStatus.planned.value and s.on_date >= planner.local_now().date()
+            for s in rows
+            if s.task_id == task.id
+            and s.status == SessionStatus.planned.value
+            and s.on_date >= planner.local_now().date()
         ]
         payload = {"task": _task_json(task), "sessions": len(future)}
         return ActionCard(type=ActionType.task_delete, payload=payload)
