@@ -67,8 +67,10 @@ def _find_date(low: str, today: date) -> date | None:
     next_week = bool(_has(NEXT_WEEK, low))
     for pattern, weekday in WEEKDAYS.items():
         if _has(pattern, low):
+            if next_week:  # that weekday in the next calendar week (Monday-start) (E2E-07)
+                return today - timedelta(days=today.weekday()) + timedelta(days=7 + weekday)
             ahead = (weekday - today.weekday() - 1) % 7 + 1  # strictly after today
-            return today + timedelta(days=ahead + (7 if next_week else 0))
+            return today + timedelta(days=ahead)
     if next_week:
         return today + timedelta(days=7)
     return None

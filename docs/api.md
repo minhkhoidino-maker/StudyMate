@@ -32,6 +32,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | VALIDATION_ERROR | 422 | Body/query fails schema validation (`details` = list of `{field, msg}`) |
 | UNAUTHORIZED | 401 | No/expired session |
 | INVALID_CREDENTIALS | 401 | Wrong email or password (one generic message, ACC-02) |
+| WRONG_PASSWORD | 400 | Wrong current password when changing the email (ACC-07); never 401, which means signed out |
 | ACCOUNT_LOCKED | 423 | 5 failed sign-ins, locked 5 min |
 | EMAIL_TAKEN | 409 | Sign-up with existing email |
 | NOT_FOUND | 404 | Missing or not yours |

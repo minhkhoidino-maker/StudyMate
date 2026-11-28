@@ -105,6 +105,9 @@ for interval in timeline (chronological):
 `deadline_cutoff(t)`:
 - for `type == exam` with `buffer_days_before_exam = b > 0`: midnight starting the day `b` days
   before the deadline day (**buffer day**), **pass 1**;
+  The buffer is used only when it fits: if the usable minutes before the buffer day are fewer than the
+  exam's remaining minutes, the cutoff is the deadline itself, so an exam due tomorrow is never
+  starved by later work (E2E-01);
 - otherwise (and in pass 2): the deadline itself.
 
 Run the fill twice: **pass 1** with buffers; then **pass 2** on the timeline left over, without

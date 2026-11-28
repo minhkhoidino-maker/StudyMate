@@ -596,7 +596,22 @@ def build_plan(
         for t in tasks:
             if t.type == TaskType.exam and buffer > 0:
                 buffer_day = t.deadline.astimezone(tz).date() - timedelta(days=buffer)
-                cutoff[t.id] = (buffer_day - today).days * DAY_MIN
+                buffer_cutoff = (buffer_day - today).days * DAY_MIN
+                # Buffer day only "when possible": if the exam work does not fit before
+                # the buffer day, the exam may use the days up to its deadline (E2E-01).
+                fits = (
+                    _usable_minutes_until(
+                        now_min,
+                        buffer_cutoff,
+                        timeline,
+                        dict(day_used),
+                        round(prefs.max_hours_per_day * 60),
+                        prefs.session_minutes,
+                        prefs.break_minutes,
+                    )
+                    >= remaining[t.id]
+                )
+                cutoff[t.id] = buffer_cutoff if fits else deadline[t.id]
             else:
                 cutoff[t.id] = deadline[t.id]
         new = _fill(

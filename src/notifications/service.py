@@ -155,7 +155,7 @@ def refresh(db: Session, user: UserRow, now: datetime | None = None) -> None:
                     )
                 else:
                     body = text["deadline"].format(
-                        course=course, title=task.title, days=window.days
+                        course=course, title=task.title, days=max(left // timedelta(days=1), 1)
                     )
                 _add(
                     db,
