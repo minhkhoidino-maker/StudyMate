@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import type { Model } from '../../api/client'
 import { useCreateTask } from '../../api/hooks/planner'
@@ -31,7 +32,7 @@ export function TaskConfirmCard({
   onCancel?: () => void
 }) {
   const { t } = useTranslation()
-  const { data: courses = [] } = useCourses()
+  const { data: courses = [], isSuccess: coursesLoaded } = useCourses()
   const create = useCreateTask()
   const [drafts, setDrafts] = useState<Draft[]>(tasks)
   const [saved, setSaved] = useState(false)
@@ -51,6 +52,10 @@ export function TaskConfirmCard({
       setError(e instanceof Error ? e.message : t('common.error'))
     }
   }
+
+  // The chat can propose a task with no course (course_id null): the student picks one first
+  const needsCourse = drafts.some((d) => d.course_id == null)
+  const noCourses = needsCourse && coursesLoaded && courses.length === 0
 
   if (saved) {
     return (
@@ -75,9 +80,14 @@ export function TaskConfirmCard({
           />
           <Select
             label={t('tasks.course')}
-            value={d.course_id}
+            value={d.course_id ?? ''}
             onChange={(e) => patch(i, { course_id: Number(e.target.value) })}
           >
+            {d.course_id == null && (
+              <option value="" disabled>
+                {t('tasks.pickCourse')}
+              </option>
+            )}
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.code} · {c.name}
@@ -125,6 +135,17 @@ export function TaskConfirmCard({
           </Select>
         </fieldset>
       ))}
+      {noCourses && (
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+          {t('tasks.noCourse')}
+          <Link
+            to="/settings?tab=courses"
+            className="pressable rounded-md px-1.5 py-0.5 font-medium text-accent hover:bg-surface-3"
+          >
+            {t('tasks.addCourse')}
+          </Link>
+        </p>
+      )}
       {warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm text-warn">
           {warnings.map((w) => (
@@ -138,7 +159,7 @@ export function TaskConfirmCard({
         </p>
       )}
       <div className="flex gap-2">
-        <Button onClick={save} disabled={create.isPending || drafts.length === 0}>
+        <Button onClick={save} disabled={create.isPending || drafts.length === 0 || needsCourse}>
           {t('tasks.save')}
         </Button>
         {onCancel && (

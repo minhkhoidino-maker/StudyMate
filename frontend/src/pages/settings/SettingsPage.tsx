@@ -1,7 +1,7 @@
 import { Download, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 
 import { useMe, useUpdateMe } from '../../api/hooks/auth'
 import { useNotificationPrefs, useUpdateNotificationPrefs } from '../../api/hooks/notifications'
@@ -36,7 +36,9 @@ type Tab = 'profile' | 'courses' | 'study' | 'notifications' | 'appearance' | 'a
  * (SET-01..05, ACC-07, ACC-10, IDEA-005). */
 export default function SettingsPage() {
   const { t } = useTranslation()
-  const [tab, setTab] = useState<Tab>('profile')
+  // ?tab=courses opens that section (the task card links here when a student has no course)
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'courses' ? 'courses' : 'profile')
   const tabs: Tab[] = [
     'profile',
     'courses',
