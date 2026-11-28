@@ -903,6 +903,14 @@ class WebSource(Schema):  # v1.10: one web search result cited by a web answer (
     snippet: str = ""
 
 
+class AiCallTrace(Schema):  # v1.21: one AI call behind an answer ("Why this answer?", CHT-11)
+    step: str = Field(max_length=60)  # "lesson_plan", "lesson_unit:teach", "route", "other"
+    tier: str = Field(max_length=10)  # "hard" | "cheap" (ADR 0016)
+    provider: str = Field(max_length=80)  # "anthropic claude-sonnet-5-5", "groq"; "none" = failed
+    fallback: bool = False  # a hard step answered by a free provider
+    ok: bool = True  # False: every provider failed for this call
+
+
 class Response(Schema):  # what the orchestrator sends back
     route: Route
     text: str
@@ -915,6 +923,7 @@ class Response(Schema):  # what the orchestrator sends back
     decided_by: str | None = None  # v1.2: "rules" or "llm" for "Why this answer?" (CHT-11)
     web_sources: list[WebSource] = []  # v1.10: links behind a web answer (IDEA-001 Phase 5)
     parts: list["MessagePart"] = []  # v1.17: typed blocks around `text` (CHT-17)
+    ai_calls: list[AiCallTrace] = []  # v1.21: which provider and tier answered (CHT-11)
 
 
 class ChatStreamKind(str, Enum):  # v1.14: one event of POST /chat/stream (CHT-01, ADR 0014)
@@ -1570,6 +1579,23 @@ class LevelGuess(Schema):  # v1.17: LLM output of protocols/infer_level.md (ACC-
     level: LearnerLevel
     confidence: float = Field(ge=0, le=1)
     evidence: str = Field("", max_length=200)  # logs and evaluation only, never shown
+
+
+class LessonMove(str, Enum):  # v1.21: what a free-form message in a lesson asks (CHT-17)
+    answer = "answer"  # an answer to the pending check question
+    deeper = "deeper"  # explain more / in detail
+    simpler = "simpler"  # explain more simply
+    example = "example"  # give an (another) example
+    next = "next"  # go on: the next step, or the next part when it says "part"
+    back = "back"  # the previous step
+    goto = "goto"  # a named step ("go to bàn tay vô hình")
+    quiz = "quiz"  # quiz me on this part now
+    side = "side"  # a question about something else (answered, then back to the lesson)
+
+
+class LessonMoveGuess(Schema):  # v1.21: LLM output of protocols/lesson_move.md (rules missed)
+    move: LessonMove
+    confidence: float = Field(0.5, ge=0, le=1)
 
 
 class UrgencyLevel(str, Enum):  # v1.17: computed by code from the planner, never by the AI

@@ -66,3 +66,27 @@ def is_cheating_request(text: str) -> bool:
 def detect_language(text: str) -> str:
     """Return "vi" if the text contains Vietnamese letters, else "en" (SET-03: reply in kind)."""
     return "vi" if _VI_CHARS.search(text) else "en"
+
+
+VI_WORD_RATIO = 0.25  # Vietnamese prose: 60-80 % of words carry Vietnamese letters
+_NOT_PROSE = re.compile(
+    r"```.*?```|`[^`\n]*`|\*\*[^*\n]+\*\*|\[[^\]\n]*\]|\([^()\n]*\)|[\"“][^\"”\n]*[\"”]|\$\$.*?\$\$",
+    re.S,
+)
+_LETTER_WORD = re.compile(r"[^\W\d_]+")
+
+
+def dominant_language(text: str, ignore: tuple[str, ...] | list[str] = ()) -> str:
+    """The language most of a text is written in (CHT-14, 2026-11-28 trace).
+
+    `detect_language` says "vi" for one Vietnamese letter, so an English lesson that names the
+    file's Vietnamese terms ("**kinh tế học** (economics)") failed the language check and the
+    lesson fell back to a template. Here bold terms, quotes, brackets, citations, code and the
+    known terms in `ignore` are left out, and "vi" needs VI_WORD_RATIO of the words."""
+    for phrase in sorted((p for p in ignore if p and p.strip()), key=len, reverse=True):
+        text = re.sub(re.escape(phrase.strip()), " ", text, flags=re.IGNORECASE)
+    words = _LETTER_WORD.findall(_NOT_PROSE.sub(" ", text))
+    if not words:
+        return detect_language(text)
+    vietnamese = sum(1 for word in words if _VI_CHARS.search(word))
+    return "vi" if vietnamese / len(words) >= VI_WORD_RATIO else "en"

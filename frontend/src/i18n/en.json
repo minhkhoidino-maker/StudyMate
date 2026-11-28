@@ -181,6 +181,11 @@
     "whyRoute": "Handled as",
     "whyDecidedBy": "Decided by",
     "whyChecks": "Checks passed",
+    "whyAi": "Answered by",
+    "whyAiNone": "No AI call (answered by code)",
+    "whyAiFailed": "no AI answered",
+    "whyAiFallback": "fell back from the smart tier",
+    "whyTier": { "hard": "smart tier", "cheap": "free tier" },
     "whySources": "Sources",
     "noSources": "None (general answer)",
     "routes": {

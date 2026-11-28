@@ -181,6 +181,11 @@
     "whyRoute": "Được xử lý như",
     "whyDecidedBy": "Được quyết định bởi",
     "whyChecks": "Các kiểm tra đã qua",
+    "whyAi": "AI trả lời",
+    "whyAiNone": "Không gọi AI (code trả lời)",
+    "whyAiFailed": "không AI nào trả lời",
+    "whyAiFallback": "chuyển xuống từ tầng thông minh",
+    "whyTier": { "hard": "tầng thông minh", "cheap": "tầng miễn phí" },
     "whySources": "Nguồn",
     "noSources": "Không có (đáp án chung)",
     "routes": {

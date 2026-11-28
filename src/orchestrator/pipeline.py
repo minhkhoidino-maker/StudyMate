@@ -342,7 +342,9 @@ def run(
         lesson = teaching.active_lesson(db, user.id, request.conversation_id)
     limit = GUIDED_MESSAGES if request.guided or lesson is not None else RECENT_MESSAGES
     history = recent_messages(db, request.conversation_id, request.text, limit)
-    lang = conversation_language(request.text, history, user.language)
+    # CHT-14: the file's own terms and titles never decide the reply language
+    known = teaching.known_phrases(db, user.id, lesson, request.attached_file_ids)
+    lang = conversation_language(request.text, history, user.language, known)
     level = LearnerLevel(user.learner_level) if user.learner_level else None
     rules_decision = RouteDecision(route=Route.explain, confidence=1.0, decided_by="rules")
     if request.choice is not None and request.choice.part_id == "level":  # ACC-12 chip
@@ -362,14 +364,27 @@ def run(
     if lesson is not None and teaching.leave_lesson(lesson, request.text):
         left = teaching.leave_response(db, user, request, lang, llm, history, progress, lesson)
         return left, rules_decision.model_copy(update={"reason": LEFT_REASON})
-    decision = route_request(
-        request.text,
-        last_route,
-        llm,
-        guided=request.guided,
-        history=history,
-        attached=bool(request.attached_file_ids),
+    lesson_words = (
+        lesson is not None
+        and lesson.kind == LessonKind.lesson.value
+        and (
+            teaching.rule_move(request.text) is not None
+            or teaching.RETRY_WORDS.match(request.text) is not None
+        )
     )
+    if lesson_words:  # "quiz me", "next part", "explain in detail" inside a lesson (CHT-17)
+        decision = RouteDecision(
+            route=Route.explain, confidence=1.0, decided_by="rules", reason=LESSON_REASON
+        )
+    else:
+        decision = route_request(
+            request.text,
+            last_route,
+            llm,
+            guided=request.guided,
+            history=history,
+            attached=bool(request.attached_file_ids),
+        )
     in_lesson = lesson is not None or (
         request.choice is not None and request.choice.part_id in LESSON_CHOICES
     )
@@ -404,7 +419,15 @@ def run(
         mood=detect_mood(request.text),
         hard_llm=hard_llm,
     )
-    level_parts = teaching.refresh_level(ctx) if user.save_chat_history else []
+    # ACC-12: the level is checked only where teaching starts (an explanation or a lesson's
+    # first turn), never on a plan, a quiz or inside a running lesson (2026-11-28 trace: "Plan
+    # my week ..." got "I think you're at university level ... Is that right?")
+    teaching_starts = lesson is None and decision.route in (
+        Route.explain,
+        Route.retrieval,
+        Route.fallback,
+    )
+    level_parts = teaching.refresh_level(ctx) if user.save_chat_history and teaching_starts else []
     # Compute urgency/protocol for support & planner routes too.
     if decision.route in (Route.explain, Route.retrieval, Route.fallback, Route.planner) or (
         decision.route == Route.general and decision.reason == SUPPORT_REASON

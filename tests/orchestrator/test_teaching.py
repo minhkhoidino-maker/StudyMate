@@ -159,7 +159,8 @@ def test_the_server_only_answers_never_reach_the_browser(signed_in) -> None:
     assert "expected_answer" not in serialized and "Dùng toán tử * để lấy" not in serialized
 
 
-def test_without_a_plan_the_old_path_answers(signed_in) -> None:
+def test_without_a_plan_the_student_is_told_the_ai_is_unavailable(signed_in) -> None:
+    """2026-11-28: no fake plan from stored terms; the lesson waits and offers to try again."""
     file_id = _upload(signed_in)
     start = _chat(signed_in, "dạy mình con trỏ trong file này", attached_file_ids=[file_id])
     body = _chat(
@@ -168,8 +169,12 @@ def test_without_a_plan_the_old_path_answers(signed_in) -> None:
         conversation_id=start["conversation_id"],
         choice={"part_id": "diagnostic", "value": "novice"},
     )
-    assert "protocol:file_lesson" not in body["checks_passed"]
-    assert _lesson().status == "left"
+    assert "lesson_unit:unavailable" in body["checks_passed"]
+    assert "AI" in body["text"] and body["quick_replies"] == ["Thử lại"]
+    assert _lesson().status == "active" and _lesson().unit_plan is None
+    StubClient.register(UnitPlan, _plan_fixture)
+    again = _chat(signed_in, "Thử lại", conversation_id=start["conversation_id"])
+    assert "unit_progress" in _kinds(again) and _lesson().unit_plan is not None
 
 
 def test_leaving_a_lesson(signed_in) -> None:

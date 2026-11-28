@@ -1,6 +1,6 @@
 # 0016. Smart and cheap model tiers: hard steps to Claude Sonnet, the rest to the free providers
 
-Date: 2026-11-27 · Status: accepted (not built) · Decider: lead (Khôi)
+Date: 2026-11-27 · Status: accepted, built (updated 2026-11-28) · Decider: lead (Khôi)
 
 ## Context
 Every AI call today goes down the same free chain (ADR 0007: Groq, Mistral, Gemini, OpenRouter,
@@ -31,6 +31,29 @@ or **cheap** ([00-framework.md §7](../agents/agent1/protocols/00-framework.md) 
   `config.py` yet).
 - **Order.** Built after the free-model branch is merged, so the free list it falls back to is
   the final one.
+
+## Update 2026-11-28 (lead, after the live teaching test): every teaching turn is hard
+
+The lead's test of the teaching chat produced only template text. The trace
+([teaching-trace-2026-11-28.md](../agents/teaching-trace-2026-11-28.md)) showed Claude was
+called only for the lesson plan and was cut off by the shared 20 s timeout (`ReadTimeout`)
+every time, while every "cheap" teaching turn hit free providers that were all over quota.
+
+- **When the hard tier is configured, every teaching turn uses it**: lesson plan, each lesson
+  turn, the student's free-form requests inside a lesson (the `lesson_move` card), unit
+  quizzes, cram plans and turns, solve plans, checks and turns, and every rewrite after a
+  failed check. The free providers answer only when the hard tier fails or is over its cap
+  (`checks_passed` keeps `tier_fallback`). Short general answers, routing, the level guess,
+  file tags and summaries stay cheap.
+- **Pictures**: the hard tier also reads images (OpenAI-compatible `image_url` with a base64
+  data URI, shrunk to 1024 px a side), after Gemini, for diagrams, slide figures and photos.
+- **Own limits**: `HARD_LLM_TIMEOUT_S` (180), `HARD_LLM_MAX_TOKENS` (16000), `HARD_LLM_EFFORT`
+  (`low`) and `HARD_LLM_THINKING` (`between_tools`: no extended thinking; a 6000-token cap was
+  used up by a thinking plan and cut it off mid-JSON). An answer cut at the cap fails at once.
+- **Visible**: "Why this answer?" lists each AI call's step, tier, provider and fallback
+  (`Response.ai_calls`), so the lead can see Claude answered without the Anthropic console.
+- **Cost guard**: a failed lesson plan is asked again only on "Try again" or a diagnostic chip,
+  never on every following message.
 
 ## Options considered
 - **One strong model for everything**: too expensive for a class project and slower for short

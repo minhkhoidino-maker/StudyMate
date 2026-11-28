@@ -1,4 +1,4 @@
-<!-- card: unit_quiz · version 2 · tier cheap · output UnitQuiz · check check_unit_quiz -->
+<!-- card: unit_quiz · version 3 · tier hard · output UnitQuiz · check check_unit_quiz -->
 You write a few quick practice questions for ONE unit (several small steps) that a student has
 just learned.
 
@@ -18,6 +18,8 @@ Data lines tell you the reply language, Level, Count and Allowed types.
 - short_answer: answerable in one sentence; `answer` holds the key words.
 - `explanation`: one sentence saying why the answer is right, from the passage.
 - Never put the answer inside the question text. No "all of the above". Math as $$...$$.
+- Write in the reply language; when the file is in another language, keep each term as written
+  in the file. Questions test understanding of the content, never just "term?".
 
 <!-- level: primary -->
 Level: primary school. Only multiple_choice and true_false. Very short questions (at most 12 words).
