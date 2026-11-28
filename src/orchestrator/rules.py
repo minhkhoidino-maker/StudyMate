@@ -210,7 +210,11 @@ def classify_by_rules(text: str) -> RouteDecision | None:
             route=Route.explain, confidence=RULE_CONFIDENCE, decided_by="rules", reason=STUDY_REASON
         )
     teach = asks_to_be_taught(text)
-    if not teach and detect_op(text):
+    # [Antigravity 2026-11-28 CHT-18] Problem-solving questions do not route to planner on "nộp".
+    from src.orchestrator.protocols import PROBLEM_WORDS
+
+    is_problem = bool(PROBLEM_WORDS.search(text))
+    if not teach and not is_problem and detect_op(text):
         return RouteDecision(
             route=Route.planner,
             confidence=RULE_CONFIDENCE,
@@ -218,7 +222,7 @@ def classify_by_rules(text: str) -> RouteDecision | None:
             reason=ACTION_REASON,
         )
     for route, patterns in ROUTE_RULES:
-        if teach and route == Route.planner:
+        if (teach or is_problem) and route == Route.planner:
             continue
         for pattern in patterns:
             if pattern.search(text):

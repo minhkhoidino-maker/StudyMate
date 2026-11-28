@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useLesson } from '../../api/hooks/lesson'
-import type { LessonView, SubUnitView, UnitView } from '../../api/lessonTypes'
+import type { LessonView, SubGoalView, SubUnitView, UnitView } from '../../api/lessonTypes'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 
 export type TreeJump = { label: string; value: string }
@@ -217,7 +217,8 @@ function Step({
   value,
   onJump,
 }: {
-  step: SubUnitView
+  // [Antigravity 2026-11-28 CHT-17] SubGoalView has no goal field.
+  step: SubUnitView | SubGoalView
   here: boolean
   value: string
   onJump: (jump: TreeJump) => void

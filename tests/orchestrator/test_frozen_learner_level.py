@@ -37,7 +37,7 @@ def test_a_grade_named_in_the_message_saves_the_level(signed_in: TestClient, rec
     assert any(marker in system for _, system, _ in recorder)
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_the_level_chip_is_shown_once(signed_in: TestClient, recorder):
     """The chip comes the first time a level is saved, not on every answer."""
     first = chat(signed_in, "em học lớp 7, phương trình bậc nhất là gì?")
@@ -48,7 +48,7 @@ def test_the_level_chip_is_shown_once(signed_in: TestClient, recorder):
     assert not choices(second, "level")
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_pressing_the_chip_saves_the_students_choice(signed_in: TestClient, recorder):
     """A chip press sends its value; the level is then the student's own (source student)."""
     res = chat(signed_in, "em học lớp 7, phương trình bậc nhất là gì?")
@@ -90,7 +90,7 @@ def test_patch_learner_level_sets_the_source_to_student(signed_in: TestClient):
     )
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_a_university_course_code_is_a_signal(signed_in: TestClient, recorder):
     """A course code like CSC10014 means university, saved as inferred (code signal)."""
     course(signed_in, "CSC10014", "Tư duy tính toán")
@@ -99,7 +99,7 @@ def test_a_university_course_code_is_a_signal(signed_in: TestClient, recorder):
     assert (me["learner_level"], me["learner_level_source"]) == ("university", "inferred")
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_the_ai_guess_needs_enough_messages_and_confidence(signed_in: TestClient, recorder):
     """No code signal: the cheap infer_level card runs only after 3 messages, and a guess below
     0.7 confidence is not saved; at 0.8 it is."""

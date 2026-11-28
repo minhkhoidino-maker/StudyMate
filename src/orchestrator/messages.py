@@ -305,6 +305,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Quick check for {unit}: answer the questions below.",
         "vi": "Kiểm tra nhanh phần {unit}: bạn trả lời các câu dưới đây nhé.",
     },
+    "lesson_pick_file": {
+        "en": "I didn't find that topic in your files. Which file would you like to study?",
+        "vi": "Mình chưa thấy phần này trong tài liệu khớp câu hỏi. Bạn muốn học từ file nào?",
+    },
 }
 
 LEVEL_NAMES: dict[str, dict[str, str]] = {  # ACC-12 chip labels

@@ -641,7 +641,8 @@ export function ChatThread({
             type="file"
             multiple
             hidden
-            accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp"
+            // [Antigravity 2026-11-28 LIB-14] Accept code files alongside docs and images.
+            accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.kt,.php,.rb,.sql,.sh"
             onChange={(e) => {
               void uploadFromChat(Array.from(e.target.files ?? []))
               e.target.value = '' // the same file can be chosen again

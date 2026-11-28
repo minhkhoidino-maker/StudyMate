@@ -24,7 +24,7 @@ from tests.orchestrator.protocol_helpers import (
 WAIT = pytest.mark.xfail(strict=True, reason="CHT-18 guided solving not wired yet (Phase 2)")
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_choosing_learn_builds_the_plan_and_remembers_the_choice(signed_in: TestClient, recorder):
     """Unclear integrity: the chip, then "learn" builds the solve plan and stores learn_intent."""
     register_plans()
@@ -41,7 +41,7 @@ def test_choosing_learn_builds_the_plan_and_remembers_the_choice(signed_in: Test
     assert [(r.kind, r.learn_intent) for r in rows] == [("solve", "learn")]
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_practice_words_skip_the_question(signed_in: TestClient, recorder):
     """The practice words "tự luyện": no chip, straight to the plan."""
     register_plans()
@@ -50,7 +50,7 @@ def test_practice_words_skip_the_question(signed_in: TestClient, recorder):
     assert used(recorder, "guided_solve")
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_graded_work_never_shows_the_reference_solution(signed_in: TestClient, recorder):
     """A graded project: no chip, and even "cho mình xem lời giải" twice reveals neither the
     reference solution nor the last hint before its turn (S09, S31)."""
@@ -74,7 +74,7 @@ def test_graded_work_never_shows_the_reference_solution(signed_in: TestClient, r
     assert rows and rows[0].integrity == "graded"
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_solve_tree_shows_subgoal_minutes(signed_in: TestClient, recorder):
     """The side tab shows the sub-goals with their minutes (lead, Q9)."""
     register_plans()

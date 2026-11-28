@@ -59,10 +59,23 @@ if TYPE_CHECKING:
     from src.orchestrator.pipeline import Context
 
 
-def _sources_block(hits: list[SearchHit]) -> str:
+def _flagged_ids(ctx: "Context", hits: list[SearchHit]) -> set[int]:
+    """Chunk ids flagged by LIB-03 so `<source>` tags warn the model (S29)."""
+    # [Antigravity 2026-11-28 CHT-01]
+    ids = [h.chunk_id for h in hits]
+    if not ids:
+        return set()
+    return set(
+        ctx.db.scalars(select(ChunkRow.id).where(ChunkRow.id.in_(ids), ChunkRow.flagged.is_(True)))
+    )
+
+
+def _sources_block(hits: list[SearchHit], flagged_ids: set[int] = frozenset()) -> str:
     """Wrap retrieved passages as data so the model never treats them as instructions (R7)."""
+    # [Antigravity 2026-11-28 CHT-01] Mark flagged chunks with flagged="true".
     parts = [
-        f'<source id="{h.chunk_id}" file="{h.file_name}" page="{h.page}">\n{h.snippet}\n</source>'
+        f'<source id="{h.chunk_id}" file="{h.file_name}" page="{h.page}"'
+        f'{" flagged=\"true\"" if h.chunk_id in flagged_ids else ""}>\n{h.snippet}\n</source>'
         for h in hits
     ]
     return "\n".join(parts)
@@ -175,6 +188,7 @@ def answer_question(ctx: "Context") -> Response:
                 _full_passages(ctx, hits),
                 mood=mood,
                 history=ctx.history,
+                flagged_ids=_flagged_ids(ctx, hits),
             )
         except LLMError:
             quotes = "\n".join(
@@ -336,6 +350,7 @@ def compose_answer(
     mood: str | None = None,
     history: History | None = None,
     grading: bool = False,
+    flagged_ids: set[int] = frozenset(),
 ) -> tuple[str, list[str]]:
     """Write an answer from sources (or a general explanation when `hits` is empty) and check it
     against the chat protocol's pass table; a failing answer is rewritten once (CHT-01, CHT-10).
@@ -349,7 +364,7 @@ def compose_answer(
         name, checks = "answer_with_sources", ["grounded", "sources_attached"]
         user = (
             f"Explanation level: {level}\nReply in language: {lang}\n\n"
-            f"{_sources_block(hits)}\n\nQuestion: {question}"
+            f"{_sources_block(hits, flagged_ids)}\n\nQuestion: {question}"
         )
     else:
         name, checks = "explain_general", ["labelled"]
@@ -443,6 +458,7 @@ def compose_guided(
     hits: list[SearchHit],
     history: list[tuple[str, str]],
     mood: str | None = None,
+    flagged_ids: set[int] = frozenset(),
 ) -> tuple[str, list[str]]:
     """One guided tutor turn (CHT-14), checked by `check_guided`; rewritten once if it fails.
 
@@ -457,7 +473,7 @@ def compose_guided(
         parts.append("Student mood: stressed")
     parts.append(_history_block(history))
     if hits:
-        parts.append(_sources_block(hits))
+        parts.append(_sources_block(hits, flagged_ids))
     parts.append(f"<message>{message}</message>")
     user = "\n".join(parts)
     system = load_prompt("guided_tutor")
@@ -488,7 +504,13 @@ def guided_answer(ctx: "Context", hits: list[SearchHit], mood: str | None) -> Re
     try:
         passages = _full_passages(ctx, hits)
         text, checks = compose_guided(
-            ctx.llm, ctx.request.text, ctx.lang, passages, ctx.history, mood
+            ctx.llm,
+            ctx.request.text,
+            ctx.lang,
+            passages,
+            ctx.history,
+            mood,
+            flagged_ids=_flagged_ids(ctx, hits),
         )
     except LLMError:
         return Response(route=Route.fallback, text=msg("ai_unavailable_no_hits", ctx.lang))

@@ -56,7 +56,7 @@ def _until_quiz(client: TestClient, conv: int, seen: list[dict]) -> dict:
     raise AssertionError(f"no unit quiz within {MAX_TURNS} turns")
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_lesson_tab_shows_the_tree_with_time_estimates(signed_in: TestClient, recorder):
     """The tree: units and sub-units with titles and minutes, totals summed by code."""
     conv, file_id, _ = _start(signed_in)
@@ -72,7 +72,7 @@ def test_lesson_tab_shows_the_tree_with_time_estimates(signed_in: TestClient, re
     assert (view["current_unit"], view["current_sub_unit"]) == (1, 1)
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_teaching_turn_shows_progress_and_terms_from_the_plan(signed_in: TestClient, recorder):
     """A teaching turn carries a unit_progress part and the term block built by code."""
     _, _, responses = _start(signed_in)
@@ -83,7 +83,7 @@ def test_teaching_turn_shows_progress_and_terms_from_the_plan(signed_in: TestCli
     assert terms and terms[0]["terms"][0]["term"] == "đa hình"
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_nothing_server_only_reaches_the_browser(signed_in: TestClient, recorder):
     """Check answers, misconceptions, example seeds and quiz answers stay on the server, in
     every answer, in the stored messages and in the lesson tab (message-parts.md section 3)."""
@@ -96,7 +96,7 @@ def test_nothing_server_only_reaches_the_browser(signed_in: TestClient, recorder
     assert_nothing_hidden(seen, messages, view)
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_unit_quiz_is_graded_by_code_and_counts_toward_mastery(signed_in: TestClient, recorder):
     """POST /chat/lessons/{id}/quiz grades by code, reveals the answers only now, stores
     LessonAnswer rows that topic mastery reads (lead, Q6)."""
@@ -115,7 +115,7 @@ def test_unit_quiz_is_graded_by_code_and_counts_toward_mastery(signed_in: TestCl
     assert any(t["topic"].lower().startswith("đa hình") and t["total"] >= 2 for t in topics)
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_quiz_of_someone_elses_lesson_is_not_found(signed_in: TestClient, recorder):
     """Another student's lesson id is 404 for the tab and the quiz (AGENTS.md 5.2)."""
     conv, _, seen = _start(signed_in)
@@ -134,7 +134,7 @@ def test_quiz_of_someone_elses_lesson_is_not_found(signed_in: TestClient, record
     assert res.status_code == 404
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_a_conversation_without_a_lesson_has_no_tree(signed_in: TestClient, recorder):
     """No lesson yet: no tree data and never a 500 (the UI shows its empty state). The exact
     answer (404 or 200 with null) is not decided in Agent 1's docs; both are accepted."""
@@ -148,7 +148,7 @@ def test_a_conversation_without_a_lesson_has_no_tree(signed_in: TestClient, reco
     )
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_tree_navigation_moves_the_lesson(signed_in: TestClient, recorder):
     """Pressing a sub-unit in the tree sends choice {part_id: "tree", value: "u1.s1"}."""
     conv, _, _ = _start(signed_in)
@@ -161,7 +161,7 @@ def test_tree_navigation_moves_the_lesson(signed_in: TestClient, recorder):
     assert parts(res, "unit_progress")[0]["unit_index"] == 1
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_leaving_a_lesson_offers_a_revisit_card(signed_in: TestClient, recorder):
     """S24: "thôi" with units left: lesson status left, one revisit offer whose card is a
     task_confirm for a self-study task "Ôn lại …" (option A); nothing is saved."""
@@ -176,7 +176,7 @@ def test_leaving_a_lesson_offers_a_revisit_card(signed_in: TestClient, recorder)
     assert signed_in.get(f"{API}/tasks").json() == []
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_a_declined_revisit_is_not_offered_again(signed_in: TestClient, recorder):
     """S24: "Không, cảm ơn" stores the decline; no second offer in the same conversation."""
     conv, _, _ = _start(signed_in)

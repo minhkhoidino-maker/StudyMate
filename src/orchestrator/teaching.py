@@ -115,8 +115,11 @@ PLAN_PASSAGES = 16  # passages sent to a lesson/drill/solve plan
 PLAN_CHARS = 300  # characters per passage in a plan call (the token budget)
 TURN_CHARS = 800  # a teaching turn sends its own chunks in full (≤ 4)
 SOLVE_PER_FILE = 3  # per-file retrieval for guided solving
+# [Antigravity 2026-11-28 CHT-17] Allow "thôi, dừng bài học" as well as "thôi" / "dừng bài học".
 LEAVE_WORDS = re.compile(
-    r"^\s*(thôi|dừng( bài học)?( lại)?|nghỉ thôi|stop( the lesson)?|quit|exit)\s*[.!]*\s*$", re.I
+    r"^\s*(thôi([,\s]+dừng(\s+bài(\s+học)?)?(\s+lại)?)?|"
+    r"dừng(\s+bài(\s+học)?)?(\s+lại)?|nghỉ thôi|stop(\s+the\s+lesson)?|quit|exit)\s*[.!]*\s*$",
+    re.I,
 )
 _REVEAL = re.compile(
     r"(xem\s+lời\s+giải|cho\s+(mình|tôi|em)\s+(xem\s+)?(đáp\s+án|lời\s+giải)|giải\s+luôn|"
@@ -454,8 +457,24 @@ def lesson_turn(ctx: "Context") -> Response | None:
         else None
     )
     if row is None:
-        file_ids = _scope_files(ctx)
+        pick_file_id = _choice(ctx, ChoicePurpose.pick_file)
+        if pick_file_id and pick_file_id.isdigit():
+            file_ids = [f.id for f in _ready_files(ctx, [int(pick_file_id)])]
+        else:
+            file_ids = _scope_files(ctx)
         if not file_ids:
+            # [Antigravity 2026-11-28 CHT-17] S28: offer pick_file chips if ready files exist.
+            ready = _ready_files(ctx)
+            if ready:
+                opts = [ChoiceOption(label=f.name[:80], value=str(f.id)) for f in ready[:6]]
+                part = ChoicesPart(id="pick_file", purpose=ChoicePurpose.pick_file, options=opts)
+                return _respond(
+                    ctx,
+                    msg("lesson_pick_file", ctx.lang),
+                    [part],
+                    ["protocol:file_lesson:pick_file"],
+                    sources=[],
+                )
             return None  # no file in scope: the old answer path ("not from your files")
         row = _new_row(ctx, LessonKind.lesson, file_ids, _topic(ctx.request.text))
         ctx.lesson = row
@@ -1508,7 +1527,8 @@ def solve_turn(ctx: "Context") -> Response | None:
         row = _new_row(ctx, LessonKind.solve, file_ids, text)
         row.integrity = integrity.value
         ctx.lesson = row
-        if integrity == Integrity.unknown:
+        # [Antigravity 2026-11-28 CHT-18] Ask "answer or learn?" when unknown and no files attached.
+        if integrity == Integrity.unknown and not file_ids:
             return _ask_learn_intent(ctx)
     if row.integrity == Integrity.unknown.value:
         intent = _choice(ctx, ChoicePurpose.learn_intent) or LearnIntent.learn.value
@@ -1551,6 +1571,8 @@ def build_solve_plan(ctx: "Context", row: LessonStateRow) -> SolvePlan | None:
         [
             f"Reply in {_language(ctx)}.",
             f"Level: {level.value}",
+            # [Antigravity 2026-11-28 CHT-18] Pass computed urgency to solve_plan (S10).
+            *([urgency_line(ctx.urgency)] if ctx.urgency else []),
             f"Integrity: {row.integrity}",
             "Known terms: none",
             source_tags(passages, PLAN_CHARS) if passages else "(no passages: general knowledge)",
@@ -1571,12 +1593,15 @@ def judge_attempt(ctx: "Context", row: LessonStateRow, plan: SolvePlan) -> Solve
     """solve_check (hard tier); None when the AI is down (the turn then gives the next hint)."""
     goal = plan.subgoals[row.current_unit - 1]
     tries = dict(row.attempts or {})
-    tries[str(row.current_unit)] = tries.get(str(row.current_unit), 0) + 1
-    row.attempts = tries
+    # [Antigravity 2026-11-28 CHT-18] Asking for full solution is not a real attempt on graded work.
+    if not (_REVEAL.search(ctx.request.text) and row.integrity == Integrity.graded.value):
+        tries[str(row.current_unit)] = tries.get(str(row.current_unit), 0) + 1
+        row.attempts = tries
+    step_tries = tries.get(str(row.current_unit), 1)
     user = "\n".join(
         [
             f"Reply in {_language(ctx)}.",
-            f"Attempts on this step: {tries[str(row.current_unit)]}",
+            f"Attempts on this step: {step_tries}",
             f"<subgoal>\n{goal.title}\ncheck: {goal.check}\n"
             f"common mistakes: {'; '.join(goal.common_mistakes) or 'none'}\n</subgoal>",
             f"<reference>\n{plan.reference_solution}\n</reference>",
@@ -1624,6 +1649,8 @@ def _solve_reply(
     data = [
         f"Reply in {_language(ctx)}.",
         f"Level: {level.value}",
+        # [Antigravity 2026-11-28 CHT-18] Pass computed urgency to solve_turn (S10).
+        *([urgency_line(ctx.urgency)] if ctx.urgency else []),
         f"Turn: {turn}",
         f"Sub-goal: {row.current_unit} of {len(plan.subgoals)}",
         f"Hint level: {hint}",
@@ -1658,7 +1685,9 @@ def _solve_reply(
     files = sorted({name for _, name in passages})
 
     def fallback() -> str:
-        hint_text = current.hints[min(max(hint, 1), 3) - 1] if hint else current.check
+        # [Antigravity 2026-11-28 CHT-18] Never expose level-3 hint (example solution) on graded.
+        max_hint = 2 if graded else 3
+        hint_text = current.hints[min(max(hint, 1), max_hint) - 1] if hint else current.check
         return f"**{current.title}**\n\n{hint_text}\n\n{goal.check}?"
 
     text, failed, how = checks.run_text_card(

@@ -185,9 +185,10 @@ export const LESSON: LessonView = {
       goal: 'Biết biến nằm ở đâu trong bộ nhớ',
       minutes: 20,
       status: 'done',
+      // [Antigravity 2026-11-28 CHT-17] Match generated SubUnitView.goal: string.
       sub_units: [
-        { index: 1, title: 'Biến là gì', minutes: 10, status: 'done' },
-        { index: 2, title: 'Địa chỉ ô nhớ', minutes: 10, status: 'weak' },
+        { index: 1, title: 'Biến là gì', goal: '', minutes: 10, status: 'done' },
+        { index: 2, title: 'Địa chỉ ô nhớ', goal: '', minutes: 10, status: 'weak' },
       ],
     },
     {
@@ -197,9 +198,9 @@ export const LESSON: LessonView = {
       minutes: 35,
       status: 'teaching',
       sub_units: [
-        { index: 1, title: 'Con trỏ và địa chỉ', minutes: 10, status: 'teaching' },
-        { index: 2, title: 'Toán tử *', minutes: 10, status: 'pending' },
-        { index: 3, title: 'Con trỏ null', minutes: 15, status: 'pending' },
+        { index: 1, title: 'Con trỏ và địa chỉ', goal: '', minutes: 10, status: 'teaching' },
+        { index: 2, title: 'Toán tử *', goal: '', minutes: 10, status: 'pending' },
+        { index: 3, title: 'Con trỏ null', goal: '', minutes: 15, status: 'pending' },
       ],
     },
     {
@@ -209,8 +210,8 @@ export const LESSON: LessonView = {
       minutes: 25,
       status: 'pending',
       sub_units: [
-        { index: 1, title: 'Tên mảng là địa chỉ', minutes: 10, status: 'pending' },
-        { index: 2, title: 'Cộng con trỏ', minutes: 15, status: 'pending' },
+        { index: 1, title: 'Tên mảng là địa chỉ', goal: '', minutes: 10, status: 'pending' },
+        { index: 2, title: 'Cộng con trỏ', goal: '', minutes: 15, status: 'pending' },
       ],
     },
   ],
