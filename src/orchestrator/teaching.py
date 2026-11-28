@@ -15,13 +15,15 @@ general_question (explain_general.md), support_stressed (support.md), exam_grade
 (grade_essay.md); and schedule_interview, offer_revisit's AI wording, exam_supervise.
 """
 
+import logging
 import re
 from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from src.core.errors import AppError  # [Antigravity 2026-11-28 CHT-17]
+from src.ai.llm import LLMError
+from src.core.errors import AppError
 from src.db import utcnow
 from src.exams.grading import normalize  # [Antigravity 2026-11-28 CHT-17]
 from src.models.schemas import (
@@ -159,6 +161,9 @@ def active_lesson(db, user_id: int, conversation_id: int) -> LessonStateRow | No
         .order_by(LessonStateRow.id.desc())
         .limit(1)
     )
+
+
+log = logging.getLogger("studymate.chat")
 
 
 def state_of(row: LessonStateRow) -> LessonState:
@@ -932,7 +937,6 @@ def revisit_offer_part(
     RevisitOfferPart whose card is task_confirm; Save adds it and the planner places it.
     Respects revisit_declined_at across the conversation (CHT-17, S24).
     """
-    # [Antigravity 2026-11-28 CHT-17]
     if revisit_declined_in_conv(ctx.db, ctx.user.id, ctx.request.conversation_id):
         return None
     from src.planner import service as planner
@@ -1390,7 +1394,7 @@ def cram_turn(ctx: "Context") -> Response | None:
         file_ids = _scope_files(ctx)
         budget = cram_budget(ctx)
         if not file_ids:
-            # [Antigravity 2026-11-28 CHT-14] Allow fileless topic-only cram drills (S03, S26).
+            # Fileless topic-only cram drills (S03, S26).
             ctx.step_planning()
             topic = _topic(ctx.request.text)
             user = "\n".join(
@@ -1408,7 +1412,7 @@ def cram_turn(ctx: "Context") -> Response | None:
                 render_card("cram_plan", level),
                 user,
                 CramPlan,
-                lambda p: [],
+                lambda p: checks.check_cram_plan_fileless(p, budget),
                 lambda: CramPlan(
                     points=[
                         CramPoint(
@@ -1915,7 +1919,10 @@ def general_turn(ctx: "Context") -> Response:
         )
         if "no_html" in failed:
             text, how = fallback(), "fallback"
+    except LLMError:
+        text, how = fallback(), "fallback"
     except Exception:
+        log.exception("%s: unexpected error, using the fixed text", "general_question")
         text, how = fallback(), "fallback"
     replies = _handlers.teacher_replies(ctx.request.text, ctx.lang, ctx.history)
     parts: list[MessagePart] = [TextPart()]
@@ -2019,7 +2026,10 @@ def support_turn(ctx: "Context") -> Response:
         )
         if "no_html" in failed:
             text, how = fallback(), "fallback"
+    except LLMError:
+        text, how = fallback(), "fallback"
     except Exception:
+        log.exception("%s: unexpected error, using the fixed text", "support_stressed")
         text, how = fallback(), "fallback"
     replies = list(SUPPORT_REPLIES[ctx.lang])
     if ctx.urgency is not None and ctx.urgency.level == UrgencyLevel.near:
