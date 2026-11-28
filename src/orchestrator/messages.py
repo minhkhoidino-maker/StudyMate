@@ -237,6 +237,100 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Đánh dấu một buổi xong trong Lịch học để bắt đầu."
         ),
     },
+    # --- Teaching protocols (CHT-14, CHT-17, CHT-18, ACC-12): fixed texts, no AI ---
+    "lesson_diagnostic": {
+        "en": "Before we start: where are you with this part?",
+        "vi": "Trước khi học, bạn đang ở đâu với phần này?",
+    },
+    "lesson_start": {
+        "en": (
+            "This lesson has {units} parts, about {minutes} minutes. The plan is in the Lesson tab."
+        ),
+        "vi": "Bài này có {units} phần, khoảng {minutes} phút. Cây bài học ở tab Bài học.",
+    },
+    "lesson_done": {
+        "en": "That's the whole lesson. What you covered:",
+        "vi": "Xong cả bài rồi. Những gì bạn đã học:",
+    },
+    "lesson_left": {
+        "en": "Okay, we'll stop the lesson here. You can pick it up again any time.",
+        "vi": "Được, mình dừng bài học ở đây nhé. Lúc nào muốn học tiếp cứ nói.",
+    },
+    "learn_intent_question": {
+        "en": (
+            "Do you need the answer now, or do you want me to guide you so you can do it yourself?"
+        ),
+        "vi": "Bạn cần đáp án ngay, hay muốn mình hướng dẫn để tự làm?",
+    },
+    "graded_guide_only": {
+        "en": "This looks like graded work, so I'll guide you through it step by step instead.",
+        "vi": (
+            "Đây có vẻ là bài được chấm điểm, nên mình sẽ hướng dẫn bạn từng bước thay vì giải hộ."
+        ),
+    },
+    "solve_done": {
+        "en": "You've done every step. Try the whole thing again on your own to make it stick.",
+        "vi": "Bạn đã làm xong mọi bước. Thử tự làm lại từ đầu một lần nữa cho nhớ nhé.",
+    },
+    "cram_not_all": {
+        "en": "There isn't time for everything; we'll practise the {points} most important points.",
+        "vi": "Không đủ giờ cho tất cả; mình chọn {points} phần quan trọng nhất để luyện.",
+    },
+    "cram_rest_day": {
+        "en": "That's the drill. Get enough sleep before the test.",
+        "vi": "Ôn xong rồi. Ngủ đủ giấc trước giờ thi nhé.",
+    },
+    "cram_rest_hours": {
+        "en": "That's the drill. In the last 10 minutes, only reread the key points: nothing new.",
+        "vi": "Ôn xong rồi. 10 phút cuối chỉ đọc lại các ý chính, không học thêm phần mới.",
+    },
+    "level_guess": {
+        "en": "I think you're at {level} level, so I'll explain at that level. Is that right?",
+        "vi": "Mình đoán bạn đang học {level}, để giải thích cho vừa sức. Đúng không?",
+    },
+    "level_saved": {
+        "en": "Got it: I'll explain at {level} level from now on.",
+        "vi": "Đã lưu: từ giờ mình giải thích theo trình độ {level}.",
+    },
+    "revisit_offer": {
+        "en": "Shall we add a short review of {topic} to your plan?",
+        "vi": "Thêm một buổi ôn lại {topic} vào kế hoạch nhé?",
+    },
+    # [Antigravity 2026-11-28 CHT-17]
+    "revisit_declined": {
+        "en": "Okay, I won't schedule a review for this lesson.",
+        "vi": "Được, mình sẽ không nhắc đặt lịch ôn lại cho bài này nữa nhé.",
+    },
+    "unit_quiz_ready": {
+        "en": "Quick check for {unit}: answer the questions below.",
+        "vi": "Kiểm tra nhanh phần {unit}: bạn trả lời các câu dưới đây nhé.",
+    },
+}
+
+LEVEL_NAMES: dict[str, dict[str, str]] = {  # ACC-12 chip labels
+    "en": {
+        "primary": "primary school",
+        "middle": "middle school",
+        "high": "high school",
+        "university": "university",
+    },
+    "vi": {"primary": "tiểu học", "middle": "cấp 2", "high": "cấp 3", "university": "đại học"},
+}
+DIAGNOSTIC_CHOICES: dict[str, list[tuple[str, str]]] = {  # file_lesson start
+    "en": [
+        ("I haven't learned it yet", "novice"),
+        ("I learned it, need a review", "review"),
+        ("Just the main ideas", "overview"),
+    ],
+    "vi": [
+        ("Chưa học gì", "novice"),
+        ("Học rồi, cần ôn", "review"),
+        ("Chỉ cần ý chính", "overview"),
+    ],
+}
+LEARN_INTENT_CHOICES: dict[str, list[tuple[str, str]]] = {  # CHT-18
+    "en": [("I need the answer", "answer_now"), ("I want to learn", "learn")],
+    "vi": [("Cần đáp án ngay", "answer_now"), ("Hướng dẫn mình tự làm", "learn")],
 }
 
 QUICK_REPLIES: dict[str, list[str]] = {
