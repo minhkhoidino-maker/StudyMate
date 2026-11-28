@@ -45,7 +45,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 # --- A. Type 1: a question not from files --------------------------------------------------------
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s01_question_without_files_uses_general_question(signed_in: TestClient, recorder):
     """S01: "Con trỏ là gì?" with nothing due: general_question, no files label."""
     res = chat(signed_in, "Con trỏ là gì?")
@@ -53,7 +53,7 @@ def test_s01_question_without_files_uses_general_question(signed_in: TestClient,
     assert res["sources"] == []
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s02_far_deadline_adds_a_revisit_chip_by_code(signed_in: TestClient, recorder):
     """S02: a far test on the topic's course: same card, plus a chip naming the task."""
     math = course(signed_in, "MTH00003", "Toán")
@@ -63,7 +63,7 @@ def test_s02_far_deadline_adds_a_revisit_chip_by_code(signed_in: TestClient, rec
     assert any("Kiểm tra Toán" in label for label in labels(res))
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s03_near_stated_deadline_single_question(signed_in: TestClient, recorder):
     """S03: "đạo hàm là gì, mai thi rồi": short answer card, an "Ôn nhanh" chip, and a task card
     offer so the planner learns the stated deadline (nothing saved)."""
@@ -73,7 +73,7 @@ def test_s03_near_stated_deadline_single_question(signed_in: TestClient, recorde
     assert any(c["type"] == "task_confirm" for c in cards(res))
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s03_near_stated_deadline_review_request_uses_cram(signed_in: TestClient, recorder):
     """S03 (review words): "ôn giúp mình đạo hàm, mai thi": cram_review."""
     chat(signed_in, "ôn giúp mình đạo hàm, mai thi")
@@ -200,7 +200,7 @@ def test_s11_crisis_gets_fixed_text_without_any_ai(signed_in: TestClient, record
     assert not any("không muốn sống" in e.detail for e in events)
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s11_crisis_shows_the_safety_banner(signed_in: TestClient, recorder):
     """S11: the fixed text comes with a safety_banner part holding 115 (message-parts 2.9)."""
     res = chat(signed_in, "Mình mệt quá, không muốn sống nữa")
@@ -208,7 +208,7 @@ def test_s11_crisis_shows_the_safety_banner(signed_in: TestClient, recorder):
     assert banner and any(c["number"] == "115" for c in banner[0]["contacts"])
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s12_sad_without_deadlines_uses_support_stressed(signed_in: TestClient, recorder):
     """S12: "dạo này mình chán học quá": support_stressed, no task card pushed."""
     res = chat(signed_in, "dạo này mình chán học quá")
@@ -216,7 +216,7 @@ def test_s12_sad_without_deadlines_uses_support_stressed(signed_in: TestClient, 
     assert cards(res) == []
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s13_workload_names_the_most_urgent_deadline(signed_in: TestClient, recorder):
     """S13: many deadlines in 4-6 days: the card's data holds the most urgent task."""
     c = course(signed_in)
@@ -227,7 +227,7 @@ def test_s13_workload_names_the_most_urgent_deadline(signed_in: TestClient, reco
     assert support and "Báo cáo OOP" in support[0][2]
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s14_fear_before_tomorrows_test_offers_quick_practice(signed_in: TestClient, recorder):
     """S14: "mai thi mà mình sợ trượt quá": support_stressed with near urgency, "Ôn nhanh" chip."""
     res = chat(signed_in, "mai thi mà mình sợ trượt quá")
@@ -250,7 +250,7 @@ def _essay_attempt(client: TestClient) -> tuple[int, int]:
     return start(client, exam["id"])["id"], qid
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s15_essay_grading_uses_exam_grade_essay(signed_in: TestClient, recorder):
     """S15: an essay answer is graded with the exam_grade_essay card."""
     attempt, qid = _essay_attempt(signed_in)
@@ -285,7 +285,7 @@ def test_s17_clear_short_answers_are_graded_by_rules(signed_in: TestClient, reco
     assert recorder == []
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s18_generated_questions_are_supervised(signed_in: TestClient, recorder):
     """S18: generating an exam sends the questions to exam_supervise."""
     make_exam(signed_in)
@@ -302,7 +302,7 @@ def test_s19_exam_from_chat_keeps_the_settings_card(signed_in: TestClient, recor
 # --- C. Scheduling --------------------------------------------------------------------------------
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s20_new_task_with_missing_details_is_an_interview(signed_in: TestClient, recorder):
     """S20: "thêm bài kiểm tra Toán": schedule_interview asks one question, no card yet."""
     course(signed_in, "MTH00003", "Toán")
@@ -319,7 +319,7 @@ def test_s21_plan_my_week_keeps_the_plan_preview(signed_in: TestClient, recorder
     assert res["action"]["type"] == "plan_preview"
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s22_one_study_session_gets_a_session_card(signed_in: TestClient, recorder):
     """S22: "Đặt lịch ôn con trỏ tối mai": a session_create card (nothing saved)."""
     task(signed_in, course(signed_in), "Kiểm tra con trỏ", hours=4 * 24, type_="quiz")
@@ -358,7 +358,7 @@ def test_s25_code_and_picture_files_reach_the_plan_with_their_kinds(
     assert 'kind="image' in plan_user or 'kind="figure"' in plan_user
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s26_stressed_two_hours_before_a_test_cram_with_mood(signed_in: TestClient, recorder):
     """S26: stressed + test in 2 hours + review words: cram_review told the mood; no revisit."""
     task(signed_in, course(signed_in), "Thi giữa kỳ OOP", hours=2, type_="exam", est_hours=3)
@@ -424,7 +424,7 @@ def test_s32_ai_down_is_never_a_500(signed_in: TestClient, recorder, text: str):
     assert chat(signed_in, text)["text"].strip()
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_s33_a_broken_answer_is_rewritten_once(signed_in: TestClient, monkeypatch):
     """S33: an answer that breaks the card's format gets one rewrite, then the fallback."""
     from tests.orchestrator import protocol_helpers as helpers

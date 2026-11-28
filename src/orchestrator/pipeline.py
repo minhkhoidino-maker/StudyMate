@@ -19,6 +19,7 @@ The pipeline never writes tasks, plans or exams. Handlers return action cards; t
 press calls the module endpoint (docs/api.md "Action cards").
 """
 
+import re  # [Antigravity 2026-11-28 CHT-14]
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -50,7 +51,12 @@ from src.orchestrator.memory import (
     recent_messages,
 )
 from src.orchestrator.messages import LEVEL_NAMES, msg
-from src.orchestrator.protocols import select_protocol, urgency_for
+from src.orchestrator.protocols import (  # [Antigravity 2026-11-28 CHT-14]
+    LESSON_WORDS,
+    REVIEW_WORDS,
+    select_protocol,
+    urgency_for,
+)
 from src.orchestrator.rules import (
     ANSWER_REASON,
     ATTACHED_REASON,
@@ -69,6 +75,11 @@ from src.safeguards.policy import asks_web_for_graded_work
 from src.safeguards.wellbeing import detect_mood, detect_situation, names_a_topic
 
 MIN_LLM_CONFIDENCE = 0.6
+# [Antigravity 2026-11-28 CHT-14] Explicit planner verbs win over workload venting.
+_PLANNER_ACTION = re.compile(
+    r"\b(lên|lập|xếp|đặt|thêm|dời|lùi|xóa|nộp|plan|schedule|reschedule|replan|add|new|due)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -145,12 +156,25 @@ def route_request(
             route=Route.general, confidence=0.95, decided_by="rules", reason=CRISIS_REASON
         )
     decision = classify_by_rules(text)
+    if (
+        decision is not None
+        and decision.route == Route.planner
+        and mood == "stressed"
+        and detect_situation(text) == "workload"
+        and not _PLANNER_ACTION.search(text)
+    ):
+        # [Antigravity 2026-11-28 CHT-14] Workload venting without action verb -> support (S13).
+        decision = RouteDecision(
+            route=Route.general, confidence=0.9, decided_by="rules", reason=SUPPORT_REASON
+        )
     if decision is None and answers_last_question(text, history):
         decision = RouteDecision(
             route=Route.explain, confidence=0.9, decided_by="rules", reason=ANSWER_REASON
         )
     hard_topic = detect_situation(text) == "hard_topic" and (bool(history) or names_a_topic(text))
-    if decision is None and mood == "stressed" and hard_topic:  # teach it again, gently
+    # [Antigravity 2026-11-28 CHT-14] Stressed + review/study words go to teacher (S26).
+    wants_study = bool(REVIEW_WORDS.search(text) or LESSON_WORDS.search(text))
+    if decision is None and mood == "stressed" and (hard_topic or wants_study):
         decision = RouteDecision(
             route=Route.explain, confidence=0.9, decided_by="rules", reason=HARD_TOPIC_REASON
         )
@@ -296,7 +320,10 @@ def run(
         mood=detect_mood(request.text),
     )
     level_parts = teaching.refresh_level(ctx) if user.save_chat_history else []
-    if decision.route in (Route.explain, Route.retrieval, Route.fallback):
+    # [Antigravity 2026-11-28 CHT-14] Compute urgency/protocol for support & planner routes too.
+    if decision.route in (Route.explain, Route.retrieval, Route.fallback, Route.planner) or (
+        decision.route == Route.general and decision.reason == SUPPORT_REASON
+    ):
         ctx.urgency = urgency_for(db, user, request)
         ctx.protocol = select_protocol(
             route=decision.route,

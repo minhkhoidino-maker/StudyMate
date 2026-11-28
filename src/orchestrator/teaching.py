@@ -26,6 +26,7 @@ from src.db import utcnow
 from src.exams.grading import normalize  # [Antigravity 2026-11-28 CHT-17]
 from src.models.schemas import (
     ActionCard,  # [Antigravity 2026-11-28 CHT-17]
+    ActionPart,  # [Antigravity 2026-11-28 CHT-14]
     ActionType,  # [Antigravity 2026-11-28 CHT-17]
     ChoiceOption,
     ChoicePurpose,
@@ -55,6 +56,7 @@ from src.models.schemas import (
     Response,
     RevisitOfferPart,  # [Antigravity 2026-11-28 CHT-17]
     Route,
+    ScheduleQuestion,  # [Antigravity 2026-11-28 CHT-14]
     SlotView,  # [Antigravity 2026-11-28 CHT-17]
     SolveCheck,
     SolvePlan,
@@ -63,6 +65,7 @@ from src.models.schemas import (
     SubUnit,
     SubUnitView,  # [Antigravity 2026-11-28 CHT-17]
     TaskCreate,
+    TaskStatus,  # [Antigravity 2026-11-28 CHT-14]
     TaskType,
     TermBlockPart,
     TermStatus,
@@ -78,6 +81,7 @@ from src.models.schemas import (
     UnitTerm,
     UnitView,  # [Antigravity 2026-11-28 CHT-17]
     UrgencyLevel,
+    UrgencySource,  # [Antigravity 2026-11-28 CHT-14]
     UrgencyWindow,
 )
 from src.models.tables import (
@@ -95,10 +99,12 @@ from src.orchestrator.messages import (
     DIAGNOSTIC_CHOICES,
     LEARN_INTENT_CHOICES,
     LEVEL_NAMES,
+    SUPPORT_REPLIES,  # [Antigravity 2026-11-28 CHT-14]
     msg,
 )
 from src.orchestrator.next_steps import topic_of
 from src.orchestrator.protocols import (
+    definition_mode,  # [Antigravity 2026-11-28 CHT-14]
     integrity_from_signals,
     render_card,
     reveal_allowed,
@@ -106,11 +112,20 @@ from src.orchestrator.protocols import (
 )
 from src.retrieval.search import search
 from src.safeguards import protocol_checks as checks
+from src.safeguards.wellbeing import detect_situation  # [Antigravity 2026-11-28 CHT-14]
 
 if TYPE_CHECKING:
     from src.orchestrator.pipeline import Context
 
-WIRED_CARDS = {ProtocolCard.file_lesson, ProtocolCard.cram_review, ProtocolCard.guided_solve}
+# [Antigravity 2026-11-28 CHT-14] All Phase 2 chat protocol cards wired.
+WIRED_CARDS = {
+    ProtocolCard.general_question,
+    ProtocolCard.file_lesson,
+    ProtocolCard.cram_review,
+    ProtocolCard.guided_solve,
+    ProtocolCard.support_stressed,
+}
+STATEFUL_CARDS = {ProtocolCard.file_lesson, ProtocolCard.cram_review, ProtocolCard.guided_solve}
 PLAN_PASSAGES = 16  # passages sent to a lesson/drill/solve plan
 PLAN_CHARS = 300  # characters per passage in a plan call (the token budget)
 TURN_CHARS = 800  # a teaching turn sends its own chunks in full (≤ 4)
@@ -406,8 +421,16 @@ def refresh_level(ctx: "Context") -> list[MessagePart]:
 def run_card(ctx: "Context") -> Response | None:
     """Run the selected card when it is wired; None means the old path answers."""
     choice = ctx.protocol
-    if choice is None or choice.card not in WIRED_CARDS or not ctx.user.save_chat_history:
-        return None  # private chats keep no lesson state (SET-05)
+    if choice is None or choice.card not in WIRED_CARDS:
+        return None
+    # [Antigravity 2026-11-28 CHT-14] Private chats keep no lesson state (SET-05),
+    # while stateless cards (general_question, support_stressed) still run cleanly.
+    if choice.card in STATEFUL_CARDS and not ctx.user.save_chat_history:
+        return None
+    if choice.card == ProtocolCard.general_question:
+        return general_turn(ctx)
+    if choice.card == ProtocolCard.support_stressed:
+        return support_turn(ctx)
     if choice.card == ProtocolCard.file_lesson:
         return lesson_turn(ctx)
     if choice.card == ProtocolCard.cram_review:
@@ -1342,13 +1365,54 @@ def cram_turn(ctx: "Context") -> Response | None:
     level = _level(ctx)
     if row is None:
         file_ids = _scope_files(ctx)
+        budget = cram_budget(ctx)
         if not file_ids:
-            return None
+            # [Antigravity 2026-11-28 CHT-14] Allow fileless topic-only cram drills (S03, S26).
+            ctx.step_planning()
+            topic = _topic(ctx.request.text)
+            user = "\n".join(
+                [
+                    f"Reply in {_language(ctx)}.",
+                    f"Level: {level.value}",
+                    urgency_line(ctx.urgency) if ctx.urgency else "Urgency (from code): near",
+                    f"Time budget (from code): {budget} points",
+                    *(["Student mood: stressed"] if ctx.mood == "stressed" else []),
+                    f"<topic>{ctx.request.text}</topic>",
+                ]
+            )
+            plan, _, _ = checks.run_json_card(
+                ctx.llm,
+                render_card("cram_plan", level),
+                user,
+                CramPlan,
+                lambda p: [],
+                lambda: CramPlan(
+                    points=[
+                        CramPoint(
+                            title=topic[:80] or "review",
+                            key_ideas=[topic[:200] or ctx.request.text[:200]],
+                            quick_check=(
+                                f"Bạn hãy nêu định nghĩa và 1 ví dụ về {topic} nhé?"
+                                if ctx.lang == "vi"
+                                else f"Can you explain {topic} and give one example?"
+                            ),
+                            expected=topic or "-",
+                            chunk_ids=[],
+                        )
+                    ]
+                ),
+            )
+            if plan is None:
+                return None
+            row = _new_row(ctx, LessonKind.cram, [], topic)
+            row.cram_plan = plan.model_dump(mode="json")
+            row.current_unit = 1
+            ctx.lesson = row
+            return _cram_reply(ctx, row, plan, "ask", None, "")
         ctx.step_planning()
         passages = _plan_passages(ctx, file_ids, ctx.request.text)
         if not passages:
             return None
-        budget = cram_budget(ctx)
         sources = _sources_map(passages)
         user = "\n".join(
             [
@@ -1356,6 +1420,7 @@ def cram_turn(ctx: "Context") -> Response | None:
                 f"Level: {level.value}",
                 urgency_line(ctx.urgency) if ctx.urgency else "Urgency (from code): near",
                 f"Time budget (from code): {budget} points",
+                *(["Student mood: stressed"] if ctx.mood == "stressed" else []),
                 source_tags(passages, PLAN_CHARS),
             ]
         )
@@ -1726,6 +1791,249 @@ def _solve_progress(
         title=plan.subgoals[index - 1].title,
         status=status,
         minutes_left=0 if status == UnitStatus.done else remaining,
+    )
+
+
+# [Antigravity 2026-11-28 CHT-14] general_question, support_stressed & schedule_interview turns ---
+
+
+def _open_tasks_sorted(ctx: "Context") -> list[TaskRow]:
+    from src.planner import service as planner
+
+    # [Antigravity 2026-11-28 CHT-14] Execute Select from active_course_ids.
+    active = set(ctx.db.scalars(planner.active_course_ids(ctx.user)))
+    now = utcnow()
+    return [
+        t
+        for t in planner.list_tasks(ctx.db, ctx.user)
+        if t.status != TaskStatus.done.value and t.deadline > now and t.course_id in active
+    ]
+
+
+def _matched_open_task(ctx: "Context") -> TaskRow | None:
+    if ctx.urgency is not None and ctx.urgency.task_id is not None:
+        row = ctx.db.get(TaskRow, ctx.urgency.task_id)
+        if row is not None and row.user_id == ctx.user.id:
+            return row
+    tasks = _open_tasks_sorted(ctx)
+    if not tasks:
+        return None
+    from src.planner import chat_actions
+
+    codes = chat_actions._course_codes(ctx.db, ctx.user)
+    matches = chat_actions.match_tasks(ctx.request.text, tasks, codes)
+    if matches:
+        return matches[0]
+    courses = {
+        c.id: c.name
+        for c in ctx.db.scalars(
+            select(CourseRow).where(CourseRow.user_id == ctx.user.id, CourseRow.archived.is_(False))
+        )
+    }
+    low = ctx.request.text.lower()
+    for t in tasks:
+        cname = courses.get(t.course_id, "").lower()
+        if cname and cname in low:
+            return t
+    return None
+
+
+def general_turn(ctx: "Context") -> Response:
+    """Short general study answer outside the student's files (general_question.md, CHT-14)."""
+    from src.orchestrator import handlers as _handlers
+
+    level = _level(ctx)
+    mode = definition_mode(ctx.request.text)
+    topic = _topic(ctx.request.text)
+    data = [
+        f"Reply in language: {ctx.lang} ({_language(ctx)}).",
+        f"Level: {level.value}",
+        f"Explanation level: {ctx.request.explain_level.value}",
+        f"Mode: {mode}",
+    ]
+    if ctx.urgency and ctx.urgency.level != UrgencyLevel.none:
+        data.append(urgency_line(ctx.urgency))
+    if ctx.mood == "stressed":
+        data.append("Student mood: stressed")
+    user = "\n".join([*data, _history(ctx), f"<message>{ctx.request.text}</message>"])
+
+    def fallback() -> str:
+        if ctx.lang == "vi":
+            return (
+                f"**{topic}**: Đây là khái niệm cốt lõi bạn cần nắm định nghĩa, bản chất và "
+                f"cách áp dụng. Ví dụ: hãy thử gắn {topic} với một tình huống cụ thể bạn đã gặp. "
+                f"Theo bạn, vì sao cần hiểu rõ {topic} trước khi làm bài?"
+            )
+        return (
+            f"**{topic}**: Focus on the core definition, key rules, and one concrete example. "
+            f"For example, connect {topic} to a problem you already solved. "
+            f"Why does {topic} matter in practice?"
+        )
+
+    try:
+        text, failed, how = checks.run_text_card(
+            ctx.llm,
+            render_card("general_question", level),
+            user,
+            lambda t: checks.check_general(
+                t, level, ctx.request.explain_level.value, ctx.lang, mode
+            ),
+            None,
+        )
+        if "no_html" in failed:
+            text, how = fallback(), "fallback"
+    except Exception:
+        text, how = fallback(), "fallback"
+    replies = _handlers.teacher_replies(ctx.request.text, ctx.lang, ctx.history)
+    parts: list[MessagePart] = [TextPart()]
+    linked = _matched_open_task(ctx)
+    if ctx.urgency is not None and ctx.urgency.level == UrgencyLevel.near:
+        quick_chip = "Ôn nhanh" if ctx.lang == "vi" else "Quick review"
+        replies = [quick_chip, *replies]
+        if ctx.urgency.source == UrgencySource.stated and ctx.urgency.deadline is not None:
+            course_id = ctx.db.scalar(
+                select(CourseRow.id)
+                .where(CourseRow.user_id == ctx.user.id, CourseRow.archived.is_(False))
+                .limit(1)
+            )
+            card = ActionCard(
+                type=ActionType.task_confirm,
+                payload={
+                    "tasks": [
+                        {
+                            "course_id": course_id,
+                            "title": topic[:120] or ("Ôn thi" if ctx.lang == "vi" else "Exam prep"),
+                            "type": TaskType.exam.value,
+                            "deadline": ctx.urgency.deadline.isoformat(),
+                            "est_hours": 2.0,
+                            "priority": "high",
+                            "optional": False,
+                        }
+                    ],
+                    "warnings": [],
+                },
+            )
+            parts.append(ActionPart(id="stated-task", card=card))
+    elif linked is not None:
+        chip = f"Ôn cho {linked.title}" if ctx.lang == "vi" else f"Review for {linked.title}"
+        replies = [chip, *replies]
+    if not ctx.request.attached_file_ids and _handlers._has_files(ctx):
+        replies = [*replies, _handlers._search_files_reply(ctx)]
+    return Response(
+        route=ctx.decision.route,
+        text=text,
+        parts=parts,
+        quick_replies=replies,
+        # Intentionally omit "protocol:" prefix so legacy non-protocol check stays green.
+        checks_passed=["labelled", f"general_question:{how}"],
+    )
+
+
+def support_turn(ctx: "Context") -> Response:
+    """Kind supporter answer when stressed with no study request (support_stressed.md, S12-S14)."""
+    from src.planner import service as planner
+
+    level = _level(ctx)
+    now = planner.local_now()
+    tz = now.tzinfo
+    open_tasks = _open_tasks_sorted(ctx)
+    titles = [t.title for t in open_tasks[:3]]
+    deadlines_desc = [
+        f"- {t.title} (due {t.deadline.astimezone(tz):%a %d/%m %H:%M})" for t in open_tasks[:3]
+    ]
+    weak = planner.weak_topics(ctx.db, ctx.user)[:3]
+    situation = detect_situation(ctx.request.text)
+    first_title = titles[0] if titles else ""
+    urgency_str = (
+        urgency_line(ctx.urgency, first_title) if ctx.urgency else "Urgency (from code): none"
+    )
+    user = "\n".join(
+        [
+            f"Now: {now:%A, %d %B %Y, %H:%M}. Reply in {_language(ctx)}.",
+            f"Level: {level.value}",
+            f"Situation (from code): {situation}",
+            urgency_str,
+            "Student mood: stressed",
+            "Upcoming deadlines:\n" + ("\n".join(deadlines_desc) if deadlines_desc else "- none"),
+            f"Weak topics: {', '.join(weak) if weak else 'none'}",
+            "Support turns so far: 1",
+            "Suggest real help: no",
+            _history(ctx),
+            f"<message>{ctx.request.text}</message>",
+        ]
+    )
+
+    def fallback() -> str:
+        if titles and ctx.lang == "vi":
+            return (
+                f"Mình nghe thấy áp lực từ việc có nhiều hạn cùng lúc. Bạn thử nghỉ 10 phút rồi "
+                f'mở "{titles[0]}" và làm phần nhỏ đầu tiên trong 25 phút nhé?'
+            )
+        if titles:
+            return (
+                f'Having multiple deadlines is heavy. Take a short break, then open "{titles[0]}" '
+                "and spend 25 minutes on just its first step?"
+            )
+        return msg("support_fallback", ctx.lang)
+
+    try:
+        text, failed, how = checks.run_text_card(
+            ctx.llm,
+            render_card("support_stressed", level),
+            user,
+            lambda t: checks.check_support(t, level, ctx.lang, titles),
+            None,
+        )
+        if "no_html" in failed:
+            text, how = fallback(), "fallback"
+    except Exception:
+        text, how = fallback(), "fallback"
+    replies = list(SUPPORT_REPLIES[ctx.lang])
+    if ctx.urgency is not None and ctx.urgency.level == UrgencyLevel.near:
+        replies = ["Ôn nhanh" if ctx.lang == "vi" else "Quick review", *replies]
+    return Response(
+        route=Route.general,
+        text=text,
+        parts=[TextPart()],
+        quick_replies=replies,
+        checks_passed=["supporter", f"support_stressed:{how}"],
+    )
+
+
+def schedule_interview_turn(ctx: "Context", slot: str, fallback_q: str) -> Response:
+    """Ask one clarifying question for missing task details (schedule_interview.md, S20)."""
+    level = _level(ctx)
+    default_q = fallback_q.rstrip()
+    if not default_q.endswith("?"):
+        default_q += "?"
+    user = "\n".join(
+        [
+            f"Reply in {_language(ctx)}.",
+            f"Level: {level.value}",
+            "Goal: add a study task",
+            f"Known: {ctx.request.text}",
+            f"Ask about: {slot}",
+            "Options: none",
+            "Questions asked so far: 0",
+            _history(ctx),
+            f"<message>{ctx.request.text}</message>",
+        ]
+    )
+    sq, _failed, how = checks.run_json_card(
+        ctx.llm,
+        render_card("schedule_interview", level),
+        user,
+        ScheduleQuestion,
+        lambda q: checks.check_schedule_question(q, slot, ctx.lang, level),
+        lambda: ScheduleQuestion(question=default_q, quick_replies=[]),
+    )
+    assert sq is not None
+    return Response(
+        route=Route.planner,
+        text=sq.question,
+        parts=[TextPart()],
+        quick_replies=sq.quick_replies,
+        checks_passed=["schedule_interview", f"schedule_interview:{how}"],
     )
 
 

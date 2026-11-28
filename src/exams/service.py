@@ -34,6 +34,8 @@ from src.models.schemas import (
     AttemptMode,
     AttemptPublic,
     AttemptResult,
+    AuditBatch,  # [Antigravity 2026-11-28 CHT-14]
+    AuditVerdict,  # [Antigravity 2026-11-28 CHT-14]
     EssayGrade,
     ExamCreate,
     ExamStatus,
@@ -72,9 +74,11 @@ from src.models.tables import (
     StoredFileRow,
     UserRow,
 )
+from src.orchestrator.protocols import render_card  # [Antigravity 2026-11-28 CHT-14]
 from src.progress import rewards, shop
 from src.retrieval.crossref import find_question_references
 from src.retrieval.search import _fold, search
+from src.safeguards import protocol_checks as proto_checks  # [Antigravity 2026-11-28 CHT-14]
 
 WORDS_PER_QUESTION = 150  # EXM-01: fewer words than this per question -> warn
 QUESTIONS_PER_CALL = 5
@@ -212,6 +216,52 @@ def _valid(
     return True
 
 
+def _supervise_questions(
+    llm,
+    kept: list[GeneratedQuestion],
+    by_id: dict[int, ChunkRow],
+    names: dict[int, str],
+) -> list[GeneratedQuestion]:
+    """Run exam_supervise on questions; keep unchanged if AI unavailable (S18)."""
+    # [Antigravity 2026-11-28 CHT-14]
+    if not kept:
+        return kept
+    out: list[GeneratedQuestion] = []
+    system = render_card("exam_supervise")
+    for offset in range(0, len(kept), 10):
+        chunk_qs = kept[offset : offset + 10]
+        q_lines = [
+            f'<q id="{i}" type="{q.type.value}" source="{q.source_chunk_id}">\n'
+            f"{q.text}\noptions: {q.options}\nkey: {q.correct_answer}\n</q>"
+            for i, q in enumerate(chunk_qs, 1)
+        ]
+        used_chunks = {
+            cid: by_id[cid] for q in chunk_qs if (cid := q.source_chunk_id) in by_id
+        }
+        src_block = _source_block(list(used_chunks.values()), names)
+        user = f"{chr(10).join(q_lines)}\n\n{src_block}".strip()
+        batch, _failed, _how = proto_checks.run_json_card(
+            llm,
+            system,
+            user,
+            AuditBatch,
+            lambda b, n=len(chunk_qs): proto_checks.check_audit(b, range(1, n + 1)),
+        )
+        if batch is None:
+            out.extend(chunk_qs)
+            continue
+        by_idx = {item.id: item for item in batch.items}
+        audited: list[GeneratedQuestion] = []
+        for idx, q in enumerate(chunk_qs, 1):
+            item = by_idx.get(idx)
+            if item is None or item.verdict == AuditVerdict.ok:
+                audited.append(q)
+            elif item.verdict == AuditVerdict.fix and item.suggested_answer.strip():
+                audited.append(q.model_copy(update={"correct_answer": item.suggested_answer}))
+        out.extend(audited or chunk_qs)
+    return out
+
+
 def generate_questions(
     db: Session, chunks: list[ChunkRow], body: ExamCreate
 ) -> list[GeneratedQuestion]:
@@ -251,7 +301,7 @@ def generate_questions(
             if len(kept) < wanted and key not in seen:
                 seen.add(key)
                 kept.append(q)
-    return kept
+    return _supervise_questions(llm, kept, by_id, names)  # [Antigravity 2026-11-28 CHT-14]
 
 
 def create_exam(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
@@ -830,11 +880,16 @@ def grade_essay(question: Question, answer: str) -> Answer:
     vietnamese = grading.is_vietnamese(question.text + question.correct_answer)
     rubric = question.rubric or grading.default_rubric(vietnamese)
     share = grading.coverage(question.correct_answer, answer)
-    try:
-        grade = get_llm().generate_json(
-            _prompt("grade_essay"), _essay_request(question, rubric, answer), EssayGrade
-        )
-    except LLMError:
+    # [Antigravity 2026-11-28 CHT-14] Use exam_grade_essay protocol card with shared exam_protocol.
+    grade_prompt = f"{render_card('exam_grade_essay')}\n\n---\n\n{load_prompt('exam_protocol')}"
+    grade, _failed, _how = proto_checks.run_json_card(
+        get_llm(),
+        grade_prompt,
+        _essay_request(question, rubric, answer),
+        EssayGrade,
+        lambda g: proto_checks.check_essay_grade(g, rubric, answer),
+    )
+    if grade is None:
         credit = grading.to_step(share)
         reason = (
             f"Chưa có AI: chấm theo từ khóa của bài mẫu ({share:.0%}). Hãy tự xem lại."
@@ -852,7 +907,7 @@ def grade_essay(question: Question, answer: str) -> Answer:
         )
     scores = _matched_scores(rubric, grade.scores)
     credit = grading.weighted_credit(rubric, scores)
-    confidence = grade.confidence
+    confidence = proto_checks.essay_confidence(grade, answer, question.correct_answer, share)
     if abs(credit - share) > grading.ESSAY_GAP:
         confidence = min(confidence, LOW_CONFIDENCE - 0.1)
     return Answer(

@@ -53,7 +53,8 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
         _rx(
             r"\b(plan|schedule|reschedule|replan)\b.{0,30}\b(week|study|exam|day|time|my)\b",
             r"\bfree\b.{0,15}\b\d+\s*(h|hours?)\b",
-            r"\b(lên|lập|xếp)\b.{0,10}\b(lịch|kế hoạch)\b",
+            # [Antigravity 2026-11-28 CHT-14] Include single-session "đặt lịch" requests (S22).
+            r"\b(lên|lập|xếp|đặt)\b.{0,10}\b(lịch|kế hoạch|buổi\s+học|buổi\s+ôn)\b",
             r"\brảnh\b.{0,20}\b\d+\s*(h|tiếng|giờ)\b",
             r"\b(add|new)\b.{0,30}\b(task|deadline|assignment|lab|quiz|exam|report|homework)\b",
             r"\bdue\b.{0,30}\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|"

@@ -227,6 +227,8 @@
       "newStart": "New start time",
       "noFreeTime": "No free time fits that day. Pick a start time yourself.",
       "replan": "Update my plan",
+      "createSession": "Add session",
+      "sessionCreated": "Session added.",
       "pick": "Which one do you mean?",
       "gone": "This item no longer exists. It may have been changed elsewhere."
     },

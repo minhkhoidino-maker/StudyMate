@@ -16,8 +16,10 @@ STRESSED = re.compile(
     r"(buồn(?!\s*(ngủ|cười|tẻ))|tệ quá|chán quá|chán ghê|chán nản|tuyệt vọng|"
     r"sad\b|feel(ing)?\s+(so\s+)?down|upset|"
     r"mệt quá|mệt mỏi|kiệt sức|nản|chán học|áp lực|căng thẳng|stress|lo lắng|lo quá|"
-    r"sợ trượt|sợ rớt|muốn bỏ cuộc|bỏ cuộc|không theo kịp|học không vô|học không nổi|quá tải|"
-    r"burn ?out|overwhelm|exhausted|so tired|anxious|worried|give up|can'?t keep up|"
+    # [Antigravity 2026-11-28 CHT-14]
+    r"sợ trượt|sợ rớt|hoảng(\s+quá)?|muốn bỏ cuộc|bỏ cuộc|"
+    r"không theo kịp|học không vô|học không nổi|quá tải|"
+    r"burn ?out|overwhelm|exhausted|so tired|anxious|worried|panick?\w*|give up|can'?t keep up|"
     r"falling behind|too much work)",
     re.IGNORECASE,
 )

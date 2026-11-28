@@ -227,6 +227,8 @@
       "newStart": "Giờ bắt đầu mới",
       "noFreeTime": "Ngày đó không còn giờ trống vừa. Bạn tự chọn giờ bắt đầu nhé.",
       "replan": "Xếp lại lịch",
+      "createSession": "Thêm buổi học",
+      "sessionCreated": "Đã thêm buổi học.",
       "pick": "Bạn muốn nói tới mục nào?",
       "gone": "Mục này không còn nữa. Có thể nó đã được sửa ở nơi khác."
     },

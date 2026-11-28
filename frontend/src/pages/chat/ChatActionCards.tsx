@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ApiError } from '../../api/client'
 import {
+  useCreateSession, // [Antigravity 2026-11-28 CHT-14]
   useDeleteSession,
   useDeleteTask,
   useGeneratePlan,
@@ -287,6 +288,79 @@ export function SessionChangeCard({
       )}
       {plan && <PlanPreview plan={plan} />}
     </div>
+  )
+}
+
+/** [Antigravity 2026-11-28 CHT-14] S22: confirm creating a single study session. */
+export function SessionCreateCard({
+  taskId,
+  taskTitle,
+  onDate,
+  start,
+  end,
+}: {
+  taskId: number | null
+  taskTitle: string
+  onDate: string
+  start: string
+  end: string
+}) {
+  const { t, i18n } = useTranslation()
+  const create = useCreateSession()
+  const errorText = useErrorText()
+  const [day, setDay] = useState(onDate)
+  const [startTime, setStartTime] = useState(hhmm(start))
+  const [endTime, setEndTime] = useState(hhmm(end))
+  const [done, setDone] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const when = `${shortDate(day, i18n.language)}, ${formatTimeRange(startTime, endTime)}`
+
+  async function confirm() {
+    if (!taskId) return
+    setError(null)
+    try {
+      await create.mutateAsync({
+        task_id: taskId,
+        on_date: day,
+        start: `${hhmm(startTime)}:00`,
+        end: `${hhmm(endTime)}:00`,
+        locked: true,
+      })
+      setDone(t('chat.actions.sessionCreated'))
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  return (
+    <Frame
+      icon={<CalendarClock size={16} strokeWidth={1.5} aria-hidden />}
+      title={taskTitle}
+      done={done}
+      error={error}
+      footer={
+        <Button onClick={confirm} disabled={create.isPending || !taskId}>
+          {t('chat.actions.createSession')}
+        </Button>
+      }
+    >
+      <p className="text-muted">{when}</p>
+      {!done && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <DateInput label={t('chat.actions.newDay')} value={day} onChange={(v) => v && setDay(v)} />
+          <TimeInput24
+            label={t('chat.actions.newStart')}
+            value={startTime}
+            onChange={(v) => {
+              setStartTime(v)
+              if (v && toMinutes(v) >= toMinutes(endTime)) {
+                setEndTime(fromMinutes(toMinutes(v) + 60))
+              }
+            }}
+          />
+        </div>
+      )}
+    </Frame>
   )
 }
 

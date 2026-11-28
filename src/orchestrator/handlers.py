@@ -18,16 +18,21 @@ from src.core.errors import AppError
 from src.db import utcnow
 from src.models.schemas import (
     ActionCard,
+    ActionPart,  # [Antigravity 2026-11-28 CHT-14]
     ActionType,
     ChatActionOp,
     ChatStreamStep,
     ChatTaskIntent,
     FileStatus,
+    HelpContact,  # [Antigravity 2026-11-28 CHT-14]
+    LearnerLevel,  # [Antigravity 2026-11-28 CHT-14]
     Response,
     Route,
+    SafetyBannerPart,  # [Antigravity 2026-11-28 CHT-14]
     SearchHit,
     Source,
     TaskStatus,
+    TextPart,  # [Antigravity 2026-11-28 CHT-14]
 )
 from src.models.tables import ChunkRow, RequestLogRow, StoredFileRow, TaskRow
 from src.orchestrator.memory import (
@@ -636,8 +641,20 @@ def general(ctx: "Context") -> Response:
     """
     now = local_now()
     if ctx.decision.reason == CRISIS_REASON:
+        # [Antigravity 2026-11-28 CHT-14] Include code-fixed SafetyBannerPart (S11).
+        contacts = [HelpContact(label="Cấp cứu" if ctx.lang == "vi" else "Emergency", number="115")]
+        if ctx.level in (LearnerLevel.primary, LearnerLevel.middle, LearnerLevel.high):
+            contacts.append(
+                HelpContact(
+                    label="Tổng đài bảo vệ trẻ em" if ctx.lang == "vi" else "Child helpline",
+                    number="111",
+                )
+            )
         return Response(
-            route=Route.general, text=msg("support_crisis", ctx.lang), checks_passed=["safety_text"]
+            route=Route.general,
+            text=msg("support_crisis", ctx.lang),
+            parts=[SafetyBannerPart(id="safety", contacts=contacts), TextPart()],
+            checks_passed=["safety_text"],
         )
     if ctx.decision.reason == SUPPORT_REASON:
         return support(ctx, now)
@@ -657,12 +674,62 @@ def general(ctx: "Context") -> Response:
     return Response(route=Route.general, text=_cap_words(answer), checks_passed=["policy", "short"])
 
 
+_SINGLE_SESSION_RE = re.compile(
+    r"\b(đặt\s+lịch(?:\s+(?:ôn|học))?|xếp\s+buổi(?:\s+(?:ôn|học))|"
+    r"schedule\s+a\s+(?:study\s+|review\s+)?session|book\s+a\s+session)\b",
+    re.IGNORECASE,
+)
+_ADD_TASK_WORDS = re.compile(r"\b(thêm|nộp|add|new)\b", re.IGNORECASE)
+
+
+def _session_create_card(ctx: "Context", now: datetime) -> Response:
+    """Build a session_create confirm card without saving anything to the DB (S22)."""
+    from src.planner import chat_actions as actions
+    from src.planner import quick_add
+    from src.planner import service as planner
+
+    text = ctx.request.text
+    open_tasks = [
+        t for t in planner.list_tasks(ctx.db, ctx.user) if t.status != TaskStatus.done.value
+    ]
+    codes = actions._course_codes(ctx.db, ctx.user)
+    matches = actions.match_tasks(text, open_tasks, codes)
+    task = matches[0] if matches else (open_tasks[0] if open_tasks else None)
+    low = text.lower()
+    day = quick_add._find_date(low, now.date()) or (now.date() + timedelta(days=1))
+    part_of_day = actions._part_of_day(text)
+    if part_of_day == (17 * 60, 24 * 60):
+        start_str, end_str = "19:00:00", "20:00:00"
+    elif part_of_day == (12 * 60, 17 * 60):
+        start_str, end_str = "14:00:00", "15:00:00"
+    else:
+        start_str, end_str = "09:00:00", "10:00:00"
+    card = ActionCard(
+        type=ActionType.session_create,
+        payload={
+            "task_id": task.id if task is not None else None,
+            "task_title": task.title if task is not None else text.strip()[:120],
+            "on_date": day.isoformat(),
+            "start": start_str,
+            "end": end_str,
+        },
+    )
+    return Response(
+        route=Route.planner,
+        text=msg("session_create_card", ctx.lang),
+        action=card,
+        parts=[TextPart(), ActionPart(id="session-create", card=card)],
+        checks_passed=["parsed", "needs_confirm"],
+    )
+
+
 def plan_by_chat(ctx: "Context") -> Response:
     """Parse tasks into a confirm card, or preview a plan for existing tasks (CHT-02).
 
     Nothing is saved: tasks are saved by the card's Save button, and a preview plan is
     accepted only by "Add to schedule".
     """
+    from src.orchestrator import teaching
     from src.planner import chat_actions as actions
     from src.planner import service as planner
 
@@ -672,6 +739,10 @@ def plan_by_chat(ctx: "Context") -> Response:
         intent = actions.intent_with_llm(ctx.llm, ctx.request.text, now, ctx.lang)
     if intent is not None and intent.op is not None:
         return chat_action(ctx, intent)
+
+    # [Antigravity 2026-11-28 CHT-14] Single-session scheduling returns session_create card (S22).
+    if _SINGLE_SESSION_RE.search(ctx.request.text):
+        return _session_create_card(ctx, now)
 
     try:
         parsed = planner.parse_tasks(ctx.db, ctx.user, ctx.request.text, ctx.llm)
@@ -691,8 +762,11 @@ def plan_by_chat(ctx: "Context") -> Response:
             action=card,
             checks_passed=["parsed", "needs_confirm"],
         )
-    if parsed.question and planner.has_task_details(ctx.request.text):
-        return Response(route=Route.planner, text=parsed.question)
+    # [Antigravity 2026-11-28 CHT-14] Missing details on add-task runs schedule_interview (S20).
+    if parsed.question and (
+        planner.has_task_details(ctx.request.text) or _ADD_TASK_WORDS.search(ctx.request.text)
+    ):
+        return teaching.schedule_interview_turn(ctx, slot="deadline", fallback_q=parsed.question)
     if planner.list_tasks(ctx.db, ctx.user):
         plan = planner.generate_plan(ctx.db, ctx.user)
         card = ActionCard(

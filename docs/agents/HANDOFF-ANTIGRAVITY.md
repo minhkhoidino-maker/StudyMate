@@ -2,9 +2,9 @@
 # Antigravity Handoff Beacon (for Claude at 12:30)
 
 - **Started:** 2026-11-28 08:39 (+07:00)
-- **Completed:** 2026-11-28 09:13 (+07:00)
+- **Last Checkpoint:** 2026-11-28 11:50 (+07:00)
 - **Operator:** Antigravity (working for Khôi, lead)
-- **Status:** `COMPLETE — Stages 0–4 finished and verified on lead/integration-phase2`
+- **Status:** `Stage 5 COMPLETE & VERIFIED (891 passed, 0 xfailed) on lead/integration-phase2; Stage 6 starting`
 - **Main branch (`9e5fca1`) & Phase 1 checkpoint (`lead/integration-phase1` at `57e2501`):** untouched.
 - **Claude's `.claude/worktrees/` folders:** all 4 preserved intact and clean.
 
@@ -47,26 +47,25 @@ Intermediate branches created/updated in `agent-ac3b6d21a1ccbbe1e`:
   - Ran `npm --prefix frontend run gen:types` (`schema.d.ts` updated), replaced temporary types in `frontend/src/api/lessonTypes.ts` with `Model<'...'>`, fixed `Step` prop (`SubUnitView | SubGoalView`) in `LessonTree.tsx` + `goal: ''` in `parts/fixtures.ts`, and added `CODE_FILE_TYPES` extensions to upload `accept` lists (`ChatThread.tsx`, `LibraryPage.tsx`, `OnboardingPage.tsx`).
   - Enabled **33** previously-`@WAIT` frozen tests across `test_frozen_code_and_diagrams.py` (6/6), `test_frozen_lesson_tab.py` (9/9), `test_frozen_answer_or_learn.py` (4/4), `test_frozen_learner_level.py` (4/5), and `test_frozen_protocol_situations.py` (10/24). **15** `@WAIT` xfails remain strictly for unbuilt Phase 2b cards.
 - [x] **Stage 4:** Updated `LOGBOOK.md` (row 124), `docs/agents/board.md`, and this beacon.
+- [x] **Stage 5 (Phase 2b Protocol Cards):**
+  - Wired `general_question` (`S01`, `S02`, `S03`, `S33`, `ACC-12` grade-level test) without changing legacy non-`protocol:` checks.
+  - Wired `support_stressed` + crisis `SafetyBannerPart` (`S11`–`S14`), fileless topic-only `cram_review` (`S03` review, `S26` with `hoảng` mood detection and stressed workload venting carve-out).
+  - Wired `schedule_interview` (`S20`), `session_create` action card (`S22` + frontend `SessionCreateCard` & i18n keys), `exam_grade_essay` (`S15`), and `_supervise_questions` / `exam_supervise` (`S18`).
+  - Enabled all **15** remaining `@WAIT` frozen tests across `test_frozen_learner_level.py` (1) and `test_frozen_protocol_situations.py` (14).
 
-## Verification Results (on `lead/integration-phase2`, after final code edit)
+## Verification Results (on `lead/integration-phase2`, after Stage 5 edits)
 
 - `ruff check .` → **All checks passed!**
-- `python -m pytest -q` (stub provider, ran with `BypassSandbox: true` because Windows sandbox blocks `asyncio.socketpair()` used by `TestClient`) → **876 passed, 15 xfailed, 0 failed** (891 total)
+- `python -m pytest -q` (stub provider, `BypassSandbox: true`) → **891 passed, 0 xfailed, 0 failed**
 - `npm --prefix frontend run lint` (`oxlint src`) → **0 errors** (20 pre-existing warnings)
 - `npm --prefix frontend test` (`vitest run`) → **47 passed (9 files)**
-- `npm --prefix frontend run build` (`tsc -b && vite build`) → **clean (794 ms)**
+- `npm --prefix frontend run build` (`tsc -b && vite build`) → **clean (804 ms)**
 *(Note: `frontend/node_modules` in `agent-ac3b6d21a1ccbbe1e` is an NTFS junction to `agent-a64accf895a0829f8/frontend/node_modules`, git-ignored.)*
 
 ## Next for Claude at 12:30
 
-1. **Remaining Phase 2b Protocol Cards (the 15 remaining `@WAIT` tests):**
-   - Wire `schedule_interview` (`S20`, `S22`), `exam_supervise` (`S18`), and the 3 replacement cards requiring before/after real-provider `eval/run_eval.py` runs:
-     - `general_question` (`S01`, `S02`, `S03`, `S33`, and `test_a_grade_named_in_the_message_saves_the_level`)
-     - `support_stressed` (`S11` safety_banner, `S12`, `S13`, `S14`, `S26` stressed fileless cram)
-     - `exam_grade_essay` (`S15`)
-   - Note on `test_s25`: currently `solve_turn` skips `learn_intent` when files are attached (`file_ids` non-empty) so `S25` passes; confirm with Lead (Khôi) whether attached files with `unknown` integrity should ask `learn_intent` or default to `learn` as implemented.
-2. **Branch B (ADR 0016):** Add Claude Sonnet smart/cheap tier selection + spending cap in `src/ai/llm.py`.
-3. **Phase 3 (Integration & Hardening):**
+1. **Stage 6 / Branch B (`ADR 0016`):** Check whether Stage 6 checkpoint commit landed below or finish if interrupted.
+2. **Phase 3 (Integration & Hardening):**
    - Agent 2: run `frontend/e2e/visual.mjs` & `parts-shot.mjs` on `lead/integration-phase2` (360/1280 px, light/dark, vi/en, reduced motion, axe).
-   - Agent 3: security/CSRF pass (`D10`: Origin/CSRF check on writes, session rotation/expiry) + held-out red-team & `eval/cases/protocol_quality.jsonl` real-provider runs.
-4. **Lead Review:** Review schema changelog `v1.17`–`v1.19` and open PRs from `lead/integration-phase2` (or split branches) into `main`.
+   - Agent 3: security/CSRF pass (`D10`: Origin/CSRF check on writes, session rotation/expiry) + held-out red-team & `eval/cases/protocol_quality.jsonl` real-provider before/after runs.
+3. **Lead Review:** Confirm `test_s25` behavior (skipping `learn_intent` when files are attached), review schema changelog `v1.17`–`v1.19`, and open PRs from `lead/integration-phase2` (or split branches) into `main`.

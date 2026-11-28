@@ -24,7 +24,7 @@ def _me(client: TestClient) -> dict:
     return client.get(f"{API}/auth/me").json()
 
 
-@WAIT
+# [Antigravity 2026-11-28: enabled]
 def test_a_grade_named_in_the_message_saves_the_level(signed_in: TestClient, recorder):
     """S30: "em học lớp 3" is a code signal: primary is saved as inferred, without an AI call
     for the level, and the answer uses the primary level block."""
