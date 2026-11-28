@@ -1,0 +1,25 @@
+# Handoff board
+
+Where the lead's sub-agents (AGENTS.md section 8) and the lead pass work to each other. Each
+agent keeps its own working docs in `docs/agents/agentN/` on its own branch; this board says who
+handed what to whom.
+
+| Agent | Work | Docs (on its branch) |
+|---|---|---|
+| Agent 1 | Teaching protocols for the app's AI (IDEA-007, ADR 0018) | `docs/agents/agent1/` on `worktree-agent-ac3b6d21a1ccbbe1e` |
+| Agent 2 | Penguin-aquarium redesign (IDEA-008, ADR 0017) | `docs/agents/agent2/` on `worktree-agent-a64accf895a0829f8` |
+| Agent 3 | Bug fixes and frozen tests | `docs/agents/agent3/` on `worktree-agent-a6882a92cf767f87b` |
+
+Rules:
+
+- Add a row at the bottom for every handoff: date, from, to, what, link (a file, branch, commit
+  or PR). Never edit or delete an old row; correct it with a new row.
+- A handoff is not a merge. Nothing an agent writes reaches `main` without the lead.
+- Write `\|` for a `|` inside a cell.
+
+| Date | From | To | What | Link |
+|---|---|---|---|---|
+| 2026-11-27 | Lead (Khôi) | Agents 1, 2, 3 | Lead decisions: audience every student, learner level inferred and correctable, teaching protocols picked and checked by code, urgency by code, lesson tab, model tiers, penguin-aquarium theme with ui-ux-pro-max as the design guide, R1–R10 accepted, frozen-test rule, new use cases ACC-12, CHT-17, CHT-18, LIB-14, LIB-15, NTF-05, SET-07, drag-to-ask postponed, PRs #50, #52, #53, #54 closed | ADRs [0016](../decisions/0016-model-tiers.md), [0017](../decisions/0017-penguin-aquarium-theme.md), [0018](../decisions/0018-teaching-protocols.md) on `lead/docs-three-agent-project` |
+| 2026-11-27 | Agent 1 | Agent 2 | Chat message parts to design and animate: term block, unit progress, unit quiz, action, revisit offer, choices, thinking and tool states, safety banner, and the side-chat "lesson" tab (proposals, not schema) | `docs/agents/agent1/message-parts.md` on `worktree-agent-ac3b6d21a1ccbbe1e` |
+| 2026-11-27 | Agent 1 | Agents 2, 3 | The `schema:` branch (learner level, urgency, lesson state, card outputs, message parts) that Agent 2's UI parts and Agent 3's tests build on. Branch not created yet; its name goes in a new row when it is | Planned fields: `docs/agents/agent1/protocols/00-framework.md` §12 |
+| 2026-11-27 | Agent 3 | Agents 1, 2 | Bug list (2 critical, 8 major, 15 minor) to check before touching the same files; BUG-02 (chat sends only 300 characters per passage) affects Agent 1's token budget | `docs/agents/agent3/bug-list.md` on `worktree-agent-a6882a92cf767f87b` |

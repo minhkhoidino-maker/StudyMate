@@ -8,6 +8,7 @@ from src.auth import account, ai_key, ai_usage, service
 from src.auth.deps import SESSION_COOKIE, current_user, writable_user
 from src.core import ratelimit
 from src.core.config import get_settings
+from src.core.errors import AppError
 from src.db import get_db
 from src.models.schemas import (
     AccountDelete,
@@ -92,9 +93,13 @@ def me(user: UserRow = Depends(current_user)) -> UserRow:
 def update_me(
     body: UserUpdate, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
 ) -> UserRow:
-    """Update profile, language or theme (ACC-07, SET-03)."""
-    for field, value in body.model_dump(exclude_unset=True).items():
+    """Update profile, language or theme (ACC-07, SET-03); a learner level sent here is the
+    student's own choice, which a later guess never overwrites (ACC-12)."""
+    changes = body.model_dump(exclude_unset=True)
+    for field, value in changes.items():
         setattr(user, field, value)
+    if "learner_level" in changes:
+        user.learner_level_source = "student" if changes["learner_level"] is not None else None
     db.commit()
     return user
 
@@ -121,6 +126,12 @@ def update_study_preferences(
             {"start": r.start.isoformat(), "end": r.end.isoformat()}
             for r in body.daily_rest_intervals
         ]
+    # BUG-16: the schema checks a window sent whole; one end is checked against the stored one
+    start = dump.get("preferred_start", prefs.preferred_start)
+    end = dump.get("preferred_end", prefs.preferred_end)
+    if start is not None and end is not None and end <= start:
+        details = [{"field": "preferred_end", "msg": "must be after preferred_start"}]
+        raise AppError("VALIDATION_ERROR", "Invalid input", 422, details)
     for field, value in dump.items():
         setattr(prefs, field, value)
     db.commit()
