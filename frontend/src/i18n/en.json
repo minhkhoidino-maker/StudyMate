@@ -323,7 +323,7 @@
       "empty": "No lesson in this conversation yet",
       "emptyBody": "Open the chat, attach a file and ask for a lesson. The plan, the time left and the terms you learn show up here.",
       "start": "Start a lesson from a file",
-      "startPrompt": "Teach me this file step by step: ",
+      "startPrompt": "Teach me this file step by step",
       "error": "Could not load the lesson plan",
       "plan": "Lesson plan",
       "left": "{{left}} of {{total}} min left",
@@ -1314,5 +1314,25 @@
       "library": "Library (summaries, photo reading)",
       "planner": "Planner (reading tasks)"
     }
+  },
+  "errors": {
+    "INVALID_CREDENTIALS": "Wrong email or password",
+    "ACCOUNT_LOCKED": "Too many attempts. Try again in a few minutes",
+    "EMAIL_TAKEN": "This email is already registered",
+    "VALIDATION_ERROR": "Please check the fields: some of the input is not valid",
+    "UNAUTHORIZED": "Your session ended. Please sign in again",
+    "WRONG_PASSWORD": "That password is not right",
+    "NOT_FOUND": "We could not find that",
+    "NETWORK_ERROR": "Cannot reach the server",
+    "AI_UNAVAILABLE": "This needs the AI, which is not available now. Type the answer instead",
+    "NOT_ENOUGH_CONTENT": "These files do not have enough content for that many questions. Choose fewer questions or add files",
+    "FILE_TYPE_NOT_ALLOWED": "This file type is not supported",
+    "FILE_TOO_LARGE": "This file is too large",
+    "QUOTA_EXCEEDED": "Your storage is full",
+    "GUEST_DISABLED": "Guest accounts are turned off",
+    "DEMO_READ_ONLY": "The demo account is read-only",
+    "noText": "No text found in this file",
+    "photoNeedsAi": "Reading a photo needs the AI. Add an AI key, then press Retry",
+    "keywordMatch": "Matched by keywords with the reference answer: {{share}}"
   }
 }

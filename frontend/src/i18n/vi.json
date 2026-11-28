@@ -323,7 +323,7 @@
       "empty": "Chưa có bài học nào trong cuộc trò chuyện này",
       "emptyBody": "Mở cuộc trò chuyện, đính kèm một tệp và nhờ mình dạy. Kế hoạch bài học, thời gian còn lại và các thuật ngữ bạn đã học sẽ hiện ở đây.",
       "start": "Bắt đầu bài học từ một tệp",
-      "startPrompt": "Hãy dạy mình tệp này từng bước: ",
+      "startPrompt": "Hãy dạy mình tệp này từng bước",
       "error": "Không tải được lộ trình bài học",
       "plan": "Lộ trình bài học",
       "left": "còn {{left}}/{{total}} phút",
@@ -1314,5 +1314,25 @@
       "library": "Tài liệu (tóm tắt, đọc ảnh)",
       "planner": "Lập lịch (đọc việc cần làm)"
     }
+  },
+  "errors": {
+    "INVALID_CREDENTIALS": "Email hoặc mật khẩu không đúng",
+    "ACCOUNT_LOCKED": "Thử quá nhiều lần. Hãy đợi vài phút rồi thử lại",
+    "EMAIL_TAKEN": "Email này đã được đăng ký",
+    "VALIDATION_ERROR": "Hãy kiểm tra lại các ô: có thông tin chưa hợp lệ",
+    "UNAUTHORIZED": "Phiên đăng nhập đã hết. Hãy đăng nhập lại",
+    "WRONG_PASSWORD": "Mật khẩu chưa đúng",
+    "NOT_FOUND": "Không tìm thấy nội dung này",
+    "NETWORK_ERROR": "Không kết nối được máy chủ",
+    "AI_UNAVAILABLE": "Việc này cần AI, hiện chưa dùng được. Hãy gõ câu trả lời",
+    "NOT_ENOUGH_CONTENT": "Các tệp này chưa đủ nội dung cho số câu hỏi đó. Hãy chọn ít câu hơn hoặc thêm tệp",
+    "FILE_TYPE_NOT_ALLOWED": "Loại tệp này chưa được hỗ trợ",
+    "FILE_TOO_LARGE": "Tệp quá lớn",
+    "QUOTA_EXCEEDED": "Bộ nhớ của bạn đã đầy",
+    "GUEST_DISABLED": "Tài khoản khách đang tắt",
+    "DEMO_READ_ONLY": "Tài khoản demo chỉ để xem",
+    "noText": "Không đọc được chữ nào trong tệp này",
+    "photoNeedsAi": "Đọc ảnh cần AI. Hãy thêm khóa AI rồi bấm Thử lại",
+    "keywordMatch": "Khớp từ khóa với đáp án mẫu: {{share}}"
   }
 }

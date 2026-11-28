@@ -29,6 +29,7 @@ import { SHOW_WHY_KEY } from '../chat/ChatThread'
 import { AiKeySection } from './AiKeySection'
 import { AiUsageSection } from './AiUsageSection'
 import { CoursesSection } from './CoursesSection'
+import { errorText } from '../../lib/apiError'
 
 type Tab = 'profile' | 'courses' | 'study' | 'notifications' | 'appearance' | 'ai' | 'privacy'
 
@@ -147,7 +148,7 @@ function Profile() {
         />
         {update.isError && (
           <p role="alert" className="text-sm text-danger">
-            {update.error.message}
+            {errorText(t, update.error)}
           </p>
         )}
         <div className="flex items-center gap-3">
@@ -160,8 +161,12 @@ function Profile() {
       <form
         onSubmit={async (e) => {
           e.preventDefault()
-          await changeEmail.mutateAsync(email)
-          setEmail({ new_email: '', password: '' })
+          try {
+            await changeEmail.mutateAsync(email)
+            setEmail({ new_email: '', password: '' })
+          } catch {
+            // shown under the password field from changeEmail.error (E2E-03)
+          }
         }}
         className="flex flex-col gap-3 rounded-md bg-surface-2 p-4"
       >
@@ -182,7 +187,7 @@ function Profile() {
           autoComplete="current-password"
           value={email.password}
           onChange={(e) => setEmail({ ...email, password: e.target.value })}
-          error={changeEmail.isError ? changeEmail.error.message : undefined}
+          error={changeEmail.isError ? errorText(t, changeEmail.error) : undefined}
         />
         <div className="flex items-center gap-3">
           <Button type="submit" variant="secondary" disabled={changeEmail.isPending}>
@@ -413,7 +418,7 @@ function Study() {
 
       {update.isError && (
         <p role="alert" className="text-sm text-danger sm:col-span-2">
-          {update.error.message}
+          {errorText(t, update.error)}
         </p>
       )}
       <div className="flex items-center gap-3 sm:col-span-2">
@@ -633,7 +638,7 @@ function Privacy() {
           />
           {remove.isError && (
             <p role="alert" className="text-sm text-danger">
-              {remove.error.message}
+              {errorText(t, remove.error)}
             </p>
           )}
           <Button
