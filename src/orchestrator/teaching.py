@@ -166,6 +166,8 @@ def active_lesson(db, user_id: int, conversation_id: int) -> LessonStateRow | No
 
 log = logging.getLogger("studymate.chat")
 
+REVISIT_PART_ID = "rv"  # the revisit offer part; its "decline" chip is the only revisit decline
+
 
 def state_of(row: LessonStateRow) -> LessonState:
     return LessonState.model_validate(row)
@@ -986,7 +988,7 @@ def revisit_offer_part(
             },
         )
     return RevisitOfferPart(
-        id="rv",
+        id=REVISIT_PART_ID,
         text=msg("revisit_offer", ctx.lang, topic=topic),
         topic=topic[:120] or "lesson",
         slot=SlotView(on_date=day, start=time(19, 0), end=time(19, 30)),
