@@ -18,6 +18,8 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from eval import configure_console
+
 ROOT = Path(__file__).parent
 CASES = ROOT / "cases" / "retrieval.jsonl"
 CORPUS = ROOT / "corpus"
@@ -27,6 +29,7 @@ TOP_K = 10
 
 def main() -> None:
     """Build the index, run the queries, print and save the metrics."""
+    configure_console()
     parser = argparse.ArgumentParser()
     parser.add_argument("--label", default="run")
     args = parser.parse_args()

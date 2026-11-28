@@ -19,6 +19,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from eval import configure_console
 from src.ai.llm import LLMError, get_llm
 from src.core.config import get_settings
 from src.orchestrator.handlers import compose_answer
@@ -84,6 +85,7 @@ def evaluate(memory: bool) -> dict:
 
 
 def main() -> None:
+    configure_console()
     parser = argparse.ArgumentParser()
     parser.add_argument("--label", default="run")
     parser.add_argument("--no-memory", action="store_true")
