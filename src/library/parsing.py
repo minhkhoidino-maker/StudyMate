@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from docx import Document
+from docx.oxml.ns import qn
 from pptx import Presentation
 from pypdf import PdfReader
 
@@ -41,6 +42,30 @@ def _split_text(text: str) -> list[str]:
     return pages if pages else [""]
 
 
+def _docx_pages(path: Path) -> list[str]:
+    """DOCX text cut at manual page breaks (the text after a break starts the next page), then
+    every ~PAGE_CHARS like TXT, since most documents have no breaks at all (LIB-05, BUG-10)."""
+    doc = Document(str(path))
+    hard_pages: list[str] = []
+    lines: list[str] = []
+    for para in doc.paragraphs:
+        line: list[str] = []
+        for node in para._p.iter():
+            tag = node.tag.rsplit("}", 1)[-1]
+            if tag == "t" and node.text:
+                line.append(node.text)
+            elif tag == "tab":
+                line.append("\t")
+            elif tag == "br" and node.get(qn("w:type")) == "page":
+                lines.append("".join(line))
+                hard_pages.append("\n".join(lines))
+                line, lines = [], []
+        lines.append("".join(line))
+    hard_pages.append("\n".join(lines))
+    pages = [page for hard in hard_pages for page in _split_text(hard) if page]
+    return pages if pages else [""]
+
+
 def extract_pages(path: Path, file_type: str) -> list[str]:
     """Return the text of each page; index 0 = page 1 (LIB-02, LIB-05, LIB-13)."""
     if file_type in IMAGE_FILE_TYPES:
@@ -70,17 +95,7 @@ def extract_pages(path: Path, file_type: str) -> list[str]:
         return pages if pages else [""]
 
     elif file_type == "docx":
-        doc = Document(str(path))
-        pages = []
-        current_page = ""
-        for para in doc.paragraphs:
-            if 'w:type="page"' in para._p.xml:
-                pages.append(clean_text(current_page))
-                current_page = ""
-            current_page += para.text + "\n"
-        if current_page:
-            pages.append(clean_text(current_page))
-        return pages if pages else [""]
+        return _docx_pages(path)
 
     elif file_type in ("txt", "md") or file_type in CODE_FILE_TYPES:
         # v1.17, LIB-14: code is read as plain text for now (pages cut at line ends)
