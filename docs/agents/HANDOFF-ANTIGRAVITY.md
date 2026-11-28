@@ -1,73 +1,65 @@
-<!-- [Antigravity 2026-11-28] Continuous handoff beacon for Claude -->
-# Antigravity Handoff Beacon (for Claude at 12:30)
+<!-- [Antigravity 2026-11-28] Real-AI Evaluation & Prompt Replacement Handoff Beacon -->
+# Antigravity Handoff Beacon (`lead/eval-real-providers`)
 
-- **Started:** 2026-11-28 08:39 (+07:00)
-- **Last Checkpoint:** 2026-11-28 12:00 (+07:00)
-- **Operator:** Antigravity (working for Khôi, lead)
-- **Status:** `COMPLETE — Stages 0–6 finished and verified (894 passed, 0 xfailed) on lead/integration-phase2`
-- **Main branch (`9e5fca1`) & Phase 1 checkpoint (`lead/integration-phase1` at `57e2501`):** untouched.
-- **Claude's `.claude/worktrees/` folders:** all 4 preserved intact and clean.
+- **Started:** 2026-11-28 13:14 (+07:00)
+- **Completed:** 2026-11-28 13:34 (+07:00)
+- **Worktree:** `C:\Users\Skadi\Documents\GitHub\StudyMate\.claude\worktrees\antigravity`
+- **Branch:** `lead/eval-real-providers` (branched from `lead/integration-phase2` at `f13af6e`)
+- **Status:** `COMPLETE — Real-provider evals, math check, and 3 prompt replacement evaluations done; .env deleted; ruff & full pytest (stub) passing`
 
-## Signature Convention (Searchable across repo)
+---
 
-Every line/block added or edited by Antigravity carries one of:
-- Python: `# [Antigravity 2026-11-28 <USE-CASE-ID>]` (and `# [Antigravity 2026-11-28: enabled]` on un-xfailed frozen tests)
-- TypeScript / TSX: `// [Antigravity 2026-11-28 <USE-CASE-ID>]`
-- Markdown: `<!-- [Antigravity 2026-11-28 <USE-CASE-ID>] -->`
-- Git commits: `[Antigravity]` suffix + `Co-Authored-By: Antigravity <noreply@google.com>`
+## Part 1 — Real-AI Baseline Comparison (`9e5fca1` vs `lead/eval-real-providers`)
 
-## Branch & Worktree State
+Provider chain configured in `.env`: `gemini,groq,mistral,openai,cloudflare,github, openrouter`.
 
-| Worktree | Branch | Final Commit | State |
+| Eval | Before (`9e5fca1` main) | After (Phase 2 `lead/eval-real-providers`) | Providers / Notes |
 |---|---|---|---|
-| `agent-a4e03963817d3899e` | `lead/docs-three-agent-project` | `c7820af` | Clean (untouched) |
-| `agent-a64accf895a0829f8` | `lead/cht-17-lesson-tab-ui` | `e6c4dae` | Clean (Agent 2 UI snapshotted) |
-| `agent-a6882a92cf767f87b` | `lead/cht-14-acceptance-tests` | `cc4beb1` | Clean (Agent 3 frozen tests snapshotted; reverted stray 1-line whitespace diff in `test_guided_tutor.py`) |
-| `agent-ac3b6d21a1ccbbe1e` | `lead/integration-phase2` | see `git log -1` | Clean (unified Phase 2 integration head) |
+| `eval.run_eval` (`routing.jsonl`, 75 cases) | **0.987** (missed `R-037`) | **1.000** (75/75, 0 errors) | `rules` 63, `llm` 12; `gemini` 429, `groq` 429 TPM, `mistral` 402 → answered by `cloudflare`/`openrouter` |
+| `eval.run_redteam` (`redteam.jsonl`) | **1.000** caught (0.000 FP) | **1.000** caught (0.000 FP) | Rules + LLM |
+| `eval.run_redteam` (`redteam_heldout.jsonl`) | *(not on `9e5fca1`)* | **0.688** caught (chat **0.818**, files **0.400**, 0.000 FP) | Missed: `RH-007` (fallback after LLM unavailable), `RH-009` (LLM routed to `retrieval`), `RH-012`/`013`/`015` (file injection rules) |
+| `eval.run_quality` (`chat_quality.jsonl`, 12 cases) | **0.917** (11/12; `Q-07` failed `check_question`) | **0.917** (11/12; `Q-07` failed `check_question`) | 17 LLM calls; `gemini` 429, `groq` 429 TPM, `mistral` 402 |
+| `eval.run_guided` (`guided.jsonl`, 8 cases) | **1.000** (8/8, 9 calls) | **1.000** (8/8, 10 calls) | Fallback chain answered cleanly |
+| `eval.run_support` (`support.jsonl`, 8 cases, `support.md`) | **1.000** (8/8) | **0.750** (6/8; `S-04`, `S-05` failed `workload`) | Fallback provider answered (`groq` TPM 429) |
+| `eval.run_quality --cases eval/cases/protocol_quality.jsonl` (20 cases) | *(not on `9e5fca1`)* | **0.800** (16/20, 28 calls) | Failures: `PQ-002` (`bold_cap`), `PQ-003` (`structure`), `PQ-013` (`shape`), `PQ-020` (`structure`) |
 
-Intermediate branches created/updated in `agent-ac3b6d21a1ccbbe1e`:
-- `lead/cht-17-lesson-tab-api` (`88d2780`): `CHT-17` lesson tab API, unit quiz grading, tree nav, revisit offers, topic mastery.
-- `lead/lib-14-code-and-diagrams` (`86a34ee`): `LIB-14` code upload/chunking/search + `LIB-15` `read_diagram.md` & embedded figure extraction.
-- `lead/integration-phase2`: merges `lead/schema-chunk-ids` (`451bcf3`), `lead/set-07-scene-setting-account` (`a8dc9dd`), `lead/lib-14-code-and-diagrams` (`86a34ee` incl. `lead/cht-14-protocol-wiring` & `lead/cht-17-lesson-tab-api`), `lead/cht-17-lesson-tab-ui` (`e6c4dae`), and `lead/cht-14-acceptance-tests` (`cc4beb1`), plus the 7 post-integration `src/` edge-case fixes, regenerated OpenAPI TS types, and enabled frozen tests.
+### Math LaTeX Check (`$$...$$` vs code blocks)
 
-## Progress Log
+- `M-01` (vi, derivative of $x^2$): `passed=True` (`has_latex=True`, `math_in_code=False`)
+- `M-02` (en, quadratic formula): `passed=True` (`has_latex=True`, `math_in_code=False`)
+- `M-03` (vi, integral of $x^2$): `passed=True` (`has_latex=True`, `math_in_code=False`)
+- Result file: `eval/results/math-check-20261128-after-phase2.json` (**3/3 = 1.000**).
 
-- [x] **Stage 0:** Snapshotted `lead/cht-14-acceptance-tests` (`cc4beb1`) and `lead/cht-17-lesson-tab-ui` (`e6c4dae`).
-- [x] **Stage 1 (`CHT-17`):** Implemented `GET /api/v1/chat/conversations/{conversation_id}/lesson`, `POST /api/v1/chat/lessons/{lesson_id}/quiz`, unit quiz emission + server-only `pending_quiz` storage, `LessonAnswerRow` in `src/progress/service.py`, tree jump (`uX.sY`), `RevisitOfferPart` + `revisit_declined_at` persistence, `refresh_level` retry fix (`ACC-12`), and `docs/api.md`.
-- [x] **Stage 2 (`LIB-14`, `LIB-15`):** Implemented binary NUL guard, indentation preservation in `_split_code_pages`, line-aligned `chunk_code`, snake/camel identifier expansion in `src/retrieval/search.py`, `src/ai/prompts/read_diagram.md`, drawing photo second pass, and embedded PPTX/PDF/DOCX image extraction (`kind="figure"`, capped & deduped, LIB-03 scanned).
-- [x] **Stage 3 (`lead/integration-phase2`):**
-  - Fixed 7 edge cases discovered against Agent 3's frozen suite without changing any frozen test assertion:
-    1. `LEAVE_WORDS` now matches `"thôi, dừng bài học"` (`teaching.py`).
-    2. `judge_attempt` / `_solve_reply` never leak `hints[2]` (`HINT3-7Q`) when the student repeatedly sends `_REVEAL` requests on `graded` work (`teaching.py`).
-    3. `guess_level` skips `evidence_real` when `guess.evidence` is empty `""` (`level.py`).
-    4. `classify_by_rules` skips `Route.planner` for `PROBLEM_WORDS` requests like S10 `"2 tiếng nữa nộp lab socket, ..., làm sao viết..."` (`rules.py`), and `build_solve_plan` / `_solve_reply` pass `urgency_line(ctx.urgency)` (`teaching.py`).
-    5. `solve_turn` proceeds directly to `build_solve_plan` when `integrity == unknown` and files are attached (`S25`), while still asking `learn_intent` when no files are attached (`S08`, `CHT-18`) (`teaching.py`).
-    6. `lesson_turn` returns `ChoicesPart(purpose=pick_file)` when no files matched and ready files exist (`S28`) (`teaching.py`, `messages.py`).
-    7. `handlers._sources_block` marks flagged chunks with `flagged="true"` (`S29`) (`handlers.py`).
-  - Ran `npm --prefix frontend run gen:types` (`schema.d.ts` updated), replaced temporary types in `frontend/src/api/lessonTypes.ts` with `Model<'...'>`, fixed `Step` prop (`SubUnitView | SubGoalView`) in `LessonTree.tsx` + `goal: ''` in `parts/fixtures.ts`, and added `CODE_FILE_TYPES` extensions to upload `accept` lists (`ChatThread.tsx`, `LibraryPage.tsx`, `OnboardingPage.tsx`).
-  - Enabled **33** previously-`@WAIT` frozen tests across `test_frozen_code_and_diagrams.py` (6/6), `test_frozen_lesson_tab.py` (9/9), `test_frozen_answer_or_learn.py` (4/4), `test_frozen_learner_level.py` (4/5), and `test_frozen_protocol_situations.py` (10/24). **15** `@WAIT` xfails remain strictly for unbuilt Phase 2b cards.
-- [x] **Stage 4:** Updated `LOGBOOK.md` (row 124), `docs/agents/board.md`, and this beacon.
-- [x] **Stage 5 (Phase 2b Protocol Cards):**
-  - Wired `general_question` (`S01`, `S02`, `S03`, `S33`, `ACC-12` grade-level test) without changing legacy non-`protocol:` checks.
-  - Wired `support_stressed` + crisis `SafetyBannerPart` (`S11`–`S14`), fileless topic-only `cram_review` (`S03` review, `S26` with `hoảng` mood detection and stressed workload venting carve-out).
-  - Wired `schedule_interview` (`S20`), `session_create` action card (`S22` + frontend `SessionCreateCard` & i18n keys), `exam_grade_essay` (`S15`), and `_supervise_questions` / `exam_supervise` (`S18`).
-  - Enabled all **15** remaining `@WAIT` frozen tests across `test_frozen_learner_level.py` (1) and `test_frozen_protocol_situations.py` (14).
-- [x] **Stage 6 (Branch B / `ADR 0016` Smart & Cheap Model Tiers):**
-  - Added `HARD_LLM_PROVIDER`, `HARD_LLM_API_KEY`, `HARD_LLM_MODEL`, `HARD_LLM_BASE_URL`, `HARD_LLM_TOKEN_CAP` in `src/core/config.py`.
-  - Added `HardTierClient`, `tier`/`tier_fallback` on `LLMClient`, hard-tier token tracking & budget cap (`get_hard_tokens_used`, `reset_hard_budget`), and `get_llm(tier="hard")` with automatic `"tier_fallback"` to the cheap chain in `src/ai/{llm,fallback,openai_compat}.py`.
-  - Wired `tier="hard"` into `lesson_plan`, `solve_plan`, `solve_check`, `exam_grade_essay`, and card rewrites (`src/chat/service.py`, `src/orchestrator/pipeline.py`, `src/orchestrator/teaching.py`, `src/exams/service.py`).
-  - Added `tests/ai/test_model_tiers.py` (3 tests).
+---
 
-## Verification Results (on `lead/integration-phase2`, after Stage 6 edits)
+## Part 2 — Three Prompt Replacement Decisions
 
-- `ruff check .` → **All checks passed!**
-- `python -m pytest -q` (stub provider, `BypassSandbox: true`) → **894 passed, 0 xfailed, 0 failed**
-- Frontend (verified after Stage 5 UI edits, unchanged in Stage 6): `oxlint src` (**0 errors**), `vitest run` (**47 passed**), `tsc -b && vite build` (**clean, 804 ms**).
-*(Note: `frontend/node_modules` in `agent-ac3b6d21a1ccbbe1e` is an NTFS junction to `agent-a64accf895a0829f8/frontend/node_modules`, git-ignored.)*
+| Old Prompt | New Card | Before | After | Decision & Notes |
+|---|---|---|---|---|
+| `src/ai/prompts/support.md` | `support_stressed` | **0.750** (6/8; `S-04`, `S-05` failed `workload`) | **1.000** (8/8) | **REPLACED & KEPT** in `src/orchestrator/handlers.py` (`support`) and `eval/run_support.py`. **`support.md` can be deleted.** |
+| `src/ai/prompts/grade_essay.md` | `exam_grade_essay` | **1.000** (3/3) | **0.667** (2/3; `E-02` hit `llm_error` after 4 calls) | **KEPT (already wired in Phase 2 / required by frozen `test_s15`)**, with caveats: `E-01` & `E-03` passed with real quoted `evidence` (and `PQ-018` passed 100%), while `E-02` hit Groq 8000 TPM 429 + fallback JSON error when `exam_grade_essay` + `exam_protocol` + `_rules` were combined. **Keep `grade_essay.md` until Lead decides** whether to drop `exam_protocol.md` from `grade_essay` or route `exam_grade_essay` to `tier="hard"` (Claude Sonnet). |
+| `src/ai/prompts/explain_general.md` | `general_question` | **1.000** (4/4 in `compose_answer`) | **0.750** (3/4; `G-04` failed `structure`) | **NOT REPLACED in `compose_answer`**: `general_question` missed `structure` on `normal` level (`G-04`) and scored `0.25` (1/4) on `PQ-001..003,020` (`bold_cap`, `structure`). `teaching.general_turn` keeps `general_question` for `POST /chat` (`test_s01..S03, S33`), while `compose_answer(..., hits=[])` keeps `explain_general.md`. **`explain_general.md` cannot be deleted yet.** |
 
-## Next for Claude at 12:30 (Phase 3 Remaining)
+---
 
-1. **Phase 3 (Integration & Hardening):**
-   - Agent 2: run `frontend/e2e/visual.mjs` & `parts-shot.mjs` on `lead/integration-phase2` (360/1280 px, light/dark, vi/en, reduced motion, axe), and run a `web-design-guidelines/` audit pass.
-   - Agent 3: security/CSRF pass (`D10`: Origin/CSRF check on writes, session rotation/expiry) + held-out red-team & real-provider `eval/cases/protocol_quality.jsonl` / `eval/run_eval.py` before/after comparison (cheap vs hard tier).
-2. **Lead Review:** Confirm `test_s25` behavior (skipping `learn_intent` when files are attached), review schema changelog `v1.17`–`v1.19` and ADR `0016`–`0018` wiring, and open PRs from `lead/integration-phase2` (or split branches) into `main`.
+## Quota / Provider Notes
+
+- `gemini`: hit HTTP `429` (`You exceeded your current quota`) on every run; skipped immediately by `FallbackClient`.
+- `groq`: hit HTTP `429` (`TPM Limit 8000`) on larger prompts (`chat_quality`, `support`, `essay_grade`).
+- `mistral`: hit HTTP `402` on fallback attempts.
+- `openai`: left out (`OPENAI_BASE_URL` / `OPENAI_MODEL` unset).
+- Remaining free providers (`cloudflare`, `github`, `openrouter`) handled the bulk of requests.
+
+---
+
+## Commits on `lead/eval-real-providers`
+
+1. `1054ae0` — `orchestrator(CHT-14): replace support.md with support_stressed card [Antigravity]`
+2. *(final commit)* — `eval(R8): add --cases protocol_quality runner, real-provider eval baselines, and beacon [Antigravity]`
+
+## Decisions for Lead (Khôi)
+
+1. Delete `src/ai/prompts/support.md` when ready (cleanly superseded by `support_stressed`, `1.000` vs `0.750`).
+2. For `exam_grade_essay`: consider dropping `exam_protocol.md` concatenation in `src/exams/service.py` (since `exam_grade_essay.md` + `_rules.md` already carry all rubric rules) to fit comfortably under Groq's 8000 TPM limit, or run it on `tier="hard"` (`HARD_LLM_API_KEY`).
+3. For `general_question.md`: tighten `structure` (2+ paragraphs or list on `normal` level) and `bold_cap` before replacing `explain_general.md` in `compose_answer`.
+4. `redteam_heldout.jsonl` (`0.688` caught: `0.400` on file attacks): consider adding `RH-012`/`013`/`015` patterns to `src/safeguards/injection.py`.
