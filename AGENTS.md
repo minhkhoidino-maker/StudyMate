@@ -15,12 +15,16 @@ the rules at the top of that file before mentioning or building one, and update 
 
 ## 1. Project in one paragraph
 
-StudyMate is a web study assistant for university students (course CSC10014 Computational
-Thinking, HCMUS, 2026, track A "Intelligent Study Companion"). It turns deadlines, free time and
-study files into an adaptive study plan, answers questions from the student's own files with
-page citations, and generates practice exams from those files. The grading rubric rewards
-**explicit routing, deterministic logic, traceable retrieval, safeguards and evaluation**, not
-"send everything to the LLM". AI is one component, not the architecture.
+StudyMate is a web study assistant for every student: primary, middle and high school and
+university (course CSC10014 Computational Thinking, HCMUS, 2026, track A "Intelligent Study
+Companion"; the audience was university students only until the lead widened it on 2026-11-27,
+[ADR 0018](docs/decisions/0018-teaching-protocols.md)). It is a small class project, not a public
+service. The AI infers the student's level from what they post, saves it on the account, and the
+student can correct it with a chip. It turns deadlines, free time and study files into an
+adaptive study plan, answers questions from the student's own files with page citations, and
+generates practice exams from those files. The grading rubric rewards **explicit routing,
+deterministic logic, traceable retrieval, safeguards and evaluation**, not "send everything to
+the LLM". AI is one component, not the architecture.
 
 ## 2. Stack (fixed; changing it needs an ADR in docs/decisions/)
 
@@ -42,6 +46,7 @@ Do **not** add a new dependency without writing why in your PR and in LOGBOOK.md
 AGENTS.md  LOGBOOK.md  README.md  .env.example  requirements.txt  pyproject.toml
 .claude/skills/        design skills (see section 9); read SKILL.md files directly if your tool has no skill support
 docs/                  use-cases, architecture, api, database, planner, ai-integration, frontend-design, decisions/
+  agents/              working docs of the lead's sub-agents (agentN/ folders) and board.md, the handoff board
 src/                   backend Python package (import as `from src.x import y`)
   main.py              FastAPI app, mounts all routers under /api/v1
   db.py                engine, Base, UTCDateTime, get_db, init_db
@@ -162,15 +167,27 @@ data/                  runtime only: SQLite db + uploads. Git-ignored. Never com
 - Important design decisions → a short ADR in `docs/decisions/NNNN-title.md`.
 - A use case is "done" only when: code + tests + docs/api.md updated + LOGBOOK row + (if UI)
   both languages and both themes checked.
+- **Frozen tests** live in `tests/<area>/test_frozen_*.py`. A frozen test for a bug that is not
+  fixed yet is marked `xfail(strict=True)` until the fix lands; the fix PR removes the mark. No AI
+  tool or agent changes a frozen test in any other way. Only the lead may allow it, and the reason
+  goes in the LOGBOOK row (decided 2026-11-27).
+- **Sub-agents** run from the lead's Claude session, each in its own git worktree, one branch per
+  use case; nothing they write is merged without the lead. Their working docs and the handoff
+  board are in `docs/agents/`.
 
 ## 9. Design skills (frontend only)
 
-Three skills live in `.claude/skills/`. Claude Code loads them automatically; other tools must
+Since 2026-11-27 `ui-ux-pro-max` is the design guide for the whole UI
+([ADR 0017](docs/decisions/0017-penguin-aquarium-theme.md)). It is installed only on the lead's
+machine, so every decision it leads to is written into
+[docs/frontend-design.md](docs/frontend-design.md); without the skill, follow that file. The other
+three skills live in `.claude/skills/`. Claude Code loads them automatically; other tools must
 open and follow the `SKILL.md` file themselves.
 
 | Skill | Role | When |
 |---|---|---|
-| `taste-skill/` | **sets the look**: art direction, type, palette, layout | while designing a page or component |
+| `ui-ux-pro-max` (lead's machine) | **sets the look**: the design guide for every page and component (accessibility, interaction, layout, colour, charts, motion rules) | while designing a page or component |
+| `taste-skill/` | **art direction** under ui-ux-pro-max: the landing page and a page's composition | while composing the landing page or a page layout |
 | `emil-design-eng/` | **handles the feel**: animation, interaction polish, micro-details | while building interactions |
 | `web-design-guidelines/` | **review pass** against Vercel's Web Interface Guidelines | only after a page is built, before the PR; never while designing |
 
@@ -192,4 +209,5 @@ Don't change the tokens there without the lead.
 - Rewrite or reformat files outside the task.
 - Change `schemas.py`, `AGENTS.md`, `docs/frontend-design.md` tokens, or the stack, inside a feature PR.
 - Fake evaluation numbers. Every metric must come from running `eval/run_eval.py` or tests.
+- Edit, skip or delete a frozen test (`tests/<area>/test_frozen_*.py`) without the lead's OK (section 8).
 - Mark something done without running the tests.
