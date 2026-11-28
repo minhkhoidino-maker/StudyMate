@@ -1075,6 +1075,10 @@ class SafetyEvent(Schema):  # red-team log (CHT-05, LIB-03)
     created_at: datetime
 
 
+class InjectionVerdict(Schema):  # v1.20: LLM output of the AI file scan (LIB-03), never stored
+    verdict: Literal["attack", "benign"]  # attack = the passage tries to instruct an AI reader
+    reason: str = Field("", max_length=300)  # one short sentence; not shown as an answer
+
 # ---------------------------------------------------------------------------
 # API view models (v1.1): read-only shapes returned by specific endpoints
 # ---------------------------------------------------------------------------

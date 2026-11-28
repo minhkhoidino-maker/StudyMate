@@ -53,7 +53,7 @@ from src.models.tables import (
     UserRow,
 )
 from src.retrieval.search import STOPWORDS, _fold, index_chunks, remove_chunks
-from src.safeguards.injection import scan_text
+from src.safeguards import ai_scan
 from src.safeguards.source_tag import source_tag
 
 QUOTA_WARN_RATIO = 0.9  # LIB-09: the UI warns at 90 %
@@ -267,17 +267,25 @@ def save_upload(
     return row
 
 
-def flag_chunks(chunks: list[ChunkRow], pages: list[str]) -> None:
-    """Mark chunks that hold instruction-like text (LIB-03). A chunk is scanned alone; when none
-    of a page's chunks hits but the whole page does, the attack was cut by a chunk boundary, so
-    every chunk of that page is marked (flagged chunks stay usable, they are only labelled)."""
-    for chunk in chunks:
-        chunk.flagged = bool(scan_text(chunk.text))
+def flag_chunks(chunks: list[ChunkRow], pages: list[str]) -> str | None:
+    """Mark chunks that hold instruction-like text (LIB-03) and return the first reason, or None.
+
+    Each chunk goes through the rules and, when borderline, one cheap AI check (ai_scan). When
+    none of a page's chunks hits but the whole page clearly does, the attack was cut by a chunk
+    boundary, so every chunk of that page is marked. Flagged chunks stay usable, only labelled."""
+    reasons = ai_scan.scan_texts([c.text for c in chunks])
+    for chunk, reason in zip(chunks, reasons, strict=True):
+        chunk.flagged = reason is not None
+    first = next((r for r in reasons if r), None)
     for page_no, page_text in enumerate(pages, start=1):
         on_page = [c for c in chunks if c.page == page_no]
-        if on_page and not any(c.flagged for c in on_page) and scan_text(page_text):
-            for chunk in on_page:
-                chunk.flagged = True
+        if on_page and not any(c.flagged for c in on_page):
+            reason = ai_scan.rules_attack(page_text)
+            if reason:
+                first = first or reason
+                for chunk in on_page:
+                    chunk.flagged = True
+    return first
 
 
 def _drop_chunks(db: Session, chunks: list[ChunkRow]) -> None:
@@ -426,7 +434,7 @@ def process_file(file_id: int) -> None:
                         )
             for i, chunk in enumerate(chunks):
                 chunk.chunk_index = i
-            flag_chunks(chunks, pages)
+            found = flag_chunks(chunks, pages)
             if not chunks:
                 _drop_chunks(db, old_chunks)
                 row.status, row.error = FileStatus.failed.value, "No text found"
@@ -447,12 +455,11 @@ def process_file(file_id: int) -> None:
             _drop_chunks(db, old_chunks)
             row.flagged = any(c.flagged for c in chunks)
             if row.flagged:
-                found = next(scan_text(c.text) for c in chunks if c.flagged)
                 db.add(
                     SafetyEventRow(
                         user_id=row.user_id,
                         kind=SafetyKind.injection_in_file.value,
-                        detail=f"file {row.id} {row.name}: {found[0]}"[:500],
+                        detail=f"file {row.id} {row.name}: {found}"[:500],
                     )
                 )
             if analysis is not None:
@@ -648,9 +655,7 @@ def file_summary(db: Session, user: UserRow, file_id: int) -> FileSummary:
     if row.summary:
         return FileSummary.model_validate(row.summary)
     chunks = _summary_chunks(db, row)
-    sources = "\n".join(
-        source_tag(c.text, id=c.id, file=row.name, page=c.page) for c in chunks
-    )
+    sources = "\n".join(source_tag(c.text, id=c.id, file=row.name, page=c.page) for c in chunks)
     try:
         summary = get_llm().generate_json(
             load_prompt("summarize_file"), f"file_id: {row.id}\n{sources}", FileSummary
