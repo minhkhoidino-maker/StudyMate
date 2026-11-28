@@ -276,6 +276,17 @@ def _looks_like_image(data: bytes) -> bool:
     )
 
 
+_DIAGRAM_MARK = re.compile(r"\[diagram[^\]]*\]?", re.IGNORECASE)
+MAX_WORDS_BESIDE_DRAWING = 25
+
+
+def _mostly_drawing(text: str) -> bool:
+    """True when the first read marks a drawing and has almost no other text (LIB-15)."""
+    if not _DIAGRAM_MARK.search(text):
+        return False
+    return len(_DIAGRAM_MARK.sub(" ", text).split()) < MAX_WORDS_BESIDE_DRAWING
+
+
 def _read_photo(row: StoredFileRow) -> tuple[str | None, bool]:
     """Ask the AI to read a photo of notes; if mostly a drawing, re-read with read_diagram
     (LIB-13, LIB-15). Returns (error_or_none, is_diagram).
@@ -290,8 +301,9 @@ def _read_photo(row: StoredFileRow) -> tuple[str | None, bool]:
     row.ocr_confidence = round(result.confidence, 2)
     if not result.text.strip():
         return PHOTO_EMPTY, False
-    # [Antigravity 2026-11-28 LIB-15] Drawing photo: second pass with read_diagram.md.
-    is_diagram = "[diagram" in result.text.lower() or len(result.text.split()) < 40
+    # Drawing photo: second pass with read_diagram.md, only when the first read itself says
+    # "[diagram: ...]" and little else; a short note is just a short note.
+    is_diagram = _mostly_drawing(result.text)
     if is_diagram:
         try:
             diagram = get_llm().read_image(load_prompt("read_diagram"), raw_bytes, mime, OcrResult)
