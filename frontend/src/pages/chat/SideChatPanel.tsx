@@ -81,7 +81,7 @@ export function SideChatPanel({ mainId, draft, onBring, onClose }: Props) {
           ? { x: 24, opacity: 0, transition: panelOut }
           : { y: 24, opacity: 0, transition: panelOut }
       }
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[min(80dvh,36rem)] min-h-0 flex-col rounded-t-2xl border-t border-line bg-surface shadow-2xl md:absolute md:inset-x-auto md:inset-y-0 md:right-0 md:h-auto md:w-[clamp(320px,32vw,440px)] md:rounded-none md:rounded-l-2xl md:border-t-0 md:border-l lg:static lg:z-auto lg:shadow-none"
+      className="fixed inset-x-0 bottom-16 z-40 flex h-[min(calc(80dvh-4rem),36rem)] min-h-0 flex-col rounded-t-2xl border-t border-line bg-surface shadow-2xl md:absolute md:inset-x-auto md:inset-y-0 md:right-0 md:h-auto md:w-[clamp(320px,32vw,440px)] md:rounded-none md:rounded-l-2xl md:border-t-0 md:border-l lg:static lg:z-auto lg:shadow-none"
     >
       <div className="relative flex items-center gap-1 border-b border-line px-3 py-2">
         <div className="min-w-0 flex-1">
