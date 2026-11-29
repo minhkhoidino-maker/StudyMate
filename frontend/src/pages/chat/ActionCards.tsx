@@ -27,11 +27,13 @@ import { QuestionInput } from '../exams/QuestionInput'
 import {
   PickCard,
   SessionChangeCard,
+  ScheduleDraftCard,
   SessionCreateCard,
   TaskDeleteCard,
   TaskUpdateCard,
 } from './ChatActionCards'
 import { errorText } from '../../lib/apiError'
+import type { ScheduleDraft } from '../../api/hooks/scheduleDrafts'
 
 /** Renders the confirm card of an answer. Nothing changes until the user presses its button. */
 export function ActionCardView({ card }: { card: ActionCard }) {
@@ -87,6 +89,8 @@ export function ActionCardView({ card }: { card: ActionCard }) {
       />
     )
   }
+  // CHT-02, ADR 0019: a small change as a draft; the schedule page shows it, Save writes it
+  if (card.type === 'schedule_draft') return <ScheduleDraftCard draft={payload as ScheduleDraft} />
   if (card.type === 'task_pick') {
     return (
       <PickCard

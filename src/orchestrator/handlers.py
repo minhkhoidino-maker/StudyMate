@@ -6,7 +6,7 @@ owned by the member named in the docstring.
 """
 
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
@@ -29,6 +29,7 @@ from src.models.schemas import (
     Response,
     Route,
     SafetyBannerPart,
+    ScheduleDraft,
     SearchHit,
     Source,
     TaskStatus,
@@ -751,6 +752,89 @@ def _session_create_card(ctx: "Context", now: datetime) -> Response:
     )
 
 
+SCHEDULE_TURNS = 6  # recent turns the schedule edit reader sees, for follow-ups (ADR 0019)
+_CLASH_VI = {
+    "Outside your free time": "giờ đó nằm ngoài thời gian rảnh của bạn",
+    "Overlaps another session": "trùng với một buổi học khác",
+    "After the task's deadline": "buổi học sẽ nằm sau hạn nộp",
+    "Cannot move a session into the past": "giờ đó đã qua",
+    "Session exceeds day bounds": "buổi học sẽ vượt quá cuối ngày",
+    "No free time": "ngày đó không còn giờ trống",
+}
+
+
+def _draft_when(draft: ScheduleDraft, tz: "tzinfo | None", lang: str) -> str:
+    """'Thứ Sáu 28/11 14:00–15:30' or 'Thứ Sáu 28/11 23:59' for the one-line draft reply."""
+    names = WEEKDAYS["vi" if lang == "vi" else "en"]
+    session = draft.session_patch
+    if session is not None and session.on_date is not None and session.start is not None:
+        day = f"{names[session.on_date.weekday()]} {session.on_date:%d/%m}"
+        end = f"–{session.end:%H:%M}" if session.end else ""
+        return f"{day} {session.start:%H:%M}{end}"
+    deadline = draft.task_patch.deadline if draft.task_patch else None
+    if deadline is not None:
+        local = deadline.astimezone(tz) if tz else deadline
+        return f"{names[local.weekday()]} {local:%d/%m} {local:%H:%M}"
+    return ""
+
+
+def schedule_edit_response(ctx: "Context", intent: "ChatTaskIntent", now: datetime) -> Response:
+    """One small schedule change from chat: a draft card, a confirm for delete, a picker or one
+    short question; never a plan, never a write (CHT-02, ADR 0019)."""
+    from src.planner import chat_actions as actions
+    from src.planner import service as planner
+
+    op = intent.op
+    if op == ChatActionOp.progress:
+        return progress_answer(ctx)
+    if op == ChatActionOp.task_delete:
+        row = next(
+            (t for t in planner.list_tasks(ctx.db, ctx.user) if t.id == intent.task_id), None
+        )
+        if row is None:
+            return Response(
+                route=Route.planner, text=intent.question or msg("draft_which", ctx.lang)
+            )
+        return _confirm(ctx, "action_task_delete", actions.task_card(intent, row, ctx.db))
+    drafts, why = actions.drafts_from_intent(ctx.db, ctx.user, intent, now)
+    if not drafts:
+        if why and why.startswith("clash:"):
+            reason = why[6:]
+            reason = _CLASH_VI.get(reason, reason) if ctx.lang == "vi" else reason
+            return Response(route=Route.planner, text=msg("draft_clash", ctx.lang, why=reason))
+        if why == "deadline":
+            return Response(route=Route.planner, text=msg("action_need_deadline", ctx.lang))
+        if why == "priority":
+            return Response(route=Route.planner, text=msg("action_need_priority", ctx.lang))
+        fixed = "draft_when" if why == "when" else "draft_which"
+        return Response(route=Route.planner, text=intent.question or msg(fixed, ctx.lang))
+    tz = now.tzinfo
+    if len(drafts) > 1:
+        cards = [(label, actions.draft_card(d)) for label, d in drafts]
+        return _confirm(ctx, "action_pick", actions.pick_card(op, cards))
+    draft = drafts[0][1]
+    priority = (
+        draft.task_patch.priority.value if draft.task_patch and draft.task_patch.priority else ""
+    )
+    if ctx.lang == "vi":
+        priority = {"high": "cao", "normal": "thường", "low": "thấp"}.get(priority, priority)
+    text = msg(
+        f"draft_{op.value}",
+        ctx.lang,
+        title=draft.title,
+        when=_draft_when(draft, tz, ctx.lang),
+        priority=priority,
+    )
+    card = actions.draft_card(draft)
+    return Response(
+        route=Route.planner,
+        text=text,
+        action=card,
+        parts=[TextPart(), ActionPart(id="schedule-draft", card=card)],
+        checks_passed=["parsed", "draft_only"],
+    )
+
+
 def plan_by_chat(ctx: "Context") -> Response:
     """Parse tasks into a confirm card, or preview a plan for existing tasks (CHT-02).
 
@@ -762,15 +846,37 @@ def plan_by_chat(ctx: "Context") -> Response:
     from src.planner import service as planner
 
     now = planner.local_now()
-    intent = actions.detect_intent(ctx.request.text, now)
-    if intent is None and actions.looks_like_action(ctx.request.text):
-        intent = actions.intent_with_llm(ctx.llm, ctx.request.text, now, ctx.lang)
-    if intent is not None and intent.op is not None:
-        return chat_action(ctx, intent)
-
+    text = ctx.request.text
+    plan_request = actions.is_plan_request(text)
     # Single-session scheduling returns a session_create card (S22).
-    if _SINGLE_SESSION_RE.search(ctx.request.text):
+    if not plan_request and _SINGLE_SESSION_RE.search(text):
         return _session_create_card(ctx, now)
+    # ADR 0019: the AI reads a change to an existing item first; the rules are the offline
+    # fallback, and a message that is not a plan request is never answered with a plan.
+    intent = None
+    if not plan_request and actions.detect_op(text) == ChatActionOp.progress:
+        return progress_answer(ctx)  # numbers by code, no AI needed (PRG-01)
+    if not plan_request:
+        read = actions.read_schedule_edit(
+            ctx.db,
+            ctx.user,
+            ctx.llm,
+            text,
+            now,
+            ctx.lang,
+            context=history_block(ctx.history[-SCHEDULE_TURNS:]),  # follow-ups keep the item
+        )
+        if read is not None:
+            if read.op is not None:
+                return schedule_edit_response(ctx, read, now)
+        else:
+            intent = actions.detect_intent(text, now)
+            if intent is None and actions.looks_like_action(text):
+                intent = actions.intent_with_llm(ctx.llm, text, now, ctx.lang)
+            if intent is not None and intent.op is not None:
+                return chat_action(ctx, intent)
+    elif (intent := actions.detect_intent(text, now)) is not None and intent.op is not None:
+        return chat_action(ctx, intent)
 
     try:
         parsed = planner.parse_tasks(ctx.db, ctx.user, ctx.request.text, ctx.llm)
@@ -796,6 +902,8 @@ def plan_by_chat(ctx: "Context") -> Response:
     ):
         return teaching.schedule_interview_turn(ctx, slot="deadline", fallback_q=parsed.question)
     if planner.list_tasks(ctx.db, ctx.user):
+        if not plan_request:  # not a plan request: ask, never rearrange everything (ADR 0019)
+            return Response(route=Route.planner, text=msg("draft_unclear", ctx.lang))
         plan = planner.generate_plan(ctx.db, ctx.user)
         card = ActionCard(
             type=ActionType.plan_preview, payload={"plan": plan.model_dump(mode="json")}

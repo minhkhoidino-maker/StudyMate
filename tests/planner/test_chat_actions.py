@@ -111,7 +111,9 @@ def test_done_gives_a_confirm_card_and_changes_nothing(signed_in: TestClient) ->
     assert card["payload"]["task"]["id"] == lab3
     assert card["payload"]["changes"] == {"status": "done"}
     assert "needs_confirm" in body["checks_passed"]
-    assert _llm_calls() == 0  # rules were sure
+    # ADR 0019: the AI reads the message first (one call, unavailable with the stub), so the
+    # rules answer as the offline fallback
+    assert _llm_calls() <= 1
     assert signed_in.get(f"{API}/tasks").json()[0]["status"] == "todo"  # only the button saves
 
 
