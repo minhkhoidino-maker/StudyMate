@@ -783,6 +783,10 @@ export interface paths {
         /**
          * Download File
          * @description Original bytes, for download and the PDF viewer (LIB-05, LIB-07).
+         *
+         *     `inline=true` lets the viewer show a PDF or photo in the page; a file sent as an attachment
+         *     is saved by the browser instead, which left the viewer's frame empty. Other types stay
+         *     attachments.
          */
         get: operations["download_file_api_v1_files__file_id__download_get"];
         put?: never;
@@ -1934,7 +1938,7 @@ export interface components {
          * ActionType
          * @enum {string}
          */
-        ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick" | "session_create";
+        ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick" | "session_create" | "schedule_draft";
         /** AiCallTrace */
         AiCallTrace: {
             /** Step */
@@ -2323,6 +2327,8 @@ export interface components {
              */
             guided: boolean;
             choice?: components["schemas"]["ChoiceAnswer"] | null;
+            /** Side Of */
+            side_of?: number | null;
         };
         /** ChatStreamEvent */
         ChatStreamEvent: {
@@ -2421,6 +2427,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Parent Id */
+            parent_id?: number | null;
         };
         /** ConversationUpdate */
         ConversationUpdate: {
@@ -6026,7 +6034,9 @@ export interface operations {
     };
     download_file_api_v1_files__file_id__download_get: {
         parameters: {
-            query?: never;
+            query?: {
+                inline?: boolean;
+            };
             header?: never;
             path: {
                 file_id: number;
