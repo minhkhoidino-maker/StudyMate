@@ -212,6 +212,8 @@ class ActionType(str, Enum):  # v1.1: typed action cards in chat
     session_change = "session_change"  # v1.8: CHT-02 move or skip a study session, confirm first
     task_pick = "task_pick"  # v1.8: CHT-02 several tasks match: the student picks one
     session_create = "session_create"  # v1.17: one new study session, confirm first
+    # v1.22: one change shown on the schedule at once, saved only by its Save button (ADR 0019)
+    schedule_draft = "schedule_draft"
 
 
 class ChatActionOp(str, Enum):  # v1.8: what a chat message asks to change (CHT-02)
@@ -887,6 +889,7 @@ class ChatSend(Schema):  # v1.1: browser body for POST /chat; server builds Requ
     explain_level: ExplainLevel = ExplainLevel.normal
     guided: bool = False  # v1.9: CHT-14 guided tutor mode: one step at a time, recent history
     choice: "ChoiceAnswer | None" = None  # v1.17: a pressed chip with its value (CHT-17, CHT-18)
+    side_of: int | None = None  # v1.22: start the new conversation as a side chat of this one
 
 
 class RouteDecision(Schema):  # v1.1: output of the router step (R5)
@@ -979,6 +982,7 @@ class Conversation(Schema):
     title: str = Field(min_length=1, max_length=120)
     pinned: bool = False
     created_at: datetime
+    parent_id: int | None = None  # v1.22: a side chat's main conversation (CHT-19)
 
 
 class ConversationUpdate(Schema):  # v1.1: CHT-08
@@ -1299,6 +1303,11 @@ class ChatTaskIntent(Schema):  # v1.8: rule/LLM output for chat actions on tasks
     deadline: datetime | None = None  # task_deadline: the new deadline
     on_date: date | None = None  # session_move: the day to move to
     priority: Priority | None = None  # task_priority: the new priority
+    # v1.22 (ADR 0019): the AI picks the item from the student's own list by id; code checks it
+    task_id: int | None = None
+    session_id: int | None = None
+    start: time | None = None  # session_move: the new start time (None: code finds free time)
+    question: str | None = Field(None, max_length=300)  # what to ask when the message is unclear
 
     @field_validator("deadline")
     @classmethod
@@ -1308,6 +1317,15 @@ class ChatTaskIntent(Schema):  # v1.8: rule/LLM output for chat actions on tasks
         if value is not None and value.tzinfo is None:
             raise ValueError("deadline must include a timezone")
         return value
+
+
+class ScheduleDraft(Schema):  # v1.22: one unsaved schedule change from chat (CHT-02, ADR 0019)
+    op: ChatActionOp  # task_done | task_deadline | task_priority | session_move | session_skip
+    task_id: int  # the task changed, or the moved/skipped session's task
+    session_id: int | None = None  # set for session ops
+    title: str = Field(max_length=120)  # the task's title, for the chat line and the draft bar
+    task_patch: TaskUpdate | None = None  # Save → PATCH /tasks/{task_id}
+    session_patch: SessionUpdate | None = None  # Save → PATCH /sessions/{id}; skip → DELETE
 
 
 class StudySuggestion(Schema):  # v1.2: GET /dashboard/next (DSH-03)

@@ -3,6 +3,19 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.22, 2026-11-29 (Khôi, lead): schedule drafts from chat, side chats
+
+For the lead's bug reports of 2026-11-29: a date change asked in chat redid the whole plan, and
+there was no side chat. Additive: one nullable column `conversations.parent_id`, added by
+`init_db` on start (old databases get a plain integer column without the foreign key; the service
+deletes side chats with their main chat). Marked `# v1.22` in the code.
+
+| Change | Why (use case) |
+|---|---|
+| `ActionType.schedule_draft` and `ScheduleDraft` (`op`, `task_id`, `session_id`, `title`, `task_patch: TaskUpdate`, `session_patch: SessionUpdate`) | A small change asked in chat (move one session, new deadline, done, priority, skip) is shown on the schedule at once as a draft with Undo, and is written only when the student presses Save, which sends the patch to the normal `PATCH /tasks/{id}` or `PATCH /sessions/{id}` (`DELETE` for a skip). Replaces the full plan preview for single edits (CHT-02, ADR 0019) |
+| `ChatTaskIntent.task_id`, `.session_id`, `.start`, `.question` | The AI reads the message against the student's own task and session list and answers with ids, a start time and, when unclear, one question; code checks every id and time (CHT-02, ADR 0019) |
+| `Conversation.parent_id` + column `conversations.parent_id`; `ChatSend.side_of` | A side chat is a conversation that belongs to a main conversation: it reads the main chat as context, never moves its lesson, is hidden from the conversation list and is deleted with its main chat (CHT-19) |
+
 ## v1.21, 2026-11-28 (Agent for Khôi, lead): AI provenance and lesson moves
 
 From the teaching-quality trace (`docs/agents/teaching-trace-2026-11-28.md`, branch

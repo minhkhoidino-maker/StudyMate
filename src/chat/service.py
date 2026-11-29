@@ -61,7 +61,9 @@ def send_message(
     db.add(user_message)
 
     request = Request(
-        user_id=user.id, conversation_id=conv.id, **body.model_dump(exclude={"conversation_id"})
+        user_id=user.id,
+        conversation_id=conv.id,
+        **body.model_dump(exclude={"conversation_id", "side_of"}),  # v1.22: side_of is ChatSend's
     )
     user_key = ai_key.chat_key(db, user)
     llm = get_llm(user_key=user_key)  # IDEA-005: own key first
