@@ -42,6 +42,7 @@ ALLOWED_FILE_TYPES = (
     "pdf",
     "docx",
     "pptx",
+    "odp",  # v1.22: OpenDocument slides (LibreOffice Impress), LIB-01
     "txt",
     "md",
     "png",
@@ -49,7 +50,7 @@ ALLOWED_FILE_TYPES = (
     "jpeg",
     "webp",
     *CODE_FILE_TYPES,
-)  # LIB-01; v1.17: + code files (LIB-14)
+)  # LIB-01; v1.17: + code files (LIB-14); v1.22: + odp
 IMAGE_FILE_TYPES = ("png", "jpg", "jpeg", "webp")  # v1.2: LIB-13 photos, read by the AI
 
 

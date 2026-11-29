@@ -3,6 +3,17 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.22, 2026-11-30 (Khoa, M4, with Claude Code): OpenDocument slides
+
+From Khoa's chat test (a lecture saved as `.odp` from LibreOffice Impress was refused with
+`415 FILE_TYPE_NOT_ALLOWED`). Additive, no table change: `StoredFile.file_type` is already a
+string. Marked `# v1.22` in the code. The parser is in the next PR (`m2/lib-02-odp`); this one
+only allows the type. **Needs the lead's review.**
+
+| Change | Why (use case) |
+|---|---|
+| `ALLOWED_FILE_TYPES` + `"odp"` | Students who use LibreOffice (free, common on school PCs) can upload slides without converting them to `.pptx` first; read with the standard library (`zipfile` + `content.xml`), no new dependency (LIB-01, LIB-02) |
+
 ## v1.21, 2026-11-28 (Agent for Khôi, lead): AI provenance and lesson moves
 
 From the teaching-quality trace (`docs/agents/teaching-trace-2026-11-28.md`, branch
