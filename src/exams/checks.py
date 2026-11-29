@@ -111,6 +111,50 @@ _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 MAX_SNIPPET = 300
 
 
+# English function words that never belong in a Vietnamese explanation (EXM-22, 2026-11-29:
+# Claude Haiku wrote "ghi each dòng của A thành cột"). Terms copied from a passage are nouns and
+# are not in this list; text in quotes, brackets or code is skipped.
+_ENGLISH_GLUE = frozenset(
+    "the each every of is are was were and or but with which that this these those from into "
+    "then than because so its their there here when where while what how why also only".split()
+)
+_QUOTED = re.compile(r"(`[^`]*`|\"[^\"]*\"|“[^”]*”|\([^)]*\)|\[[^\]]*\])")
+
+
+def stray_english(text: str) -> list[str]:
+    """English function words in a text meant to be Vietnamese (EXM-22)."""
+    words = re.findall(r"[A-Za-z]+", _QUOTED.sub(" ", text))
+    return [w for w in words if w.lower() in _ENGLISH_GLUE]
+
+
+_LINE_BREAK = re.compile(r"(\S*)\n(?=(\w))")
+_GLUED_SYMBOL = re.compile(r"([^\W\d_])([A-Z])(?![^\W\d_])")
+# A line that ends with one of these words (or a comma) goes on on the next line, even when that
+# line starts with a capital math symbol: "ký hiệu là\nAt (hay AT) là ma trận …"
+_GOES_ON = frozenset(
+    "là và của hoặc với cho bằng thì nên mà các những một từ khi nếu "
+    "is are the of and or with to a an by".split()
+)
+
+
+def _joined(match: re.Match[str]) -> str:
+    last, first = match.group(1), match.group(2)
+    goes_on = last.endswith(",") or last.lower() in _GOES_ON
+    return f"{last} " if first.islower() or goes_on else f"{last}\n"
+
+
+def _readable(passage: str) -> str:
+    """PDF text as sentences a student can read (EXM-21, 2026-11-29): a line break is the PDF
+    wrapping a sentence, not its end, when the next line starts lowercase or the line ends with
+    a comma or a joining word ("nhân tất\ncả các phần tử" was cut to "cả các phần tử …"), and a
+    one-letter math symbol the PDF glued to the word before it gets its space back ("củaA" ->
+    "của A")."""
+    text = _LINE_BREAK.sub(_joined, passage)
+    return _GLUED_SYMBOL.sub(
+        lambda m: f"{m.group(1)} {m.group(2)}" if m.group(1).islower() else m.group(0), text
+    )
+
+
 def best_sentence(passage: str, question: str, answer: str) -> str:
     """The sentence of the passage that best matches a question and its answer (EXM-21).
 
@@ -119,7 +163,7 @@ def best_sentence(passage: str, question: str, answer: str) -> str:
     q_words = {w for w in _WORD.findall(normalize(question)) if len(w) >= 3}
     a_words = {w for w in _WORD.findall(normalize(answer)) if len(w) >= 3}
     best, best_score = "", 0
-    for sentence in (s.strip() for s in _SENTENCE.split(passage)):
+    for sentence in (s.strip() for s in _SENTENCE.split(_readable(passage))):
         words = set(_WORD.findall(normalize(sentence)))
         score = 2 * len(a_words & words) + len(q_words & words)
         if score > best_score:

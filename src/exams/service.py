@@ -79,6 +79,7 @@ from src.progress import rewards, shop
 from src.retrieval.crossref import find_question_references
 from src.retrieval.search import _fold, search
 from src.safeguards import protocol_checks as proto_checks
+from src.safeguards.policy import dominant_language
 from src.safeguards.source_tag import source_tag
 
 WORDS_PER_QUESTION = 150  # EXM-01: fewer words than this per question -> warn
@@ -1389,10 +1390,11 @@ def explain_why(db: Session, user: UserRow, question_id: int, body: WhyRequest) 
     if given and _same_answer(row, given):
         given = ""  # a right answer needs no "why is mine wrong"
     cache_key = grading.normalize(given)[:200]
+    lang = dominant_language(row.text)
     cached = (row.why_cache or {}).get(cache_key)
-    if cached:
+    if cached and not (lang == "vi" and checks.stray_english(cached)):
         return WhyExplanation(text=cached, sentence=sentence, from_ai=True)
-    parts = []
+    parts = [f"Reply in {'Vietnamese' if lang == 'vi' else 'English'}."]
     if chunk is not None:
         parts.append(source_tag(chunk.text, id=chunk.id, page=chunk.page))
     parts.append(f'<question type="{row.type}">{row.text}</question>')
@@ -1400,8 +1402,14 @@ def explain_why(db: Session, user: UserRow, question_id: int, body: WhyRequest) 
     parts.append(f"<correct_answer>{row.correct_answer.split('|')[0]}</correct_answer>")
     parts.append(f"<student_answer>{given}</student_answer>")
     request = "\n".join(parts)
+    llm = get_llm()
     try:
-        why = get_llm().generate_json(_prompt("explain_why"), request, WhyText)
+        why = llm.generate_json(_prompt("explain_why"), request, WhyText)
+        mixed = checks.stray_english(why.text) if lang == "vi" else []
+        if mixed:  # one rewrite in a single language (2026-11-29: "ghi each dòng")
+            used = ", ".join(mixed[:5])
+            note = f"Your text used English words ({used}); write it all in Vietnamese."
+            why = llm.generate_json(_prompt("explain_why"), f"{request}\n{note}", WhyText)
     except LLMError:
         return WhyExplanation(text=row.explanation or "", sentence=sentence, from_ai=False)
     text = why.text.strip()
