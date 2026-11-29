@@ -210,6 +210,8 @@ export default function SchedulePage() {
         ]}
       />
 
+      {/* ADR 0019: at the top, so it covers neither the evening hours nor the Ask button */}
+      <ScheduleDraftBar />
       {tab === 'calendar' && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -272,8 +274,6 @@ export default function SchedulePage() {
       )}
       {tab === 'tasks' && <TasksPanel onScheduleAffected={notifyScheduleAffected} />}
       {tab === 'free' && <FreeTimeEditor />}
-
-      <ScheduleDraftBar />
 
       <Dialog
         open={askReplan}

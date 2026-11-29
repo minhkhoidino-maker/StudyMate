@@ -17,10 +17,7 @@ export function ScheduleDraftBar() {
   const failed = drafts.filter((d) => d.error)
 
   return (
-    <div
-      aria-live="polite"
-      className={drafts.length === 0 ? 'sr-only' : 'sticky bottom-20 z-30 md:bottom-4'}
-    >
+    <div aria-live="polite" className={drafts.length === 0 ? 'sr-only' : 'sticky top-2 z-30'}>
       {drafts.length > 0 && (
         <div
           role="region"
