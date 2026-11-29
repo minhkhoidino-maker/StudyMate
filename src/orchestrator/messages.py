@@ -188,6 +188,48 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Skip this study session? You can update the plan right after.",
         "vi": "Bỏ buổi học này? Bạn có thể xếp lại lịch ngay sau đó.",
     },
+    "draft_session_move": {
+        "en": "Moved “{title}” to {when} on your schedule. Press Save to keep it.",
+        "vi": "Đã dời buổi «{title}» sang {when} trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_session_skip": {
+        "en": "Skipped “{title}” on your schedule. Press Save to keep it.",
+        "vi": "Đã bỏ buổi «{title}» trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_task_done": {
+        "en": "Marked “{title}” as done on your schedule. Press Save to keep it.",
+        "vi": "Đã đánh dấu «{title}» xong trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_task_deadline": {
+        "en": "Moved the deadline of “{title}” to {when}. Press Save to keep it.",
+        "vi": "Đã dời hạn «{title}» sang {when} trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_task_priority": {
+        "en": "Set “{title}” to {priority} priority. Press Save to keep it.",
+        "vi": "Đã đặt «{title}» ưu tiên {priority} trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_which": {
+        "en": "Which task or session do you mean? Name it, for example “move the Lab 3 session”.",
+        "vi": "Bạn muốn đổi mục nào? Hãy nêu tên, ví dụ «dời buổi Lab 3».",
+    },
+    "draft_when": {
+        "en": "Which day (and time) should I move it to?",
+        "vi": "Bạn muốn dời sang ngày nào (và giờ nào)?",
+    },
+    "draft_clash": {
+        "en": "I could not move it there: {why}. Try another day or time?",
+        "vi": "Mình chưa dời được sang đó: {why}. Bạn thử ngày hoặc giờ khác nhé?",
+    },
+    "draft_unclear": {
+        "en": (
+            "What would you like to change on your schedule? For example "
+            "“move the Lab 3 session to Friday”. To plan your week again, say “plan my week”."
+        ),
+        "vi": (
+            "Bạn muốn đổi gì trên lịch? Ví dụ «dời buổi Lab 3 sang thứ 6». "
+            "Muốn xếp lại cả tuần, hãy nói «lập kế hoạch tuần này»."
+        ),
+    },
     "action_pick": {
         "en": "Several items match. Which one do you mean?",
         "vi": "Có nhiều mục khớp. Bạn muốn nói tới mục nào?",

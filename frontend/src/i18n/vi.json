@@ -463,6 +463,32 @@
       "high": "Cao"
     }
   },
+  "scheduleDraft": {
+    "unsaved_one": "{{count}} thay đổi chưa lưu",
+    "unsaved_other": "{{count}} thay đổi chưa lưu",
+    "bar": "Thay đổi lịch chưa lưu",
+    "undo": "Hoàn tác",
+    "undoLast": "Hoàn tác thay đổi gần nhất",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "openSchedule": "Mở lịch",
+    "savedDone": "Đã lưu vào lịch của bạn.",
+    "undoneDone": "Đã hoàn tác. Không có gì thay đổi.",
+    "hint": "Đây mới là bản nháp. Chỉ khi bấm Lưu thì lịch mới đổi.",
+    "moreDrafts_one": "{{count}} thay đổi chưa lưu khác cũng sẽ được lưu.",
+    "moreDrafts_other": "{{count}} thay đổi chưa lưu khác cũng sẽ được lưu.",
+    "badge": "Nháp",
+    "skipBadge": "Bỏ (nháp)",
+    "oldPlace": "giờ cũ, đã dời trong bản nháp",
+    "taskMarker": "Thay đổi chưa lưu",
+    "summary": {
+      "session_move": "Dời «{{title}}» sang {{when}}",
+      "session_skip": "Bỏ buổi «{{title}}»",
+      "task_done": "Đánh dấu «{{title}}» đã xong",
+      "task_deadline": "Dời hạn của «{{title}}» sang {{when}}",
+      "task_priority": "Đặt «{{title}}» ưu tiên {{priority}}"
+    }
+  },
   "schedule": {
     "replan": "Lên kế hoạch lại",
     "exportIcs": "Xuất .ics",

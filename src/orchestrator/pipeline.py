@@ -61,6 +61,7 @@ from src.orchestrator.protocols import (
     urgency_for,
 )
 from src.orchestrator.rules import (
+    ACTION_REASON,
     ANSWER_REASON,
     ATTACHED_REASON,
     CRISIS_REASON,
@@ -81,6 +82,14 @@ MIN_LLM_CONFIDENCE = 0.6
 # Explicit planner verbs win over workload venting.
 _PLANNER_ACTION = re.compile(
     r"\b(lên|lập|xếp|đặt|thêm|dời|lùi|xóa|nộp|plan|schedule|reschedule|replan|add|new|due)\b",
+    re.IGNORECASE,
+)
+
+# CHT-02: words that ask to change an existing item; only read as such on the schedule page
+_SCHEDULE_EDIT = re.compile(
+    r"(?<!\w)(đổi|dời|lùi|chuyển|hoãn|gia\s+hạn|bỏ|hủy|huỷ|xong|ưu\s+tiên|"
+    r"change|move|reschedule|postpone|push|extend|skip|cancel|done|finished|priority|"
+    r"shift|swap)(?!\w)",
     re.IGNORECASE,
 )
 
@@ -163,6 +172,7 @@ def route_request(
     guided: bool = False,
     history: History | None = None,
     attached: bool = False,
+    page_context: str | None = None,
 ) -> RouteDecision:
     """Pick the capability for a request: rules first, then the LLM, then safe defaults (R5).
 
@@ -210,6 +220,12 @@ def route_request(
     if decision is None and mood == "stressed":  # feelings, no study request: supporter
         decision = RouteDecision(
             route=Route.general, confidence=0.9, decided_by="rules", reason=SUPPORT_REASON
+        )
+    if decision is None and page_context == "schedule" and _SCHEDULE_EDIT.search(text):
+        # CHT-02, ADR 0019: on the schedule page "đổi ngày lab 3 sang thứ 6" is a change to the
+        # schedule even when no rule names a session or a deadline
+        decision = RouteDecision(
+            route=Route.planner, confidence=0.85, decided_by="rules", reason=ACTION_REASON
         )
     if decision is None:
         context = history_block((history or [])[-ROUTER_MESSAGES:])
@@ -384,6 +400,7 @@ def run(
             guided=request.guided,
             history=history,
             attached=bool(request.attached_file_ids),
+            page_context=request.page_context,
         )
     in_lesson = lesson is not None or (
         request.choice is not None and request.choice.part_id in LESSON_CHOICES

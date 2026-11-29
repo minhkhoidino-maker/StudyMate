@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router'
 
 import { useCurrentPlan, useGeneratePlan, useTasks, type StudyPlan } from '../../api/hooks/planner'
 import { PlanPreview } from '../../components/cards/PlanPreview'
+import { ScheduleDraftBar } from '../../components/cards/ScheduleDraftBar'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Segmented } from '../../components/ui/Form'
@@ -271,6 +272,8 @@ export default function SchedulePage() {
       )}
       {tab === 'tasks' && <TasksPanel onScheduleAffected={notifyScheduleAffected} />}
       {tab === 'free' && <FreeTimeEditor />}
+
+      <ScheduleDraftBar />
 
       <Dialog
         open={askReplan}

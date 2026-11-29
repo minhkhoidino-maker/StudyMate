@@ -1,8 +1,18 @@
 import { ArrowRight, CalendarClock, Check, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import { ApiError } from '../../api/client'
+import {
+  addDraft,
+  draftKey,
+  removeDraft,
+  useDraftStatus,
+  useSaveDrafts,
+  useScheduleDrafts,
+  type ScheduleDraft,
+} from '../../api/hooks/scheduleDrafts'
 import {
   useCreateSession,
   useDeleteSession,
@@ -344,7 +354,11 @@ export function SessionCreateCard({
       <p className="text-muted">{when}</p>
       {!done && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <DateInput label={t('chat.actions.newDay')} value={day} onChange={(v) => v && setDay(v)} />
+          <DateInput
+            label={t('chat.actions.newDay')}
+            value={day}
+            onChange={(v) => v && setDay(v)}
+          />
           <TimeInput24
             label={t('chat.actions.newStart')}
             value={startTime}
@@ -388,5 +402,89 @@ export function PickCard({
         ))}
       </div>
     </div>
+  )
+}
+
+/** One line saying what a draft changes, for its card and for the "unsaved changes" bar. */
+export function draftSummary(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  draft: ScheduleDraft,
+  lang: string,
+): string {
+  const title = draft.title
+  if (draft.op === 'session_move' && draft.session_patch?.on_date) {
+    const p = draft.session_patch
+    const range = p.start && p.end ? `, ${formatTimeRange(p.start, p.end)}` : ''
+    return t('scheduleDraft.summary.session_move', {
+      title,
+      when: `${shortDate(p.on_date as string, lang)}${range}`,
+    })
+  }
+  if (draft.op === 'task_deadline' && draft.task_patch?.deadline) {
+    return t('scheduleDraft.summary.task_deadline', {
+      title,
+      when: dateTime(draft.task_patch.deadline, lang),
+    })
+  }
+  if (draft.op === 'task_priority' && draft.task_patch?.priority) {
+    return t('scheduleDraft.summary.task_priority', {
+      title,
+      priority: t(`tasks.priorities.${draft.task_patch.priority}`),
+    })
+  }
+  return t(`scheduleDraft.summary.${draft.op}`, { title })
+}
+
+/**
+ * CHT-02, ADR 0019: one small schedule change from chat. It is added to the draft store when the
+ * card first appears; the schedule page shows it as a draft. Nothing is written until Save.
+ */
+export function ScheduleDraftCard({ draft }: { draft: ScheduleDraft }) {
+  const { t, i18n } = useTranslation()
+  const id = draftKey(draft)
+  const status = useDraftStatus(id)
+  const stored = useScheduleDrafts()
+  const save = useSaveDrafts()
+  const mine = stored.find((d) => d.id === id)
+
+  useEffect(() => {
+    addDraft(draft, id)
+  }, [draft, id])
+
+  const others = stored.length - (mine ? 1 : 0)
+  const done =
+    status === 'saved'
+      ? t('scheduleDraft.savedDone')
+      : status === 'undone'
+        ? t('scheduleDraft.undoneDone')
+        : null
+  return (
+    <Frame
+      icon={<CalendarClock size={16} strokeWidth={1.5} aria-hidden />}
+      title={draft.title}
+      done={done}
+      error={mine?.error ?? (save.isError ? errorText(t, save.error) : null)}
+      footer={
+        <>
+          <Button variant="secondary" onClick={() => removeDraft(id)} disabled={save.isPending}>
+            {t('scheduleDraft.undo')}
+          </Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            {save.isPending ? t('scheduleDraft.saving') : t('scheduleDraft.save')}
+          </Button>
+          <Link
+            to="/schedule"
+            className="pressable inline-flex h-10 items-center rounded-md px-3 text-sm font-semibold text-accent underline-offset-2 hover:underline"
+          >
+            {t('scheduleDraft.openSchedule')}
+          </Link>
+        </>
+      }
+    >
+      <p className="font-medium">{draftSummary(t, draft, i18n.language)}</p>
+      <p className="text-muted">
+        {others > 0 ? t('scheduleDraft.moreDrafts', { count: others }) : t('scheduleDraft.hint')}
+      </p>
+    </Frame>
   )
 }
