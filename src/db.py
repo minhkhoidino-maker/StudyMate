@@ -1,10 +1,10 @@
-"""Database engine, session and base class (SQLite via SQLAlchemy 2.0)."""
+"""Database engine, session and base class (SQLite or PostgreSQL via SQLAlchemy 2.0)."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import DateTime, create_engine, event
+from sqlalchemy import DateTime, create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
@@ -38,24 +38,31 @@ def utcnow() -> datetime:
 
 
 _settings = get_settings()
-if _settings.DATABASE_URL.startswith("sqlite:///"):
+_is_sqlite = _settings.DATABASE_URL.startswith("sqlite")
+
+if _is_sqlite:
     Path(_settings.DATABASE_URL.removeprefix("sqlite:///")).parent.mkdir(
         parents=True, exist_ok=True
     )
+    engine = create_engine(
+        _settings.DATABASE_URL,
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
 
-engine = create_engine(
-    _settings.DATABASE_URL,
-    connect_args={"check_same_thread": False, "timeout": 30},
-)
-
-
-@event.listens_for(engine, "connect")
-def _sqlite_pragmas(dbapi_conn, _record) -> None:
-    cursor = dbapi_conn.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.execute("PRAGMA journal_mode=WAL")
-    cursor.execute("PRAGMA busy_timeout=30000")  # wait for another writer, not "database is locked"
-    cursor.close()
+    @event.listens_for(engine, "connect")
+    def _sqlite_pragmas(dbapi_conn, _record) -> None:
+        cursor = dbapi_conn.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA busy_timeout=30000")
+        cursor.close()
+else:
+    engine = create_engine(
+        _settings.DATABASE_URL,
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=10,
+    )
 
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -71,17 +78,61 @@ def get_db() -> Iterator[Session]:
 
 
 def init_db() -> None:
-    """Create all tables and the FTS5 search index if they do not exist."""
+    """Create all tables and search infrastructure if they do not exist."""
     from src.models import tables  # noqa: F401  (registers the models)
 
     Base.metadata.create_all(engine)
-    _add_missing_columns()
-    ensure_chunk_autoincrement(engine)
+
+    if _is_sqlite:
+        _add_missing_columns()
+        ensure_chunk_autoincrement(engine)
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5("
+                "text, content='chunks', content_rowid='id', "
+                "tokenize='unicode61 remove_diacritics 2')"
+            )
+    else:
+        _init_postgres_search()
+
+
+def _init_postgres_search() -> None:
+    """Create tsvector column, GIN index and maintenance trigger for Postgres FTS."""
     with engine.begin() as conn:
-        conn.exec_driver_sql(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5("
-            "text, content='chunks', content_rowid='id', tokenize='unicode61 remove_diacritics 2')"
-        )
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS unaccent"))
+        conn.execute(text(
+            "DO $$ BEGIN "
+            "ALTER TABLE chunks ADD COLUMN search_vector tsvector; "
+            "EXCEPTION WHEN duplicate_column THEN NULL; "
+            "END $$"
+        ))
+        conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_chunks_search_vector "
+            "ON chunks USING GIN (search_vector)"
+        ))
+        conn.execute(text(
+            "CREATE OR REPLACE FUNCTION chunks_search_vector_update() RETURNS trigger AS $$ "
+            "BEGIN "
+            "NEW.search_vector := to_tsvector('simple', unaccent(coalesce(NEW.text, ''))); "
+            "RETURN NEW; "
+            "END $$ LANGUAGE plpgsql"
+        ))
+        conn.execute(text(
+            "DROP TRIGGER IF EXISTS chunks_search_vector_trigger ON chunks"
+        ))
+        conn.execute(text(
+            "CREATE TRIGGER chunks_search_vector_trigger "
+            "BEFORE INSERT OR UPDATE OF text ON chunks "
+            "FOR EACH ROW EXECUTE FUNCTION chunks_search_vector_update()"
+        ))
+        conn.execute(text(
+            "UPDATE chunks SET search_vector = "
+            "to_tsvector('simple', unaccent(coalesce(text, ''))) "
+            "WHERE search_vector IS NULL"
+        ))
+
+
+# --- SQLite-only helpers (kept for local/test databases) ---
 
 
 def _add_missing_columns() -> None:
