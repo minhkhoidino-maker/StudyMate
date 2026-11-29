@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     CHUNK_OVERLAP: int = 100
 
     # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral |
-    # openrouter | cloudflare | github | openai,
+    # openrouter | cloudflare | github | openai | anthropic,
     # or several separated by commas, tried in order (ADR 0007), e.g. "groq,mistral,gemini"
     LLM_PROVIDER: str = "stub"
     GEMINI_API_KEY: str = ""
@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     MISTRAL_API_KEY: str = ""
     MISTRAL_MODEL: str = "mistral-small-latest"
+    # Claude in the everyday chain (ADR 0016 update 2026-11-29): put "anthropic" in
+    # LLM_PROVIDER. Empty key = HARD_LLM_API_KEY (the same Anthropic key)
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-haiku-5-5"
     # OpenRouter: empty model = the strongest free (":free") model the key can use
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_MODEL: str = ""
@@ -97,6 +101,7 @@ class Settings(BaseSettings):
         "HARD_LLM_TOKEN_CAP",
         "HARD_LLM_TIMEOUT_S",
         "HARD_LLM_MAX_TOKENS",
+        "ANTHROPIC_MODEL",
         mode="before",
     )
     @classmethod
