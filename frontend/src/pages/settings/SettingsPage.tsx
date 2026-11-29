@@ -37,9 +37,7 @@ type Tab = 'profile' | 'courses' | 'study' | 'notifications' | 'appearance' | 'a
  * (SET-01..05, ACC-07, ACC-10, IDEA-005). */
 export default function SettingsPage() {
   const { t } = useTranslation()
-  // ?tab=courses opens that section (the task card links here when a student has no course)
-  const [params] = useSearchParams()
-  const [tab, setTab] = useState<Tab>(params.get('tab') === 'courses' ? 'courses' : 'profile')
+  // ?tab=<name> opens that section (e.g. ?tab=courses from the task card, ?tab=study from Schedule)
   const tabs: Tab[] = [
     'profile',
     'courses',
@@ -49,6 +47,11 @@ export default function SettingsPage() {
     'ai',
     'privacy',
   ]
+  const [params] = useSearchParams()
+  const requestedTab = params.get('tab') as Tab | null
+  const [tab, setTab] = useState<Tab>(
+    requestedTab && tabs.includes(requestedTab) ? requestedTab : 'profile',
+  )
   return (
     <section className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">{t('pages.settings')}</h1>
@@ -256,8 +259,10 @@ function Study() {
   }
 
   return (
-    <form
-      onSubmit={async (e) => {
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted">{t('settings.studyIntro')}</p>
+      <form
+        onSubmit={async (e) => {
         e.preventDefault()
         await update.mutateAsync({
           session_minutes: Number(values.session_minutes),
@@ -428,6 +433,7 @@ function Study() {
         <Saved show={update.isSuccess} />
       </div>
     </form>
+    </div>
   )
 }
 

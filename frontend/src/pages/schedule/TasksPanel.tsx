@@ -16,6 +16,7 @@ import { Field } from '../../components/ui/Field'
 import { Chip, Select } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 import { DateTimeInput24 } from '../../components/ui/TimeInput'
+import { errorText } from '../../lib/apiError'
 import { addDays, dateTime, fromLocalInput, toLocalInput, useTimeFormat } from '../../lib/dates'
 
 const TYPES = ['assignment', 'lab', 'quiz', 'exam', 'self_study'] as const
@@ -111,7 +112,7 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
         if (affected) onScheduleAffected?.()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 
