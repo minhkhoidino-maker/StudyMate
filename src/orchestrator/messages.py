@@ -287,6 +287,22 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Please also tell a parent or a teacher you trust about it.",
         "vi": "Em hãy kể chuyện này với bố mẹ hoặc thầy cô em tin nhé.",
     },
+    "course_what": {
+        "en": "Which subject should the course be about?",
+        "vi": "Bạn muốn mình soạn giáo trình cho môn nào?",
+    },
+    "course_intro": {
+        "en": (
+            "Here is a starter course on {subject}, written from {count} web pages (not from "
+            'your files). Check it against your official textbook; press "Save to Library" '
+            "to keep it and learn it step by step."
+        ),
+        "vi": (
+            "Đây là giáo trình nhập môn {subject}, soạn từ {count} trang trên mạng (không lấy "
+            'từ tài liệu của bạn). Hãy đối chiếu với giáo trình chính thức; bấm "Lưu vào Thư '
+            'viện" để giữ lại và học từng bước.'
+        ),
+    },
     "lesson_answer_noted": {
         "en": (
             "Thanks, I've noted your answer. I can't say more about it without giving the "

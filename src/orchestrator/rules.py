@@ -119,6 +119,8 @@ GUIDED_REASON = "guided tutor step"
 # CHT-07: a message sent with a file is about that file, so it is answered from it, not asked again
 ATTACHED_REASON = "message sent with a file"
 PASTED_REASON = "pasted exercise with points"
+# CHT-16: "soạn giáo trình môn …": several web searches, a course and a Save card
+COURSE_REASON = "course from the web"
 DATE_PATTERNS = _rx(
     r"\b(hôm nay|nay)\b.{0,12}\b(thứ mấy|ngày (mấy|bao nhiêu|gì)|là ngày)\b",
     r"^\s*(bây giờ là |giờ là |bây giờ )?mấy giờ( rồi)?\s*[?!.]*\s*$",
@@ -211,6 +213,12 @@ def classify_by_rules(text: str) -> RouteDecision | None:
             confidence=RULE_CONFIDENCE,
             decided_by="rules",
             reason=PASTED_REASON,
+        )
+    from src.orchestrator.course import wants_course
+
+    if wants_course(text):  # CHT-16: write a course from the web (schema v1.23)
+        return RouteDecision(
+            route=Route.web, confidence=RULE_CONFIDENCE, decided_by="rules", reason=COURSE_REASON
         )
     if any(p.search(text) for p in VAGUE_PATTERNS):
         return RouteDecision(

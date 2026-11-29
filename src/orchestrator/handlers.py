@@ -630,8 +630,12 @@ def _general_instead(ctx: "Context", key: str, checks: list[str]) -> Response:
 def answer_from_web(ctx: "Context") -> Response:
     """Answer "tìm trên mạng ..." from web search results with [W1] links (IDEA-001 Phase 5,
     ADR 0011). Only the topic is sent to the search service; results are untrusted data."""
+    from src.orchestrator import course
+
+    if course.wants_course(ctx.request.text):  # CHT-16: "lên mạng soạn giáo trình môn …"
+        return course.answer_with_course(ctx)
     settings = get_settings()
-    query = web_query(ctx.request.text)
+    query = course.resolve_this_subject(web_query(ctx.request.text), ctx.history)
     if len(query.split()) < 2:  # "tìm trên mạng đi": search the topic of the chat
         query = " ".join(f"{topic_with_history('', ctx.history)} {query}".split())
     if not query:

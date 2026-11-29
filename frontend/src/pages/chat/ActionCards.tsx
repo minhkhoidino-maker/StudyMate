@@ -25,6 +25,7 @@ import { Button } from '../../components/ui/Button'
 import { ExamForm } from '../exams/ExamForm'
 import { QuestionInput } from '../exams/QuestionInput'
 import {
+  CourseSaveCard,
   PickCard,
   SessionChangeCard,
   SessionCreateCard,
@@ -84,6 +85,18 @@ export function ActionCardView({ card }: { card: ActionCard }) {
         onDate={String(payload.on_date ?? '')}
         start={String(payload.start ?? '19:00:00')}
         end={String(payload.end ?? '20:00:00')}
+      />
+    )
+  }
+  if (card.type === 'course_save') {
+    return (
+      <CourseSaveCard
+        title={String(payload.title ?? '')}
+        fileName={String(payload.file_name ?? 'giao-trinh.md')}
+        folder={String(payload.folder ?? '')}
+        markdown={String(payload.markdown ?? '')}
+        chapters={Number(payload.chapters ?? 0)}
+        sources={Array.isArray(payload.sources) ? payload.sources.length : 0}
       />
     )
   }

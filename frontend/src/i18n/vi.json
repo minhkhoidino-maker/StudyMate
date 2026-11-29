@@ -235,7 +235,14 @@
       "createSession": "Thêm buổi học",
       "sessionCreated": "Đã thêm buổi học.",
       "pick": "Bạn muốn nói tới mục nào?",
-      "gone": "Mục này không còn nữa. Có thể nó đã được sửa ở nơi khác."
+      "gone": "Mục này không còn nữa. Có thể nó đã được sửa ở nơi khác.",
+      "course": {
+        "title": "Giáo trình: {{title}}",
+        "summary": "{{chapters}} chương, {{sources}} nguồn trên mạng. Lưu vào thư mục “{{folder}}” trong Thư viện để học từng bước, làm quiz và đề thi như tài liệu thường.",
+        "save": "Lưu vào Thư viện",
+        "saved": "Đã lưu vào thư mục “{{folder}}”.",
+        "open": "Mở trong Thư viện"
+      }
     },
     "dropHere": "Thả tệp vào đây để đính kèm",
     "attachedFiles": "Tệp đính kèm",

@@ -235,7 +235,14 @@
       "createSession": "Add session",
       "sessionCreated": "Session added.",
       "pick": "Which one do you mean?",
-      "gone": "This item no longer exists. It may have been changed elsewhere."
+      "gone": "This item no longer exists. It may have been changed elsewhere.",
+      "course": {
+        "title": "Course: {{title}}",
+        "summary": "{{chapters}} chapters, {{sources}} web sources. Save it to the “{{folder}}” folder of your Library to learn it step by step and make quizzes and exams from it like any file.",
+        "save": "Save to Library",
+        "saved": "Saved to the “{{folder}}” folder.",
+        "open": "Open in Library"
+      }
     },
     "dropHere": "Drop a file to attach it",
     "attachedFiles": "Attached files",

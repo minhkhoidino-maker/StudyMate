@@ -1,6 +1,7 @@
-import { ArrowRight, CalendarClock, Check, Trash2 } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarClock, Check, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import { ApiError } from '../../api/client'
 import {
@@ -15,6 +16,7 @@ import {
   type StudySession,
   type Task,
 } from '../../api/hooks/planner'
+import { useCreateFolder, useFolders, useUploadFile } from '../../api/hooks/library'
 import { PlanPreview } from '../../components/cards/PlanPreview'
 import { Button } from '../../components/ui/Button'
 import { DateInput } from '../../components/ui/DateInput'
@@ -344,7 +346,11 @@ export function SessionCreateCard({
       <p className="text-muted">{when}</p>
       {!done && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <DateInput label={t('chat.actions.newDay')} value={day} onChange={(v) => v && setDay(v)} />
+          <DateInput
+            label={t('chat.actions.newDay')}
+            value={day}
+            onChange={(v) => v && setDay(v)}
+          />
           <TimeInput24
             label={t('chat.actions.newStart')}
             value={startTime}
@@ -388,5 +394,72 @@ export function PickCard({
         ))}
       </div>
     </div>
+  )
+}
+
+/** CHT-16 (schema v1.23): a course written from web sources. "Save to Library" uploads its
+ *  Markdown through POST /files into the course folder (made once if missing); nothing is
+ *  stored before the press (AGENTS.md 6.9). */
+export function CourseSaveCard({
+  title,
+  fileName,
+  folder,
+  markdown,
+  chapters,
+  sources,
+}: {
+  title: string
+  fileName: string
+  folder: string
+  markdown: string
+  chapters: number
+  sources: number
+}) {
+  const { t } = useTranslation()
+  const folders = useFolders()
+  const createFolder = useCreateFolder()
+  const upload = useUploadFile()
+  const errorText = useErrorText()
+  const [savedId, setSavedId] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const busy = createFolder.isPending || upload.isPending
+
+  async function save() {
+    setError(null)
+    try {
+      const existing = (folders.data ?? []).find((f) => f.name === folder)
+      const target = existing ?? (await createFolder.mutateAsync({ name: folder }))
+      const file = new File([markdown], fileName, { type: 'text/markdown' })
+      const stored = await upload.mutateAsync({ file, folderId: target.id })
+      setSavedId(stored.id)
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  return (
+    <Frame
+      icon={<BookOpen size={16} strokeWidth={1.5} aria-hidden />}
+      title={t('chat.actions.course.title', { title })}
+      done={savedId ? t('chat.actions.course.saved', { folder }) : null}
+      error={error}
+      footer={
+        <Button onClick={save} disabled={busy}>
+          {t('chat.actions.course.save')}
+        </Button>
+      }
+    >
+      <p className="text-muted">
+        {t('chat.actions.course.summary', { chapters, sources, folder })}
+      </p>
+      {savedId && (
+        <Link
+          to={`/library?file=${savedId}`}
+          className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline"
+        >
+          {t('chat.actions.course.open')}
+        </Link>
+      )}
+    </Frame>
   )
 }
