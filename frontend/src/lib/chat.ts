@@ -128,8 +128,16 @@ const QUOTE_CHARS = 300
 /** How much of the side answer "Bring to main chat" puts into the main composer (CHT-19). */
 export const BRING_CHARS = 400
 
+/** Plain words for a quote: code blocks become "[code]", Markdown marks and LaTeX $ go. */
 function flatten(text: string): string {
-  return text.replace(/\s+/g, ' ').trim()
+  return text
+    .replace(/```[\s\S]*?(```|$)/g, ' [code] ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(\*\*|__|~~)(.+?)\1/g, '$2')
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
+    .replace(/\$+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 /** An answer as a Markdown quote for the side composer, cut to a few sentences (CHT-19). */

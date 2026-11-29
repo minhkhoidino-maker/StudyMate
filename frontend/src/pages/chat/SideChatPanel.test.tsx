@@ -178,4 +178,9 @@ describe('side chat (CHT-19)', () => {
     expect(text.startsWith('From side chat: word')).toBe(true)
     expect(text.length).toBeLessThanOrEqual('From side chat: '.length + BRING_CHARS + 1)
   })
+
+  it('brings plain words, not Markdown marks or code blocks', () => {
+    const answer = '**Con trỏ** giữ `địa chỉ`.\n```cpp\nint *p = &a;\n```\n## Tóm lại\n- dùng $p$'
+    expect(bringText('', answer)).toBe('Con trỏ giữ địa chỉ. [code] Tóm lại dùng p')
+  })
 })
