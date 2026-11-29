@@ -52,6 +52,7 @@ from src.orchestrator.rules import (
     DATE_REASON,
     SUPPORT_REASON,
     asks_for_files,
+    asks_to_be_taught,
 )
 from src.retrieval.search import SNIPPET_CHARS, search
 from src.retrieval.web import WebSearchError, search_web, web_block, web_query
@@ -151,6 +152,23 @@ def _opening_passages(ctx: "Context", limit: int) -> list[SearchHit]:
     ]
 
 
+# A message about the attached file as a whole ("tóm tắt file này", "dạy mình phần 1",
+# "đọc file này giúp mình"): its first passages answer it when the search finds nothing
+_WHOLE_FILE = re.compile(
+    r"(tóm tắt|tổng quan|nội dung|ý chính|giới thiệu|\bđọc\b|summari[sz]e|overview|"
+    r"\bread\b|main points|file này|tài liệu này|slide này|this file|the file|"
+    r"\b(phần|chương|bài|mục|part|chapter|section|slide|trang|page)\s*\d+)",
+    re.IGNORECASE,
+)
+
+
+def about_whole_file(text: str) -> bool:
+    """True when a message asks about the attached file itself rather than a topic of its own
+    (CHT-07). "Định lý Pythagore là gì?" with an OOP file attached got the file's first pages
+    as sources and no answer (2026-11-29 test G4)."""
+    return bool(_WHOLE_FILE.search(text)) or asks_to_be_taught(text) or not topic_of(text)
+
+
 def answer_question(ctx: "Context") -> Response:
     """Answer from the user's files with citations; label general answers (CHT-01, CHT-07)."""
     settings = get_settings()
@@ -178,8 +196,8 @@ def answer_question(ctx: "Context") -> Response:
             file_ids=ctx.request.attached_file_ids or None,
         )
         hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
-    if not hits and ctx.request.attached_file_ids:  # "dạy mình phần 1": start of the file
-        hits = _opening_passages(ctx, settings.RETRIEVAL_TOP_K)
+    if not hits and ctx.request.attached_file_ids and about_whole_file(ctx.request.text):
+        hits = _opening_passages(ctx, settings.RETRIEVAL_TOP_K)  # "dạy mình phần 1"
     route = ctx.decision.route
     level = ctx.request.explain_level.value
     mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
