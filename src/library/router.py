@@ -10,6 +10,7 @@ from src.core.config import get_settings
 from src.db import get_db
 from src.library import service
 from src.models.schemas import (
+    IMAGE_FILE_TYPES,
     MAX_FILE_BYTES,
     AiFeature,
     FileCheatSheet,
@@ -26,6 +27,8 @@ from src.models.schemas import (
 )
 from src.models.tables import FolderRow, StoredFileRow, UserRow
 from src.retrieval.search import search
+
+INLINE_FILE_TYPES = ("pdf", *IMAGE_FILE_TYPES)  # shown in the viewer, never HTML or Office files
 
 router = APIRouter(
     tags=["library"],
@@ -138,11 +141,24 @@ def delete_file(
 
 @router.get("/files/{file_id}/download", response_class=FileResponse)
 def download_file(
-    file_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+    file_id: int,
+    inline: bool = Query(False),
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
 ) -> FileResponse:
-    """Original bytes, for download and the PDF viewer (LIB-05, LIB-07)."""
+    """Original bytes, for download and the PDF viewer (LIB-05, LIB-07).
+
+    `inline=true` lets the viewer show a PDF or photo in the page; a file sent as an attachment
+    is saved by the browser instead, which left the viewer's frame empty. Other types stay
+    attachments.
+    """
     row = service.readable_file(db, user, file_id)
-    return FileResponse(row.storage_path, filename=row.name)
+    show = inline and row.file_type in INLINE_FILE_TYPES
+    return FileResponse(
+        row.storage_path,
+        filename=row.name,
+        content_disposition_type="inline" if show else "attachment",
+    )
 
 
 @router.get("/files/{file_id}/pages/{page}", response_model=PageText)

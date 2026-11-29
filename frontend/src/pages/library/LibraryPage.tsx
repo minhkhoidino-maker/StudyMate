@@ -27,7 +27,7 @@ import { Chip, Select } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 import { shortDate } from '../../lib/dates'
 import { searchNotes } from '../../lib/notes'
-import { serverText } from '../../lib/apiError'
+import { errorText, serverText } from '../../lib/apiError'
 import { FileViewer } from './FileViewer'
 
 type Scope = { kind: 'all' } | { kind: 'folder'; id: number }
@@ -104,7 +104,7 @@ export default function LibraryPage() {
       } catch (err) {
         setUploadErrors((prev) => [
           ...prev,
-          `${file.name}: ${err instanceof Error ? err.message : ''}`,
+          `${file.name}: ${errorText(t, err)}`,
         ])
       }
     }
@@ -208,7 +208,7 @@ export default function LibraryPage() {
             type="file"
             multiple
             // Accept code files alongside docs and images.
-            accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.kt,.php,.rb,.sql,.sh"
+            accept=".pdf,.docx,.pptx,.odp,.txt,.md,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.kt,.php,.rb,.sql,.sh"
             className="sr-only"
             onChange={(e) => {
               if (e.target.files) void uploadAll(e.target.files)

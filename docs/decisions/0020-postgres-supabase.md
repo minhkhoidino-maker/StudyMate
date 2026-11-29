@@ -1,6 +1,6 @@
-# 0019. Database: add PostgreSQL via Supabase for shared dev and deployment
+# 0020. Database: add PostgreSQL via Supabase for shared dev and deployment
 
-Date: 2026-11-29 · Status: accepted · Decider: lead
+Date: 2026-11-29 · Status: proposed (waiting for the lead) · Decider: lead (Khôi) · Author: Quân (M3)
 
 ## Context
 ADR 0002 chose SQLite for zero-setup local development. The project now needs a shared database

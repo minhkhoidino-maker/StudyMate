@@ -54,7 +54,9 @@ if _is_sqlite:
         cursor = dbapi_conn.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA journal_mode=WAL")
-        cursor.execute("PRAGMA busy_timeout=30000")
+        cursor.execute(
+            "PRAGMA busy_timeout=30000"
+        )  # wait for another writer, not "database is locked"
         cursor.close()
 else:
     engine = create_engine(
@@ -100,36 +102,44 @@ def _init_postgres_search() -> None:
     """Create tsvector column, GIN index and maintenance trigger for Postgres FTS."""
     with engine.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS unaccent"))
-        conn.execute(text(
-            "DO $$ BEGIN "
-            "ALTER TABLE chunks ADD COLUMN search_vector tsvector; "
-            "EXCEPTION WHEN duplicate_column THEN NULL; "
-            "END $$"
-        ))
-        conn.execute(text(
-            "CREATE INDEX IF NOT EXISTS ix_chunks_search_vector "
-            "ON chunks USING GIN (search_vector)"
-        ))
-        conn.execute(text(
-            "CREATE OR REPLACE FUNCTION chunks_search_vector_update() RETURNS trigger AS $$ "
-            "BEGIN "
-            "NEW.search_vector := to_tsvector('simple', unaccent(coalesce(NEW.text, ''))); "
-            "RETURN NEW; "
-            "END $$ LANGUAGE plpgsql"
-        ))
-        conn.execute(text(
-            "DROP TRIGGER IF EXISTS chunks_search_vector_trigger ON chunks"
-        ))
-        conn.execute(text(
-            "CREATE TRIGGER chunks_search_vector_trigger "
-            "BEFORE INSERT OR UPDATE OF text ON chunks "
-            "FOR EACH ROW EXECUTE FUNCTION chunks_search_vector_update()"
-        ))
-        conn.execute(text(
-            "UPDATE chunks SET search_vector = "
-            "to_tsvector('simple', unaccent(coalesce(text, ''))) "
-            "WHERE search_vector IS NULL"
-        ))
+        conn.execute(
+            text(
+                "DO $$ BEGIN "
+                "ALTER TABLE chunks ADD COLUMN search_vector tsvector; "
+                "EXCEPTION WHEN duplicate_column THEN NULL; "
+                "END $$"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_chunks_search_vector "
+                "ON chunks USING GIN (search_vector)"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE OR REPLACE FUNCTION chunks_search_vector_update() RETURNS trigger AS $$ "
+                "BEGIN "
+                "NEW.search_vector := to_tsvector('simple', unaccent(coalesce(NEW.text, ''))); "
+                "RETURN NEW; "
+                "END $$ LANGUAGE plpgsql"
+            )
+        )
+        conn.execute(text("DROP TRIGGER IF EXISTS chunks_search_vector_trigger ON chunks"))
+        conn.execute(
+            text(
+                "CREATE TRIGGER chunks_search_vector_trigger "
+                "BEFORE INSERT OR UPDATE OF text ON chunks "
+                "FOR EACH ROW EXECUTE FUNCTION chunks_search_vector_update()"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE chunks SET search_vector = "
+                "to_tsvector('simple', unaccent(coalesce(text, ''))) "
+                "WHERE search_vector IS NULL"
+            )
+        )
 
 
 # --- SQLite-only helpers (kept for local/test databases) ---

@@ -51,7 +51,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09); also a new busy or class slot whose planned sessions cannot be pushed to a later free time that day (SCH-03) |
 | SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
 | TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
-| FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/txt/md, a code file (py, js, ts, jsx, tsx, java, c, h, cpp, hpp, cs, go, rs, kt, php, rb, sql, sh) or png/jpg/jpeg/webp; an image whose signature is not a real image; a txt/md/code file that looks binary (NUL byte, or neither UTF-8 nor cp1258 text) (LIB-01, LIB-14) |
+| FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/odp/txt/md, a code file (py, js, ts, jsx, tsx, java, c, h, cpp, hpp, cs, go, rs, kt, php, rb, sql, sh) or png/jpg/jpeg/webp; an image whose signature is not a real image; a txt/md/code file that looks binary (NUL byte, or neither UTF-8 nor cp1258 text) (LIB-01, LIB-14) |
 | UNSUPPORTED_FILE | 415 | An answer photo that is not a real PNG/JPG/WEBP image (EXM-25) |
 | FILE_TOO_LARGE | 413 | > 20 MB (answer photos: > 8 MB) |
 | QUOTA_EXCEEDED | 413 | User storage full (LIB-09) |
@@ -156,7 +156,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /files/{id}/open | → StoredFile (updates `last_opened_at`, clears `needs_review`) | LIB-05 | ✅ |
 | PATCH | /files/{id} | StoredFileUpdate → StoredFile | LIB-04, LIB-07 | ✅ |
 | DELETE | /files/{id} | → 204 (removes chunks + FTS rows + disk file) | LIB-07 | ✅ |
-| GET | /files/{id}/download | → original bytes | LIB-07, LIB-05 | ✅ |
+| GET | /files/{id}/download | `?inline=true` → shown in the page (PDF and photos only; other types are always saved) · → original bytes | LIB-07, LIB-05 | ✅ |
 | GET | /files/{id}/pages/{page} | → PageText | LIB-05, CHT-03 | ✅ |
 | POST | /files/{id}/retry | → StoredFile 202 (only a `failed` file; otherwise 409 `FILE_NOT_FAILED`) | LIB-02 | ✅ |
 | GET | /files/{id}/summary | → FileSummary (generated once, cached) | LIB-08 | ✅ |
@@ -204,14 +204,15 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
-| POST | /chat | ChatSend → Response (incl. `decided_by`); `ChatSend.guided=true` = guided tutor mode: reads up to the last 16 messages (9000 characters), one step per turn (v1.9, ADR 0009); Route `web` (v1.10, ADR 0011): `Response.web_sources` = `WebSource {title, url, snippet}` link chips, also returned by `GET /conversations/{id}/messages`; `Response.parts` (v1.17) = typed blocks around `text`, kinds `text`, `term_block`, `unit_progress`, `unit_quiz`, `action`, `revisit_offer`, `choices`, `safety_banner` (a pressed chip is sent back as `ChatSend.choice {part_id, value}`); `revisit_offer` = `RevisitOfferPart {id, text, topic, slot, card}`: a one-line offer to review later whose `card` is a `task_confirm` for a self-study task, nothing is saved until Save, and its decline chip (`choice {part_id: "rv", value: "decline"}`) stores the decline for the conversation | CHT-01–07, CHT-10, CHT-14, EXM-15, IDEA-001 P5 | ✅ |
+| POST | /chat | ChatSend → Response (incl. `decided_by`); `ChatSend.guided=true` = guided tutor mode: reads up to the last 16 messages (9000 characters), one step per turn (v1.9, ADR 0009); Route `web` (v1.10, ADR 0011): `Response.web_sources` = `WebSource {title, url, snippet}` link chips, also returned by `GET /conversations/{id}/messages`; `Response.parts` (v1.17) = typed blocks around `text`, kinds `text`, `term_block`, `unit_progress`, `unit_quiz`, `action`, `revisit_offer`, `choices`, `safety_banner` (a pressed chip is sent back as `ChatSend.choice {part_id, value}`); `Response.ai_calls` (v1.21) = `AiCallTrace {step, tier, provider, fallback, ok}`, one per AI call of the answer, shown in "Why this answer?" (CHT-11, ADR 0016); `revisit_offer` = `RevisitOfferPart {id, text, topic, slot, card}`: a one-line offer to review later whose `card` is a `task_confirm` for a self-study task, nothing is saved until Save, and its decline chip (`choice {part_id: "rv", value: "decline"}`) stores the decline for the conversation; `ChatSend.side_of` (v1.22) = with no `conversation_id`, start the new conversation as a side chat of this conversation (`Conversation.parent_id`; a side chat of a side chat joins the same main; 404 `NOT_FOUND` when it is missing or another user's; ignored when `conversation_id` is given): the pipeline adds the main chat's last 12 messages and its lesson's current unit and learned terms as read-only data, and a side chat never starts or moves a lesson, drill or solve | CHT-01–07, CHT-10, CHT-14, CHT-19, EXM-15, IDEA-001 P5 | ✅ |
 | POST | /chat/stream | ChatSend → `text/event-stream` of `ChatStreamEvent {kind, step, text, code, response}` (v1.14, ADR 0014): `status` steps, `delta` answer pieces, `replace` when the checks rewrote the answer, then `done` with the same Response as POST /chat (stored the same way), or `error` {code, text} (`code` from the error table, `INTERNAL_ERROR` for an unexpected failure). Rate limit (429) and an unknown conversation (404) are normal JSON errors before the stream starts | CHT-01 | ✅ |
 | GET | /chat/suggestions | → list[str] (4 prompts from rules, not the LLM) | CHT-13 | ✅ |
-| GET | /conversations?q= | → list[Conversation] (pinned first, newest first) | CHT-08 | ✅ |
+| GET | /conversations?q= | → list[Conversation] (pinned first, newest first); side chats (`parent_id` set) are not listed (v1.22) | CHT-08, CHT-19 | ✅ |
 | GET | /conversations/{id}/messages | → list[Message] | CHT-08 | ✅ |
 | PATCH | /conversations/{id} | ConversationUpdate → Conversation | CHT-08 | ✅ |
-| DELETE | /conversations/{id} | → 204 (also deletes its RequestLog rows) | CHT-08 | ✅ |
+| DELETE | /conversations/{id} | → 204 (also deletes its RequestLog rows, and its side chats with their messages and logs) | CHT-08, CHT-19 | ✅ |
 | POST | /messages/{id}/feedback | Feedback → 204 (upsert). The body's `message_id` must equal the path id: a different one is `422 VALIDATION_ERROR` (`details` = `[{field: "message_id", msg}]`); a missing message is `404 NOT_FOUND` | CHT-09 | ✅ |
+| GET | /chat/conversations/{id}/side | → list[Conversation]: the side chats of that main conversation, newest first (404 when the conversation is missing or not the user's) | CHT-19 | ✅ |
 | GET | /chat/conversations/{id}/lesson | → LessonView (the plan tree, time estimates, learned terms; 404 when no lesson; server-only fields omitted) | CHT-17 | ✅ |
 | POST | /chat/lessons/{id}/quiz | QuizSubmit → QuizResult (deterministic grading by code; reveals answers/explanations/sources only here and counts toward topic mastery) | CHT-17 | ✅ |
 
@@ -230,6 +231,7 @@ module endpoint** with the card's payload. One write path per object.
 | session_change | `{"op": "session_move" \| "session_skip", "session": StudySession, "task_title": str, "move": {on_date, start, end} \| null}` (`start`/`end` null when no free time fits) | Move: "Move" → `PATCH /sessions/{id}` with the (editable) day and time (SCH-09); skip: "Skip session" → `DELETE /sessions/{id}`, then "Update my plan" → `POST /plans/generate` |
 | task_pick | `{"op": ChatActionOp (absent when it picks a task for a session_create), "options": [{"label": str, "card": ActionCard}]}` (max 5) | a button shows that option's own card; nothing is called yet |
 | session_create | `{"task_id": int \| null, "task_title": str, "on_date": date, "start": time, "end": time}` (one study session, S22; day and time editable on the card). When the message names no task the card is a `task_pick` with one `session_create` option per open task, so `task_id` is only null when the student has no open task | "Create" → `POST /sessions` with `SessionCreate` (`locked: true`) (CHT-14, SCH-01) |
+| schedule_draft | `ScheduleDraft` (`op`: task_done \| task_deadline \| task_priority \| session_move \| session_skip, `task_id`, `session_id`, `title`, `task_patch`, `session_patch`). Also the `card` of a `task_pick` option | Nothing is written when the card appears: the schedule page shows it as a draft. Buttons Undo / Save; Save → `PATCH /tasks/{id}` with `task_patch`, `PATCH /sessions/{id}` with `session_patch`, or `DELETE /sessions/{id}` for `session_skip` (CHT-02, ADR 0019) |
 | exam_settings + `"quiz": true` | `{"exam": ExamCreate (5 questions), "warnings": [], "quiz": true}` | "Start" → `POST /exams`, `POST /exams/{id}/attempts` (practice); each question is graded by `POST /attempts/{id}/check`, shown one at a time in chat (CHT-06, EXM-16) |
 
 `warnings` holds out-of-range or guessed values to show on the card (EXM-15: never silently changed).

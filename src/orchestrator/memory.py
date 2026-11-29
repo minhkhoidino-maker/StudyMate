@@ -44,6 +44,10 @@ _WORD = re.compile(r"[A-Za-z']+")
 
 History = list[tuple[str, str]]  # (role, text), oldest first; role is "user" or "assistant"
 PINNED_PREFIX = "(the student's first message in this chat) "
+MAIN_ROLE = "main"  # v1.22 (CHT-19): a side chat's read-only view of its main conversation
+MAIN_MESSAGES = 12
+MAIN_CHARS = 400
+MAIN_BUDGET = 3000
 
 
 def _without_label(text: str) -> str:
@@ -55,6 +59,34 @@ def _without_label(text: str) -> str:
             if text.startswith(label):
                 return text[len(label) :].lstrip()
     return text
+
+
+# A short "yes" that accepts what the tutor just offered ("Bạn muốn mình gợi ý … không?" -> "có")
+_SHORT_YES = re.compile(
+    r"^\s*(có|co|ừ|ừm|uh|ok|oke|okay|được|đc|dc|vâng|dạ|muốn|yes|yeah|yep|sure|please)"
+    r"(\s+(chứ|nha|nhé|nhe|luôn|đi|ạ|ah|please|thanks))*\s*[.!]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def accepted_offer(text: str, history: History) -> str | None:
+    """The tutor's last question when the student's whole message only says yes to it, else
+    None. Without it "có" reached the router alone and got "Bạn muốn làm gì?" (2026-11-29)."""
+    if not history or not _SHORT_YES.match(text):
+        return None
+    last = next((t for role, t in reversed(history) if role == "assistant"), "")
+    lines = [line.strip() for line in last.splitlines() if line.strip()]
+    if not lines or not lines[-1].endswith("?"):
+        return None
+    return lines[-1][-300:]
+
+
+def with_offer(text: str, offer: str, lang: str) -> str:
+    """The student's "yes" with the question it answers, so routing and the answer see both."""
+    said = text.strip().rstrip(".!")
+    if lang == "vi":
+        return f'{said} (trả lời câu hỏi: "{offer}")'
+    return f'{said} (answering: "{offer}")'
 
 
 def recent_messages(db: Session, conversation_id: int, current_text: str, limit: int) -> History:
@@ -86,9 +118,51 @@ def recent_messages(db: Session, conversation_id: int, current_text: str, limit:
     return history
 
 
+def main_chat_context(db: Session, user_id: int, main_id: int) -> History:
+    """A side chat's context (CHT-19): the main conversation's last messages and, when it has an
+    active lesson, the current unit and the terms learned so far, as one entry with role "main".
+    Read-only data for the prompt; it never changes the main conversation. [] when empty."""
+    from src.models.schemas import UnitPlan
+    from src.models.tables import ConversationRow
+    from src.orchestrator import teaching
+
+    main = db.get(ConversationRow, main_id)
+    if main is None or main.user_id != user_id:  # never another user's data (AGENTS.md 6.5)
+        return []
+    rows = db.scalars(
+        select(MessageRow)
+        .where(MessageRow.conversation_id == main_id)
+        .order_by(MessageRow.id.desc())
+        .limit(MAIN_MESSAGES)
+    ).all()
+    lines = [
+        f'<turn role="{"student" if r.role == "user" else "assistant"}">'
+        f"{_without_label(r.text)[:MAIN_CHARS]}</turn>"
+        for r in reversed(rows)
+    ]
+    lesson = teaching.active_lesson(db, user_id, main_id)
+    if lesson is not None and lesson.unit_plan:
+        plan = UnitPlan.model_validate(lesson.unit_plan)
+        unit = plan.units[min(max(lesson.current_unit, 1), len(plan.units)) - 1]
+        learned = [
+            t.term
+            for u in plan.units[: lesson.current_unit]
+            for step_index, step in enumerate(u.sub_units, start=1)
+            if u is not unit or step_index <= lesson.current_sub_unit
+            for t in step.terms
+        ]
+        lines.append(
+            f'<lesson topic="{plan.topic}" current_unit="{unit.title}">'
+            f"terms so far: {', '.join(dict.fromkeys(learned)) or '(none yet)'}</lesson>"
+        )
+    return [(MAIN_ROLE, "\n".join(lines)[:MAIN_BUDGET])] if lines else []
+
+
 def fit_budget(history: History, max_chars: int, budget: int) -> History:
     """The newest messages, each cut to max_chars, whose total stays within budget characters;
     the newest one is always kept (CHT-01), and so is a pinned first message."""
+    main = [h for h in history if h[0] == MAIN_ROLE]  # CHT-19: kept whole, already trimmed
+    history = [h for h in history if h[0] != MAIN_ROLE]
     pinned: History = []
     if history and history[0][1].startswith(PINNED_PREFIX):
         pinned, history = [(history[0][0], history[0][1][:max_chars])], history[1:]
@@ -100,7 +174,7 @@ def fit_budget(history: History, max_chars: int, budget: int) -> History:
             break
         kept.append((role, text))
         used += len(text)
-    return pinned + list(reversed(kept))
+    return main + pinned + list(reversed(kept))
 
 
 def history_block(
@@ -112,26 +186,51 @@ def history_block(
     """The history as tagged data for a prompt, cut by fit_budget; '' when none (CHT-01)."""
     if not history:
         return ""
+    fitted = fit_budget(history, max_chars, budget)
+    main = "".join(f"<main_chat>\n{text}\n</main_chat>\n" for r, text in fitted if r == MAIN_ROLE)
     turns = "\n".join(
         f'<turn role="{"student" if role == "user" else "assistant"}">{text}</turn>'
-        for role, text in fit_budget(history, max_chars, budget)
+        for role, text in fitted
+        if role != MAIN_ROLE
     )
-    return f"<{tag}>\n{turns}\n</{tag}>"
+    return f"{main}<{tag}>\n{turns}\n</{tag}>" if turns else main.rstrip("\n")
 
 
-def conversation_language(text: str, history: History, default: str) -> str:
-    """Reply language: Vietnamese letters mean vi; a real English sentence means en; a short or
-    code-only message ("c++ pointer", "if n == 1: return 1") keeps the language of the student's
-    earlier messages, else the interface language (SET-03)."""
+def _without(text: str, ignore: tuple[str, ...]) -> str:
+    """The text without the file's own phrases (lesson terms, step titles, file names)."""
+    for phrase in sorted((p.strip() for p in ignore if p and p.strip()), key=len, reverse=True):
+        text = re.sub(re.escape(phrase), " ", text, flags=re.IGNORECASE)
+    return text
+
+
+def _decided_language(text: str) -> str | None:
+    """vi or en when one message settles it, else None (too short or code only)."""
     if detect_language(text) == "vi":
         return "vi"
     if len(_PLAIN_WORD.findall(text)) >= ENGLISH_MIN_WORDS:
         return "en"
     if any(w.lower() in _ENGLISH_WORDS for w in _WORD.findall(text)):
         return "en"  # short but plainly English (E2E-02)
-    earlier = " ".join(t for role, t in history if role == "user")
-    if earlier.strip():
-        return detect_language(earlier)
+    return None
+
+
+def conversation_language(
+    text: str, history: History, default: str, ignore: tuple[str, ...] = ()
+) -> str:
+    """Reply language: Vietnamese letters mean vi; a real English sentence means en; a short or
+    code-only message ("c++ pointer", "if n == 1: return 1") keeps the language of the student's
+    latest earlier message that settles it, else the interface language (SET-03).
+
+    `ignore`: the file's own phrases (CHT-14, 2026-11-28 trace): "Go to: bàn tay vô hình" in an
+    English lesson on a Vietnamese file names a step; it does not switch the lesson's language."""
+    decided = _decided_language(_without(text, ignore))
+    if decided is not None:
+        return decided
+    for role, earlier in reversed(history):
+        if role == "user":
+            decided = _decided_language(_without(earlier, ignore))
+            if decided is not None:
+                return decided
     return default if default in ("vi", "en") else "en"
 
 

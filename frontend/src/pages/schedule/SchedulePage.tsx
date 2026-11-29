@@ -1,9 +1,17 @@
-import { CalendarArrowDown, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import {
+  CalendarArrowDown,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 
 import { useCurrentPlan, useGeneratePlan, useTasks, type StudyPlan } from '../../api/hooks/planner'
 import { PlanPreview } from '../../components/cards/PlanPreview'
+import { ScheduleDraftBar } from '../../components/cards/ScheduleDraftBar'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Segmented } from '../../components/ui/Form'
@@ -56,6 +64,7 @@ function readDismissedAt(): number {
 /** Schedule: calendar, tasks, free time, generate / replan with preview (SCH-01..14). */
 export default function SchedulePage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const [tab, setTab] = useState<Tab>('calendar')
   const [view, setView] = useState<View>('week')
   const [anchor, setAnchor] = useState(() => new Date())
@@ -154,6 +163,10 @@ export default function SchedulePage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t('pages.schedule')}</h1>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" onClick={() => navigate('/settings?tab=study')}>
+            <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden />
+            {t('schedule.scheduleSettings')}
+          </Button>
           {plan && (
             <Button variant="ghost" onClick={() => downloadIcs(plan, tasks)}>
               <CalendarArrowDown size={16} strokeWidth={1.5} aria-hidden />
@@ -197,6 +210,8 @@ export default function SchedulePage() {
         ]}
       />
 
+      {/* ADR 0019: at the top, so it covers neither the evening hours nor the Ask button */}
+      <ScheduleDraftBar />
       {tab === 'calendar' && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">

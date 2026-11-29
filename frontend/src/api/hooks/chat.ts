@@ -20,6 +20,15 @@ export function useConversations() {
   })
 }
 
+/** The side chats of one main conversation, newest first (CHT-19). */
+export function useSideChats(mainId: number | null) {
+  return useQuery({
+    queryKey: ['chat', 'side', mainId],
+    queryFn: () => api<Conversation[]>(`/chat/conversations/${mainId}/side`),
+    enabled: mainId !== null,
+  })
+}
+
 export function useMessages(conversationId: number | null) {
   return useQuery({
     queryKey: ['conversations', conversationId, 'messages'],
@@ -85,6 +94,7 @@ export function useSendMessage() {
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['conversations'] })
       qc.invalidateQueries({ queryKey: ['conversations', res.conversation_id, 'messages'] })
+      qc.invalidateQueries({ queryKey: ['chat', 'side'] }) // CHT-19: a side chat was added to
     },
   })
   /** Clear the live answer; true when some of it was shown while it was written. */

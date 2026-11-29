@@ -2,12 +2,14 @@ import {
   MessageSquarePlus,
   MessagesSquare,
   Pencil,
+  PanelRight,
   Pin,
   PinOff,
   Search,
   Trash2,
   X,
 } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -24,6 +26,7 @@ import { Dialog } from '../../components/ui/Dialog'
 import { tabListKeys } from '../../app/askPanelA11y'
 import { DisputeCard } from '../exams/DisputeCard'
 import { ChatThread } from './ChatThread'
+import { SideChatPanel } from './SideChatPanel'
 import { LessonTab, type TreeJump } from './LessonTree'
 
 /** Chat with the conversation list: new, search, rename, pin, delete (CHT-01..13). */
@@ -54,6 +57,22 @@ export default function ChatPage() {
   function startLessonFromFile() {
     setStartLesson((prev) => ({ id: (prev?.id ?? 0) + 1, text: t('chat.lesson.startPrompt') }))
     setTab('chat') // the lesson is started in the chat, with the file picker open
+  }
+  // CHT-19: the side chat beside this one; drafts travel both ways as {id, text}
+  const [sideOpen, setSideOpen] = useState(false)
+  const [sideDraft, setSideDraft] = useState<{ id: number; text: string } | null>(null)
+  const [mainDraft, setMainDraft] = useState<{ id: number; text: string } | null>(null)
+  const sideShown = sideOpen && current !== null // a new, unsaved chat has nothing to side with
+  function closeSide() {
+    setSideOpen(false)
+    setSideDraft(null)
+  }
+  function askSide(quote: string) {
+    setSideDraft((prev) => ({ id: (prev?.id ?? 0) + 1, text: quote }))
+    setSideOpen(true)
+  }
+  function bringToMain(text: string) {
+    setMainDraft((prev) => ({ id: (prev?.id ?? 0) + 1, text }))
   }
   function jumpTo(to: TreeJump) {
     setJump((prev) => ({ id: (prev?.id ?? 0) + 1, ...to }))
@@ -153,8 +172,19 @@ export default function ChatPage() {
   }
 
   return (
-    <section className="grid h-[calc(100dvh-9rem)] gap-6 md:grid-cols-[15rem_1fr]">
-      <aside className="hidden min-h-0 flex-col gap-3 md:flex">{conversationList(false)}</aside>
+    <section
+      className={`relative grid h-[calc(100dvh-9rem)] gap-6 md:grid-cols-[15rem_1fr] ${
+        sideShown
+          ? 'lg:grid-cols-[1fr_clamp(320px,32vw,440px)] 2xl:grid-cols-[15rem_1fr_clamp(320px,32vw,440px)]'
+          : ''
+      }`}
+    >
+      {/* with the side chat open the list steps aside until the screen is wide enough for both */}
+      <aside
+        className={`hidden min-h-0 flex-col gap-3 md:flex ${sideShown ? 'lg:hidden 2xl:flex' : ''}`}
+      >
+        {conversationList(false)}
+      </aside>
       {/* CHT-08: under 768 px the list opens as a drawer from the left */}
       <dialog
         ref={drawer}
@@ -194,10 +224,24 @@ export default function ChatPage() {
           <h1 className="text-xl font-semibold tracking-tight whitespace-nowrap sm:text-2xl">
             {t('chat.title')}
           </h1>
+          <button
+            type="button"
+            aria-label={t('chat.side.open')}
+            aria-expanded={sideShown}
+            disabled={current === null}
+            title={current === null ? t('chat.side.needsChat') : t('chat.side.open')}
+            onClick={() => (sideShown ? closeSide() : setSideOpen(true))}
+            className={`pressable ml-auto inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm hover:bg-surface-2 disabled:opacity-40 disabled:hover:bg-transparent ${
+              sideShown ? 'bg-surface-2 text-ink' : 'text-muted hover:text-ink'
+            }`}
+          >
+            <PanelRight size={16} strokeWidth={1.5} aria-hidden />
+            <span className="hidden lg:inline">{t('chat.side.title')}</span>
+          </button>
           <div
             role="tablist"
             aria-label={t('chat.lesson.tabs')}
-            className="ml-auto inline-flex rounded-md bg-surface-2 p-0.5"
+            className="inline-flex rounded-md bg-surface-2 p-0.5"
             onKeyDown={(e) =>
               tabListKeys(e, ['chat', 'lesson'] as const, tab, setTab, (x) => `chat-tab-${x}`)
             }
@@ -257,6 +301,8 @@ export default function ChatPage() {
             }
             startRequest={startLesson}
             onOpenTree={() => setTab('lesson')}
+            draft={mainDraft}
+            onAskSide={askSide}
             onMissingConversation={() => {
               // CHT-08: drop the dead id from the address; the thread remounts as a new chat
               setGone(true)
@@ -285,6 +331,18 @@ export default function ChatPage() {
           )}
         </div>
       </div>
+
+      <AnimatePresence>
+        {sideShown && current !== null && (
+          <SideChatPanel
+            key={current}
+            mainId={current}
+            draft={sideDraft}
+            onBring={bringToMain}
+            onClose={closeSide}
+          />
+        )}
+      </AnimatePresence>
 
       <Dialog
         open={renaming !== null}

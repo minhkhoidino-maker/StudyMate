@@ -188,6 +188,48 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Skip this study session? You can update the plan right after.",
         "vi": "Bỏ buổi học này? Bạn có thể xếp lại lịch ngay sau đó.",
     },
+    "draft_session_move": {
+        "en": "Moved “{title}” to {when} on your schedule. Press Save to keep it.",
+        "vi": "Đã dời buổi «{title}» sang {when} trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_session_skip": {
+        "en": "Skipped “{title}” on your schedule. Press Save to keep it.",
+        "vi": "Đã bỏ buổi «{title}» trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_task_done": {
+        "en": "Marked “{title}” as done on your schedule. Press Save to keep it.",
+        "vi": "Đã đánh dấu «{title}» xong trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_task_deadline": {
+        "en": "Moved the deadline of “{title}” to {when}. Press Save to keep it.",
+        "vi": "Đã dời hạn «{title}» sang {when} trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_task_priority": {
+        "en": "Set “{title}” to {priority} priority. Press Save to keep it.",
+        "vi": "Đã đặt «{title}» ưu tiên {priority} trên lịch. Bấm Lưu để giữ.",
+    },
+    "draft_which": {
+        "en": "Which task or session do you mean? Name it, for example “move the Lab 3 session”.",
+        "vi": "Bạn muốn đổi mục nào? Hãy nêu tên, ví dụ «dời buổi Lab 3».",
+    },
+    "draft_when": {
+        "en": "Which day (and time) should I move it to?",
+        "vi": "Bạn muốn dời sang ngày nào (và giờ nào)?",
+    },
+    "draft_clash": {
+        "en": "I could not move it there: {why}. Try another day or time?",
+        "vi": "Mình chưa dời được sang đó: {why}. Bạn thử ngày hoặc giờ khác nhé?",
+    },
+    "draft_unclear": {
+        "en": (
+            "What would you like to change on your schedule? For example "
+            "“move the Lab 3 session to Friday”. To plan your week again, say “plan my week”."
+        ),
+        "vi": (
+            "Bạn muốn đổi gì trên lịch? Ví dụ «dời buổi Lab 3 sang thứ 6». "
+            "Muốn xếp lại cả tuần, hãy nói «lập kế hoạch tuần này»."
+        ),
+    },
     "action_pick": {
         "en": "Several items match. Which one do you mean?",
         "vi": "Có nhiều mục khớp. Bạn muốn nói tới mục nào?",
@@ -247,6 +289,72 @@ MESSAGES: dict[str, dict[str, str]] = {
             "This lesson has {units} parts, about {minutes} minutes. The plan is in the Lesson tab."
         ),
         "vi": "Bài này có {units} phần, khoảng {minutes} phút. Cây bài học ở tab Bài học.",
+    },
+    "lesson_start_one": {
+        "en": "This lesson has one part, about {minutes} minutes. The plan is in the Lesson tab.",
+        "vi": "Bài này có một phần, khoảng {minutes} phút. Cây bài học ở tab Bài học.",
+    },
+    # 2026-11-28: when no AI answered, say so; never a list of definitions posing as a lesson
+    "lesson_plan_unavailable": {
+        "en": (
+            "The AI is not available right now, so I can't plan this lesson yet. "
+            'Press "Try again" in a minute and I\'ll build it.'
+        ),
+        "vi": (
+            "AI đang tạm thời không khả dụng nên mình chưa lập được kế hoạch bài học. "
+            'Bấm "Thử lại" sau một phút nhé.'
+        ),
+    },
+    "lesson_turn_unavailable": {
+        "en": (
+            "The AI is not available right now, so I can't teach this step yet. "
+            'Press "Try again" in a minute and we\'ll go on from here.'
+        ),
+        "vi": (
+            "AI đang tạm thời không khả dụng nên mình chưa giảng được bước này. "
+            'Bấm "Thử lại" sau một phút, mình sẽ học tiếp từ đây nhé.'
+        ),
+    },
+    "support_real_help": {
+        "en": (
+            "If this keeps going, talk to a friend, your family or the university's counselling "
+            "service too; you don't have to carry it alone."
+        ),
+        "vi": (
+            "Nếu cảm giác này kéo dài, bạn hãy kể thêm với bạn bè, gia đình hoặc phòng tư vấn tâm "
+            "lý của trường nhé, bạn không phải chịu một mình."
+        ),
+    },
+    "support_real_help_child": {
+        "en": "Please also tell a parent or a teacher you trust about it.",
+        "vi": "Em hãy kể chuyện này với bố mẹ hoặc thầy cô em tin nhé.",
+    },
+    "course_what": {
+        "en": "Which subject should the course be about?",
+        "vi": "Bạn muốn mình soạn giáo trình cho môn nào?",
+    },
+    "course_intro": {
+        "en": (
+            "Here is a starter course on {subject}, written from {count} web pages (not from "
+            'your files). Check it against your official textbook; press "Save to Library" '
+            "to keep it and learn it step by step."
+        ),
+        "vi": (
+            "Đây là giáo trình nhập môn {subject}, soạn từ {count} trang trên mạng (không lấy "
+            'từ tài liệu của bạn). Hãy đối chiếu với giáo trình chính thức; bấm "Lưu vào Thư '
+            'viện" để giữ lại và học từng bước.'
+        ),
+    },
+    "lesson_answer_noted": {
+        "en": (
+            "Thanks, I've noted your answer. I can't say more about it without giving the "
+            'answer away, so press "Next step" when you are ready, or ask me about the part '
+            "you are unsure of."
+        ),
+        "vi": (
+            "Mình ghi nhận câu trả lời của bạn rồi. Nói thêm lúc này thì sẽ lộ đáp án, nên khi "
+            'sẵn sàng bạn bấm "Sang bước tiếp", hoặc hỏi mình chỗ bạn còn chưa chắc nhé.'
+        ),
     },
     "lesson_done": {
         "en": "That's the whole lesson. What you covered:",

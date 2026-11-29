@@ -783,6 +783,10 @@ export interface paths {
         /**
          * Download File
          * @description Original bytes, for download and the PDF viewer (LIB-05, LIB-07).
+         *
+         *     `inline=true` lets the viewer show a PDF or photo in the page; a file sent as an attachment
+         *     is saved by the browser instead, which left the viewer's frame empty. Other types stay
+         *     attachments.
          */
         get: operations["download_file_api_v1_files__file_id__download_get"];
         put?: never;
@@ -1523,7 +1527,7 @@ export interface paths {
         };
         /**
          * List Conversations
-         * @description List conversations, pinned first then newest (CHT-08).
+         * @description List conversations, pinned first then newest; side chats are not listed (CHT-08, CHT-19).
          */
         get: operations["list_conversations_api_v1_conversations_get"];
         put?: never;
@@ -1546,6 +1550,26 @@ export interface paths {
          * @description Messages of one conversation, oldest first (CHT-08).
          */
         get: operations["list_messages_api_v1_conversations__conversation_id__messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/conversations/{conversation_id}/side": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Side Chats
+         * @description The side chats of one main conversation, newest first (CHT-19).
+         */
+        get: operations["list_side_chats_api_v1_chat_conversations__conversation_id__side_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1934,7 +1958,26 @@ export interface components {
          * ActionType
          * @enum {string}
          */
-        ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick" | "session_create";
+        ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick" | "session_create" | "schedule_draft" | "course_save";
+        /** AiCallTrace */
+        AiCallTrace: {
+            /** Step */
+            step: string;
+            /** Tier */
+            tier: string;
+            /** Provider */
+            provider: string;
+            /**
+             * Fallback
+             * @default false
+             */
+            fallback: boolean;
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+        };
         /**
          * AiFeature
          * @enum {string}
@@ -2304,6 +2347,8 @@ export interface components {
              */
             guided: boolean;
             choice?: components["schemas"]["ChoiceAnswer"] | null;
+            /** Side Of */
+            side_of?: number | null;
         };
         /** ChatStreamEvent */
         ChatStreamEvent: {
@@ -2402,6 +2447,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Parent Id */
+            parent_id?: number | null;
         };
         /** ConversationUpdate */
         ConversationUpdate: {
@@ -3383,6 +3430,11 @@ export interface components {
              * @default []
              */
             parts: (components["schemas"]["TextPart"] | components["schemas"]["TermBlockPart"] | components["schemas"]["UnitProgressPart"] | components["schemas"]["UnitQuizPart"] | components["schemas"]["ActionPart"] | components["schemas"]["RevisitOfferPart"] | components["schemas"]["ChoicesPart"] | components["schemas"]["SafetyBannerPart"])[];
+            /**
+             * Ai Calls
+             * @default []
+             */
+            ai_calls: components["schemas"]["AiCallTrace"][];
         };
         /** RestInterval */
         RestInterval: {
@@ -6002,7 +6054,9 @@ export interface operations {
     };
     download_file_api_v1_files__file_id__download_get: {
         parameters: {
-            query?: never;
+            query?: {
+                inline?: boolean;
+            };
             header?: never;
             path: {
                 file_id: number;
@@ -7453,6 +7507,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Message"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_side_chats_api_v1_chat_conversations__conversation_id__side_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: number;
+            };
+            cookie?: {
+                sm_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"][];
                 };
             };
             /** @description Validation Error */

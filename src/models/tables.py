@@ -337,6 +337,10 @@ class ConversationRow(Base):
     title: Mapped[str] = mapped_column(String(120))
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # v1.22: a side chat's main conversation (CHT-19); deleted with it
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=True, index=True
+    )
 
 
 class MessageRow(Base):

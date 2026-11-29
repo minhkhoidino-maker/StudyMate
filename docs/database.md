@@ -5,7 +5,7 @@ StudyMate supports **two database backends**, selected by the `DATABASE_URL` env
 | Backend | Use for | Setup |
 |---|---|---|
 | **SQLite** (default) | Local dev, `pytest` | Zero: Python includes SQLite. Each teammate has their own `data/studymate.db` |
-| **PostgreSQL** (Supabase) | Shared dev, staging, production | A Supabase project (free tier works). See [ADR 0019](decisions/0019-postgres-supabase.md) |
+| **PostgreSQL** (Supabase) | Shared dev, staging, production | A Supabase project (free tier works). See [ADR 0020](decisions/0020-postgres-supabase.md) |
 
 ## Switching between backends
 
@@ -39,6 +39,13 @@ alembic upgrade head                     # apply all pending migrations
 alembic revision --autogenerate -m "describe change"   # generate a new migration after editing tables.py
 alembic stamp head                       # mark an existing database as up-to-date (first time only)
 ```
+
+First run on a new, empty Supabase database: run `alembic upgrade head` **before** starting the
+backend. If the backend already started once (its `init_db()` created the tables), run
+`alembic stamp head` instead, then use `alembic upgrade head` for every later schema change. The
+search column, index and trigger are added by `init_db()` on every start, not by Alembic.
+Every schema PR that changes `tables.py` also adds a migration
+(`alembic revision --autogenerate -m "..."`, generated against a database at `head`).
 
 ## Tables
 

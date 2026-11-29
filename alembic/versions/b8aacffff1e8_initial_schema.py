@@ -1,20 +1,19 @@
 """initial schema
 
-Revision ID: eb5b8bb6edd8
+Revision ID: b8aacffff1e8
 Revises:
-Create Date: 2026-11-29 22:30:19.455135
+Create Date: 2026-11-30 00:22:45.959032
 """
 
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-import src.db
 
 import src.db
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "eb5b8bb6edd8"
+revision: str = "b8aacffff1e8"
 down_revision: str | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
@@ -79,8 +78,13 @@ def upgrade() -> None:
         sa.Column("title", sa.String(length=120), nullable=False),
         sa.Column("pinned", sa.Boolean(), nullable=False),
         sa.Column("created_at", src.db.UTCDateTime(), nullable=False),
+        sa.Column("parent_id", sa.Integer(), nullable=True),
+        sa.ForeignKeyConstraint(["parent_id"], ["conversations.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_index(
+        op.f("ix_conversations_parent_id"), "conversations", ["parent_id"], unique=False
     )
     op.create_index(op.f("ix_conversations_user_id"), "conversations", ["user_id"], unique=False)
     op.create_table(
@@ -572,6 +576,7 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_courses_user_id"), table_name="courses")
     op.drop_table("courses")
     op.drop_index(op.f("ix_conversations_user_id"), table_name="conversations")
+    op.drop_index(op.f("ix_conversations_parent_id"), table_name="conversations")
     op.drop_table("conversations")
     op.drop_index(op.f("ix_auth_sessions_user_id"), table_name="auth_sessions")
     op.drop_table("auth_sessions")

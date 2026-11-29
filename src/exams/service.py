@@ -79,6 +79,7 @@ from src.progress import rewards, shop
 from src.retrieval.crossref import find_question_references
 from src.retrieval.search import _fold, search
 from src.safeguards import protocol_checks as proto_checks
+from src.safeguards.policy import dominant_language
 from src.safeguards.source_tag import source_tag
 
 WORDS_PER_QUESTION = 150  # EXM-01: fewer words than this per question -> warn
@@ -235,9 +236,7 @@ def _supervise_questions(
             f"{q.text}\noptions: {q.options}\nkey: {q.correct_answer}\n</q>"
             for i, q in enumerate(chunk_qs, 1)
         ]
-        used_chunks = {
-            cid: by_id[cid] for q in chunk_qs if (cid := q.source_chunk_id) in by_id
-        }
+        used_chunks = {cid: by_id[cid] for q in chunk_qs if (cid := q.source_chunk_id) in by_id}
         src_block = _source_block(list(used_chunks.values()), names)
         user = f"{chr(10).join(q_lines)}\n\n{src_block}".strip()
         batch, _failed, _how = proto_checks.run_json_card(
@@ -1043,7 +1042,8 @@ def read_answer_photo(
     if len(data) > MAX_PHOTO_MB * 1024 * 1024:
         raise AppError("FILE_TOO_LARGE", f"Photos up to {MAX_PHOTO_MB} MB", 413)
     try:
-        return get_llm().read_image(load_prompt("read_handwriting"), data, mime_type, OcrResult)
+        reader = get_llm(vision=True)  # Gemini, then the hard tier when configured (LIB-15)
+        return reader.read_image(load_prompt("read_handwriting"), data, mime_type, OcrResult)
     except LLMError as exc:
         raise AppError(
             "AI_UNAVAILABLE", "Reading a photo needs the AI; type the answer", 503
@@ -1390,10 +1390,11 @@ def explain_why(db: Session, user: UserRow, question_id: int, body: WhyRequest) 
     if given and _same_answer(row, given):
         given = ""  # a right answer needs no "why is mine wrong"
     cache_key = grading.normalize(given)[:200]
+    lang = dominant_language(row.text)
     cached = (row.why_cache or {}).get(cache_key)
-    if cached:
+    if cached and not (lang == "vi" and checks.stray_english(cached)):
         return WhyExplanation(text=cached, sentence=sentence, from_ai=True)
-    parts = []
+    parts = [f"Reply in {'Vietnamese' if lang == 'vi' else 'English'}."]
     if chunk is not None:
         parts.append(source_tag(chunk.text, id=chunk.id, page=chunk.page))
     parts.append(f'<question type="{row.type}">{row.text}</question>')
@@ -1401,8 +1402,14 @@ def explain_why(db: Session, user: UserRow, question_id: int, body: WhyRequest) 
     parts.append(f"<correct_answer>{row.correct_answer.split('|')[0]}</correct_answer>")
     parts.append(f"<student_answer>{given}</student_answer>")
     request = "\n".join(parts)
+    llm = get_llm()
     try:
-        why = get_llm().generate_json(_prompt("explain_why"), request, WhyText)
+        why = llm.generate_json(_prompt("explain_why"), request, WhyText)
+        mixed = checks.stray_english(why.text) if lang == "vi" else []
+        if mixed:  # one rewrite in a single language (2026-11-29: "ghi each dòng")
+            used = ", ".join(mixed[:5])
+            note = f"Your text used English words ({used}); write it all in Vietnamese."
+            why = llm.generate_json(_prompt("explain_why"), f"{request}\n{note}", WhyText)
     except LLMError:
         return WhyExplanation(text=row.explanation or "", sentence=sentence, from_ai=False)
     text = why.text.strip()
@@ -1602,9 +1609,15 @@ def _exam_by_rules(db: Session, user: UserRow, text: str, files: list[StoredFile
 
 
 def parse_exam_request(
-    db: Session, user: UserRow, text: str, quiz: bool = False, llm=None
+    db: Session,
+    user: UserRow,
+    text: str,
+    quiz: bool = False,
+    llm=None,
+    attached: list[int] | None = None,
 ) -> tuple[ExamCreate | None, list[str]]:
-    """Exam settings from a chat message, or None when the source is unclear (EXM-15, CHT-06)."""
+    """Exam settings from a chat message, or None when the source is unclear (EXM-15, CHT-06).
+    Files attached to the message are the source when the message names none (2026-11-29)."""
     files = _ready_files(db, user)
     data = _exam_by_rules(db, user, text, files)
     warnings = _range_warnings(dict(data["settings"]))  # numbers as the student wrote them
@@ -1623,6 +1636,8 @@ def parse_exam_request(
             pass
     allowed = {f.id for f in files}
     data["source_file_ids"] = [i for i in data.get("source_file_ids") or [] if i in allowed]
+    if not data["source_file_ids"] and attached:
+        data["source_file_ids"] = [i for i in attached if i in allowed]
     own_courses = set(db.scalars(select(CourseRow.id).where(CourseRow.user_id == user.id)))
     if data.get("course_id") not in own_courses:
         data["course_id"] = None  # the AI named a course the student does not have (BUG-15)

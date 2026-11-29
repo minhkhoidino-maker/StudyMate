@@ -4,7 +4,13 @@ chip and "answer or learn?" (CHT-14, CHT-17, CHT-18, ACC-12). Owner: lead.
 pipeline.run calls `run_card` for the cards wired so far (file_lesson, cram_review,
 guided_solve). Each turn renders one card (protocols.render_card), calls the model, checks the
 output (safeguards.protocol_checks), rewrites once, and falls back to code-built text. When a
-card cannot run (no passages, no plan), `run_card` returns None and the old path answers.
+card cannot run (no passages), `run_card` returns None and the old path answers.
+
+2026-11-28 (trace in docs/agents/teaching-trace-2026-11-28.md): every teaching turn runs on the
+hard tier (`_hard_llm`); a lesson plan sees an outline of the whole file; a free-form message
+inside a lesson is read as a move (`lesson_move`: deeper, simpler, example, next, back, go to,
+quiz, side question, answer); when no AI answers a lesson turn, the student is told so plainly
+(`_ai_unavailable`) instead of getting the file's definitions as a fake lesson.
 
 The plan of a lesson, drill or solve session lives in `lesson_states` (one active row per
 conversation). Check-question answers, misconceptions, hints and the reference solution stay
@@ -42,6 +48,8 @@ from src.models.schemas import (
     LessonFileRef,
     LessonFocus,
     LessonKind,
+    LessonMove,
+    LessonMoveGuess,
     LessonState,
     LessonStatus,
     LessonView,
@@ -80,7 +88,6 @@ from src.models.schemas import (
     UnitQuiz,
     UnitQuizPart,
     UnitStatus,
-    UnitTerm,
     UnitView,
     UrgencyLevel,
     UrgencySource,
@@ -104,7 +111,7 @@ from src.orchestrator.messages import (
     SUPPORT_REPLIES,
     msg,
 )
-from src.orchestrator.next_steps import topic_of
+from src.orchestrator.next_steps import own_words, topic_of
 from src.orchestrator.protocols import (
     definition_mode,
     integrity_from_signals,
@@ -114,8 +121,9 @@ from src.orchestrator.protocols import (
 )
 from src.retrieval.search import search
 from src.safeguards import protocol_checks as checks
+from src.safeguards.policy import dominant_language
 from src.safeguards.source_tag import source_tag
-from src.safeguards.wellbeing import detect_situation
+from src.safeguards.wellbeing import PERSISTENT, detect_mood, detect_situation
 
 if TYPE_CHECKING:
     from src.orchestrator.pipeline import Context
@@ -130,7 +138,8 @@ WIRED_CARDS = {
 }
 STATEFUL_CARDS = {ProtocolCard.file_lesson, ProtocolCard.cram_review, ProtocolCard.guided_solve}
 PLAN_PASSAGES = 16  # passages sent to a lesson/drill/solve plan
-PLAN_CHARS = 300  # characters per passage in a plan call (the token budget)
+PLAN_CHARS = 300  # characters per passage in a drill/solve plan call (the token budget)
+LESSON_PLAN_CHARS = 400  # a lesson plan sees more of each passage, plus the file's outline
 TURN_CHARS = 800  # a teaching turn sends its own chunks in full (≤ 4)
 SOLVE_PER_FILE = 3  # per-file retrieval for guided solving
 # Allow "thôi, dừng bài học" as well as "thôi" / "dừng bài học".
@@ -271,8 +280,33 @@ def _choice(ctx: "Context", purpose: ChoicePurpose) -> str | None:
 
 
 def _hard_llm(ctx: "Context"):
-    """Hard-tier client when set on Context, else ctx.llm (ADR 0016)."""
+    """The client for every teaching turn (ADR 0016, updated 2026-11-28): the hard tier
+    (Claude) when it is configured, which falls back to the free providers only when it fails
+    or is over its cap; the student's own key when they set one; else ctx.llm."""
     return ctx.hard_llm or ctx.llm
+
+
+def known_phrases(db, user_id: int, lesson: LessonStateRow | None, file_ids=()) -> tuple:
+    """The file's own phrases of a lesson (terms, step and part titles, topic, file names): they
+    never decide the reply language (CHT-14, 2026-11-28 trace: "Go to: bàn tay vô hình")."""
+    phrases: list[str] = []
+    if lesson is not None and lesson.unit_plan:
+        plan = UnitPlan.model_validate(lesson.unit_plan)
+        phrases.append(plan.topic)
+        for unit in plan.units:
+            phrases.append(unit.title)
+            for step in unit.sub_units:
+                phrases.append(step.title)
+                phrases += [t.term for t in step.terms]
+    ids = list(file_ids) + list((lesson.file_ids or []) if lesson is not None else [])
+    if ids:
+        names = db.scalars(
+            select(StoredFileRow.name).where(
+                StoredFileRow.user_id == user_id, StoredFileRow.id.in_(ids)
+            )
+        )
+        phrases += list(names)
+    return tuple(p for p in dict.fromkeys(phrases) if p)
 
 
 def _respond(ctx: "Context", text: str, parts: list, checks_passed: list[str], **extra) -> Response:
@@ -495,6 +529,7 @@ def lesson_turn(ctx: "Context") -> Response | None:
         if ctx.lesson is not None and ctx.lesson.kind == LessonKind.lesson.value
         else None
     )
+    started_now = row is None
     if row is None:
         pick_file_id = _choice(ctx, ChoicePurpose.pick_file)
         if pick_file_id and pick_file_id.isdigit():
@@ -515,32 +550,42 @@ def lesson_turn(ctx: "Context") -> Response | None:
                     sources=[],
                 )
             return None  # no file in scope: the old answer path ("not from your files")
-        row = _new_row(ctx, LessonKind.lesson, file_ids, _topic(ctx.request.text))
+        row = _new_row(ctx, LessonKind.lesson, file_ids, _lesson_title(ctx, file_ids))
         ctx.lesson = row
         if ctx.urgency is None or ctx.urgency.level != UrgencyLevel.near:
-            passages = _plan_passages(ctx, file_ids, row.topic or ctx.request.text)
+            passages = _plan_passages(ctx, file_ids, ctx.request.text)
             if not passages:
                 row.status = LessonStatus.left.value
                 return None
             return _diagnostic(ctx, passages)
         row.focus = LessonFocus.review.value
     if row.unit_plan is None:
-        if row.focus is None:
-            row.focus = _choice(ctx, ChoicePurpose.diagnostic) or LessonFocus.novice.value
-        plan = build_lesson_plan(ctx, row)
-        if plan is None:
+        chosen = _choice(ctx, ChoicePurpose.diagnostic)
+        retry = RETRY_WORDS.match(ctx.request.text) is not None
+        if row.focus is not None and not (started_now or chosen or retry):
+            # The plan failed before and the student moved on to something else: no second
+            # expensive plan call for an unrelated message; the normal answer path takes it.
             row.status = LessonStatus.left.value
-            return None  # no plan: today's guided tutor answers
+            return None
+        if chosen is not None or row.focus is None:
+            row.focus = chosen or LessonFocus.novice.value
+        plan, why = build_lesson_plan(ctx, row)
+        if plan is None and why == "no_passages":
+            row.status = LessonStatus.left.value
+            return None  # nothing to teach from: today's answer path says so
+        if plan is None:
+            # 2026-11-28: no fake plan from four stored terms. The lesson waits; "Try again"
+            # (any message) asks the AI for the plan once more.
+            return _ai_unavailable(ctx, row, "lesson_plan_unavailable")
         row.unit_plan = plan.model_dump(mode="json")
+        row.topic = plan.topic[:120]
         row.progress = [
             UnitProgress(unit_index=u, sub_unit_index=s).model_dump(mode="json")
             for u, unit in enumerate(plan.units, 1)
             for s in range(0, len(unit.sub_units) + 1)
         ]
         row.current_unit, row.current_sub_unit = 1, 1
-        minutes = sum(s.est_minutes for unit in plan.units for s in unit.sub_units)
-        intro = msg("lesson_start", ctx.lang, units=str(len(plan.units)), minutes=str(minutes))
-        return _teach(ctx, row, "teach", intro=intro)
+        return _teach(ctx, row, "teach", intro=_lesson_intro(ctx, plan))
     state = state_of(row)
     plan = state.unit_plan
     assert plan is not None
@@ -548,26 +593,36 @@ def lesson_turn(ctx: "Context") -> Response | None:
     tree_target = _choice(ctx, ChoicePurpose.tree)
     if tree_target is not None:
         m = re.fullmatch(r"u(\d+)\.s(\d+)", tree_target.strip())
-        if m:
-            u_idx, s_idx = int(m.group(1)), int(m.group(2))
-            if 1 <= u_idx <= len(plan.units) and 1 <= s_idx <= len(plan.units[u_idx - 1].sub_units):
-                if row.current_unit != u_idx:
-                    row.pending_quiz = None
-                    row.pending_quiz_id = None
-                row.current_unit, row.current_sub_unit = u_idx, s_idx
-                return _teach(ctx, row, "teach")
+        if m and _jump(row, plan, int(m.group(1)), int(m.group(2))):
+            return _teach(ctx, row, "teach")
+    if RETRY_WORDS.match(ctx.request.text):  # "Try again" after the AI was unavailable
+        return _teach(ctx, row, "teach")
+    move, target = lesson_move(ctx, row, plan)
+    if move == LessonMove.goto and target is not None and _jump(row, plan, *target):
+        return _teach(ctx, row, "teach")
+    if move == LessonMove.back:
+        _step_back(row, plan)  # at the very first step it stays there
+        return _teach(ctx, row, "teach")
+    if move == LessonMove.next:
+        return _move_on(ctx, row, plan, whole_part=bool(_PART_WORD.search(ctx.request.text)))
+    if move in (LessonMove.deeper, LessonMove.simpler, LessonMove.example, LessonMove.side):
+        return _teach(ctx, row, move.value)
+    if move == LessonMove.quiz:
+        return _quiz_now(ctx, row, plan)
     key = f"{row.current_unit}.{row.current_sub_unit}"
     if _status(state, row.current_unit, row.current_sub_unit) == UnitStatus.done:
-        if not _advance(row, plan):
-            return _finish_lesson(ctx, row, plan)
-        return _teach(ctx, row, "teach")
+        # The step is done and the tutor asked "ready to go on?": "ok", "yes" go on.
+        return _move_on(ctx, row, plan, whole_part=False)
     answers = dict(row.attempts or {})
-    answers[key] = answers.get(key, 0) + 1
-    row.attempts = answers
+    tries = answers.get(key, 0) + 1
     needed = 1 if _level(ctx) == LearnerLevel.primary else 2
-    reveal = answers[key] >= needed + 1
-    response = _teach(ctx, row, "answer", answers=min(answers[key], needed), reveal=reveal)
-    if answers[key] >= needed:
+    reveal = tries >= needed + 1
+    response = _teach(ctx, row, "answer", answers=min(tries, needed), reveal=reveal)
+    if "lesson_unit:unavailable" in response.checks_passed:
+        return response  # nobody judged the answer: it does not count
+    answers[key] = tries
+    row.attempts = answers
+    if tries >= needed:
         _set_status(row, row.current_unit, row.current_sub_unit, UnitStatus.done)
         # Offer unit quiz when last sub-unit finishes.
         unit_obj = plan.units[row.current_unit - 1]
@@ -580,6 +635,254 @@ def lesson_turn(ctx: "Context") -> Response | None:
             if quiz_part is not None:
                 response.parts = [*response.parts, quiz_part]
     return response
+
+
+# --- Lesson moves (CHT-17, 2026-11-28): what a free-form message inside a lesson asks for ------
+
+_NEXT_WORDS = re.compile(
+    r"(\b(next|move on|go on|carry on|continue|skip( it| this)?|keep going|let'?s go on)\b|"
+    r"\btiếp\b|qua (phần|bước|bài)|sang (phần|bước|bài)|(phần|bước) (sau|tiếp)|bỏ qua|"
+    r"học tiếp)",
+    re.IGNORECASE,
+)
+RETRY_WORDS = re.compile(r"^\s*(try again|retry|thử lại)\s*[.!]*\s*$", re.IGNORECASE)
+_PART_WORD = re.compile(r"\b(part|section|unit|chapter|phần|chương|mục)\b", re.IGNORECASE)
+_DEEPER_WORDS = re.compile(
+    r"(\b((in|more|with|for|explain|give me)\s+(\w+\s+)?(detail|details|detials?|detial)|"
+    r"detailed|deeper|elaborate|in depth|tell me more|go further|"
+    r"explain (it |that |this )?(more|again|further|better))\b|"
+    r"kĩ hơn|kỹ hơn|chi tiết|giải thích thêm|nói rõ hơn|rõ hơn|sâu hơn|cụ thể hơn|"
+    r"giảng (lại|thêm|kĩ|kỹ))",
+    re.IGNORECASE,
+)
+_SIMPLER_WORDS = re.compile(
+    r"(\b(simpler|more simply|easier|in simple (words|terms)|plain (words|english)|eli5|"
+    r"(don'?t|do not|still don'?t|didn'?t) (get|understand)|confus(ed|ing)|i'?m lost)\b|"
+    r"dễ hiểu hơn|đơn giản hơn|(không|chưa) hiểu|khó hiểu quá)",
+    re.IGNORECASE,
+)
+_EXAMPLE_WORDS = re.compile(
+    r"(\b(give|show|need|want|have|got) (me |us )?(an? |another |more |one more |some )?"
+    r"(real |everyday |concrete |simple )?examples?\b|\banother example\b|"
+    r"\bexamples? please\b|^\s*examples?\s*\??\s*$|\bfor example\s*\?\s*$|"
+    r"cho (mình|tôi|em|tớ)? ?(một |thêm |cái )?ví dụ|ví dụ (đi|nào|khác|thêm)|^\s*ví dụ\s*\??\s*$)",
+    re.IGNORECASE,
+)
+_QUIZ_WORDS = re.compile(
+    r"(\b(quiz me|test me|check me|quick check|practice questions?|give me (a )?quiz)\b|"
+    r"đố (mình|tôi|em|tớ)|kiểm tra (mình|tôi|em|tớ)|cho (mình|tôi|em) (làm )?(bài )?"
+    r"(quiz|trắc nghiệm|câu hỏi))",
+    re.IGNORECASE,
+)
+_BACK_WORDS = re.compile(
+    r"(\b(go back|previous( step| part)?|back to the (last|previous))\b|quay lại|bước trước|"
+    r"phần trước)",
+    re.IGNORECASE,
+)
+_GOTO = re.compile(
+    r"^\s*(go to|jump to|open|take me to|chuyển (sang|tới|đến)|đi tới|học phần)\s*:?\s*(?P<t>.+)$",
+    re.IGNORECASE,
+)
+_STEP_NUMBER = re.compile(r"\b(step|part|bước|phần)\s*(\d{1,2})\b", re.IGNORECASE)
+_YES_WORDS = re.compile(
+    r"^\s*(ok(ay)?|yes|yep|sure|ready|got it|alright|ừ|ừm|ok luôn|được|vâng|dạ|có|rồi|"
+    r"hiểu rồi|sẵn sàng)\b",
+    re.IGNORECASE,
+)
+_QUESTION_START = re.compile(
+    r"^\s*(what|why|how|who|when|where|which|can|could|is|are|does|do|will|would|should)\b|"
+    r"(là gì|tại sao|vì sao|như thế nào|thế nào|ra sao|bao nhiêu|ai là|khi nào)",
+    re.IGNORECASE,
+)
+
+
+def rule_move(text: str) -> LessonMove | None:
+    """A lesson move from the words alone, or None when the rules cannot tell (CHT-17)."""
+    if _GOTO.match(text) or _STEP_NUMBER.search(text) and len(text.split()) <= 6:
+        return LessonMove.goto
+    if _QUIZ_WORDS.search(text):
+        return LessonMove.quiz
+    if _BACK_WORDS.search(text):
+        return LessonMove.back
+    if _DEEPER_WORDS.search(text):
+        return LessonMove.deeper
+    if _SIMPLER_WORDS.search(text):
+        return LessonMove.simpler
+    if _EXAMPLE_WORDS.search(text):
+        return LessonMove.example
+    if _NEXT_WORDS.search(text) and len(text.split()) <= 10:
+        return LessonMove.next
+    return None
+
+
+def _goto_target(text: str, plan: UnitPlan) -> tuple[int, int] | None:
+    """The step a "go to ..." message names: a step number or a title or term it contains."""
+    number = _STEP_NUMBER.search(text)
+    steps = [(u, s, step) for u, unit in enumerate(plan.units, 1) for s, step in enumerate(
+        unit.sub_units, 1)]  # fmt: skip
+    if number:
+        n = int(number.group(2))
+        if number.group(1).lower() in ("part", "phần") and 1 <= n <= len(plan.units):
+            return n, 1
+        if 1 <= n <= len(steps):
+            return steps[n - 1][0], steps[n - 1][1]
+    match = _GOTO.match(text)
+    wanted = checks.fold((match.group("t") if match else text).strip(" .?!:"))
+    for u, s, step in steps:
+        names = [step.title, *(t.term for t in step.terms)]
+        if any(checks.fold(n) and (checks.fold(n) in wanted or wanted in checks.fold(n))
+               for n in names):  # fmt: skip
+            return u, s
+    for u, unit in enumerate(plan.units, 1):
+        if checks.fold(unit.title) in wanted or wanted in checks.fold(unit.title):
+            return u, 1
+    return None
+
+
+def lesson_move(
+    ctx: "Context", row: LessonStateRow, plan: UnitPlan
+) -> tuple[LessonMove, tuple[int, int] | None]:
+    """Read a free-form message inside a lesson: rules first; a question the rules cannot place
+    goes to the lesson_move card (hard tier); anything else is an answer to the pending check
+    question (CHT-17, 2026-11-28: "explain in detail" got the same definition again and "next
+    part" ended the lesson)."""
+    text = ctx.request.text
+    move = rule_move(text)
+    if move == LessonMove.goto:
+        target = _goto_target(text, plan)
+        return (move, target) if target else (LessonMove.answer, None)
+    if move is not None:
+        return move, None
+    done = _status(state_of(row), row.current_unit, row.current_sub_unit) == UnitStatus.done
+    if done and _YES_WORDS.match(text):
+        return LessonMove.next, None
+    if not (text.strip().endswith("?") or _QUESTION_START.search(text)):
+        return LessonMove.answer, None
+    step = plan.units[row.current_unit - 1].sub_units[row.current_sub_unit - 1]
+    last = next((t for role, t in reversed(ctx.history) if role == "assistant"), "")
+    user = "\n".join(
+        [
+            f"<step>{step.title}</step>",
+            f"<last_turn>{last[-700:]}</last_turn>",
+            f"<message>{text}</message>",
+        ]
+    )
+    guess, _, _ = checks.run_json_card(
+        _hard_llm(ctx),
+        render_card("lesson_move", rules=False),
+        user,
+        LessonMoveGuess,
+        lambda g: [],
+        step="lesson_move",
+    )
+    if guess is None or guess.confidence < 0.5 or guess.move == LessonMove.goto:
+        return LessonMove.side if text.strip().endswith("?") else LessonMove.answer, None
+    return guess.move, None
+
+
+def _jump(row: LessonStateRow, plan: UnitPlan, u_idx: int, s_idx: int) -> bool:
+    """Go to step uX.sY when it exists; a pending quiz of another unit is dropped."""
+    if not (1 <= u_idx <= len(plan.units) and 1 <= s_idx <= len(plan.units[u_idx - 1].sub_units)):
+        return False
+    if row.current_unit != u_idx:
+        row.pending_quiz = None
+        row.pending_quiz_id = None
+    row.current_unit, row.current_sub_unit = u_idx, s_idx
+    return True
+
+
+def _step_back(row: LessonStateRow, plan: UnitPlan) -> bool:
+    """The previous step (the last step of the previous part at a part's start)."""
+    if row.current_sub_unit > 1:
+        return _jump(row, plan, row.current_unit, row.current_sub_unit - 1)
+    if row.current_unit > 1:
+        prev = row.current_unit - 1
+        return _jump(row, plan, prev, len(plan.units[prev - 1].sub_units))
+    return False
+
+
+def _move_on(ctx: "Context", row: LessonStateRow, plan: UnitPlan, whole_part: bool) -> Response:
+    """The student wants to go on: the current step counts as done, then the next step, or the
+    next part's first step when they said "part". The lesson ends only when nothing is left."""
+    _set_status(row, row.current_unit, row.current_sub_unit, UnitStatus.done)
+    if whole_part and row.current_unit < len(plan.units):
+        row.pending_quiz = None
+        row.pending_quiz_id = None
+        row.current_unit += 1
+        row.current_sub_unit = 1
+        return _teach(ctx, row, "teach")
+    if not _advance(row, plan):
+        return _finish_lesson(ctx, row, plan)
+    return _teach(ctx, row, "teach")
+
+
+def _quiz_now(ctx: "Context", row: LessonStateRow, plan: UnitPlan) -> Response:
+    """ "Quiz me": the unit quiz of the current part now (CHT-17)."""
+    unit = plan.units[row.current_unit - 1]
+    part = _attach_unit_quiz(ctx, row, plan, row.current_unit)
+    progress = _progress_part(row, plan)
+    if part is None:
+        return _ai_unavailable(ctx, row, "lesson_turn_unavailable", [progress])
+    text = msg("unit_quiz_ready", ctx.lang, unit=unit.title)
+    return _respond(ctx, text, [progress, part], ["protocol:file_lesson", "unit_quiz"])
+
+
+def _ai_unavailable(
+    ctx: "Context", row: LessonStateRow, key: str, parts: list | None = None
+) -> Response:
+    """Say plainly that no AI answered and offer to try again; never a fake lesson."""
+    retry = "Thử lại" if ctx.lang == "vi" else "Try again"
+    response = _respond(
+        ctx,
+        msg(key, ctx.lang),
+        list(parts or []),
+        ["protocol:file_lesson", "lesson_unit:unavailable"],
+        quick_replies=[retry],
+    )
+    return response
+
+
+_NUMBERED_PART = re.compile(
+    r"\b(chương|phần|bài|mục|tuần|chapter|part|section|unit|week|lecture|slide|trang|page)\s*"
+    r"\d+",
+    re.IGNORECASE,
+)
+_ABOUT_TOPIC = re.compile(
+    r"\b(về|about)\s+(?!(this|the|that|my|all|everything|it|file|bài|tài liệu|cả)\b)\w+",
+    re.IGNORECASE,
+)
+
+
+def _named_part(text: str) -> bool:
+    """True when a lesson request names a part ("chương 3", "about pointers"); "teach me all
+    about this file" covers the whole file (CHT-17)."""
+    return bool(_NUMBERED_PART.search(text) or _ABOUT_TOPIC.search(text))
+
+
+def _file_title(files: list[StoredFileRow]) -> str:
+    """A file's name without the extension and underscores: the lesson title until the plan
+    names it."""
+    if not files:
+        return ""
+    name = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", files[0].name)
+    return " ".join(name.replace("_", " ").split())[:120]
+
+
+def _lesson_title(ctx: "Context", file_ids: list[int]) -> str:
+    """A title until the plan names the lesson: the named part ("chương 3"), else the file's
+    name (never the raw request: "Review: teach me all about this file", 2026-11-28 trace).
+    The title also tells build_lesson_plan the scope: the file's name means the whole file."""
+    text = ctx.request.text
+    topic = topic_of(text)
+    if topic and _named_part(text):
+        return topic[:120]
+    return _file_title(_ready_files(ctx, file_ids)) or _topic(text)
+
+
+def _lesson_intro(ctx: "Context", plan: UnitPlan) -> str:
+    minutes = sum(s.est_minutes for unit in plan.units for s in unit.sub_units)
+    key = "lesson_start_one" if len(plan.units) == 1 else "lesson_start"
+    return msg(key, ctx.lang, units=str(len(plan.units)), minutes=str(minutes), title=plan.topic)
 
 
 def _diagnostic(ctx: "Context", passages: list[tuple[ChunkRow, str]]) -> Response:
@@ -597,107 +900,103 @@ def _diagnostic(ctx: "Context", passages: list[tuple[ChunkRow, str]]) -> Respons
     )
 
 
-def build_lesson_plan(ctx: "Context", row: LessonStateRow) -> UnitPlan | None:
-    """lesson_plan (hard tier): the unit tree from the files' passages, checked; fallback: a
-    plan built by code from the files' stored cheat-sheet terms (LIB-08), no AI."""
+def _coverage_passages(ctx: "Context", file_ids: list[int]) -> list[tuple[ChunkRow, str]]:
+    """Passages spread over the whole file for a whole-file lesson: the first passage of every
+    page (and its pictures), sampled evenly down to PLAN_PASSAGES (2026-11-28 trace: the top
+    search hits for "teach me all about this file" covered 4 terms of page 1)."""
+    rows = ctx.db.execute(
+        select(ChunkRow.id, ChunkRow.page, ChunkRow.kind)
+        .join(StoredFileRow, StoredFileRow.id == ChunkRow.file_id)
+        .where(
+            StoredFileRow.user_id == ctx.user.id,
+            ChunkRow.file_id.in_(file_ids),
+            ChunkRow.flagged.is_(False),
+        )
+        .order_by(ChunkRow.file_id, ChunkRow.page, ChunkRow.chunk_index)
+    ).all()
+    first_per_page: dict[tuple[int, str], int] = {}
+    for cid, page, kind in rows:
+        first_per_page.setdefault((page, "figure" if kind == "figure" else "text"), cid)
+    ids = [first_per_page[k] for k in sorted(first_per_page)]
+    if len(ids) > PLAN_PASSAGES:
+        step = len(ids) / PLAN_PASSAGES
+        ids = [ids[int(i * step)] for i in range(PLAN_PASSAGES)]
+    return _chunks_by_id(ctx, ids)
+
+
+def _outline_block(ctx: "Context", file_ids: list[int]) -> str:
+    """The whole file as an outline (one line per page) and its stored summary terms (LIB-08),
+    as data tags: the plan covers every section without the whole text (AGENTS.md 6.6)."""
+    from src.library.service import file_outline
+
+    blocks = []
+    for file in _ready_files(ctx, file_ids):
+        lines = file_outline(ctx.db, file)
+        blocks.append(
+            f'<outline file="{file.name}" pages="{file.page_count or len(lines)}">\n'
+            + "\n".join(lines)
+            + "\n</outline>"
+        )
+        terms = [t.get("term", "") for t in (file.cheat_sheet or {}).get("terms", [])]
+        terms += [t.get("text", "") for t in (file.summary or {}).get("key_terms", [])]
+        bullets = [b.get("text", "") for b in (file.summary or {}).get("bullets", [])]
+        terms = [t for t in dict.fromkeys(terms) if t][:20]
+        if terms or bullets:
+            blocks.append(
+                f'<file_summary file="{file.name}">\nkey terms: {", ".join(terms) or "none"}\n'
+                + "\n".join(f"- {b}" for b in bullets[:5] if b)
+                + "\n</file_summary>"
+            )
+    return "\n".join(blocks)
+
+
+def build_lesson_plan(ctx: "Context", row: LessonStateRow) -> tuple[UnitPlan | None, str]:
+    """lesson_plan (hard tier): the unit tree from an outline of the whole file, its summary
+    terms and passages spread over it (or the passages of the named part). Code repairs what it
+    can (ids, pages, repeated terms) instead of throwing a good plan away. Returns (plan, why):
+    why = "no_passages" (nothing to teach from) or "unavailable" (no AI made a usable plan);
+    there is no fake plan from stored terms any more (2026-11-28 trace)."""
     ctx.step_planning()
-    passages = _plan_passages(ctx, list(row.file_ids or []), row.topic or ctx.request.text)
+    file_ids = list(row.file_ids or [])
+    files = _ready_files(ctx, file_ids)
+    whole = not row.topic or row.topic == _file_title(files)
+    if whole:
+        passages = _coverage_passages(ctx, file_ids)
+    else:
+        passages = _plan_passages(ctx, file_ids, row.topic or ctx.request.text)
     if not passages:
-        return None
+        return None, "no_passages"
     level = _level(ctx)
-    cap = checks.TERMS_PER_STEP[level]
+    pages = max((f.page_count or 1 for f in files), default=1)
+    units = ("2-6" if pages > 2 else "1-3") if whole else "1-4"
     user = "\n".join(
         [
             f"Reply in {_language(ctx)}.",
             f"Level: {level.value}",
-            f"Max terms per sub-unit: {cap}",
-            "Units: 1-8; sub-units per unit: 1-6",
-            f"Check questions per sub-unit: {1 if level == LearnerLevel.primary else 2}",
+            f"Scope: {'whole file' if whole else 'named part: ' + (row.topic or '')}",
+            f"Max terms per step: {checks.TERMS_PER_STEP[level]}",
+            f"Units: {units}; steps per unit: 2-4",
+            f"Check questions per step: {1 if level == LearnerLevel.primary else 2}",
             f"Student focus: {row.focus or LessonFocus.novice.value}",
-            source_tags(passages, PLAN_CHARS),
+            _outline_block(ctx, file_ids),
+            source_tags(passages, LESSON_PLAN_CHARS),
         ]
     )
     sources = _sources_map(passages)
-
-    # Accept 1..2 supported check_questions per sub-unit.
-    def _check_plan(p: UnitPlan) -> list[str]:
-        from src.exams import checks as exam_checks
-
-        failed = checks.check_unit_plan(p, sources, level)
-        if "check_questions" in failed:
-            steps = [s for u in p.units for s in u.sub_units]
-            if all(
-                1 <= len(s.check_questions) <= 2
-                and all(
-                    exam_checks.support_ratio(
-                        q.expected_answer,
-                        " ".join(sources.get(c, (0, "", False))[1] for c in s.chunk_ids),
-                    )
-                    >= checks.EXPECTED_SUPPORT
-                    for q in s.check_questions
-                )
-                for s in steps
-            ):
-                failed = [f for f in failed if f != "check_questions"]
-        return failed
-
     plan, _, _ = checks.run_json_card(
         _hard_llm(ctx),
         render_card("lesson_plan", level),
         user,
         UnitPlan,
-        _check_plan,
-        lambda: plan_from_cheat_sheets(ctx, list(row.file_ids or []), row.topic or "", level),
+        lambda p: checks.plan_blockers(checks.repair_unit_plan(p, sources, level), sources),
+        step="lesson_plan",
     )
-    return plan
-
-
-def plan_from_cheat_sheets(
-    ctx: "Context", file_ids: list[int], topic: str, level: LearnerLevel
-) -> UnitPlan | None:
-    """Code fallback: one sub-unit per few stored terms (no AI call)."""
-    terms = []
-    for file in _ready_files(ctx, file_ids):
-        for term in (file.cheat_sheet or {}).get("terms", []):
-            chunk = ctx.db.scalar(
-                select(ChunkRow).where(ChunkRow.file_id == file.id, ChunkRow.page == term["page"])
-            )
-            if chunk is not None and not chunk.flagged:
-                terms.append((term, chunk))
-    if not terms:
-        return None
-    per_step = checks.TERMS_PER_STEP[level]
-    steps = []
-    for i in range(0, min(len(terms), 24 * per_step), per_step):
-        group = terms[i : i + per_step]
-        steps.append(
-            SubUnit(
-                title=group[0][0]["term"][:80],
-                terms=[
-                    UnitTerm(
-                        term=t["term"][:120],
-                        definition=t["definition"][:400] or t["term"],
-                        example="",
-                        page=c.page,
-                        chunk_id=c.id,
-                    )
-                    for t, c in group
-                ],
-                example_seed=group[0][0]["definition"][:300],
-                check_questions=[
-                    {
-                        "question": f"{group[0][0]['term']}?",
-                        "expected_answer": group[0][0]["definition"] or "-",
-                    }
-                ],
-                chunk_ids=sorted({c.id for _, c in group})[:4],
-                est_minutes=10,
-            )
-        )
-    units = [
-        Unit(title=steps[i].title, sub_units=steps[i : i + 4]) for i in range(0, len(steps), 4)
-    ][:8]
-    return UnitPlan(topic=(topic or units[0].title)[:120] or "lesson", units=units)
+    if plan is None:
+        return None, "unavailable"
+    plan = checks.repair_unit_plan(plan, sources, level)
+    if checks.plan_blockers(plan, sources):
+        return None, "unavailable"
+    return plan, ""
 
 
 def _status(state: LessonState, unit: int, sub: int) -> UnitStatus:
@@ -756,7 +1055,11 @@ def sub_unit_block(step: SubUnit, unit: Unit, u: int, s: int, earlier: list[str]
         f'minutes="{step.est_minutes}">',
         "terms:",
     ]
-    lines += [f"- {t.term} | {t.definition} | ví dụ: {t.example} | p. {t.page}" for t in step.terms]
+    lines.append(f"goal: {step.goal or unit.goal or 'none'}")
+    lines += [
+        f"- {t.term} | {t.definition} | example: {t.example or 'none'} | p. {t.page}"
+        for t in step.terms
+    ]
     lines.append(f"earlier_terms: {', '.join(earlier[-8:]) or 'none'}")
     lines.append(f"reminder: {step.reminder or 'none'}")
     lines.append(f"example_seed: {step.example_seed or 'none'}")
@@ -805,6 +1108,34 @@ def _minutes_left(plan: UnitPlan, row: LessonStateRow) -> int:
     )
 
 
+def _progress_part(row: LessonStateRow, plan: UnitPlan) -> UnitProgressPart:
+    """Where the student is in the lesson (built by code)."""
+    u, s = row.current_unit, row.current_sub_unit
+    unit = plan.units[u - 1]
+    return UnitProgressPart(
+        id="progress",
+        lesson_id=row.id,
+        mode=LessonKind.lesson,
+        unit_index=u,
+        unit_count=len(plan.units),
+        sub_unit_index=s,
+        sub_unit_count=len(unit.sub_units),
+        title=unit.sub_units[s - 1].title,
+        status=UnitStatus.teaching,
+        minutes_left=_minutes_left(plan, row),
+    )
+
+
+def _earlier_steps(plan: UnitPlan, unit: int, sub: int) -> list[str]:
+    """The titles of the steps before this one, for "connect to earlier steps"."""
+    return [
+        step.title
+        for u, item in enumerate(plan.units, 1)
+        for s, step in enumerate(item.sub_units, 1)
+        if (u, s) < (unit, sub)
+    ]
+
+
 def _teach(
     ctx: "Context",
     row: LessonStateRow,
@@ -813,7 +1144,10 @@ def _teach(
     reveal: bool = False,
     intro: str = "",
 ) -> Response:
-    """One lesson_unit turn (cheap): render, check, one rewrite, code fallback."""
+    """One lesson_unit turn on the hard tier (ADR 0016, 2026-11-28): teach, deeper, simpler,
+    example, side, answer or reteach. Only real problems (empty, HTML, wrong language, a leaked
+    answer, far too long) get the one rewrite; style rules are notes. When no AI answers, the
+    student is told so plainly: no list of definitions pretending to be a lesson."""
     plan = UnitPlan.model_validate(row.unit_plan)
     u, s = row.current_unit, row.current_sub_unit
     unit, step = plan.units[u - 1], plan.units[u - 1].sub_units[s - 1]
@@ -828,6 +1162,8 @@ def _teach(
         f"Turn: {turn}",
         f"Questions asked in this step: {answers}",
         f"Reveal: {'yes' if reveal else 'no'}",
+        f"Step {s} of {len(unit.sub_units)} in part {u} of {len(plan.units)}: {unit.title}",
+        f"Earlier steps: {'; '.join(_earlier_steps(plan, u, s)[-4:]) or 'none (first step)'}",
     ]
     if ctx.mood == "stressed":
         data.append("Student mood: stressed")
@@ -837,45 +1173,33 @@ def _teach(
             sub_unit_block(step, unit, u, s, earlier),
             source_tags(passages, TURN_CHARS),
             _history(ctx),
-            *([f"<attempt>{ctx.request.text}</attempt>"] if turn == "answer" else []),
             f"<message>{ctx.request.text}</message>",
         ]
     )
+    known = known_phrases(ctx.db, ctx.user.id, row)
+    shown = "\n".join(t for role, t in ctx.history if role == "assistant")
+    notes: list[str] = []
 
-    def fallback() -> str:
-        lines = [
-            f"**{t.term}**: {t.definition}" + (f" Ví dụ: {t.example}" if t.example else "")
-            for t in step.terms
-        ]
-        return "\n\n".join([*lines, step.check_questions[0].question])
+    def rules(text: str) -> list[str]:
+        blocking, found = checks.lesson_turn_rules(
+            text,
+            step,
+            turn,
+            level,
+            ctx.lang,
+            reveal,
+            ctx.request.text,
+            [*earlier, *known],
+            shown=shown,
+        )
+        notes[:] = found
+        return blocking
 
-    text, failed, how = checks.run_text_card(
-        ctx.llm,
-        render_card("lesson_unit", level, turn),
-        user,
-        lambda t: checks.check_lesson_unit(
-            t, step, turn, level, ctx.lang, bool(passages), earlier, reveal
-        ),
-        fallback,
-    )
     if turn != "answer":
         _set_status(row, u, s, UnitStatus.teaching)
+    parts: list = [_progress_part(row, plan)]
     names = {chunk.id: name for chunk, name in passages}
-    parts: list = [
-        UnitProgressPart(
-            id="progress",
-            lesson_id=row.id,
-            mode=LessonKind.lesson,
-            unit_index=u,
-            unit_count=len(plan.units),
-            sub_unit_index=s,
-            sub_unit_count=len(unit.sub_units),
-            title=step.title,
-            status=UnitStatus.teaching,
-            minutes_left=_minutes_left(plan, row),
-        )
-    ]
-    if turn != "answer" and step.terms:
+    if turn == "teach" and step.terms:
         terms = [
             v
             for v in _term_views(plan, names, (u, s))
@@ -884,7 +1208,35 @@ def _teach(
         parts.append(
             TermBlockPart(id=f"terms-{u}-{s}", unit_index=u, sub_unit_index=s, terms=terms)
         )
-    passed = ["protocol:file_lesson", f"lesson_unit:{how}"] + ([] if failed else ["lesson_unit"])
+    try:
+        text, failed, how = checks.run_text_card(
+            _hard_llm(ctx),
+            render_card("lesson_unit", level, turn),
+            user,
+            rules,
+            None,
+            step=f"lesson_unit:{turn}",
+        )
+    except LLMError:
+        response = _ai_unavailable(ctx, row, "lesson_turn_unavailable", parts)
+        response.text = f"{intro}\n\n{response.text}".strip()
+        return response
+    if turn == "answer" and failed == ["no_leak"]:
+        # The AI answered, but every version gave the expected answer away: say so honestly and
+        # let the student go on, instead of "AI unavailable" and a retry that re-teaches the step.
+        next_step = "Sang bước tiếp" if ctx.lang == "vi" else "Next step"
+        return _respond(
+            ctx,
+            msg("lesson_answer_noted", ctx.lang),
+            parts,
+            ["protocol:file_lesson", "lesson_unit:failed:no_leak"],
+            quick_replies=[next_step],
+        )
+    if any(f in checks.LESSON_NEVER_SHOW for f in failed):
+        return _ai_unavailable(ctx, row, "lesson_turn_unavailable", parts)
+    passed = ["protocol:file_lesson", f"lesson_unit:{how}", f"lesson_turn:{turn}"]
+    passed += ["lesson_unit"] if not failed else [f"lesson_unit:failed:{f}" for f in failed]
+    passed += [f"lesson_unit:note:{n}" for n in notes]
     sources = _as_sources(passages)
     return _respond(ctx, f"{intro}\n\n{text}".strip(), parts, passed, sources=sources)
 
@@ -910,13 +1262,21 @@ def _as_sources(passages: list[tuple[ChunkRow, str]]):
     return out
 
 
+def _recap_line(unit: Unit) -> str:
+    """One recap line per part: its goal, else its steps; never "kinh tế: kinh tế" (a title
+    repeated as its own summary, 2026-11-28 trace)."""
+    goal = unit.goal.strip()
+    if not goal or checks.fold(goal) == checks.fold(unit.title):
+        steps = [s.title for s in unit.sub_units if checks.fold(s.title) != checks.fold(unit.title)]
+        goal = ", ".join(steps)
+    return f"- **{unit.title}**: {goal}" if goal else f"- **{unit.title}**"
+
+
 def _finish_lesson(ctx: "Context", row: LessonStateRow, plan: UnitPlan) -> Response:
     row.status = LessonStatus.done.value
-    recap = "\n".join(
-        f"- **{unit.title}**: {unit.goal or unit.sub_units[0].title}" for unit in plan.units
-    )
+    recap = "\n".join(_recap_line(unit) for unit in plan.units)
     parts: list = []
-    offer = revisit_offer_part(ctx, row.topic or plan.topic, list(row.file_ids or []), gap_days=1)
+    offer = revisit_offer_part(ctx, plan.topic or row.topic, list(row.file_ids or []), gap_days=1)
     if offer is not None:
         parts.append(offer)
     replies = (
@@ -1060,24 +1420,30 @@ def _attach_unit_quiz(
             f"Level: {level.value}",
             f"Count: {count}",
             f"Allowed types: {allowed_types}",
-            f"<unit title=\"{unit.title}\">\n" + ("\n".join(term_lines) or unit.goal) + "\n</unit>",
+            f'<unit title="{unit.title}">\n' + ("\n".join(term_lines) or unit.goal) + "\n</unit>",
             *(["<earlier>" + ", ".join(earlier[-4:]) + "</earlier>"] if earlier else []),
             source_tags(passages, TURN_CHARS),
         ]
     )
 
+    source_lang = dominant_language(" ".join(c.text for c, _ in passages)) if passages else ""
+    unit_terms = [t.term for step in unit.sub_units for t in step.terms]
+
     def _check(q: UnitQuiz) -> list[str]:
-        failed = checks.check_unit_quiz(q, unit_chunks, level)
+        quiz_lang = dominant_language(" ".join(i.text for i in q.items), unit_terms)
+        same = not source_lang or quiz_lang == source_lang
+        failed = checks.check_unit_quiz(q, unit_chunks, level, same_language=same)
         # unit_quiz.md allows 2-3 items; keep 2-5 item quizzes whose content checks pass.
         return [f for f in failed if not (f == "count" and 2 <= len(q.items) <= 5)]
 
     quiz, _, _ = checks.run_json_card(
-        ctx.llm,
+        _hard_llm(ctx),
         render_card("unit_quiz", level),
         user,
         UnitQuiz,
         _check,
         lambda: _quiz_fallback(unit, passages),
+        step="unit_quiz",
     )
     if quiz is None:
         return None
@@ -1408,7 +1774,7 @@ def cram_turn(ctx: "Context") -> Response | None:
                 ]
             )
             plan, _, _ = checks.run_json_card(
-                ctx.llm,
+                _hard_llm(ctx),
                 render_card("cram_plan", level),
                 user,
                 CramPlan,
@@ -1428,6 +1794,7 @@ def cram_turn(ctx: "Context") -> Response | None:
                         )
                     ]
                 ),
+                step="cram_plan",
             )
             if plan is None:
                 return None
@@ -1452,12 +1819,13 @@ def cram_turn(ctx: "Context") -> Response | None:
             ]
         )
         plan, _, _ = checks.run_json_card(
-            ctx.llm,
+            _hard_llm(ctx),
             render_card("cram_plan", level),
             user,
             CramPlan,
             lambda p: checks.check_cram_plan(p, sources, budget),
             lambda: cram_plan_from_passages(passages, budget, ctx.lang),
+            step="cram_plan",
         )
         if plan is None:
             return None
@@ -1579,7 +1947,7 @@ def _cram_reply(
         return f"{ideas}{tail}"
 
     text, failed, how = checks.run_text_card(
-        ctx.llm,
+        _hard_llm(ctx),
         render_card("cram_turn", level, turn),
         user,
         lambda t: checks.check_cram_turn(
@@ -1593,6 +1961,7 @@ def _cram_reply(
             last,
         ),
         fallback,
+        step=f"cram_turn:{turn}",
     )
     shown = row.current_unit + (1 if turn == "feedback" and next_point else 0)
     title = (next_point or point).title
@@ -1647,9 +2016,7 @@ def solve_turn(ctx: "Context") -> Response | None:
         # Ask "answer or learn?" when unknown and no files attached.
         if integrity == Integrity.unknown and not file_ids:
             return _ask_learn_intent(ctx)
-    if (
-        row.integrity != Integrity.graded.value and integrity_from_signals(text) == Integrity.graded
-    ):
+    if row.integrity != Integrity.graded.value and integrity_from_signals(text) == Integrity.graded:
         row.integrity = Integrity.graded.value  # graded signals later in the chat (CHT-18)
     if row.integrity == Integrity.unknown.value:
         intent = _choice(ctx, ChoicePurpose.learn_intent)
@@ -1712,6 +2079,7 @@ def build_solve_plan(ctx: "Context", row: LessonStateRow) -> SolvePlan | None:
         user,
         SolvePlan,
         lambda p: checks.check_solve_plan(p, sources) if sources else [],
+        step="solve_plan",
     )
     return plan
 
@@ -1741,6 +2109,7 @@ def judge_attempt(ctx: "Context", row: LessonStateRow, plan: SolvePlan) -> Solve
         user,
         SolveCheck,
         lambda c: checks.check_solve_check(c, ctx.request.text),
+        step="solve_check",
     )
     return result
 
@@ -1817,7 +2186,7 @@ def _solve_reply(
         return f"**{current.title}**\n\n{hint_text}\n\n{goal.check}?"
 
     text, failed, how = checks.run_text_card(
-        ctx.llm,
+        _hard_llm(ctx),
         render_card("solve_turn", level, turn),
         user,
         lambda t: checks.check_solve_turn(
@@ -1831,6 +2200,7 @@ def _solve_reply(
             files if turn == "try" else [],
         ),
         fallback,
+        step=f"solve_turn:{turn}",
     )
     if graded and wants_now and turn == "overview":
         text = f"{msg('graded_guide_only', ctx.lang)}\n\n{text}"
@@ -1941,6 +2311,7 @@ def general_turn(ctx: "Context") -> Response:
             ),
             None,
             rewrite_llm=_hard_llm(ctx),
+            step="general_question",
         )
         if "no_html" in failed:
             text, how = fallback(), "fallback"
@@ -1949,7 +2320,8 @@ def general_turn(ctx: "Context") -> Response:
     except Exception:
         log.exception("%s: unexpected error, using the fixed text", "general_question")
         text, how = fallback(), "fallback"
-    replies = _handlers.teacher_replies(ctx.request.text, ctx.lang, ctx.history)
+    asked = own_words(ctx.request.text, ctx.request.choice is not None)
+    replies = _handlers.teacher_replies(asked, ctx.lang, ctx.history)
     parts: list[MessagePart] = [TextPart()]
     linked = _matched_open_task(ctx)
     if ctx.urgency is not None and ctx.urgency.level == UrgencyLevel.near:
@@ -1994,6 +2366,33 @@ def general_turn(ctx: "Context") -> Response:
     )
 
 
+def support_turns(history: list[tuple[str, str]], text: str) -> int:
+    """How many stressed messages in a row this is, the current one included (support_stressed.md
+    §4, "Support turns so far")."""
+    turns = 1
+    for role, earlier in reversed(history):
+        if role != "user":
+            continue
+        if detect_mood(earlier) != "stressed":
+            break
+        turns += 1
+    return turns
+
+
+def needs_real_help(text: str, turns: int, level: LearnerLevel, situation: str) -> bool:
+    """`Suggest real help: yes` (support_stressed.md §4): feelings that last or isolate, a third
+    support turn in a row, or a child whose stress is not about workload. Was hard-coded "no"
+    (2026-11-29 Claude test, F6)."""
+    child = level in (LearnerLevel.primary, LearnerLevel.middle)
+    return bool(PERSISTENT.search(text)) or turns >= 3 or (child and situation != "workload")
+
+
+def real_help_line(level: LearnerLevel, lang: str) -> str:
+    """The fixed sentence that names a real person, added when the AI left it out."""
+    child = level in (LearnerLevel.primary, LearnerLevel.middle)
+    return msg("support_real_help_child" if child else "support_real_help", lang)
+
+
 def support_turn(ctx: "Context") -> Response:
     """Kind supporter answer when stressed with no study request (support_stressed.md, S12-S14)."""
     from src.planner import service as planner
@@ -2008,6 +2407,8 @@ def support_turn(ctx: "Context") -> Response:
     ]
     weak = planner.weak_topics(ctx.db, ctx.user)[:3]
     situation = detect_situation(ctx.request.text)
+    turns = support_turns(ctx.history, ctx.request.text)
+    suggest_help = needs_real_help(ctx.request.text, turns, level, situation)
     first_title = titles[0] if titles else ""
     urgency_str = (
         urgency_line(ctx.urgency, first_title) if ctx.urgency else "Urgency (from code): none"
@@ -2021,8 +2422,8 @@ def support_turn(ctx: "Context") -> Response:
             "Student mood: stressed",
             "Upcoming deadlines:\n" + ("\n".join(deadlines_desc) if deadlines_desc else "- none"),
             f"Weak topics: {', '.join(weak) if weak else 'none'}",
-            "Support turns so far: 1",
-            "Suggest real help: no",
+            f"Support turns so far: {turns}",
+            f"Suggest real help: {'yes' if suggest_help else 'no'}",
             _history(ctx),
             f"<message>{ctx.request.text}</message>",
         ]
@@ -2046,8 +2447,9 @@ def support_turn(ctx: "Context") -> Response:
             ctx.llm,
             render_card("support_stressed", level),
             user,
-            lambda t: checks.check_support(t, level, ctx.lang, titles),
+            lambda t: checks.check_support(t, level, ctx.lang, titles, suggest_help),
             None,
+            step="support_stressed",
         )
         if "no_html" in failed:
             text, how = fallback(), "fallback"
@@ -2056,6 +2458,9 @@ def support_turn(ctx: "Context") -> Response:
     except Exception:
         log.exception("%s: unexpected error, using the fixed text", "support_stressed")
         text, how = fallback(), "fallback"
+    if suggest_help and not checks.REAL_HELP[level].search(text):
+        # the one sentence about a real person is never left out, fixed texts included
+        text = f"{text.rstrip()} {real_help_line(level, ctx.lang)}"
     replies = list(SUPPORT_REPLIES[ctx.lang])
     if ctx.urgency is not None and ctx.urgency.level == UrgencyLevel.near:
         replies = ["Ôn nhanh" if ctx.lang == "vi" else "Quick review", *replies]
@@ -2094,6 +2499,7 @@ def schedule_interview_turn(ctx: "Context", slot: str, fallback_q: str) -> Respo
         ScheduleQuestion,
         lambda q: checks.check_schedule_question(q, slot, ctx.lang, level),
         lambda: ScheduleQuestion(question=default_q, quick_replies=[]),
+        step="schedule_interview",
     )
     assert sq is not None
     return Response(

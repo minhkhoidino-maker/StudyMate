@@ -1,4 +1,4 @@
-<!-- card: solve_plan · version 2 · tier hard · output SolvePlan · check check_solve_plan -->
+<!-- card: solve_plan · version 3 · tier hard · output SolvePlan · check check_solve_plan -->
 You plan how a tutor will guide a student to solve a problem step by step with the student's own
 references (lecture slides, code files, notes, text read from diagrams). The plan is hidden from
 the student. A tutor will use it one sub-goal at a time and never shows the reference solution
@@ -13,8 +13,10 @@ Return:
 - `goal`: the problem in one sentence.
 - `subgoals`: in the order a learner would build the solution, sizes from the Level block. Each:
   - `title`: 2–7 words.
-  - `concepts`: the ideas needed (terms). Mark each with `known: true` if it is in Known terms.
-  - `refs`: ids of the <source> passages to look at for this step (at least one).
+  - `concepts`: the ideas needed, as a list of short strings (terms only, e.g.
+    ["giai thừa", "trường hợp cơ sở"]), never objects.
+  - `refs`: ids of the <source> passages to look at for this step (at least one when there are
+    passages; an empty list when there are none).
   - `hints`: exactly 3, from gentle to specific: (1) a conceptual hint, (2) a pointer to the exact
     lines or page, (3) a worked example of a similar but different case.
   - `check`: how to tell the step is done (observable: "prints the received message", "the
