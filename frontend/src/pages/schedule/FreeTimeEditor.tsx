@@ -17,6 +17,7 @@ import { Field } from '../../components/ui/Field'
 import { Segmented, Select } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { TimeInput24 } from '../../components/ui/TimeInput'
+import { errorText } from '../../lib/apiError'
 import {
   addDays,
   formatTime,
@@ -162,7 +163,7 @@ export function FreeTimeEditor() {
       markPlanChanged()
       setMessage({ ok: true, text: t('freeTime.saved') })
     } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : t('common.error') })
+      setMessage({ ok: false, text: errorText(t, err) })
     }
   }
 
@@ -371,7 +372,7 @@ function Exceptions({
       setForm((prev) => ({ ...prev, label: '' }))
       markPlanChanged()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 

@@ -27,7 +27,7 @@ import { Chip, Select } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 import { shortDate } from '../../lib/dates'
 import { searchNotes } from '../../lib/notes'
-import { serverText } from '../../lib/apiError'
+import { errorText, serverText } from '../../lib/apiError'
 import { FileViewer } from './FileViewer'
 
 type Scope = { kind: 'all' } | { kind: 'folder'; id: number }
@@ -104,7 +104,7 @@ export default function LibraryPage() {
       } catch (err) {
         setUploadErrors((prev) => [
           ...prev,
-          `${file.name}: ${err instanceof Error ? err.message : ''}`,
+          `${file.name}: ${errorText(t, err)}`,
         ])
       }
     }
