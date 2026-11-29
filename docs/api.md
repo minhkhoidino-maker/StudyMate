@@ -156,7 +156,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /files/{id}/open | → StoredFile (updates `last_opened_at`, clears `needs_review`) | LIB-05 | ✅ |
 | PATCH | /files/{id} | StoredFileUpdate → StoredFile | LIB-04, LIB-07 | ✅ |
 | DELETE | /files/{id} | → 204 (removes chunks + FTS rows + disk file) | LIB-07 | ✅ |
-| GET | /files/{id}/download | → original bytes | LIB-07, LIB-05 | ✅ |
+| GET | /files/{id}/download | `?inline=true` → shown in the page (PDF and photos only; other types are always saved) · → original bytes | LIB-07, LIB-05 | ✅ |
 | GET | /files/{id}/pages/{page} | → PageText | LIB-05, CHT-03 | ✅ |
 | POST | /files/{id}/retry | → StoredFile 202 (only a `failed` file; otherwise 409 `FILE_NOT_FAILED`) | LIB-02 | ✅ |
 | GET | /files/{id}/summary | → FileSummary (generated once, cached) | LIB-08 | ✅ |

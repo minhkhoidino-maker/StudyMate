@@ -159,7 +159,7 @@ export function FileViewer({
 
       {tab === 'original' && isImage && (
         <img
-          src={downloadUrl(f.id)}
+          src={downloadUrl(f.id, true)}
           alt={f.name}
           className="max-h-[70vh] w-full rounded-md bg-surface-2 object-contain"
         />
@@ -168,7 +168,7 @@ export function FileViewer({
         <iframe
           key={`${f.id}:${page}`}
           title={f.name}
-          src={`${downloadUrl(f.id)}#page=${page}`}
+          src={`${downloadUrl(f.id, true)}#page=${page}`}
           className="h-[70vh] w-full rounded-md bg-surface-2"
         />
       )}
@@ -176,7 +176,14 @@ export function FileViewer({
         <PageNoteEditor key={`${fileId}:${page}`} fileId={fileId} page={page} />
       )}
       {tab === 'text' &&
-        (text.isLoading ? (
+        (f.status !== 'ready' ? (
+          // the text is read in the background; until then there is nothing to show here
+          <p className="rounded-md bg-surface-2 p-5 text-muted" aria-live="polite">
+            {f.status === 'failed'
+              ? `${t('library.failed')}${f.error ? `: ${f.error}` : ''}`
+              : t('library.textNotReady')}
+          </p>
+        ) : text.isLoading ? (
           <Loading />
         ) : text.isError ? (
           <ErrorState message={errorText(t, text.error)} />
@@ -191,7 +198,22 @@ export function FileViewer({
                 {parts[2]}
               </>
             ) : (
-              text.data?.text || <span className="text-muted">{t('library.emptyPage')}</span>
+              text.data?.text ||
+              (f.file_type === 'pdf' || isImage ? (
+                // slide decks and scans often have pages with no text layer (LIB-07)
+                <span className="flex flex-wrap items-center gap-2 text-muted">
+                  {t('library.emptyPageOriginal')}
+                  <button
+                    type="button"
+                    onClick={() => setTab('original')}
+                    className="pressable rounded-full bg-surface-3 px-3 py-1 text-sm text-ink hover:bg-surface"
+                  >
+                    {t('library.original')}
+                  </button>
+                </span>
+              ) : (
+                <span className="text-muted">{t('library.emptyPage')}</span>
+              ))
             )}
           </article>
         ))}
