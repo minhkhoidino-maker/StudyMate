@@ -51,7 +51,11 @@ def send_message(
     started = time.perf_counter()
     if body.conversation_id is None:
         title = body.text.strip()[:TITLE_CHARS] if user.save_chat_history else PRIVATE_TITLE
-        conv = ConversationRow(user_id=user.id, title=title or "Chat")
+        parent_id = None
+        if body.side_of is not None:  # CHT-19: a side chat hangs under a main conversation
+            main = get_owned_conversation(db, user, body.side_of)
+            parent_id = main.parent_id or main.id  # a side chat's side chat joins the same main
+        conv = ConversationRow(user_id=user.id, title=title or "Chat", parent_id=parent_id)
         db.add(conv)
         db.flush()
     else:

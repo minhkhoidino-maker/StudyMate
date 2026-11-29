@@ -42,7 +42,14 @@ from src.models.schemas import (
     TextPart,
     Urgency,
 )
-from src.models.tables import LessonStateRow, MessageRow, SafetyEventRow, StoredFileRow, UserRow
+from src.models.tables import (
+    ConversationRow,
+    LessonStateRow,
+    MessageRow,
+    SafetyEventRow,
+    StoredFileRow,
+    UserRow,
+)
 from src.orchestrator import handlers, teaching
 from src.orchestrator.memory import (
     GUIDED_MESSAGES,
@@ -51,6 +58,7 @@ from src.orchestrator.memory import (
     History,
     conversation_language,
     history_block,
+    main_chat_context,
     recent_messages,
 )
 from src.orchestrator.messages import LEVEL_NAMES, msg
@@ -322,8 +330,15 @@ def run(
     release_lock_before_llm(db, llm, hard_llm)
     if progress is not None:
         progress(ChatStreamStep.understanding)
-    if not request.guided and (
-        asks_to_be_taught(request.text) or _taught_earlier(db, request)
+    conv = db.get(ConversationRow, request.conversation_id) if request.conversation_id else None
+    main_id = conv.parent_id if conv is not None else None  # v1.22 (CHT-19): a side chat
+    side = main_id is not None
+    if side:  # never starts or moves a lesson: it answers an aside as a normal question
+        request = request.model_copy(update={"guided": False, "choice": None})
+    if (
+        not side
+        and not request.guided
+        and (asks_to_be_taught(request.text) or _taught_earlier(db, request))
     ):  # no toggle in the UI: the words (or an earlier "teach me") switch it on
         request = request.model_copy(update={"guided": True})
     if request.attached_file_ids and _attached_still_processing(db, user, request):
@@ -338,10 +353,12 @@ def run(
         )
     # v1.17 (CHT-17): a lesson, drill or solve session in progress keeps its card
     lesson = None
-    if user.save_chat_history:
+    if user.save_chat_history and not side:
         lesson = teaching.active_lesson(db, user.id, request.conversation_id)
     limit = GUIDED_MESSAGES if request.guided or lesson is not None else RECENT_MESSAGES
     history = recent_messages(db, request.conversation_id, request.text, limit)
+    if side and user.save_chat_history:  # read-only context: the main chat's last messages
+        history = [*main_chat_context(db, user.id, main_id), *history]
     # CHT-14: the file's own terms and titles never decide the reply language
     known = teaching.known_phrases(db, user.id, lesson, request.attached_file_ids)
     lang = conversation_language(request.text, history, user.language, known)
@@ -427,10 +444,15 @@ def run(
         Route.retrieval,
         Route.fallback,
     )
-    level_parts = teaching.refresh_level(ctx) if user.save_chat_history and teaching_starts else []
+    level_parts = (
+        teaching.refresh_level(ctx)
+        if user.save_chat_history and teaching_starts and not side
+        else []
+    )
     # Compute urgency/protocol for support & planner routes too.
-    if decision.route in (Route.explain, Route.retrieval, Route.fallback, Route.planner) or (
-        decision.route == Route.general and decision.reason == SUPPORT_REASON
+    if not side and (
+        decision.route in (Route.explain, Route.retrieval, Route.fallback, Route.planner)
+        or (decision.route == Route.general and decision.reason == SUPPORT_REASON)
     ):
         ctx.urgency = urgency_for(db, user, request)
         ctx.protocol = select_protocol(
@@ -445,7 +467,8 @@ def run(
             level=ctx.level,
             attached_kinds=attached_kinds(db, user, request.attached_file_ids),
         )
-    response = teaching.run_card(ctx)  # None: the card is not wired or cannot run here
+    # None: the card is not wired or cannot run here; a side chat has no protocol card
+    response = None if side else teaching.run_card(ctx)
     if response is None:
         response = HANDLERS[decision.route](ctx)
     teaching.touch(ctx.lesson)
