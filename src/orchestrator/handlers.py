@@ -952,7 +952,9 @@ def _exam_card(ctx: "Context", quiz: bool) -> Response:
     from src.exams import service as exams
 
     route = Route.quiz if quiz else Route.exam
-    exam, warnings = exams.parse_exam_request(ctx.db, ctx.user, ctx.request.text, quiz, ctx.llm)
+    exam, warnings = exams.parse_exam_request(
+        ctx.db, ctx.user, ctx.request.text, quiz, ctx.llm, ctx.request.attached_file_ids
+    )
     if exam is None:
         return Response(route=route, text=msg("ask_exam_source", ctx.lang))
     payload = {"exam": exam.model_dump(mode="json"), "warnings": warnings, "quiz": quiz}

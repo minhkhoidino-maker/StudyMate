@@ -1609,9 +1609,15 @@ def _exam_by_rules(db: Session, user: UserRow, text: str, files: list[StoredFile
 
 
 def parse_exam_request(
-    db: Session, user: UserRow, text: str, quiz: bool = False, llm=None
+    db: Session,
+    user: UserRow,
+    text: str,
+    quiz: bool = False,
+    llm=None,
+    attached: list[int] | None = None,
 ) -> tuple[ExamCreate | None, list[str]]:
-    """Exam settings from a chat message, or None when the source is unclear (EXM-15, CHT-06)."""
+    """Exam settings from a chat message, or None when the source is unclear (EXM-15, CHT-06).
+    Files attached to the message are the source when the message names none (2026-11-29)."""
     files = _ready_files(db, user)
     data = _exam_by_rules(db, user, text, files)
     warnings = _range_warnings(dict(data["settings"]))  # numbers as the student wrote them
@@ -1630,6 +1636,8 @@ def parse_exam_request(
             pass
     allowed = {f.id for f in files}
     data["source_file_ids"] = [i for i in data.get("source_file_ids") or [] if i in allowed]
+    if not data["source_file_ids"] and attached:
+        data["source_file_ids"] = [i for i in attached if i in allowed]
     own_courses = set(db.scalars(select(CourseRow.id).where(CourseRow.user_id == user.id)))
     if data.get("course_id") not in own_courses:
         data["course_id"] = None  # the AI named a course the student does not have (BUG-15)

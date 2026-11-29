@@ -44,7 +44,10 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
         _rx(
             r"\bquiz me\b",
             r"\btest me\b",
-            r"\b(đố|hỏi)\b.{0,10}\b(tôi|mình|em)\b",
+            r"\bđố\b.{0,10}\b(tôi|mình|em)\b",
+            # "hỏi mình vài câu" is a quiz; "hỏi mình chỗ nào chưa hiểu" asks what is
+            # unclear (2026-11-29 test G5)
+            r"\bhỏi\b.{0,10}\b(tôi|mình|em)\b(?!.{0,40}\b(chưa|không|ko|hông)\s+hiểu)",
             r"\bkiểm tra\b.{0,10}\b(tôi|mình|em)\b.{0,20}\b(nhanh|thử)\b",
         ),
     ),
