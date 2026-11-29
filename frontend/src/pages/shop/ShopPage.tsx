@@ -7,6 +7,7 @@ import { useBuyItem, useEquip, useShop, type ShopItem, type Wallet } from '../..
 import { Mascot } from '../../components/Mascot'
 import { Button } from '../../components/ui/Button'
 import { ErrorState, Loading } from '../../components/ui/States'
+import { errorText } from '../../lib/apiError'
 import { shortDate } from '../../lib/dates'
 
 const STREAK_STEP = 10 // same as src/progress/rewards.py
@@ -39,7 +40,12 @@ export default function ShopPage() {
 
   if (shop.isLoading) return <Loading />
   if (shop.isError || !shop.data)
-    return <ErrorState onRetry={() => void shop.refetch()} message={shop.error?.message} />
+    return (
+      <ErrorState
+        onRetry={() => void shop.refetch()}
+        message={shop.error ? errorText(t, shop.error) : undefined}
+      />
+    )
 
   const { items, wallet } = shop.data
   const owned = new Map(wallet.owned.map((o) => [o.item_id, o.quantity]))
@@ -130,7 +136,7 @@ export default function ShopPage() {
             ? t('shop.notEnough', {
                 missing: (error.details as { missing?: number })?.missing ?? 0,
               })
-            : error.message}
+            : errorText(t, error)}
         </p>
       )}
 
