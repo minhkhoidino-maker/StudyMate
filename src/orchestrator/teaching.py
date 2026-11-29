@@ -111,7 +111,7 @@ from src.orchestrator.messages import (
     SUPPORT_REPLIES,
     msg,
 )
-from src.orchestrator.next_steps import topic_of
+from src.orchestrator.next_steps import own_words, topic_of
 from src.orchestrator.protocols import (
     definition_mode,
     integrity_from_signals,
@@ -2320,7 +2320,8 @@ def general_turn(ctx: "Context") -> Response:
     except Exception:
         log.exception("%s: unexpected error, using the fixed text", "general_question")
         text, how = fallback(), "fallback"
-    replies = _handlers.teacher_replies(ctx.request.text, ctx.lang, ctx.history)
+    asked = own_words(ctx.request.text, ctx.request.choice is not None)
+    replies = _handlers.teacher_replies(asked, ctx.lang, ctx.history)
     parts: list[MessagePart] = [TextPart()]
     linked = _matched_open_task(ctx)
     if ctx.urgency is not None and ctx.urgency.level == UrgencyLevel.near:

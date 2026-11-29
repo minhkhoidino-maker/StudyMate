@@ -44,7 +44,7 @@ from src.orchestrator.memory import (
     last_student_texts,
 )
 from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REPLIES, msg
-from src.orchestrator.next_steps import teacher_replies, topic_of, topic_with_history
+from src.orchestrator.next_steps import own_words, teacher_replies, topic_of, topic_with_history
 from src.orchestrator.protocols import definition_mode, render_card
 from src.orchestrator.rules import (
     ANSWER_REASON,
@@ -185,7 +185,8 @@ def answer_question(ctx: "Context") -> Response:
     mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
     if ctx.request.guided:
         return guided_answer(ctx, hits, mood)
-    replies = teacher_replies(ctx.request.text, ctx.lang, ctx.history)  # next steps, by code
+    asked = own_words(ctx.request.text, ctx.request.choice is not None)
+    replies = teacher_replies(asked, ctx.lang, ctx.history)  # next steps, by code
     if not use_files and _has_files(ctx):
         replies = [*replies, _search_files_reply(ctx)]
     if hits:
@@ -256,7 +257,8 @@ def _has_files(ctx: "Context") -> bool:
 
 def _search_files_reply(ctx: "Context") -> str:
     """The button that asks the same question again from the student's files (CHT-07)."""
-    topic = topic_with_history(ctx.request.text, ctx.history)
+    asked = own_words(ctx.request.text, ctx.request.choice is not None)
+    topic = topic_with_history(asked, ctx.history)
     if topic:
         return msg("search_files_topic", ctx.lang, topic=topic)
     return msg("search_files", ctx.lang)

@@ -61,6 +61,13 @@ def topic_of(question: str) -> str:
     return text
 
 
+def own_words(text: str, pressed_chip: bool) -> str:
+    """The student's own words to take a topic from: '' after a pressed chip, whose label
+    ("Cần đáp án ngay") is not a topic, so the earlier message's topic is used (CHT-18,
+    2026-11-29 Claude test, F8: "Ví dụ thực tế về Cần đáp án ngay")."""
+    return "" if pressed_chip else text
+
+
 def topic_with_history(question: str, history: History | None = None) -> str:
     """The question's topic, or the topic of the student's latest earlier message that has one."""
     return topic_of(question) or next(
