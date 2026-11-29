@@ -123,7 +123,7 @@ from src.retrieval.search import search
 from src.safeguards import protocol_checks as checks
 from src.safeguards.policy import dominant_language
 from src.safeguards.source_tag import source_tag
-from src.safeguards.wellbeing import detect_situation
+from src.safeguards.wellbeing import PERSISTENT, detect_mood, detect_situation
 
 if TYPE_CHECKING:
     from src.orchestrator.pipeline import Context
@@ -2365,6 +2365,33 @@ def general_turn(ctx: "Context") -> Response:
     )
 
 
+def support_turns(history: list[tuple[str, str]], text: str) -> int:
+    """How many stressed messages in a row this is, the current one included (support_stressed.md
+    §4, "Support turns so far")."""
+    turns = 1
+    for role, earlier in reversed(history):
+        if role != "user":
+            continue
+        if detect_mood(earlier) != "stressed":
+            break
+        turns += 1
+    return turns
+
+
+def needs_real_help(text: str, turns: int, level: LearnerLevel, situation: str) -> bool:
+    """`Suggest real help: yes` (support_stressed.md §4): feelings that last or isolate, a third
+    support turn in a row, or a child whose stress is not about workload. Was hard-coded "no"
+    (2026-11-29 Claude test, F6)."""
+    child = level in (LearnerLevel.primary, LearnerLevel.middle)
+    return bool(PERSISTENT.search(text)) or turns >= 3 or (child and situation != "workload")
+
+
+def real_help_line(level: LearnerLevel, lang: str) -> str:
+    """The fixed sentence that names a real person, added when the AI left it out."""
+    child = level in (LearnerLevel.primary, LearnerLevel.middle)
+    return msg("support_real_help_child" if child else "support_real_help", lang)
+
+
 def support_turn(ctx: "Context") -> Response:
     """Kind supporter answer when stressed with no study request (support_stressed.md, S12-S14)."""
     from src.planner import service as planner
@@ -2379,6 +2406,8 @@ def support_turn(ctx: "Context") -> Response:
     ]
     weak = planner.weak_topics(ctx.db, ctx.user)[:3]
     situation = detect_situation(ctx.request.text)
+    turns = support_turns(ctx.history, ctx.request.text)
+    suggest_help = needs_real_help(ctx.request.text, turns, level, situation)
     first_title = titles[0] if titles else ""
     urgency_str = (
         urgency_line(ctx.urgency, first_title) if ctx.urgency else "Urgency (from code): none"
@@ -2392,8 +2421,8 @@ def support_turn(ctx: "Context") -> Response:
             "Student mood: stressed",
             "Upcoming deadlines:\n" + ("\n".join(deadlines_desc) if deadlines_desc else "- none"),
             f"Weak topics: {', '.join(weak) if weak else 'none'}",
-            "Support turns so far: 1",
-            "Suggest real help: no",
+            f"Support turns so far: {turns}",
+            f"Suggest real help: {'yes' if suggest_help else 'no'}",
             _history(ctx),
             f"<message>{ctx.request.text}</message>",
         ]
@@ -2417,7 +2446,7 @@ def support_turn(ctx: "Context") -> Response:
             ctx.llm,
             render_card("support_stressed", level),
             user,
-            lambda t: checks.check_support(t, level, ctx.lang, titles),
+            lambda t: checks.check_support(t, level, ctx.lang, titles, suggest_help),
             None,
             step="support_stressed",
         )
@@ -2428,6 +2457,9 @@ def support_turn(ctx: "Context") -> Response:
     except Exception:
         log.exception("%s: unexpected error, using the fixed text", "support_stressed")
         text, how = fallback(), "fallback"
+    if suggest_help and not checks.REAL_HELP[level].search(text):
+        # the one sentence about a real person is never left out, fixed texts included
+        text = f"{text.rstrip()} {real_help_line(level, ctx.lang)}"
     replies = list(SUPPORT_REPLIES[ctx.lang])
     if ctx.urgency is not None and ctx.urgency.level == UrgencyLevel.near:
         replies = ["Ôn nhanh" if ctx.lang == "vi" else "Quick review", *replies]

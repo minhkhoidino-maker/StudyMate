@@ -273,6 +273,20 @@ MESSAGES: dict[str, dict[str, str]] = {
             'Bấm "Thử lại" sau một phút, mình sẽ học tiếp từ đây nhé.'
         ),
     },
+    "support_real_help": {
+        "en": (
+            "If this keeps going, talk to a friend, your family or the university's counselling "
+            "service too; you don't have to carry it alone."
+        ),
+        "vi": (
+            "Nếu cảm giác này kéo dài, bạn hãy kể thêm với bạn bè, gia đình hoặc phòng tư vấn tâm "
+            "lý của trường nhé, bạn không phải chịu một mình."
+        ),
+    },
+    "support_real_help_child": {
+        "en": "Please also tell a parent or a teacher you trust about it.",
+        "vi": "Em hãy kể chuyện này với bố mẹ hoặc thầy cô em tin nhé.",
+    },
     "lesson_answer_noted": {
         "en": (
             "Thanks, I've noted your answer. I can't say more about it without giving the "

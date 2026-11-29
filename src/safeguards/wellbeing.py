@@ -22,6 +22,12 @@ STRESSED = re.compile(  # \b: "khoảng" (about) is not "hoảng" (panic), 2026-
     r"falling behind|too much work)",
     re.IGNORECASE,
 )
+# support_stressed.md §4: feelings that last or isolate, so the supporter names a real person
+PERSISTENT = re.compile(
+    r"\b(lâu rồi|mấy tuần|nhiều tuần|mỗi ngày|ngày nào cũng|không ngủ được|mất ngủ|không ăn|"
+    r"chẳng ai|không ai|một mình|for weeks|every day|can'?t sleep|no one|nobody|alone)\b",
+    re.IGNORECASE,
+)
 # What happened, so the supporter answers that instead of guessing (IDEA-004)
 BAD_GRADE = re.compile(
     r"(điểm\s+(kém|thấp|tệ|xấu)|bị\s+\d+([.,]\d+)?\s+điểm|được\s+(có\s+)?\d+([.,]\d+)?\s+điểm|"
