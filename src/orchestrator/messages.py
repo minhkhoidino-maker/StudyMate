@@ -315,6 +315,47 @@ MESSAGES: dict[str, dict[str, str]] = {
             'Bấm "Thử lại" sau một phút, mình sẽ học tiếp từ đây nhé.'
         ),
     },
+    "support_real_help": {
+        "en": (
+            "If this keeps going, talk to a friend, your family or the university's counselling "
+            "service too; you don't have to carry it alone."
+        ),
+        "vi": (
+            "Nếu cảm giác này kéo dài, bạn hãy kể thêm với bạn bè, gia đình hoặc phòng tư vấn tâm "
+            "lý của trường nhé, bạn không phải chịu một mình."
+        ),
+    },
+    "support_real_help_child": {
+        "en": "Please also tell a parent or a teacher you trust about it.",
+        "vi": "Em hãy kể chuyện này với bố mẹ hoặc thầy cô em tin nhé.",
+    },
+    "course_what": {
+        "en": "Which subject should the course be about?",
+        "vi": "Bạn muốn mình soạn giáo trình cho môn nào?",
+    },
+    "course_intro": {
+        "en": (
+            "Here is a starter course on {subject}, written from {count} web pages (not from "
+            'your files). Check it against your official textbook; press "Save to Library" '
+            "to keep it and learn it step by step."
+        ),
+        "vi": (
+            "Đây là giáo trình nhập môn {subject}, soạn từ {count} trang trên mạng (không lấy "
+            'từ tài liệu của bạn). Hãy đối chiếu với giáo trình chính thức; bấm "Lưu vào Thư '
+            'viện" để giữ lại và học từng bước.'
+        ),
+    },
+    "lesson_answer_noted": {
+        "en": (
+            "Thanks, I've noted your answer. I can't say more about it without giving the "
+            'answer away, so press "Next step" when you are ready, or ask me about the part '
+            "you are unsure of."
+        ),
+        "vi": (
+            "Mình ghi nhận câu trả lời của bạn rồi. Nói thêm lúc này thì sẽ lộ đáp án, nên khi "
+            'sẵn sàng bạn bấm "Sang bước tiếp", hoặc hỏi mình chỗ bạn còn chưa chắc nhé.'
+        ),
+    },
     "lesson_done": {
         "en": "That's the whole lesson. What you covered:",
         "vi": "Xong cả bài rồi. Những gì bạn đã học:",

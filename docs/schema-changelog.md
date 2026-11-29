@@ -3,6 +3,28 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.24, 2026-11-30 (Khoa, M4, with Claude Code): save a course written from the web
+
+From Khoa's chat test (B1: "hãy lên mạng soạn cho mình một giáo trình để học" got one search
+and "không thể soạn trọn một giáo trình"). Additive, no table change: an action card's payload is
+already a JSON dict. Marked `# v1.24` in the code (numbered v1.23 in the PR; renumbered by the lead at merge because v1.22 was taken). The feature is in the next PR
+(`m2/cht-16-web-course`). **Needs the lead's review.**
+
+| Change | Why (use case) |
+|---|---|
+| `ActionType.course_save` | The chat writes a course (chapters, key points, examples, [W] links) from several web searches and shows it with a "Save to Library" card. Payload: `title`, `file_name`, `folder` ("Giáo trình tự soạn"), `markdown`, `sources`. Nothing is stored until the student presses the button (AGENTS.md 6.9); the page then uploads the Markdown through the existing `POST /files`, so it can be learned with the lesson mode like any file (CHT-16, IDEA-001) |
+
+## v1.23, 2026-11-30 (Khoa, M4, with Claude Code): OpenDocument slides
+
+From Khoa's chat test (a lecture saved as `.odp` from LibreOffice Impress was refused with
+`415 FILE_TYPE_NOT_ALLOWED`). Additive, no table change: `StoredFile.file_type` is already a
+string. Marked `# v1.23` in the code (numbered v1.22 in the PR; renumbered by the lead at merge). The parser is in the next PR (`m2/lib-02-odp`); this one
+only allows the type. **Needs the lead's review.**
+
+| Change | Why (use case) |
+|---|---|
+| `ALLOWED_FILE_TYPES` + `"odp"` | Students who use LibreOffice (free, common on school PCs) can upload slides without converting them to `.pptx` first; read with the standard library (`zipfile` + `content.xml`), no new dependency (LIB-01, LIB-02) |
+
 ## v1.22, 2026-11-29 (Khôi, lead): schedule drafts from chat, side chats
 
 For the lead's bug reports of 2026-11-29: a date change asked in chat redid the whole plan, and

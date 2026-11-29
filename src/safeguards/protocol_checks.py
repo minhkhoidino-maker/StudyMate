@@ -301,10 +301,13 @@ def lesson_turn_rules(
     reveal: bool = False,
     attempt: str = "",
     known_terms: Iterable[str] = (),
+    shown: str = "",
 ) -> tuple[list[str], list[str]]:
     """lesson_unit v3: (rules that need a rewrite, style notes). The language is checked on the
     prose without the file's own terms; an answer turn must not give away the expected answer
-    beyond what the student already wrote (`attempt`)."""
+    beyond what the student already wrote (`attempt`) or already read in this lesson (`shown`:
+    the earlier tutor turns). Without `shown`, repeating the lesson's own example counted as a
+    leak and every answer turn was thrown away (2026-11-29 Claude test, F1)."""
     level = _level(level)
     terms = [t.term for t in sub_unit.terms]
     known = [*terms, *known_terms]
@@ -320,7 +323,7 @@ def lesson_turn_rules(
     elif not low <= words <= high:
         notes.append("length")
     if turn == "answer" and not reveal:
-        tried = set(re.findall(r"\w+", attempt.lower()))
+        tried = set(re.findall(r"\w+", f"{attempt} {shown}".lower()))
         for q in sub_unit.check_questions:
             expected = [w for w in re.findall(r"\w+", q.expected_answer.lower()) if len(w) > 3]
             new = " ".join(w for w in expected if w not in tried)  # content words only

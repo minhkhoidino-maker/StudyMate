@@ -1527,7 +1527,7 @@ export interface paths {
         };
         /**
          * List Conversations
-         * @description List conversations, pinned first then newest (CHT-08).
+         * @description List conversations, pinned first then newest; side chats are not listed (CHT-08, CHT-19).
          */
         get: operations["list_conversations_api_v1_conversations_get"];
         put?: never;
@@ -1550,6 +1550,26 @@ export interface paths {
          * @description Messages of one conversation, oldest first (CHT-08).
          */
         get: operations["list_messages_api_v1_conversations__conversation_id__messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/conversations/{conversation_id}/side": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Side Chats
+         * @description The side chats of one main conversation, newest first (CHT-19).
+         */
+        get: operations["list_side_chats_api_v1_chat_conversations__conversation_id__side_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1938,7 +1958,7 @@ export interface components {
          * ActionType
          * @enum {string}
          */
-        ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick" | "session_create" | "schedule_draft";
+        ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick" | "session_create" | "schedule_draft" | "course_save";
         /** AiCallTrace */
         AiCallTrace: {
             /** Step */
@@ -7487,6 +7507,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Message"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_side_chats_api_v1_chat_conversations__conversation_id__side_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: number;
+            };
+            cookie?: {
+                sm_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"][];
                 };
             };
             /** @description Validation Error */

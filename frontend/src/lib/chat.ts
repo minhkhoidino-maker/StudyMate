@@ -73,9 +73,18 @@ export function groupSources(sources: SourceRef[]): SourceGroup[] {
   return [...groups.values()]
 }
 
+/** encodeURIComponent leaves ( ) ' ! * as they are; a ")" from a passage of code ended the
+ *  Markdown link early and the rest of the URL showed as text (2026-11-29). */
+function encodeForLink(text: string): string {
+  return encodeURIComponent(text).replace(
+    /[()'!*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
+}
+
 /** Where a page of a file opens in the Library, with the passage highlighted (CHT-03). */
 export function sourceHref(source: SourceRef): string {
-  const hl = encodeURIComponent((source.snippet ?? '').slice(0, 160))
+  const hl = encodeForLink((source.snippet ?? '').slice(0, 160))
   return `/library?file=${source.file_id}&page=${source.page}&hl=${hl}`
 }
 

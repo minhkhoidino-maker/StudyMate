@@ -17,6 +17,8 @@ from src.core.config import get_settings
 
 GROQ_URL = "https://api.groq.com/openai/v1"
 MISTRAL_URL = "https://api.mistral.ai/v1"
+ANTHROPIC_URL = "https://api.anthropic.com/v1"
+JSON_REMINDER = "Reply with only the JSON object described above: no other text, no code fence."
 
 
 class OpenAICompatClient(LLMClient):
@@ -254,6 +256,28 @@ def _working_model(provider: str, api_key: str, free_only: bool, tried: list[int
     raise LLMError("LLM_UNAVAILABLE", f"No {provider} model answered. " + " | ".join(errors))
 
 
+class AnthropicClient(OpenAICompatClient):
+    """Claude (default Haiku) as an everyday provider in LLM_PROVIDER, for every feature, not
+    only the hard teaching steps (ADR 0016 update 2026-11-29). Reuses HARD_LLM_API_KEY when
+    ANTHROPIC_API_KEY is empty. Claude rejects `temperature` and ignores response_format."""
+
+    name = "anthropic"
+    send_temperature = False
+    json_mode = False
+
+    def _config(self) -> tuple[str, str, str]:
+        s = get_settings()
+        return ANTHROPIC_URL, s.ANTHROPIC_API_KEY or s.HARD_LLM_API_KEY, s.ANTHROPIC_MODEL
+
+    def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        # Without response_format, Haiku followed a card's last line ("Plain sentences, no
+        # Markdown") over the JSON instruction at the top and answered in prose, so every
+        # explain_why call failed validation (2026-11-29). The reminder goes last.
+        if json_mode:
+            user = f"{user}\n\n{JSON_REMINDER}"
+        return super()._raw_text(system, user, json_mode)
+
+
 class OpenRouterClient(OpenAICompatClient):
     """OpenRouter as a team provider; OPENROUTER_MODEL empty = the best free model, chosen the
     first time OpenRouter is actually asked (ADR 0007)."""
@@ -330,7 +354,7 @@ def _http_error(name: str, reply: httpx.Response) -> str:
 USER_KEY_URLS = {
     "openai": "https://api.openai.com/v1",
     "openrouter": "https://openrouter.ai/api/v1",
-    "anthropic": "https://api.anthropic.com/v1",
+    "anthropic": ANTHROPIC_URL,
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
     "groq": GROQ_URL,
     "mistral": MISTRAL_URL,

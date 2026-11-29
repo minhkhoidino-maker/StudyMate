@@ -208,7 +208,7 @@ export default function LibraryPage() {
             type="file"
             multiple
             // Accept code files alongside docs and images.
-            accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.kt,.php,.rb,.sql,.sh"
+            accept=".pdf,.docx,.pptx,.odp,.txt,.md,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.kt,.php,.rb,.sql,.sh"
             className="sr-only"
             onChange={(e) => {
               if (e.target.files) void uploadAll(e.target.files)

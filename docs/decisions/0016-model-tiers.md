@@ -55,6 +55,25 @@ every time, while every "cheap" teaching turn hit free providers that were all o
 - **Cost guard**: a failed lesson plan is asked again only on "Try again" or a diagnostic chip,
   never on every following message.
 
+## Update 2026-11-29 (lead's request, through Khoa): Claude Haiku for everyday steps too
+
+The lead asked for the everyday steps (chat answers, routing, planner, exams, library summaries)
+to run on Claude Haiku as well, not only the teaching steps.
+
+- **A new provider `anthropic`** joins the free list of ADR 0007. A machine that wants it puts it
+  first: `LLM_PROVIDER=anthropic,groq,gemini`. Every cheap step then asks Claude first and falls
+  back to the next provider when Claude fails or the key is missing, like any other provider.
+- **Key and model:** `ANTHROPIC_API_KEY` (empty = `HARD_LLM_API_KEY`, the same Anthropic key) and
+  `ANTHROPIC_MODEL` (empty = `claude-haiku-5-5`, the cheapest and fastest Claude). Like the hard
+  tier, it sends no `temperature` and no `response_format`.
+- **Off by default:** `config.py` keeps `LLM_PROVIDER=stub` and the hard tier on
+  `claude-sonnet-5-5`; each `.env` decides. A machine may also set `HARD_LLM_MODEL` to Haiku to
+  put the teaching steps on Haiku.
+- **Visible:** "Why this answer?" shows `anthropic claude-haiku-5-5` for these calls; the usage
+  page counts them under "Anthropic (Claude)".
+- **Cost:** every message is paid; the free providers stay in the list only as fallback. The
+  hard tier's `HARD_LLM_TOKEN_CAP` does not cover this provider.
+
 ## Options considered
 - **One strong model for everything**: too expensive for a class project and slower for short
   replies.

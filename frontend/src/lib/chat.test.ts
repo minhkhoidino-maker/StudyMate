@@ -110,6 +110,17 @@ describe('linkCitations (CHT-01)', () => {
     )
   })
 
+  it('keeps the link whole when the passage has brackets of code', () => {
+    // 2026-11-29: "add(Fraction p1, Fraction p2)" ended the Markdown link at its ")" and the
+    // rest of the URL showed as text in the answer
+    const snippet = "Fraction add(Fraction p1, Fraction p2); it's *new*!"
+    const code = [{ file_id: 11, file_name: 'OOP-02-Object and Class.pdf', page: 10, snippet }]
+    const out = linkCitations('x [OOP-02-Object and Class.pdf, p. 10].', code, 'tr. {{page}}')
+    const link = /^x \[tr\. 10\]\(([^)\s]+) "OOP-02-Object and Class\.pdf"\)\.$/.exec(out)
+    expect(link).not.toBeNull()
+    expect(new URLSearchParams(link![1].split('?')[1]).get('hl')).toBe(snippet)
+  })
+
   it('leaves links, code and other brackets alone', () => {
     const text = '[docs](https://x.y) `[a.pdf, p. 1]` [note]'
     expect(linkCitations(text, sources, 'p. {{page}}')).toBe(text)

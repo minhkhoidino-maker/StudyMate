@@ -42,6 +42,7 @@ ALLOWED_FILE_TYPES = (
     "pdf",
     "docx",
     "pptx",
+    "odp",  # v1.23: OpenDocument slides (LibreOffice Impress), LIB-01
     "txt",
     "md",
     "png",
@@ -49,7 +50,7 @@ ALLOWED_FILE_TYPES = (
     "jpeg",
     "webp",
     *CODE_FILE_TYPES,
-)  # LIB-01; v1.17: + code files (LIB-14)
+)  # LIB-01; v1.17: + code files (LIB-14); v1.23: + odp
 IMAGE_FILE_TYPES = ("png", "jpg", "jpeg", "webp")  # v1.2: LIB-13 photos, read by the AI
 
 
@@ -214,6 +215,8 @@ class ActionType(str, Enum):  # v1.1: typed action cards in chat
     session_create = "session_create"  # v1.17: one new study session, confirm first
     # v1.22: one change shown on the schedule at once, saved only by its Save button (ADR 0019)
     schedule_draft = "schedule_draft"
+    # v1.24: CHT-16 a course written from web sources; "Save to Library" stores it as a .md file
+    course_save = "course_save"
 
 
 class ChatActionOp(str, Enum):  # v1.8: what a chat message asks to change (CHT-02)
