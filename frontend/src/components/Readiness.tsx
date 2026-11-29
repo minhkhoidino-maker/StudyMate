@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { useStartAttempt, useWeakTopicExam } from '../api/hooks/exams'
 import { useReadiness, type CourseReadiness } from '../api/hooks/progress'
+import { errorText } from '../lib/apiError'
 
 const WEAK_BELOW = 0.7 // same line as the weak-topic exam (EXM-20)
 
@@ -96,7 +97,7 @@ export function Readiness() {
                 <p role="alert" className="text-sm">
                   {error instanceof ApiError && error.code === 'NO_WEAK_TOPICS'
                     ? t('exams.weakNone')
-                    : error.message}
+                    : errorText(t, error)}
                 </p>
               )}
             </li>

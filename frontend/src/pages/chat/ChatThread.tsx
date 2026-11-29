@@ -277,7 +277,7 @@ export function ChatThread({
         setUploaded((prev) => ({ ...prev, [stored.id]: stored.name }))
         setAttached((prev) => (prev.includes(stored.id) ? prev : [...prev, stored.id]))
       } catch (error) {
-        setUploadError(`${file.name}: ${(error as Error).message}`)
+        setUploadError(`${file.name}: ${errorText(t, error)}`)
       }
     }
   }
