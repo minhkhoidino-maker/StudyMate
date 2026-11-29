@@ -74,3 +74,21 @@ def test_when_claude_fails_the_next_provider_answers(settings, monkeypatch) -> N
     client = FallbackClient(["anthropic", "stub"])
     assert client.generate_text("sys", "hello")
     assert client.answered_by == "stub"
+
+
+def test_a_json_request_ends_with_a_json_reminder(settings, monkeypatch) -> None:
+    """Without response_format Haiku sometimes followed a card's "plain sentences" line and
+    answered in prose; the reminder goes last in the user message (2026-11-29)."""
+    settings(ANTHROPIC_API_KEY="k", ANTHROPIC_MODEL="")
+    sent: list[dict] = []
+
+    def fake_post(url: str, json: dict, headers: dict, timeout: float) -> _Reply:
+        sent.append(json)
+        return _Reply()
+
+    monkeypatch.setattr(openai_compat.httpx, "post", fake_post)
+    client = AnthropicClient()
+    client._raw_text("sys", "question", json_mode=True)
+    assert sent[-1]["messages"][-1]["content"].endswith(openai_compat.JSON_REMINDER)
+    client._raw_text("sys", "question", json_mode=False)
+    assert sent[-1]["messages"][-1]["content"] == "question"
