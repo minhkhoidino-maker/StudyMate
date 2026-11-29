@@ -471,7 +471,7 @@ function QuickAdd({ courses }: { courses: Course[] }) {
       setOpen(false)
       setSaved(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 
