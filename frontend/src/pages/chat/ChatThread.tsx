@@ -7,6 +7,7 @@ import {
   Wrench,
   GraduationCap,
   Info,
+  MessageSquareQuote,
   Mic,
   Paperclip,
   ThumbsDown,
@@ -32,7 +33,7 @@ import { useMe } from '../../api/hooks/auth'
 import { useFiles, useUploadFile } from '../../api/hooks/library'
 import { Mascot } from '../../components/Mascot'
 import { ErrorState } from '../../components/ui/States'
-import { hostOf, showsSources } from '../../lib/chat'
+import { hostOf, quoteOf, showsSources } from '../../lib/chat'
 import { DUR, EASE_OUT, fastIn, fastOut } from '../../lib/motion'
 import { markFreshDrafts } from '../../api/hooks/scheduleDrafts'
 import { ActionCardView } from './ActionCards'
@@ -66,6 +67,15 @@ type Props = {
   startRequest?: { id: number; text: string } | null
   /** CHT-17: open the lesson tab (the "See the plan" link of a unit progress line) */
   onOpenTree?: () => void
+  /** CHT-19: this thread is a side chat of the main conversation with this id; the first
+   *  message starts it (`side_of`), then it continues on its own conversation */
+  sideOf?: number
+  /** CHT-19: fill the composer with a draft and focus it (a quoted answer, or "Bring to main") */
+  draft?: { id: number; text: string } | null
+  /** CHT-19: show "Ask in side chat" on each stored answer; gets the quoted answer as a draft */
+  onAskSide?: (quote: string) => void
+  /** CHT-19: the latest answer of this thread (when it arrives or the chat is reopened) */
+  onAnswer?: (text: string) => void
 }
 
 /** A message rises from the composer (docs/agents/agent2/assets-motion.md, Chat). */
@@ -136,11 +146,17 @@ export function ChatThread({
   choiceRequest = null,
   startRequest = null,
   onOpenTree,
+  sideOf,
+  draft = null,
+  onAskSide,
+  onAnswer,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [conversationId, setConversationId] = useState<number | null>(initialId)
   const [turns, setTurns] = useState<Turn[]>([])
-  const [text, setText] = useState(() => initialText ?? readPref(DRAFT_KEY, ''))
+  const side = sideOf !== undefined
+  // a side chat keeps its own unsent text out of the main chat's saved draft (CHT-19)
+  const [text, setText] = useState(() => initialText ?? (side ? '' : readPref(DRAFT_KEY, '')))
   const [level, setLevel] = useState<Level>('normal')
   const [attached, setAttached] = useState<number[]>(initialFileId ? [initialFileId] : [])
   const [picking, setPicking] = useState(false)
@@ -204,6 +220,8 @@ export function ChatThread({
       const at = sentBefore.findIndex((e) => e.text === text)
       return at < 0 ? undefined : sentBefore.splice(at, 1)[0].files
     }
+    const lastAnswer = [...history.data].reverse().find((m) => m.role !== 'user')
+    if (lastAnswer) onAnswer?.(lastAnswer.text)
     setTurns(
       history.data.map((m) => ({
         role: m.role === 'user' ? 'user' : 'assistant',
@@ -232,18 +250,19 @@ export function ChatThread({
   }, [history.data])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(DRAFT_KEY, text) // ACC-04: unsent text survives a session timeout
-    } catch {
-      // storage blocked
-    }
+    if (!side)
+      try {
+        localStorage.setItem(DRAFT_KEY, text) // ACC-04: unsent text survives a session timeout
+      } catch {
+        // storage blocked
+      }
     // The box grows with the text up to its max height, then scrolls
     const box = input.current
     if (box) {
       box.style.height = 'auto'
       box.style.height = `${box.scrollHeight}px`
     }
-  }, [text])
+  }, [text, side])
 
   const streaming = send.live.text.length > 0 // CHT-01: scroll once when the answer starts
   useEffect(() => {
@@ -335,6 +354,7 @@ export function ChatThread({
     const body = {
       text: trimmed,
       conversation_id: conversationId,
+      side_of: conversationId === null && side ? sideOf : null, // CHT-19: the first message only
       page_context: pageContext,
       attached_file_ids: sentFiles.map((f) => f.id),
       explain_level: level,
@@ -365,6 +385,7 @@ export function ChatThread({
       onConversation?.(res.conversation_id)
     }
     void qc.invalidateQueries({ queryKey: ['lesson'] }) // the lesson tab follows each turn
+    onAnswer?.(res.text)
     const streamed = send.finishLive(res) // same update as the new turn: the text never blinks
     setTurns((prev) => [
       ...prev,
@@ -379,6 +400,14 @@ export function ChatThread({
     void submit(choiceRequest.label, choiceRequest.choice)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choiceRequest])
+
+  const lastDraft = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (!draft || lastDraft.current === draft.id) return
+    lastDraft.current = draft.id
+    setText(draft.text)
+    input.current?.focus()
+  }, [draft])
 
   const lastStart = useRef(startRequest?.id)
   useEffect(() => {
@@ -486,7 +515,26 @@ export function ChatThread({
               {t('chat.conversationGone')}
             </p>
           )}
-          {turns.length === 0 && !history.isLoading && (
+          {side && history.isLoading && initialId !== null && (
+            <p role="status" className="text-sm text-muted">
+              {t('common.loading')}
+            </p>
+          )}
+          {side && history.isError && !isMissingConversation(history.error) && (
+            <ErrorState
+              message={errorText(t, history.error)}
+              onRetry={() => void history.refetch()}
+            />
+          )}
+          {side && turns.length === 0 && !history.isLoading && !history.isError && (
+            <div className="flex flex-col items-center gap-3 py-6 text-center">
+              <span aria-hidden>
+                <Mascot size={56} mood="wink" />
+              </span>
+              <p className="text-sm text-muted">{t('chat.side.empty')}</p>
+            </div>
+          )}
+          {!side && turns.length === 0 && !history.isLoading && (
             <div
               className={`flex flex-col items-center gap-5 text-center ${compact ? 'py-4' : 'py-10'}`}
             >
@@ -627,6 +675,7 @@ export function ChatThread({
                       messageId={turn.messageId ?? null}
                       showWhy={showWhy}
                       alwaysVisible={i === lastAssistant}
+                      onAskSide={onAskSide ? () => onAskSide(quoteOf(turn.text)) : undefined}
                     />
                   )}
                 </div>
@@ -886,6 +935,7 @@ function AnswerFooter({
   messageId,
   showWhy,
   alwaysVisible,
+  onAskSide,
 }: {
   response: ChatResponse
   text: string
@@ -893,6 +943,8 @@ function AnswerFooter({
   showWhy: boolean
   /** The latest answer keeps its buttons visible; older ones show them on hover or focus. */
   alwaysVisible: boolean
+  /** CHT-19: open the side chat with this answer quoted */
+  onAskSide?: () => void
 }) {
   const { t } = useTranslation()
   const feedback = useFeedback()
@@ -934,6 +986,17 @@ function AnswerFooter({
             <Copy size={14} strokeWidth={1.5} aria-hidden />
           )}
         </button>
+        {onAskSide && messageId !== null && (
+          <button
+            type="button"
+            aria-label={t('chat.side.ask')}
+            title={t('chat.side.ask')}
+            onClick={onAskSide}
+            className="pressable grid size-7 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
+          >
+            <MessageSquareQuote size={14} strokeWidth={1.5} aria-hidden />
+          </button>
+        )}
         {messageId !== null && (
           <>
             <button
