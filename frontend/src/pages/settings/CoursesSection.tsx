@@ -7,6 +7,7 @@ import { useCourses, useCreateCourse, useUpdateCourse, type Course } from '../..
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Chip } from '../../components/ui/Form'
+import { errorText } from '../../lib/apiError'
 
 /** Course colours with a name each, so screen readers say "Blue", not "#4C6FFF". */
 const SWATCH_NAMES: Record<string, string> = {
@@ -35,7 +36,9 @@ export function CoursesSection({ compact = false }: { compact?: boolean }) {
   const createError =
     create.error instanceof ApiError && create.error.code === 'COURSE_CODE_TAKEN'
       ? t('settings.codeTaken', { code: form.code.trim() })
-      : create.error?.message
+      : create.error
+        ? errorText(t, create.error)
+        : undefined
 
   async function submit(e: FormEvent) {
     e.preventDefault()

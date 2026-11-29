@@ -19,6 +19,7 @@ import { PlanPreview } from '../../components/cards/PlanPreview'
 import { Button } from '../../components/ui/Button'
 import { DateInput } from '../../components/ui/DateInput'
 import { TimeInput24 } from '../../components/ui/TimeInput'
+import { errorText } from '../../lib/apiError'
 import { dateTime, formatTimeRange, fromMinutes, hhmm, shortDate, toMinutes } from '../../lib/dates'
 
 type Changes = { status?: string; deadline?: string | null; priority?: string | null }
@@ -28,11 +29,7 @@ type Move = { on_date: string; start: string | null; end: string | null }
 function useErrorText() {
   const { t } = useTranslation()
   return (e: unknown) =>
-    e instanceof ApiError && e.status === 404
-      ? t('chat.actions.gone')
-      : e instanceof Error
-        ? e.message
-        : t('common.error')
+    e instanceof ApiError && e.status === 404 ? t('chat.actions.gone') : errorText(t, e)
 }
 
 /** Shared frame: what changes, the buttons, then a status line once it is done. */
