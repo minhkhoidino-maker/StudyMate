@@ -34,6 +34,7 @@ import { Mascot } from '../../components/Mascot'
 import { ErrorState } from '../../components/ui/States'
 import { hostOf, showsSources } from '../../lib/chat'
 import { DUR, EASE_OUT, fastIn, fastOut } from '../../lib/motion'
+import { markFreshDrafts } from '../../api/hooks/scheduleDrafts'
 import { ActionCardView } from './ActionCards'
 import { ChatMarkdown } from './ChatMarkdown'
 import { knownParts, MessageParts } from './parts/MessageParts'
@@ -356,6 +357,7 @@ export function ChatThread({
       }
     }
     if (res.message_id) liveResponses.set(res.message_id, res)
+    markFreshDrafts(res) // ADR 0019: only this answer's drafts go on the schedule by themselves
     const talkId = res.conversation_id ?? conversationId
     if (talkId && sentFiles.length) rememberSentFiles(talkId, { text: trimmed, files: sentFiles })
     if (res.conversation_id && res.conversation_id !== conversationId) {

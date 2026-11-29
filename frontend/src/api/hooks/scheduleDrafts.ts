@@ -72,6 +72,29 @@ export function draftKey(draft: ScheduleDraft): string {
   ])
 }
 
+// Drafts of answers that arrived in this visit. Only these go on the schedule by themselves: a
+// card from an old chat may have been saved in another tab already, so it waits for a click.
+const fresh = new Set<string>()
+
+/** Remember the schedule_draft cards anywhere in a chat answer that just arrived (ADR 0019). */
+export function markFreshDrafts(response: unknown): void {
+  const walk = (value: unknown) => {
+    if (Array.isArray(value)) return value.forEach(walk)
+    if (value === null || typeof value !== 'object') return
+    const obj = value as Record<string, unknown>
+    if (obj.type === 'schedule_draft' && obj.payload && typeof obj.payload === 'object') {
+      fresh.add(draftKey(obj.payload as ScheduleDraft))
+    }
+    Object.values(obj).forEach(walk)
+  }
+  walk(response)
+}
+
+/** True when the draft came with an answer of this visit (see markFreshDrafts). */
+export function isFreshDraft(key: string): boolean {
+  return fresh.has(key)
+}
+
 /** Add a draft; the same draft (same card, shown again) is added only once, and never again once
  *  it was saved or undone. Returns true when it was added. */
 export function addDraft(draft: ScheduleDraft, key: string = draftKey(draft)): boolean {

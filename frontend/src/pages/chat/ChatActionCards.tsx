@@ -7,6 +7,7 @@ import { ApiError } from '../../api/client'
 import {
   addDraft,
   draftKey,
+  isFreshDraft,
   removeDraft,
   useDraftStatus,
   useSaveDrafts,
@@ -447,9 +448,11 @@ export function ScheduleDraftCard({ draft }: { draft: ScheduleDraft }) {
   const save = useSaveDrafts()
   const mine = stored.find((d) => d.id === id)
 
+  const fresh = isFreshDraft(id)
   useEffect(() => {
-    addDraft(draft, id)
-  }, [draft, id])
+    if (fresh) addDraft(draft, id) // an old chat's card waits for "Show on schedule"
+  }, [draft, id, fresh])
+  const waiting = !mine && status === 'pending' && !fresh
 
   const others = stored.length - (mine ? 1 : 0)
   const done =
@@ -466,12 +469,20 @@ export function ScheduleDraftCard({ draft }: { draft: ScheduleDraft }) {
       error={mine?.error ?? (save.isError ? errorText(t, save.error) : null)}
       footer={
         <>
-          <Button variant="secondary" onClick={() => removeDraft(id)} disabled={save.isPending}>
-            {t('scheduleDraft.undo')}
-          </Button>
-          <Button onClick={() => save.mutate()} disabled={save.isPending}>
-            {save.isPending ? t('scheduleDraft.saving') : t('scheduleDraft.save')}
-          </Button>
+          {waiting ? (
+            <Button variant="secondary" onClick={() => addDraft(draft, id)}>
+              {t('scheduleDraft.showAgain')}
+            </Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={() => removeDraft(id)} disabled={save.isPending}>
+                {t('scheduleDraft.undo')}
+              </Button>
+              <Button onClick={() => save.mutate()} disabled={save.isPending}>
+                {save.isPending ? t('scheduleDraft.saving') : t('scheduleDraft.save')}
+              </Button>
+            </>
+          )}
           <Link
             to="/schedule"
             className="pressable inline-flex h-10 items-center rounded-md px-3 text-sm font-semibold text-accent underline-offset-2 hover:underline"
@@ -483,7 +494,11 @@ export function ScheduleDraftCard({ draft }: { draft: ScheduleDraft }) {
     >
       <p className="font-medium">{draftSummary(t, draft, i18n.language)}</p>
       <p className="text-muted">
-        {others > 0 ? t('scheduleDraft.moreDrafts', { count: others }) : t('scheduleDraft.hint')}
+        {waiting
+          ? t('scheduleDraft.oldCard')
+          : others > 0
+            ? t('scheduleDraft.moreDrafts', { count: others })
+            : t('scheduleDraft.hint')}
       </p>
     </Frame>
   )

@@ -4,6 +4,8 @@ import {
   addDraft,
   clearDrafts,
   draftKey,
+  isFreshDraft,
+  markFreshDrafts,
   overlaySessions,
   overlayTasks,
   removeDraft,
@@ -35,6 +37,17 @@ function stored(...drafts: ScheduleDraft[]): StoredDraft[] {
 
 describe('schedule draft store (CHT-02)', () => {
   beforeEach(() => resetDraftsForTests())
+
+  it('marks only the drafts of an answer that just arrived as fresh, also inside a picker', () => {
+    const picker = {
+      type: 'task_pick',
+      payload: { options: [{ label: 'Lab 3', card: { type: 'schedule_draft', payload: move } }] },
+    }
+    expect(isFreshDraft(draftKey(move))).toBe(false)
+    markFreshDrafts({ action: picker, parts: [] })
+    expect(isFreshDraft(draftKey(move))).toBe(true)
+    expect(isFreshDraft(draftKey(done))).toBe(false)
+  })
 
   it('adds a draft once, however often its card is shown', () => {
     expect(addDraft(move)).toBe(true)

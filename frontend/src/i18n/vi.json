@@ -481,6 +481,8 @@
     "skipBadge": "Bỏ (nháp)",
     "oldPlace": "giờ cũ, đã dời trong bản nháp",
     "taskMarker": "Thay đổi chưa lưu",
+    "showAgain": "Hiện trên lịch",
+    "oldCard": "Đề xuất từ trước trong cuộc trò chuyện này. Có thể đã được lưu; hãy hiện trên lịch để kiểm tra.",
     "summary": {
       "session_move": "Dời «{{title}}» sang {{when}}",
       "session_skip": "Bỏ buổi «{{title}}»",
