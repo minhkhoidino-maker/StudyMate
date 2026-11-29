@@ -51,7 +51,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09); also a new busy or class slot whose planned sessions cannot be pushed to a later free time that day (SCH-03) |
 | SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
 | TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
-| FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/txt/md, a code file (py, js, ts, jsx, tsx, java, c, h, cpp, hpp, cs, go, rs, kt, php, rb, sql, sh) or png/jpg/jpeg/webp; an image whose signature is not a real image; a txt/md/code file that looks binary (NUL byte, or neither UTF-8 nor cp1258 text) (LIB-01, LIB-14) |
+| FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/odp/txt/md, a code file (py, js, ts, jsx, tsx, java, c, h, cpp, hpp, cs, go, rs, kt, php, rb, sql, sh) or png/jpg/jpeg/webp; an image whose signature is not a real image; a txt/md/code file that looks binary (NUL byte, or neither UTF-8 nor cp1258 text) (LIB-01, LIB-14) |
 | UNSUPPORTED_FILE | 415 | An answer photo that is not a real PNG/JPG/WEBP image (EXM-25) |
 | FILE_TOO_LARGE | 413 | > 20 MB (answer photos: > 8 MB) |
 | QUOTA_EXCEEDED | 413 | User storage full (LIB-09) |

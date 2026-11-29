@@ -3,7 +3,9 @@
 import hashlib
 import io
 import re
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 from docx import Document
 from docx.oxml.ns import qn
@@ -77,6 +79,31 @@ def _docx_pages(path: Path) -> list[str]:
     return pages if pages else [""]
 
 
+_DRAW = "{urn:oasis:names:tc:opendocument:xmlns:drawing:1.0}"
+_TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+MAX_ODP_XML_BYTES = 30_000_000  # content.xml unpacked; a bigger one is refused (zip bomb)
+
+
+def _odp_pages(path: Path) -> list[str]:
+    """OpenDocument slides (LibreOffice Impress, schema v1.22): one page per `draw:page`, its
+    paragraphs and headings in order, speaker notes included like pptx. Standard library only:
+    an .odp is a zip whose slides are in content.xml (LIB-02, 2026-11-29 test G7)."""
+    with zipfile.ZipFile(path) as archive:
+        info = archive.getinfo("content.xml")
+        if info.file_size > MAX_ODP_XML_BYTES:
+            raise ValueError("the slides are too large to read")
+        root = ElementTree.fromstring(archive.read(info))
+    pages = []
+    for page in root.iter(f"{_DRAW}page"):
+        lines = [
+            "".join(node.itertext()).strip()
+            for node in page.iter()
+            if node.tag in (f"{_TEXT}p", f"{_TEXT}h")
+        ]
+        pages.append(clean_text("\n".join(line for line in lines if line)))
+    return pages if pages else [""]
+
+
 def extract_pages(path: Path, file_type: str) -> list[str]:
     """Return the text of each page; index 0 = page 1 (LIB-02, LIB-05, LIB-13)."""
     if file_type in IMAGE_FILE_TYPES:
@@ -104,6 +131,9 @@ def extract_pages(path: Path, file_type: str) -> list[str]:
                 slide_text += slide.notes_slide.notes_text_frame.text + "\n"
             pages.append(clean_text(slide_text))
         return pages if pages else [""]
+
+    elif file_type == "odp":
+        return _odp_pages(path)
 
     elif file_type == "docx":
         return _docx_pages(path)
