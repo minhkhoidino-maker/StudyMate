@@ -1177,11 +1177,20 @@ def _teach(
         ]
     )
     known = known_phrases(ctx.db, ctx.user.id, row)
+    shown = "\n".join(t for role, t in ctx.history if role == "assistant")
     notes: list[str] = []
 
     def rules(text: str) -> list[str]:
         blocking, found = checks.lesson_turn_rules(
-            text, step, turn, level, ctx.lang, reveal, ctx.request.text, [*earlier, *known]
+            text,
+            step,
+            turn,
+            level,
+            ctx.lang,
+            reveal,
+            ctx.request.text,
+            [*earlier, *known],
+            shown=shown,
         )
         notes[:] = found
         return blocking
@@ -1212,6 +1221,17 @@ def _teach(
         response = _ai_unavailable(ctx, row, "lesson_turn_unavailable", parts)
         response.text = f"{intro}\n\n{response.text}".strip()
         return response
+    if turn == "answer" and failed == ["no_leak"]:
+        # The AI answered, but every version gave the expected answer away: say so honestly and
+        # let the student go on, instead of "AI unavailable" and a retry that re-teaches the step.
+        next_step = "Sang bước tiếp" if ctx.lang == "vi" else "Next step"
+        return _respond(
+            ctx,
+            msg("lesson_answer_noted", ctx.lang),
+            parts,
+            ["protocol:file_lesson", "lesson_unit:failed:no_leak"],
+            quick_replies=[next_step],
+        )
     if any(f in checks.LESSON_NEVER_SHOW for f in failed):
         return _ai_unavailable(ctx, row, "lesson_turn_unavailable", parts)
     passed = ["protocol:file_lesson", f"lesson_unit:{how}", f"lesson_turn:{turn}"]

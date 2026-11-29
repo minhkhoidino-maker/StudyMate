@@ -273,6 +273,17 @@ MESSAGES: dict[str, dict[str, str]] = {
             'Bấm "Thử lại" sau một phút, mình sẽ học tiếp từ đây nhé.'
         ),
     },
+    "lesson_answer_noted": {
+        "en": (
+            "Thanks, I've noted your answer. I can't say more about it without giving the "
+            'answer away, so press "Next step" when you are ready, or ask me about the part '
+            "you are unsure of."
+        ),
+        "vi": (
+            "Mình ghi nhận câu trả lời của bạn rồi. Nói thêm lúc này thì sẽ lộ đáp án, nên khi "
+            'sẵn sàng bạn bấm "Sang bước tiếp", hoặc hỏi mình chỗ bạn còn chưa chắc nhé.'
+        ),
+    },
     "lesson_done": {
         "en": "That's the whole lesson. What you covered:",
         "vi": "Xong cả bài rồi. Những gì bạn đã học:",
