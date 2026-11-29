@@ -3,6 +3,17 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.23, 2026-11-30 (Khoa, M4, with Claude Code): save a course written from the web
+
+From Khoa's chat test (B1: "hãy lên mạng soạn cho mình một giáo trình để học" got one search
+and "không thể soạn trọn một giáo trình"). Additive, no table change: an action card's payload is
+already a JSON dict. Marked `# v1.23` in the code. The feature is in the next PR
+(`m2/cht-16-web-course`). **Needs the lead's review.**
+
+| Change | Why (use case) |
+|---|---|
+| `ActionType.course_save` | The chat writes a course (chapters, key points, examples, [W] links) from several web searches and shows it with a "Save to Library" card. Payload: `title`, `file_name`, `folder` ("Giáo trình tự soạn"), `markdown`, `sources`. Nothing is stored until the student presses the button (AGENTS.md 6.9); the page then uploads the Markdown through the existing `POST /files`, so it can be learned with the lesson mode like any file (CHT-16, IDEA-001) |
+
 ## v1.22, 2026-11-30 (Khoa, M4, with Claude Code): OpenDocument slides
 
 From Khoa's chat test (a lecture saved as `.odp` from LibreOffice Impress was refused with

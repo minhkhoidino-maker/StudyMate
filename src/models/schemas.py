@@ -213,6 +213,8 @@ class ActionType(str, Enum):  # v1.1: typed action cards in chat
     session_change = "session_change"  # v1.8: CHT-02 move or skip a study session, confirm first
     task_pick = "task_pick"  # v1.8: CHT-02 several tasks match: the student picks one
     session_create = "session_create"  # v1.17: one new study session, confirm first
+    # v1.23: CHT-16 a course written from web sources; "Save to Library" stores it as a .md file
+    course_save = "course_save"
 
 
 class ChatActionOp(str, Enum):  # v1.8: what a chat message asks to change (CHT-02)

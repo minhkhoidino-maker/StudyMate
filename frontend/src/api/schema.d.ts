@@ -1934,7 +1934,7 @@ export interface components {
          * ActionType
          * @enum {string}
          */
-        ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick" | "session_create";
+        ActionType: "task_confirm" | "plan_preview" | "exam_settings" | "quiz" | "task_update" | "task_delete" | "session_change" | "task_pick" | "session_create" | "course_save";
         /** AiCallTrace */
         AiCallTrace: {
             /** Step */
