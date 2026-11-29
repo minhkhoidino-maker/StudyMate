@@ -308,6 +308,15 @@ def check_session_move(
     return reason if reason else (start, end)
 
 
+def _no_slot_reason(task: TaskRow | None, day: date, now: datetime) -> str:
+    """Why no free time was found on `day`: the task's deadline comes first, or no free time."""
+    if task is not None and task.deadline is not None:
+        due = task.deadline.astimezone(now.tzinfo) if now.tzinfo else task.deadline
+        if day >= due.date():
+            return "After the task's deadline"
+    return "No free time"
+
+
 def drafts_from_intent(
     db: Session, user: UserRow, intent: ChatTaskIntent, now: datetime
 ) -> tuple[list[tuple[str, ScheduleDraft]], str | None]:
@@ -352,7 +361,9 @@ def drafts_from_intent(
                 if intent.start is not None:
                     found = check_session_move(db, user, row, intent.on_date, intent.start, now)
                 else:
-                    found = propose_slot(db, user, row, intent.on_date, now) or "No free time"
+                    found = propose_slot(db, user, row, intent.on_date, now) or _no_slot_reason(
+                        tasks.get(row.task_id), intent.on_date, now
+                    )
                 if isinstance(found, str):
                     clash = found
                     continue
