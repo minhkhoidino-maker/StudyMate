@@ -385,12 +385,19 @@ def run(
             history=history,
             attached=bool(request.attached_file_ids),
         )
-    in_lesson = lesson is not None or (
-        request.choice is not None and request.choice.part_id in LESSON_CHOICES
-    )
-    lesson_step = decision.route in (Route.clarify, Route.fallback) or (
-        decision.route == Route.general
-        and decision.reason not in (DATE_REASON, CRISIS_REASON, SUPPORT_REASON)
+    chip = request.choice is not None and request.choice.part_id in LESSON_CHOICES
+    in_lesson = lesson is not None or chip
+    lesson_step = (
+        decision.route in (Route.clarify, Route.fallback)
+        or (
+            decision.route == Route.general
+            and decision.reason not in (DATE_REASON, CRISIS_REASON, SUPPORT_REASON)
+        )
+        # CHT-18: a pressed lesson chip ("Cần đáp án ngay") is the code's own option, not a
+        # request to judge; the LLM router declined it as cheating in one run of two (2026-11-29
+        # Claude test, F4). Code rules (injection, integrity words) still decline; graded work is
+        # still never solved in full by guided_solve.
+        or (chip and decision.route == Route.decline and decision.decided_by == "llm")
     )
     if in_lesson and lesson_step:  # "ok tiếp đi", an answer, a pressed chip: the next step
         decision.route = Route.explain
