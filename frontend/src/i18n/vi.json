@@ -248,7 +248,14 @@
       "createSession": "Thêm buổi học",
       "sessionCreated": "Đã thêm buổi học.",
       "pick": "Bạn muốn nói tới mục nào?",
-      "gone": "Mục này không còn nữa. Có thể nó đã được sửa ở nơi khác."
+      "gone": "Mục này không còn nữa. Có thể nó đã được sửa ở nơi khác.",
+      "course": {
+        "title": "Giáo trình: {{title}}",
+        "summary": "{{chapters}} chương, {{sources}} nguồn trên mạng. Lưu vào thư mục “{{folder}}” trong Thư viện để học từng bước, làm quiz và đề thi như tài liệu thường.",
+        "save": "Lưu vào Thư viện",
+        "saved": "Đã lưu vào thư mục “{{folder}}”.",
+        "open": "Mở trong Thư viện"
+      }
     },
     "dropHere": "Thả tệp vào đây để đính kèm",
     "attachedFiles": "Tệp đính kèm",
@@ -629,7 +636,7 @@
     "noResults": "Không tìm thấy tệp nào trong thư viện của bạn.",
     "score": "phù hợp {{score}}%",
     "emptyTitle": "Chưa có tệp nào",
-    "emptyBody": "Tải lên PDF, DOCX, PPTX, TXT, MD hoặc ảnh chụp ghi chú (PNG, JPG, WEBP, tối đa 20 MB). StudyMate trả lời và tạo bài kiểm tra từ chúng.",
+    "emptyBody": "Tải lên PDF, DOCX, PPTX, ODP, TXT, MD hoặc ảnh chụp ghi chú (PNG, JPG, WEBP, tối đa 20 MB). StudyMate trả lời và tạo bài kiểm tra từ chúng.",
     "needsReview": "Cần ôn lại",
     "pages_one": "{{count}} trang",
     "pages_other": "{{count}} trang",
@@ -1454,7 +1461,7 @@
       "aiNoOption": "AI chưa chọn được một trong các đáp án",
       "photosMaxMb": "Ảnh chụp tối đa {{mb}} MB",
       "filesMaxMb": "Tệp tối đa {{mb}} MB",
-      "allowedFileTypes": "Chỉ hỗ trợ PDF, DOCX, PPTX, TXT, MD, tệp mã nguồn và ảnh (PNG, JPG, WEBP)",
+      "allowedFileTypes": "Chỉ hỗ trợ PDF, DOCX, PPTX, ODP, TXT, MD, tệp mã nguồn và ảnh (PNG, JPG, WEBP)",
       "notRealImage": "Tệp này không phải ảnh PNG, JPG hoặc WEBP hợp lệ",
       "binaryNotAllowed": "Không chấp nhận tệp nhị phân dưới dạng văn bản hoặc mã nguồn",
       "keyModelUnknown": "Khóa này không dùng được mô hình '{{model}}'",

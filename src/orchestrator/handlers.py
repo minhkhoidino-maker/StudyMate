@@ -45,7 +45,7 @@ from src.orchestrator.memory import (
     last_student_texts,
 )
 from src.orchestrator.messages import GUIDED_REPLIES, QUICK_REPLIES, SUPPORT_REPLIES, msg
-from src.orchestrator.next_steps import teacher_replies, topic_of, topic_with_history
+from src.orchestrator.next_steps import own_words, teacher_replies, topic_of, topic_with_history
 from src.orchestrator.protocols import definition_mode, render_card
 from src.orchestrator.rules import (
     ANSWER_REASON,
@@ -53,6 +53,7 @@ from src.orchestrator.rules import (
     DATE_REASON,
     SUPPORT_REASON,
     asks_for_files,
+    asks_to_be_taught,
 )
 from src.retrieval.search import SNIPPET_CHARS, search
 from src.retrieval.web import WebSearchError, search_web, web_block, web_query
@@ -152,6 +153,23 @@ def _opening_passages(ctx: "Context", limit: int) -> list[SearchHit]:
     ]
 
 
+# A message about the attached file as a whole ("tóm tắt file này", "dạy mình phần 1",
+# "đọc file này giúp mình"): its first passages answer it when the search finds nothing
+_WHOLE_FILE = re.compile(
+    r"(tóm tắt|tổng quan|nội dung|ý chính|giới thiệu|\bđọc\b|summari[sz]e|overview|"
+    r"\bread\b|main points|file này|tài liệu này|slide này|this file|the file|"
+    r"\b(phần|chương|bài|mục|part|chapter|section|slide|trang|page)\s*\d+)",
+    re.IGNORECASE,
+)
+
+
+def about_whole_file(text: str) -> bool:
+    """True when a message asks about the attached file itself rather than a topic of its own
+    (CHT-07). "Định lý Pythagore là gì?" with an OOP file attached got the file's first pages
+    as sources and no answer (2026-11-29 test G4)."""
+    return bool(_WHOLE_FILE.search(text)) or asks_to_be_taught(text) or not topic_of(text)
+
+
 def answer_question(ctx: "Context") -> Response:
     """Answer from the user's files with citations; label general answers (CHT-01, CHT-07)."""
     settings = get_settings()
@@ -179,14 +197,15 @@ def answer_question(ctx: "Context") -> Response:
             file_ids=ctx.request.attached_file_ids or None,
         )
         hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
-    if not hits and ctx.request.attached_file_ids:  # "dạy mình phần 1": start of the file
-        hits = _opening_passages(ctx, settings.RETRIEVAL_TOP_K)
+    if not hits and ctx.request.attached_file_ids and about_whole_file(ctx.request.text):
+        hits = _opening_passages(ctx, settings.RETRIEVAL_TOP_K)  # "dạy mình phần 1"
     route = ctx.decision.route
     level = ctx.request.explain_level.value
     mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
     if ctx.request.guided:
         return guided_answer(ctx, hits, mood)
-    replies = teacher_replies(ctx.request.text, ctx.lang, ctx.history)  # next steps, by code
+    asked = own_words(ctx.request.text, ctx.request.choice is not None)
+    replies = teacher_replies(asked, ctx.lang, ctx.history)  # next steps, by code
     if not use_files and _has_files(ctx):
         replies = [*replies, _search_files_reply(ctx)]
     if hits:
@@ -208,13 +227,15 @@ def answer_question(ctx: "Context") -> Response:
             )
             text = f"{msg('ai_unavailable', ctx.lang)}\n\n{quotes}"
             checks = ["fallback_extractive", "sources_attached"]
-        return Response(
-            route=route,
-            text=text,
-            sources=_as_sources(hits),
-            checks_passed=checks,
-            quick_replies=replies,
-        )
+        if NOT_IN_SOURCES_CHECK not in checks:
+            return Response(
+                route=route,
+                text=text,
+                sources=_as_sources(hits),
+                checks_passed=checks,
+                quick_replies=replies,
+            )
+        use_files = True  # searched, nothing answers it: the general answer says so
     try:
         general, checks = compose_answer(
             ctx.llm,
@@ -239,6 +260,11 @@ def answer_question(ctx: "Context") -> Response:
 
 
 FOLLOW_UP_WORDS = 6  # a shorter message is searched together with the previous question
+# answer_with_sources.md: the passages the search found do not answer the question. Seen live
+# with meaning search: "Định lý Pythagore là gì?" scored above RETRIEVAL_MIN_SCORE on an OOP
+# lecture and got its pages as sources (2026-11-30)
+NOT_IN_SOURCES = "NOT_IN_SOURCES"
+NOT_IN_SOURCES_CHECK = "not_in_sources"
 
 
 def _has_files(ctx: "Context") -> bool:
@@ -257,7 +283,8 @@ def _has_files(ctx: "Context") -> bool:
 
 def _search_files_reply(ctx: "Context") -> str:
     """The button that asks the same question again from the student's files (CHT-07)."""
-    topic = topic_with_history(ctx.request.text, ctx.history)
+    asked = own_words(ctx.request.text, ctx.request.choice is not None)
+    topic = topic_with_history(asked, ctx.history)
     if topic:
         return msg("search_files_topic", ctx.lang, topic=topic)
     return msg("search_files", ctx.lang)
@@ -414,6 +441,8 @@ def compose_answer(
         return llm.generate_text(render_card(name) if card else load_prompt(name), user), checks
     system = render_card(name) if card else _with_protocol(name)
     text = _tidy(llm.generate_text(system, user))
+    if hits and NOT_IN_SOURCES in text:  # the passages found do not answer it (CHT-01)
+        return text, [NOT_IN_SOURCES_CHECK]
     if grading:  # a graded answer is short and has no explanation table to pass
         return text, checks
     failed = _failed_rules(text, level, lang, hits, previous)  # no_repeat: same as last time
@@ -611,8 +640,12 @@ def _general_instead(ctx: "Context", key: str, checks: list[str]) -> Response:
 def answer_from_web(ctx: "Context") -> Response:
     """Answer "tìm trên mạng ..." from web search results with [W1] links (IDEA-001 Phase 5,
     ADR 0011). Only the topic is sent to the search service; results are untrusted data."""
+    from src.orchestrator import course
+
+    if course.wants_course(ctx.request.text):  # CHT-16: "lên mạng soạn giáo trình môn …"
+        return course.answer_with_course(ctx)
     settings = get_settings()
-    query = web_query(ctx.request.text)
+    query = course.resolve_this_subject(web_query(ctx.request.text), ctx.history)
     if len(query.split()) < 2:  # "tìm trên mạng đi": search the topic of the chat
         query = " ".join(f"{topic_with_history('', ctx.history)} {query}".split())
     if not query:
@@ -1040,7 +1073,9 @@ def _exam_card(ctx: "Context", quiz: bool) -> Response:
     from src.exams import service as exams
 
     route = Route.quiz if quiz else Route.exam
-    exam, warnings = exams.parse_exam_request(ctx.db, ctx.user, ctx.request.text, quiz, ctx.llm)
+    exam, warnings = exams.parse_exam_request(
+        ctx.db, ctx.user, ctx.request.text, quiz, ctx.llm, ctx.request.attached_file_ids
+    )
     if exam is None:
         return Response(route=route, text=msg("ask_exam_source", ctx.lang))
     payload = {"exam": exam.model_dump(mode="json"), "warnings": warnings, "quiz": quiz}

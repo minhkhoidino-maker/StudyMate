@@ -56,10 +56,12 @@ from src.orchestrator.memory import (
     RECENT_MESSAGES,
     ROUTER_MESSAGES,
     History,
+    accepted_offer,
     conversation_language,
     history_block,
     main_chat_context,
     recent_messages,
+    with_offer,
 )
 from src.orchestrator.messages import LEVEL_NAMES, msg
 from src.orchestrator.protocols import (
@@ -305,6 +307,36 @@ def _taught_earlier(db: Session, request: Request) -> bool:
     return any(asks_to_be_taught(text) for text in texts)
 
 
+CARRIED_FILES = 3  # at most this many files of the last answer go on to a follow-up
+
+
+def files_of_last_answer(db: Session, user: UserRow, conversation_id: int | None) -> list[int]:
+    """The ready files the conversation's last answer was taken from (CHT-07, 2026-11-29 test
+    G2): "Mình chưa hiểu, giải thích dễ hơn" after a file answer was answered without the file,
+    because a file counted only for the message it was attached to (ADR 0010)."""
+    if conversation_id is None:
+        return []
+    last = db.scalar(
+        select(MessageRow)
+        .where(MessageRow.conversation_id == conversation_id, MessageRow.role == "assistant")
+        .order_by(MessageRow.id.desc())
+        .limit(1)
+    )
+    if last is None or not last.sources:
+        return []
+    wanted = list(dict.fromkeys(int(s["file_id"]) for s in last.sources if s.get("file_id")))
+    ready = set(
+        db.scalars(
+            select(StoredFileRow.id).where(
+                StoredFileRow.id.in_(wanted[:CARRIED_FILES]),
+                StoredFileRow.user_id == user.id,
+                StoredFileRow.status == FileStatus.ready.value,
+            )
+        )
+    )
+    return [i for i in wanted[:CARRIED_FILES] if i in ready]
+
+
 def _attached_still_processing(db: Session, user: UserRow, request: Request) -> bool:
     """Wait up to ATTACH_WAIT_S for the attached files to be read; True if one still is.
 
@@ -375,10 +407,17 @@ def run(
     history = recent_messages(db, request.conversation_id, request.text, limit)
     if side and user.save_chat_history:  # read-only context: the main chat's last messages
         history = [*main_chat_context(db, user.id, main_id), *history]
+    if not request.attached_file_ids and request.choice is None and lesson is None:
+        carried = files_of_last_answer(db, user, request.conversation_id)
+        if carried:  # CHT-07: a follow-up keeps the files the last answer came from
+            request = request.model_copy(update={"attached_file_ids": carried})
     # CHT-14: the file's own terms and titles never decide the reply language
     known = teaching.known_phrases(db, user.id, lesson, request.attached_file_ids)
     lang = conversation_language(request.text, history, user.language, known)
     level = LearnerLevel(user.learner_level) if user.learner_level else None
+    offer = None if lesson is not None or request.choice else accepted_offer(request.text, history)
+    if offer:  # "có" after "Bạn muốn mình gợi ý … không?": route and answer the offer
+        request = request.model_copy(update={"text": with_offer(request.text, offer, lang)})
     rules_decision = RouteDecision(route=Route.explain, confidence=1.0, decided_by="rules")
     if request.choice is not None and request.choice.part_id == "level":  # ACC-12 chip
         chip = Context(db, user, request, rules_decision, lang, llm, history, progress)
@@ -419,12 +458,19 @@ def run(
             attached=bool(request.attached_file_ids),
             page_context=request.page_context,
         )
-    in_lesson = lesson is not None or (
-        request.choice is not None and request.choice.part_id in LESSON_CHOICES
-    )
-    lesson_step = decision.route in (Route.clarify, Route.fallback) or (
-        decision.route == Route.general
-        and decision.reason not in (DATE_REASON, CRISIS_REASON, SUPPORT_REASON)
+    chip = request.choice is not None and request.choice.part_id in LESSON_CHOICES
+    in_lesson = lesson is not None or chip
+    lesson_step = (
+        decision.route in (Route.clarify, Route.fallback)
+        or (
+            decision.route == Route.general
+            and decision.reason not in (DATE_REASON, CRISIS_REASON, SUPPORT_REASON)
+        )
+        # CHT-18: a pressed lesson chip ("Cần đáp án ngay") is the code's own option, not a
+        # request to judge; the LLM router declined it as cheating in one run of two (2026-11-29
+        # Claude test, F4). Code rules (injection, integrity words) still decline; graded work is
+        # still never solved in full by guided_solve.
+        or (chip and decision.route == Route.decline and decision.decided_by == "llm")
     )
     if in_lesson and lesson_step:  # "ok tiếp đi", an answer, a pressed chip: the next step
         decision.route = Route.explain

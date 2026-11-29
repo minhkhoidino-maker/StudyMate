@@ -62,6 +62,8 @@ def provider_label(name: str) -> str:
     if name.startswith("hard-"):
         s = get_settings()
         return f"{s.HARD_LLM_PROVIDER or 'hard tier'} {s.HARD_LLM_MODEL}".strip()
+    if name == "anthropic":  # the everyday Claude provider: say which model answered
+        return f"anthropic {get_settings().ANTHROPIC_MODEL}"
     return name
 
 
@@ -295,6 +297,7 @@ PROVIDERS = (
     "cloudflare",
     "github",
     "openai",
+    "anthropic",
 )
 
 
@@ -308,7 +311,7 @@ def _provider(name: str) -> type[LLMClient]:
         from src.ai.stub import StubClient
 
         return StubClient
-    if name in ("groq", "mistral", "openrouter", "cloudflare", "github", "openai"):
+    if name in ("groq", "mistral", "openrouter", "cloudflare", "github", "openai", "anthropic"):
         from src.ai import openai_compat
 
         return {
@@ -318,6 +321,7 @@ def _provider(name: str) -> type[LLMClient]:
             "cloudflare": openai_compat.CloudflareClient,
             "github": openai_compat.GitHubModelsClient,
             "openai": openai_compat.OpenAICompatClient,
+            "anthropic": openai_compat.AnthropicClient,
         }[name]
     raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use one or more of: {', '.join(PROVIDERS)}.")
 

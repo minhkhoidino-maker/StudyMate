@@ -25,6 +25,7 @@ import { Button } from '../../components/ui/Button'
 import { ExamForm } from '../exams/ExamForm'
 import { QuestionInput } from '../exams/QuestionInput'
 import {
+  CourseSaveCard,
   PickCard,
   SessionChangeCard,
   ScheduleDraftCard,
@@ -91,6 +92,18 @@ export function ActionCardView({ card }: { card: ActionCard }) {
   }
   // CHT-02, ADR 0019: a small change as a draft; the schedule page shows it, Save writes it
   if (card.type === 'schedule_draft') return <ScheduleDraftCard draft={payload as ScheduleDraft} />
+  if (card.type === 'course_save') {
+    return (
+      <CourseSaveCard
+        title={String(payload.title ?? '')}
+        fileName={String(payload.file_name ?? 'giao-trinh.md')}
+        folder={String(payload.folder ?? '')}
+        markdown={String(payload.markdown ?? '')}
+        chapters={Number(payload.chapters ?? 0)}
+        sources={Array.isArray(payload.sources) ? payload.sources.length : 0}
+      />
+    )
+  }
   if (card.type === 'task_pick') {
     return (
       <PickCard
