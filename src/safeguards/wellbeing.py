@@ -12,8 +12,8 @@ CRISIS = re.compile(
     r"kết thúc cuộc đời|kill myself|suicid|end my life|want to die|self[- ]?harm|hurt myself)",
     re.IGNORECASE,
 )
-STRESSED = re.compile(
-    r"(buồn(?!\s*(ngủ|cười|tẻ))|tệ quá|chán quá|chán ghê|chán nản|tuyệt vọng|"
+STRESSED = re.compile(  # \b: "khoảng" (about) is not "hoảng" (panic), 2026-11-29 F3
+    r"\b(buồn(?!\s*(ngủ|cười|tẻ))|tệ quá|chán quá|chán ghê|chán nản|tuyệt vọng|"
     r"sad\b|feel(ing)?\s+(so\s+)?down|upset|"
     r"mệt quá|mệt mỏi|kiệt sức|nản|chán học|áp lực|căng thẳng|stress|lo lắng|lo quá|"
     r"sợ trượt|sợ rớt|hoảng(\s+quá)?|muốn bỏ cuộc|bỏ cuộc|"

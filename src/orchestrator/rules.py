@@ -60,7 +60,7 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
             r"\bdue\b.{0,30}\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|"
             r"saturday|sunday|next|on|in|\d)",
             r"\b(hạn nộp|deadline)\b",
-            r"\b(thêm|nộp)\b.{0,30}\b(bài tập|lab|báo cáo|đồ án|kiểm tra|bài thi)\b",
+            r"\b(thêm|nộp)\b.{0,30}\b(bài tập|lab|báo cáo|đồ án|kiểm tra|bài thi|task)\b",
         ),
     ),
     (
