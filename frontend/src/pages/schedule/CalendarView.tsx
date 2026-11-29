@@ -2,7 +2,6 @@ import { CalendarClock, Check, ClipboardCheck, Flag, Lock, Plus, Timer, Trash2 }
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ApiError } from '../../api/client'
 import {
   useCreateSession,
   useDeleteSession,
@@ -24,6 +23,7 @@ import { Field } from '../../components/ui/Field'
 import { Segmented, Select } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { TimeInput24 } from '../../components/ui/TimeInput'
+import { errorText } from '../../lib/apiError'
 import {
   addDays,
   formatHour,
@@ -260,7 +260,7 @@ function TimeGrid({
             body: { end: fromMinutes(currentEndMin) },
           })
         } catch (err) {
-          setError(err instanceof ApiError ? err.message : t('common.error'))
+          setError(errorText(t, err))
         }
       }
     }
@@ -314,7 +314,7 @@ function TimeGrid({
         },
       })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 
@@ -837,7 +837,7 @@ function SessionDialog({
       })
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 
@@ -1017,7 +1017,7 @@ function SlotDialog({
       })
       onClose()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 
@@ -1126,7 +1126,7 @@ function CreateSessionDialog({
       })
       onClose()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 

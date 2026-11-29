@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import type { Model } from '../../api/client'
 import { useCreateTask } from '../../api/hooks/planner'
 import { useCourses } from '../../api/hooks/settings'
+import { errorText } from '../../lib/apiError'
 import { fromLocalInput, toLocalInput } from '../../lib/dates'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
@@ -49,7 +50,7 @@ export function TaskConfirmCard({
       setSaved(true)
       onSaved?.()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'))
+      setError(errorText(t, e))
     }
   }
 
