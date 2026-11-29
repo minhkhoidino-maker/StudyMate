@@ -752,6 +752,7 @@ def _session_create_card(ctx: "Context", now: datetime) -> Response:
     )
 
 
+SCHEDULE_TURNS = 6  # recent turns the schedule edit reader sees, for follow-ups (ADR 0019)
 _CLASH_VI = {
     "Outside your free time": "giờ đó nằm ngoài thời gian rảnh của bạn",
     "Overlaps another session": "trùng với một buổi học khác",
@@ -856,7 +857,15 @@ def plan_by_chat(ctx: "Context") -> Response:
     if not plan_request and actions.detect_op(text) == ChatActionOp.progress:
         return progress_answer(ctx)  # numbers by code, no AI needed (PRG-01)
     if not plan_request:
-        read = actions.read_schedule_edit(ctx.db, ctx.user, ctx.llm, text, now, ctx.lang)
+        read = actions.read_schedule_edit(
+            ctx.db,
+            ctx.user,
+            ctx.llm,
+            text,
+            now,
+            ctx.lang,
+            context=history_block(ctx.history[-SCHEDULE_TURNS:]),  # follow-ups keep the item
+        )
         if read is not None:
             if read.op is not None:
                 return schedule_edit_response(ctx, read, now)

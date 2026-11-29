@@ -241,18 +241,26 @@ def schedule_list(
 
 
 def read_schedule_edit(
-    db: Session, user: UserRow, llm: LLMClient, text: str, now: datetime, lang: str
+    db: Session,
+    user: UserRow,
+    llm: LLMClient,
+    text: str,
+    now: datetime,
+    lang: str,
+    context: str = "",
 ) -> ChatTaskIntent | None:
     """Ask the AI which task or session a message changes; None when the AI is unavailable.
 
     Ids that are not in the student's own list are dropped; the caller then asks which item
-    (never plans). `op` None: the message is not an edit of an existing item.
+    (never plans). `op` None: the message is not an edit of an existing item. `context` is the
+    recent conversation as tagged data, so a follow-up ("vậy 21h nhé") keeps the item and day.
     """
     listing, tasks, sessions = schedule_list(db, user, now)
+    recent = f"{context}\n" if context else ""
     request = (
         f"today: {now:%Y-%m-%d} {_WEEKDAY_EN[now.weekday()]} ({get_settings().APP_TIMEZONE}), "
         f"time zone offset {now:%z}\nreply language: {lang}\n{listing}\n"
-        f"<message>{text}</message>"
+        f"{recent}<message>{text}</message>"
     )
     try:
         intent = llm.generate_json(load_prompt("schedule_edit"), request, ChatTaskIntent)

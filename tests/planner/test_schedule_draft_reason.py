@@ -23,3 +23,22 @@ def test_day_of_or_after_the_deadline_names_the_deadline() -> None:
 def test_day_before_the_deadline_is_no_free_time() -> None:
     assert _no_slot_reason(TASK, date(2026, 12, 2), NOW) == "No free time"
     assert _no_slot_reason(None, date(2026, 12, 2), NOW) == "No free time"
+
+
+def test_the_ai_reader_sees_the_recent_conversation(monkeypatch) -> None:
+    """A follow-up ("vậy 21h nhé") is read with the turns before it (browser check 2026-11-29)."""
+    from src.models.schemas import ChatTaskIntent
+    from src.planner import chat_actions
+
+    sent: list[str] = []
+
+    class FakeLLM:
+        def generate_json(self, system: str, user: str, schema: type) -> ChatTaskIntent:
+            sent.append(user)
+            return ChatTaskIntent(op=None)
+
+    monkeypatch.setattr(chat_actions, "schedule_list", lambda db, user, now: ("T1 Lab 3", [], []))
+    context = '<recent_conversation>\n<turn role="student">chuyển buổi lab 3 sang thứ 6 lúc 19h'
+    chat_actions.read_schedule_edit(None, None, FakeLLM(), "vậy 21h nhé", NOW, "vi", context)
+    assert "chuyển buổi lab 3 sang thứ 6" in sent[0]
+    assert sent[0].index("recent_conversation") < sent[0].index("<message>vậy 21h nhé")
