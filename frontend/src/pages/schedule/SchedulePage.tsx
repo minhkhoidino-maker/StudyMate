@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router'
 
 import { useCurrentPlan, useGeneratePlan, useTasks, type StudyPlan } from '../../api/hooks/planner'
 import { PlanPreview } from '../../components/cards/PlanPreview'
+import { ScheduleDraftBar } from '../../components/cards/ScheduleDraftBar'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Segmented } from '../../components/ui/Form'
@@ -209,6 +210,8 @@ export default function SchedulePage() {
         ]}
       />
 
+      {/* ADR 0019: at the top, so it covers neither the evening hours nor the Ask button */}
+      <ScheduleDraftBar />
       {tab === 'calendar' && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">

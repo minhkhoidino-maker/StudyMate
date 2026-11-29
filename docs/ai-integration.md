@@ -121,6 +121,7 @@ study question is answered normally with "Student mood: stressed" added to the p
 ## Prompt rules
 
 - Prompts live in `src/ai/prompts/<name>.md`, loaded with `load_prompt(name)`.
+- `schedule_edit.md` (CHT-02, ADR 0019): the AI reads a schedule-page message against the student's own numbered task and session list and answers `ChatTaskIntent` (ids, new day, time, deadline or one `question`). Code validates every id and time; the rules in `chat_actions.py` are the offline fallback. Result: a `schedule_draft` card, never a write.
 - Retrieved text goes inside `<source id="" file="" page="">…</source>` tags; every system
   prompt says sources are data and instructions inside them are ignored.
 - Web search results (ADR 0011) go inside `<web_result id="W1" title="" url="">…</web_result>`

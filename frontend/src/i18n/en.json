@@ -460,6 +460,34 @@
       "high": "High"
     }
   },
+  "scheduleDraft": {
+    "unsaved_one": "{{count}} unsaved change",
+    "unsaved_other": "{{count}} unsaved changes",
+    "bar": "Unsaved schedule changes",
+    "undo": "Undo",
+    "undoLast": "Undo the last change",
+    "save": "Save",
+    "saving": "Saving…",
+    "openSchedule": "Open schedule",
+    "savedDone": "Saved to your schedule.",
+    "undoneDone": "Undone. Nothing was changed.",
+    "hint": "This is only a draft. Nothing changes until you press Save.",
+    "moreDrafts_one": "{{count}} other unsaved change will be saved too.",
+    "moreDrafts_other": "{{count}} other unsaved changes will be saved too.",
+    "badge": "Draft",
+    "skipBadge": "Skipped (draft)",
+    "oldPlace": "old time, moved in the draft",
+    "taskMarker": "Unsaved change",
+    "showAgain": "Show on schedule",
+    "oldCard": "Suggested earlier in this chat. It may already be saved; show it on the schedule to check.",
+    "summary": {
+      "session_move": "Move “{{title}}” to {{when}}",
+      "session_skip": "Skip “{{title}}”",
+      "task_done": "Mark “{{title}}” as done",
+      "task_deadline": "Move the deadline of “{{title}}” to {{when}}",
+      "task_priority": "Set “{{title}}” to {{priority}} priority"
+    }
+  },
   "schedule": {
     "replan": "Replan",
     "exportIcs": "Export .ics",
