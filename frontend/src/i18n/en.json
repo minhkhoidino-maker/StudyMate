@@ -619,6 +619,8 @@
     "nextPage": "Next page",
     "pageOf": "Page {{page}} of {{pages}}",
     "emptyPage": "No text on this page.",
+    "textNotReady": "Still reading this file… The original can be opened now.",
+    "emptyPageOriginal": "This page has no text to show (often a picture or a slide). Open the original to see it.",
     "sourceGone": "This source is no longer available.",
     "note": "Your note for this page (only on this device)",
     "notePlaceholder": "Write a private note…",

@@ -643,6 +643,8 @@
     "nextPage": "Trang tiếp theo",
     "pageOf": "Trang {{page}} trên {{pages}}",
     "emptyPage": "Không có văn bản trên trang này.",
+    "textNotReady": "Đang đọc tệp này… Bạn có thể mở bản gốc ngay bây giờ.",
+    "emptyPageOriginal": "Trang này không có chữ để hiển thị (thường là hình hoặc slide). Mở bản gốc để xem.",
     "sourceGone": "Nguồn này không còn khả dụng.",
     "note": "Ghi chú của bạn cho trang này (chỉ lưu trên thiết bị này)",
     "notePlaceholder": "Viết ghi chú riêng…",
