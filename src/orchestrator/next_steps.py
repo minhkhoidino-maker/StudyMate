@@ -19,7 +19,7 @@ FILLER = set(
     # how to explain or what to do with the file, not a subject (2026-11-29 test G3: chips
     # "Ví dụ thực tế về dễ hơn", "… về Đọc file giúp")
     "dễ đơn giản rõ chậm ngắn gọn kĩ chi tiết hiểu đọc xem coi tóm tắt file tài liệu slide "
-    "simpler easier slowly read summarize summarise file slides".split()
+    "hỏi chỗ nào simpler easier slowly read summarize summarise file slides".split()
 )
 # A request tacked on after the subject: "class và object, cho ví dụ code C++"
 _REQUEST_TAIL = re.compile(r"[,?.]\s*(và\s+)?(cho|kèm|có|lấy|viết|give|with|and)\b.*$", re.I)

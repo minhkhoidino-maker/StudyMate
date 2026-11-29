@@ -226,13 +226,15 @@ def answer_question(ctx: "Context") -> Response:
             )
             text = f"{msg('ai_unavailable', ctx.lang)}\n\n{quotes}"
             checks = ["fallback_extractive", "sources_attached"]
-        return Response(
-            route=route,
-            text=text,
-            sources=_as_sources(hits),
-            checks_passed=checks,
-            quick_replies=replies,
-        )
+        if NOT_IN_SOURCES_CHECK not in checks:
+            return Response(
+                route=route,
+                text=text,
+                sources=_as_sources(hits),
+                checks_passed=checks,
+                quick_replies=replies,
+            )
+        use_files = True  # searched, nothing answers it: the general answer says so
     try:
         general, checks = compose_answer(
             ctx.llm,
@@ -257,6 +259,11 @@ def answer_question(ctx: "Context") -> Response:
 
 
 FOLLOW_UP_WORDS = 6  # a shorter message is searched together with the previous question
+# answer_with_sources.md: the passages the search found do not answer the question. Seen live
+# with meaning search: "Định lý Pythagore là gì?" scored above RETRIEVAL_MIN_SCORE on an OOP
+# lecture and got its pages as sources (2026-11-30)
+NOT_IN_SOURCES = "NOT_IN_SOURCES"
+NOT_IN_SOURCES_CHECK = "not_in_sources"
 
 
 def _has_files(ctx: "Context") -> bool:
@@ -433,6 +440,8 @@ def compose_answer(
         return llm.generate_text(render_card(name) if card else load_prompt(name), user), checks
     system = render_card(name) if card else _with_protocol(name)
     text = _tidy(llm.generate_text(system, user))
+    if hits and NOT_IN_SOURCES in text:  # the passages found do not answer it (CHT-01)
+        return text, [NOT_IN_SOURCES_CHECK]
     if grading:  # a graded answer is short and has no explanation table to pass
         return text, checks
     failed = _failed_rules(text, level, lang, hits, previous)  # no_repeat: same as last time
