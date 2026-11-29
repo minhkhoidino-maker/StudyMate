@@ -49,9 +49,11 @@ from src.orchestrator.memory import (
     RECENT_MESSAGES,
     ROUTER_MESSAGES,
     History,
+    accepted_offer,
     conversation_language,
     history_block,
     recent_messages,
+    with_offer,
 )
 from src.orchestrator.messages import LEVEL_NAMES, msg
 from src.orchestrator.protocols import (
@@ -346,6 +348,9 @@ def run(
     known = teaching.known_phrases(db, user.id, lesson, request.attached_file_ids)
     lang = conversation_language(request.text, history, user.language, known)
     level = LearnerLevel(user.learner_level) if user.learner_level else None
+    offer = None if lesson is not None or request.choice else accepted_offer(request.text, history)
+    if offer:  # "có" after "Bạn muốn mình gợi ý … không?": route and answer the offer
+        request = request.model_copy(update={"text": with_offer(request.text, offer, lang)})
     rules_decision = RouteDecision(route=Route.explain, confidence=1.0, decided_by="rules")
     if request.choice is not None and request.choice.part_id == "level":  # ACC-12 chip
         chip = Context(db, user, request, rules_decision, lang, llm, history, progress)

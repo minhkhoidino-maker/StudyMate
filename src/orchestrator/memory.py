@@ -57,6 +57,34 @@ def _without_label(text: str) -> str:
     return text
 
 
+# A short "yes" that accepts what the tutor just offered ("Bạn muốn mình gợi ý … không?" -> "có")
+_SHORT_YES = re.compile(
+    r"^\s*(có|co|ừ|ừm|uh|ok|oke|okay|được|đc|dc|vâng|dạ|muốn|yes|yeah|yep|sure|please)"
+    r"(\s+(chứ|nha|nhé|nhe|luôn|đi|ạ|ah|please|thanks))*\s*[.!]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def accepted_offer(text: str, history: History) -> str | None:
+    """The tutor's last question when the student's whole message only says yes to it, else
+    None. Without it "có" reached the router alone and got "Bạn muốn làm gì?" (2026-11-29)."""
+    if not history or not _SHORT_YES.match(text):
+        return None
+    last = next((t for role, t in reversed(history) if role == "assistant"), "")
+    lines = [line.strip() for line in last.splitlines() if line.strip()]
+    if not lines or not lines[-1].endswith("?"):
+        return None
+    return lines[-1][-300:]
+
+
+def with_offer(text: str, offer: str, lang: str) -> str:
+    """The student's "yes" with the question it answers, so routing and the answer see both."""
+    said = text.strip().rstrip(".!")
+    if lang == "vi":
+        return f'{said} (trả lời câu hỏi: "{offer}")'
+    return f'{said} (answering: "{offer}")'
+
+
 def recent_messages(db: Session, conversation_id: int, current_text: str, limit: int) -> History:
     """The last `limit` messages before the current one, oldest first, in full (without the
     "not from your files" label). `history_block` cuts them when they go into a prompt."""
