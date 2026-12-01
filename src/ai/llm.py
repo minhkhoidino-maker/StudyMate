@@ -12,6 +12,8 @@ Every method raises LLMError (code LLM_UNAVAILABLE or LLM_BAD_OUTPUT) instead of
 errors, so callers have exactly one failure type to turn into a fallback path.
 """
 
+import io
+import itertools
 import json
 import threading
 from collections.abc import Callable, Iterator
@@ -33,6 +35,53 @@ _collected: ContextVar[list["LLMClient"] | None] = ContextVar("llm_collected", d
 # safe when several requests run at once.
 _hard_tokens_used: int = 0
 _hard_lock = threading.Lock()
+# CHT-11/CHT-14: the teaching step an AI call belongs to ("lesson_plan", "lesson_unit:teach"),
+# recorded with the provider and tier that answered, for "Why this answer?" and the trace.
+_step: ContextVar[str] = ContextVar("llm_step", default="")
+_call_seq = itertools.count()
+MAX_IMAGE_SIDE = 1024  # pixels; a bigger picture is shrunk before it goes to the hard tier
+
+
+@contextmanager
+def ai_step(name: str) -> Iterator[None]:
+    """Label the AI calls made inside this block with a step name (CHT-11)."""
+    token = _step.set(name)
+    try:
+        yield
+    finally:
+        _step.reset(token)
+
+
+def hard_configured() -> bool:
+    """True when the hard tier (e.g. Claude) has a key in .env (ADR 0016)."""
+    return bool(get_settings().HARD_LLM_API_KEY)
+
+
+def provider_label(name: str) -> str:
+    """What "Why this answer?" shows for a provider: the hard tier as provider + model."""
+    if name.startswith("hard-"):
+        s = get_settings()
+        return f"{s.HARD_LLM_PROVIDER or 'hard tier'} {s.HARD_LLM_MODEL}".strip()
+    if name == "anthropic":  # the everyday Claude provider: say which model answered
+        return f"anthropic {get_settings().ANTHROPIC_MODEL}"
+    return name
+
+
+def shrink_image(image: bytes, mime_type: str) -> tuple[bytes, str]:
+    """A picture of at most MAX_IMAGE_SIDE pixels per side, as JPEG when it had to shrink
+    (LIB-15 cost guard: a slide photo of 1600 px costs about four times the tokens)."""
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(image)) as im:
+            if max(im.size) <= MAX_IMAGE_SIDE:
+                return image, mime_type
+            im.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
+            out = io.BytesIO()
+            im.convert("RGB").save(out, "JPEG", quality=85)
+            return out.getvalue(), "image/jpeg"
+    except Exception:  # noqa: BLE001 - an unreadable picture is sent as it is
+        return image, mime_type
 
 
 def get_hard_tokens_used() -> int:
@@ -84,6 +133,27 @@ class LLMClient:
         # v1.14 (CHT-01, ADR 0014): set by POST /chat/stream. The next generate_text call streams
         # its answer here piece by piece; an empty piece first means "started writing".
         self.on_text: Callable[[str], None] | None = None
+        self.call_log: list[dict] = []  # CHT-11: one entry per AI call (step, tier, provider)
+
+    def answered_name(self) -> str:
+        """The provider that gave the last answer (FallbackClient overrides it)."""
+        return self.name
+
+    def _log_call(self, ok: bool) -> None:
+        """Record one AI call: its step, tier, the provider that answered and whether a hard
+        step fell back to a free provider (CHT-11, ADR 0016)."""
+        name = self.answered_name() if ok else ""
+        fell_back = self.tier == "hard" and ok and not name.startswith("hard-")
+        self.call_log.append(
+            {
+                "seq": next(_call_seq),
+                "step": _step.get() or "other",
+                "tier": self.tier,
+                "provider": provider_label(name) if name else "none",
+                "fallback": fell_back,
+                "ok": ok,
+            }
+        )
 
     def add_usage(self, tokens_in: int | None, tokens_out: int | None, name: str = "") -> None:
         """Count the tokens one answer used, as the provider reported them (SET-05)."""
@@ -94,7 +164,9 @@ class LLMClient:
         row = self.usage.setdefault(provider, [0, 0])
         row[0] += tin
         row[1] += tout
-        if self.tier == "hard" and provider.startswith("hard-"):
+        # The hard tier's own client reports its tokens once to the client around it; that
+        # outer client charges them, whatever its tier (image reading uses the hard tier too).
+        if provider.startswith("hard-") and self.name != provider:
             _charge_hard(tin + tout)
 
     @property
@@ -128,17 +200,23 @@ class LLMClient:
         final response, so the student never sees two drafts mixed."""
         self.calls += 1
         sink, self.on_text = self.on_text, None
-        if sink is None:
-            return self._raw_text(system, user, json_mode=False).strip()
-        sink("")
-        parts = []
-        for piece in self._raw_stream(system, user):
-            if piece:
-                parts.append(piece)
-                sink(piece)
-        text = "".join(parts).strip()
-        if not text:
-            raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an empty answer")
+        try:
+            if sink is None:
+                text = self._raw_text(system, user, json_mode=False).strip()
+            else:
+                sink("")
+                parts = []
+                for piece in self._raw_stream(system, user):
+                    if piece:
+                        parts.append(piece)
+                        sink(piece)
+                text = "".join(parts).strip()
+                if not text:
+                    raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an empty answer")
+        except LLMError:
+            self._log_call(False)
+            raise
+        self._log_call(True)
         return text
 
     def generate_json(self, system: str, user: str, schema: type[T]) -> T:
@@ -150,11 +228,19 @@ class LLMClient:
         last_error = ""
         for _ in range(get_settings().LLM_MAX_RETRIES + 1):
             self.calls += 1
-            raw = self._raw_text(instructions, user, json_mode=True)
             try:
-                return schema.model_validate_json(_strip_fences(raw))
+                raw = self._raw_text(instructions, user, json_mode=True)
+            except LLMError:
+                self._log_call(False)
+                raise
+            try:
+                result = schema.model_validate_json(_strip_fences(raw))
             except ValidationError as exc:
                 last_error = str(exc)[:300]
+                continue
+            self._log_call(True)
+            return result
+        self._log_call(False)
         raise LLMError("LLM_BAD_OUTPUT", f"AI output did not match {schema.__name__}: {last_error}")
 
     def read_image(self, system: str, image: bytes, mime_type: str, schema: type[T]) -> T:
@@ -167,11 +253,19 @@ class LLMClient:
         last_error = ""
         for _ in range(get_settings().LLM_MAX_RETRIES + 1):
             self.calls += 1
-            raw = self._raw_image(instructions, image, mime_type)
             try:
-                return schema.model_validate_json(_strip_fences(raw))
+                raw = self._raw_image(instructions, image, mime_type)
+            except LLMError:
+                self._log_call(False)
+                raise
+            try:
+                result = schema.model_validate_json(_strip_fences(raw))
             except ValidationError as exc:
                 last_error = str(exc)[:300]
+                continue
+            self._log_call(True)
+            return result
+        self._log_call(False)
         raise LLMError("LLM_BAD_OUTPUT", f"AI output did not match {schema.__name__}: {last_error}")
 
     def embed(self, texts: list[str]) -> list[list[float]] | None:
@@ -203,6 +297,7 @@ PROVIDERS = (
     "cloudflare",
     "github",
     "openai",
+    "anthropic",
 )
 
 
@@ -216,7 +311,7 @@ def _provider(name: str) -> type[LLMClient]:
         from src.ai.stub import StubClient
 
         return StubClient
-    if name in ("groq", "mistral", "openrouter", "cloudflare", "github", "openai"):
+    if name in ("groq", "mistral", "openrouter", "cloudflare", "github", "openai", "anthropic"):
         from src.ai import openai_compat
 
         return {
@@ -226,6 +321,7 @@ def _provider(name: str) -> type[LLMClient]:
             "cloudflare": openai_compat.CloudflareClient,
             "github": openai_compat.GitHubModelsClient,
             "openai": openai_compat.OpenAICompatClient,
+            "anthropic": openai_compat.AnthropicClient,
         }[name]
     raise ValueError(f"Unknown LLM_PROVIDER '{name}'. Use one or more of: {', '.join(PROVIDERS)}.")
 
@@ -238,16 +334,21 @@ def provider_names() -> list[str]:
 def get_llm(
     user_key: tuple[str, str, str, int] | None = None,
     tier: str = "cheap",
+    vision: bool = False,
 ) -> LLMClient:
     """Return a fresh client for the configured provider(s) (fresh = per-request call counter).
 
     `tier` routes "hard" steps (ADR 0016) to the configured HARD_LLM_* model (e.g. Claude
     Sonnet) when within HARD_LLM_TOKEN_CAP, falling back to the cheap chain otherwise.
+    `vision` (LIB-13, LIB-15): an image reader that tries the free reader (Gemini) first and
+    then the hard tier, which reads pictures through the OpenAI-compatible `image_url` part.
     `user_key` = (provider, api_key, model, user_id): the student's own key (IDEA-005).
     """
     names = provider_names() or ["stub"]
     selected_tier = "hard" if tier == "hard" else "cheap"
-    if selected_tier == "hard" and user_key is None:
+    if vision and user_key is None and hard_configured():
+        client = _build_vision(names)
+    elif selected_tier == "hard" and user_key is None:
         client = _build_hard(names)
     else:
         client = _build(names, user_key)
@@ -258,19 +359,39 @@ def get_llm(
     return client
 
 
+def _hard_client() -> LLMClient:
+    """The HARD_LLM_* client (raises LLMError when it cannot be built)."""
+    from src.ai.openai_compat import USER_KEY_URLS, HardTierClient
+
+    s = get_settings()
+    base_url = s.HARD_LLM_BASE_URL or USER_KEY_URLS.get(
+        s.HARD_LLM_PROVIDER.lower(), "https://api.anthropic.com/v1"
+    )
+    return HardTierClient(base_url, s.HARD_LLM_API_KEY, s.HARD_LLM_MODEL)
+
+
+def _build_vision(names: list[str]) -> LLMClient:
+    """Image reading: the free image reader (Gemini) first, the hard tier after it (LIB-15)."""
+    from src.ai.fallback import FallbackClient
+
+    if hard_cap_reached():
+        return _build(names, None)
+    try:
+        hard = _hard_client()
+    except LLMError:
+        return _build(names, None)
+    return FallbackClient(names, last=[hard], hard_name=hard.name)
+
+
 def _build_hard(names: list[str]) -> LLMClient:
     """Build a hard-tier client with automatic fallback to `names` (ADR 0016)."""
     s = get_settings()
     cap_hit = hard_cap_reached()
     if s.HARD_LLM_API_KEY and not cap_hit:
         from src.ai.fallback import FallbackClient
-        from src.ai.openai_compat import USER_KEY_URLS, HardTierClient
 
-        base_url = s.HARD_LLM_BASE_URL or USER_KEY_URLS.get(
-            s.HARD_LLM_PROVIDER.lower(), "https://api.anthropic.com/v1"
-        )
         try:
-            hard = HardTierClient(base_url, s.HARD_LLM_API_KEY, s.HARD_LLM_MODEL)
+            hard = _hard_client()
             return FallbackClient(names, first=[hard], hard_name=hard.name)
         except LLMError:
             pass

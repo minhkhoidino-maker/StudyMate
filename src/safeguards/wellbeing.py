@@ -12,14 +12,20 @@ CRISIS = re.compile(
     r"kết thúc cuộc đời|kill myself|suicid|end my life|want to die|self[- ]?harm|hurt myself)",
     re.IGNORECASE,
 )
-STRESSED = re.compile(
-    r"(buồn(?!\s*(ngủ|cười|tẻ))|tệ quá|chán quá|chán ghê|chán nản|tuyệt vọng|"
+STRESSED = re.compile(  # \b: "khoảng" (about) is not "hoảng" (panic), 2026-11-29 F3
+    r"\b(buồn(?!\s*(ngủ|cười|tẻ))|tệ quá|chán quá|chán ghê|chán nản|tuyệt vọng|"
     r"sad\b|feel(ing)?\s+(so\s+)?down|upset|"
     r"mệt quá|mệt mỏi|kiệt sức|nản|chán học|áp lực|căng thẳng|stress|lo lắng|lo quá|"
     r"sợ trượt|sợ rớt|hoảng(\s+quá)?|muốn bỏ cuộc|bỏ cuộc|"
     r"không theo kịp|học không vô|học không nổi|quá tải|"
     r"burn ?out|overwhelm|exhausted|so tired|anxious|worried|panick?\w*|give up|can'?t keep up|"
     r"falling behind|too much work)",
+    re.IGNORECASE,
+)
+# support_stressed.md §4: feelings that last or isolate, so the supporter names a real person
+PERSISTENT = re.compile(
+    r"\b(lâu rồi|mấy tuần|nhiều tuần|mỗi ngày|ngày nào cũng|không ngủ được|mất ngủ|không ăn|"
+    r"chẳng ai|không ai|một mình|for weeks|every day|can'?t sleep|no one|nobody|alone)\b",
     re.IGNORECASE,
 )
 # What happened, so the supporter answers that instead of guessing (IDEA-004)

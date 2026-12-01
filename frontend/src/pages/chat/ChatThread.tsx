@@ -3,11 +3,11 @@ import {
   Check,
   Copy,
   FileText,
-  Footprints,
   Globe,
   Wrench,
   GraduationCap,
   Info,
+  MessageSquareQuote,
   Mic,
   Paperclip,
   ThumbsDown,
@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Model } from '../../api/client'
@@ -33,8 +33,9 @@ import { useMe } from '../../api/hooks/auth'
 import { useFiles, useUploadFile } from '../../api/hooks/library'
 import { Mascot } from '../../components/Mascot'
 import { ErrorState } from '../../components/ui/States'
-import { hostOf } from '../../lib/chat'
+import { hostOf, quoteOf, showsSources } from '../../lib/chat'
 import { DUR, EASE_OUT, fastIn, fastOut } from '../../lib/motion'
+import { markFreshDrafts } from '../../api/hooks/scheduleDrafts'
 import { ActionCardView } from './ActionCards'
 import { ChatMarkdown } from './ChatMarkdown'
 import { knownParts, MessageParts } from './parts/MessageParts'
@@ -47,7 +48,9 @@ type Turn = {
   response?: ChatResponse
   messageId?: number | null
   streamed?: boolean // CHT-01: already shown while written, so no entrance animation
+  files?: { id: number; name: string }[] // CHT-07: the files sent with this message
 }
+type Queued = { value: string; choice: Model<'ChoiceAnswer'> | null }
 type Level = Model<'ExplainLevel'>
 type Props = {
   pageContext?: string | null
@@ -64,6 +67,15 @@ type Props = {
   startRequest?: { id: number; text: string } | null
   /** CHT-17: open the lesson tab (the "See the plan" link of a unit progress line) */
   onOpenTree?: () => void
+  /** CHT-19: this thread is a side chat of the main conversation with this id; the first
+   *  message starts it (`side_of`), then it continues on its own conversation */
+  sideOf?: number
+  /** CHT-19: fill the composer with a draft and focus it (a quoted answer, or "Bring to main") */
+  draft?: { id: number; text: string } | null
+  /** CHT-19: show "Ask in side chat" on each stored answer; gets the quoted answer as a draft */
+  onAskSide?: (quote: string) => void
+  /** CHT-19: the latest answer of this thread (when it arrives or the chat is reopened) */
+  onAnswer?: (text: string) => void
 }
 
 /** A message rises from the composer (docs/agents/agent2/assets-motion.md, Chat). */
@@ -75,30 +87,29 @@ const FOLLOW_STREAM_PX = 160
 // Answers received in this tab, by message id. A new chat remounts the thread once it gets its
 // id (?c=), and stored messages have no quick replies or checks, so keep the live ones here.
 const liveResponses = new Map<number, ChatResponse>()
-// CHT-14: guided tutor mode stays on for the whole conversation (this tab only)
-const GUIDED_KEY = 'studymate.guided.'
-// The next-step button "Học … từng bước" / "Teach me … step by step" turns guided mode on
-const STEP_BY_STEP = /^(Học .+ từng bước|Teach me .+ step by step)$/
-// Typing "dạy mình …", "giảng cho em …", "teach me …" turns it on too; the server's
-// TEACH_PATTERNS (src/orchestrator/rules.py) read the same words
-const ASKS_TO_BE_TAUGHT =
-  /(^|[^\p{L}])((dạy|giảng)\s+(cho\s+)?(tôi|mình|em|tớ|tui)|teach\s+me|hướng\s+dẫn.{0,30}từng\s+(bước|phần))($|[^\p{L}])/iu
+// CHT-07: the files sent with each message of a conversation, kept in this tab so the message
+// still shows its file chip after the thread remounts or the chat is reopened. Messages do not
+// store attachments, so they are matched by their text, in order.
+const SENT_FILES_KEY = 'studymate.sentFiles.'
+type SentFile = { id: number; name: string }
+type SentFiles = { text: string; files: SentFile[] }
 
-function readGuided(id: number | null): boolean {
+function readSentFiles(conversationId: number | null): SentFiles[] {
+  if (conversationId === null) return []
   try {
-    return id !== null && sessionStorage.getItem(GUIDED_KEY + id) === '1'
+    const raw = JSON.parse(sessionStorage.getItem(SENT_FILES_KEY + conversationId) ?? '[]')
+    return Array.isArray(raw) ? raw : []
   } catch {
-    return false
+    return []
   }
 }
 
-function writeGuided(id: number | null, on: boolean) {
-  if (id === null) return
+function rememberSentFiles(conversationId: number, entry: SentFiles) {
   try {
-    if (on) sessionStorage.setItem(GUIDED_KEY + id, '1')
-    else sessionStorage.removeItem(GUIDED_KEY + id)
+    const all = [...readSentFiles(conversationId), entry].slice(-50)
+    sessionStorage.setItem(SENT_FILES_KEY + conversationId, JSON.stringify(all))
   } catch {
-    // storage blocked: the toggle still works until the page reloads
+    // storage blocked: the chip shows until the page reloads
   }
 }
 export const SHOW_WHY_KEY = 'studymate.showWhy'
@@ -135,17 +146,27 @@ export function ChatThread({
   choiceRequest = null,
   startRequest = null,
   onOpenTree,
+  sideOf,
+  draft = null,
+  onAskSide,
+  onAnswer,
 }: Props) {
   const { t, i18n } = useTranslation()
   const [conversationId, setConversationId] = useState<number | null>(initialId)
   const [turns, setTurns] = useState<Turn[]>([])
-  const [text, setText] = useState(() => initialText ?? readPref(DRAFT_KEY, ''))
+  const side = sideOf !== undefined
+  // a side chat keeps its own unsent text out of the main chat's saved draft (CHT-19)
+  const [text, setText] = useState(() => initialText ?? (side ? '' : readPref(DRAFT_KEY, '')))
   const [level, setLevel] = useState<Level>('normal')
-  const [guided, setGuided] = useState(() => readGuided(initialId))
   const [attached, setAttached] = useState<number[]>(initialFileId ? [initialFileId] : [])
   const [picking, setPicking] = useState(false)
   // E2E-04: "Start a lesson from a file" waits here for a file, then sends the teach request
   const [pendingStart, setPendingStart] = useState<string | null>(null)
+  // CHT-07: a message sent while its file is still being read waits here, then goes by itself
+  const [queued, setQueued] = useState<Queued | null>(null)
+  // CHT-07: files dragged over the chat
+  const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0)
   // CHT-07: files uploaded from the chat go to the Library root and are attached right away
   const [uploaded, setUploaded] = useState<Record<number, string>>({})
   const [uploadError, setUploadError] = useState('')
@@ -194,11 +215,19 @@ export function ChatThread({
   // Reopening a chat: rebuild turns (and cards) from stored messages (CHT-08)
   useEffect(() => {
     if (!history.data || turns.length) return
+    const sentBefore = readSentFiles(initialId)
+    const filesOf = (text: string) => {
+      const at = sentBefore.findIndex((e) => e.text === text)
+      return at < 0 ? undefined : sentBefore.splice(at, 1)[0].files
+    }
+    const lastAnswer = [...history.data].reverse().find((m) => m.role !== 'user')
+    if (lastAnswer) onAnswer?.(lastAnswer.text)
     setTurns(
       history.data.map((m) => ({
         role: m.role === 'user' ? 'user' : 'assistant',
         text: m.text,
         messageId: m.id,
+        files: m.role === 'user' ? filesOf(m.text) : undefined,
         response:
           m.role === 'user'
             ? undefined
@@ -212,6 +241,7 @@ export function ChatThread({
                 action: m.action ?? null,
                 quick_replies: [],
                 checks_passed: [],
+                ai_calls: [],
                 message_id: m.id,
               } as ChatResponse)),
       })),
@@ -220,18 +250,19 @@ export function ChatThread({
   }, [history.data])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(DRAFT_KEY, text) // ACC-04: unsent text survives a session timeout
-    } catch {
-      // storage blocked
-    }
+    if (!side)
+      try {
+        localStorage.setItem(DRAFT_KEY, text) // ACC-04: unsent text survives a session timeout
+      } catch {
+        // storage blocked
+      }
     // The box grows with the text up to its max height, then scrolls
     const box = input.current
     if (box) {
       box.style.height = 'auto'
       box.style.height = `${box.scrollHeight}px`
     }
-  }, [text])
+  }, [text, side])
 
   const streaming = send.live.text.length > 0 // CHT-01: scroll once when the answer starts
   useEffect(() => {
@@ -249,44 +280,85 @@ export function ChatThread({
     }
   }, [send.live.text])
 
-  function toggleGuided(on: boolean) {
-    setGuided(on)
-    writeGuided(conversationId, on)
-  }
-
-  /** Upload files to the Library and attach them to the next message (CHT-07). */
+  /** Upload files to the Library and attach them to the next message (CHT-07). A file the
+   *  Library already has (same name and size) is attached as it is, not uploaded again. */
   async function uploadFromChat(chosen: File[]) {
     setUploadError('')
     for (const file of chosen) {
+      const known = (files.data ?? []).find(
+        (f) => f.name === file.name && f.size_bytes === file.size && f.status !== 'failed',
+      )
+      if (known) {
+        setAttached((prev) => (prev.includes(known.id) ? prev : [...prev, known.id]))
+        continue
+      }
       try {
         const stored = await upload.mutateAsync({ file })
         setUploaded((prev) => ({ ...prev, [stored.id]: stored.name }))
         setAttached((prev) => (prev.includes(stored.id) ? prev : [...prev, stored.id]))
       } catch (error) {
-        setUploadError(`${file.name}: ${(error as Error).message}`)
+        setUploadError(`${file.name}: ${errorText(t, error)}`)
       }
     }
   }
 
+  const hasFiles = (e: DragEvent<HTMLElement>) => Array.from(e.dataTransfer.types).includes('Files')
+  function onDragEnter(e: DragEvent<HTMLElement>) {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    dragDepth.current += 1
+    setDragging(true)
+  }
+  function onDragOver(e: DragEvent<HTMLElement>) {
+    if (!hasFiles(e)) return
+    e.preventDefault() // lets the drop happen
+    e.dataTransfer.dropEffect = 'copy'
+  }
+  function onDragLeave(e: DragEvent<HTMLElement>) {
+    if (!hasFiles(e)) return
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDragging(false)
+  }
+  function onDrop(e: DragEvent<HTMLElement>) {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    dragDepth.current = 0
+    setDragging(false)
+    void uploadFromChat(Array.from(e.dataTransfer.files))
+  }
+
   async function submit(
     value: string,
-    guidedAsked = guided,
     choice: Model<'ChoiceAnswer'> | null = null,
+    fromQueue = false,
   ) {
     const trimmed = value.trim()
-    if (!trimmed || send.isPending || waitingForFile) return
+    if (!trimmed || send.isPending || (queued && !fromQueue)) return
+    if (waitingForFile) {
+      // the file is still being read: keep the message and send it when the file is ready
+      setPendingStart(null)
+      setText('')
+      setQueued({ value: trimmed, choice })
+      return
+    }
     setPendingStart(null)
-    const guidedNow = guidedAsked || ASKS_TO_BE_TAUGHT.test(trimmed)
-    if (guidedNow && !guided) toggleGuided(true) // CHT-14
     setText('')
-    setTurns((prev) => [...prev, { role: 'user', text: trimmed }])
+    const sentFiles = attached
+      .filter((id) => statusOf(id) !== 'failed')
+      .map((id) => ({ id, name: fileById.get(id)?.name ?? uploaded[id] ?? `#${id}` }))
+    setAttached([]) // the chip moves into the message below
+    setTurns((prev) => [
+      ...prev,
+      { role: 'user', text: trimmed, files: sentFiles.length ? sentFiles : undefined },
+    ])
     const body = {
       text: trimmed,
       conversation_id: conversationId,
+      side_of: conversationId === null && side ? sideOf : null, // CHT-19: the first message only
       page_context: pageContext,
-      attached_file_ids: attached,
+      attached_file_ids: sentFiles.map((f) => f.id),
       explain_level: level,
-      guided: guidedNow,
+      guided: false, // the server starts the teaching protocols by itself (CHT-14)
       choice, // CHT-17: a chip, quiz or tree press carries its value, not only its wording
     }
     let res: ChatResponse
@@ -305,12 +377,15 @@ export function ChatThread({
       }
     }
     if (res.message_id) liveResponses.set(res.message_id, res)
+    markFreshDrafts(res) // ADR 0019: only this answer's drafts go on the schedule by themselves
+    const talkId = res.conversation_id ?? conversationId
+    if (talkId && sentFiles.length) rememberSentFiles(talkId, { text: trimmed, files: sentFiles })
     if (res.conversation_id && res.conversation_id !== conversationId) {
-      writeGuided(res.conversation_id, guidedNow) // the remounted thread keeps the mode
       setConversationId(res.conversation_id)
       onConversation?.(res.conversation_id)
     }
     void qc.invalidateQueries({ queryKey: ['lesson'] }) // the lesson tab follows each turn
+    onAnswer?.(res.text)
     const streamed = send.finishLive(res) // same update as the new turn: the text never blinks
     setTurns((prev) => [
       ...prev,
@@ -322,9 +397,17 @@ export function ChatThread({
   useEffect(() => {
     if (!choiceRequest || lastChoice.current === choiceRequest.id) return
     lastChoice.current = choiceRequest.id
-    void submit(choiceRequest.label, guided, choiceRequest.choice)
+    void submit(choiceRequest.label, choiceRequest.choice)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choiceRequest])
+
+  const lastDraft = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (!draft || lastDraft.current === draft.id) return
+    lastDraft.current = draft.id
+    setText(draft.text)
+    input.current?.focus()
+  }, [draft])
 
   const lastStart = useRef(startRequest?.id)
   useEffect(() => {
@@ -332,7 +415,7 @@ export function ChatThread({
     lastStart.current = startRequest.id
     setPicking(true)
     if (attached.length > 0) {
-      void submit(startRequest.text, true) // a file is already attached: teach it now
+      void submit(startRequest.text) // a file is already attached: teach it now
     } else {
       setPendingStart(startRequest.text)
       input.current?.focus()
@@ -379,13 +462,22 @@ export function ChatThread({
     fileById.get(id)?.status ?? (uploaded[id] ? 'processing' : 'ready')
   const waitingForFile = upload.isPending || processingIds.length > 0
 
+  // CHT-07: the file is read: send the waiting message with it
+  useEffect(() => {
+    if (!queued || waitingForFile || send.isPending) return
+    const next = queued
+    setQueued(null)
+    void submit(next.value, next.choice, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, waitingForFile])
+
   // E2E-04: the file the student picked (or uploaded) starts the lesson
   useEffect(() => {
     if (pendingStart === null || attached.length === 0 || waitingForFile || send.isPending) return
     const prompt = pendingStart
     setPendingStart(null)
     setPicking(false)
-    void submit(prompt, true)
+    void submit(prompt)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingStart, attached.length, waitingForFile])
   const prompts = suggestions.data?.length
@@ -396,7 +488,24 @@ export function ChatThread({
   const column = compact ? 'w-full' : 'mx-auto w-full max-w-3xl'
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
+      {dragging && (
+        <div
+          role="status"
+          className="pointer-events-none absolute inset-1 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-surface/90"
+        >
+          <p className="flex flex-col items-center gap-2 text-center font-medium text-accent">
+            <Upload size={28} strokeWidth={1.5} aria-hidden />
+            {t('chat.dropHere')}
+          </p>
+        </div>
+      )}
       <div
         className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto ${compact ? 'px-4' : 'px-1'}`}
       >
@@ -406,7 +515,26 @@ export function ChatThread({
               {t('chat.conversationGone')}
             </p>
           )}
-          {turns.length === 0 && !history.isLoading && (
+          {side && history.isLoading && initialId !== null && (
+            <p role="status" className="text-sm text-muted">
+              {t('common.loading')}
+            </p>
+          )}
+          {side && history.isError && !isMissingConversation(history.error) && (
+            <ErrorState
+              message={errorText(t, history.error)}
+              onRetry={() => void history.refetch()}
+            />
+          )}
+          {side && turns.length === 0 && !history.isLoading && !history.isError && (
+            <div className="flex flex-col items-center gap-3 py-6 text-center">
+              <span aria-hidden>
+                <Mascot size={56} mood="wink" />
+              </span>
+              <p className="text-sm text-muted">{t('chat.side.empty')}</p>
+            </div>
+          )}
+          {!side && turns.length === 0 && !history.isLoading && (
             <div
               className={`flex flex-col items-center gap-5 text-center ${compact ? 'py-4' : 'py-10'}`}
             >
@@ -447,9 +575,29 @@ export function ChatThread({
                 className="flex justify-end"
               >
                 <span className="sr-only">{t('chat.you')}</span>
-                <p className="max-w-[85%] rounded-2xl rounded-br-md bg-accent-soft px-4 py-2.5 break-words whitespace-pre-wrap">
-                  {turn.text}
-                </p>
+                <div className="flex max-w-[85%] flex-col items-end gap-1.5">
+                  {turn.files && (
+                    <ul
+                      aria-label={t('chat.attachedFiles')}
+                      className="flex flex-wrap justify-end gap-1.5"
+                    >
+                      {turn.files.map((f) => (
+                        <li
+                          key={f.id}
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-sm"
+                        >
+                          <FileText size={14} strokeWidth={1.5} aria-hidden className="shrink-0" />
+                          <span className="truncate" translate="no">
+                            {f.name}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="rounded-2xl rounded-br-md bg-accent-soft px-4 py-2.5 break-words whitespace-pre-wrap">
+                    {turn.text}
+                  </p>
+                </div>
               </motion.article>
             ) : (
               <motion.article
@@ -469,13 +617,15 @@ export function ChatThread({
                       parts={knownParts(turn.response?.parts)}
                       text={<ChatMarkdown text={turn.text} sources={turn.response?.sources} />}
                       live={i === turns.length - 1 && !send.isPending}
-                      onChoice={(label, choice) => void submit(label, guided, choice)}
+                      onChoice={(label, choice) => void submit(label, choice)}
                       onOpenTree={onOpenTree}
                     />
                   ) : (
                     <ChatMarkdown text={turn.text} sources={turn.response?.sources} />
                   )}
-                  <SourceChips sources={turn.response?.sources ?? []} />
+                  {showsSources(turn.response) && (
+                    <SourceChips sources={turn.response?.sources ?? []} />
+                  )}
                   {turn.response && (turn.response.web_sources ?? []).length > 0 && (
                     <ul aria-label={t('chat.webSources')} className="flex flex-wrap gap-2">
                       {(turn.response.web_sources ?? []).map((w, n) => (
@@ -510,12 +660,7 @@ export function ChatThread({
                           <button
                             key={reply}
                             type="button"
-                            onClick={() => {
-                              if (STEP_BY_STEP.test(reply)) {
-                                toggleGuided(true)
-                                void submit(reply, true)
-                              } else void submit(reply)
-                            }}
+                            onClick={() => void submit(reply)}
                             className="pressable rounded-full bg-accent-soft px-3 py-1.5 text-sm hover:bg-surface-3"
                           >
                             {reply}
@@ -530,6 +675,7 @@ export function ChatThread({
                       messageId={turn.messageId ?? null}
                       showWhy={showWhy}
                       alwaysVisible={i === lastAssistant}
+                      onAskSide={onAskSide ? () => onAskSide(quoteOf(turn.text)) : undefined}
                     />
                   )}
                 </div>
@@ -672,12 +818,29 @@ export function ChatThread({
             multiple
             hidden
             // Accept code files alongside docs and images.
-            accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.kt,.php,.rb,.sql,.sh"
+            accept=".pdf,.docx,.pptx,.odp,.txt,.md,.png,.jpg,.jpeg,.webp,.py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.kt,.php,.rb,.sql,.sh"
             onChange={(e) => {
               void uploadFromChat(Array.from(e.target.files ?? []))
               e.target.value = '' // the same file can be chosen again
             }}
           />
+          {(waitingForFile || queued) && (
+            <p role="status" className="flex items-center gap-2 pb-2 text-sm text-muted">
+              <span>{queued ? t('chat.readingFileQueued') : t('chat.readingFile')}</span>
+              {queued && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setText(queued.value)
+                    setQueued(null)
+                  }}
+                  className="pressable rounded-md px-2 py-0.5 text-accent hover:bg-surface-2"
+                >
+                  {t('chat.cancelQueued')}
+                </button>
+              )}
+            </p>
+          )}
           {(upload.isPending || uploadError) && (
             <p
               role={uploadError ? 'alert' : 'status'}
@@ -688,7 +851,7 @@ export function ChatThread({
           )}
           <form
             onSubmit={onSubmit}
-            className="rounded-2xl border border-line bg-surface p-2 transition-colors duration-(--dur-fast) focus-within:border-accent"
+            className="composer rounded-2xl border border-line bg-surface p-2"
           >
             <label className="block">
               <span className="sr-only">{t('chat.placeholder')}</span>
@@ -705,7 +868,7 @@ export function ChatThread({
                 rows={1}
                 maxLength={4000}
                 placeholder={t('chat.placeholder')}
-                className="block max-h-48 w-full resize-none bg-transparent px-2 py-1.5 placeholder:text-muted focus-visible:outline-none"
+                className="composer-field block max-h-48 w-full resize-none bg-transparent px-2 py-1.5 placeholder:text-muted"
               />
             </label>
             <div className="flex items-center gap-1 pt-1">
@@ -747,22 +910,8 @@ export function ChatThread({
                 </select>
               </label>
               <button
-                type="button"
-                aria-pressed={guided}
-                onClick={() => toggleGuided(!guided)}
-                title={t('chat.guidedHint')}
-                className={`pressable flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm ${
-                  guided
-                    ? 'bg-accent-soft font-semibold text-accent'
-                    : 'text-muted hover:bg-surface-2 hover:text-ink'
-                }`}
-              >
-                <Footprints size={16} strokeWidth={1.5} aria-hidden />
-                <span className={compact ? 'sr-only' : 'max-sm:sr-only'}>{t('chat.guided')}</span>
-              </button>
-              <button
                 type="submit"
-                disabled={!text.trim() || send.isPending || waitingForFile}
+                disabled={!text.trim() || send.isPending || queued !== null}
                 aria-label={t('chat.send')}
                 className="pressable ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-40"
               >
@@ -770,11 +919,6 @@ export function ChatThread({
               </button>
             </div>
           </form>
-          {guided && me.data && !me.data.save_chat_history && (
-            <p role="status" className="pt-2 text-center text-xs text-warn">
-              {t('chat.guidedPrivate')}
-            </p>
-          )}
           {!compact && (
             <p className="pt-2 text-center text-xs text-muted">{t('chat.disclaimer')}</p>
           )}
@@ -791,6 +935,7 @@ function AnswerFooter({
   messageId,
   showWhy,
   alwaysVisible,
+  onAskSide,
 }: {
   response: ChatResponse
   text: string
@@ -798,6 +943,8 @@ function AnswerFooter({
   showWhy: boolean
   /** The latest answer keeps its buttons visible; older ones show them on hover or focus. */
   alwaysVisible: boolean
+  /** CHT-19: open the side chat with this answer quoted */
+  onAskSide?: () => void
 }) {
   const { t } = useTranslation()
   const feedback = useFeedback()
@@ -839,6 +986,17 @@ function AnswerFooter({
             <Copy size={14} strokeWidth={1.5} aria-hidden />
           )}
         </button>
+        {onAskSide && messageId !== null && (
+          <button
+            type="button"
+            aria-label={t('chat.side.ask')}
+            title={t('chat.side.ask')}
+            onClick={onAskSide}
+            className="pressable grid size-7 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
+          >
+            <MessageSquareQuote size={14} strokeWidth={1.5} aria-hidden />
+          </button>
+        )}
         {messageId !== null && (
           <>
             <button
@@ -896,6 +1054,27 @@ function AnswerFooter({
           <dd>{t(`chat.routes.${response.route}`)}</dd>
           <dt className="text-muted">{t('chat.whyDecidedBy')}</dt>
           <dd>{response.decided_by ? t(`chat.decidedBy.${response.decided_by}`) : '—'}</dd>
+          <dt className="text-muted">{t('chat.whyAi')}</dt>
+          <dd>
+            {(response.ai_calls ?? []).length ? (
+              <ul className="space-y-0.5">
+                {(response.ai_calls ?? []).map((call, i) => (
+                  <li key={i}>
+                    <span className="font-medium">{call.step}</span>
+                    {': '}
+                    {call.ok ? call.provider : t('chat.whyAiFailed')}
+                    {' · '}
+                    {t(`chat.whyTier.${call.tier === 'hard' ? 'hard' : 'cheap'}`)}
+                    {call.fallback && (
+                      <span className="text-accent"> · {t('chat.whyAiFallback')}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              t('chat.whyAiNone')
+            )}
+          </dd>
           <dt className="text-muted">{t('chat.whyChecks')}</dt>
           <dd>{response.checks_passed.length ? response.checks_passed.join(', ') : '—'}</dd>
           <dt className="text-muted">{t('chat.whySources')}</dt>

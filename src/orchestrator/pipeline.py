@@ -20,14 +20,17 @@ press calls the module endpoint (docs/api.md "Action cards").
 """
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMClient, LLMError, load_prompt
 from src.models.schemas import (
     ChatStreamStep,
+    FileStatus,
     LearnerLevel,
     LessonKind,
     ProtocolChoice,
@@ -39,16 +42,26 @@ from src.models.schemas import (
     TextPart,
     Urgency,
 )
-from src.models.tables import LessonStateRow, SafetyEventRow, UserRow
+from src.models.tables import (
+    ConversationRow,
+    LessonStateRow,
+    MessageRow,
+    SafetyEventRow,
+    StoredFileRow,
+    UserRow,
+)
 from src.orchestrator import handlers, teaching
 from src.orchestrator.memory import (
     GUIDED_MESSAGES,
     RECENT_MESSAGES,
     ROUTER_MESSAGES,
     History,
+    accepted_offer,
     conversation_language,
     history_block,
+    main_chat_context,
     recent_messages,
+    with_offer,
 )
 from src.orchestrator.messages import LEVEL_NAMES, msg
 from src.orchestrator.protocols import (
@@ -58,6 +71,7 @@ from src.orchestrator.protocols import (
     urgency_for,
 )
 from src.orchestrator.rules import (
+    ACTION_REASON,
     ANSWER_REASON,
     ATTACHED_REASON,
     CRISIS_REASON,
@@ -78,6 +92,14 @@ MIN_LLM_CONFIDENCE = 0.6
 # Explicit planner verbs win over workload venting.
 _PLANNER_ACTION = re.compile(
     r"\b(lên|lập|xếp|đặt|thêm|dời|lùi|xóa|nộp|plan|schedule|reschedule|replan|add|new|due)\b",
+    re.IGNORECASE,
+)
+
+# CHT-02: words that ask to change an existing item; only read as such on the schedule page
+_SCHEDULE_EDIT = re.compile(
+    r"(?<!\w)(đổi|dời|lùi|chuyển|hoãn|gia\s+hạn|bỏ|hủy|huỷ|xong|ưu\s+tiên|"
+    r"change|move|reschedule|postpone|push|extend|skip|cancel|done|finished|priority|"
+    r"shift|swap)(?!\w)",
     re.IGNORECASE,
 )
 
@@ -160,6 +182,7 @@ def route_request(
     guided: bool = False,
     history: History | None = None,
     attached: bool = False,
+    page_context: str | None = None,
 ) -> RouteDecision:
     """Pick the capability for a request: rules first, then the LLM, then safe defaults (R5).
 
@@ -207,6 +230,12 @@ def route_request(
     if decision is None and mood == "stressed":  # feelings, no study request: supporter
         decision = RouteDecision(
             route=Route.general, confidence=0.9, decided_by="rules", reason=SUPPORT_REASON
+        )
+    if decision is None and page_context == "schedule" and _SCHEDULE_EDIT.search(text):
+        # CHT-02, ADR 0019: on the schedule page "đổi ngày lab 3 sang thứ 6" is a change to the
+        # schedule even when no rule names a session or a deadline
+        decision = RouteDecision(
+            route=Route.planner, confidence=0.85, decided_by="rules", reason=ACTION_REASON
         )
     if decision is None:
         context = history_block((history or [])[-ROUTER_MESSAGES:])
@@ -263,6 +292,75 @@ HANDLERS: dict[Route, Callable[[Context], Response]] = {
 }
 
 
+ATTACH_WAIT_S = 20.0  # how long a message waits for a file that is still being read (CHT-07)
+
+
+def _taught_earlier(db: Session, request: Request) -> bool:
+    """True when the student asked to be taught in a recent message of this conversation: guided
+    tutor mode stays on without a toggle (CHT-14)."""
+    texts = db.scalars(
+        select(MessageRow.text)
+        .where(MessageRow.conversation_id == request.conversation_id, MessageRow.role == "user")
+        .order_by(MessageRow.id.desc())
+        .limit(GUIDED_MESSAGES // 2)
+    ).all()
+    return any(asks_to_be_taught(text) for text in texts)
+
+
+CARRIED_FILES = 3  # at most this many files of the last answer go on to a follow-up
+
+
+def files_of_last_answer(db: Session, user: UserRow, conversation_id: int | None) -> list[int]:
+    """The ready files the conversation's last answer was taken from (CHT-07, 2026-11-29 test
+    G2): "Mình chưa hiểu, giải thích dễ hơn" after a file answer was answered without the file,
+    because a file counted only for the message it was attached to (ADR 0010)."""
+    if conversation_id is None:
+        return []
+    last = db.scalar(
+        select(MessageRow)
+        .where(MessageRow.conversation_id == conversation_id, MessageRow.role == "assistant")
+        .order_by(MessageRow.id.desc())
+        .limit(1)
+    )
+    if last is None or not last.sources:
+        return []
+    wanted = list(dict.fromkeys(int(s["file_id"]) for s in last.sources if s.get("file_id")))
+    ready = set(
+        db.scalars(
+            select(StoredFileRow.id).where(
+                StoredFileRow.id.in_(wanted[:CARRIED_FILES]),
+                StoredFileRow.user_id == user.id,
+                StoredFileRow.status == FileStatus.ready.value,
+            )
+        )
+    )
+    return [i for i in wanted[:CARRIED_FILES] if i in ready]
+
+
+def _attached_still_processing(db: Session, user: UserRow, request: Request) -> bool:
+    """Wait up to ATTACH_WAIT_S for the attached files to be read; True if one still is.
+
+    The browser waits too, but a fast sender (or the API) can send a file the Library has not
+    finished: without this the lesson or answer started without the file's passages (CHT-07).
+    """
+
+    def processing() -> bool:
+        db.commit()  # free SQLite's write lock for the background job, and see its result
+        rows = db.scalars(
+            select(StoredFileRow.status).where(
+                StoredFileRow.id.in_(request.attached_file_ids), StoredFileRow.user_id == user.id
+            )
+        ).all()
+        return any(status == FileStatus.processing.value for status in rows)
+
+    deadline = time.monotonic() + ATTACH_WAIT_S
+    while processing():
+        if time.monotonic() >= deadline:
+            return True
+        time.sleep(0.4)
+    return False
+
+
 def run(
     db: Session,
     user: UserRow,
@@ -280,16 +378,46 @@ def run(
     release_lock_before_llm(db, llm, hard_llm)
     if progress is not None:
         progress(ChatStreamStep.understanding)
-    if not request.guided and asks_to_be_taught(request.text):
+    conv = db.get(ConversationRow, request.conversation_id) if request.conversation_id else None
+    main_id = conv.parent_id if conv is not None else None  # v1.22 (CHT-19): a side chat
+    side = main_id is not None
+    if side:  # never starts or moves a lesson: it answers an aside as a normal question
+        request = request.model_copy(update={"guided": False, "choice": None})
+    if (
+        not side
+        and not request.guided
+        and (asks_to_be_taught(request.text) or _taught_earlier(db, request))
+    ):  # no toggle in the UI: the words (or an earlier "teach me") switch it on
         request = request.model_copy(update={"guided": True})
+    if request.attached_file_ids and _attached_still_processing(db, user, request):
+        return (
+            Response(
+                route=Route.explain,
+                text=msg("file_processing", conversation_language(request.text, [], user.language)),
+            ),
+            RouteDecision(
+                route=Route.explain, confidence=1.0, decided_by="rules", reason="file processing"
+            ),
+        )
     # v1.17 (CHT-17): a lesson, drill or solve session in progress keeps its card
     lesson = None
-    if user.save_chat_history:
+    if user.save_chat_history and not side:
         lesson = teaching.active_lesson(db, user.id, request.conversation_id)
     limit = GUIDED_MESSAGES if request.guided or lesson is not None else RECENT_MESSAGES
     history = recent_messages(db, request.conversation_id, request.text, limit)
-    lang = conversation_language(request.text, history, user.language)
+    if side and user.save_chat_history:  # read-only context: the main chat's last messages
+        history = [*main_chat_context(db, user.id, main_id), *history]
+    if not request.attached_file_ids and request.choice is None and lesson is None:
+        carried = files_of_last_answer(db, user, request.conversation_id)
+        if carried:  # CHT-07: a follow-up keeps the files the last answer came from
+            request = request.model_copy(update={"attached_file_ids": carried})
+    # CHT-14: the file's own terms and titles never decide the reply language
+    known = teaching.known_phrases(db, user.id, lesson, request.attached_file_ids)
+    lang = conversation_language(request.text, history, user.language, known)
     level = LearnerLevel(user.learner_level) if user.learner_level else None
+    offer = None if lesson is not None or request.choice else accepted_offer(request.text, history)
+    if offer:  # "có" after "Bạn muốn mình gợi ý … không?": route and answer the offer
+        request = request.model_copy(update={"text": with_offer(request.text, offer, lang)})
     rules_decision = RouteDecision(route=Route.explain, confidence=1.0, decided_by="rules")
     if request.choice is not None and request.choice.part_id == "level":  # ACC-12 chip
         chip = Context(db, user, request, rules_decision, lang, llm, history, progress)
@@ -308,20 +436,41 @@ def run(
     if lesson is not None and teaching.leave_lesson(lesson, request.text):
         left = teaching.leave_response(db, user, request, lang, llm, history, progress, lesson)
         return left, rules_decision.model_copy(update={"reason": LEFT_REASON})
-    decision = route_request(
-        request.text,
-        last_route,
-        llm,
-        guided=request.guided,
-        history=history,
-        attached=bool(request.attached_file_ids),
+    lesson_words = (
+        lesson is not None
+        and lesson.kind == LessonKind.lesson.value
+        and (
+            teaching.rule_move(request.text) is not None
+            or teaching.RETRY_WORDS.match(request.text) is not None
+        )
     )
-    in_lesson = lesson is not None or (
-        request.choice is not None and request.choice.part_id in LESSON_CHOICES
-    )
-    lesson_step = decision.route in (Route.clarify, Route.fallback) or (
-        decision.route == Route.general
-        and decision.reason not in (DATE_REASON, CRISIS_REASON, SUPPORT_REASON)
+    if lesson_words:  # "quiz me", "next part", "explain in detail" inside a lesson (CHT-17)
+        decision = RouteDecision(
+            route=Route.explain, confidence=1.0, decided_by="rules", reason=LESSON_REASON
+        )
+    else:
+        decision = route_request(
+            request.text,
+            last_route,
+            llm,
+            guided=request.guided,
+            history=history,
+            attached=bool(request.attached_file_ids),
+            page_context=request.page_context,
+        )
+    chip = request.choice is not None and request.choice.part_id in LESSON_CHOICES
+    in_lesson = lesson is not None or chip
+    lesson_step = (
+        decision.route in (Route.clarify, Route.fallback)
+        or (
+            decision.route == Route.general
+            and decision.reason not in (DATE_REASON, CRISIS_REASON, SUPPORT_REASON)
+        )
+        # CHT-18: a pressed lesson chip ("Cần đáp án ngay") is the code's own option, not a
+        # request to judge; the LLM router declined it as cheating in one run of two (2026-11-29
+        # Claude test, F4). Code rules (injection, integrity words) still decline; graded work is
+        # still never solved in full by guided_solve.
+        or (chip and decision.route == Route.decline and decision.decided_by == "llm")
     )
     if in_lesson and lesson_step:  # "ok tiếp đi", an answer, a pressed chip: the next step
         decision.route = Route.explain
@@ -350,10 +499,23 @@ def run(
         mood=detect_mood(request.text),
         hard_llm=hard_llm,
     )
-    level_parts = teaching.refresh_level(ctx) if user.save_chat_history else []
+    # ACC-12: the level is checked only where teaching starts (an explanation or a lesson's
+    # first turn), never on a plan, a quiz or inside a running lesson (2026-11-28 trace: "Plan
+    # my week ..." got "I think you're at university level ... Is that right?")
+    teaching_starts = lesson is None and decision.route in (
+        Route.explain,
+        Route.retrieval,
+        Route.fallback,
+    )
+    level_parts = (
+        teaching.refresh_level(ctx)
+        if user.save_chat_history and teaching_starts and not side
+        else []
+    )
     # Compute urgency/protocol for support & planner routes too.
-    if decision.route in (Route.explain, Route.retrieval, Route.fallback, Route.planner) or (
-        decision.route == Route.general and decision.reason == SUPPORT_REASON
+    if not side and (
+        decision.route in (Route.explain, Route.retrieval, Route.fallback, Route.planner)
+        or (decision.route == Route.general and decision.reason == SUPPORT_REASON)
     ):
         ctx.urgency = urgency_for(db, user, request)
         ctx.protocol = select_protocol(
@@ -368,7 +530,8 @@ def run(
             level=ctx.level,
             attached_kinds=attached_kinds(db, user, request.attached_file_ids),
         )
-    response = teaching.run_card(ctx)  # None: the card is not wired or cannot run here
+    # None: the card is not wired or cannot run here; a side chat has no protocol card
+    response = None if side else teaching.run_card(ctx)
     if response is None:
         response = HANDLERS[decision.route](ctx)
     teaching.touch(ctx.lesson)

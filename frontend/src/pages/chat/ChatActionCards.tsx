@@ -1,8 +1,19 @@
-import { ArrowRight, CalendarClock, Check, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { ArrowRight, BookOpen, CalendarClock, Check, Trash2 } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import { ApiError } from '../../api/client'
+import {
+  addDraft,
+  draftKey,
+  isFreshDraft,
+  removeDraft,
+  useDraftStatus,
+  useSaveDrafts,
+  useScheduleDrafts,
+  type ScheduleDraft,
+} from '../../api/hooks/scheduleDrafts'
 import {
   useCreateSession,
   useDeleteSession,
@@ -15,10 +26,12 @@ import {
   type StudySession,
   type Task,
 } from '../../api/hooks/planner'
+import { useCreateFolder, useFolders, useUploadFile } from '../../api/hooks/library'
 import { PlanPreview } from '../../components/cards/PlanPreview'
 import { Button } from '../../components/ui/Button'
 import { DateInput } from '../../components/ui/DateInput'
 import { TimeInput24 } from '../../components/ui/TimeInput'
+import { errorText } from '../../lib/apiError'
 import { dateTime, formatTimeRange, fromMinutes, hhmm, shortDate, toMinutes } from '../../lib/dates'
 
 type Changes = { status?: string; deadline?: string | null; priority?: string | null }
@@ -28,11 +41,7 @@ type Move = { on_date: string; start: string | null; end: string | null }
 function useErrorText() {
   const { t } = useTranslation()
   return (e: unknown) =>
-    e instanceof ApiError && e.status === 404
-      ? t('chat.actions.gone')
-      : e instanceof Error
-        ? e.message
-        : t('common.error')
+    e instanceof ApiError && e.status === 404 ? t('chat.actions.gone') : errorText(t, e)
 }
 
 /** Shared frame: what changes, the buttons, then a status line once it is done. */
@@ -347,7 +356,11 @@ export function SessionCreateCard({
       <p className="text-muted">{when}</p>
       {!done && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <DateInput label={t('chat.actions.newDay')} value={day} onChange={(v) => v && setDay(v)} />
+          <DateInput
+            label={t('chat.actions.newDay')}
+            value={day}
+            onChange={(v) => v && setDay(v)}
+          />
           <TimeInput24
             label={t('chat.actions.newStart')}
             value={startTime}
@@ -391,5 +404,170 @@ export function PickCard({
         ))}
       </div>
     </div>
+  )
+}
+
+/** One line saying what a draft changes, for its card and for the "unsaved changes" bar. */
+export function draftSummary(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  draft: ScheduleDraft,
+  lang: string,
+): string {
+  const title = draft.title
+  if (draft.op === 'session_move' && draft.session_patch?.on_date) {
+    const p = draft.session_patch
+    const range = p.start && p.end ? `, ${formatTimeRange(p.start, p.end)}` : ''
+    return t('scheduleDraft.summary.session_move', {
+      title,
+      when: `${shortDate(p.on_date as string, lang)}${range}`,
+    })
+  }
+  if (draft.op === 'task_deadline' && draft.task_patch?.deadline) {
+    return t('scheduleDraft.summary.task_deadline', {
+      title,
+      when: dateTime(draft.task_patch.deadline, lang),
+    })
+  }
+  if (draft.op === 'task_priority' && draft.task_patch?.priority) {
+    return t('scheduleDraft.summary.task_priority', {
+      title,
+      priority: t(`tasks.priorities.${draft.task_patch.priority}`),
+    })
+  }
+  return t(`scheduleDraft.summary.${draft.op}`, { title })
+}
+
+/**
+ * CHT-02, ADR 0019: one small schedule change from chat. It is added to the draft store when the
+ * card first appears; the schedule page shows it as a draft. Nothing is written until Save.
+ */
+export function ScheduleDraftCard({ draft }: { draft: ScheduleDraft }) {
+  const { t, i18n } = useTranslation()
+  const id = draftKey(draft)
+  const status = useDraftStatus(id)
+  const stored = useScheduleDrafts()
+  const save = useSaveDrafts()
+  const mine = stored.find((d) => d.id === id)
+
+  const fresh = isFreshDraft(id)
+  useEffect(() => {
+    if (fresh) addDraft(draft, id) // an old chat's card waits for "Show on schedule"
+  }, [draft, id, fresh])
+  const waiting = !mine && status === 'pending' && !fresh
+
+  const others = stored.length - (mine ? 1 : 0)
+  const done =
+    status === 'saved'
+      ? t('scheduleDraft.savedDone')
+      : status === 'undone'
+        ? t('scheduleDraft.undoneDone')
+        : null
+  return (
+    <Frame
+      icon={<CalendarClock size={16} strokeWidth={1.5} aria-hidden />}
+      title={draft.title}
+      done={done}
+      error={mine?.error ?? (save.isError ? errorText(t, save.error) : null)}
+      footer={
+        <>
+          {waiting ? (
+            <Button variant="secondary" onClick={() => addDraft(draft, id)}>
+              {t('scheduleDraft.showAgain')}
+            </Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={() => removeDraft(id)} disabled={save.isPending}>
+                {t('scheduleDraft.undo')}
+              </Button>
+              <Button onClick={() => save.mutate()} disabled={save.isPending}>
+                {save.isPending ? t('scheduleDraft.saving') : t('scheduleDraft.save')}
+              </Button>
+            </>
+          )}
+          <Link
+            to="/schedule"
+            className="pressable inline-flex h-10 items-center rounded-md px-3 text-sm font-semibold text-accent underline-offset-2 hover:underline"
+          >
+            {t('scheduleDraft.openSchedule')}
+          </Link>
+        </>
+      }
+    >
+      <p className="font-medium">{draftSummary(t, draft, i18n.language)}</p>
+      <p className="text-muted">
+        {waiting
+          ? t('scheduleDraft.oldCard')
+          : others > 0
+            ? t('scheduleDraft.moreDrafts', { count: others })
+            : t('scheduleDraft.hint')}
+      </p>
+    </Frame>
+  )
+}
+
+/** CHT-16 (schema v1.24): a course written from web sources. "Save to Library" uploads its
+ *  Markdown through POST /files into the course folder (made once if missing); nothing is
+ *  stored before the press (AGENTS.md 6.9). */
+export function CourseSaveCard({
+  title,
+  fileName,
+  folder,
+  markdown,
+  chapters,
+  sources,
+}: {
+  title: string
+  fileName: string
+  folder: string
+  markdown: string
+  chapters: number
+  sources: number
+}) {
+  const { t } = useTranslation()
+  const folders = useFolders()
+  const createFolder = useCreateFolder()
+  const upload = useUploadFile()
+  const errorText = useErrorText()
+  const [savedId, setSavedId] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const busy = createFolder.isPending || upload.isPending
+
+  async function save() {
+    setError(null)
+    try {
+      const existing = (folders.data ?? []).find((f) => f.name === folder)
+      const target = existing ?? (await createFolder.mutateAsync({ name: folder }))
+      const file = new File([markdown], fileName, { type: 'text/markdown' })
+      const stored = await upload.mutateAsync({ file, folderId: target.id })
+      setSavedId(stored.id)
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  return (
+    <Frame
+      icon={<BookOpen size={16} strokeWidth={1.5} aria-hidden />}
+      title={t('chat.actions.course.title', { title })}
+      done={savedId ? t('chat.actions.course.saved', { folder }) : null}
+      error={error}
+      footer={
+        <Button onClick={save} disabled={busy}>
+          {t('chat.actions.course.save')}
+        </Button>
+      }
+    >
+      <p className="text-muted">
+        {t('chat.actions.course.summary', { chapters, sources, folder })}
+      </p>
+      {savedId && (
+        <Link
+          to={`/library?file=${savedId}`}
+          className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline"
+        >
+          {t('chat.actions.course.open')}
+        </Link>
+      )}
+    </Frame>
   )
 }

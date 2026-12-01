@@ -218,7 +218,7 @@ export function useStorage() {
   })
 }
 
-/** Get download URL (LIB-07). */
-export function downloadUrl(id: number): string {
-  return `/api/v1/files/${id}/download`
+/** Get download URL (LIB-07). `inline` shows a PDF or photo in the viewer instead of saving it. */
+export function downloadUrl(id: number, inline = false): string {
+  return `/api/v1/files/${id}/download${inline ? '?inline=true' : ''}`
 }

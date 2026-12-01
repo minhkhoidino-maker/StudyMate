@@ -3,6 +3,52 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v1.24, 2026-11-30 (Khoa, M4, with Claude Code): save a course written from the web
+
+From Khoa's chat test (B1: "hãy lên mạng soạn cho mình một giáo trình để học" got one search
+and "không thể soạn trọn một giáo trình"). Additive, no table change: an action card's payload is
+already a JSON dict. Marked `# v1.24` in the code (numbered v1.23 in the PR; renumbered by the lead at merge because v1.22 was taken). The feature is in the next PR
+(`m2/cht-16-web-course`). **Needs the lead's review.**
+
+| Change | Why (use case) |
+|---|---|
+| `ActionType.course_save` | The chat writes a course (chapters, key points, examples, [W] links) from several web searches and shows it with a "Save to Library" card. Payload: `title`, `file_name`, `folder` ("Giáo trình tự soạn"), `markdown`, `sources`. Nothing is stored until the student presses the button (AGENTS.md 6.9); the page then uploads the Markdown through the existing `POST /files`, so it can be learned with the lesson mode like any file (CHT-16, IDEA-001) |
+
+## v1.23, 2026-11-30 (Khoa, M4, with Claude Code): OpenDocument slides
+
+From Khoa's chat test (a lecture saved as `.odp` from LibreOffice Impress was refused with
+`415 FILE_TYPE_NOT_ALLOWED`). Additive, no table change: `StoredFile.file_type` is already a
+string. Marked `# v1.23` in the code (numbered v1.22 in the PR; renumbered by the lead at merge). The parser is in the next PR (`m2/lib-02-odp`); this one
+only allows the type. **Needs the lead's review.**
+
+| Change | Why (use case) |
+|---|---|
+| `ALLOWED_FILE_TYPES` + `"odp"` | Students who use LibreOffice (free, common on school PCs) can upload slides without converting them to `.pptx` first; read with the standard library (`zipfile` + `content.xml`), no new dependency (LIB-01, LIB-02) |
+
+## v1.22, 2026-11-29 (Khôi, lead): schedule drafts from chat, side chats
+
+For the lead's bug reports of 2026-11-29: a date change asked in chat redid the whole plan, and
+there was no side chat. Additive: one nullable column `conversations.parent_id`, added by
+`init_db` on start (old databases get a plain integer column without the foreign key; the service
+deletes side chats with their main chat). Marked `# v1.22` in the code.
+
+| Change | Why (use case) |
+|---|---|
+| `ActionType.schedule_draft` and `ScheduleDraft` (`op`, `task_id`, `session_id`, `title`, `task_patch: TaskUpdate`, `session_patch: SessionUpdate`) | A small change asked in chat (move one session, new deadline, done, priority, skip) is shown on the schedule at once as a draft with Undo, and is written only when the student presses Save, which sends the patch to the normal `PATCH /tasks/{id}` or `PATCH /sessions/{id}` (`DELETE` for a skip). Replaces the full plan preview for single edits (CHT-02, ADR 0019) |
+| `ChatTaskIntent.task_id`, `.session_id`, `.start`, `.question` | The AI reads the message against the student's own task and session list and answers with ids, a start time and, when unclear, one question; code checks every id and time (CHT-02, ADR 0019) |
+| `Conversation.parent_id` + column `conversations.parent_id`; `ChatSend.side_of` | A side chat is a conversation that belongs to a main conversation: it reads the main chat as context, never moves its lesson, is hidden from the conversation list and is deleted with its main chat (CHT-19) |
+
+## v1.21, 2026-11-28 (Agent for Khôi, lead): AI provenance and lesson moves
+
+From the teaching-quality trace (`docs/agents/teaching-trace-2026-11-28.md`, branch
+`lead/cht-14-teaching-quality`), asked by the lead. Additive, no table change: both are response
+or LLM-output shapes and are never stored. Marked `# v1.21` in the code. **Not reviewed yet.**
+
+| Change | Why (use case) |
+|---|---|
+| `AiCallTrace` (`step`, `tier`, `provider`, `fallback`, `ok`) and `Response.ai_calls: list[AiCallTrace]` | "Why this answer?" shows which provider and tier answered every AI call of the answer and whether a hard step fell back, so the lead can see Claude is used without the Anthropic console (CHT-11, ADR 0016) |
+| `LessonMove` (`answer`, `deeper`, `simpler`, `example`, `next`, `back`, `goto`, `quiz`, `side`) and `LessonMoveGuess` (`move`, `confidence`) | A free-form message inside a lesson is read as a move, rules first and then the AI (`protocols/lesson_move.md`): "explain in detail" teaches deeper, "next part" goes on instead of ending the lesson (CHT-17) |
+
 ## v1.20, 2026-11-28 (Agent for Khôi, lead): verdict of the AI file scan
 
 For the AI check of the upload safety scan (LIB-03), approved by the lead. Additive, no table

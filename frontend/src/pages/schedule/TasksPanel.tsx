@@ -9,6 +9,7 @@ import {
   useUpdateTask,
   type Task,
 } from '../../api/hooks/planner'
+import { overlayTasks, useScheduleDrafts, type ShownTask } from '../../api/hooks/scheduleDrafts'
 import { useCourses } from '../../api/hooks/settings'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
@@ -16,6 +17,7 @@ import { Field } from '../../components/ui/Field'
 import { Chip, Select } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
 import { DateTimeInput24 } from '../../components/ui/TimeInput'
+import { errorText } from '../../lib/apiError'
 import { addDays, dateTime, fromLocalInput, toLocalInput, useTimeFormat } from '../../lib/dates'
 
 const TYPES = ['assignment', 'lab', 'quiz', 'exam', 'self_study'] as const
@@ -59,7 +61,9 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
   const [deleting, setDeleting] = useState<Task | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const sorted = [...(tasks.data ?? [])].sort(
+  const drafts = useScheduleDrafts() // CHT-02: unsaved chat changes shown with a dashed marker
+  const shown: ShownTask[] = overlayTasks(tasks.data ?? [], drafts)
+  const sorted = [...shown].sort(
     (a, b) =>
       Number(a.status === 'done') - Number(b.status === 'done') ||
       new Date(a.deadline).getTime() - new Date(b.deadline).getTime(),
@@ -111,7 +115,7 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
         if (affected) onScheduleAffected?.()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 
@@ -153,7 +157,9 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
           return (
             <li
               key={task.id}
-              className={`flex flex-wrap items-center gap-3 rounded-md px-4 py-3 ${cardTone}`}
+              className={`flex flex-wrap items-center gap-3 rounded-md px-4 py-3 ${cardTone} ${
+                task.drafted ? 'border border-dashed border-accent' : ''
+              }`}
             >
               <input
                 type="checkbox"
@@ -184,6 +190,7 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
                   {t('tasks.progress', { done: task.hours_done, total: task.est_hours })}
                 </p>
               </div>
+              {task.drafted && <Chip tone="accent">{t('scheduleDraft.taskMarker')}</Chip>}
               {(isExam || isQuiz) && (
                 <Chip tone={isExam ? 'danger' : 'warn'}>
                   {isExam ? (

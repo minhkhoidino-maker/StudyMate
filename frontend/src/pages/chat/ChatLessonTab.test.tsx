@@ -71,7 +71,7 @@ describe('Chat page lesson tab', () => {
     expect(streamed[0]).toMatchObject({
       text: 'Teach me this file step by step',
       attached_file_ids: [7],
-      guided: true,
     })
+    expect(streamed[0]).toMatchObject({ guided: false }) // no toggle: the server starts the lesson
   })
 })

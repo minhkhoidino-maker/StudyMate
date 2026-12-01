@@ -15,8 +15,14 @@ MAX_TOPIC_WORDS = 8
 FILLER = set(
     "bạn mình tôi em giảng giải thích lại cho giúp giùm đi đc được dc chứ không ko hông nha nhé "
     "kỹ hơn nữa tiếp đó này cái vậy thử please again more it this that me explain teach "
-    "can you could".split()
+    "can you could "
+    # how to explain or what to do with the file, not a subject (2026-11-29 test G3: chips
+    # "Ví dụ thực tế về dễ hơn", "… về Đọc file giúp")
+    "dễ đơn giản rõ chậm ngắn gọn kĩ chi tiết hiểu đọc xem coi tóm tắt file tài liệu slide "
+    "hỏi chỗ nào simpler easier slowly read summarize summarise file slides".split()
 )
+# A request tacked on after the subject: "class và object, cho ví dụ code C++"
+_REQUEST_TAIL = re.compile(r"[,?.]\s*(và\s+)?(cho|kèm|có|lấy|viết|give|with|and)\b.*$", re.I)
 
 # Words of a statement or an answer, not of a subject: "Chưa học gì", "mình không biết" (E2E-09)
 NOT_A_TOPIC = set(
@@ -50,6 +56,7 @@ def topic_of(question: str) -> str:
     text = " ".join(question.split())
     if detect_mood(text) or detect_situation(text) == "hard_topic":
         text = topic_words(text)
+    text = _REQUEST_TAIL.sub("", text)
     text = _LEAD.sub("", text, count=1)
     text = _TAIL.sub("", text, count=1).strip(" ,.:;?!\"'")
     words = text.split()
@@ -59,6 +66,13 @@ def topic_of(question: str) -> str:
     if all(w in FILLER for w in folded) or any(w in NOT_A_TOPIC for w in folded):
         return ""
     return text
+
+
+def own_words(text: str, pressed_chip: bool) -> str:
+    """The student's own words to take a topic from: '' after a pressed chip, whose label
+    ("Cần đáp án ngay") is not a topic, so the earlier message's topic is used (CHT-18,
+    2026-11-29 Claude test, F8: "Ví dụ thực tế về Cần đáp án ngay")."""
+    return "" if pressed_chip else text
 
 
 def topic_with_history(question: str, history: History | None = None) -> str:

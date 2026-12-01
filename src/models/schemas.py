@@ -42,6 +42,7 @@ ALLOWED_FILE_TYPES = (
     "pdf",
     "docx",
     "pptx",
+    "odp",  # v1.23: OpenDocument slides (LibreOffice Impress), LIB-01
     "txt",
     "md",
     "png",
@@ -49,7 +50,7 @@ ALLOWED_FILE_TYPES = (
     "jpeg",
     "webp",
     *CODE_FILE_TYPES,
-)  # LIB-01; v1.17: + code files (LIB-14)
+)  # LIB-01; v1.17: + code files (LIB-14); v1.23: + odp
 IMAGE_FILE_TYPES = ("png", "jpg", "jpeg", "webp")  # v1.2: LIB-13 photos, read by the AI
 
 
@@ -212,6 +213,10 @@ class ActionType(str, Enum):  # v1.1: typed action cards in chat
     session_change = "session_change"  # v1.8: CHT-02 move or skip a study session, confirm first
     task_pick = "task_pick"  # v1.8: CHT-02 several tasks match: the student picks one
     session_create = "session_create"  # v1.17: one new study session, confirm first
+    # v1.22: one change shown on the schedule at once, saved only by its Save button (ADR 0019)
+    schedule_draft = "schedule_draft"
+    # v1.24: CHT-16 a course written from web sources; "Save to Library" stores it as a .md file
+    course_save = "course_save"
 
 
 class ChatActionOp(str, Enum):  # v1.8: what a chat message asks to change (CHT-02)
@@ -887,6 +892,7 @@ class ChatSend(Schema):  # v1.1: browser body for POST /chat; server builds Requ
     explain_level: ExplainLevel = ExplainLevel.normal
     guided: bool = False  # v1.9: CHT-14 guided tutor mode: one step at a time, recent history
     choice: "ChoiceAnswer | None" = None  # v1.17: a pressed chip with its value (CHT-17, CHT-18)
+    side_of: int | None = None  # v1.22: start the new conversation as a side chat of this one
 
 
 class RouteDecision(Schema):  # v1.1: output of the router step (R5)
@@ -903,6 +909,14 @@ class WebSource(Schema):  # v1.10: one web search result cited by a web answer (
     snippet: str = ""
 
 
+class AiCallTrace(Schema):  # v1.21: one AI call behind an answer ("Why this answer?", CHT-11)
+    step: str = Field(max_length=60)  # "lesson_plan", "lesson_unit:teach", "route", "other"
+    tier: str = Field(max_length=10)  # "hard" | "cheap" (ADR 0016)
+    provider: str = Field(max_length=80)  # "anthropic claude-sonnet-5-5", "groq"; "none" = failed
+    fallback: bool = False  # a hard step answered by a free provider
+    ok: bool = True  # False: every provider failed for this call
+
+
 class Response(Schema):  # what the orchestrator sends back
     route: Route
     text: str
@@ -915,6 +929,7 @@ class Response(Schema):  # what the orchestrator sends back
     decided_by: str | None = None  # v1.2: "rules" or "llm" for "Why this answer?" (CHT-11)
     web_sources: list[WebSource] = []  # v1.10: links behind a web answer (IDEA-001 Phase 5)
     parts: list["MessagePart"] = []  # v1.17: typed blocks around `text` (CHT-17)
+    ai_calls: list[AiCallTrace] = []  # v1.21: which provider and tier answered (CHT-11)
 
 
 class ChatStreamKind(str, Enum):  # v1.14: one event of POST /chat/stream (CHT-01, ADR 0014)
@@ -970,6 +985,7 @@ class Conversation(Schema):
     title: str = Field(min_length=1, max_length=120)
     pinned: bool = False
     created_at: datetime
+    parent_id: int | None = None  # v1.22: a side chat's main conversation (CHT-19)
 
 
 class ConversationUpdate(Schema):  # v1.1: CHT-08
@@ -1290,6 +1306,11 @@ class ChatTaskIntent(Schema):  # v1.8: rule/LLM output for chat actions on tasks
     deadline: datetime | None = None  # task_deadline: the new deadline
     on_date: date | None = None  # session_move: the day to move to
     priority: Priority | None = None  # task_priority: the new priority
+    # v1.22 (ADR 0019): the AI picks the item from the student's own list by id; code checks it
+    task_id: int | None = None
+    session_id: int | None = None
+    start: time | None = None  # session_move: the new start time (None: code finds free time)
+    question: str | None = Field(None, max_length=300)  # what to ask when the message is unclear
 
     @field_validator("deadline")
     @classmethod
@@ -1299,6 +1320,15 @@ class ChatTaskIntent(Schema):  # v1.8: rule/LLM output for chat actions on tasks
         if value is not None and value.tzinfo is None:
             raise ValueError("deadline must include a timezone")
         return value
+
+
+class ScheduleDraft(Schema):  # v1.22: one unsaved schedule change from chat (CHT-02, ADR 0019)
+    op: ChatActionOp  # task_done | task_deadline | task_priority | session_move | session_skip
+    task_id: int  # the task changed, or the moved/skipped session's task
+    session_id: int | None = None  # set for session ops
+    title: str = Field(max_length=120)  # the task's title, for the chat line and the draft bar
+    task_patch: TaskUpdate | None = None  # Save → PATCH /tasks/{task_id}
+    session_patch: SessionUpdate | None = None  # Save → PATCH /sessions/{id}; skip → DELETE
 
 
 class StudySuggestion(Schema):  # v1.2: GET /dashboard/next (DSH-03)
@@ -1570,6 +1600,23 @@ class LevelGuess(Schema):  # v1.17: LLM output of protocols/infer_level.md (ACC-
     level: LearnerLevel
     confidence: float = Field(ge=0, le=1)
     evidence: str = Field("", max_length=200)  # logs and evaluation only, never shown
+
+
+class LessonMove(str, Enum):  # v1.21: what a free-form message in a lesson asks (CHT-17)
+    answer = "answer"  # an answer to the pending check question
+    deeper = "deeper"  # explain more / in detail
+    simpler = "simpler"  # explain more simply
+    example = "example"  # give an (another) example
+    next = "next"  # go on: the next step, or the next part when it says "part"
+    back = "back"  # the previous step
+    goto = "goto"  # a named step ("go to bàn tay vô hình")
+    quiz = "quiz"  # quiz me on this part now
+    side = "side"  # a question about something else (answered, then back to the lesson)
+
+
+class LessonMoveGuess(Schema):  # v1.21: LLM output of protocols/lesson_move.md (rules missed)
+    move: LessonMove
+    confidence: float = Field(0.5, ge=0, le=1)
 
 
 class UrgencyLevel(str, Enum):  # v1.17: computed by code from the planner, never by the AI

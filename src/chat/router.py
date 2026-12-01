@@ -76,8 +76,11 @@ def chat_stream(
 def list_conversations(
     q: str | None = None, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
 ) -> list[ConversationRow]:
-    """List conversations, pinned first then newest (CHT-08)."""
-    query = select(ConversationRow).where(ConversationRow.user_id == user.id)
+    """List conversations, pinned first then newest; side chats are not listed (CHT-08, CHT-19)."""
+    query = select(ConversationRow).where(
+        ConversationRow.user_id == user.id,
+        ConversationRow.parent_id.is_(None),  # no side chats
+    )
     if q:
         query = query.where(ConversationRow.title.ilike(f"%{q}%"))
     query = query.order_by(ConversationRow.pinned.desc(), ConversationRow.id.desc()).limit(500)
@@ -92,6 +95,18 @@ def list_messages(
     service.get_owned_conversation(db, user, conversation_id)
     query = select(MessageRow).where(MessageRow.conversation_id == conversation_id)
     return list(db.scalars(query.order_by(MessageRow.id)))
+
+
+@router.get("/chat/conversations/{conversation_id}/side", response_model=list[Conversation])
+def list_side_chats(
+    conversation_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> list[ConversationRow]:
+    """The side chats of one main conversation, newest first (CHT-19)."""
+    service.get_owned_conversation(db, user, conversation_id)
+    query = select(ConversationRow).where(
+        ConversationRow.user_id == user.id, ConversationRow.parent_id == conversation_id
+    )
+    return list(db.scalars(query.order_by(ConversationRow.id.desc())))
 
 
 @router.patch("/conversations/{conversation_id}", response_model=Conversation)
@@ -115,7 +130,13 @@ def delete_conversation(
 ) -> None:
     """Delete a conversation, its messages and its evaluation logs (CHT-08)."""
     conv = service.get_owned_conversation(db, user, conversation_id)
-    db.execute(delete(RequestLogRow).where(RequestLogRow.conversation_id == conv.id))
+    # CHT-19: side chats go with their main chat. Deleted explicitly: a database made before
+    # v1.22 has the parent_id column without the cascading foreign key.
+    side_ids = list(
+        db.scalars(select(ConversationRow.id).where(ConversationRow.parent_id == conv.id))
+    )
+    db.execute(delete(RequestLogRow).where(RequestLogRow.conversation_id.in_([conv.id, *side_ids])))
+    db.execute(delete(ConversationRow).where(ConversationRow.id.in_(side_ids)))
     db.delete(conv)
     db.commit()
 

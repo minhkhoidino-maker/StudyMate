@@ -2,7 +2,6 @@ import { CalendarClock, Check, ClipboardCheck, Flag, Lock, Plus, Timer, Trash2 }
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ApiError } from '../../api/client'
 import {
   useCreateSession,
   useDeleteSession,
@@ -15,6 +14,12 @@ import {
   type StudySession,
   type Task,
 } from '../../api/hooks/planner'
+import {
+  overlaySessions,
+  overlayTasks,
+  useScheduleDrafts,
+  type ShownSession,
+} from '../../api/hooks/scheduleDrafts'
 import { useCourses, useStudyPrefs, type Course } from '../../api/hooks/settings'
 import { SessionActions } from '../../components/cards/SessionActions'
 import { Button } from '../../components/ui/Button'
@@ -24,6 +29,7 @@ import { Field } from '../../components/ui/Field'
 import { Segmented, Select } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { TimeInput24 } from '../../components/ui/TimeInput'
+import { errorText } from '../../lib/apiError'
 import {
   addDays,
   formatHour,
@@ -76,7 +82,9 @@ export function CalendarView({
   const end = isoDate(days[days.length - 1])
   const sessions = useSessions(start, end)
   const { data: slots = [] } = useFreeSlots()
-  const { data: tasks = [] } = useTasks()
+  const { data: realTasks = [] } = useTasks()
+  const drafts = useScheduleDrafts() // CHT-02: unsaved chat changes, drawn as drafts
+  const tasks = useMemo(() => overlayTasks(realTasks, drafts), [realTasks, drafts])
   const { data: courses = [] } = useCourses()
   const { data: prefs } = useStudyPrefs()
   const sessionMinutes = prefs?.session_minutes ?? 60
@@ -88,7 +96,8 @@ export function CalendarView({
 
   if (sessions.isLoading) return <Loading />
   if (sessions.isError) return <ErrorState onRetry={() => void sessions.refetch()} />
-  const list = sessions.data ?? []
+  const saved = sessions.data ?? []
+  const list = overlaySessions(saved, drafts, { start, end })
   const lookup = { tasks, courses }
 
   return (
@@ -133,7 +142,7 @@ export function CalendarView({
         <p className="text-sm text-muted">{t('schedule.noSessionsInRange')}</p>
       )}
       <SessionDialog
-        session={open ? (list.find((s) => s.id === open.id) ?? open) : null}
+        session={open ? (saved.find((s) => s.id === open.id) ?? open) : null}
         editable={editable}
         onClose={() => setOpen(null)}
         {...lookup}
@@ -175,7 +184,7 @@ function TimeGrid({
   onAddSession,
 }: Lookup & {
   days: Date[]
-  sessions: StudySession[]
+  sessions: ShownSession[]
   slots: FreeSlot[]
   sessionMinutes?: number
   editable: boolean
@@ -260,7 +269,7 @@ function TimeGrid({
             body: { end: fromMinutes(currentEndMin) },
           })
         } catch (err) {
-          setError(err instanceof ApiError ? err.message : t('common.error'))
+          setError(errorText(t, err))
         }
       }
     }
@@ -314,7 +323,7 @@ function TimeGrid({
         },
       })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 
@@ -585,14 +594,15 @@ function TimeGrid({
                   const compact = height <= 35
                   const color = sessionColor(s, { tasks, courses })
                   const past = iso < todayIso || (iso === todayIso && toMinutes(s.end) <= nowMin)
-                  const movable = editable && s.status === 'planned' && !past
+                  const draft = s.draft // CHT-02: 'to' = new place, 'from' / 'skip' = old place
+                  const movable = editable && s.status === 'planned' && !past && !draft
                   const task = tasks.find((x) => x.id === s.task_id)
                   const ignorePointer =
                     (draggingId !== null && draggingId !== s.id) ||
                     (resizing !== null && !isThisResizing)
                   return (
                     <button
-                      key={s.id}
+                      key={`${s.id}-${draft ?? 'saved'}`}
                       type="button"
                       draggable={movable && !isThisResizing}
                       onDragStart={(e) => onDragStart(e, s)}
@@ -608,15 +618,27 @@ function TimeGrid({
                       className={`pressable absolute inset-x-1 z-20 flex flex-col overflow-hidden rounded-md px-1.5 text-left text-xs text-ink ${
                         compact ? 'justify-center py-0.5' : 'py-1'
                       } ${past || s.status !== 'planned' ? 'opacity-60' : ''} ${
+                        draft === 'from' || draft === 'skip' ? 'opacity-40' : ''
+                      } ${draft === 'to' ? 'border-2 border-dashed' : ''} ${
                         movable ? 'cursor-grab' : ''
                       } ${ignorePointer ? 'pointer-events-none' : ''}`}
                       style={{
                         top: top * PX,
                         height: Math.max(height * PX, 20),
                         background: `color-mix(in srgb, ${color} 18%, var(--color-surface))`,
-                        borderLeft: `3px solid ${color}`,
+                        borderLeft: draft === 'to' ? undefined : `3px solid ${color}`,
+                        borderColor: draft === 'to' ? color : undefined,
                       }}
                     >
+                      {draft && (
+                        <span className="absolute right-1 top-0.5 rounded-sm bg-accent-soft px-1 text-[10px] font-semibold leading-tight text-accent">
+                          {draft === 'to'
+                            ? t('scheduleDraft.badge')
+                            : draft === 'skip'
+                              ? t('scheduleDraft.skipBadge')
+                              : ''}
+                        </span>
+                      )}
                       {compact ? (
                         <span className="flex w-full items-center gap-1 leading-none">
                           {s.status === 'done' && (
@@ -705,7 +727,7 @@ function MonthGrid({
 }: Lookup & {
   days: Date[]
   anchor: Date
-  sessions: StudySession[]
+  sessions: ShownSession[]
   onPickDay: (day: Date) => void
 }) {
   const { i18n } = useTranslation()
@@ -749,7 +771,12 @@ function MonthGrid({
               {d.getDate()}
             </span>
             {daySessions.slice(0, 3).map((s) => (
-              <span key={s.id} className="flex items-center gap-1 truncate">
+              <span
+                key={`${s.id}-${s.draft ?? 'saved'}`}
+                className={`flex items-center gap-1 truncate ${
+                  s.draft === 'from' || s.draft === 'skip' ? 'opacity-40 line-through' : ''
+                } ${s.draft === 'to' ? 'rounded-sm border border-dashed border-accent px-0.5' : ''}`}
+              >
                 <span
                   aria-hidden
                   className="size-1.5 shrink-0 rounded-full"
@@ -837,7 +864,7 @@ function SessionDialog({
       })
       setError(null)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 
@@ -1017,7 +1044,7 @@ function SlotDialog({
       })
       onClose()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 
@@ -1126,7 +1153,7 @@ function CreateSessionDialog({
       })
       onClose()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.error'))
+      setError(errorText(t, err))
     }
   }
 

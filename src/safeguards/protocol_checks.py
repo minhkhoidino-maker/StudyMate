@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable
 
 from pydantic import BaseModel
 
-from src.ai.llm import LLMClient, LLMError
+from src.ai.llm import LLMClient, LLMError, ai_step
 from src.exams import checks as exam_checks
 from src.exams.grading import normalize
 from src.models.schemas import (
@@ -43,7 +43,7 @@ from src.safeguards.answer_quality import (
     word_count,
     word_overlap,
 )
-from src.safeguards.policy import detect_language
+from src.safeguards.policy import dominant_language
 
 Sources = dict[int, tuple[int, str, bool]]  # chunk id -> (page, text, flagged)
 
@@ -178,14 +178,18 @@ def shared_text_rules(
     has_sources: bool = False,
     max_words: int | None = None,
     min_words: int = 0,
+    known_terms: Iterable[str] = (),
 ) -> list[str]:
-    """not_empty, no_html, language, length, citation, no_ability_praise, math_not_code."""
+    """not_empty, no_html, language, length, citation, no_ability_praise, math_not_code.
+
+    The language is the one most of the prose is in, without the file's own terms
+    (`known_terms`): an English lesson may name the Vietnamese terms (2026-11-28 trace)."""
     if not text.strip():
         return ["not_empty"]
     failed = []
     if _HTML.search(prose(text)):
         failed.append("no_html")
-    if detect_language(prose(text)) != lang:
+    if dominant_language(prose(text), tuple(known_terms)) != lang:
         failed.append("language")
     words = word_count(text)
     if words < min_words or (max_words is not None and words > max_words):
@@ -278,6 +282,104 @@ def check_lesson_unit(
     if turn == "answer" and not reveal:
         if any(leaks(text, q.expected_answer) for q in sub_unit.check_questions):
             failed.append("no_leak")
+    return failed
+
+
+# lesson_unit v3 (2026-11-28 trace): only these rules send a turn back for a rewrite. Style
+# rules (bold terms, one example per term, a citation, the exact length) are notes: they made
+# good Claude explanations fall back to a list of definitions ("the checks are wrong", lead).
+LESSON_REWRITE_RULES = ("not_empty", "no_html", "language", "no_leak", "too_long")
+LESSON_NEVER_SHOW = ("not_empty", "no_html", "no_leak")  # these are never shown to the student
+
+
+def lesson_turn_rules(
+    text: str,
+    sub_unit: SubUnit,
+    turn: str,
+    level: LearnerLevel | None,
+    lang: str,
+    reveal: bool = False,
+    attempt: str = "",
+    known_terms: Iterable[str] = (),
+    shown: str = "",
+) -> tuple[list[str], list[str]]:
+    """lesson_unit v3: (rules that need a rewrite, style notes). The language is checked on the
+    prose without the file's own terms; an answer turn must not give away the expected answer
+    beyond what the student already wrote (`attempt`) or already read in this lesson (`shown`:
+    the earlier tutor turns). Without `shown`, repeating the lesson's own example counted as a
+    leak and every answer turn was thrown away (2026-11-29 Claude test, F1)."""
+    level = _level(level)
+    terms = [t.term for t in sub_unit.terms]
+    known = [*terms, *known_terms]
+    low, high = TEACH_WORDS[level] if turn != "answer" else (0, 160)
+    failed = shared_text_rules(text, lang, False, None, 0, known)
+    if failed == ["not_empty"]:
+        return failed, []
+    blocking = [f for f in failed if f in LESSON_REWRITE_RULES]
+    notes = [f for f in failed if f not in LESSON_REWRITE_RULES]
+    words = word_count(text)
+    if words > 2 * high:
+        blocking.append("too_long")
+    elif not low <= words <= high:
+        notes.append("length")
+    if turn == "answer" and not reveal:
+        tried = set(re.findall(r"\w+", f"{attempt} {shown}".lower()))
+        for q in sub_unit.check_questions:
+            expected = [w for w in re.findall(r"\w+", q.expected_answer.lower()) if len(w) > 3]
+            new = " ".join(w for w in expected if w not in tried)  # content words only
+            if len(new.split()) >= 4 and leaks(text, new):
+                blocking.append("no_leak")
+                break
+    bold = {fold(b) for b in bold_spans(text)}
+    if turn == "teach" and any(fold(t) not in bold for t in terms):
+        notes.append("terms_bold")
+    if turn in ("teach", "example") and not _EXAMPLE.search(prose(text)):
+        notes.append("example")
+    if not _last_line_question(text):
+        notes.append("one_question")
+    if not _CITATION.search(text):
+        notes.append("citation")
+    return list(dict.fromkeys(blocking)), list(dict.fromkeys(notes))
+
+
+def repair_unit_plan(plan: UnitPlan, sources: Sources, level: LearnerLevel | None) -> UnitPlan:
+    """Fix what code can fix in an AI lesson plan instead of throwing it away (2026-11-28 trace:
+    one wrong page made the whole Claude plan fall back to a 1-part plan of 4 terms): unknown or
+    flagged passage ids are dropped, a term's page is its passage's page, a term without a usable
+    passage takes the step's first one, repeated terms and terms over the level's cap go."""
+    level = _level(level)
+    usable = {cid for cid, (_, _, flagged) in sources.items() if not flagged}
+    seen: set[str] = set()
+    units = []
+    for unit in plan.units:
+        steps = []
+        for step in unit.sub_units:
+            ids = [cid for cid in step.chunk_ids if cid in usable]
+            terms = []
+            for term in step.terms:
+                key = fold(term.term)
+                if key in seen or len(terms) >= TERMS_PER_STEP[level]:
+                    continue
+                cid = term.chunk_id if term.chunk_id in usable else (ids[0] if ids else None)
+                if cid is None:
+                    cid = next((c for c in usable if sources[c][0] == term.page), None)
+                if cid is None:
+                    continue
+                seen.add(key)
+                terms.append(term.model_copy(update={"chunk_id": cid, "page": sources[cid][0]}))
+            ids = list(dict.fromkeys([*ids, *(t.chunk_id for t in terms)]))[:4]
+            steps.append(step.model_copy(update={"terms": terms, "chunk_ids": ids}))
+        units.append(unit.model_copy(update={"sub_units": steps}))
+    return plan.model_copy(update={"units": units})
+
+
+def plan_blockers(plan: UnitPlan, sources: Sources) -> list[str]:
+    """What still makes a repaired plan unusable: no step at all, or a flagged passage."""
+    steps = [s for u in plan.units for s in u.sub_units]
+    failed = [] if steps else ["empty"]
+    ids = {c for s in steps for c in s.chunk_ids} | {t.chunk_id for s in steps for t in s.terms}
+    if any(sources.get(c, (0, "", False))[2] for c in ids):
+        failed.append("not_flagged")
     return failed
 
 
@@ -489,9 +591,12 @@ def check_unit_quiz(
     unit_chunks: dict[int, tuple[str, bool]],
     level: LearnerLevel | None,
     earlier_keys: Iterable[str] = (),
+    same_language: bool = True,
 ) -> list[str]:
     """unit_quiz (file_lesson.md §10): count and types by level, ids from the unit's unflagged
-    passages, the exam checks (structure, support, duplicates), no answer in the question."""
+    passages, the exam checks (structure, support, duplicates), no answer in the question.
+    `same_language=False` (an English quiz on a Vietnamese file): word support cannot be
+    measured across languages, so only the structure is checked (2026-11-28 trace)."""
     level = _level(level)
     failed: list[str] = []
     if len(quiz.items) != QUIZ_ITEMS.get(level, 3):
@@ -514,7 +619,8 @@ def check_unit_quiz(
             topic=item.term or "lesson",
             source_chunk_id=item.chunk_id,
         )
-        if exam_checks.structure_problem(q) or not exam_checks.is_supported(q, passage):
+        unsupported = same_language and not exam_checks.is_supported(q, passage)
+        if exam_checks.structure_problem(q) or unsupported:
             failed.append("exam_checks")
         key = exam_checks.dedupe_key(item.text)
         if key in seen:
@@ -656,11 +762,14 @@ def run_text_card(
     check: Callable[[str], list[str]],
     fallback: Callable[[], str] | None = None,
     rewrite_llm: LLMClient | None = None,
+    step: str = "",
 ) -> tuple[str, list[str], str]:
     """Returns (text, failed rules, how): how is "first", "rewrite" or "fallback". The rewrite
-    runs once on `rewrite_llm` (the hard tier) and is kept only when it fails fewer rules."""
+    runs once on `rewrite_llm` (the hard tier) and is kept only when it fails fewer rules.
+    `step` names the calls for "Why this answer?" (CHT-11)."""
     try:
-        text = llm.generate_text(system, user)
+        with ai_step(step or "card"):
+            text = llm.generate_text(system, user)
     except LLMError:
         if fallback is None:
             raise
@@ -669,7 +778,8 @@ def run_text_card(
     if failed:
         retry = f"{user}\n\n<previous_answer>\n{text}\n</previous_answer>\n{_retry_note(failed)}"
         try:
-            second = (rewrite_llm or llm).generate_text(system, retry)
+            with ai_step(f"{step or 'card'}:rewrite"):
+                second = (rewrite_llm or llm).generate_text(system, retry)
         except LLMError:
             second = ""
         failed_again = check(second) if second else failed
@@ -688,10 +798,12 @@ def run_json_card[T: BaseModel](
     check: Callable[[T], list[str]],
     fallback: Callable[[], T | None] | None = None,
     rewrite_llm: LLMClient | None = None,
+    step: str = "",
 ) -> tuple[T | None, list[str], str]:
     """The same loop for a JSON card (generate_json already retries invalid JSON once)."""
     try:
-        result = llm.generate_json(system, user, schema)
+        with ai_step(step or "card"):
+            result = llm.generate_json(system, user, schema)
     except LLMError:
         return (fallback() if fallback else None), [], "fallback"
     failed, how = check(result), "first"
@@ -701,7 +813,8 @@ def run_json_card[T: BaseModel](
             f"{_retry_note(failed)}"
         )
         try:
-            second = (rewrite_llm or llm).generate_json(system, retry, schema)
+            with ai_step(f"{step or 'card'}:rewrite"):
+                second = (rewrite_llm or llm).generate_json(system, retry, schema)
             failed_again = check(second)
         except LLMError:
             second, failed_again = None, failed

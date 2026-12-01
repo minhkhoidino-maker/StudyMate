@@ -13,16 +13,20 @@ from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMClient, LLMError, load_prompt
 from src.core.config import get_settings
+from src.db import utcnow
 from src.models.schemas import (
     ActionCard,
     ActionType,
     ChatActionOp,
     ChatTaskIntent,
     Priority,
+    ScheduleDraft,
     SessionStatus,
+    SessionUpdate,
     StudySession,
     Task,
     TaskStatus,
+    TaskUpdate,
 )
 from src.models.tables import StudySessionRow, TaskRow, UserRow
 from src.planner import quick_add, scheduler
@@ -167,6 +171,241 @@ def intent_with_llm(llm: LLMClient, text: str, now: datetime, lang: str) -> Chat
     except LLMError:
         return None
     return intent if intent.op else None
+
+
+# --- The AI reads the request first (CHT-02, ADR 0019) ---
+
+# A clear request for a whole new plan keeps the plan preview; everything else is read by the AI.
+PLAN_REQUEST = _rx(
+    r"lập\s+kế\s+hoạch|xếp\s+lại\s+(lịch|kế\s+hoạch)|(lên|xếp)\s+(lịch|kế\s+hoạch)|"
+    r"sắp\s+xếp\s+lại|làm\s+lại\s+(lịch|kế\s+hoạch)|"
+    r"\bplan\s+(my|the|this)\s+(week|days?|studies|study)\b|\bschedule\s+my\s+(week|study)\b|"
+    r"\bmake\s+(me\s+)?a\s+(study\s+)?plan\b|"
+    r"\bre-?plan\b|\brearrange\s+my\s+(schedule|plan)\b|\b(create|generate)\s+a\s+plan\b"
+)
+SCHEDULE_EDIT_OPS = {
+    ChatActionOp.task_done,
+    ChatActionOp.task_deadline,
+    ChatActionOp.task_priority,
+    ChatActionOp.session_move,
+    ChatActionOp.session_skip,
+}
+SESSION_OPS = {ChatActionOp.session_move, ChatActionOp.session_skip}
+LIST_PAST_DAYS = 2  # sessions listed for the AI: two days ago ...
+LIST_AHEAD_DAYS = 21  # ... to three weeks ahead
+_WEEKDAY_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def is_plan_request(text: str) -> bool:
+    """True when the student plainly asks for a whole new plan (keeps the plan preview)."""
+    return bool(PLAN_REQUEST.search(text))
+
+
+def _listed_sessions(db: Session, user: UserRow, now: datetime) -> list[StudySessionRow]:
+    """The current plan's sessions the AI may name: those in the list window."""
+    plan = planner.current_plan_row(db, user)
+    if plan is None:
+        return []
+    first = now.date() - timedelta(days=LIST_PAST_DAYS)
+    last = now.date() + timedelta(days=LIST_AHEAD_DAYS)
+    return [s for s in planner._session_rows(db, plan.id) if first <= s.on_date <= last]
+
+
+def schedule_list(
+    db: Session, user: UserRow, now: datetime
+) -> tuple[str, list[TaskRow], list[StudySessionRow]]:
+    """The numbered task and session list sent to the AI, and the rows it may name."""
+    codes = _course_codes(db, user)
+    all_tasks = planner.list_tasks(db, user)
+    tasks = [t for t in all_tasks if t.status != TaskStatus.done.value]
+    sessions = _listed_sessions(db, user, now)
+    titles = {t.id: t.title for t in all_tasks}
+    lines = ["Open tasks:"]
+    for t in tasks:
+        due = t.deadline.astimezone(now.tzinfo)
+        lines.append(
+            f"- T{t.id}: {t.title} | {codes.get(t.course_id, '-')} | "
+            f"due {due:%Y-%m-%d} {_WEEKDAY_EN[due.weekday()]} {due:%H:%M} | {t.priority}"
+        )
+    if not tasks:
+        lines.append("- none")
+    lines.append("Study sessions:")
+    for s in sessions:
+        lines.append(
+            f"- S{s.id}: {titles.get(s.task_id, '')} (T{s.task_id}) | {s.on_date:%Y-%m-%d} "
+            f"{_WEEKDAY_EN[s.on_date.weekday()]} | {s.start:%H:%M}-{s.end:%H:%M} | {s.status}"
+        )
+    if not sessions:
+        lines.append("- none")
+    return "\n".join(lines), tasks, sessions
+
+
+def read_schedule_edit(
+    db: Session,
+    user: UserRow,
+    llm: LLMClient,
+    text: str,
+    now: datetime,
+    lang: str,
+    context: str = "",
+) -> ChatTaskIntent | None:
+    """Ask the AI which task or session a message changes; None when the AI is unavailable.
+
+    Ids that are not in the student's own list are dropped; the caller then asks which item
+    (never plans). `op` None: the message is not an edit of an existing item. `context` is the
+    recent conversation as tagged data, so a follow-up ("vậy 21h nhé") keeps the item and day.
+    """
+    listing, tasks, sessions = schedule_list(db, user, now)
+    recent = f"{context}\n" if context else ""
+    request = (
+        f"today: {now:%Y-%m-%d} {_WEEKDAY_EN[now.weekday()]} ({get_settings().APP_TIMEZONE}), "
+        f"time zone offset {now:%z}\nreply language: {lang}\n{listing}\n"
+        f"{recent}<message>{text}</message>"
+    )
+    try:
+        intent = llm.generate_json(load_prompt("schedule_edit"), request, ChatTaskIntent)
+    except LLMError:
+        return None
+    if intent.op is None:
+        intent.question = None
+        return intent
+    task_ids = {t.id for t in tasks}
+    session_by_id = {s.id: s for s in sessions}
+    if intent.session_id not in session_by_id:
+        intent.session_id = None
+    if intent.session_id is not None:  # the session decides the task
+        intent.task_id = session_by_id[intent.session_id].task_id
+    if intent.task_id not in task_ids:
+        known = intent.op == ChatActionOp.task_delete and any(
+            t.id == intent.task_id for t in planner.list_tasks(db, user)
+        )
+        if not known:
+            intent.task_id = None
+    if intent.task_id is None and intent.target:  # no usable id: the words name one task or none
+        pool = planner.list_tasks(db, user) if intent.op == ChatActionOp.task_delete else tasks
+        named = match_tasks(intent.target, pool, _course_codes(db, user))
+        if len(named) == 1:
+            intent.task_id = named[0].id
+    return intent
+
+
+def check_session_move(
+    db: Session, user: UserRow, row: StudySessionRow, day: date, start: time, now: datetime
+) -> tuple[time, time] | str:
+    """The new (start, end) of a moved session, or why it cannot move; writes nothing.
+
+    The same checks as PATCH /sessions/{id}: not past, inside free time, no clash, before the
+    task's deadline (SCH-09). A clash is refused here instead of pushing other sessions.
+    """
+    length = scheduler.minutes_between(row.start, row.end)
+    end_minute = scheduler._tod(start) + length
+    if end_minute >= 24 * 60:
+        return "Session exceeds day bounds"
+    end = time(end_minute // 60, end_minute % 60)
+    if datetime.combine(day, start) < now.replace(tzinfo=None):
+        return "Cannot move a session into the past"
+    task = db.get(TaskRow, row.task_id)
+    plan_rows = planner._session_rows(db, row.plan_id)
+    others = [StudySession.model_validate(s) for s in plan_rows if s.id != row.id]
+    moved = StudySession.model_validate(row).model_copy(
+        update={"on_date": day, "start": start, "end": end}
+    )
+    reason = scheduler.check_move(
+        moved, Task.model_validate(task), planner.planner_slots(db, user), others
+    )
+    return reason if reason else (start, end)
+
+
+def _no_slot_reason(task: TaskRow | None, day: date, now: datetime) -> str:
+    """Why no free time was found on `day`: the task's deadline comes first, or no free time."""
+    if task is not None and task.deadline is not None:
+        due = task.deadline.astimezone(now.tzinfo) if now.tzinfo else task.deadline
+        if day >= due.date():
+            return "After the task's deadline"
+    return "No free time"
+
+
+def drafts_from_intent(
+    db: Session, user: UserRow, intent: ChatTaskIntent, now: datetime
+) -> tuple[list[tuple[str, ScheduleDraft]], str | None]:
+    """Turn a checked AI intent into drafts (label, draft), or a reason code when it cannot.
+
+    Reasons: "which" (item unknown), "when" (no day), "deadline" (no future deadline),
+    "priority", or "clash:<why>". Never writes (ADR 0019).
+    """
+    op = intent.op
+    if op is None or op not in SCHEDULE_EDIT_OPS:
+        return [], "which"
+    tasks = {t.id: t for t in planner.list_tasks(db, user)}
+    if op in SESSION_OPS:
+        sessions = {s.id: s for s in _listed_sessions(db, user, now)}
+        if intent.session_id is not None:
+            rows = [sessions[intent.session_id]]
+        elif intent.task_id is not None:
+            rows = [s for s in sessions.values() if s.task_id == intent.task_id]
+        else:
+            rows = []
+        now_naive = now.replace(tzinfo=None)
+        rows = [
+            s
+            for s in rows
+            if s.status == SessionStatus.planned.value
+            and datetime.combine(s.on_date, s.end) > now_naive
+        ]
+        if not rows:
+            return [], "which"
+        drafts: list[tuple[str, ScheduleDraft]] = []
+        clash = ""
+        for row in rows[:MAX_OPTIONS]:
+            title = tasks[row.task_id].title if row.task_id in tasks else ""
+            label = session_label(row, title)
+            if op == ChatActionOp.session_skip:
+                draft = ScheduleDraft(
+                    op=op, task_id=row.task_id, session_id=row.id, title=title[:120]
+                )
+            else:
+                if intent.on_date is None:
+                    return [], "when"
+                if intent.start is not None:
+                    found = check_session_move(db, user, row, intent.on_date, intent.start, now)
+                else:
+                    found = propose_slot(db, user, row, intent.on_date, now) or _no_slot_reason(
+                        tasks.get(row.task_id), intent.on_date, now
+                    )
+                if isinstance(found, str):
+                    clash = found
+                    continue
+                patch = SessionUpdate(on_date=intent.on_date, start=found[0], end=found[1])
+                draft = ScheduleDraft(
+                    op=op,
+                    task_id=row.task_id,
+                    session_id=row.id,
+                    title=title[:120],
+                    session_patch=patch,
+                )
+            drafts.append((label, draft))
+        return (drafts, None) if drafts else ([], f"clash:{clash}")
+    task = tasks.get(intent.task_id) if intent.task_id is not None else None
+    if task is None or task.status == TaskStatus.done.value:
+        return [], "which"
+    if op == ChatActionOp.task_done:
+        task_patch = TaskUpdate(status=TaskStatus.done)
+    elif op == ChatActionOp.task_deadline:
+        if intent.deadline is None or intent.deadline <= utcnow():
+            return [], "deadline"
+        task_patch = TaskUpdate(deadline=intent.deadline)
+    else:
+        if intent.priority is None:
+            return [], "priority"
+        task_patch = TaskUpdate(priority=intent.priority)
+    draft = ScheduleDraft(op=op, task_id=task.id, title=task.title[:120], task_patch=task_patch)
+    return [(task.title, draft)], None
+
+
+def draft_card(draft: ScheduleDraft) -> ActionCard:
+    """The `schedule_draft` card; the page shows it as a draft, Save writes it."""
+    payload = draft.model_dump(mode="json", exclude_none=True)
+    return ActionCard(type=ActionType.schedule_draft, payload=payload)
 
 
 # --- Finding the task or session ---

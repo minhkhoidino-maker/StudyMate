@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     CHUNK_OVERLAP: int = 100
 
     # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral |
-    # openrouter | cloudflare | github | openai,
+    # openrouter | cloudflare | github | openai | anthropic,
     # or several separated by commas, tried in order (ADR 0007), e.g. "groq,mistral,gemini"
     LLM_PROVIDER: str = "stub"
     GEMINI_API_KEY: str = ""
@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     MISTRAL_API_KEY: str = ""
     MISTRAL_MODEL: str = "mistral-small-latest"
+    # Claude in the everyday chain (ADR 0016 update 2026-11-29): put "anthropic" in
+    # LLM_PROVIDER. Empty key = HARD_LLM_API_KEY (the same Anthropic key)
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-haiku-5-5"
     # OpenRouter: empty model = the strongest free (":free") model the key can use
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_MODEL: str = ""
@@ -68,6 +72,15 @@ class Settings(BaseSettings):
     HARD_LLM_MODEL: str = "claude-sonnet-5-5"
     HARD_LLM_BASE_URL: str = "https://api.anthropic.com/v1"
     HARD_LLM_TOKEN_CAP: int = 0
+    # CHT-14 (2026-11-28 trace): a lesson plan takes Claude 25-90 s; the shared 20 s timeout
+    # cut every plan off, and a 6000-token cap cut a thinking plan off mid-JSON. The hard tier
+    # has its own timeout, answer cap, effort level and thinking mode.
+    HARD_LLM_TIMEOUT_S: float = 180.0
+    HARD_LLM_MAX_TOKENS: int = 16000
+    HARD_LLM_EFFORT: str = "low"  # sent as reasoning_effort; empty = the model's default
+    # sent as thinking {"type": ...}; "between_tools" = no extended thinking (Claude Sonnet 5.5);
+    # a model that refuses the field gets the request again without it. Empty = model default
+    HARD_LLM_THINKING: str = "between_tools"
     LLM_TIMEOUT_S: float = 20.0
     LLM_MAX_RETRIES: int = 1
     LLM_COOLDOWN_S: float = 60.0  # a failed provider is tried last for this long
@@ -82,7 +95,15 @@ class Settings(BaseSettings):
     WEB_SEARCH_TIMEOUT_S: float = 15.0
     WEB_SEARCH_PER_DAY: int = 20  # per user, protects the free 1000 searches a month
 
-    @field_validator("HARD_LLM_MODEL", "HARD_LLM_BASE_URL", "HARD_LLM_TOKEN_CAP", mode="before")
+    @field_validator(
+        "HARD_LLM_MODEL",
+        "HARD_LLM_BASE_URL",
+        "HARD_LLM_TOKEN_CAP",
+        "HARD_LLM_TIMEOUT_S",
+        "HARD_LLM_MAX_TOKENS",
+        "ANTHROPIC_MODEL",
+        mode="before",
+    )
     @classmethod
     def _empty_means_default(cls, value: object, info: ValidationInfo) -> object:
         """An empty `KEY=` line in .env means "use the default" (smart tier settings)."""

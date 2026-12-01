@@ -2,7 +2,8 @@
 OpenAI-compatible endpoint (OpenRouter, OmniRoute, Ollama...). One class, configured per provider.
 
 Plain HTTP through httpx, so no extra SDK is needed. Text and JSON only: no embeddings (vectors
-from different providers cannot be mixed in one index) and no images (Gemini keeps those).
+from different providers cannot be mixed in one index). Images only through the hard tier
+(HardTierClient, LIB-15); the free OpenAI-compatible models stay text-only.
 """
 
 import json
@@ -16,6 +17,8 @@ from src.core.config import get_settings
 
 GROQ_URL = "https://api.groq.com/openai/v1"
 MISTRAL_URL = "https://api.mistral.ai/v1"
+ANTHROPIC_URL = "https://api.anthropic.com/v1"
+JSON_REMINDER = "Reply with only the JSON object described above: no other text, no code fence."
 
 
 class OpenAICompatClient(LLMClient):
@@ -23,6 +26,7 @@ class OpenAICompatClient(LLMClient):
 
     name = "openai"
     json_mode = True  # sends response_format for JSON; off where the service rejects it
+    send_temperature = True  # off where the model rejects `temperature` (newer Claude models)
     picks_model = False  # True: an empty model is chosen by _pick_model on the first call
 
     def __init__(self) -> None:
@@ -67,12 +71,13 @@ class OpenAICompatClient(LLMClient):
         self._ensure_model()
         body: dict = {
             "model": self.model,
-            "temperature": 0.2,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
         }
+        if self.send_temperature:
+            body["temperature"] = 0.2
         if json_mode and self.json_mode:
             body["response_format"] = {"type": "json_object"}
         for attempt in range(RELAY_RETRIES + 1):
@@ -106,7 +111,6 @@ class OpenAICompatClient(LLMClient):
         self._ensure_model()
         body: dict = {
             "model": self.model,
-            "temperature": 0.2,
             "stream": True,
             "stream_options": {"include_usage": True},
             "messages": [
@@ -114,6 +118,8 @@ class OpenAICompatClient(LLMClient):
                 {"role": "user", "content": user},
             ],
         }
+        if self.send_temperature:
+            body["temperature"] = 0.2
         whole = False
         try:
             with httpx.stream(
@@ -250,6 +256,28 @@ def _working_model(provider: str, api_key: str, free_only: bool, tried: list[int
     raise LLMError("LLM_UNAVAILABLE", f"No {provider} model answered. " + " | ".join(errors))
 
 
+class AnthropicClient(OpenAICompatClient):
+    """Claude (default Haiku) as an everyday provider in LLM_PROVIDER, for every feature, not
+    only the hard teaching steps (ADR 0016 update 2026-11-29). Reuses HARD_LLM_API_KEY when
+    ANTHROPIC_API_KEY is empty. Claude rejects `temperature` and ignores response_format."""
+
+    name = "anthropic"
+    send_temperature = False
+    json_mode = False
+
+    def _config(self) -> tuple[str, str, str]:
+        s = get_settings()
+        return ANTHROPIC_URL, s.ANTHROPIC_API_KEY or s.HARD_LLM_API_KEY, s.ANTHROPIC_MODEL
+
+    def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        # Without response_format, Haiku followed a card's last line ("Plain sentences, no
+        # Markdown") over the JSON instruction at the top and answered in prose, so every
+        # explain_why call failed validation (2026-11-29). The reminder goes last.
+        if json_mode:
+            user = f"{user}\n\n{JSON_REMINDER}"
+        return super()._raw_text(system, user, json_mode)
+
+
 class OpenRouterClient(OpenAICompatClient):
     """OpenRouter as a team provider; OPENROUTER_MODEL empty = the best free model, chosen the
     first time OpenRouter is actually asked (ADR 0007)."""
@@ -326,7 +354,7 @@ def _http_error(name: str, reply: httpx.Response) -> str:
 USER_KEY_URLS = {
     "openai": "https://api.openai.com/v1",
     "openrouter": "https://openrouter.ai/api/v1",
-    "anthropic": "https://api.anthropic.com/v1",
+    "anthropic": ANTHROPIC_URL,
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
     "groq": GROQ_URL,
     "mistral": MISTRAL_URL,
@@ -344,6 +372,9 @@ class UserKeyClient(OpenAICompatClient):
     def __init__(self, provider: str, api_key: str, model: str, user_id: int = 0) -> None:
         self.name = f"user{user_id}-{provider}"
         self._settings = (USER_KEY_URLS[provider], api_key, model)
+        if provider == "anthropic":  # Claude rejects `temperature` and ignores response_format
+            self.send_temperature = False
+            self.json_mode = False
         super().__init__()
 
     def _config(self) -> tuple[str, str, str]:
@@ -351,16 +382,92 @@ class UserKeyClient(OpenAICompatClient):
 
 
 class HardTierClient(OpenAICompatClient):
-    """Hard tier client (e.g. Claude Sonnet) configured from HARD_LLM_* settings."""
+    """Hard tier client (e.g. Claude Sonnet) configured from HARD_LLM_* settings.
+
+    Its own timeout (HARD_LLM_TIMEOUT_S: a lesson plan takes Claude 25-90 s, and the shared
+    20 s timeout cut every plan off, 2026-11-28 trace), an answer cap (HARD_LLM_MAX_TOKENS), an
+    effort level (HARD_LLM_EFFORT, sent as `reasoning_effort`) and a thinking mode
+    (HARD_LLM_THINKING: a thinking plan used the whole 6000-token cap and was cut mid-JSON).
+    An answer cut at the cap is an error at once, not a second identical call. It also reads
+    pictures (LIB-13, LIB-15) as an OpenAI-compatible `image_url` part with a base64 data URI."""
 
     name = "hard-tier"
+    send_temperature = False  # newer Claude models answer 400 "`temperature` is deprecated"
+    json_mode = False  # the prompt asks for JSON and generate_json validates it
+    _no_thinking_field: set[str] = set()  # models that refused `thinking` (shared by requests)
 
     def __init__(self, base_url: str, api_key: str, model: str) -> None:
         self._settings = (base_url, api_key, model)
         super().__init__()
+        s = get_settings()
+        self._timeout = s.HARD_LLM_TIMEOUT_S
+        self._extra: dict = {"max_tokens": s.HARD_LLM_MAX_TOKENS}
+        if s.HARD_LLM_EFFORT.strip():
+            self._extra["reasoning_effort"] = s.HARD_LLM_EFFORT.strip()
+        if s.HARD_LLM_THINKING.strip() and model not in self._no_thinking_field:
+            self._extra["thinking"] = {"type": s.HARD_LLM_THINKING.strip()}
 
     def _config(self) -> tuple[str, str, str]:
         return self._settings
+
+    def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        return self._post(
+            [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        )
+
+    def _raw_stream(self, system: str, user: str) -> Iterator[str]:
+        # One whole answer: the hard tier's turns are checked before the student sees them.
+        yield self._raw_text(system, user, json_mode=False)
+
+    def _raw_image(self, system: str, image: bytes, mime_type: str) -> str:
+        import base64
+
+        from src.ai.llm import shrink_image
+
+        data, mime = shrink_image(image, mime_type)
+        uri = f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+        content = [
+            {"type": "text", "text": "Read this picture as the instructions say."},
+            {"type": "image_url", "image_url": {"url": uri}},
+        ]
+        return self._post(
+            [{"role": "system", "content": system}, {"role": "user", "content": content}]
+        )
+
+    def _post(self, messages: list[dict]) -> str:
+        """One chat-completions call; errors become LLMError, tokens are counted (SET-05)."""
+        body = {"model": self.model, "messages": messages, **self._extra}
+        reply = self._send(body)
+        if reply.status_code == 400 and "thinking" in body and "thinking" in _http_error("", reply):
+            # A model without this thinking mode: drop the field for good and ask again.
+            self._no_thinking_field.add(self.model)
+            self._extra.pop("thinking", None)
+            body = {key: value for key, value in body.items() if key != "thinking"}
+            self.calls += 1
+            reply = self._send(body)
+        if reply.status_code != 200:
+            raise LLMError("LLM_UNAVAILABLE", _http_error(self.name, reply))
+        try:
+            data = reply.json()
+            choice = data["choices"][0]
+            text = choice["message"]["content"]
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an unexpected reply") from exc
+        usage = data.get("usage") or {}
+        self.add_usage(usage.get("prompt_tokens"), usage.get("completion_tokens"))
+        if choice.get("finish_reason") == "length":
+            raise LLMError("LLM_BAD_OUTPUT", f"{self.name} answer cut at HARD_LLM_MAX_TOKENS")
+        if not text:
+            raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an empty answer")
+        return text
+
+    def _send(self, body: dict) -> httpx.Response:
+        try:
+            return httpx.post(self._url, json=body, headers=self._headers, timeout=self._timeout)
+        except httpx.HTTPError as exc:
+            raise LLMError(
+                "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
+            ) from exc
 
 
 def list_models(provider: str, api_key: str) -> list[str]:

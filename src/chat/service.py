@@ -11,7 +11,7 @@ from src.auth import ai_key
 from src.auth.ai_usage import usage_label
 from src.core.errors import AppError
 from src.db import utcnow
-from src.models.schemas import ChatSend, ChatStreamStep, Request, Response, Route
+from src.models.schemas import AiCallTrace, ChatSend, ChatStreamStep, Request, Response, Route
 from src.models.tables import ConversationRow, MessageRow, RequestLogRow, StoredFileRow, UserRow
 from src.orchestrator import pipeline
 
@@ -51,7 +51,11 @@ def send_message(
     started = time.perf_counter()
     if body.conversation_id is None:
         title = body.text.strip()[:TITLE_CHARS] if user.save_chat_history else PRIVATE_TITLE
-        conv = ConversationRow(user_id=user.id, title=title or "Chat")
+        parent_id = None
+        if body.side_of is not None:  # CHT-19: a side chat hangs under a main conversation
+            main = get_owned_conversation(db, user, body.side_of)
+            parent_id = main.parent_id or main.id  # a side chat's side chat joins the same main
+        conv = ConversationRow(user_id=user.id, title=title or "Chat", parent_id=parent_id)
         db.add(conv)
         db.flush()
     else:
@@ -61,7 +65,9 @@ def send_message(
     db.add(user_message)
 
     request = Request(
-        user_id=user.id, conversation_id=conv.id, **body.model_dump(exclude={"conversation_id"})
+        user_id=user.id,
+        conversation_id=conv.id,
+        **body.model_dump(exclude={"conversation_id", "side_of"}),  # v1.22: side_of is ChatSend's
     )
     user_key = ai_key.chat_key(db, user)
     llm = get_llm(user_key=user_key)  # IDEA-005: own key first
@@ -78,6 +84,7 @@ def send_message(
         db, user, request, last_route, llm, progress, hard_llm=hard_llm
     )
     used_clients = list({id(c): c for c in (llm, hard_llm)}.values())
+    response.ai_calls = ai_call_traces(used_clients)  # CHT-11: who answered, which tier
     total_calls = sum(c.calls for c in used_clients)
     total_in = sum(c.tokens_in for c in used_clients)
     total_out = sum(c.tokens_out for c in used_clients)
@@ -122,6 +129,25 @@ def send_message(
     response.message_id = message.id if user.save_chat_history else None
     response.decided_by = decision.decided_by
     return response
+
+
+def ai_call_traces(clients: list[LLMClient]) -> list[AiCallTrace]:
+    """Every AI call of one chat request in the order it was made: step, tier, the provider
+    that answered and whether a hard step fell back (CHT-11, ADR 0016)."""
+    entries = sorted(
+        (entry for c in clients for entry in getattr(c, "call_log", []) or []),
+        key=lambda e: e.get("seq", 0),
+    )
+    return [
+        AiCallTrace(
+            step=str(e.get("step", "other"))[:60],
+            tier=str(e.get("tier", "cheap"))[:10],
+            provider=str(e.get("provider", "none"))[:80],
+            fallback=bool(e.get("fallback")),
+            ok=bool(e.get("ok", True)),
+        )
+        for e in entries
+    ][:40]
 
 
 SUGGESTIONS = {

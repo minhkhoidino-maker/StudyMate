@@ -44,7 +44,10 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
         _rx(
             r"\bquiz me\b",
             r"\btest me\b",
-            r"\b(đố|hỏi)\b.{0,10}\b(tôi|mình|em)\b",
+            r"\bđố\b.{0,10}\b(tôi|mình|em)\b",
+            # "hỏi mình vài câu" is a quiz; "hỏi mình chỗ nào chưa hiểu" asks what is
+            # unclear (2026-11-29 test G5)
+            r"\bhỏi\b.{0,10}\b(tôi|mình|em)\b(?!.{0,40}\b(chưa|không|ko|hông)\s+hiểu)",
             r"\bkiểm tra\b.{0,10}\b(tôi|mình|em)\b.{0,20}\b(nhanh|thử)\b",
         ),
     ),
@@ -60,7 +63,7 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
             r"\bdue\b.{0,30}\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|"
             r"saturday|sunday|next|on|in|\d)",
             r"\b(hạn nộp|deadline)\b",
-            r"\b(thêm|nộp)\b.{0,30}\b(bài tập|lab|báo cáo|đồ án|kiểm tra|bài thi)\b",
+            r"\b(thêm|nộp)\b.{0,30}\b(bài tập|lab|báo cáo|đồ án|kiểm tra|bài thi|task)\b",
         ),
     ),
     (
@@ -115,6 +118,9 @@ HARD_TOPIC_REASON = "stressed about a hard topic"
 GUIDED_REASON = "guided tutor step"
 # CHT-07: a message sent with a file is about that file, so it is answered from it, not asked again
 ATTACHED_REASON = "message sent with a file"
+PASTED_REASON = "pasted exercise with points"
+# CHT-16: "soạn giáo trình môn …": several web searches, a course and a Save card
+COURSE_REASON = "course from the web"
 DATE_PATTERNS = _rx(
     r"\b(hôm nay|nay)\b.{0,12}\b(thứ mấy|ngày (mấy|bao nhiêu|gì)|là ngày)\b",
     r"^\s*(bây giờ là |giờ là |bây giờ )?mấy giờ( rồi)?\s*[?!.]*\s*$",
@@ -133,6 +139,7 @@ TEACH_PATTERNS = _rx(
     r"\b(dạy|giảng)\s+(cho\s+)?(tôi|mình|em|tớ|tui)\b",
     r"\bteach\s+me\b",
     r"\bhướng\s+dẫn\b.{0,30}\btừng\s+(bước|phần)\b",
+    r"^\s*học\s+.{1,100}\s+từng\s+(bước|phần)\s*$",  # the next-step chip "Học … từng bước"
 )
 
 
@@ -198,6 +205,21 @@ def classify_by_rules(text: str) -> RouteDecision | None:
             decided_by="rules",
             reason="academic integrity rule",
         )
+    from src.orchestrator.protocols import EXERCISE_WITH_POINTS, PROBLEM_WORDS
+
+    if EXERCISE_WITH_POINTS.search(text):  # a pasted graded exercise: guided only (CHT-05, F5)
+        return RouteDecision(
+            route=Route.explain,
+            confidence=RULE_CONFIDENCE,
+            decided_by="rules",
+            reason=PASTED_REASON,
+        )
+    from src.orchestrator.course import wants_course
+
+    if wants_course(text):  # CHT-16: write a course from the web (schema v1.24)
+        return RouteDecision(
+            route=Route.web, confidence=RULE_CONFIDENCE, decided_by="rules", reason=COURSE_REASON
+        )
     if any(p.search(text) for p in VAGUE_PATTERNS):
         return RouteDecision(
             route=Route.clarify, confidence=RULE_CONFIDENCE, decided_by="rules", reason="vague"
@@ -212,8 +234,6 @@ def classify_by_rules(text: str) -> RouteDecision | None:
         )
     teach = asks_to_be_taught(text)
     # Problem-solving questions do not route to planner on "nộp".
-    from src.orchestrator.protocols import PROBLEM_WORDS
-
     is_problem = bool(PROBLEM_WORDS.search(text))
     if not teach and not is_problem and detect_op(text):
         return RouteDecision(

@@ -289,13 +289,22 @@ PROBLEM_WORDS = re.compile(
     re.IGNORECASE,
 )
 CODE_OR_IMAGE_KINDS = {"code", "image_ocr", "figure", "image"}
+# A pasted, numbered exercise with its points ("Bài 1 (2 điểm): ...", "Question 2 [10 marks]") is
+# a problem to solve: it goes to guided_solve as graded work, not to the planner on "hạn nộp" or
+# to an "out of scope" decline (2026-11-29 Claude test, F5)
+EXERCISE_WITH_POINTS = re.compile(
+    r"(\b(bài|câu)\s*\d+\s*\(\s*\d+([.,]\d+)?\s*(điểm|đ)\s*\)|"
+    r"\bquestion\s*\d+\s*\[\s*\d+\s*marks?\s*\])",
+    re.IGNORECASE,
+)
 
 
 def is_problem_request(text: str, attached_kinds: Iterable[str] = ()) -> bool:
-    """A request to build or solve something (type 3): problem words, two or more files with a
-    code or image file among them, or one code file with a question."""
+    """A request to build or solve something (type 3): problem words, a pasted exercise with its
+    points, two or more files with a code or image file among them, or one code file with a
+    question."""
     kinds = list(attached_kinds)
-    if PROBLEM_WORDS.search(text):
+    if PROBLEM_WORDS.search(text) or EXERCISE_WITH_POINTS.search(text):
         return True
     if len(kinds) >= 2 and CODE_OR_IMAGE_KINDS & set(kinds):
         return True

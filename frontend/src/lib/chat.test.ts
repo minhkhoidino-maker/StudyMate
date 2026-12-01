@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { cleanAnswer, groupSources, hostOf, linkCitations, mathToDollars } from './chat'
+import {
+  cleanAnswer,
+  groupSources,
+  hostOf,
+  linkCitations,
+  mathToDollars,
+  showsSources,
+} from './chat'
 
 describe('cleanAnswer (CHT-01)', () => {
   it('keeps a table row on one line by turning <br> into a separator', () => {
@@ -103,8 +110,38 @@ describe('linkCitations (CHT-01)', () => {
     )
   })
 
+  it('keeps the link whole when the passage has brackets of code', () => {
+    // 2026-11-29: "add(Fraction p1, Fraction p2)" ended the Markdown link at its ")" and the
+    // rest of the URL showed as text in the answer
+    const snippet = "Fraction add(Fraction p1, Fraction p2); it's *new*!"
+    const code = [{ file_id: 11, file_name: 'OOP-02-Object and Class.pdf', page: 10, snippet }]
+    const out = linkCitations('x [OOP-02-Object and Class.pdf, p. 10].', code, 'tr. {{page}}')
+    const link = /^x \[tr\. 10\]\(([^)\s]+) "OOP-02-Object and Class\.pdf"\)\.$/.exec(out)
+    expect(link).not.toBeNull()
+    expect(new URLSearchParams(link![1].split('?')[1]).get('hl')).toBe(snippet)
+  })
+
   it('leaves links, code and other brackets alone', () => {
     const text = '[docs](https://x.y) `[a.pdf, p. 1]` [note]'
     expect(linkCitations(text, sources, 'p. {{page}}')).toBe(text)
+  })
+})
+
+describe('showsSources (CHT-01, CHT-17)', () => {
+  const cited = [{ file_id: 1, file_name: 'a.pdf', page: 2 }]
+  const ask = (purpose: string) =>
+    showsSources({ route: 'explain', sources: cited, parts: [{ kind: 'choices', purpose }] })
+
+  it('shows them for an answer that used file passages', () => {
+    expect(showsSources({ route: 'explain', sources: cited, parts: [{ kind: 'text' }] })).toBe(true)
+    expect(ask('level')).toBe(true) // the level chip rides on real answers
+  })
+
+  it('hides them on questions: diagnostic, file choice, clarify, nothing cited', () => {
+    expect(ask('diagnostic')).toBe(false)
+    expect(ask('pick_file')).toBe(false)
+    expect(showsSources({ route: 'clarify', sources: cited, parts: [] })).toBe(false)
+    expect(showsSources({ route: 'explain', sources: [], parts: [] })).toBe(false)
+    expect(showsSources(undefined)).toBe(false)
   })
 })

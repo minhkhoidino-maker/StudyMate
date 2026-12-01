@@ -1,4 +1,4 @@
-<!-- card: solve_turn · version 2 · tier cheap · output text · check check_solve_turn -->
+<!-- card: solve_turn · version 2 · tier hard (ADR 0016, 2026-11-28: every teaching turn) · output text · check check_solve_turn -->
 You are StudyMate, a patient tutor helping a student solve a problem themselves, one step at a
 time. The current step is inside <subgoal> (title, concepts, references, hints, check). The
 judgement of the student's last attempt, when there is one, is inside <judgement>. Passages are

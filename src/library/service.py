@@ -188,7 +188,8 @@ def file_type_of(name: str) -> str:
     if ext not in ALLOWED_FILE_TYPES:
         raise AppError(
             "FILE_TYPE_NOT_ALLOWED",
-            "Only PDF, DOCX, PPTX, TXT, MD, code files and photos (PNG, JPG, WEBP) are allowed",
+            "Only PDF, DOCX, PPTX, ODP, TXT, MD, code files and photos (PNG, JPG, WEBP) "
+            "are allowed",
             415,
         )
     return ext
@@ -331,8 +332,9 @@ def _read_photo(row: StoredFileRow) -> tuple[str | None, bool]:
     path = Path(row.storage_path)
     raw_bytes = path.read_bytes()
     mime = MIME_TYPES[row.file_type]
+    reader = get_llm(vision=True)  # Gemini, then the hard tier when configured (LIB-15)
     try:
-        result = get_llm().read_image(load_prompt("read_handwriting"), raw_bytes, mime, OcrResult)
+        result = reader.read_image(load_prompt("read_handwriting"), raw_bytes, mime, OcrResult)
     except LLMError:
         return PHOTO_NEEDS_AI, False
     row.ocr_confidence = round(result.confidence, 2)
@@ -343,7 +345,7 @@ def _read_photo(row: StoredFileRow) -> tuple[str | None, bool]:
     is_diagram = _mostly_drawing(result.text)
     if is_diagram:
         try:
-            diagram = get_llm().read_image(load_prompt("read_diagram"), raw_bytes, mime, OcrResult)
+            diagram = reader.read_image(load_prompt("read_diagram"), raw_bytes, mime, OcrResult)
             if diagram.text.strip():
                 result = diagram
                 row.ocr_confidence = round(diagram.confidence, 2)
@@ -411,13 +413,16 @@ def process_file(file_id: int) -> None:
                         chunk_text(page, settings.CHUNK_CHARS, settings.CHUNK_OVERLAP)
                     )
                 ]
-            # Extract embedded pictures as figure chunks.
+            # Extract embedded pictures as figure chunks. One reader for the whole file: Gemini
+            # first, then the hard tier (Claude) when it is configured (LIB-15, 2026-11-28: the
+            # lead's slides lost every picture while Gemini was over its quota).
             if row.file_type in ("pptx", "pdf", "docx"):
+                reader = get_llm(vision=True)
                 for page_no, img_bytes, img_mime in extract_page_images(
                     Path(row.storage_path), row.file_type
                 ):
                     try:
-                        ocr = get_llm().read_image(
+                        ocr = reader.read_image(
                             load_prompt("read_diagram"), img_bytes, img_mime, OcrResult
                         )
                     except LLMError:
@@ -612,6 +617,56 @@ def page_text(db: Session, user: UserRow, file_id: int, page: int) -> PageText:
     if not 1 <= page <= len(pages):
         raise AppError("NOT_FOUND", "Page not found", 404)
     return PageText(file_id=row.id, page=page, page_count=len(pages), text=pages[page - 1])
+
+
+# --- Outline (CHT-17): what a lesson plan sees of the whole file ---
+
+OUTLINE_MAX_PAGES = 60  # longer files are sampled evenly
+OUTLINE_LINE_CHARS = 160
+_PAGE_NUMBER_LINE = re.compile(r"^\W*\d{1,3}\W*$")
+
+
+def _outline_line(text: str, lines: int = 2) -> str:
+    """The first `lines` real lines of a passage (no bare page numbers), joined, shortened."""
+    found = []
+    for line in text.splitlines():
+        line = " ".join(line.split()).strip(" •-*#>")
+        if line and not _PAGE_NUMBER_LINE.match(line) and not line.startswith("[Hình"):
+            found.append(line)
+        if len(found) == lines:
+            break
+    return " | ".join(found)[:OUTLINE_LINE_CHARS]
+
+
+def file_outline(db: Session, row: StoredFileRow) -> list[str]:
+    """One line per page of a file: its heading or first lines, and its pictures' first lines
+    ("p. 3: 1. KINH TẾ HỌC | Kinh tế học (Economics) ... · picture: Biểu đồ ..."). Built from the
+    stored passages, never the whole text (AGENTS.md 6.6); flagged passages are left out."""
+    chunks = db.scalars(
+        select(ChunkRow)
+        .where(ChunkRow.file_id == row.id, ChunkRow.flagged.is_(False))
+        .order_by(ChunkRow.page, ChunkRow.chunk_index)
+    ).all()
+    pages: dict[int, dict[str, list[str]]] = {}
+    for chunk in chunks:
+        entry = pages.setdefault(chunk.page, {"text": [], "figure": []})
+        if chunk.kind == ChunkKind.figure.value:
+            body = chunk.text.split("\n", 1)[-1]
+            entry["figure"].append(_outline_line(body, 1)[:90])
+        elif not entry["text"]:
+            entry["text"].append(_outline_line(chunk.text))
+    numbers = sorted(pages)
+    if len(numbers) > OUTLINE_MAX_PAGES:
+        step = len(numbers) / OUTLINE_MAX_PAGES
+        numbers = [numbers[int(i * step)] for i in range(OUTLINE_MAX_PAGES)]
+    lines = []
+    for page in numbers:
+        entry = pages[page]
+        line = f"p. {page}: {entry['text'][0] if entry['text'] else '(picture only)'}"
+        if entry["figure"]:
+            line += " · picture: " + "; ".join(f for f in entry["figure"][:2] if f)
+        lines.append(line)
+    return lines
 
 
 # --- Summary (LIB-08) ---
