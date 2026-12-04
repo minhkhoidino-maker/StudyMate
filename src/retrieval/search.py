@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMError, get_llm
+from src.db import _is_sqlite
 from src.models.schemas import SearchHit
 from src.models.tables import ChunkRow
 
@@ -32,6 +33,8 @@ STOPWORDS = set(
 
 def index_chunks(db: Session, chunks: list[ChunkRow]) -> None:
     """Add saved chunks to the FTS index (LIB-02). Call after db.flush() so ids exist."""
+    if not _is_sqlite:
+        return  # Postgres: search_vector is maintained by a trigger
     for chunk in chunks:
         db.execute(
             text("INSERT INTO chunks_fts(rowid, text) VALUES (:id, :text)"),
@@ -41,6 +44,8 @@ def index_chunks(db: Session, chunks: list[ChunkRow]) -> None:
 
 def remove_chunks(db: Session, chunks: list[ChunkRow]) -> None:
     """Remove chunks from the FTS index; call before deleting the rows (LIB-07)."""
+    if not _is_sqlite:
+        return  # Postgres: row deletion is enough; no external FTS table
     for chunk in chunks:
         db.execute(
             text("INSERT INTO chunks_fts(chunks_fts, rowid, text) VALUES ('delete', :id, :text)"),
@@ -128,19 +133,33 @@ def search(
         scope += " AND f.file_type = :file_type"
         params["file_type"] = file_type
     if tag:
-        scope += " AND EXISTS (SELECT 1 FROM json_each(f.tags) WHERE json_each.value = :tag)"
-        params["tag"] = tag
+        if _is_sqlite:
+            scope += " AND EXISTS (SELECT 1 FROM json_each(f.tags) WHERE json_each.value = :tag)"
+            params["tag"] = tag
+        else:
+            scope += " AND f.tags::jsonb @> cast(:tag_json as jsonb)"
+            params["tag_json"] = json.dumps([tag])
     columns = (
         "c.id AS chunk_id, c.file_id, c.page, c.text, c.embedding, f.name AS file_name, f.course_id"
     )
     rows: list = []
     if terms:
-        params["match"] = " OR ".join(f'"{t}"' for t in terms)
-        sql = (
-            f"SELECT {columns} FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid "
-            f"JOIN files f ON f.id = c.file_id WHERE chunks_fts MATCH :match AND {scope} "
-            "ORDER BY bm25(chunks_fts), c.id LIMIT :k"
-        )
+        if _is_sqlite:
+            params["match"] = " OR ".join(f'"{t}"' for t in terms)
+            sql = (
+                f"SELECT {columns} FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid "
+                f"JOIN files f ON f.id = c.file_id WHERE chunks_fts MATCH :match AND {scope} "
+                "ORDER BY bm25(chunks_fts), c.id LIMIT :k"
+            )
+        else:
+            params["match"] = " OR ".join(terms) 
+            tsq = "websearch_to_tsquery('simple', :match)"
+            sql = (
+                f"SELECT {columns} FROM chunks c "
+                f"JOIN files f ON f.id = c.file_id "
+                f"WHERE c.search_vector @@ {tsq} AND {scope} "
+                f"ORDER BY ts_rank_cd(c.search_vector, {tsq}) DESC, c.id LIMIT :k"
+            )
         rows = list(db.execute(text(sql), params).mappings().all())
 
     embedded = (

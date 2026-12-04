@@ -1,16 +1,44 @@
 # Database
 
-**SQLite**, one file: `data/studymate.db` (git-ignored). No server, no account, nothing to install:
-Python includes SQLite. Each teammate has their own local database. The shared truth is the code
-(`src/models/tables.py`) and the demo seed, not a shared database file.
+StudyMate supports **two database backends**, selected by the `DATABASE_URL` environment variable:
+
+| Backend | Use for | Setup |
+|---|---|---|
+| **SQLite** (default) | Local dev, `pytest` | Zero: Python includes SQLite. Each teammate has their own `data/studymate.db` |
+| **PostgreSQL** (Supabase) | Shared dev, staging, production | A Supabase project (free tier works). See [ADR 0019](decisions/0019-postgres-supabase.md) |
+
+## Switching between backends
+
+In `.env` (never committed):
+
+```env
+# SQLite (default, zero setup):
+DATABASE_URL=sqlite:///data/studymate.db
+
+# Supabase Postgres (replace <ref>, <password>, <region>):
+DATABASE_URL=postgresql+psycopg://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+```
 
 ## How tables are created
 
-`src/db.py::init_db()` runs at app start: `Base.metadata.create_all()` plus the FTS5 table
-`chunks_fts`. It creates missing tables but **never alters existing ones**.
+`src/db.py::init_db()` runs at app start: `Base.metadata.create_all()` creates missing tables.
 
-After pulling a schema change: stop the backend and delete `data/studymate.db` (dev data is
-throwaway). If the team later needs to keep data across schema changes, add Alembic by ADR.
+- **SQLite**: also runs `_add_missing_columns()`, `ensure_chunk_autoincrement()`, and creates the
+  `chunks_fts` FTS5 virtual table.
+- **PostgreSQL**: also creates the `search_vector` tsvector column, GIN index, `unaccent` extension,
+  and a trigger that maintains `search_vector` automatically on INSERT/UPDATE.
+
+After pulling a schema change on SQLite: stop the backend and delete `data/studymate.db` (dev data
+is throwaway). On PostgreSQL: run `alembic upgrade head`.
+
+## Alembic migrations (PostgreSQL)
+
+```bash
+pip install -r requirements.txt          # includes alembic and psycopg
+alembic upgrade head                     # apply all pending migrations
+alembic revision --autogenerate -m "describe change"   # generate a new migration after editing tables.py
+alembic stamp head                       # mark an existing database as up-to-date (first time only)
+```
 
 ## Tables
 
@@ -27,9 +55,9 @@ throwaway). If the team later needs to keep data across schema changes, add Alem
 | study_plans | StudyPlan | `sessions` live in study_sessions |
 | study_sessions | StudySession | |
 | folders | Folder | |
-| files | StoredFile | internal: `storage_path` (data/uploads/<user_id>/<file_id>.<ext>), `summary` (cached LIB-08) |
-| chunks | Chunk | `embedding` JSON list or null |
-| chunks_fts | (FTS5) | external-content index over chunks.text; maintained by retrieval.search |
+| files | StoredFile | internal: `storage_path` (data/uploads/\<user_id\>/\<file_id\>.\<ext\>), `summary` (cached LIB-08) |
+| chunks | Chunk | `embedding` JSON list or null; Postgres adds `search_vector` tsvector (auto-maintained by trigger) |
+| chunks_fts | (FTS5) | SQLite only: external-content index over chunks.text; maintained by retrieval.search |
 | exams | Exam | `settings` JSON = ExamSettings |
 | questions | Question | |
 | attempts | Attempt | `answers` JSON = list[Answer] |
@@ -40,12 +68,22 @@ throwaway). If the team later needs to keep data across schema changes, add Alem
 | request_logs | RequestLog | one per chat request; deleted with its conversation |
 | safety_events | SafetyEvent | red-team log |
 
+## Full-text search
+
+| Backend | Method | Diacritics handling |
+|---|---|---|
+| SQLite | `chunks_fts` FTS5 virtual table, `MATCH` + `bm25()` | `unicode61 remove_diacritics 2` tokenizer |
+| PostgreSQL | `search_vector` tsvector column + GIN index, `@@` + `ts_rank_cd()` | `unaccent` extension + `simple` text search config |
+
+Both backends fold Vietnamese diacritics so "giải thuật" matches "giai thuat" and vice versa.
+
 ## Rules
 
 - Every user-owned row has `user_id`; queries always filter by it.
-- Foreign keys are enforced (`PRAGMA foreign_keys=ON`); deleting a user cascades everything.
+- Foreign keys are enforced (SQLite: `PRAGMA foreign_keys=ON`; Postgres: enforced by default).
 - Deleting chunks: call `retrieval.search.remove_chunks` **before** deleting the rows, so the FTS
-  index stays in sync.
+  index stays in sync (SQLite only; Postgres trigger handles it).
 - Datetimes are stored as UTC through `UTCDateTime`; passing a naive datetime raises an error.
-- Inspect the database: `python -c "import sqlite3; c=sqlite3.connect('data/studymate.db'); print(c.execute('select name from sqlite_master').fetchall())"`
-  or the free "DB Browser for SQLite" app.
+- Inspect the database:
+  - SQLite: `python -c "import sqlite3; c=sqlite3.connect('data/studymate.db'); print(c.execute('select name from sqlite_master').fetchall())"` or "DB Browser for SQLite"
+  - Postgres: Supabase dashboard → Table Editor, or `psql` with the connection string
