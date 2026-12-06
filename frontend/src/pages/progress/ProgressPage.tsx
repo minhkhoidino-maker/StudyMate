@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { useMe } from '../../api/hooks/auth'
-import { useAttempts, type Attempt } from '../../api/hooks/exams'
+import { useAttempts, useExams, type Attempt } from '../../api/hooks/exams'
 import { useSessions, useTasks, type StudySession, type Task } from '../../api/hooks/planner'
 import {
   useCourseProgress,
@@ -16,13 +16,12 @@ import {
 } from '../../api/hooks/progress'
 import { Chip } from '../../components/ui/Form'
 import { EmptyState, ErrorState, Loading } from '../../components/ui/States'
-import { addDays, dateTime, isoDate, parseDate, startOfWeek, useTimeFormat } from '../../lib/dates'
+import { addDays, isoDate, parseDate, startOfWeek } from '../../lib/dates'
 import { buildWeeklyReport, type WeeklyInsight } from '../../lib/weeklyReport'
 
 /** Progress: planned vs actual, topic mastery, course progress, weekly report (PRG-01..04). */
 export default function ProgressPage() {
   const { t, i18n } = useTranslation()
-  const timeFormat = useTimeFormat()
   const [currentMonday] = useState(() => startOfWeek(new Date()))
   const [monday, setMonday] = useState(() => startOfWeek(new Date()))
   const weekStart = isoDate(monday)
@@ -35,6 +34,7 @@ export default function ProgressPage() {
   const prevWeek = useWeekProgress(prevWeekStart)
   const sessions = useSessions(weekStart, weekEnd)
   const tasks = useTasks()
+  const exams = useExams()
   const attempts = useAttempts()
   const topics = useTopicMastery()
   const courses = useCourseProgress()
@@ -155,47 +155,188 @@ export default function ProgressPage() {
         {courses.isLoading && <Loading />}
         {courses.isError && <ErrorState onRetry={() => void courses.refetch()} />}
         {courses.data?.length === 0 && <p className="text-muted">{t('progress.noCourses')}</p>}
-        <ul className="grid gap-3 md:grid-cols-2">
-          {courses.data?.map((c) => {
-            const ratio = c.hours_planned ? Math.min(c.hours_done / c.hours_planned, 1) : 0
-            return (
-              <li key={c.course_id}>
-                <Link
-                  to="/schedule"
-                  className="pressable flex flex-col gap-2 rounded-md bg-surface-2 p-4 hover:bg-surface-3"
-                >
-                  <span className="flex items-center gap-2 font-medium">
-                    <span
-                      aria-hidden
-                      className="size-2.5 rounded-full"
-                      style={{ background: c.color }}
-                    />
-                    {c.code} · {c.name}
-                  </span>
-                  <span className="text-sm text-muted tabular-nums">
-                    {t('progress.tasks', { done: c.tasks_done, total: c.tasks_total })} ·{' '}
-                    {t('progress.hours', { done: c.hours_done, total: c.hours_planned })}
-                  </span>
-                  <span className="h-1.5 overflow-hidden rounded-full bg-surface-3">
-                    <span
-                      className="block h-full rounded-full bg-accent"
-                      style={{ width: `${ratio * 100}%` }}
-                    />
-                  </span>
-                  <span className="text-sm text-muted">
-                    {c.next_deadline
-                      ? t('progress.nextDeadline', {
-                          when: dateTime(c.next_deadline, i18n.language, timeFormat),
-                        })
-                      : t('progress.noDeadline')}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+        {courses.data && courses.data.length > 0 && (
+          <CoursesProgressBreakdown
+            courses={courses.data}
+            exams={exams.data ?? []}
+            attempts={attempts.data ?? []}
+          />
+        )}
       </section>
     </section>
+  )
+}
+
+type PaceTone = 'ok' | 'warn' | 'muted'
+
+function coursePace(c: CourseProgress): { key: 'unscheduled' | 'notStarted' | 'onTrack' | 'behind'; tone: PaceTone } {
+  if (c.hours_planned <= 0) return { key: 'unscheduled', tone: 'muted' }
+  if (c.hours_done <= 0) return { key: 'notStarted', tone: 'muted' }
+  if (c.hours_done / c.hours_planned >= 0.75) return { key: 'onTrack', tone: 'ok' }
+  return { key: 'behind', tone: 'warn' }
+}
+
+function paceBadgeClass(tone: PaceTone): string {
+  if (tone === 'ok') return 'bg-ok-soft text-ok'
+  if (tone === 'warn') return 'bg-warn-soft text-warn'
+  return 'bg-surface-3 text-muted'
+}
+
+/** Stacked study-time distribution + aligned per-course progress rows linking to /courses/:id (PRG-03). */
+function CoursesProgressBreakdown({
+  courses,
+  exams,
+  attempts,
+}: {
+  courses: CourseProgress[]
+  exams: Array<{ id: number; course_id?: number | null }>
+  attempts: Attempt[]
+}) {
+  const { t } = useTranslation()
+  const totalDone = courses.reduce((sum, c) => sum + c.hours_done, 0)
+
+  const examAvgByCourse = useMemo(() => {
+    const examToCourse = new Map<number, number>()
+    for (const e of exams) {
+      if (e.course_id != null) examToCourse.set(e.id, e.course_id)
+    }
+    const sums = new Map<number, { sum: number; count: number }>()
+    for (const a of attempts) {
+      if (typeof a.score !== 'number') continue
+      const cid = examToCourse.get(a.exam_id)
+      if (cid == null) continue
+      const cur = sums.get(cid) ?? { sum: 0, count: 0 }
+      cur.sum += a.score
+      cur.count += 1
+      sums.set(cid, cur)
+    }
+    const avg = new Map<number, number>()
+    for (const [cid, { sum, count }] of sums) {
+      avg.set(cid, Math.round(sum / count))
+    }
+    return avg
+  }, [exams, attempts])
+
+  const fmtHourValue = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1))
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-2 text-xs">
+          <span className="text-muted">{t('progress.timeDistribution')}</span>
+          <span className="font-medium text-ink tabular-nums">
+            {t('progress.totalHours', { hours: fmtHourValue(totalDone) })}
+          </span>
+        </div>
+        <div
+          aria-hidden
+          className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-surface-2"
+        >
+          {totalDone > 0 &&
+            courses.map((c) => {
+              const share = Math.round((c.hours_done / totalDone) * 100)
+              if (share <= 0) return null
+              return (
+                <div
+                  key={c.course_id}
+                  title={`${c.code}: ${fmtHourValue(c.hours_done)}h (${share}%)`}
+                  className="h-full first:rounded-l-full last:rounded-r-full"
+                  style={{ width: `${share}%`, background: c.color }}
+                />
+              )
+            })}
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          {courses.map((c) => {
+            const share = totalDone > 0 ? Math.round((c.hours_done / totalDone) * 100) : 0
+            return (
+              <span key={c.course_id} className="inline-flex items-center gap-1.5 tabular-nums">
+                <span
+                  aria-hidden
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ background: c.color }}
+                />
+                <span>{c.code}</span>
+                <span className="font-medium text-ink">{share}%</span>
+              </span>
+            )
+          })}
+        </div>
+      </div>
+
+      <ul className="divide-y divide-line overflow-hidden rounded-md bg-surface-2">
+        {courses.map((c) => {
+          const pct =
+            c.hours_planned > 0 ? Math.min(100, Math.round((c.hours_done / c.hours_planned) * 100)) : 0
+          const pace = coursePace(c)
+          const examAvg = examAvgByCourse.get(c.course_id) ?? null
+          return (
+            <li key={c.course_id}>
+              <Link
+                to={`/courses/${c.course_id}`}
+                className="grid grid-cols-1 items-center gap-y-2 px-4 py-3 transition-colors duration-(--dur-fast) hover:bg-surface-3 sm:grid-cols-[minmax(11rem,1.25fr)_minmax(9rem,1.5fr)_7.5rem_7rem_1.25rem] sm:gap-x-4"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ background: c.color }}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold leading-tight text-muted">{c.code}</div>
+                    <div className="truncate text-sm font-medium text-ink">{c.name}</div>
+                  </div>
+                </div>
+
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                    <span className="text-muted">
+                      {t('progress.hours', {
+                        done: fmtHourValue(c.hours_done),
+                        total: fmtHourValue(c.hours_planned),
+                      })}
+                    </span>
+                    <span className="font-medium text-ink">{pct}%</span>
+                  </div>
+                  <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${pct}%`, background: c.color }}
+                    />
+                  </div>
+                </div>
+
+                <div className="whitespace-nowrap text-xs text-muted tabular-nums sm:text-right">
+                  {examAvg !== null ? (
+                    <>
+                      {t('progress.examScoreLabel')}{' '}
+                      <strong className="font-medium text-ink">{examAvg}%</strong>
+                    </>
+                  ) : (
+                    t('progress.noExamAttempts')
+                  )}
+                </div>
+
+                <div className="sm:flex sm:justify-end">
+                  <span
+                    className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${paceBadgeClass(pace.tone)}`}
+                  >
+                    {t(`progress.coursePace.${pace.key}`)}
+                  </span>
+                </div>
+
+                <ArrowRight
+                  size={15}
+                  strokeWidth={1.5}
+                  aria-hidden
+                  className="hidden justify-self-end text-muted sm:inline"
+                />
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

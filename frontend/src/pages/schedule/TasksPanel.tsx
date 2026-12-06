@@ -1,6 +1,7 @@
 import { CalendarClock, ClipboardCheck, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import {
   useCreateTask,
@@ -184,7 +185,18 @@ export function TasksPanel({ onScheduleAffected }: { onScheduleAffected?: () => 
                   {task.title}
                 </p>
                 <p className="text-sm text-muted tabular-nums">
-                  {course?.code} · {t(`tasks.types.${task.type}`)} ·{' '}
+                  {course && (
+                    <>
+                      <Link
+                        to={`/courses/${course.id}`}
+                        className="font-medium text-ink hover:text-accent hover:underline"
+                      >
+                        {course.code}
+                      </Link>
+                      {' · '}
+                    </>
+                  )}
+                  {t(`tasks.types.${task.type}`)} ·{' '}
                   {t(`tasks.deadlineByType.${task.type}`)}:{' '}
                   {dateTime(task.deadline, i18n.language, timeFormat)} ·{' '}
                   {t('tasks.progress', { done: task.hours_done, total: task.est_hours })}

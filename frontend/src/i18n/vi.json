@@ -6,6 +6,7 @@
   "nav": {
     "dashboard": "Tổng quan",
     "chat": "Trò chuyện",
+    "courses": "Khóa học",
     "schedule": "Lịch học",
     "exams": "Bài kiểm tra",
     "library": "Thư viện",
@@ -372,6 +373,7 @@
     }
   },
   "pages": {
+    "courses": "Khóa học",
     "schedule": "Lịch học",
     "exams": "Bài kiểm tra",
     "library": "Thư viện",
@@ -1069,7 +1071,17 @@
     "tasks": "{{done}}/{{total}} nhiệm vụ",
     "hours": "{{done}}/{{total}} giờ",
     "nextDeadline": "Hạn chót tiếp theo: {{when}}",
-    "noDeadline": "Không có hạn chót sắp tới"
+    "noDeadline": "Không có hạn chót sắp tới",
+    "timeDistribution": "Phân bổ thời gian đã học",
+    "totalHours": "{{hours}} giờ tổng cộng",
+    "examScoreLabel": "Kiểm tra:",
+    "noExamAttempts": "Chưa làm đề",
+    "coursePace": {
+      "unscheduled": "Chưa lên lịch",
+      "notStarted": "Chưa học",
+      "onTrack": "Đúng tiến độ",
+      "behind": "Cần thêm giờ"
+    }
   },
   "settings": {
     "sections": "Các phần cài đặt",
@@ -1471,5 +1483,120 @@
     "noText": "Không đọc được chữ nào trong tệp này",
     "photoNeedsAi": "Đọc ảnh cần AI. Hãy thêm khóa AI rồi bấm Thử lại",
     "keywordMatch": "Khớp từ khóa với đáp án mẫu: {{share}}"
+  },
+  "courses": {
+    "summary": "{{count}} khóa học đang học · {{credits}} tín chỉ",
+    "add": "Thêm khóa học",
+    "edit": "Chỉnh sửa",
+    "archiveShort": "Lưu trữ",
+    "unarchiveShort": "Khôi phục",
+    "addTitle": "Thêm khóa học mới",
+    "editTitle": "Chỉnh sửa khóa học",
+    "filter": "Lọc khóa học",
+    "tabs": {
+      "active": "Đang học",
+      "archived": "Đã lưu trữ"
+    },
+    "emptyTitle": "Chưa có khóa học nào",
+    "emptyBody": "Thêm các môn học của kỳ này để gắn lịch học, tài liệu và bài kiểm tra theo từng môn.",
+    "emptyArchivedTitle": "Chưa có khóa học đã lưu trữ",
+    "emptyArchivedBody": "Các khóa học bạn lưu trữ từ những kỳ trước sẽ xuất hiện tại đây.",
+    "creditsShort": "{{count}} TC",
+    "tasksProgress": "{{done}}/{{total}} việc",
+    "noTasks": "Chưa có việc",
+    "nextDeadline": "Hạn: {{when}}",
+    "noDeadline": "Chưa có hạn nộp",
+    "backToCourses": "Quay lại Khóa học",
+    "notFoundTitle": "Không tìm thấy khóa học",
+    "notFoundBody": "Khóa học này không tồn tại hoặc đã bị xóa.",
+    "detailPlaceholderTitle": "Chi tiết khóa học",
+    "detailPlaceholderBody": "Khu vực này đang để trống để bạn bổ sung tài liệu, bài tập và ghi chú cho môn học.",
+    "detail": {
+      "tabsLabel": "Các mục của khóa học",
+      "tabs": {
+        "overview": "Tổng quan",
+        "tasks": "Bài tập ({{count}})",
+        "files": "Tài liệu ({{count}})",
+        "exams": "Kiểm tra ({{count}})"
+      },
+      "stats": {
+        "tasks": "Bài tập",
+        "tasksDone": "{{done}}/{{total}} xong",
+        "hours": "Giờ học",
+        "hoursRatio": "{{done}} / {{planned}} giờ",
+        "examScore": "Điểm kiểm tra",
+        "examAvgSub": "Trung bình {{count}} lượt",
+        "nextDeadline": "Hạn gần nhất",
+        "daysLeft": "Còn {{count}} ngày",
+        "dueToday": "Hôm nay",
+        "dueTomorrow": "Ngày mai",
+        "overdue": "Quá hạn {{count}} ngày"
+      },
+      "sections": {
+        "scheduleTitle": "Lịch lên lớp & Buổi tự học",
+        "schedulePlaceholder": "Lịch lên lớp hàng tuần và các buổi tự học sắp tới của môn sẽ hiển thị tại đây.",
+        "tasksTitle": "Bài tập & Hạn nộp",
+        "tasksPlaceholder": "Danh sách bài tập, hạn nộp và nút thêm nhanh cho môn học sẽ hiển thị tại đây.",
+        "filesTitle": "Tài liệu học tập",
+        "filesPlaceholder": "Các slide, PDF và tài liệu thuộc môn học sẽ hiển thị tại đây.",
+        "examsTitle": "Bài kiểm tra luyện tập",
+        "examsPlaceholder": "Các đề luyện tập và điểm số của môn học sẽ hiển thị tại đây."
+      },
+      "schedule": {
+        "editInSchedule": "Chỉnh trong Lịch học →",
+        "weeklyClasses": "Lịch lên lớp hàng tuần",
+        "noClasses": "Chưa gắn lịch lên lớp cho môn này. Bạn có thể thêm trong Thời gian rảnh ở Lịch học.",
+        "upcomingSessions": "Buổi tự học sắp tới",
+        "sessionsCount": "{{count}} buổi",
+        "noSessions": "Chưa có buổi tự học nào được lên lịch sắp tới.",
+        "today": "Hôm nay",
+        "tomorrow": "Ngày mai",
+        "inProgress": "Đang diễn ra",
+        "inMinutes": "Còn {{count}} phút",
+        "inHours": "Còn {{count}} giờ",
+        "inDays": "Còn {{count}} ngày",
+        "durationHours": "{{hours}} giờ",
+        "startFocus": "Bắt đầu",
+        "showAll": "Xem tất cả {{total}} buổi (+{{more}})",
+        "showLess": "Thu gọn"
+      },
+      "tasks": {
+        "viewAll": "Xem tất cả ({{count}}) →",
+        "allDone": "Tất cả bài tập đã hoàn thành.",
+        "filterLabel": "Lọc bài tập theo trạng thái",
+        "filterAll": "Tất cả ({{count}})",
+        "filterTodo": "Chưa xong ({{count}})",
+        "filterDone": "Đã xong ({{count}})",
+        "emptyFilter": "Không có bài tập nào trong mục này."
+      },
+      "files": {
+        "viewAll": "Xem tất cả ({{count}}) →",
+        "empty": "Chưa có tài liệu nào cho môn này.",
+        "emptyBody": "Tải slide, PDF hoặc gắn tài liệu có sẵn từ Thư viện vào môn học này.",
+        "searchPlaceholder": "Tìm tài liệu trong môn…",
+        "noMatches": "Không tìm thấy tài liệu phù hợp.",
+        "upload": "Tải tài liệu lên",
+        "uploading": "Đang tải lên…",
+        "attachFromLibrary": "Gắn từ Thư viện",
+        "attachTitle": "Gắn tài liệu từ Thư viện",
+        "attachEmpty": "Không có tài liệu nào khác trong Thư viện để gắn.",
+        "attachAction": "Gắn vào môn",
+        "view": "Xem",
+        "openInLibrary": "Mở ở Thư viện ↗",
+        "askAi": "Hỏi AI",
+        "detach": "Gỡ khỏi môn",
+        "deleteConfirmTitle": "Xóa tài liệu?",
+        "deleteConfirmBody": "Tài liệu \"{{name}}\" sẽ bị xóa vĩnh viễn khỏi Thư viện và không thể khôi phục."
+      },
+      "exams": {
+        "viewAll": "Xem tất cả",
+        "count": "{{count}} bài kiểm tra thuộc môn này",
+        "inProgress": "Đang làm dở: {{title}}",
+        "notAttempted": "Chưa làm",
+        "emptyCard": "Chưa có bài kiểm tra nào cho môn này.",
+        "emptyTitle": "Chưa có bài kiểm tra nào",
+        "emptyBody": "Tạo đề luyện tập từ tài liệu của môn học này để ôn tập và theo dõi điểm số."
+      }
+    }
   }
 }
