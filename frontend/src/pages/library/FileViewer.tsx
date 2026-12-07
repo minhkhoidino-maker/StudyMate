@@ -20,6 +20,7 @@ import { Segmented, TextArea } from '../../components/ui/Form'
 import { ErrorState, Loading } from '../../components/ui/States'
 import { getNote, saveNote } from '../../lib/notes'
 import { errorText } from '../../lib/apiError'
+import { PdfPageViewer } from './PdfPageViewer'
 
 const IMAGE_TYPES = ['png', 'jpg', 'jpeg', 'webp']
 
@@ -165,11 +166,11 @@ export function FileViewer({
         />
       )}
       {tab === 'original' && !isImage && (
-        <iframe
-          key={`${f.id}:${page}`}
+        <PdfPageViewer
+          url={downloadUrl(f.id, true)}
+          page={page}
           title={f.name}
-          src={`${downloadUrl(f.id, true)}#page=${page}`}
-          className="h-[70vh] w-full rounded-md bg-surface-2"
+          onPageChange={setPage}
         />
       )}
       {tab !== 'summary' && tab !== 'cheat_sheet' && (
