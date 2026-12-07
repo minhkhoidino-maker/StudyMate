@@ -126,6 +126,32 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Here is what I understood. Check it and press Save to add it to your tasks.",
         "vi": "Đây là những gì mình hiểu. Kiểm tra lại và bấm Lưu để thêm vào danh sách việc.",
     },
+    "roadmap_found": {
+        "en": (
+            "Here is a suggested study roadmap broken into milestones. Edit anything you like, "
+            "then press Save to add them to your Tasks and let the scheduler plan your sessions."
+        ),
+        "vi": (
+            "Đây là lộ trình học gợi ý được chia thành các chặng. Bạn có thể chỉnh sửa rồi bấm "
+            "Lưu để đưa vào mục Nhiệm vụ và để hệ thống tự xếp lịch học."
+        ),
+    },
+    "roadmap_horizon_note": {
+        "en": (
+            "Note: the scheduler plans 14 days ahead, so milestones within 14 days are scheduled "
+            "first and later milestones stay ready in your Tasks for the next cycle."
+        ),
+        "vi": (
+            "Lưu ý: thuật toán xếp lịch xử lý khung 14 ngày tới, nên các chặng trong 2 tuần đầu "
+            "sẽ được xếp lịch ngay, các chặng sau sẽ nằm sẵn trong Nhiệm vụ cho chu kỳ tiếp theo."
+        ),
+    },
+    "roadmap_unavailable": {
+        "en": (
+            "The AI service is temporarily unavailable, so I couldn't generate a roadmap right now."
+        ),
+        "vi": "Dịch vụ AI tạm thời không khả dụng nên mình chưa tạo được lộ trình lúc này.",
+    },
     "plan_preview": {
         "en": 'Here is a plan preview. Nothing changes until you press "Add to schedule".',
         "vi": 'Đây là bản xem trước kế hoạch. Lịch chỉ thay đổi khi bạn bấm "Thêm vào lịch".',
