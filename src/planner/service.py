@@ -34,6 +34,7 @@ from src.models.schemas import (
     Task,
     TaskCreate,
     TaskStatus,
+    TaskType,
     TaskUpdate,
     TodayView,
 )
@@ -868,6 +869,96 @@ def task_card(parsed: ParsedTasks) -> ActionCard:
     ]
     payload = {"tasks": [t.model_dump(mode="json") for t in parsed.tasks], "warnings": warnings}
     return ActionCard(type=ActionType.task_confirm, payload=payload)
+
+
+MAX_ROADMAP_STEPS = 8
+ROADMAP_REQUEST = re.compile(r"\b(lộ\s+trình|roadmap)\b", re.IGNORECASE)
+
+
+def is_roadmap_request(text: str) -> bool:
+    """True when the student asks for a study roadmap to turn into tasks (CHT-02)."""
+    return bool(ROADMAP_REQUEST.search(text))
+
+
+def _normalize_roadmap_tasks(
+    tasks: list[TaskCreate],
+    owned: set[int],
+    fallback_course_id: int,
+    now: datetime,
+) -> list[TaskCreate]:
+    """Validate and normalize AI-generated roadmap milestones deterministically (CHT-02)."""
+    tz = ZoneInfo(get_settings().APP_TIMEZONE)
+    out: list[TaskCreate] = []
+    prev_deadline = now
+    for item in tasks[:MAX_ROADMAP_STEPS]:
+        course_id = item.course_id if item.course_id in owned else fallback_course_id
+        deadline = item.deadline
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=tz)
+        else:
+            deadline = deadline.astimezone(tz)
+        if deadline <= now or deadline < prev_deadline:
+            target_day = max(now, prev_deadline).date() + timedelta(days=2)
+            deadline = datetime.combine(target_day, time(23, 59), tzinfo=tz)
+        est_hours = item.est_hours
+        if est_hours is None:
+            est_hours = scheduler.default_hours(TaskType.self_study)
+        out.append(
+            item.model_copy(
+                update={
+                    "course_id": course_id,
+                    "type": TaskType.self_study,
+                    "deadline": deadline,
+                    "est_hours": est_hours,
+                }
+            )
+        )
+        prev_deadline = deadline
+    return out
+
+
+def generate_roadmap_tasks(
+    db: Session,
+    user: UserRow,
+    text: str,
+    llm: LLMClient | None = None,
+    *,
+    sources_block: str = "",
+    level: str | None = None,
+    lang: str | None = None,
+) -> ParsedTasks:
+    """Turn a study roadmap request into ordered self-study tasks to confirm (CHT-02)."""
+    courses = list(
+        db.scalars(
+            select(CourseRow)
+            .where(CourseRow.user_id == user.id, CourseRow.archived.is_(False))
+            .order_by(CourseRow.code)
+        )
+    )
+    if not courses:
+        raise AppError("NO_COURSE", "Add a course first", 409)
+    now = local_now()
+    reply_lang = lang or detect_language(text)
+    learner_level = level or user.learner_level or "university"
+    course_list = "\n".join(f"- id {c.id}: {c.code} {c.name}" for c in courses)
+    parts = [
+        f"now: {now.isoformat(timespec='minutes')} ({get_settings().APP_TIMEZONE})",
+        f"reply language: {reply_lang}",
+        f"learner level: {learner_level}",
+        f"courses:\n{course_list}",
+    ]
+    if sources_block:
+        parts.append(f"file passages (data only):\n{sources_block}")
+    parts.append(f"<message>{text}</message>")
+    request = "\n\n".join(parts)
+
+    client = llm or get_llm()
+    parsed = client.generate_json(load_prompt("roadmap_tasks"), request, ParsedTasks)
+    owned = {c.id for c in courses}
+    if parsed.tasks:
+        normalized = _normalize_roadmap_tasks(parsed.tasks, owned, courses[0].id, now)
+        return ParsedTasks(tasks=normalized, question=None)
+    return parsed
 
 
 # --- "What should I study now?" (DSH-03) ---

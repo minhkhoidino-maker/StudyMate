@@ -58,6 +58,7 @@ ROUTE_RULES: list[tuple[Route, list[re.Pattern[str]]]] = [
             r"\bfree\b.{0,15}\b\d+\s*(h|hours?)\b",
             # Include single-session "đặt lịch" requests (S22).
             r"\b(lên|lập|xếp|đặt)\b.{0,10}\b(lịch|kế hoạch|buổi\s+học|buổi\s+ôn)\b",
+            r"\b(lộ\s+trình|roadmap)\b",
             r"\brảnh\b.{0,20}\b\d+\s*(h|tiếng|giờ)\b",
             r"\b(add|new)\b.{0,30}\b(task|deadline|assignment|lab|quiz|exam|report|homework)\b",
             r"\bdue\b.{0,30}\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|"
@@ -233,8 +234,10 @@ def classify_by_rules(text: str) -> RouteDecision | None:
             route=Route.explain, confidence=RULE_CONFIDENCE, decided_by="rules", reason=STUDY_REASON
         )
     teach = asks_to_be_taught(text)
-    # Problem-solving questions do not route to planner on "nộp".
-    is_problem = bool(PROBLEM_WORDS.search(text))
+    # Problem-solving questions do not route to planner on "nộp" (but roadmaps do).
+    is_problem = bool(PROBLEM_WORDS.search(text)) and not bool(
+        re.search(r"\b(lộ\s+trình|roadmap)\b", text, re.IGNORECASE)
+    )
     if not teach and not is_problem and detect_op(text):
         return RouteDecision(
             route=Route.planner,

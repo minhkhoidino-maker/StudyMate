@@ -31,7 +31,7 @@ MIN_CHAPTERS = 3  # fewer "## " chapters than this asks the AI once more
 
 COURSE_WORDS = re.compile(
     r"\b(soạn|tổng hợp|viết|tạo|làm|xây dựng|lập)\b.{0,30}"
-    r"\b(giáo trình|đề cương|lộ trình học|tài liệu (để |cho mình |cho tôi |cho em )?học)\b|"
+    r"\b(giáo trình|đề cương|tài liệu (để |cho mình |cho tôi |cho em )?học)\b|"
     r"\b(write|make|build|put together|create)\b.{0,30}\b(course|syllabus|study guide)\b",
     re.IGNORECASE,
 )

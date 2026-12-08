@@ -59,4 +59,20 @@ describe('TaskConfirmCard without a course', () => {
     const h = html([{ id: 3, code: 'CSC10014', name: 'x' }], [{ ...task, course_id: 3 }])
     expect(saveButton(h)).not.toMatch(/ disabled(=|>)/)
   })
+
+  it('renders multiple tasks as a compact list without repeating full forms', () => {
+    const h = html(
+      [{ id: 3, code: 'CSC10002', name: 'Programming Techniques' }],
+      [
+        { ...task, course_id: 3, title: 'Tuần 1: Cơ bản', est_hours: 4 },
+        { ...task, course_id: 3, title: 'Tuần 2: Hàm & Vòng lặp', est_hours: 5 },
+      ],
+    )
+    expect(h).toContain('Tuần 1: Cơ bản')
+    expect(h).toContain('Tuần 2: Hàm &amp; Vòng lặp')
+    expect(h).toContain('2 nhiệm vụ · tổng 9 giờ')
+    // Compact rows start collapsed (no full fieldset until Edit is clicked).
+    expect(h).not.toContain('<fieldset')
+    expect(h).toContain('aria-expanded="false"')
+  })
 })

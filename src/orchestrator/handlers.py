@@ -32,6 +32,7 @@ from src.models.schemas import (
     ScheduleDraft,
     SearchHit,
     Source,
+    TaskCreate,
     TaskStatus,
     TextPart,
 )
@@ -868,6 +869,101 @@ def schedule_edit_response(ctx: "Context", intent: "ChatTaskIntent", now: dateti
     )
 
 
+def _roadmap_sources(ctx: "Context") -> tuple[list[SearchHit], set[int]]:
+    """Retrieve up to RETRIEVAL_TOP_K passages when a roadmap names or attaches files (CHT-07)."""
+    settings = get_settings()
+    use_files = bool(ctx.request.attached_file_ids) or asks_for_files(ctx.request.text)
+    if not use_files:
+        return [], set()
+    ctx.step(ChatStreamStep.searching_files)
+    hits = search(
+        ctx.db,
+        ctx.user.id,
+        ctx.request.text,
+        top_k=settings.RETRIEVAL_TOP_K,
+        file_ids=ctx.request.attached_file_ids or None,
+    )
+    hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
+    if not hits and ctx.request.attached_file_ids:
+        hits = _opening_passages(ctx, settings.RETRIEVAL_TOP_K)
+    if not hits:
+        return [], set()
+    return hits, _flagged_ids(ctx, hits)
+
+
+def _format_roadmap_reply(
+    tasks: list[TaskCreate], now: datetime, lang: str
+) -> str:
+    """Format a concise milestone list and 14-day horizon note for the chat message (CHT-02)."""
+    from src.planner.scheduler import HORIZON_DAYS
+
+    tz = ZoneInfo(get_settings().APP_TIMEZONE)
+    lines = [msg("roadmap_found", lang), ""]
+    beyond_horizon = False
+    horizon_end = now.date() + timedelta(days=HORIZON_DAYS)
+    for i, task in enumerate(tasks, 1):
+        local_dl = task.deadline.astimezone(tz)
+        if local_dl.date() > horizon_end:
+            beyond_horizon = True
+        hours = task.est_hours if task.est_hours is not None else 2.0
+        unit = "giờ" if lang == "vi" else "h"
+        lines.append(f"{i}. **{task.title}** — {hours:g} {unit} (hạn {local_dl:%d/%m})"
+                     if lang == "vi"
+                     else f"{i}. **{task.title}** — {hours:g} {unit} (due {local_dl:%d/%m})")
+    if beyond_horizon:
+        lines.extend(["", msg("roadmap_horizon_note", lang)])
+    return "\n".join(lines)
+
+
+def _handle_roadmap(ctx: "Context", now: datetime) -> Response:
+    """Generate roadmap milestones as a task_confirm card; never saves automatically (CHT-02)."""
+    from src.planner import service as planner
+
+    for file_id in ctx.request.attached_file_ids:
+        row = ctx.db.get(StoredFileRow, file_id)
+        if row and row.user_id == ctx.user.id and row.status == FileStatus.processing.value:
+            return Response(route=Route.planner, text=msg("file_processing", ctx.lang))
+
+    hits, flagged = _roadmap_sources(ctx)
+    sources_block = _sources_block(_full_passages(ctx, hits), flagged) if hits else ""
+    level = ctx.level.value if ctx.level is not None else None
+    try:
+        parsed = planner.generate_roadmap_tasks(
+            ctx.db,
+            ctx.user,
+            ctx.request.text,
+            ctx.llm,
+            sources_block=sources_block,
+            level=level,
+            lang=ctx.lang,
+        )
+    except AppError as exc:
+        if exc.code != "NO_COURSE":
+            return Response(route=Route.planner, text=exc.message)
+        answer = answer_question(ctx)
+        answer.text = f"{msg('plan_in_words', ctx.lang)}\n\n{answer.text}"
+        return answer
+    except LLMError:
+        return Response(route=Route.planner, text=msg("roadmap_unavailable", ctx.lang))
+
+    if parsed.tasks:
+        card = planner.task_card(parsed)
+        checks = ["roadmap", "parsed", "needs_confirm"]
+        if hits:
+            checks.append("sources_attached")
+        return Response(
+            route=Route.planner,
+            text=_format_roadmap_reply(parsed.tasks, now, ctx.lang),
+            sources=_as_sources(hits),
+            action=card,
+            checks_passed=checks,
+        )
+    return Response(
+        route=Route.planner,
+        text=parsed.question or msg("no_tasks_to_plan", ctx.lang),
+    )
+
+
 def plan_by_chat(ctx: "Context") -> Response:
     """Parse tasks into a confirm card, or preview a plan for existing tasks (CHT-02).
 
@@ -880,6 +976,8 @@ def plan_by_chat(ctx: "Context") -> Response:
 
     now = planner.local_now()
     text = ctx.request.text
+    if planner.is_roadmap_request(text) and actions.detect_op(text) is None:
+        return _handle_roadmap(ctx, now)
     plan_request = actions.is_plan_request(text)
     # Single-session scheduling returns a session_create card (S22).
     if not plan_request and _SINGLE_SESSION_RE.search(text):
