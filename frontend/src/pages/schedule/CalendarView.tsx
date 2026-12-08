@@ -1,6 +1,7 @@
 import { CalendarClock, Check, ClipboardCheck, Flag, Lock, Plus, Timer, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router'
 
 import {
   useCreateSession,
@@ -193,6 +194,7 @@ function TimeGrid({
   onAddSession: (date: string, start: string) => void
 }) {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const timeFormat = useTimeFormat()
   const update = useUpdateSession()
   const [error, setError] = useState<string | null>(null)
@@ -479,6 +481,8 @@ function TimeGrid({
                     const tooltip = [titleText, metaText, showLabel ? null : slot.label]
                       .filter(Boolean)
                       .join(' · ')
+                    const canOpenCourse = !editable && isClass && course !== undefined
+                    const isInteractive = editable || canOpenCourse
                     return (
                       <button
                         key={slot.id}
@@ -489,7 +493,12 @@ function TimeGrid({
                                 e.stopPropagation()
                                 onEditSlot(slot)
                               }
-                            : undefined
+                            : canOpenCourse
+                              ? (e) => {
+                                  e.stopPropagation()
+                                  navigate(`/courses/${course.id}`)
+                                }
+                              : undefined
                         }
                         title={tooltip}
                         className={`absolute inset-x-0.5 z-10 flex flex-col items-start gap-0.5 overflow-hidden rounded-sm px-2 py-1 text-left transition-colors ${
@@ -497,10 +506,10 @@ function TimeGrid({
                             ? editable
                               ? 'bg-warn-soft hover:bg-warn-soft/80'
                               : 'bg-warn-soft'
-                            : editable
+                            : isInteractive
                               ? 'bg-surface-3 hover:bg-surface-3/80'
                               : 'bg-surface-3'
-                        } ${ignoreSlotPointer ? 'pointer-events-none' : editable ? 'cursor-pointer' : 'cursor-default'}`}
+                        } ${ignoreSlotPointer ? 'pointer-events-none' : isInteractive ? 'cursor-pointer' : 'cursor-default'}`}
                         style={{
                           top: top * PX,
                           height: height * PX,
@@ -878,7 +887,18 @@ function SessionDialog({
       {session && (
         <div className="flex flex-col gap-4">
           <p className="text-muted tabular-nums">
-            {course?.code} ·{' '}
+            {course && (
+              <>
+                <Link
+                  to={`/courses/${course.id}`}
+                  onClick={onClose}
+                  className="font-medium text-ink hover:text-accent hover:underline"
+                >
+                  {course.code}
+                </Link>
+                {' · '}
+              </>
+            )}
             {parseDate(session.on_date).toLocaleDateString(
               i18n.language === 'vi' ? 'vi-VN' : 'en-GB',
               {

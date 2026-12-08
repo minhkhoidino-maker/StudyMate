@@ -8,18 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Chip } from '../../components/ui/Form'
 import { errorText } from '../../lib/apiError'
-
-/** Course colours with a name each, so screen readers say "Blue", not "#4C6FFF". */
-const SWATCH_NAMES: Record<string, string> = {
-  '#4C6FFF': 'blue',
-  '#16A34A': 'green',
-  '#EA580C': 'orange',
-  '#DB2777': 'pink',
-  '#0891B2': 'teal',
-  '#CA8A04': 'yellow',
-  '#64748B': 'slate',
-}
-const SWATCHES = Object.keys(SWATCH_NAMES)
+import { COURSE_SWATCH_NAMES as SWATCH_NAMES, COURSE_SWATCHES as SWATCHES } from './courseColors'
 
 /** Add, rename, recolor and archive courses (SET-01, ACC-06 step 1). */
 export function CoursesSection({ compact = false }: { compact?: boolean }) {

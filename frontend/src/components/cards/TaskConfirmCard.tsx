@@ -140,7 +140,7 @@ export function TaskConfirmCard({
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
           {t('tasks.noCourse')}
           <Link
-            to="/settings?tab=courses"
+            to="/courses"
             className="pressable rounded-md px-1.5 py-0.5 font-medium text-accent hover:bg-surface-3"
           >
             {t('tasks.addCourse')}

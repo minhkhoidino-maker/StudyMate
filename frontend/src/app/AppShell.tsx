@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ChartLine,
   ClipboardCheck,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   MessageCircle,
@@ -30,6 +31,7 @@ import { panelIn, panelOut } from '../lib/motion'
 import { ChatThread } from '../pages/chat/ChatThread'
 import { LessonTab, type TreeJump } from '../pages/chat/LessonTree'
 import { tabListKeys, trapTab, useDialogFocus } from './askPanelA11y'
+import { subscribeAskPanel } from './askPanelBus'
 import { applyTheme } from './theme'
 
 // tone: the section's own icon color (tokens --color-icon-*), a full class so Tailwind keeps it
@@ -38,6 +40,7 @@ type NavItem = { to: string; key: string; icon: LucideIcon; tone: string }
 const NAV: NavItem[] = [
   { to: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard, tone: 'text-icon-dashboard' },
   { to: '/chat', key: 'nav.chat', icon: MessageCircle, tone: 'text-icon-chat' },
+  { to: '/courses', key: 'nav.courses', icon: GraduationCap, tone: 'text-accent' },
   { to: '/schedule', key: 'nav.schedule', icon: CalendarDays, tone: 'text-icon-schedule' },
   { to: '/exams', key: 'nav.exams', icon: ClipboardCheck, tone: 'text-icon-exams' },
   { to: '/library', key: 'nav.library', icon: BookOpen, tone: 'text-icon-library' },
@@ -100,8 +103,20 @@ export function AppShell() {
   const askPanelRef = useRef<HTMLElement>(null)
   useDialogFocus(askOpen, askPanelRef)
   const [askConversation, setAskConversation] = useState<number | null>(null)
+  const [askFileId, setAskFileId] = useState<number | null>(null)
+  const [askSessionKey, setAskSessionKey] = useState(0)
   const [jump, setJump] = useState<{ id: number; label: string; value: string } | null>(null)
   const [startLesson, setStartLesson] = useState<{ id: number; text: string } | null>(null)
+
+  useEffect(() => {
+    return subscribeAskPanel(({ fileId = null }) => {
+      setAskFileId(fileId)
+      setAskConversation(null)
+      setAskTab('chat')
+      setAskSessionKey((k) => k + 1)
+      setAskOpen(true)
+    })
+  }, [])
   function startLessonFromFile() {
     setStartLesson((prev) => ({ id: (prev?.id ?? 0) + 1, text: t('chat.lesson.startPrompt') }))
     setAskTab('chat') // the lesson is started in the chat, with the file picker open
@@ -325,6 +340,7 @@ export function AppShell() {
               if (e.key === 'Escape') {
                 setAskOpen(false)
                 setAskConversation(null)
+                setAskFileId(null)
                 setAskTab('chat')
               } else trapTab(e)
             }}
@@ -379,6 +395,7 @@ export function AppShell() {
                 onClick={() => {
                   setAskOpen(false)
                   setAskConversation(null) // the reopened chat is new: its lesson tab must match
+                  setAskFileId(null)
                   setAskTab('chat')
                 }}
                 className="pressable rounded-md px-2 py-1 text-sm text-muted hover:bg-surface-2"
@@ -395,7 +412,13 @@ export function AppShell() {
               className="flex min-h-0 flex-1 flex-col"
             >
               <ChatThread
-                pageContext={pageContext(location.pathname, location.search)}
+                key={askSessionKey}
+                pageContext={
+                  askFileId
+                    ? `file:${askFileId}`
+                    : pageContext(location.pathname, location.search)
+                }
+                initialFileId={askFileId}
                 compact
                 onConversation={setAskConversation}
                 choiceRequest={
