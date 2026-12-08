@@ -211,7 +211,18 @@ export default function DashboardPage() {
                         {isActive && <Chip tone="accent">{t('dashboard.sessionNow')}</Chip>}
                       </div>
                       <p className="text-sm text-muted tabular-nums">
-                        {c?.code} · {formatTimeRange(s.start, s.end, timeFormat)}
+                        {c && (
+                          <>
+                            <Link
+                              to={`/courses/${c.id}`}
+                              className="hover:text-accent hover:underline"
+                            >
+                              {c.code}
+                            </Link>
+                            {' · '}
+                          </>
+                        )}
+                        {formatTimeRange(s.start, s.end, timeFormat)}
                       </p>
                     </div>
                     <SessionActions session={s} />
@@ -257,7 +268,14 @@ export default function DashboardPage() {
                       <Chip tone={tone}>{t(`dashboard.riskLevel.${d.risk}`)}</Chip>
                     </div>
                     <p className="text-sm text-muted tabular-nums">
-                      {course(d.course_id)?.code}
+                      {course(d.course_id) && (
+                        <Link
+                          to={`/courses/${d.course_id}`}
+                          className="hover:text-accent hover:underline"
+                        >
+                          {course(d.course_id)?.code}
+                        </Link>
+                      )}
                       {task ? ` · ${t(`tasks.deadlineByType.${task.type}`)}` : ''} ·{' '}
                       {dateTime(d.deadline, i18n.language, timeFormat)} ·{' '}
                       {t('dashboard.countdown', left)}

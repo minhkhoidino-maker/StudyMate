@@ -28,19 +28,17 @@ import { setTimeFormat, useTimeFormat, type TimeFormat } from '../../lib/dates'
 import { SHOW_WHY_KEY } from '../chat/ChatThread'
 import { AiKeySection } from './AiKeySection'
 import { AiUsageSection } from './AiUsageSection'
-import { CoursesSection } from './CoursesSection'
 import { errorText } from '../../lib/apiError'
 
-type Tab = 'profile' | 'courses' | 'study' | 'notifications' | 'appearance' | 'ai' | 'privacy'
+type Tab = 'profile' | 'study' | 'notifications' | 'appearance' | 'ai' | 'privacy'
 
-/** Settings: profile, courses, study, notifications, appearance, own AI key, privacy
- * (SET-01..05, ACC-07, ACC-10, IDEA-005). */
+/** Settings: profile, study, notifications, appearance, own AI key, privacy
+ * (SET-02..05, ACC-07, ACC-10, IDEA-005). */
 export default function SettingsPage() {
   const { t } = useTranslation()
-  // ?tab=<name> opens that section (e.g. ?tab=courses from the task card, ?tab=study from Schedule)
+  // ?tab=<name> opens that section (e.g. ?tab=study from Schedule)
   const tabs: Tab[] = [
     'profile',
-    'courses',
     'study',
     'notifications',
     'appearance',
@@ -65,7 +63,6 @@ export default function SettingsPage() {
       </div>
       <div className="max-w-2xl">
         {tab === 'profile' && <Profile />}
-        {tab === 'courses' && <CoursesSection />}
         {tab === 'study' && <Study />}
         {tab === 'notifications' && <Notifications />}
         {tab === 'appearance' && <Appearance />}

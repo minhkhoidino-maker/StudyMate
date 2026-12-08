@@ -6,6 +6,8 @@ import { ForgotPasswordPage, ResetPasswordPage } from '../pages/auth/PasswordPag
 import SignInPage from '../pages/auth/SignInPage'
 import SignUpPage from '../pages/auth/SignUpPage'
 import ChatPage from '../pages/chat/ChatPage'
+import CourseDetailPage from '../pages/courses/CourseDetailPage'
+import CoursesPage from '../pages/courses/CoursesPage'
 import DashboardPage from '../pages/dashboard/DashboardPage'
 import ExamResultPage from '../pages/exams/ExamResultPage'
 import ExamReviewPage from '../pages/exams/ExamReviewPage'
@@ -52,6 +54,8 @@ export function App() {
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/chat" element={<ChatPage />} />
+          <Route path="/courses" element={<CoursesPage />} />
+          <Route path="/courses/:courseId" element={<CourseDetailPage />} />
           <Route path="/schedule" element={<SchedulePage />} />
           <Route path="/exams" element={<ExamsPage />} />
           <Route path="/exams/:examId" element={<ExamReviewPage />} />

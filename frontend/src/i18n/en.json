@@ -6,6 +6,7 @@
   "nav": {
     "dashboard": "Dashboard",
     "chat": "Chat",
+    "courses": "Courses",
     "schedule": "Schedule",
     "exams": "Exams",
     "library": "Library",
@@ -372,6 +373,7 @@
     }
   },
   "pages": {
+    "courses": "Courses",
     "schedule": "Schedule",
     "exams": "Exams",
     "library": "Library",
@@ -1050,7 +1052,17 @@
     "tasks": "{{done}}/{{total}} tasks",
     "hours": "{{done}}/{{total}} h",
     "nextDeadline": "Next deadline: {{when}}",
-    "noDeadline": "No upcoming deadline"
+    "noDeadline": "No upcoming deadline",
+    "timeDistribution": "Study time distribution",
+    "totalHours": "{{hours}} h total",
+    "examScoreLabel": "Exam:",
+    "noExamAttempts": "No exams yet",
+    "coursePace": {
+      "unscheduled": "Unscheduled",
+      "notStarted": "Not started",
+      "onTrack": "On track",
+      "behind": "Needs time"
+    }
   },
   "settings": {
     "sections": "Settings sections",
@@ -1476,5 +1488,129 @@
     "noText": "No text found in this file",
     "photoNeedsAi": "Reading a photo needs the AI. Add an AI key, then press Retry",
     "keywordMatch": "Matched by keywords with the reference answer: {{share}}"
+  },
+  "courses": {
+    "summary_one": "{{count}} active course · {{credits}} credits",
+    "summary_other": "{{count}} active courses · {{credits}} credits",
+    "add": "Add course",
+    "edit": "Edit",
+    "archiveShort": "Archive",
+    "unarchiveShort": "Restore",
+    "addTitle": "Add course",
+    "editTitle": "Edit course",
+    "filter": "Filter courses",
+    "tabs": {
+      "active": "Active",
+      "archived": "Archived"
+    },
+    "emptyTitle": "No courses yet",
+    "emptyBody": "Add your courses for this term to organize your schedule, library files, and practice exams.",
+    "emptyArchivedTitle": "No archived courses",
+    "emptyArchivedBody": "Courses you archive from previous terms will appear here.",
+    "creditsShort": "{{count}} cr",
+    "tasksProgress": "{{done}}/{{total}} tasks",
+    "noTasks": "No tasks yet",
+    "nextDeadline": "Due: {{when}}",
+    "noDeadline": "No upcoming deadline",
+    "backToCourses": "Back to Courses",
+    "notFoundTitle": "Course not found",
+    "notFoundBody": "This course does not exist or has been removed.",
+    "detailPlaceholderTitle": "Course details",
+    "detailPlaceholderBody": "This placeholder is ready for course materials, tasks, and notes.",
+    "detail": {
+      "tabsLabel": "Course sections",
+      "tabs": {
+        "overview": "Overview",
+        "tasks": "Tasks ({{count}})",
+        "files": "Files ({{count}})",
+        "exams": "Exams ({{count}})"
+      },
+      "stats": {
+        "tasks": "Tasks",
+        "tasksDone": "{{done}}/{{total}} done",
+        "hours": "Study hours",
+        "hoursRatio": "{{done}} / {{planned}} h",
+        "examScore": "Exam score",
+        "examAvgSub_one": "Average of {{count}} attempt",
+        "examAvgSub_other": "Average of {{count}} attempts",
+        "nextDeadline": "Next deadline",
+        "daysLeft_one": "{{count}} day left",
+        "daysLeft_other": "{{count}} days left",
+        "dueToday": "Today",
+        "dueTomorrow": "Tomorrow",
+        "overdue_one": "{{count}} day overdue",
+        "overdue_other": "{{count}} days overdue"
+      },
+      "sections": {
+        "scheduleTitle": "Classes & study sessions",
+        "schedulePlaceholder": "Weekly class times and upcoming study sessions for this course will appear here.",
+        "tasksTitle": "Tasks & deadlines",
+        "tasksPlaceholder": "Tasks, upcoming deadlines, and quick-add for this course will appear here.",
+        "filesTitle": "Study materials",
+        "filesPlaceholder": "Slides, PDFs, and notes linked to this course will appear here.",
+        "examsTitle": "Practice exams",
+        "examsPlaceholder": "Practice exams and attempt scores for this course will appear here."
+      },
+      "schedule": {
+        "editInSchedule": "Edit in Schedule →",
+        "weeklyClasses": "Weekly classes",
+        "noClasses": "No weekly class slots linked to this course yet. You can add them under Free time in Schedule.",
+        "upcomingSessions": "Upcoming study sessions",
+        "sessionsCount_one": "{{count}} session",
+        "sessionsCount_other": "{{count}} sessions",
+        "noSessions": "No upcoming study sessions scheduled.",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "inProgress": "In progress",
+        "inMinutes_one": "In {{count}} minute",
+        "inMinutes_other": "In {{count}} minutes",
+        "inHours_one": "In {{count}} hour",
+        "inHours_other": "In {{count}} hours",
+        "inDays_one": "In {{count}} day",
+        "inDays_other": "In {{count}} days",
+        "durationHours": "{{hours}} hours",
+        "startFocus": "Start",
+        "showAll": "Show all {{total}} sessions (+{{more}})",
+        "showLess": "Show less"
+      },
+      "tasks": {
+        "viewAll": "View all ({{count}}) →",
+        "allDone": "All tasks are completed.",
+        "filterLabel": "Filter tasks by status",
+        "filterAll": "All ({{count}})",
+        "filterTodo": "To do ({{count}})",
+        "filterDone": "Done ({{count}})",
+        "emptyFilter": "No tasks in this view."
+      },
+      "files": {
+        "viewAll": "View all ({{count}}) →",
+        "empty": "No study materials for this course yet.",
+        "emptyBody": "Upload slides, PDFs, or attach existing files from your Library to this course.",
+        "searchPlaceholder": "Search course files…",
+        "noMatches": "No matching files found.",
+        "upload": "Upload files",
+        "uploading": "Uploading…",
+        "attachFromLibrary": "Attach from Library",
+        "attachTitle": "Attach files from Library",
+        "attachEmpty": "No other files in your Library are available to attach.",
+        "attachAction": "Attach",
+        "view": "View",
+        "openInLibrary": "Open in Library ↗",
+        "askAi": "Ask AI",
+        "detach": "Remove from course",
+        "deleteConfirmTitle": "Delete file?",
+        "deleteConfirmBody": "\"{{name}}\" will be permanently deleted from your Library and cannot be recovered."
+      },
+      "exams": {
+        "viewAll": "View all",
+        "count_one": "{{count}} exam for this course",
+        "count_other": "{{count}} exams for this course",
+        "inProgress": "In progress: {{title}}",
+        "notAttempted": "Not taken",
+        "emptyCard": "No practice exams for this course yet.",
+        "emptyTitle": "No practice exams yet",
+        "emptyBody": "Generate a practice exam from this course's materials to review and track your scores."
+      }
+    }
   }
 }

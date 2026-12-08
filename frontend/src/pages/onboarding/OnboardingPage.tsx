@@ -12,7 +12,7 @@ import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { DUR, EASE_OUT, panelOut } from '../../lib/motion'
 import { FreeTimeEditor } from '../schedule/FreeTimeEditor'
-import { CoursesSection } from '../settings/CoursesSection'
+import { CoursesSection } from '../courses/CoursesSection'
 import { errorText } from '../../lib/apiError'
 
 const STEPS = ['courses', 'time', 'goal', 'upload'] as const

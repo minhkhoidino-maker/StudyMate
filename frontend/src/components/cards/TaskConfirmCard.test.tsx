@@ -44,14 +44,14 @@ describe('TaskConfirmCard without a course', () => {
     const h = html([{ id: 3, code: 'CSC10014', name: 'Tư duy tính toán' }])
     expect(h).toContain(i18n.t('tasks.pickCourse'))
     expect(h).toContain('CSC10014')
-    expect(h).not.toContain('/settings?tab=courses')
+    expect(h).not.toContain('href="/courses"')
     expect(saveButton(h)).toMatch(/ disabled(=|>)/)
   })
 
   it('points to adding a course when the student has none', () => {
     const h = html([])
     expect(h).toContain(i18n.t('tasks.noCourse'))
-    expect(h).toContain('href="/settings?tab=courses"')
+    expect(h).toContain('href="/courses"')
     expect(saveButton(h)).toMatch(/ disabled(=|>)/)
   })
 
