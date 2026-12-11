@@ -14,11 +14,12 @@ from src.models.schemas import (
     PurchaseCreate,
     Shop,
     TopicMastery,
+    TopicState,
     Wallet,
     WeekProgress,
 )
 from src.models.tables import UserRow
-from src.progress import service, shop
+from src.progress import mastery, service, shop
 
 router = APIRouter(tags=["progress"])
 
@@ -39,6 +40,18 @@ def get_topics(
 ) -> list[TopicMastery]:
     """Accuracy per exam topic (PRG-02)."""
     return service.topic_mastery(db, user)
+
+
+@router.get("/progress/mastery", response_model=list[TopicState])
+def get_mastery(
+    course_id: int | None = None,
+    book_id: int | None = None,
+    weak_only: bool = False,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[TopicState]:
+    """Mastery per asset the student answered questions on, weakest first (A08, WP07)."""
+    return mastery.topic_states(db, user, course_id, book_id, weak_only)
 
 
 @router.get("/progress/courses", response_model=list[CourseProgress])

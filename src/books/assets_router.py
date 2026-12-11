@@ -14,6 +14,8 @@ from src.models.schemas import (
     AssetLinkCreate,
     AssetUpdate,
     AssetVersion,
+    ComparisonGrade,
+    ComparisonGradeRequest,
     CsvImport,
     LinkAssetCreate,
     SessionNoteCreate,
@@ -84,6 +86,19 @@ def update_asset(
 ) -> AssetRow:
     """Edit an asset; title or content changes save a new version (AST)."""
     return service.update_asset(db, user, asset_id, body)
+
+
+@router.post("/assets/{asset_id}/grade", response_model=ComparisonGrade)
+def grade_comparison(
+    asset_id: int,
+    body: ComparisonGradeRequest,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> ComparisonGrade:
+    """Grade the panels of a comparison against its reference panel (A16, WP07)."""
+    from src.practice.comparison import grade_asset
+
+    return grade_asset(db, user, asset_id, body)
 
 
 @router.delete("/assets/{asset_id}", status_code=204)

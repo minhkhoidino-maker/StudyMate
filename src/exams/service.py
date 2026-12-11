@@ -29,13 +29,16 @@ from src.models.schemas import (
     Answer,
     AnswerCheck,
     AnswerFeedback,
+    AnswerLogCreate,
     AnswerProposal,
+    AnswerSource,
     AnswerSubmit,
     AttemptMode,
     AttemptPublic,
     AttemptResult,
     AuditBatch,
     AuditVerdict,
+    Certainty,
     EssayGrade,
     ExamCreate,
     ExamStatus,
@@ -749,6 +752,18 @@ def _locked() -> AppError:
     return AppError("ANSWER_LOCKED", "This answer was already checked and cannot change", 409)
 
 
+def _certainty(body: AnswerSubmit) -> Certainty | None:
+    """Sure / Not sure / Don't know; the older `sure` mark is understood too (A21)."""
+    if body.certainty is not None or body.sure is None:
+        return body.certainty
+    return Certainty.sure if body.sure else Certainty.not_sure
+
+
+def _sure(body: AnswerSubmit) -> bool | None:
+    mark = _certainty(body)
+    return None if mark is None else mark == Certainty.sure
+
+
 def save_answer(db: Session, user: UserRow, attempt_id: int, body: AnswerSubmit) -> AttemptRow:
     """Autosave one answer; timed attempts close when time is up; an answer that was already
     checked in practice is locked (EXM-06, EXM-07, EXM-16)."""
@@ -763,7 +778,9 @@ def save_answer(db: Session, user: UserRow, attempt_id: int, body: AnswerSubmit)
         question_id=body.question_id,
         answer=body.answer,
         flagged=body.flagged,
-        sure=body.sure,
+        sure=_sure(body),
+        certainty=_certainty(body),
+        time_ms=body.time_ms,
         reported=previous.reported if previous else False,
         hidden_options=previous.hidden_options if previous else [],
     )
@@ -923,8 +940,11 @@ def grade_essay(question: Question, answer: str) -> Answer:
 
 
 def _grade(question: Question, given: Answer) -> Answer:
-    """Grade one answer, keeping the student's own marks (flag, sure, reported)."""
-    if question.type == QuestionType.short_answer:
+    """Grade one answer, keeping the student's own marks (flag, sure, reported). "Don't know" is
+    wrong without grading what was typed (A21)."""
+    if given.certainty == Certainty.dont_know:
+        graded = _no_answer(question, given.answer)
+    elif question.type == QuestionType.short_answer:
         graded = grade_short_answer(question, given.answer)
     elif question.type == QuestionType.essay:
         graded = grade_essay(question, given.answer)
@@ -937,6 +957,8 @@ def _grade(question: Question, given: Answer) -> Answer:
         update={
             "flagged": given.flagged,
             "sure": given.sure,
+            "certainty": given.certainty,
+            "time_ms": given.time_ms,
             "reported": given.reported,
             "hidden_options": given.hidden_options,
         }
@@ -954,6 +976,27 @@ def _mark_seen(db: Session, question_ids: list[int]) -> None:
     )
     for row in rows:
         row.status = VERIFIED
+
+
+def _log_answers(db: Session, attempt: AttemptRow, counted: list[Answer]) -> None:
+    """Every answer that counts goes through the one door for graded answers (S7, A08)."""
+    from src.practice.answers import record_answer  # practice imports the Books, which need exams
+
+    user = db.get(UserRow, attempt.user_id)
+    live = {row.id for row in _questions(db, attempt.exam_id)}
+    for answer in counted:
+        if answer.question_id in live:
+            data = AnswerLogCreate(
+                source=AnswerSource.exam,
+                question_id=answer.question_id,
+                attempt_id=attempt.id,
+                answer=answer.answer[:20_000],
+                credit=answer.credit,
+                grade_confidence=1 if answer.grade_confidence is None else answer.grade_confidence,
+                certainty=answer.certainty,
+                time_ms=answer.time_ms,
+            )
+            record_answer(db, user, data, commit=False)
 
 
 def _close(db: Session, attempt: AttemptRow) -> None:
@@ -975,6 +1018,7 @@ def _close(db: Session, attempt: AttemptRow) -> None:
     attempt.score = grading.score_percent(counted, len(counted))
     attempt.submitted_at = utcnow()
     _mark_seen(db, list(graded))
+    _log_answers(db, attempt, counted)
     reward = shop.reward_attempt(db, attempt.user_id, attempt.id, counted)
     attempt.reward = reward.model_dump(mode="json")
 
@@ -993,7 +1037,7 @@ def check_answer(db: Session, user: UserRow, attempt_id: int, body: AnswerSubmit
     question = next((q for q in questions if q.id == body.question_id), None)
     if question is None:
         raise AppError("NOT_FOUND", "Question not found", 404)
-    if not body.answer.strip():
+    if not body.answer.strip() and body.certainty != Certainty.dont_know:
         raise AppError("VALIDATION_ERROR", "Answer the question before checking it", 422)
     answers = _answers(attempt)
     previous = answers.get(question.id)
@@ -1003,7 +1047,9 @@ def check_answer(db: Session, user: UserRow, attempt_id: int, body: AnswerSubmit
         question_id=question.id,
         answer=body.answer,
         flagged=body.flagged,
-        sure=body.sure,
+        sure=_sure(body),
+        certainty=_certainty(body),
+        time_ms=body.time_ms,
         reported=previous.reported if previous else False,
         hidden_options=previous.hidden_options if previous else [],
     )

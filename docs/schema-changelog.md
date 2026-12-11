@@ -3,6 +3,17 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.6, 2026-12-11 (Khoa, M4, with Claude Code): answer pipeline (WP07). Not reviewed yet
+
+Additive, no table change (`attempts.answers` is JSON). Touches `Answer` and `AnswerSubmit`.
+
+| Change | Why |
+|---|---|
+| `Answer` and `AnswerSubmit`: `certainty`, `time_ms` (optional) | Sure / Not sure / Don't know and the answer time (A21). `sure` still works: it is read as sure / not_sure, and filled from `certainty` |
+| `Certainty` moved above `Answer` in the file | `Answer` needs it; no change in values |
+| `TopicState` | `GET /progress/mastery` and seam S9 `weak_topics` (A08) |
+| `ComparisonGradeRequest`, `PanelGrade`, `ComparisonGrade` | `POST /assets/{id}/grade` (A16) |
+
 ## v2.5, 2026-12-11 (Khoa, M4, with Claude Code): asset measurement (WP06). Not reviewed yet
 
 Additive, no table change (`assets.measure` is JSON).

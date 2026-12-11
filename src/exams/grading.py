@@ -99,6 +99,23 @@ def rule_grade(reference: str, answer: str) -> tuple[float | None, float]:
     return None, share
 
 
+def free_text_grade(reference: str, answer: str) -> tuple[float, float, list[str]]:
+    """(credit, confidence, missing key words) of a free-text answer, always with a grade (A16).
+    Between the clear ends the credit follows the coverage and the confidence falls to 0.5; a
+    changed negation or a missing number never gets full credit."""
+    credit, share = rule_grade(reference, answer)
+    given = set(key_words(answer))
+    wanted = dict.fromkeys(_WORD.findall(reference.casefold()))
+    missing = [w for w in wanted if (keys := key_words(w)) and not _present(keys[0], given)]
+    if credit is not None:
+        return credit, RULE_CONFIDENCE, [] if credit == 1 else missing
+    middle = (FULL_COVERAGE + NO_COVERAGE) / 2
+    away = min(1.0, abs(share - middle) / (FULL_COVERAGE - middle))
+    if share >= FULL_COVERAGE:  # every key word, but "không" or a number differs
+        return 0.5, 0.5, missing
+    return to_step(share), round(0.5 + (RULE_CONFIDENCE - 0.5) * away, 3), missing
+
+
 # --- Essays (EXM-24) ---
 
 ESSAY_GAP = 0.5  # AI credit this far from key-word coverage → "check yourself"

@@ -870,6 +870,12 @@ class Exam(Schema):
         return value or []
 
 
+class Certainty(str, Enum):  # v2.0: A21 Sure / Not sure / Don't know
+    sure = "sure"
+    not_sure = "not_sure"
+    dont_know = "dont_know"
+
+
 class Answer(Schema):
     question_id: int
     answer: str = ""
@@ -883,6 +889,8 @@ class Answer(Schema):
     graded_by: GradedBy | None = None  # v1.6: EXM-09 rules, the AI, or the no-AI fallback
     rubric_scores: list["RubricScore"] = []  # v1.6: EXM-24 essay: one score per criterion
     hidden_options: list[str] = []  # v1.6: PRG-07 options a 50/50 hint greyed out
+    certainty: Certainty | None = None  # v2.6: A21 Sure / Not sure / Don't know (`sure` follows)
+    time_ms: int | None = Field(None, ge=0)  # v2.6: A21 how long the student took
 
     @field_validator("credit")
     @classmethod
@@ -897,6 +905,8 @@ class AnswerSubmit(Schema):  # v1.1: EXM-06, EXM-07 autosave
     answer: str = Field("", max_length=8000)  # v1.6: was 2000; essays are longer (EXM-24)
     flagged: bool = False
     sure: bool | None = None  # v1.5: EXM-19
+    certainty: Certainty | None = None  # v2.6: A21; wins over `sure` when both are sent
+    time_ms: int | None = Field(None, ge=0)  # v2.6: A21
 
 
 class AttemptPublic(Schema):  # v1.5: what the API returns; never holds the answers (EXM-16)
@@ -2296,12 +2306,6 @@ class AnswerSource(str, Enum):  # v2.0: where a graded answer came from (AnswerL
     chat_quiz = "chat_quiz"
 
 
-class Certainty(str, Enum):  # v2.0: A21 Sure / Not sure / Don't know
-    sure = "sure"
-    not_sure = "not_sure"
-    dont_know = "dont_know"
-
-
 class AnswerFlag(str, Enum):  # v2.0: A21 part 2 flags on one answer
     rapid_guess = "rapid_guess"
     maybe_luck = "maybe_luck"
@@ -2842,6 +2846,41 @@ class AnswerLog(AnswerLogCreate):  # v2.0: one graded answer, from any source
     flags: list[AnswerFlag] = []  # A21 part 2
     credit_weight: float = Field(1, ge=0, le=1)  # how much it counts for mastery and stars
     created_at: datetime
+
+
+class TopicState(Schema):  # v2.6: GET /progress/mastery (A08, seam S9)
+    asset_id: int  # the topic
+    title: str
+    book_id: int | None = None
+    course_id: int | None = None
+    mastery: float = Field(ge=0, le=1)  # today, after forgetting
+    confidence: float = Field(ge=0, le=1)
+    answers: int = Field(ge=0)
+    weak: bool
+    strong: bool
+    weak_since: datetime | None = None
+    last_seen_at: datetime | None = None
+    review_first: int | None = None  # weak topic: the weak asset it builds on, to review before it
+
+
+class ComparisonGradeRequest(Schema):  # v2.6: POST /assets/{id}/grade (A16)
+    certainty: Certainty | None = None
+    time_ms: int | None = Field(None, ge=0)
+
+
+class PanelGrade(Schema):  # v2.6: one panel graded against the reference panel (A16)
+    panel: int = Field(ge=0, le=3)
+    credit: float = Field(ge=0, le=1)
+    confidence: float = Field(ge=0, le=1)
+    missing: list[str] = []  # key words of the reference that are not there
+    reason: str = ""  # why, when AI's grade replaced the rules' one
+    graded_by: GradedBy = GradedBy.rules
+
+
+class ComparisonGrade(Schema):  # v2.6
+    panels: list[PanelGrade]
+    credit: float = Field(ge=0, le=1)  # average over the panels
+    confidence: float = Field(ge=0, le=1)  # of the least sure panel
 
 
 class MasteryState(Schema):  # v2.0: "TopicMastery" table of the vault (name taken by v1.2)

@@ -164,6 +164,7 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | GET | /assets/{id}/versions | → list[AssetVersion], newest first | AST (WP04) | ✅ |
 | POST | /assets/{id}/versions/{version}/restore | → Asset: the old title and content come back as a new version; unknown version → `404` | AST (WP04) | ✅ |
 | POST | /assets/{id}/copy | AssetCopy → Asset 201: a copy in another Book the student may edit | AST (WP04) | ✅ |
+| POST | /assets/{id}/grade | ComparisonGradeRequest → ComparisonGrade: each panel of a comparison graded against its `reference_panel` (rules; an unsure panel goes to the AI referee); logged as one answer, the same text only once. No reference panel, an empty one or another format → `422 VALIDATION_ERROR` | A16 (WP07) | ✅ |
 | POST | /assets/{id}/ai-notes/{note_id}/accept | → Asset: the AI-column note moves into a Text box's content as a new version (`changed_by` ai); other formats → `422 VALIDATION_ERROR`; unknown note → `404` | AST (WP04) | ✅ |
 | GET | /books/{id}/links | → list[AssetLink] (arrows to trashed assets left out) | AST (WP04) | ✅ |
 | POST | /books/{id}/links | AssetLinkCreate → AssetLink 201: both assets in that Book else `404`; the same two assets and kind again updates the label | AST (WP04) | ✅ |
@@ -243,7 +244,7 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | POST | /exams/{id}/attempts | AttemptCreate (optional, default `practice`) → AttemptPublic 201 (returns the open attempt of that mode: resume; publishes a draft). `exam` asks only verified questions, reworded and shuffled (`NOT_VERIFIED` if none); `survival` shuffles | EXM-06, EXM-07, EXM-16, EXM-18, EXM-23 | ✅ |
 | GET | /attempts/{id}/questions | → list[QuestionPublic] (**no answers**; the attempt's own copy, in the order asked) | EXM-06 | ✅ |
 | GET | /attempts/{id}/revealed | → list[Question] (only questions already checked in this attempt, for resuming practice) | EXM-16 | ✅ |
-| PUT | /attempts/{id}/answers | AnswerSubmit → AttemptPublic (autosave one answer and its `sure` mark; `ANSWER_LOCKED` once checked) | EXM-06, EXM-07, EXM-19 | ✅ |
+| PUT | /attempts/{id}/answers | AnswerSubmit → AttemptPublic (autosave one answer and its `sure` mark; v2: `certainty` sure / not_sure / dont_know wins over `sure`, `time_ms` = time taken; "dont_know" is graded as wrong; `ANSWER_LOCKED` once checked) | EXM-06, EXM-07, EXM-19 | ✅ |
 | POST | /attempts/{id}/check | AnswerSubmit → AnswerFeedback (practice and survival: grades and locks one answer, returns the full question; the question becomes verified; survival closes itself at the third wrong answer) | EXM-16, EXM-23 | ✅ |
 | POST | /attempts/{id}/photo | multipart `question_id`, `file` (PNG/JPG/WEBP ≤ 8 MB) → OcrResult (an essay answer read from a photo, for the student to check; nothing saved; `UNSUPPORTED_FILE` 415, `FILE_TOO_LARGE` 413, `AI_UNAVAILABLE` 503) | EXM-25 | ✅ |
 | POST | /attempts/{id}/fifty-fifty | FiftyFiftyRequest → FiftyFifty (greys out 2 wrong options of a multiple-choice question; uses one owned hint, asking again for the same question is free; `NO_ITEM`, `NO_HINTS` in the real exam) | PRG-07 | ✅ |
@@ -302,6 +303,7 @@ module endpoint** with the card's payload. One write path per object.
 |---|---|---|---|---|
 | GET | /progress/week?start=YYYY-MM-DD | → WeekProgress (Monday first, `has_data`, `streak_days`) | PRG-01, DSH-06 | ✅ |
 | GET | /progress/topics | → list[TopicMastery] (`accuracy` null below 3 answers, last 30 days; reported answers and dropped questions are left out) | PRG-02 | ✅ |
+| GET | /progress/mastery | `?course_id=&book_id=&weak_only=` → list[TopicState], weakest first: mastery per asset the student answered questions on; `review_first` = the weak asset a weak topic builds on | A08 (WP07) | ✅ |
 | GET | /progress/courses | → list[CourseProgress] | PRG-03 | ✅ |
 | GET | /progress/readiness | → list[CourseReadiness] (per course with exams: `percent` = mean level over the course's question topics, a topic without answers counts 0; null before the first answer; `weakest` = up to 3 answered topics; exams without a course form the last row) | PRG-05 | ✅ |
 | GET | /progress/wallet | → Wallet (coins, answer streak, owned items, `equipped` skins, last 10 coin events) | PRG-06, PRG-08 | ✅ |
