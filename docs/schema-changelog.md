@@ -3,6 +3,37 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.0, 2026-12-11 (Khôi, lead, with Claude Code): StudyMate v2 (ADR 0020, WP01)
+
+The database for the v2 rebuild, in one migration (`alembic/versions/b828ce4d33fd_…`). Tables
+follow the vault's database list (`docs/v2/01 Four questions/Q3 Progress.md`) plus the tables the
+lead approved on 2026-12-11 (D17). Approved by the lead through ADR 0020. Marked `# v2.0` in the
+code. Old tables (Library, coins, chat lesson mode) stay until WP20.
+
+| Change | Why |
+|---|---|
+| New tables `books`, `book_members`, `assets`, `asset_versions`, `asset_links` + schemas `Book`, `BookCreate/Update`, `BookMember(Create)`, `Asset`, `AssetCreate/Update`, `AssetVersion`, `AssetLink(Create)` | Books of assets replace the Library; sharing roles; version history (30 days); arrows incl. prerequisites; trash via `deleted_at` |
+| Per-format asset content: `TextContent`, `QuizContent` (`QuizAssetItem`), `ComparisonContent` (`ComparisonPanel`, `reference_panel`), `FlashcardContent` (`FlashCard`), `ImageContent`, `VideoContent`, `LinksContent`, union `AssetContent` (discriminator `format`) | "Each format must be easy for other algorithms to read" (Asset note); validators: 2–4 panels, video needs a file or a link |
+| `AssetMeasure`, `UserRating`, `AssetSourceRef`, `AiNote`, `BoardState` (`BoardPosition`, `BoardCluster`) | A01/A10/A21 results on the asset; citations; the AI column; whiteboard layout |
+| New tables `star_events`, `answer_logs`, `mastery_states` + `StarEvent`, `AnswerLog(Create)`, `MasteryState` | A15 stars (never deleted); one log for every graded answer (seam S7); A08 BKT + Elo per topic. **Named `MasteryState`** because `TopicMastery` is taken by v1.2 (`GET /progress/topics`); topic = source asset (D17) |
+| New tables `referee_logs`, `butler_actions`, `study_time_events` + schemas | A17 referee log (hidden), A20 undo log, A22 minutes |
+| New tables `lectures`, `lecture_units`, `lecture_lessons`, `quiz_sessions`, `review_cards` + schemas | Lecture module; Quiz game sessions of 15; FSRS cards (D17) |
+| Enums `BookStatus`, `BookSource`, `BookRole`, `AssetFormat`, `AssetOrigin`, `ChangedBy`, `LinkKind`, `StarAction`, `AnswerSource`, `Certainty`, `AnswerFlag`, `RefereeOutcome`, `ButlerActionStatus`, `StudyTimeSource`, `SessionKind`, `TaskLinkStatus`, `LectureScope`, `LectureLessonStatus`, `QuizMode`, `QuizSessionStatus`, `CardState` | Stored as strings. `LectureLessonStatus` / `QuizAssetItem` avoid v1.17's `LessonStatus` / `QuizItem` |
+| `User.ai_enabled` (+ `UserPublic`, `UserUpdate`) | The No-AI switch (D10) |
+| `Course.unsorted` | The default "Unsorted" Course |
+| `StudyPreferences.rest_weekdays`, `rest_dates`, `spare_share` (+ update) | R6 rest days, R34 spare room |
+| `Task.description`, `book_id`, `asset_ids`, `link_status`, `link_confidence`; `TaskCreate/Update` | A06 task ↔ Book link; the student can link or unlink by hand |
+| `StudySession.task_id` now optional, + `kind`, `book_id`, `asset_id`, `lesson_id`, `rules_broken` | Missions for Books, assets, lessons, reviews, cram (R20–R21d); R53 |
+| `StudyPlan.changes` (`PlanChange`), `rules_broken` | R44 automatic replans say what moved |
+| `StoredFile.book_id`; `Chunk.file_id` optional + `asset_id` | The original file stays with its Book; A19 indexes assets |
+| `ExamSettings.target_level`; `Exam.source_book_ids`, `source_asset_ids`, `level`, `star_value`, `felt_level` | Exams from Books; A09 difficulty and stars |
+| `Question.exam_id` optional + `asset_id`, `book_id`, `difficulty_elo`, `gen_confidence` | Question bank for the Quiz game; topic = asset; A08/A09 Elo; A07 confidence |
+| `Notification.opened_at` | A23 learns which hours get opened |
+
+Upgrading a local SQLite file made by `init_db()` (no `alembic_version` table): either delete
+`data/studymate.db`, or run `alembic stamp bebb83125cdf` then `alembic upgrade head` (the
+three columns that became nullable need the migration; `init_db()` only adds columns).
+
 ## v1.24, 2026-11-30 (Khoa, M4, with Claude Code): save a course written from the web
 
 From Khoa's chat test (B1: "hãy lên mạng soạn cho mình một giáo trình để học" got one search

@@ -68,6 +68,29 @@ alembic stamp head                       # mark an existing database as up-to-da
 | request_logs | RequestLog | one per chat request; deleted with its conversation |
 | safety_events | SafetyEvent | red-team log |
 
+### v2.0 tables (ADR 0020, `docs/schema-changelog.md` v2.0)
+
+| Table | Schema | Notes |
+|---|---|---|
+| books | Book | owner = `user_id`; `board` JSON = BoardState; trash = `deleted_at` (purged after 30 days) |
+| book_members | BookMember | unique (book_id, user_id); the owner has no row (it is `books.user_id`) |
+| assets | Asset | `content` JSON = one of the per-format models (key `format`); `measure`, `user_rating`, `source`, `ai_notes` JSON |
+| asset_versions | AssetVersion | unique (asset_id, version); kept 30 days |
+| asset_links | AssetLink | arrows; unique (from, to, kind); `kind = prerequisite` feeds A08 / A12 |
+| star_events | StarEvent | never deleted (stars are effort) |
+| answer_logs | AnswerLog | every graded answer from any source (seam S7) |
+| mastery_states | MasteryState | the vault's "TopicMastery": unique (user_id, asset_id), topic = source asset |
+| referee_logs | RefereeLog | A17; hidden from the student |
+| butler_actions | ButlerAction | A20 undo log; `created_ids` = what Undo may delete |
+| study_time_events | StudyTimeEvent | A22; `on_date` is the local day |
+| lectures, lecture_units, lecture_lessons | Lecture, LectureUnit, LectureLesson | Lecture module |
+| quiz_sessions | QuizSession | Quiz game sessions of up to 15 questions; a finished one is a quiz record |
+| review_cards | ReviewCard | FSRS state, unique (user_id, question_id) |
+
+Columns added to v1 tables: see the v2.0 entry of `docs/schema-changelog.md`. `questions.exam_id`,
+`study_sessions.task_id` and `chunks.file_id` became nullable (question bank, non-task missions,
+asset chunks).
+
 ## Full-text search
 
 | Backend | Method | Diacritics handling |
