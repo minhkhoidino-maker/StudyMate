@@ -8,18 +8,19 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP19 done — `f7a7bf1` — 2026-12-12 00:30 |
-| **WP in progress** | WP20 notifications + removals (waiting for the lead's OK on the removal list) |
+| **Last checkpoint** | WP20 part 2 — `041b9dc` — 2026-12-12 01:05 |
+| **WP in progress** | WP20 removals: items 3+8 and 6 left |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | ahead: WP01–19 done by 00:30 on 12-12 (target 18–21 by 21:00) |
 
 ## WP in progress: checklist
-WP20 — A23 notifications + removals (plan section 4, WP20). Specs: `04 Algorithms/A23`, `03 Features/Removed features.md`. **Nothing is deleted before the lead approves the removal list** (shown to Khôi on 2026-12-12 00:30, waiting for the answer).
-- [ ] Lead's answer on the removal list (backend only: the old frontend is frozen and replaced by the new UI)
-- [ ] A23: Thompson sampling for the send hour (per user, per hour slot, from `opened_at`); deadline-risk warning no longer limited to the last 7 days
-- [ ] Removals as approved, moving reusable parts first (rules → stars, parsing → Books, unit quiz → Lecture); frozen tests only per ADR 0020 (library, lesson mode, guest / demo, confirm card, plan preview) + D20 (`best_streak`, `GET /dashboard/next`, plan accept and their two frozen tests)
-- [ ] Alembic migration dropping the removed tables; schema changelog; docs/api.md rows removed
-- [ ] Tests, LOGBOOK (every frozen test changed, with the reason), commit, WP20 → done, WP21 → doing
+WP20 — A23 notifications + removals. Lead approved items 1–8 (D24) and "Library features only" (D25), 2026-12-12 00:40.
+- [x] A23 timing + `review_due` reminder; risk warning without the 7-day limit (`9a6856a`)
+- [x] 1 coins / shop / boosts, 2 `best_streak`, 4 guest + demo, 5 Library folders + search (`9a6856a`, migration `a9c4e7d2b318`)
+- [x] 7 CHT-10 / CHT-11 (`041b9dc`); CHT-12 had no backend code
+- [ ] 3 + 8: the chat's planner route hands commands to the butler (plan in words, own-words reply, step run); catalogue `plan.refresh`, `task.delete`; remove `draft_plan`, `accept_plan`, `POST /plans/{id}/accept`, `next_suggestion`, `GET /dashboard/next`; keep the `ActionType` values so stored messages still load; frozen tests per ADR 0020 (`test_frozen_no_write_without_card.py`, card parts of `test_frozen_schedule_edit.py`, `test_frozen_protocol_situations.py`) and D20 (`test_frozen_archived_courses.py`, `test_frozen_chat_action_cards.py`)
+- [ ] 6: chat lesson mode → Lecture: remove the file-lesson, cram and guided-solve parts of `src/orchestrator/teaching.py`, `LessonStateRow`, `LessonAnswerRow`, `/chat/conversations/{id}/lesson`, `/chat/lessons/{id}/quiz`; KEEP the learner-level chip and "answer or learn?" (`test_frozen_answer_or_learn.py`, `test_frozen_learner_level.py` must stay green); lesson frozen tests per ADR 0020 list
+- [ ] migration for item 6 tables, docs, LOGBOOK, WP20 → done, WP21 → doing
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -44,7 +45,7 @@ WP20 — A23 notifications + removals (plan section 4, WP20). Specs: `04 Algorit
 | 17 | Sharing | done | `416f362` | `src/books/sharing.py`; S2 with roles; `/books/{id}/members`, `/my-schedule`; hand-over on leave / account deletion. Left: invite accept / decline step (members are added at once), member avatars on the card |
 | 18 | Live co-editing (soft lock + CRDT) | done | `116bfcf` | `src/books/live.py`, `live_router.py`: `WS /books/{id}/live`; new dependency pycrdt only. Left: state per process (one server); the Yjs client is the new UI's |
 | 19 | OCR (PaddleOCR + VietOCR) | done | `f7a7bf1` | `src/books/ocr.py`; engines optional in `requirements-ocr.txt` (VietOCR with `--no-deps`, Paddle with `enable_mkldnn=False`); report `eval/v2/reports/A03.md`. Left: real photos / handwriting set; scanned PDF pages are not OCR'd yet (only picture assets) |
-| 20 | A23 notifications + removals | doing | | removal list shown to Khôi 2026-12-12 00:30; nothing deleted before his OK |
+| 20 | A23 notifications + removals | doing | `9a6856a`, `041b9dc` | approved D24 / D25; items 3+8 and 6 left (see checklist) |
 | 21 | Benchmarks, reports, final PR | todo | | |
 
 Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`.
