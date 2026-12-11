@@ -34,7 +34,6 @@ from src.models.schemas import (
     PlanRule,
     Priority,
     PrioritySuggestion,
-    RestInterval,
     RuleProposal,
     SessionCreate,
     SessionKind,
@@ -45,7 +44,6 @@ from src.models.schemas import (
     StudyPlan,
     StudyPreferences,
     StudySession,
-    StudySuggestion,
     Task,
     TaskCreate,
     TaskLinkStatus,
@@ -775,45 +773,6 @@ def generate_plan(db: Session, user: UserRow) -> StudyPlan:
     """Make a plan from now on and save it: the first plan, or a fresh start the student asked
     for (SCH-04, SCH-05, SCH-07, R44)."""
     return _new_version(db, user, accepted=True)
-
-
-def draft_plan(db: Session, user: UserRow) -> StudyPlan:
-    """The same plan, not saved as the schedule yet: the chat's card needs the student's yes
-    (CHT-02, AGENTS.md 6.9)."""
-    return _new_version(db, user, accepted=False)
-
-
-def accept_plan(db: Session, user: UserRow, plan_id: int) -> StudyPlan:
-    """Put a draft from the chat in the schedule; a plan that already is stays as it is
-    (SCH-04, SCH-07, CHT-02)."""
-    plan = db.get(StudyPlanRow, plan_id)
-    if plan is None or plan.user_id != user.id:
-        raise AppError("NOT_FOUND", "Plan not found", 404)
-    if plan.accepted:
-        return plan_model(db, plan)
-    newer = db.scalar(
-        select(StudyPlanRow.id).where(
-            StudyPlanRow.user_id == user.id, StudyPlanRow.version > plan.version
-        )
-    )
-    current = current_plan_row(db, user)
-    moved = current is not None and current.changed_at and current.changed_at > plan.created_at
-    if newer is not None or moved:  # BUG-22, and an automatic replan since the draft (R44)
-        raise AppError("PLAN_REPLACED", "A newer plan replaced this preview; make a new one", 409)
-    now = local_now()
-    now_fixed = _sessions_of(db, current)
-    kept = _kept(now_fixed, _work(db, user, now_fixed), now)
-    # Sessions marked, locked or placed since the draft was made win over the draft's copies.
-    for row in _session_rows(db, plan.id):
-        clash = any(
-            s.on_date == row.on_date and s.start < row.end and row.start < s.end for s in kept
-        )
-        if _is_fixed(row, now) or row.by_hand or clash:
-            db.delete(row)
-    db.add_all(_copy_session(plan.id, s) for s in kept)
-    plan.accepted = True
-    db.commit()
-    return plan_model(db, plan)
 
 
 def replan(
@@ -1648,106 +1607,6 @@ def generate_roadmap_tasks(
 
 
 # --- "What should I study now?" (DSH-03) ---
-
-
-def _in_free_time(
-    slots: list[FreeSlot], now: datetime, prefs: StudyPreferences | None = None
-) -> bool:
-    minute = now.hour * 60 + now.minute
-    if prefs:
-        p_start = (
-            prefs.preferred_start.hour * 60 + prefs.preferred_start.minute
-            if prefs.preferred_start
-            else None
-        )
-        p_end = (
-            prefs.preferred_end.hour * 60 + prefs.preferred_end.minute
-            if prefs.preferred_end
-            else None
-        )
-        if p_start is not None and p_end is not None and p_start < p_end:
-            if minute < p_start or minute >= p_end:
-                return False
-        elif p_start is not None and minute < p_start:
-            return False
-        elif p_end is not None and minute >= p_end:
-            return False
-
-        rest_intervals = (
-            prefs.daily_rest_intervals
-            if prefs.daily_rest_intervals is not None
-            else [
-                RestInterval(start=time(11, 0), end=time(13, 0)),
-                RestInterval(start=time(17, 0), end=time(19, 0)),
-            ]
-        )
-        for r in rest_intervals:
-            r_start = r.start.hour * 60 + r.start.minute
-            r_end = r.end.hour * 60 + r.end.minute
-            if r_start <= minute < r_end:
-                return False
-
-    buffer_min = (
-        round(prefs.class_buffer_hours * 60)
-        if prefs and prefs.class_buffer_hours is not None
-        else scheduler.CLASS_BUFFER_MIN
-    )
-    free = blocked = False
-    for s in slots:
-        if s.on_date == now.date() or (s.on_date is None and s.weekday == now.weekday()):
-            s_start = s.start.hour * 60 + s.start.minute
-            s_end = s.end.hour * 60 + s.end.minute
-            if s.kind == SlotKind.class_time:
-                b_start = max(0, s_start - buffer_min)
-                b_end = min(24 * 60, s_end + buffer_min)
-                if b_start <= minute < b_end:
-                    blocked = True
-            else:
-                inside = s_start <= minute < s_end
-                if inside and s.kind == SlotKind.free:
-                    free = True
-                elif inside:
-                    blocked = True
-    return free and not blocked
-
-
-def next_suggestion(db: Session, user: UserRow) -> StudySuggestion:
-    """Pick what to study now from the plan, deadlines and weak topics (DSH-03)."""
-    now = local_now()
-    plan = current_plan_row(db, user)
-    tasks = {t.id: t for t in _open_tasks(db, user)}
-    if not tasks:
-        return StudySuggestion(kind="nothing", reason="no open tasks")
-    if plan is None:
-        return StudySuggestion(kind="plan", reason="no plan yet: generate one")
-    clock = now.replace(tzinfo=None)
-    for s in _session_rows(db, plan.id):
-        start, end = datetime.combine(s.on_date, s.start), datetime.combine(s.on_date, s.end)
-        if s.status == SessionStatus.planned.value and s.task_id in tasks and end > clock:
-            if start <= clock or s.on_date == now.date():
-                return StudySuggestion(
-                    kind="session", task_id=s.task_id, session_id=s.id, reason=s.reason
-                )
-            break
-    weak = weak_topics(db, user)
-    remaining = {t.id: max(round((t.est_hours - t.hours_done) * 60), 0) for t in tasks.values()}
-    deadline = {t.id: int((t.deadline - now).total_seconds() // 60) for t in tasks.values()}
-
-    def rank(t: Task) -> tuple[float, int]:
-        bonus = 1.2 if any(w.lower() in t.title.lower() for w in weak) else 1.0
-        return scheduler.score(t, remaining[t.id], deadline[t.id], 0) * bonus, -t.id
-
-    best = max((t for t in tasks.values() if remaining[t.id] > 0), key=rank, default=None)
-    if best is None:
-        return StudySuggestion(kind="nothing", reason="all tasks have their hours done")
-    slots = planner_slots(db, user)
-    pref_row = db.get(StudyPreferencesRow, user.id)
-    prefs = StudyPreferences.model_validate(pref_row) if pref_row else None
-    kind = "task" if _in_free_time(slots, now, prefs) else "outside_free_time"
-    days = max(deadline[best.id] // (24 * 60), 0)
-    hours_left = remaining[best.id] / 60
-    reason = f"deadline in {days} days, {best.priority.value} priority, {hours_left:.1f} h left"
-    return StudySuggestion(kind=kind, task_id=best.id, reason=reason)
 
 
 def weak_topics(db: Session, user: UserRow) -> list[str]:

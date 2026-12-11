@@ -1492,13 +1492,6 @@ class ScheduleDraft(Schema):  # v1.22: one unsaved schedule change from chat (CH
     session_patch: SessionUpdate | None = None  # Save → PATCH /sessions/{id}; skip → DELETE
 
 
-class StudySuggestion(Schema):  # v1.2: GET /dashboard/next (DSH-03)
-    kind: str  # "session" | "task" | "plan" | "outside_free_time" | "nothing"
-    task_id: int | None = None
-    session_id: int | None = None
-    reason: str  # English, for logs; the UI builds the localized sentence from kind + task
-
-
 class NotificationPreferencesUpdate(Schema):  # v1.2: PATCH body for SET-04 (no user_id)
     session_reminder: bool | None = None
     deadline_alert: bool | None = None
@@ -3486,6 +3479,14 @@ class ButlerSessionMove(Schema):  # v2.15: "session.move"
 
 class ButlerSessionRef(Schema):  # v2.15: "session.skip"
     session_id: int
+
+
+class ButlerPlanRefresh(Schema):  # v2.19: "plan.refresh" (replaces the chat's plan preview)
+    reason: str = Field("asked in chat", max_length=200)
+
+
+class ButlerTaskRef(Schema):  # v2.19: "task.delete"
+    task_id: int
 
 
 class ButlerRestDay(Schema):  # v2.15: "rest_day.add"

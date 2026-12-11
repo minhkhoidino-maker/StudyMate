@@ -28,11 +28,13 @@ from src.models.schemas import (
     ButlerActionStatus,
     ButlerConfirm,
     ButlerMessage,
+    ButlerPlanRefresh,
     ButlerReply,
     ButlerRestDay,
     ButlerSessionMove,
     ButlerSessionRef,
     ButlerTaskEdit,
+    ButlerTaskRef,
     ChatActionOp,
     ChatSend,
     LectureCreate,
@@ -107,29 +109,36 @@ Proposed = tuple[str, dict]  # (catalogue name, args as JSON)
 
 
 def _schedule_edit(db: Session, user: UserRow, text: str, now: datetime, lang: str):
-    """Edits of existing tasks and missions: rules first, AI picks the item when unsure."""
-    intent = chat_actions.detect_intent(text, now)
-    if intent is not None and intent.op in chat_actions.SCHEDULE_EDIT_OPS:
-        if intent.op in chat_actions.SESSION_OPS:
-            rows = chat_actions.find_sessions(db, user, intent.target, now)
-            if len(rows) == 1:
-                intent.session_id, intent.task_id = rows[0].id, rows[0].task_id
-        else:
-            from src.planner.service import list_tasks
-
-            open_tasks = [t for t in list_tasks(db, user) if t.status != "done"]
-            named = chat_actions.match_tasks(
-                intent.target, open_tasks, chat_actions._course_codes(db, user)
-            )
-            if len(named) == 1:
-                intent.task_id = named[0].id
-    if intent is None or (intent.task_id is None and intent.session_id is None):
-        if intent is None and not chat_actions.looks_like_action(text):
-            return None
-        intent = chat_actions.read_schedule_edit(db, user, get_llm(), text, now, lang) or intent
+    """Edits of existing tasks and missions. The AI reads the item from the student's own list
+    first (ADR 0019: ids it invents are dropped); the rules are the fallback when it fails."""
+    intent = chat_actions.read_schedule_edit(db, user, get_llm(), text, now, lang)
+    if intent is None:  # no AI answer: the rules
+        intent = chat_actions.detect_intent(text, now)
+        if intent is not None and intent.op in chat_actions.SCHEDULE_EDIT_OPS:
+            _resolve_by_rules(db, user, intent, now)
     if intent is None or intent.op not in chat_actions.SCHEDULE_EDIT_OPS:
         return None
-    return chat_actions.drafts_from_intent(db, user, intent, now)
+    drafts, reason = chat_actions.drafts_from_intent(db, user, intent, now)
+    if not drafts and intent.question:  # the AI's own question says best what is missing
+        reason = intent.question
+    return drafts, reason
+
+
+def _resolve_by_rules(db: Session, user: UserRow, intent, now: datetime) -> None:
+    """The task or session the rules' words name, when exactly one fits."""
+    if intent.op in chat_actions.SESSION_OPS:
+        rows = chat_actions.find_sessions(db, user, intent.target, now)
+        if len(rows) == 1:
+            intent.session_id, intent.task_id = rows[0].id, rows[0].task_id
+        return
+    from src.planner.service import list_tasks
+
+    open_tasks = [t for t in list_tasks(db, user) if t.status != "done"]
+    named = chat_actions.match_tasks(
+        intent.target, open_tasks, chat_actions._course_codes(db, user)
+    )
+    if len(named) == 1:
+        intent.task_id = named[0].id
 
 
 def _from_draft(draft) -> Proposed:
@@ -187,6 +196,21 @@ def read_command(
             continue
         if _REST.search(piece) and (day := quick_add._find_date(piece.lower(), now.date())):
             found.append(("rest_day.add", ButlerRestDay(on_date=day).model_dump(mode="json")))
+            continue
+        if chat_actions.detect_op(piece) == ChatActionOp.task_delete:
+            from src.planner.service import list_tasks
+
+            named = chat_actions.match_tasks(
+                chat_actions.detect_intent(piece, now).target, list_tasks(db, user),
+                chat_actions._course_codes(db, user),
+            )  # fmt: skip
+            if len(named) == 1:
+                found.append(("task.delete", ButlerTaskRef(task_id=named[0].id).model_dump()))
+            else:
+                why.append("which task to delete")
+            continue
+        if chat_actions.is_plan_request(piece) and not has_task_details(piece):
+            found.append(("plan.refresh", ButlerPlanRefresh().model_dump()))
             continue
         edit = _schedule_edit(db, user, piece, now, lang)
         if edit is not None:
@@ -261,10 +285,16 @@ def _conversation(db: Session, user: UserRow, body: ButlerMessage) -> Conversati
 
 
 def _plan(
-    db: Session, user: UserRow, conv: ConversationRow, command: str, page: str | None, lang: str
+    db: Session,
+    user: UserRow,
+    conv: ConversationRow,
+    command: str,
+    page: str | None,
+    lang: str,
+    given: list[Proposed] | None = None,
 ) -> ButlerReply:
     """Dry-run every action and describe the plan (A20 steps 3–4); nothing changes yet."""
-    proposed, why = read_command(db, user, command, page)
+    proposed, why = (given, []) if given else read_command(db, user, command, page)
     plan_id = uuid.uuid4().hex[:16]
     rows: list[ButlerActionRow] = []
     steps: list[str] = []
@@ -304,6 +334,28 @@ def _plan(
         plan_id=plan_id,
         actions=[ButlerAction.model_validate(r) for r in rows],
     )
+
+
+def plan_in_chat(
+    db: Session,
+    user: UserRow,
+    conversation_id: int,
+    command: str,
+    page: str | None = None,
+    proposed: list[Proposed] | None = None,
+) -> ButlerReply:
+    """The chat's planner route hands commands here (v2 WP20): a plan in words, nothing changes
+    before the student's own-words yes (replaces the chat's confirm cards and plan preview)."""
+    conv = db.get(ConversationRow, conversation_id)
+    lang = detect_language(command)
+    if not ai_available(user):
+        return ButlerReply(kind="off", text=_t(user.language or lang, "off"))
+    return _plan(db, user, conv, command, page, lang, proposed)
+
+
+def has_pending(db: Session, user: UserRow, conversation_id: int | None) -> bool:
+    """Is a plan of this chat waiting for the student's reply?"""
+    return conversation_id is not None and bool(_pending(db, user, conversation_id))
 
 
 def message(db: Session, user: UserRow, body: ButlerMessage) -> ButlerReply:

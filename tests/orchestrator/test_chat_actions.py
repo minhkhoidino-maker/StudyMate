@@ -25,7 +25,7 @@ def test_course_and_chat_task(signed_in: TestClient):
     course(signed_in)
     res = chat(signed_in, "Add OOP lab due Friday, 4 hours")
     assert res["route"] == "planner"
-    assert res["action"]["type"] == "task_confirm"
+    assert "butler_plan" in res["checks_passed"]  # v2 WP20: the butler, not a card
     assert signed_in.get(f"{API}/tasks").json() == []
 
 
@@ -43,9 +43,11 @@ def test_course_task_and_plan(signed_in: TestClient):
     ]
     signed_in.put(f"{API}/free-slots/weekly", json=slots)
     res = chat(signed_in, "plan my week")
-    assert res["action"]["type"] == "plan_preview"
-    assert not res["action"]["payload"]["plan"]["accepted"]
-    assert signed_in.get(f"{API}/plans/current").status_code == 404
+    assert "butler_plan" in res["checks_passed"]  # v2 WP20: no plan preview card
+    assert signed_in.get(f"{API}/plans/current").status_code == 404  # nothing before the yes
+    signed_in.post(f"{API}/chat", json={"text": "ok", "conversation_id": res["conversation_id"]})
+    plan = [a for a in signed_in.get(f"{API}/butler/actions").json() if a["status"] == "confirmed"]
+    assert [a["action"] for a in plan] == ["plan.refresh"]
 
 
 def test_upload_and_quiz(signed_in: TestClient):

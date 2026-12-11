@@ -6,7 +6,7 @@ owned by the member named in the docstring.
 """
 
 import re
-from datetime import datetime, timedelta, tzinfo
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
@@ -22,14 +22,12 @@ from src.models.schemas import (
     ActionType,
     ChatActionOp,
     ChatStreamStep,
-    ChatTaskIntent,
     FileStatus,
     HelpContact,
     LearnerLevel,
     Response,
     Route,
     SafetyBannerPart,
-    ScheduleDraft,
     SearchHit,
     Source,
     TaskCreate,
@@ -745,59 +743,6 @@ _SINGLE_SESSION_RE = re.compile(
 _ADD_TASK_WORDS = re.compile(r"\b(thêm|nộp|add|new)\b", re.IGNORECASE)
 
 
-def _session_create_card(ctx: "Context", now: datetime) -> Response:
-    """Build a session_create confirm card without saving anything to the DB (S22)."""
-    from src.planner import chat_actions as actions
-    from src.planner import quick_add
-    from src.planner import service as planner
-
-    text = ctx.request.text
-    open_tasks = [
-        t for t in planner.list_tasks(ctx.db, ctx.user) if t.status != TaskStatus.done.value
-    ]
-    codes = actions._course_codes(ctx.db, ctx.user)
-    matches = actions.match_tasks(text, open_tasks, codes)
-    task = matches[0] if matches else None
-    low = text.lower()
-    day = quick_add._find_date(low, now.date()) or (now.date() + timedelta(days=1))
-    part_of_day = actions._part_of_day(text)
-    if part_of_day == (17 * 60, 24 * 60):
-        start_str, end_str = "19:00:00", "20:00:00"
-    elif part_of_day == (12 * 60, 17 * 60):
-        start_str, end_str = "14:00:00", "15:00:00"
-    else:
-        start_str, end_str = "09:00:00", "10:00:00"
-
-    def session_card(chosen: "TaskRow | None") -> ActionCard:
-        return ActionCard(
-            type=ActionType.session_create,
-            payload={
-                "task_id": chosen.id if chosen is not None else None,
-                "task_title": chosen.title if chosen is not None else text.strip()[:120],
-                "on_date": day.isoformat(),
-                "start": start_str,
-                "end": end_str,
-            },
-        )
-
-    if task is None and open_tasks:
-        # No task was named: never bind the session to an arbitrary one, the student picks.
-        options = [
-            {"label": t.title, "card": session_card(t).model_dump(mode="json")}
-            for t in open_tasks[: actions.MAX_OPTIONS]
-        ]
-        card = ActionCard(type=ActionType.task_pick, payload={"options": options})
-    else:
-        card = session_card(task)
-    return Response(
-        route=Route.planner,
-        text=msg("session_create_card", ctx.lang),
-        action=card,
-        parts=[TextPart(), ActionPart(id="session-create", card=card)],
-        checks_passed=["parsed", "needs_confirm"],
-    )
-
-
 SCHEDULE_TURNS = 6  # recent turns the schedule edit reader sees, for follow-ups (ADR 0019)
 _CLASH_VI = {
     "Outside your free time": "giờ đó nằm ngoài thời gian rảnh của bạn",
@@ -807,78 +752,6 @@ _CLASH_VI = {
     "Session exceeds day bounds": "buổi học sẽ vượt quá cuối ngày",
     "No free time": "ngày đó không còn giờ trống",
 }
-
-
-def _draft_when(draft: ScheduleDraft, tz: "tzinfo | None", lang: str) -> str:
-    """'Thứ Sáu 28/11 14:00–15:30' or 'Thứ Sáu 28/11 23:59' for the one-line draft reply."""
-    names = WEEKDAYS["vi" if lang == "vi" else "en"]
-    session = draft.session_patch
-    if session is not None and session.on_date is not None and session.start is not None:
-        day = f"{names[session.on_date.weekday()]} {session.on_date:%d/%m}"
-        end = f"–{session.end:%H:%M}" if session.end else ""
-        return f"{day} {session.start:%H:%M}{end}"
-    deadline = draft.task_patch.deadline if draft.task_patch else None
-    if deadline is not None:
-        local = deadline.astimezone(tz) if tz else deadline
-        return f"{names[local.weekday()]} {local:%d/%m} {local:%H:%M}"
-    return ""
-
-
-def schedule_edit_response(ctx: "Context", intent: "ChatTaskIntent", now: datetime) -> Response:
-    """One small schedule change from chat: a draft card, a confirm for delete, a picker or one
-    short question; never a plan, never a write (CHT-02, ADR 0019)."""
-    from src.planner import chat_actions as actions
-    from src.planner import service as planner
-
-    op = intent.op
-    if op == ChatActionOp.progress:
-        return progress_answer(ctx)
-    if op == ChatActionOp.task_delete:
-        row = next(
-            (t for t in planner.list_tasks(ctx.db, ctx.user) if t.id == intent.task_id), None
-        )
-        if row is None:
-            return Response(
-                route=Route.planner, text=intent.question or msg("draft_which", ctx.lang)
-            )
-        return _confirm(ctx, "action_task_delete", actions.task_card(intent, row, ctx.db))
-    drafts, why = actions.drafts_from_intent(ctx.db, ctx.user, intent, now)
-    if not drafts:
-        if why and why.startswith("clash:"):
-            reason = why[6:]
-            reason = _CLASH_VI.get(reason, reason) if ctx.lang == "vi" else reason
-            return Response(route=Route.planner, text=msg("draft_clash", ctx.lang, why=reason))
-        if why == "deadline":
-            return Response(route=Route.planner, text=msg("action_need_deadline", ctx.lang))
-        if why == "priority":
-            return Response(route=Route.planner, text=msg("action_need_priority", ctx.lang))
-        fixed = "draft_when" if why == "when" else "draft_which"
-        return Response(route=Route.planner, text=intent.question or msg(fixed, ctx.lang))
-    tz = now.tzinfo
-    if len(drafts) > 1:
-        cards = [(label, actions.draft_card(d)) for label, d in drafts]
-        return _confirm(ctx, "action_pick", actions.pick_card(op, cards))
-    draft = drafts[0][1]
-    priority = (
-        draft.task_patch.priority.value if draft.task_patch and draft.task_patch.priority else ""
-    )
-    if ctx.lang == "vi":
-        priority = {"high": "cao", "normal": "thường", "low": "thấp"}.get(priority, priority)
-    text = msg(
-        f"draft_{op.value}",
-        ctx.lang,
-        title=draft.title,
-        when=_draft_when(draft, tz, ctx.lang),
-        priority=priority,
-    )
-    card = actions.draft_card(draft)
-    return Response(
-        route=Route.planner,
-        text=text,
-        action=card,
-        parts=[TextPart(), ActionPart(id="schedule-draft", card=card)],
-        checks_passed=["parsed", "draft_only"],
-    )
 
 
 def _roadmap_sources(ctx: "Context") -> tuple[list[SearchHit], set[int]]:
@@ -959,15 +832,19 @@ def _handle_roadmap(ctx: "Context", now: datetime) -> Response:
         return Response(route=Route.planner, text=msg("roadmap_unavailable", ctx.lang))
 
     if parsed.tasks:
-        card = planner.task_card(parsed)
-        checks = ["roadmap", "parsed", "needs_confirm"]
+        from src.butler import service as butler
+
+        proposed = [("task.add", task.model_dump(mode="json")) for task in parsed.tasks]
+        reply = butler.plan_in_chat(
+            ctx.db, ctx.user, ctx.request.conversation_id, ctx.request.text, None, proposed
+        )
+        checks = ["roadmap", "parsed", f"butler_{reply.kind}"]
         if hits:
             checks.append("sources_attached")
         return Response(
             route=Route.planner,
-            text=_format_roadmap_reply(parsed.tasks, now, ctx.lang),
+            text=f"{_format_roadmap_reply(parsed.tasks, now, ctx.lang)}\n\n{reply.text}",
             sources=_as_sources(hits),
-            action=card,
             checks_passed=checks,
         )
     return Response(
@@ -976,157 +853,117 @@ def _handle_roadmap(ctx: "Context", now: datetime) -> Response:
     )
 
 
-def plan_by_chat(ctx: "Context") -> Response:
-    """Parse tasks into a confirm card, or preview a plan for existing tasks (CHT-02).
+def _session_create_card(ctx: "Context", now: datetime) -> Response:
+    """Build a session_create confirm card without saving anything to the DB (S22)."""
+    from src.planner import chat_actions as actions
+    from src.planner import quick_add
+    from src.planner import service as planner
 
-    Nothing is saved: tasks are saved by the card's Save button, and a preview plan is
-    accepted only by "Add to schedule".
-    """
-    from src.orchestrator import teaching
+    text = ctx.request.text
+    open_tasks = [
+        t for t in planner.list_tasks(ctx.db, ctx.user) if t.status != TaskStatus.done.value
+    ]
+    codes = actions._course_codes(ctx.db, ctx.user)
+    matches = actions.match_tasks(text, open_tasks, codes)
+    task = matches[0] if matches else None
+    low = text.lower()
+    day = quick_add._find_date(low, now.date()) or (now.date() + timedelta(days=1))
+    part_of_day = actions._part_of_day(text)
+    if part_of_day == (17 * 60, 24 * 60):
+        start_str, end_str = "19:00:00", "20:00:00"
+    elif part_of_day == (12 * 60, 17 * 60):
+        start_str, end_str = "14:00:00", "15:00:00"
+    else:
+        start_str, end_str = "09:00:00", "10:00:00"
+
+    def session_card(chosen: "TaskRow | None") -> ActionCard:
+        return ActionCard(
+            type=ActionType.session_create,
+            payload={
+                "task_id": chosen.id if chosen is not None else None,
+                "task_title": chosen.title if chosen is not None else text.strip()[:120],
+                "on_date": day.isoformat(),
+                "start": start_str,
+                "end": end_str,
+            },
+        )
+
+    if task is None and open_tasks:
+        # No task was named: never bind the session to an arbitrary one, the student picks.
+        options = [
+            {"label": t.title, "card": session_card(t).model_dump(mode="json")}
+            for t in open_tasks[: actions.MAX_OPTIONS]
+        ]
+        card = ActionCard(type=ActionType.task_pick, payload={"options": options})
+    else:
+        card = session_card(task)
+    return Response(
+        route=Route.planner,
+        text=msg("session_create_card", ctx.lang),
+        action=card,
+        parts=[TextPart(), ActionPart(id="session-create", card=card)],
+        checks_passed=["parsed", "needs_confirm"],
+    )
+
+
+SCHEDULE_TURNS = 6  # recent turns the schedule edit reader sees, for follow-ups (ADR 0019)
+_CLASH_VI = {
+    "Outside your free time": "giờ đó nằm ngoài thời gian rảnh của bạn",
+    "Overlaps another session": "trùng với một buổi học khác",
+    "After the task's deadline": "buổi học sẽ nằm sau hạn nộp",
+    "Cannot move a session into the past": "giờ đó đã qua",
+    "Session exceeds day bounds": "buổi học sẽ vượt quá cuối ngày",
+    "No free time": "ngày đó không còn giờ trống",
+}
+
+
+def plan_by_chat(ctx: "Context") -> Response:
+    """Schedule commands go to the butler (v2 WP20, D24 item 8): the plan in words, nothing
+    changes before the student's own-words yes; progress questions are answered by code (PRG-01).
+    Replaces the chat's confirm cards and the plan preview (CHT-02)."""
+    from src.butler import service as butler
     from src.planner import chat_actions as actions
     from src.planner import service as planner
 
     now = planner.local_now()
     text = ctx.request.text
+    if actions.detect_op(text) == ChatActionOp.progress and not actions.is_plan_request(text):
+        return progress_answer(ctx)  # numbers by code, no AI needed (PRG-01)
     if planner.is_roadmap_request(text) and actions.detect_op(text) is None:
         return _handle_roadmap(ctx, now)
-    plan_request = actions.is_plan_request(text)
-    # Single-session scheduling returns a session_create card (S22).
-    if not plan_request and _SINGLE_SESSION_RE.search(text):
-        return _session_create_card(ctx, now)
-    # ADR 0019: the AI reads a change to an existing item first; the rules are the offline
-    # fallback, and a message that is not a plan request is never answered with a plan.
-    intent = None
-    if not plan_request and actions.detect_op(text) == ChatActionOp.progress:
-        return progress_answer(ctx)  # numbers by code, no AI needed (PRG-01)
-    if not plan_request:
-        read = actions.read_schedule_edit(
-            ctx.db,
-            ctx.user,
-            ctx.llm,
-            text,
-            now,
-            ctx.lang,
-            context=history_block(ctx.history[-SCHEDULE_TURNS:]),  # follow-ups keep the item
-        )
-        if read is not None:
-            if read.op is not None:
-                return schedule_edit_response(ctx, read, now)
-        else:
-            intent = actions.detect_intent(text, now)
-            if intent is None and actions.looks_like_action(text):
-                intent = actions.intent_with_llm(ctx.llm, text, now, ctx.lang)
-            if intent is not None and intent.op is not None:
-                return chat_action(ctx, intent)
-    elif (intent := actions.detect_intent(text, now)) is not None and intent.op is not None:
-        return chat_action(ctx, intent)
+    if not actions.is_plan_request(text) and _SINGLE_SESSION_RE.search(text):
+        return _session_create_card(ctx, now)  # one study session keeps its card (S22, frozen)
+    from src.models.tables import CourseRow
 
-    try:
-        parsed = planner.parse_tasks(ctx.db, ctx.user, ctx.request.text, ctx.llm)
-    except AppError as exc:
-        if exc.code != "NO_COURSE":
-            return Response(route=Route.planner, text=exc.message)
-        # CHT-05: with no course yet the teacher writes the plan in words and saves nothing,
-        # instead of answering "Add a course first" (Hà's TEST_AI cases 06, 09, 11)
+    if ctx.db.query(CourseRow).filter(CourseRow.user_id == ctx.user.id).first() is None:
+        # CHT-05: with no course yet the teacher writes the plan in words and saves nothing
         answer = answer_question(ctx)
         answer.text = f"{msg('plan_in_words', ctx.lang)}\n\n{answer.text}"
         return answer
-    if parsed.tasks:
-        card = planner.task_card(parsed)
-        return Response(
-            route=Route.planner,
-            text=msg("tasks_found", ctx.lang),
-            action=card,
-            checks_passed=["parsed", "needs_confirm"],
+    try:
+        reply = butler.plan_in_chat(
+            ctx.db, ctx.user, ctx.request.conversation_id, text, ctx.request.page_context
         )
-    # Missing details on add-task runs schedule_interview (S20).
-    if parsed.question and (
-        planner.has_task_details(ctx.request.text) or _ADD_TASK_WORDS.search(ctx.request.text)
-    ):
-        return teaching.schedule_interview_turn(ctx, slot="deadline", fallback_q=parsed.question)
-    if planner.list_tasks(ctx.db, ctx.user):
-        if not plan_request:  # not a plan request: ask, never rearrange everything (ADR 0019)
-            return Response(route=Route.planner, text=msg("draft_unclear", ctx.lang))
-        plan = planner.draft_plan(ctx.db, ctx.user)
-        card = ActionCard(
-            type=ActionType.plan_preview, payload={"plan": plan.model_dump(mode="json")}
-        )
-        return Response(
-            route=Route.planner,
-            text=msg("plan_preview", ctx.lang),
-            action=card,
-            checks_passed=["constraints_ok", "needs_confirm"],
-        )
-    text = parsed.question or msg("no_tasks_to_plan", ctx.lang)
-    return Response(route=Route.planner, text=text)
+    except AppError as exc:
+        if exc.code != "NO_COURSE":
+            return Response(route=Route.planner, text=exc.message)
+        # CHT-05: with no course yet the teacher writes the plan in words and saves nothing
+        answer = answer_question(ctx)
+        answer.text = f"{msg('plan_in_words', ctx.lang)}\n\n{answer.text}"
+        return answer
+    if reply.kind == "clarify" and _ADD_TASK_WORDS.search(text):
+        if not planner.has_task_details(text):  # a new task without details: one question (S20)
+            from src.orchestrator import teaching
 
-
-def _confirm(ctx: "Context", key: str, card: ActionCard) -> Response:
-    return Response(
-        route=Route.planner,
-        text=msg(key, ctx.lang),
-        action=card,
-        checks_passed=["parsed", "needs_confirm"],
-    )
-
-
-def chat_action(ctx: "Context", intent: "ChatTaskIntent") -> Response:
-    """Change an existing task or session through a confirm card, or report progress (CHT-02)."""
-    from src.planner import chat_actions as actions
-    from src.planner import service as planner
-
-    op = intent.op
-    if op == ChatActionOp.progress:
-        return progress_answer(ctx)
-    target = intent.target or ctx.request.text
-    now = planner.local_now()
-    tasks = planner.list_tasks(ctx.db, ctx.user)
-    titles = {t.id: t.title for t in tasks}
-
-    if op in (ChatActionOp.session_move, ChatActionOp.session_skip):
-        rows = actions.find_sessions(ctx.db, ctx.user, target, now)
-        if not rows:
-            return Response(route=Route.planner, text=msg("action_no_session", ctx.lang))
-        key = "action_session_move" if op == ChatActionOp.session_move else "action_session_skip"
-        cards = [
-            (
-                actions.session_label(r, titles.get(r.task_id, "")),
-                actions.session_card(intent, r, titles.get(r.task_id, ""), ctx.db, ctx.user),
+            question = None
+            try:
+                question = planner.parse_tasks(ctx.db, ctx.user, text, ctx.llm).question
+            except AppError:
+                pass
+            return teaching.schedule_interview_turn(
+                ctx, slot="deadline", fallback_q=question or msg("no_tasks_to_plan", ctx.lang)
             )
-            for r in rows[: actions.MAX_OPTIONS]
-        ]
-        if len(cards) == 1:
-            return _confirm(ctx, key, cards[0][1])
-        return _confirm(ctx, "action_pick", actions.pick_card(op, cards))
-
-    if op != ChatActionOp.task_delete:
-        tasks = [t for t in tasks if t.status != TaskStatus.done.value]
-    if not tasks:
-        return Response(route=Route.planner, text=msg("action_no_tasks", ctx.lang))
-    codes = actions._course_codes(ctx.db, ctx.user)
-    matches = actions.match_tasks(target, tasks, codes)
-    if not matches:
-        names = ", ".join(f'"{t.title}"' for t in tasks[: actions.MAX_OPTIONS])
-        return Response(route=Route.planner, text=msg("action_no_task", ctx.lang, tasks=names))
-    if op == ChatActionOp.task_deadline and (
-        intent.deadline is None or intent.deadline <= utcnow()
-    ):
-        return Response(route=Route.planner, text=msg("action_need_deadline", ctx.lang))
-    if op == ChatActionOp.task_priority and intent.priority is None:
-        return Response(route=Route.planner, text=msg("action_need_priority", ctx.lang))
-    key = {
-        ChatActionOp.task_done: "action_task_done",
-        ChatActionOp.task_deadline: "action_task_deadline",
-        ChatActionOp.task_priority: "action_task_priority",
-        ChatActionOp.task_delete: "action_task_delete",
-    }[op]
-    cards = [
-        (actions.task_label(t, codes), actions.task_card(intent, t, ctx.db))
-        for t in matches[: actions.MAX_OPTIONS]
-    ]
-    if len(cards) == 1:
-        return _confirm(ctx, key, cards[0][1])
-    return _confirm(ctx, "action_pick", actions.pick_card(op, cards))
+    return Response(route=Route.planner, text=reply.text, checks_passed=[f"butler_{reply.kind}"])
 
 
 def progress_answer(ctx: "Context") -> Response:

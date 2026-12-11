@@ -44,15 +44,6 @@ def test_archived_course_tasks_are_not_planned(signed_in: TestClient):
     assert str(archived) not in plan["shortfalls"]
 
 
-def test_archived_course_tasks_are_not_suggested(signed_in: TestClient):
-    """The next-step suggestion and the chat suggestions skip it (DSH-03, CHT-13)."""
-    old_course, _ = _course_task(signed_in, "CSC2", "Lab archived")
-    _archive(signed_in, old_course)
-    assert signed_in.get(f"{API}/dashboard/next").json()["kind"] == "nothing"
-    prompts = signed_in.get(f"{API}/chat/suggestions").json()
-    assert not any("Lab archived" in p for p in prompts)
-
-
 def test_a_session_can_be_added_in_the_past(signed_in: TestClient):
     """Logging time already studied: a session yesterday is accepted (SCH-01, BUG-24)."""
     _, task = _course_task(signed_in, "CSC1", "Lab")

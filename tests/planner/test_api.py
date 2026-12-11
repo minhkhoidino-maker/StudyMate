@@ -71,26 +71,6 @@ def test_post_plan_generate_no_course(signed_in: TestClient):
     assert res.json()["error"]["code"] == "NO_COURSE"
 
 
-def test_post_plan_accept(signed_in: TestClient):
-    course_id = _setup(signed_in)
-    signed_in.post(
-        f"{API}/tasks",
-        json={
-            "course_id": course_id,
-            "title": "Task 1",
-            "type": "assignment",
-            "deadline": _soon(1),
-        },
-    )
-    res = signed_in.post(f"{API}/plans/generate", json={})
-    plan_id = res.json()["id"]
-    res = signed_in.post(f"{API}/plans/{plan_id}/accept")
-    assert res.status_code == 200
-    assert res.json()["accepted"] is True
-    res = signed_in.get(f"{API}/plans/current")
-    assert res.json()["id"] == plan_id
-
-
 def test_get_current_plan_before_accept(signed_in: TestClient):
     res = signed_in.get(f"{API}/plans/current")
     assert res.status_code == 404

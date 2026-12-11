@@ -50,7 +50,9 @@ def _run(client: TestClient, plan: str) -> dict:
 def test_every_catalogue_action_has_the_four_parts() -> None:
     assert {"task.add", "task.edit", "session.move", "session.skip", "rest_day.add",
             "book.create", "lecture.start"} <= set(catalogue.CATALOGUE)  # fmt: skip
-    assert not any("delete" in name for name in catalogue.CATALOGUE)  # never deletes content
+    names = set(catalogue.CATALOGUE)
+    assert {"plan.refresh", "task.delete"} <= names  # v2 WP20: they replace the chat's cards
+    assert not any(n.startswith(("book.delete", "asset.")) for n in names)  # never Books/assets
     for action in catalogue.CATALOGUE.values():
         assert action.dry_run and action.apply and action.undo and action.describe
 

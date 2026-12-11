@@ -74,16 +74,15 @@ def test_roadmap_returns_task_confirm_and_horizon_note(signed_in) -> None:
     body = res.json()
     assert body["route"] == "planner"
     assert "roadmap" in body["checks_passed"]
-    assert "needs_confirm" in body["checks_passed"]
+    assert "butler_plan" in body["checks_passed"]  # v2 WP20: a butler plan, not a card
     assert "14 ngày" in body["text"]
 
-    card = body["action"]
-    assert card is not None and card["type"] == "task_confirm"
-    tasks = card["payload"]["tasks"]
+    planned = signed_in.get("/api/v1/butler/actions").json()
+    tasks = [a["args"] for a in planned if a["action"] == "task.add"]
     assert len(tasks) == 3
     assert all(t["course_id"] == course_id for t in tasks)
     assert all(t["type"] == "self_study" for t in tasks)
-    # Nothing is saved to Tasks until the student presses Save on the card.
+    # Nothing is saved to Tasks until the student says yes.
     assert signed_in.get("/api/v1/tasks").json() == []
 
 
@@ -141,7 +140,7 @@ def test_roadmap_uses_attached_file_sources(signed_in) -> None:
     assert "sources_attached" in body["checks_passed"]
     assert len(body["sources"]) >= 1
     assert any("<source " in p for p in seen_prompts)
-    assert body["action"]["type"] == "task_confirm"
+    assert "butler_plan" in body["checks_passed"]
 
 
 def test_roadmap_without_course_returns_plan_in_words(signed_in) -> None:

@@ -264,7 +264,6 @@ The global chat box. Commands become a plan of catalogue actions (`task.add`, `t
 | DELETE | /tasks/{id} | → 204 (also deletes its future sessions) | SCH-08 | ✅ |
 | POST | /plans/generate | – → StudyPlan: plans from now on and **saves** it (accepted=true, version+1), no preview (R44). Plans open tasks and the Books / assets with `schedule` on. `shortfalls` by task, `book_shortfalls` by Book, `confidence` 0–1, `changes` = what moved since the plan before. `rules_broken` = rules broken for a deadline, with the work and the days; `risks` = every deadline with `coefficient`, `state` (safe / tight / rules_broken / impossible), `missing_minutes` and 25 / 50 / 75 % `targets`; `load` = this week's load (0.85 / 1 / 1.1) | SCH-04, SCH-05, SCH-07, A05 (WP10) | ✅ |
 | POST | /plans/study-today | – → StudyPlan: the "Study today" button. Opens today when it is a rest day, pulls missions from the next days into today and plans the other days again; makes the first plan when there is none | A05 R7 (WP10) | ✅ |
-| POST | /plans/{id}/accept | – → StudyPlan: puts a plan drafted in the **chat** into the schedule; a plan already in use is returned as it is; 409 `PLAN_REPLACED` when the plan changed since the draft. Goes away with the butler (WP16) | SCH-04, CHT-02 | ✅ |
 | GET | /plans/current | → StudyPlan in use, or 404. `changes` + `changed_at`: what the last automatic replan moved and when | SCH-01, A05 R44 | ✅ |
 | GET | /plans/priority-suggestion | → PrioritySuggestion or null: a Course the student did first in at least 7 of its last 10 choices | A05 R57 (WP11) | ✅ |
 | POST | /plans/priority-suggestion | PrioritySuggestionAnswer (`course_id`, `accept`) → 204: yes = its open tasks become high priority and the plan follows; either way quiet for 14 days; another student's Course → `404` | A05 R57 (WP11) | ✅ |
@@ -273,7 +272,6 @@ The global chat box. Commands become a plan of catalogue actions (`task.add`, `t
 | PATCH | /sessions/{id} | SessionUpdate → StudySession; also for sessions of a Book (`task_id` null). A moved session gets `by_hand` = true: no automatic replan moves it while its work is open and due later, and it no longer counts as breaking a rule | SCH-06, SCH-09, SCH-10, A05 R36 | ✅ |
 | DELETE | /sessions/{id} | → 204 (deletes an individual study session) | SCH-01 | ✅ |
 | GET | /dashboard/today | → TodayView; `rest_day` = true on a rest day (show "Study today"); `lesson_hours` = today's exams on a class. The first visit of a day plans again what was not done, and fills a day without missions | DSH-01, DSH-02, A05 R6, R38 | ✅ |
-| GET | /dashboard/next | → StudySuggestion (`kind`: session / task / plan / outside_free_time / nothing) | DSH-03 | ✅ |
 
 **Automatic replans (A05, R44, R56; seam S10 `planner.service.replan`).** Once a student has a plan,
 these requests fit it to the change, in place (same plan id and version, sessions that stay or move
@@ -365,7 +363,7 @@ module endpoint** with the card's payload. One write path per object.
 | `type` | `payload` | Button → endpoint |
 |---|---|---|
 | task_confirm | `{"tasks": [TaskCreate, ...], "warnings": [str]}` | "Save" → `POST /tasks` per task, then `POST /plans/generate` |
-| plan_preview | `{"plan": StudyPlan}` (accepted=false, a draft made by the chat) | "Add to schedule" → `POST /plans/{id}/accept` |
+| plan_preview | `{"plan": StudyPlan}` | **No longer made (v2 WP20)**: "plan my week" is a butler plan (`plan.refresh`); only old stored messages still hold this card |
 | exam_settings | `{"exam": ExamCreate, "warnings": [str]}` (fields editable on the card) | "Create" → `POST /exams` |
 | task_update | `{"op": "task_done" \| "task_deadline" \| "task_priority", "task": Task, "changes": {status \| deadline \| priority}}` | "Confirm" → `PATCH /tasks/{id}` with `changes` (CHT-02, SCH-08) |
 | task_delete | `{"task": Task, "sessions": int}` (future planned sessions removed too) | "Delete" → `DELETE /tasks/{id}` (CHT-02, SCH-08) |
@@ -377,7 +375,7 @@ module endpoint** with the card's payload. One write path per object.
 
 `warnings` holds out-of-range or guessed values to show on the card (EXM-15: never silently changed).
 
-**Removed in v2 WP20 (D24, D25):** coins, wallet, shop and boosts (`/progress/wallet`, `/progress/shop…`, `/attempts/{id}/fifty-fifty`), `best_streak` / `record_streak` of attempt results, guest and demo sign-in (`/auth/guest`, `/auth/demo`), Library folders (`/folders…`) and Library search (`GET /search`; asset search is `GET /assets/search`). The file engine (`/files…`) stays under exams and chat.
+**Removed in v2 WP20 (D24, D25):** the plan accept route (`POST /plans/{id}/accept`) and "What should I study now?" (`GET /dashboard/next`); the chat's schedule confirm cards (task, session, plan preview) — schedule commands in the chat now go to the butler, which describes the plan and acts after the student's own-words yes (only the one-study-session card of S22 stays); coins, wallet, shop and boosts (`/progress/wallet`, `/progress/shop…`, `/attempts/{id}/fifty-fifty`), `best_streak` / `record_streak` of attempt results, guest and demo sign-in (`/auth/guest`, `/auth/demo`), Library folders (`/folders…`) and Library search (`GET /search`; asset search is `GET /assets/search`). The file engine (`/files…`) stays under exams and chat.
 
 ## Notifications (owner: member 5)
 

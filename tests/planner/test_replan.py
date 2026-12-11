@@ -397,25 +397,3 @@ def test_replans_settle(signed_in: TestClient, clock: Clock):
     with SessionLocal() as db:
         planner.replan(db, db.get(UserRow, before["user_id"]), planner.PlanReason.new_day)
     assert _current(signed_in) == before
-
-
-def test_old_drafts_do_not_undo_a_replan(signed_in: TestClient, clock: Clock):
-    """A chat draft made before an automatic replan answers PLAN_REPLACED (BUG-22, R44)."""
-    course = _course(signed_in, "CS1")
-    _task(signed_in, clock, course, 6, 4)
-    _generate(signed_in)
-    chat = signed_in.post(f"{API}/chat", json={"text": "plan my week"}).json()
-    draft = chat["action"]["payload"]["plan"]
-    _task(signed_in, clock, course, 6, 2)
-    res = signed_in.post(f"{API}/plans/{draft['id']}/accept")
-    assert (res.status_code, res.json()["error"]["code"]) == (409, "PLAN_REPLACED")
-
-
-def test_a_draft_can_be_added_to_the_schedule(signed_in: TestClient, clock: Clock):
-    """Nothing happened since: the card's button puts it in the schedule (CHT-02)."""
-    _task(signed_in, clock, _course(signed_in, "CS1"), 6, 4)
-    chat = signed_in.post(f"{API}/chat", json={"text": "plan my week"}).json()
-    draft = chat["action"]["payload"]["plan"]
-    assert signed_in.get(f"{API}/plans/current").status_code == 404
-    assert signed_in.post(f"{API}/plans/{draft['id']}/accept").status_code == 200
-    assert _minutes(_current(signed_in)["sessions"]) == 240

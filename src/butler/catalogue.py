@@ -19,10 +19,12 @@ from src.core.errors import AppError
 from src.db import utcnow
 from src.models.schemas import (
     BookCreate,
+    ButlerPlanRefresh,
     ButlerRestDay,
     ButlerSessionMove,
     ButlerSessionRef,
     ButlerTaskEdit,
+    ButlerTaskRef,
     LectureCreate,
     PlanReason,
     SessionCreate,
@@ -377,6 +379,74 @@ def _describe_lecture(db: Session, args: LectureCreate) -> str:
 register(
     Action(
         "lecture.start", LectureCreate, _lecture_check, _lecture, _lecture_undo, _describe_lecture
+    )
+)
+
+
+# --- plan.refresh, task.delete (v2 WP20: they replace the chat's plan preview and delete card) -
+
+
+def _plan_check(db: Session, user: UserRow, args: ButlerPlanRefresh) -> str | None:
+    owned = db.query(CourseRow).filter(CourseRow.user_id == user.id).first()
+    return None if owned is not None else "add a Course first"
+
+
+def _plan(db: Session, user: UserRow, args: ButlerPlanRefresh) -> Applied:
+    from src.planner.service import current_plan_row, generate_plan
+
+    before = current_plan_row(db, user)
+    plan = generate_plan(db, user)
+    return {"plan_id": plan.id}, {"previous_plan_id": before.id if before else None}, {}
+
+
+def _plan_undo(db: Session, user: UserRow, undo: dict, created: dict) -> None:
+    raise AppError(
+        "VALIDATION_ERROR", "A new plan replans on its own; undo the changes instead", 422
+    )
+
+
+register(
+    Action(
+        "plan.refresh",
+        ButlerPlanRefresh,
+        _plan_check,
+        _plan,
+        _plan_undo,
+        lambda db, a: "plan your study time again from now on",
+    )
+)
+
+
+def _delete_check(db: Session, user: UserRow, args: ButlerTaskRef) -> str | None:
+    return None if _task(db, user, args.task_id) is not None else "unknown task"
+
+
+def _delete(db: Session, user: UserRow, args: ButlerTaskRef) -> Applied:
+    from src.models.schemas import Task
+    from src.planner.service import delete_task
+
+    task = Task.model_validate(_task(db, user, args.task_id))
+    keep = task.model_dump(mode="json", include=set(TaskCreate.model_fields))
+    delete_task(db, user, task.id)
+    return {}, {"task": keep}, {}
+
+
+def _delete_undo(db: Session, user: UserRow, undo: dict, created: dict) -> None:
+    from src.planner.service import create_task
+
+    create_task(db, user, TaskCreate.model_validate(undo["task"]))
+
+
+register(
+    Action(
+        "task.delete",
+        ButlerTaskRef,
+        _delete_check,
+        _delete,
+        _delete_undo,
+        lambda db, a: (
+            f"delete the task “{getattr(db.get(TaskRow, a.task_id), 'title', a.task_id)}”"
+        ),
     )
 )
 

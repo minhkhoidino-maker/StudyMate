@@ -295,11 +295,12 @@ def test_s20_new_task_with_missing_details_is_an_interview(signed_in: TestClient
     assert res["text"].rstrip().endswith("?")
 
 
-def test_s21_plan_my_week_keeps_the_plan_preview(signed_in: TestClient, recorder):
-    """S21 (kept): open tasks + "xếp lịch tuần này": plan_preview card."""
+def test_s21_plan_my_week_is_a_butler_plan(signed_in: TestClient, recorder):
+    """S21, changed by ADR 0020 / D24 item 8: open tasks + "xếp lịch tuần này": the butler plans
+    a fresh plan and waits for the student's yes (no plan_preview card any more)."""
     task(signed_in, course(signed_in), "Lab 3", hours=5 * 24, type_="lab")
     res = chat(signed_in, "xếp lịch tuần này giúp mình")
-    assert res["action"]["type"] == "plan_preview"
+    assert "butler_plan" in res["checks_passed"] and res.get("action") is None
 
 
 def test_s22_one_study_session_gets_a_session_card(signed_in: TestClient, recorder):
@@ -309,11 +310,12 @@ def test_s22_one_study_session_gets_a_session_card(signed_in: TestClient, record
     assert any(c["type"] == "session_create" for c in cards(res))
 
 
-def test_s23_task_changes_keep_their_cards(signed_in: TestClient, recorder):
-    """S23 (kept): "lab 3 xong rồi": task_update card."""
+def test_s23_task_changes_are_butler_plans(signed_in: TestClient, recorder):
+    """S23, changed by ADR 0020 / D24 item 8: "lab 3 xong rồi": the butler plans the change and
+    waits for the student's yes (no task_update card any more)."""
     task(signed_in, course(signed_in), "Lab 3", hours=5 * 24, type_="lab")
     res = chat(signed_in, "lab 3 xong rồi")
-    assert res["action"]["type"] == "task_update"
+    assert "butler_plan" in res["checks_passed"] and res.get("action") is None
 
 
 # --- D. Mixed and edge cases ----------------------------------------------------------------------

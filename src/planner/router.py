@@ -22,7 +22,6 @@ from src.models.schemas import (
     SessionUpdate,
     StudyPlan,
     StudySession,
-    StudySuggestion,
     Task,
     TaskCreate,
     TaskStatus,
@@ -173,16 +172,6 @@ def study_today(user: UserRow = Depends(writable_user), db: Session = Depends(ge
     return service.study_today(db, user)
 
 
-@router.post("/plans/{plan_id}/accept", response_model=StudyPlan)
-def accept_plan(
-    plan_id: int,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> StudyPlan:
-    """Put a plan drafted in the chat into the schedule (SCH-04, CHT-02)."""
-    return service.accept_plan(db, user, plan_id)
-
-
 @router.get("/plans/current", response_model=StudyPlan)
 def get_current_plan(
     user: UserRow = Depends(current_user), db: Session = Depends(get_db)
@@ -257,11 +246,3 @@ def get_today_dashboard(
 ) -> TodayView:
     """Today's sessions and upcoming deadlines (DSH-01, DSH-02)."""
     return service.today_view(db, user)
-
-
-@router.get("/dashboard/next", response_model=StudySuggestion)
-def get_next(
-    user: UserRow = Depends(current_user), db: Session = Depends(get_db)
-) -> StudySuggestion:
-    """What should I study now? (DSH-03)."""
-    return service.next_suggestion(db, user)

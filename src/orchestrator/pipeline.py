@@ -28,7 +28,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMClient, LLMError, load_prompt
+from src.ai.mode import ai_available
 from src.models.schemas import (
+    ButlerMessage,
     ChatStreamStep,
     FileStatus,
     LearnerLevel,
@@ -392,6 +394,19 @@ def run(
             ),
             RouteDecision(
                 route=Route.explain, confidence=1.0, decided_by="rules", reason="file processing"
+            ),
+        )
+    # v2 WP20: a butler plan of this chat waits for the student's own-words reply
+    from src.butler import service as butler
+
+    if not side and butler.has_pending(db, user, request.conversation_id) and ai_available(user):
+        reply = butler.message(
+            db, user, ButlerMessage(text=request.text, conversation_id=request.conversation_id)
+        )
+        return (
+            Response(route=Route.planner, text=reply.text, checks_passed=[f"butler_{reply.kind}"]),
+            RouteDecision(
+                route=Route.planner, confidence=1.0, decided_by="rules", reason="butler reply"
             ),
         )
     # v1.17 (CHT-17): a lesson, drill or solve session in progress keeps its card
