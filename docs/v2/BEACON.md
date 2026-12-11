@@ -6,10 +6,10 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | free — waiting for the first runner |
+| **Baton** | Khôi — Claude Code (Opus 5.5) — since 2026-12-11 |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
 | **Last checkpoint** | WP00 — repo checkpoint `ef85d64` — 2026-12-11 |
-| **WP in progress** | WP01 Schema v2 (not started) |
+| **WP in progress** | WP01 Schema v2 (doing) |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | yes (target: WP01–03 done by 2026-12-11 20:00) |
 
@@ -28,7 +28,7 @@ WP01 — Schema v2 (plan section 4, WP01)
 | WP | What | Status | Commit | Notes |
 |---|---|---|---|---|
 | 00 | Repo checkpoint: vault, plan, beacon, instructions, ADR 0020 | done | `ef85d64` | |
-| 01 | Schema v2 | todo | | |
+| 01 | Schema v2 | doing | | |
 | 02 | AI referee + No-AI + Claude default + lazy jobs | todo | | |
 | 03 | Books + Courses | todo | | |
 | 04 | Assets | todo | | |
