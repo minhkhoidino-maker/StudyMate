@@ -6,12 +6,12 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | free — waiting for the next runner (Khôi or Khoa) |
+| **Baton** | free — handed to **Khoa** for WP05 (2026-12-11 ~15:40) |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
 | **Last checkpoint** | WP04 done — `262037b` — 2026-12-11 |
 | **WP in progress** | WP05 File → Book + web course → Book (not started) |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | yes (target: WP01–03 done by 2026-12-11 20:00) |
+| **On the timeline?** | ahead: WP01–04 done by 15:35 (target was WP01–03 by 20:00); next target WP04–07 by 2026-12-12 02:00 |
 
 ## WP in progress: checklist
 WP05 — File → Book (A13) + web course → Book (plan section 4, WP05). Spec: `docs/v2/04 Algorithms/A13 File to Book conversion.md`, `docs/v2/01 Four questions/Q1 Information.md` ("has a file" dialog)
@@ -81,3 +81,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 15:05 | Khôi (Claude Code) | next runner | WP02 done; WP03 checklist written, not started | `f4dc53e` | full suite green after WP02 (~1360 passed, 5 skipped); ruff clean | WP03 checklist, first item: read courses/library routers | LLM_PROVIDER now defaults to anthropic,gemini: without keys every AI call fails and features use their algorithm path; put ANTHROPIC_API_KEY in .env for real AI (it also drives the hard tier). No-AI: `src/ai/mode.py`. Lazy jobs register with `@jobs.register` and run from GET /notifications |
 | 2026-12-11 15:20 | Khôi (Claude Code) | (same runner, continues) | WP03 done; WP04 started | `c611fe9` | full suite green after WP03; ruff clean | WP04 checklist | Books reuse NOT_FOUND / VALIDATION_ERROR only (a frozen test requires every error code to be in docs/api.md); seam stubs: `src/progress/stars.py` (S8), `src/books/measure.py` (S4) |
 | 2026-12-11 15:35 | Khôi (Claude Code) | next runner | WP04 done; WP05 checklist written, not started | `262037b` | full suite green after WP04; ruff clean | WP05 checklist, first item: read src/library/parsing.py | create_asset accepts enum or plain string for created_by / changed_by; asset measure stays empty until WP06 (card shows 0 min); stars.award is called on create/grow but gives nothing until WP09; open question about the timetable import is still in Questions |
+| 2026-12-11 15:40 | Khôi (Claude Code) | **Khoa** | WP05 not started; checklist ready | (this commit) | full suite green at `511857e` | Khoa: `git fetch origin` → `git switch v2` → `git pull`, then give `docs/v2/INSTRUCTIONS.md` to your AI; start the WP05 checklist | push your old branches `m4/exm-20-bkt-elo`, `m4/schema-flashcards`, `m4/exm-14-fsrs` if they exist (needed in WP07 / WP15); put the team `ANTHROPIC_API_KEY` in your own `.env` (never commit it); delete an old `data/studymate.db` or run `alembic stamp bebb83125cdf` + `alembic upgrade head` |
