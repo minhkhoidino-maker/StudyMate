@@ -2735,6 +2735,7 @@ class BoardCluster(Schema):
 class BoardState(Schema):  # v2.0: whiteboard layout of a Book (A02)
     positions: dict[int, BoardPosition] = {}
     clusters: list[BoardCluster] = []
+    undo: dict[str, Any] | None = Field(None, exclude=True)  # v2.12: the board before Organize
 
 
 # --- Books ---
@@ -3385,6 +3386,47 @@ class TimetableImportResult(Schema):  # v2.11
     created_courses: list[Course]
     reused_courses: list[Course]
     skipped: int = Field(0, ge=0)  # rows already in the grid
+
+
+
+# --- v2.12: WP13 organize (A02) ---
+
+
+class OrganizeResult(Schema):  # v2.12: POST /books/{id}/organize (A02)
+    board: BoardState
+    added: list[AssetLink]  # the suggested arrows, added directly (`by` = algorithm)
+    layout: Literal["layered", "force"]
+    overlaps: int = Field(ge=0)
+    crossings: int = Field(ge=0)
+    confidence: float = Field(ge=0, le=1)  # 1 − (crossings + overlaps) / (arrows + assets)
+    can_undo: bool = True
+
+
+class OrganizeProposal(Schema):  # v2.12: AI's arrows in the A02 check (A17); never content
+    arrows: list[AssetLinkCreate] = Field(default_factory=list, max_length=100)
+
+
+class RelatedAsset(Schema):  # v2.12: GET /assets/{id}/related (A02)
+    asset_id: int
+    title: str
+    score: float = Field(ge=0, le=1)
+
+
+class GraphNode(Schema):  # v2.12: one asset in the Book's graph view (A02)
+    asset_id: int
+    title: str
+    format: AssetFormat
+    position: BoardPosition | None = None
+    cluster_id: str | None = None
+    key_terms: list[str] = []
+    difficulty: float = Field(0.5, ge=0, le=1)
+
+
+class BookGraph(Schema):  # v2.12: GET /books/{id}/graph (A02, Q4 Workplace)
+    book_id: int
+    nodes: list[GraphNode]
+    links: list[AssetLink]
+    clusters: list[BoardCluster] = []
 
 
 for _model in (StudyPlan, StudySession, Task, WorkItem, DailyProgress, WeeklyProgress):  # v2.0

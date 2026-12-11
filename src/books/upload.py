@@ -32,6 +32,7 @@ from src.books.convert import (
     prepare,
     split_blocks,
 )
+from src.books.organize import organize
 from src.books.service import create_book, follow_plan, get_book_for
 from src.books.structure import Picture, read_structure
 from src.core.errors import AppError
@@ -334,6 +335,8 @@ def upload(
         db.rollback()
         files.unlink_all(paths)
         raise
+    if len(made) > 1:
+        organize(db, user, book.id)  # A02 right after File → Book
     follow_plan(db, user, book)
     return {"book": book, "file": original, "assets": made, "confidence": round(confidence, 3)}
 

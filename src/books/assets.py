@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from src.books import measuring
+from src.books import measuring, organize
 from src.books.service import follow_plan, get_book_for
 from src.core import jobs
 from src.core.errors import AppError
@@ -106,6 +106,10 @@ def _content(data: Any) -> dict:
 
 
 def _save_version(db: Session, asset: AssetRow, changed_by: ChangedBy, user_id: int | None) -> None:
+    """Keep the version and index the new text for search (A19)."""
+    from src.retrieval.assets import index_asset
+
+    index_asset(db, asset)
     db.add(
         AssetVersionRow(
             asset_id=asset.id,
@@ -169,6 +173,7 @@ def create_asset(
     _save_version(db, asset, ChangedBy(changed_by), user.id)
     _measure_and_reward(db, user, asset, True, ChangedBy(changed_by), seconds=data.editing_seconds)
     if commit:
+        organize.place_new(db, asset)  # A02: its arrows and a place next to its neighbour
         db.commit()
         follow_plan(db, user, book, asset)
     return asset

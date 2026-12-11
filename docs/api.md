@@ -135,6 +135,9 @@ another student's Book, a missing one and one in the trash all answer `404 NOT_F
 | GET | /books/cards?course_id=&sort=deadline | → list[BookCard] (Dashboard, Course Books tab): Course, assets count and % studied, minutes left (A01), the student's own stars, linked tasks, scheduled, members | BOOK (WP03) | ✅ |
 | GET | /books/{id} | → Book | BOOK (WP03) | ✅ |
 | GET | /books/{id}/card | → BookCard | BOOK (WP03) | ✅ |
+| POST | /books/{id}/organize | → OrganizeResult: the Organize button (A02). Suggested arrows are added at once (`by` = algorithm, `confidence` = similarity; at most 3 per asset; prerequisite when a term defined in one asset is used in the other, labels "example of" / "part of"), groups (`board.clusters`) and positions for every asset (`layout` layered when the arrows are mostly one way, else force-directed; `overlaps`, `crossings`, `confidence`). The student's own arrows are never removed; earlier suggested arrows are replaced; no asset content changes | A02 (v2 WP13) | ✅ |
+| POST | /books/{id}/organize/undo | → BoardState: the board and the suggested arrows before the last Organize come back exactly; arrows the student drew since stay; nothing to undo → `404` | A02 (v2 WP13) | ✅ |
+| GET | /books/{id}/graph | → BookGraph: every asset with `position`, `cluster_id`, `key_terms`, `difficulty`, and every arrow, for the graph view | A02 (v2 WP13) | ✅ |
 | PATCH | /books/{id} | BookUpdate → Book. `course_id: null` moves the Book to the Unsorted Course; a later deadline reopens a late Book; done and late Books stay editable; `name`, `schedule`, `protected_default`, `auto_lecture_schedule` sent as `null` → `422` | BOOK (WP03) | ✅ |
 | DELETE | /books/{id} | → 204: moves the Book to the trash; after 30 days a lazy job deletes it and its assets for good (stars stay) | BOOK (WP03) | ✅ |
 | POST | /books/{id}/restore | → Book: out of the trash (idempotent) | BOOK (WP03) | ✅ |
@@ -161,6 +164,8 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | PATCH | /assets/{id} | AssetUpdate → Asset; a new title or content = new version; another format → `422 VALIDATION_ERROR`; `title`, `protected`, `schedule`, `done` sent as `null` → `422` | AST (WP04) | ✅ |
 | DELETE | /assets/{id} | → 204: to the trash (stars stay) | AST (WP04) | ✅ |
 | POST | /assets/{id}/restore | → Asset (idempotent) | AST (WP04) | ✅ |
+| GET | /assets/search?q=&book_id=&asset_id=&course_id=&limit=6 | → list[SearchHit]: passages of the student's own assets (paragraph, quiz item, card …), keyword search re-ranked by MMR (λ 0.7) so they cover different ideas; `asset_id`, `book_id`, `file_name` = asset title, `file_id` + `page` = the original file page when the asset came from a file. Trash never found. Passages are indexed on every save (and for older assets by the lazy job `a19_index`). Chat questions about the student's material also search these passages | A19 (v2 WP13) | ✅ |
+| GET | /assets/{id}/related | → list[RelatedAsset]: the 5 assets most like this one in its Book (TF-IDF + shared key terms + same section) | A02 (v2 WP13) | ✅ |
 | GET | /assets/{id}/versions | → list[AssetVersion], newest first | AST (WP04) | ✅ |
 | POST | /assets/{id}/versions/{version}/restore | → Asset: the old title and content come back as a new version; unknown version → `404` | AST (WP04) | ✅ |
 | POST | /assets/{id}/copy | AssetCopy → Asset 201: a copy in another Book the student may edit | AST (WP04) | ✅ |

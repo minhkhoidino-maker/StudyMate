@@ -1,10 +1,11 @@
 """Asset API routes (v2, ADR 0020). Owner: Khôi (Knowledge). Contract: docs/api.md "Assets"."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from src.auth.deps import current_user, writable_user
 from src.books import assets as service
+from src.books import organize
 from src.db import get_db
 from src.models.schemas import (
     Asset,
@@ -18,11 +19,37 @@ from src.models.schemas import (
     ComparisonGradeRequest,
     CsvImport,
     LinkAssetCreate,
+    RelatedAsset,
+    SearchHit,
     SessionNoteCreate,
 )
 from src.models.tables import AssetLinkRow, AssetRow, AssetVersionRow, UserRow
+from src.retrieval.assets import search_assets
 
 router = APIRouter(tags=["assets"])
+
+
+@router.get("/assets/search", response_model=list[SearchHit])
+def search(
+    q: str,
+    book_id: list[int] | None = Query(None),
+    asset_id: list[int] | None = Query(None),
+    course_id: int | None = None,
+    limit: int = Query(6, ge=1, le=20),
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[SearchHit]:
+    """Passages of the student's assets for a query, varied by MMR, with the asset and the source
+    file page (A19, v2 WP13)."""
+    return search_assets(db, user.id, q, limit, asset_id, book_id, course_id)
+
+
+@router.get("/assets/{asset_id}/related", response_model=list[RelatedAsset])
+def related(
+    asset_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> list[RelatedAsset]:
+    """The assets most like this one in its Book (A02, v2 WP13)."""
+    return organize.related(db, user, asset_id)
 
 
 @router.get("/books/{book_id}/assets", response_model=list[Asset])

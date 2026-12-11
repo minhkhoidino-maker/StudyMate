@@ -7,6 +7,7 @@ from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
 from src.books import (
     files,
+    organize,
     service,
     task_link,  # noqa: F401  registers the A06 retry job
 )
@@ -14,13 +15,16 @@ from src.books import upload as upload_service
 from src.db import get_db
 from src.models.schemas import (
     AiFeature,
+    BoardState,
     Book,
     BookCard,
     BookCreate,
+    BookGraph,
     BookStatus,
     BookUpdate,
     BookUpload,
     CourseBookCreate,
+    OrganizeResult,
     UploadMode,
 )
 from src.models.tables import BookRow, UserRow
@@ -149,3 +153,27 @@ def mark_book_done(
 ) -> BookRow:
     """The done button: the flag totals the Book's stars (BOOK)."""
     return service.mark_done(db, user, book_id)
+
+
+@router.post("/books/{book_id}/organize", response_model=OrganizeResult)
+def organize_book(
+    book_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> OrganizeResult:
+    """The Organize button: suggested arrows, groups and a layout, applied at once (A02, WP13)."""
+    return organize.organize(db, user, book_id)
+
+
+@router.post("/books/{book_id}/organize/undo", response_model=BoardState)
+def undo_organize(
+    book_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> BoardState:
+    """Undo the last Organize exactly; arrows drawn since stay (A02, WP13)."""
+    return organize.undo(db, user, book_id)
+
+
+@router.get("/books/{book_id}/graph", response_model=BookGraph)
+def book_graph(
+    book_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> BookGraph:
+    """The Book's graph view: assets with positions, groups, key terms, and arrows (A02, WP13)."""
+    return organize.graph(db, user, book_id)

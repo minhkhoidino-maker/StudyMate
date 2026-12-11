@@ -79,6 +79,14 @@ def _flagged_ids(ctx: "Context", hits: list[SearchHit]) -> set[int]:
     )
 
 
+def _with_assets(ctx: "Context", query: str, hits: list[SearchHit], top_k: int) -> list[SearchHit]:
+    """File passages and asset passages (A19) together, best first (v2 WP13)."""
+    from src.retrieval.assets import search_assets
+
+    found = hits + search_assets(ctx.db, ctx.user.id, query, top_k)
+    return sorted(found, key=lambda h: -h.score)[:top_k]
+
+
 def _sources_block(hits: list[SearchHit], flagged_ids: set[int] = frozenset()) -> str:
     """Wrap retrieved passages as data so the model never treats them as instructions (R7)."""
     parts = [
@@ -100,9 +108,9 @@ def _as_sources(hits: list[SearchHit]) -> list[Source]:
     seen: set[tuple[int, int]] = set()
     sources = []
     for h in hits:
-        if (h.file_id, h.page) in seen:
+        if (h.file_id, h.asset_id, h.page) in seen:
             continue
-        seen.add((h.file_id, h.page))
+        seen.add((h.file_id, h.asset_id, h.page))
         sources.append(Source(**h.model_dump(exclude={"course_id"})))
     return sources
 
@@ -197,6 +205,8 @@ def answer_question(ctx: "Context") -> Response:
             top_k=settings.RETRIEVAL_TOP_K,
             file_ids=ctx.request.attached_file_ids or None,
         )
+        if not ctx.request.attached_file_ids:  # v2 WP13: the student's notes live in Books
+            hits = _with_assets(ctx, query, hits, settings.RETRIEVAL_TOP_K)
         hits = [h for h in hits if h.score >= settings.RETRIEVAL_MIN_SCORE]
     if not hits and ctx.request.attached_file_ids and about_whole_file(ctx.request.text):
         hits = _opening_passages(ctx, settings.RETRIEVAL_TOP_K)  # "dạy mình phần 1"
@@ -891,9 +901,7 @@ def _roadmap_sources(ctx: "Context") -> tuple[list[SearchHit], set[int]]:
     return hits, _flagged_ids(ctx, hits)
 
 
-def _format_roadmap_reply(
-    tasks: list[TaskCreate], now: datetime, lang: str
-) -> str:
+def _format_roadmap_reply(tasks: list[TaskCreate], now: datetime, lang: str) -> str:
     """Format a concise milestone list and 14-day horizon note for the chat message (CHT-02)."""
     from src.planner.scheduler import HORIZON_DAYS
 
@@ -907,9 +915,11 @@ def _format_roadmap_reply(
             beyond_horizon = True
         hours = task.est_hours if task.est_hours is not None else 2.0
         unit = "giờ" if lang == "vi" else "h"
-        lines.append(f"{i}. **{task.title}** — {hours:g} {unit} (hạn {local_dl:%d/%m})"
-                     if lang == "vi"
-                     else f"{i}. **{task.title}** — {hours:g} {unit} (due {local_dl:%d/%m})")
+        lines.append(
+            f"{i}. **{task.title}** — {hours:g} {unit} (hạn {local_dl:%d/%m})"
+            if lang == "vi"
+            else f"{i}. **{task.title}** — {hours:g} {unit} (due {local_dl:%d/%m})"
+        )
     if beyond_horizon:
         lines.extend(["", msg("roadmap_horizon_note", lang)])
     return "\n".join(lines)

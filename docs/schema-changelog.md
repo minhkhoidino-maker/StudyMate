@@ -3,6 +3,16 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.12, 2026-12-11 (Khôi, lead, with Claude Code): organize and asset search (WP13)
+
+No table change: the board is a JSON column, asset passages use the v2.0 `chunks.asset_id`.
+
+| Change | Why |
+|---|---|
+| `BoardState.undo` (stored, never returned) | The board and suggested arrows before Organize, for Undo (A02) |
+| `OrganizeResult`, `RelatedAsset`, `GraphNode`, `BookGraph` | Organize, related assets and the graph view (A02) |
+| `OrganizeProposal` | AI's arrows in the A02 check (A17); not returned by the API |
+
 ## v2.11, 2026-12-11 (Khôi, lead, with Claude Code): task link, study time, progress, timetable (WP12)
 
 One column (migration `f2a6c81d9e35`). Nothing is removed.
