@@ -192,9 +192,10 @@ def test_dont_know_is_wrong_and_earns_no_stars(signed_in: TestClient, monkeypatc
         user = db.scalars(select(UserRow)).one()
         row = record_answer(db, user, answer(asset["id"], 1, certainty=DONT_KNOW))
         assert row.credit == 0 and row.flags == ["dont_know"] and given == []
-        record_answer(db, user, answer(asset["id"], 1, certainty=NOT_SURE))
+        row = record_answer(db, user, answer(asset["id"], 1, certainty=NOT_SURE))
     [(action, inputs)] = given
-    assert action == StarAction.answer_correct and inputs["credit_weight"] == 0.5
+    assert action == StarAction.answer_correct and inputs["answer_id"] == row.id
+    assert row.credit_weight == 0.5
 
 
 def test_an_exam_goes_through_the_same_door(signed_in: TestClient) -> None:

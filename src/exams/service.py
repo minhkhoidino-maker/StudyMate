@@ -64,6 +64,7 @@ from src.models.schemas import (
     RubricScore,
     ShortAnswerGrade,
     Source,
+    StarAction,
     WeakExamCreate,
     WhyExplanation,
     WhyRequest,
@@ -1033,6 +1034,15 @@ def _log_answers(db: Session, attempt: AttemptRow, counted: list[Answer]) -> Non
     _rerate(db, user, db.get(ExamRow, attempt.exam_id))
 
 
+def _award_stars(db: Session, attempt: AttemptRow, asked: int) -> None:
+    """Stars for finishing the exam: its star value times the score (A15)."""
+    from src.progress import stars  # progress imports the exams
+
+    questions = len(_questions(db, attempt.exam_id, askable=True))
+    done = {"attempt_id": attempt.id, "asked": asked, "questions": questions}
+    stars.award(db, db.get(UserRow, attempt.user_id), StarAction.exam_finished, done)
+
+
 def _close(db: Session, attempt: AttemptRow) -> None:
     """Grade what is not graded yet, store the score and close the attempt (EXM-08).
 
@@ -1053,6 +1063,7 @@ def _close(db: Session, attempt: AttemptRow) -> None:
     attempt.submitted_at = utcnow()
     _mark_seen(db, list(graded))
     _log_answers(db, attempt, counted)
+    _award_stars(db, attempt, len(counted))
     reward = shop.reward_attempt(db, attempt.user_id, attempt.id, counted)
     attempt.reward = reward.model_dump(mode="json")
 

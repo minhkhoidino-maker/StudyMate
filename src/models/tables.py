@@ -91,6 +91,7 @@ class StudyPreferencesRow(Base):
     rest_weekdays: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R6
     rest_dates: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R6, ISO dates
     spare_share: Mapped[float] = mapped_column(Float, default=0.2)  # v2.0: R34
+    star_levels: Mapped[list] = mapped_column(JSON, default=list)  # v2.8: A04, StarLevels by date
 
 
 class UserAiKeyRow(Base):  # v1.11: the student's own AI key, encrypted (IDEA-005)

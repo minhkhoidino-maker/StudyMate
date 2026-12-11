@@ -13,13 +13,14 @@ from src.models.schemas import (
     EquipUpdate,
     PurchaseCreate,
     Shop,
+    StarProgress,
     TopicMastery,
     TopicState,
     Wallet,
     WeekProgress,
 )
 from src.models.tables import UserRow
-from src.progress import mastery, service, shop
+from src.progress import mastery, service, shop, stars
 
 router = APIRouter(tags=["progress"])
 
@@ -52,6 +53,16 @@ def get_mastery(
 ) -> list[TopicState]:
     """Mastery per asset the student answered questions on, weakest first (A08, WP07)."""
     return mastery.topic_states(db, user, course_id, book_id, weak_only)
+
+
+@router.get("/progress/stars", response_model=StarProgress)
+def get_stars(
+    start: date | None = None,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> StarProgress:
+    """Stars of a week with their labels, the levels and the streak (A15, A04, WP09)."""
+    return stars.progress(db, user, start)
 
 
 @router.get("/progress/courses", response_model=list[CourseProgress])

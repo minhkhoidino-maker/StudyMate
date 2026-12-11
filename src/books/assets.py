@@ -128,18 +128,12 @@ def _measure_and_reward(
 ) -> None:
     """Re-measure after every change (A01, S4) and give stars for the work (A15, S8). Stars for
     creating go only to the creator; stars are never taken back (Star note)."""
-    before = float((asset.measure or {}).get("completion_minutes", 0) or 0)
+    before = asset.measure
     result = measuring.measure_asset(db, asset, changed_by, seconds)
     asset.measure = result.model_dump(mode="json")
-    after, effort = result.completion_minutes, result.effort_factor
-    if asset.user_id != user.id:
-        return
-    if created:
-        done = {"asset_id": asset.id, "effort_factor": effort}
-        stars.award(db, user, StarAction.asset_created, done)
-    elif after > before:
-        done = {"asset_id": asset.id, "grew": after - before, "effort_factor": effort}
-        stars.award(db, user, StarAction.asset_grown, done)
+    if asset.user_id == user.id:
+        action = StarAction.asset_created if created else StarAction.asset_grown
+        stars.award(db, user, action, {"asset_id": asset.id, "before": before})
 
 
 # --- Seam S3: create ---------------------------------------------------------------------------

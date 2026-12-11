@@ -2865,6 +2865,38 @@ class StarEvent(Schema):  # v2.0: one reward (A15); never deleted (stars are eff
     created_at: datetime
 
 
+class StarLabel(str, Enum):  # v2.8: A04, what a day's or week's stars mean
+    low = "low"  # Chưa tập trung
+    normal = "normal"  # Bình thường; from here on a day keeps the streak
+    good = "good"  # Tốt
+    excellent = "excellent"  # Xuất sắc
+
+
+class StarLevels(Schema):  # v2.8: A04 thresholds of one student, in force from `since`
+    since: date
+    day: tuple[float, float, float]  # normal, good, excellent
+    week: tuple[float, float, float]
+
+
+class StarDay(Schema):  # v2.8
+    on_date: date
+    stars: float = Field(ge=0)
+    label: StarLabel
+    rest_day: bool = False  # never grows or breaks the streak
+
+
+class StarProgress(Schema):  # v2.8: GET /progress/stars (A15, A04)
+    start: date  # Monday
+    days: list[StarDay]
+    week_stars: float = Field(ge=0)
+    week_label: StarLabel
+    today: StarDay
+    total: float = Field(ge=0)
+    streak: int = Field(ge=0)  # days in a row that reached "normal"
+    day_levels: tuple[float, float, float]
+    week_levels: tuple[float, float, float]
+
+
 class AnswerLogCreate(Schema):  # v2.0: what record_answer (seam S7) receives
     source: AnswerSource
     question_id: int | None = None

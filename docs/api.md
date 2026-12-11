@@ -306,6 +306,7 @@ module endpoint** with the card's payload. One write path per object.
 | GET | /progress/week?start=YYYY-MM-DD | → WeekProgress (Monday first, `has_data`, `streak_days`) | PRG-01, DSH-06 | ✅ |
 | GET | /progress/topics | → list[TopicMastery] (`accuracy` null below 3 answers, last 30 days; reported answers and dropped questions are left out) | PRG-02 | ✅ |
 | GET | /progress/mastery | `?course_id=&book_id=&weak_only=` → list[TopicState], weakest first: mastery per asset the student answered questions on; `review_first` = the weak asset a weak topic builds on | A08 (WP07) | ✅ |
+| GET | /progress/stars?start | StarProgress: the stars of a week (Monday first) with a label per day and for the week, today, total, the streak, and the levels in force. Private to the student | A15, A04 (WP09) | ✅ |
 | GET | /progress/courses | → list[CourseProgress] | PRG-03 | ✅ |
 | GET | /progress/readiness | → list[CourseReadiness] (per course with exams: `percent` = mean level over the course's question topics, a topic without answers counts 0; null before the first answer; `weakest` = up to 3 answered topics; exams without a course form the last row) | PRG-05 | ✅ |
 | GET | /progress/wallet | → Wallet (coins, answer streak, owned items, `equipped` skins, last 10 coin events) | PRG-06, PRG-08 | ✅ |

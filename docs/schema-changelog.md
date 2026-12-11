@@ -3,6 +3,13 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.8, 2026-12-11 (Khoa, M4, with Claude Code): stars and milestones (WP09). Not reviewed yet
+
+| Change | Why |
+|---|---|
+| `study_preferences.star_levels` (JSON, migration `c3a1f0d92e47`) | Each student's levels by date (A04): new levels never change the label of an old day |
+| `StarLabel`, `StarLevels`, `StarDay`, `StarProgress` | `GET /progress/stars` |
+
 ## v2.7, 2026-12-11 (Khoa, M4, with Claude Code): exams from Books (WP08). Not reviewed yet
 
 No table change. `Source` is the only shape that gets looser.

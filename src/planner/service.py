@@ -27,6 +27,7 @@ from src.models.schemas import (
     SessionStatus,
     SessionUpdate,
     SlotKind,
+    StarAction,
     StudyPlan,
     StudyPreferences,
     StudySession,
@@ -670,6 +671,10 @@ def update_session(
         task.hours_done = round(max(task.hours_done + (after - before) / 60, 0), 2)
         if task.status == TaskStatus.todo.value and task.hours_done > 0:
             task.status = TaskStatus.in_progress.value
+        if status == SessionStatus.done:
+            from src.progress import stars  # progress imports the planner
+
+            stars.award(db, user, StarAction.mission_done, {"session_id": row.id})
     db.commit()
     return row
 

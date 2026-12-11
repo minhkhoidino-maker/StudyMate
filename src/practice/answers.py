@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from src.books.assets import get_asset_for
 from src.core.errors import AppError
 from src.db import utcnow
+from src.exams.difficulty import from_elo, level_of
 from src.models.schemas import AnswerFlag, AnswerLogCreate, Certainty, QuestionType, StarAction
 from src.models.tables import AnswerLogRow, AssetRow, BookRow, MasteryStateRow, QuestionRow, UserRow
 from src.practice import luck, mastery
@@ -106,7 +107,10 @@ def record_answer(
         expected=expected,
     )
     if state is not None and weight > 0:
+        was_weak = state.weak
         _learn(state, question, credit, qtype, weight, data.certainty)
+        if was_weak and not state.weak:
+            stars.award(db, user, StarAction.weak_cleared, {"asset_id": asset.id})
         state.book_id, state.course_id = values["book_id"], values["course_id"]
     values |= {"credit": credit, "source": data.source.value}
     values["certainty"] = data.certainty.value if data.certainty else None
@@ -116,8 +120,12 @@ def record_answer(
     db.add(row)
     db.flush()
     if credit > 0 and AnswerFlag.rapid_guess not in flags:
-        done = {"answer_id": row.id, "credit": credit, "credit_weight": weight}
-        stars.award(db, user, StarAction.answer_correct, done | {"difficulty": difficulty})
+        if question is not None:
+            level = level_of(from_elo(difficulty))
+        else:
+            level = ((asset.measure if asset else None) or {}).get("difficulty_level", 3)
+        done = {"answer_id": row.id, "level": level}
+        stars.award(db, user, StarAction.answer_correct, done)
     if commit:
         db.commit()
     return row
