@@ -3429,5 +3429,60 @@ class BookGraph(Schema):  # v2.12: GET /books/{id}/graph (A02, Q4 Workplace)
     clusters: list[BoardCluster] = []
 
 
+
+# --- v2.13: WP14 Lecture module (A12) ---
+
+
+class LectureCreate(Schema):  # v2.13: POST /lectures, from the Book button or the butler
+    book_ids: list[int] = Field(min_length=1, max_length=10)  # Books of one Course
+    title: str | None = Field(None, min_length=1, max_length=200)  # default: the first Book's name
+    scope: LectureScope = LectureScope.personal
+
+
+class LectureUpdate(Schema):  # v2.13
+    title: str | None = Field(None, min_length=1, max_length=200)
+    schedule: bool | None = None  # the switch on the lecture page (R21c)
+
+    _no_null = field_validator("title", "schedule")(_not_null)
+
+
+class LessonUpdate(Schema):  # v2.13: the student marks a lesson done (or not)
+    status: LectureLessonStatus
+
+
+class LectureUnitView(Schema):  # v2.13
+    unit: LectureUnit
+    lessons: list[LectureLesson]
+    done: bool  # every lesson done; the unit quiz never blocks it
+    needs_practice: bool = False  # no quiz or flash card asset: take the unit quiz
+
+
+class LectureView(Schema):  # v2.13: GET /lectures/{id}
+    lecture: Lecture
+    units: list[LectureUnitView]
+    gaps: list[str] = []  # concepts used but never explained (A12 step 4), not filled yet
+    written_asset_ids: list[int] = []  # assets the lecture wrote for gaps (marked `lecture`)
+    broken_arrows: int = Field(0, ge=0)  # prerequisite arrows broken to end a cycle
+
+
+class ExplainRequest(Schema):  # v2.13: "I don't understand this spot" → AI column note
+    asset_id: int
+    selection: str = Field(min_length=1, max_length=2000)
+    question: str = Field("", max_length=500)
+
+
+class GuidedHintRequest(Schema):  # v2.13: guided solving on one question
+    question_id: int
+    step: int = Field(1, ge=1, le=3)  # 1 hint, 2 partial step, 3 full solution
+
+
+class GuidedHint(Schema):  # v2.13
+    question_id: int
+    step: int = Field(ge=1, le=3)
+    text: str
+    final: bool  # step 3: the full solution
+    by_ai: bool
+
+
 for _model in (StudyPlan, StudySession, Task, WorkItem, DailyProgress, WeeklyProgress):  # v2.0
     _model.model_rebuild()

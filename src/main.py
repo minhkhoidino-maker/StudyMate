@@ -17,6 +17,7 @@ from src.core.http_security import CsrfMiddleware, SecurityHeadersMiddleware
 from src.courses.router import router as courses_router
 from src.db import init_db
 from src.exams.router import router as exams_router
+from src.lecture.router import router as lecture_router
 from src.library.router import router as library_router
 from src.notifications.router import router as notifications_router
 from src.planner.router import router as planner_router
@@ -50,6 +51,7 @@ for router in (
     courses_router,
     books_router,
     assets_router,
+    lecture_router,
     planner_router,
     library_router,
     exams_router,

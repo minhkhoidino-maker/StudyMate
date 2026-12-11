@@ -3,6 +3,17 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.13, 2026-12-11 (Khôi, lead, with Claude Code): Lecture module (WP14)
+
+No table change: the lecture tables came in v2.0; gaps are computed when a lecture is read.
+
+| Change | Why |
+|---|---|
+| `LectureCreate`, `LectureUpdate`, `LessonUpdate` | Make a lecture, rename it, switch its scheduling, mark a lesson (A12) |
+| `LectureUnitView`, `LectureView` | A lecture with its units, lessons, open gaps and the assets it wrote |
+| `ExplainRequest` | "I don't understand this spot" → AI column note with the highlight |
+| `GuidedHintRequest`, `GuidedHint` | Guided solving: hint → partial step → full solution |
+
 ## v2.12, 2026-12-11 (Khôi, lead, with Claude Code): organize and asset search (WP13)
 
 No table change: the board is a JSON column, asset passages use the v2.0 `chunks.asset_id`.

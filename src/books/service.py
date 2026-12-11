@@ -315,7 +315,9 @@ def schedulable_work(db: Session, user: UserRow) -> list[WorkItem]:
                 total=round(minutes + finished.get(book.id, 0)),
             )
         )
-    return items
+    from src.lecture.service import as_work  # the lecture module reads the books
+
+    return as_work(db, user, items)  # a scheduled lecture plans its Books in lecture order
 
 
 def _strengths(db: Session, user: UserRow) -> dict[int, float]:

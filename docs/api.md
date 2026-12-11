@@ -76,7 +76,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | RATE_LIMITED | 429 | Too many guest sign-ups from one address (`GUEST_PER_HOUR`) or chat messages per minute (`CHAT_PER_MINUTE`), or AI key saves / tests / model switches per user per hour (`AI_KEY_CHECKS_PER_HOUR`); `details.retry_after_s` |
 | LLM_UNAVAILABLE | 503 | AI timeout/quota/network after retry (UI shows fallback message) |
 | LLM_BAD_OUTPUT | 502 | AI output invalid after retry |
-| AI_UNAVAILABLE | 503 | Reading an answer photo failed because the AI is off or failed; the student types the answer (EXM-25) |
+| AI_UNAVAILABLE | 503 | Reading an answer photo failed because the AI is off or failed; the student types the answer (EXM-25). Also "explain this spot" in a lecture without AI (v2 WP14) |
 | INTERNAL_ERROR | – | Only as the `code` of an `error` event on `POST /chat/stream`, when the server failed after the stream had started (the HTTP status was already 200; CHT-01, ADR 0014) |
 | NOT_IMPLEMENTED | 501 | Stub endpoint |
 | BAD_REQUEST | 400 | A request the framework rejects before any endpoint runs (e.g. a body that is not JSON) |
@@ -175,6 +175,26 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | POST | /books/{id}/links | AssetLinkCreate → AssetLink 201: both assets in that Book else `404`; the same two assets and kind again updates the label | AST (WP04) | ✅ |
 | DELETE | /links/{id} | → 204 | AST (WP04) | ✅ |
 | POST | /sessions/{id}/note | SessionNoteCreate → Asset 201: the "Session note" button after a mission makes a Text box (time + note) in the mission's Book or its task's linked Book; neither → `422 VALIDATION_ERROR` | AST (WP04) | ✅ |
+
+## Lectures (v2 WP14, A12; owner: Khôi)
+
+A lecture teaches one or several Books of one Course from the basics to the hard parts: Lecture → units → lessons. The old chat lesson mode stays until WP20.
+
+| Method | Path | Body → Response | UC | Status |
+|---|---|---|---|---|
+| POST | /lectures | LectureCreate (`book_ids` 1–10 of one Course, else `422`; `title`, `scope`) → LectureView 201. Order: prerequisite arrows first (stored ones and A02's suggestions), then easier before harder, weak topics earlier, then file order; a cycle is broken at its weakest arrow (`broken_arrows`). Units follow the A02 groups (split above 180 min), lessons 20–60 measured minutes. A concept several assets use but none explains (`gaps`) is first filled by an asset of another Book of the Course that explains it; with AI on, AI writes at most 3 short Text boxes for the rest (`created_by` lecture, kept only when they explain the concept, listed in `written_asset_ids`) | A12 (v2 WP14) | ✅ |
+| GET | /lectures?book_id= | → list[Lecture], newest first; `book_id` = lectures that use that Book | A12 | ✅ |
+| GET | /lectures/{id} | → LectureView: `units` (each with `lessons`, `done` when all lessons are done, `needs_practice` without a quiz or flash card), open `gaps`, `lecture.changes` = what the last rebuild changed ("new: …", "changed: …", "removed: …"); another student's → `404` | A12 | ✅ |
+| PATCH | /lectures/{id} | LectureUpdate (`title`, `schedule`) → LectureView; the switch replans (R21c) | A12, R21c | ✅ |
+| DELETE | /lectures/{id} | → 204; its assets stay in their Books | A12 | ✅ |
+| POST | /lectures/{id}/rebuild | → LectureView: build again now. It also happens on its own (lazy job `lecture.rebuild`) after an asset of its Books is added, edited or trashed; done lessons stay done unless their assets changed since (then `status` todo, `changed` true) | A12 step 7 | ✅ |
+| PATCH | /lessons/{id} | LessonUpdate (`status` done / todo) → LectureLesson; stars for the lesson and, when all lessons of the unit are done, for the unit (A15) | A12, A15 | ✅ |
+| POST | /units/{id}/quiz | → Exam 201: 5 questions from the unit's assets (A07, more on weak assets), taken like any exam (A16 grading, A15 stars, A08 weak points); never blocks the unit; `NOT_ENOUGH_CONTENT` 422 when the unit is too short | A12 unit quiz | ✅ |
+| POST | /lectures/{id}/cram | → Exam 201: 10 questions before the Course's next exam: the lecture's weak assets first, then the assets the exam task links to, then the rest | A12 cram drill | ✅ |
+| POST | /lectures/guided-hint | GuidedHintRequest (`question_id`, `step` 1–3) → GuidedHint: 1 a hint, 2 a partial step, 3 the full solution (`final`). AI writes steps 1–2 when on (`by_ai`); a hint that gives the answer away is replaced by the rule hint. A question of another student → `404` | A12 guided solving | ✅ |
+| POST | /lectures/explain | ExplainRequest (`asset_id`, `selection` from the asset's text, `question`) → Asset with a new AI-column note (`highlight` = the spot); the content never changes. Selection not in the asset → `422`; AI off or failing → `503 AI_UNAVAILABLE` | A12 step 8 | ✅ |
+
+A lecture with `schedule` on, whose Books include one chosen for scheduling (and `auto_lecture_schedule` on), replaces those Books' work in the plan by one piece of work in lecture order (missions of kind `lesson`), without the lessons already done (seam S5).
 
 ## Schedule & dashboard (owner: member 2)
 
