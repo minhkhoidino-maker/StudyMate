@@ -6,10 +6,10 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | free — waiting for the next runner (Khôi or Khoa) |
+| **Baton** | Khôi — Claude Code (Opus 5.5) — since 2026-12-11 15:10 |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
 | **Last checkpoint** | WP02 done — `f4dc53e` — 2026-12-11 |
-| **WP in progress** | WP03 Books + Courses (not started) |
+| **WP in progress** | WP03 Books + Courses (doing) |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | yes (target: WP01–03 done by 2026-12-11 20:00) |
 
