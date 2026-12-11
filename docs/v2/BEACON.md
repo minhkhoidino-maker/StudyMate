@@ -8,19 +8,18 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP16 done — `cbceddc` — 2026-12-11 23:30 |
-| **WP in progress** | WP17 Sharing |
+| **Last checkpoint** | WP17 done — `416f362` — 2026-12-11 23:45 |
+| **WP in progress** | WP18 Live co-editing (not started) |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–16 done by 23:30 (target 13–17 by 16:00 tomorrow) |
+| **On the timeline?** | ahead: WP01–17 done by 23:45 (target 13–17 by 16:00 tomorrow) |
 
 ## WP in progress: checklist
-WP17 — Sharing (plan section 4, WP17). Spec: `02 Core objects/Book.md` "Sharing — edit together". Draft written, not wired: `src/books/sharing.py` (roles, invite, set role, remove / leave, hand-over to the longest editor, account deletion hook, member's own schedule choice).
-- [ ] Error codes `ALREADY_MEMBER` 409, `NO_EDITOR` 409 in docs/api.md (the frozen error-code test fails until they are)
-- [ ] Seam S2 with roles: `get_book_for` uses `sharing.allowed` (view: any member, edit: owner + editors, owner: owner); `list_books` shows member Books; every `BookRow.user_id == user.id` read check (13 places: assets, search, quiz pool, lecture, planner S5, butler…) becomes "visible to the user" where a member should see it, owner-only where it must stay
-- [ ] Each member separately: S5 schedules a shared Book for a member when their own `BookMember.schedule` is on; stars, progress, weak points stay per user; stars for creating an asset only to its creator (already)
-- [ ] A shared lecture (`scope` shared) is visible to the Books' members; a personal one only to its maker
-- [ ] `delete_account` hands shared Books to the longest-standing editor first
-- [ ] Routes `/books/{id}/members…`, tests (roles, viewer cannot edit, hand-over, account deletion, member schedule, another student still 404), docs, changelog, LOGBOOK, commit, WP17 → done, WP18 → doing with its checklist
+WP18 — Live co-editing (plan section 4, WP18). Spec: `02 Core objects/Book.md` "Live co-editing", D13 (both steps, nothing waits). Nothing written yet.
+- [ ] New dependencies (AGENTS §2): `pycrdt` / `pycrdt-websocket` for step 2; write the reason in the LOGBOOK row; check they install on Python 3.12–3.13 and on Windows before building on them
+- [ ] Step 1 — WebSocket `/api/v1/books/{id}/live` (cookie auth, S2 role check: viewers receive, editors / owner send): soft lock per asset (lock, heartbeat, release, lock expires), every asset change pushed to the other members at once
+- [ ] Step 2 — CRDT merge for Text box assets with `pycrdt` (Yjs-compatible updates); the merged text saves a normal asset version (measure, stars to the creator only); test with a Python client (the Yjs client comes with the new UI)
+- [ ] No background workers (ADR 0005): connection state in memory per process; say so in the docs and limitations
+- [ ] Tests (two clients editing, lock refused to the second, lock expiry, viewer cannot send, outsider refused, CRDT merge of two concurrent edits), docs, changelog, LOGBOOK, commit, WP18 → done, WP19 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -42,8 +41,8 @@ WP17 — Sharing (plan section 4, WP17). Spec: `02 Core objects/Book.md` "Sharin
 | 14 | Lecture module | done | `7723a6f` | `src/lecture/` (pattern, service, router), `/lectures`, `/lessons/{id}`, `/units/{id}/quiz`. Old chat lesson mode NOT moved: it goes with the WP20 removals (its frozen tests untouched). Left: "next" arrows on the whiteboard, AI refining assets on copies, AI order check |
 | 15 | Quiz game (FSRS) | done | `cd94260` | `src/practice/{fsrs,picker,quiz,quiz_router}.py`, `/quiz…`; due cards → review missions `cards:{book}`. Left: per-question timer is only a flag (the UI times it); quiz answers feed readiness through mastery only; AI help in making sessions not used (rules only) |
 | 16 | Butler | done | `cbceddc` | `src/butler/` (catalogue S11, service, router), `/butler…`; graded work allowed (policy rewrite); frozen + eval changes per D14 / D23 listed in LOGBOOK row 201. Old chat cards (CHT-02) stay until WP20; CHT-10/11/12 removal moved to WP20. Left: AI-written plan descriptions (template now), suggestion on/off switch |
-| 17 | Sharing | doing | | |
-| 18 | Live co-editing (soft lock + CRDT) | todo | | |
+| 17 | Sharing | done | `416f362` | `src/books/sharing.py`; S2 with roles; `/books/{id}/members`, `/my-schedule`; hand-over on leave / account deletion. Left: invite accept / decline step (members are added at once), member avatars on the card |
+| 18 | Live co-editing (soft lock + CRDT) | doing | | |
 | 19 | OCR (PaddleOCR + VietOCR) | todo | | |
 | 20 | A23 notifications + removals | todo | | show the removal list to the human first |
 | 21 | Benchmarks, reports, final PR | todo | | |
@@ -54,7 +53,7 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | Seam | Status |
 |---|---|
 | S1 `asset_text` | done (`src/books/assets.py`) |
-| S2 `get_book_for` | done, owner-only (roles in WP17) |
+| S2 `get_book_for` | done with roles (WP17): view / edit / owner |
 | S3 `create_asset` | done (`src/books/assets.py`) |
 | S4 `measure` | done (`src/books/measure.py`, with the student's data: `measuring.measure_asset`) |
 | S5 `schedulable_work` | done (`src/books/service.py`); lessons come in WP14 |
@@ -101,3 +100,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 21:55 | Khôi (Claude Code) | (same runner, continues) | WP14 done; WP15 started | `7723a6f` | Full pytest with the stub: 1783 passed, 5 skipped; ruff clean | WP15 checklist, first item | `schedulable_work` now ends with `lecture.service.as_work` (a scheduled lecture replaces its Books' work item); the lecture rebuild is a lazy job |
 | 2026-12-11 22:05 | Khôi (Claude Code) | next runner | WP15 done; WP16 checklist written, not started | `cd94260` | Full pytest with the stub: 1793 passed, 5 skipped; ruff clean | WP16 checklist, first item: read `src/chat/`, `src/orchestrator/`, `src/planner/chat_actions.py` | WP16 touches many frozen chat tests: change only those ADR 0020 lists. New since WP12: lazy jobs `planner.first_plan`, `a06_retry`, `a18_*`, `a02_ai_check`, `a19_index`, `lecture.rebuild`, `quiz.prepare` |
 | 2026-12-11 23:30 | Khôi (Claude Code) | (same runner, continues) | WP16 done; WP17 started | `cbceddc` | Full pytest with the stub: 1809 passed, 5 skipped; ruff clean | WP17 checklist, first item | graded work is no longer declined anywhere (only live-exam cheating); `src/books/sharing.py` is an uncommitted draft whose two error codes break the frozen error-code test until documented |
+| 2026-12-11 23:45 | Khôi (Claude Code) | next runner | WP17 done; WP18 checklist written, not started | `416f362` | Full pytest with the stub: 1817 passed, 5 skipped; ruff clean | WP18 checklist, first item: try installing `pycrdt` | to see a member's Books use `sharing.visible_book_ids(user)`; `get_book_for(..., need)` is the only role check |
