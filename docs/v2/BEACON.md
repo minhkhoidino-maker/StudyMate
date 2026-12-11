@@ -6,24 +6,23 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | **Khoa** (Claude Code, Opus 5.5) since 2026-12-11 15:38 |
+| **Baton** | **Khoa** (Claude Code, Opus 5.5), paused 2026-12-11 16:25 near the token limit. Khôi may take over: agree in chat first, then change this line |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP04 done — `262037b` — 2026-12-11 |
-| **WP in progress** | WP05 File → Book + web course → Book (doing) |
+| **Last checkpoint** | WP05 done — `cedd22f` — 2026-12-11 16:20 |
+| **WP in progress** | WP06 measure + blend + effort (checklist ready, no code yet) |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–04 done by 15:35 (target was WP01–03 by 20:00); next target WP04–07 by 2026-12-12 02:00 |
+| **On the timeline?** | ahead: WP01–05 done by 16:20; next target WP04–07 by 2026-12-12 02:00 |
 
 ## WP in progress: checklist
-WP05 — File → Book (A13) + web course → Book (plan section 4, WP05). Spec: `docs/v2/04 Algorithms/A13 File to Book conversion.md`, `docs/v2/01 Four questions/Q1 Information.md` ("has a file" dialog)
-- [ ] Read first: `src/library/parsing.py` (PDF/DOCX/PPTX/ODP/TXT/MD/code + images), `src/library/service.py` (allowed types, size + quota checks, cp1258 decoding, background processing), `src/orchestrator/course.py` + `src/ai/prompts/course_from_web.md`, `src/books/assets.py` (S3 `create_asset`)
-- [ ] **MOVE** parsing into `src/books/parsing.py` (keep `src/library/parsing.py` importing from it until WP20 removes the Library) — library tests must stay green
-- [ ] `src/books/convert.py` (A13, pure functions): heading tree (font-size clustering for PDF, styles for DOCX, slide titles for PPTX/ODP, `#` for MD), cut into pieces, pick a format per piece (Q&A pattern → quiz; term: definition list → flash cards; code → text with a code block; image → image asset), keep source pages and order; confidence per piece; referee hook (S6) for low-confidence splits
-- [ ] New types: XLSX / CSV (columns → flash cards or quiz or a table as text), IPYNB (markdown cells → text, code cells → code blocks), ODT (like DOCX). New dependency `openpyxl` only if not already installed (write the reason in the LOGBOOK)
-- [ ] Upload endpoint `POST /books/upload` (multipart: file + `mode` = new_book / into_book / merge_asset, + `book_id` / `asset_id`): checks extension, size and quota (reuse library limits); the original file is saved as a StoredFile with `book_id` (kept, downloadable, cited); Book `source=file`; Course → Unsorted if none
-- [ ] Web course → Book: `src/orchestrator/course.py` saving changed to create a new Book (`source=web_course`), one Text asset per chapter, sources as Links (the chat card keeps working)
-- [ ] Tests `tests/books/test_convert.py` (pure split + format pick on small fixtures, no text lost) and `tests/books/test_upload.py` (the 3 modes, 404/415/413 errors); library frozen tests moved only if they must (ADR 0020 list, LOGBOOK)
-- [ ] Small benchmark `eval/v2/` (split by headings vs split by page on the sample files in `eval/corpus`), report with limitations; `docs/api.md`
-- [ ] Commit, push, WP05 → done, WP06 → doing with its checklist
+WP06 — A01 measure + A10 blend + A21 part 1 (plan section 4, WP06). Specs: `docs/v2/04 Algorithms/` A01, A10, A21 (part 1 only). Written new, not from the old m2/m4 branches (Khoa, 2026-12-11).
+- [ ] Read first: `src/books/measure.py` (stub, seam S4), `_measure_and_reward` in `src/books/assets.py` (its only caller), `AssetMeasure` / `UserRating` in `schemas.py`, `normalize` / `key_words` in `src/exams/grading.py`, weights already in `src/books/convert.py` (`W_FORMULA`, `W_CODE_LINE`, `W_TABLE_CELL`: move them to one place)
+- [ ] A01 in `src/books/measure.py` (pure): units → length → difficulty → complexity → minutes → levels 1–5 + confidence; re-measure after every edit, never on a rename
+- [ ] Decide where the personal time factor and the A10 bias per user are stored: no column exists yet (a table change needs a migration + changelog row)
+- [ ] A10 blend in its own pure module: 1 : 1 start, weight × confidence, bias only from confident measurements; blend again when the student rates
+- [ ] A21 part 1: gibberish, junk, copy of own asset, big paste, made by AI / file → `effort_factor`, stored in the measure and passed to `stars.award`
+- [ ] Referee for A01 in shadow mode (no metric yet). An upload can make 20 assets at once: do not send 20 AI calls in one request
+- [ ] Tests (spec lists them) + small labelled set and report `eval/v2/reports/A01.md`; `docs/api.md` if a response changes
+- [ ] Commit, push, WP06 → done, WP07 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -33,8 +32,8 @@ WP05 — File → Book (A13) + web course → Book (plan section 4, WP05). Spec:
 | 02 | AI referee + No-AI + Claude default + lazy jobs | done | `f4dc53e` | No-AI = `src/ai/mode.py` + `DisabledClient`; jobs run from GET /notifications |
 | 03 | Books + Courses | done | `c611fe9` | `src/books/`; timetable import → Courses NOT built (see Questions) |
 | 04 | Assets | done | `262037b` | `src/books/assets.py` + `assets_router.py` |
-| 05 | File → Book + web course → Book | doing | | |
-| 06 | A01 measure + A10 blend + A21 part 1 | todo | | |
+| 05 | File → Book + web course → Book | done | `cedd22f` | `src/books/` structure (read) → convert (cut) → upload (save); report `eval/v2/reports/A13.md` |
+| 06 | A01 measure + A10 blend + A21 part 1 | doing | | |
 | 07 | Answer pipeline: A16 + A21 part 2 + A08 | todo | | Khoa: push `m4/exm-20-bkt-elo` first if it exists |
 | 08 | A07 questions + exams from Books + A09 | todo | | |
 | 09 | A15 stars + A04 milestones | todo | | |
@@ -72,6 +71,9 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | When | Who asked | Question | Answer |
 |---|---|---|---|
 | 2026-12-11 | Khôi's AI (WP03) | The vault says "importing the class timetable also creates the Courses it names", but the code has **no timetable import** (only the free-time grid, where a class slot's `label` is a room or note, not a Course name). Build a CSV/form timetable import that creates Courses, and in which WP? | open — ask the lead |
+| 2026-12-11 | Khoa's AI (WP05) | The A13 diagram says a file added to a Book makes "one asset", Q1 says the dialog creates an Asset. A long file as one asset breaks `PIECE_MAX`, so `into_book` makes one asset per piece. OK? | open — ask the lead (built as several assets) |
+| 2026-12-11 | Khoa's AI (WP05) | Khoa wants to keep the schedule's plan preview ("plan changed" bar); ADR 0020 / R44 remove it. Which one wins? | open — Khoa and Khôi decide before WP10 |
+| 2026-12-11 | Khoa | Reuse the code of the old m2/m4 branches (BKT, flash cards, FSRS …) in v2? | No: v2 code is written new from the vault, to avoid conflicts. The "push old branches first" notes of WP07 / WP15 no longer apply |
 
 ## Hand-off log (newest last)
 | When | From | To | WP + checklist position | Last commit | Tests | Exact next step | Traps |
@@ -82,3 +84,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 15:20 | Khôi (Claude Code) | (same runner, continues) | WP03 done; WP04 started | `c611fe9` | full suite green after WP03; ruff clean | WP04 checklist | Books reuse NOT_FOUND / VALIDATION_ERROR only (a frozen test requires every error code to be in docs/api.md); seam stubs: `src/progress/stars.py` (S8), `src/books/measure.py` (S4) |
 | 2026-12-11 15:35 | Khôi (Claude Code) | next runner | WP04 done; WP05 checklist written, not started | `262037b` | full suite green after WP04; ruff clean | WP05 checklist, first item: read src/library/parsing.py | create_asset accepts enum or plain string for created_by / changed_by; asset measure stays empty until WP06 (card shows 0 min); stars.award is called on create/grow but gives nothing until WP09; open question about the timetable import is still in Questions |
 | 2026-12-11 15:40 | Khôi (Claude Code) | **Khoa** | WP05 not started; checklist ready | (this commit) | full suite green at `511857e` | Khoa: `git fetch origin` → `git switch v2` → `git pull`, then give `docs/v2/INSTRUCTIONS.md` to your AI; start the WP05 checklist | push your old branches `m4/exm-20-bkt-elo`, `m4/schema-flashcards`, `m4/exm-14-fsrs` if they exist (needed in WP07 / WP15); put the team `ANTHROPIC_API_KEY` in your own `.env` (never commit it); delete an old `data/studymate.db` or run `alembic stamp bebb83125cdf` + `alembic upgrade head` |
+| 2026-12-11 16:25 | Khoa (Claude Code) | next runner (Khoa after the limit resets, or Khôi) | WP05 done; WP06 checklist written, not started | `cedd22f` | full suite green after WP05 (1461 passed, 5 skipped, 11 min); ruff clean | WP06 checklist, first item: read `src/books/measure.py` and its caller | run `pip install -r requirements.txt` (openpyxl is new); the parser now lives in `src/books/parsing.py`; the chat card still saves the web course to the Library until the new UI calls `POST /books/from-course`; uploads convert inside the request (about 10 s for a 21-page PDF full of pictures) |
