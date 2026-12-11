@@ -6,33 +6,34 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | Khôi — Claude Code (Opus 5.5) — since 2026-12-11 |
+| **Baton** | free — waiting for the next runner (Khôi or Khoa) |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP01 done — `f85d5eb` — 2026-12-11 |
-| **WP in progress** | WP02 AI referee + No-AI + Claude default + lazy jobs (not started) |
+| **Last checkpoint** | WP02 done — `f4dc53e` — 2026-12-11 |
+| **WP in progress** | WP03 Books + Courses (not started) |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | yes (target: WP01–03 done by 2026-12-11 20:00) |
 
 ## WP in progress: checklist
-WP02 — AI referee + No-AI switch + Claude default + lazy jobs (plan section 4, WP02)
-- [ ] Read first: `src/ai/llm.py` (`get_llm`, tiers, `HARD_LLM_*`), `src/ai/openai_compat.py` (`AnthropicClient` already exists), `src/core/config.py`, `src/notifications/service.py` (today's lazy pattern), `src/auth/ai_usage.py`
-- [ ] `src/referee/__init__.py` + `src/referee/service.py`: `review(db, user, algorithm, input, result, confidence, ai_call, hard_checks, metric, tolerance)` → `RefereeDecision` (add the schema to `schemas.py` in a small `schema:` commit). Runs AI **only when confidence < `REFEREE_CONFIDENCE_THRESHOLD`** (new setting, start 0.6), AI available and No-AI off (D7); same result → `confirmed`; hard checks fail → `kept_algorithm`; metric better by `REFEREE_MARGIN` (5 %) → `used_ai`; no metric → `shadow`; timeout → `timeout`; every case writes `RefereeLogRow`
-- [ ] `referee.win_rates(db, algorithm)` → AI win share per confidence bucket (0–0.2 … 0.8–1)
-- [ ] `ai_available(user)` in `src/ai/llm.py`: False when `user.ai_enabled` is False or no usable key; every AI entry point checks it
-- [ ] Claude default: `LLM_PROVIDER` default `anthropic` in config/.env.example; quick tier = `claude-haiku-5-5`, long tier = `claude-sonnet-5-5` (settings, not hard-coded); Gemini + stub stay; tests stay on `stub`
-- [ ] No-AI switch through `PATCH /api/v1/auth/me` (`UserUpdate.ai_enabled`); `UserPublic.ai_enabled` returned; test that AI calls are refused when off
-- [ ] `src/core/jobs.py`: lazy job registry (`register(name, fn, every)`, `run_due(db, user)`), called from one FastAPI dependency at the start of a request; per-user last-run guard (in memory is fine, jobs must be idempotent) (D8)
-- [ ] Tests in `tests/referee/` and `tests/core/test_jobs.py` (stub provider, no network)
-- [ ] `docs/api.md` (No-AI switch), `docs/v2/BEACON.md` seams S6 → done
-- [ ] Commit, push, WP02 → done, WP03 → doing with its checklist
+WP03 — Books + Courses (plan section 4, WP03). Spec: `docs/v2/02 Core objects/Book.md`
+- [ ] Read first: `src/courses/router.py` (+ how Course rows are owned), `src/library/router.py` / `service.py` (the `owned_file` / 404 pattern to copy), `src/core/errors.py`, `docs/api.md` Courses section
+- [ ] `src/books/__init__.py`, `service.py`, `router.py`; mount the router in `src/main.py` (one line)
+- [ ] Seam **S2** `get_book_for(db, user, book_id, need="view"|"edit"|"owner")` — owner-only for now (roles come in WP17); trashed Books → 404 except for restore; another user's Book → `404 NOT_FOUND`
+- [ ] "Unsorted" Course: `unsorted_course(db, user)` creates it on demand (`CourseRow.unsorted = True`, code "UNS"); `BookCreate.course_id = None` → it; a course_id of another user → 404
+- [ ] Endpoints: `POST /books`, `GET /books` (filters: `course_id`, `status`, `include_deleted=false`; sorted by deadline then created), `GET /books/{id}`, `PATCH /books/{id}`, `DELETE /books/{id}` (→ trash: `deleted_at`), `POST /books/{id}/restore`, `POST /books/{id}/done` (status done, `finished_at`), `GET /books/{id}/card` → card summary (new schema `BookCard` in a `schema:` commit: assets count, minutes left from asset measures (0 until WP06), stars total, linked tasks count, % assets done, scheduled, members count)
+- [ ] Status rule: deadline passed and not done → `late` (computed on read and stored; late never changes stars); done/late Books stay editable
+- [ ] Archived Course → its Books hidden from `GET /books` unless `include_archived=true`, never scheduled
+- [ ] Lazy job (WP02 `src/core/jobs.py`): purge Books in the trash for more than 30 days (`every=timedelta(hours=6)`), deleting their assets (cascade)
+- [ ] Tests `tests/books/test_books_api.py`: create with/without course, Unsorted reused, 404 for other user, trash + restore + purge job, done/late, card numbers, archived course hidden, validation (naive deadline 422)
+- [ ] `docs/api.md` new "Books (v2)" section; error codes used listed; LOGBOOK row at hand-off
+- [ ] Commit, push, WP03 → done, WP04 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
 |---|---|---|---|---|
 | 00 | Repo checkpoint: vault, plan, beacon, instructions, ADR 0020 | done | `ef85d64` | |
 | 01 | Schema v2 | done | `f85d5eb` | `MasteryState` = the vault's TopicMastery (name clash); v2.0 in schema-changelog |
-| 02 | AI referee + No-AI + Claude default + lazy jobs | doing | | |
-| 03 | Books + Courses | todo | | |
+| 02 | AI referee + No-AI + Claude default + lazy jobs | done | `f4dc53e` | No-AI = `src/ai/mode.py` + `DisabledClient`; jobs run from GET /notifications |
+| 03 | Books + Courses | doing | | |
 | 04 | Assets | todo | | |
 | 05 | File → Book + web course → Book | todo | | |
 | 06 | A01 measure + A10 blend + A21 part 1 | todo | | |
@@ -62,7 +63,7 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | S3 `create_asset` | — |
 | S4 `measure` | stub |
 | S5 `schedulable_work` | — |
-| S6 `referee.review` | in progress (WP02) |
+| S6 `referee.review` | done (`src/referee`) |
 | S7 `record_answer` | — |
 | S8 `stars.award` | stub |
 | S9 `weak_topics` | — |
@@ -78,3 +79,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 |---|---|---|---|---|---|---|---|
 | 2026-12-11 | Khôi (Claude Code, planning session) | next runner | WP00 done; WP01 not started | `ef85d64` | not run on `v2` yet | WP01 checklist, first item: run the baseline | old Khoa branches (`m4/exm-20-bkt-elo`, `m4/schema-flashcards`, `m4/exm-14-fsrs`, `m4/cht-01-offline-extract`) are not on GitHub; the frontend is frozen, do not run its build |
 | 2026-12-11 15:00 | Khôi (Claude Code) | (same runner, continues) | WP01 done; WP02 started | `f85d5eb` | full suite green before and after WP01 (~1340 passed, 5 skipped); ruff clean | WP02 checklist | local SQLite made by init_db: delete data/studymate.db or `alembic stamp bebb83125cdf` + `alembic upgrade head` (3 columns became nullable); `alembic heads` needs PYTHONPATH=. ; the schema is `MasteryState` (TopicMastery name was taken) |
+| 2026-12-11 15:05 | Khôi (Claude Code) | next runner | WP02 done; WP03 checklist written, not started | `f4dc53e` | full suite green after WP02 (~1360 passed, 5 skipped); ruff clean | WP03 checklist, first item: read courses/library routers | LLM_PROVIDER now defaults to anthropic,gemini: without keys every AI call fails and features use their algorithm path; put ANTHROPIC_API_KEY in .env for real AI (it also drives the hard tier). No-AI: `src/ai/mode.py`. Lazy jobs register with `@jobs.register` and run from GET /notifications |
