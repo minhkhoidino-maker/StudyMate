@@ -138,6 +138,31 @@ another student's Book, a missing one and one in the trash all answer `404 NOT_F
 | POST | /books/{id}/restore | → Book: out of the trash (idempotent) | BOOK (WP03) | ✅ |
 | POST | /books/{id}/done | → Book: the done button; the flag totals the owner's stars into `stars_total` | BOOK (WP03) | ✅ |
 
+## Assets (v2, ADR 0020; owner: Khôi)
+
+Spec: `docs/v2/02 Core objects/Asset.md`. An asset is reached through its Book: an asset of a Book
+the student cannot reach, a missing one and one in the trash all answer `404 NOT_FOUND`. Every
+change of title or content saves a version (kept 30 days, the latest always kept).
+
+| Method | Path | Body → Response | UC | Status |
+|---|---|---|---|---|
+| GET | /books/{id}/assets?trash=false | → list[Asset], oldest first; `trash=true` lists the Book's trashed assets | AST (WP04) | ✅ |
+| POST | /books/{id}/assets | AssetCreate → Asset 201. `content.format` = text / quiz / comparison / flashcard / image / video / links; invalid content (1 comparison panel, a video with no file or link, unknown format) → `422`; `protected` left out → the Book's `protected_default` | AST (WP04) | ✅ |
+| POST | /books/{id}/assets/link | LinkAssetCreate → Asset 201: a Links asset (`created_by` web_link); only `http(s)` URLs | AST (WP04) | ✅ |
+| POST | /books/{id}/assets/import-csv | CsvImport → Asset 201: Anki / Quizlet export (term and definition per line; tab, `;` or `,`) → one flash-card asset; no pairs or more than 2000 → `422 VALIDATION_ERROR` | AST (WP04) | ✅ |
+| GET | /assets/{id} | → Asset | AST (WP04) | ✅ |
+| PATCH | /assets/{id} | AssetUpdate → Asset; a new title or content = new version; another format → `422 VALIDATION_ERROR`; `title`, `protected`, `schedule`, `done` sent as `null` → `422` | AST (WP04) | ✅ |
+| DELETE | /assets/{id} | → 204: to the trash (stars stay) | AST (WP04) | ✅ |
+| POST | /assets/{id}/restore | → Asset (idempotent) | AST (WP04) | ✅ |
+| GET | /assets/{id}/versions | → list[AssetVersion], newest first | AST (WP04) | ✅ |
+| POST | /assets/{id}/versions/{version}/restore | → Asset: the old title and content come back as a new version; unknown version → `404` | AST (WP04) | ✅ |
+| POST | /assets/{id}/copy | AssetCopy → Asset 201: a copy in another Book the student may edit | AST (WP04) | ✅ |
+| POST | /assets/{id}/ai-notes/{note_id}/accept | → Asset: the AI-column note moves into a Text box's content as a new version (`changed_by` ai); other formats → `422 VALIDATION_ERROR`; unknown note → `404` | AST (WP04) | ✅ |
+| GET | /books/{id}/links | → list[AssetLink] (arrows to trashed assets left out) | AST (WP04) | ✅ |
+| POST | /books/{id}/links | AssetLinkCreate → AssetLink 201: both assets in that Book else `404`; the same two assets and kind again updates the label | AST (WP04) | ✅ |
+| DELETE | /links/{id} | → 204 | AST (WP04) | ✅ |
+| POST | /sessions/{id}/note | SessionNoteCreate → Asset 201: the "Session note" button after a mission makes a Text box (time + note) in the mission's Book or its task's linked Book; neither → `422 VALIDATION_ERROR` | AST (WP04) | ✅ |
+
 ## Schedule & dashboard (owner: member 2)
 
 | Method | Path | Body → Response | UC | Status |
