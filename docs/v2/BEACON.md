@@ -39,7 +39,7 @@ WP06 — A01 measure + A10 blend + A21 part 1 (plan section 4, WP06). Specs: `do
 | 09 | A15 stars + A04 milestones | todo | | |
 | 10 | Planner part 1 | todo | | |
 | 11 | Planner part 2 | todo | | |
-| 12 | A06 task link + A22 study time + A18 progress | todo | | |
+| 12 | A06 task link + A22 study time + A18 progress | todo | | + timetable import that creates Courses (lead, 2026-12-11) |
 | 13 | A02 organize + A19 retrieval | todo | | |
 | 14 | Lecture module | todo | | |
 | 15 | Quiz game (FSRS) | todo | | Khoa: push `m4/schema-flashcards`, `m4/exm-14-fsrs` first if they exist |
@@ -70,9 +70,9 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 ## Questions asked and answers (newest last)
 | When | Who asked | Question | Answer |
 |---|---|---|---|
-| 2026-12-11 | Khôi's AI (WP03) | The vault says "importing the class timetable also creates the Courses it names", but the code has **no timetable import** (only the free-time grid, where a class slot's `label` is a room or note, not a Course name). Build a CSV/form timetable import that creates Courses, and in which WP? | open — ask the lead |
-| 2026-12-11 | Khoa's AI (WP05) | The A13 diagram says a file added to a Book makes "one asset", Q1 says the dialog creates an Asset. A long file as one asset breaks `PIECE_MAX`, so `into_book` makes one asset per piece. OK? | open — ask the lead (built as several assets) |
-| 2026-12-11 | Khoa's AI (WP05) | Khoa wants to keep the schedule's plan preview ("plan changed" bar); ADR 0020 / R44 remove it. Which one wins? | open — Khoa and Khôi decide before WP10 |
+| 2026-12-11 | Khôi's AI (WP03) | The vault says "importing the class timetable also creates the Courses it names", but the code has **no timetable import** (only the free-time grid, where a class slot's `label` is a room or note, not a Course name). Build a CSV/form timetable import that creates Courses, and in which WP? | **Lead (2026-12-11): build it in WP12.** Added to the plan's WP12 section |
+| 2026-12-11 | Khoa's AI (WP05) | The A13 diagram says a file added to a Book makes "one asset", Q1 says the dialog creates an Asset. A long file as one asset breaks `PIECE_MAX`, so `into_book` makes one asset per piece. OK? | **Khoa (2026-12-11), passing on Khôi's answer: split a long file into several assets.** Already built that way |
+| 2026-12-11 | Khoa's AI (WP05) | Khoa wants to keep the schedule's plan preview ("plan changed" bar); ADR 0020 / R44 remove it. Which one wins? | **Khoa (2026-12-11): follow the v2 plan** — the preview is removed (R44), replans are automatic and say what moved; drag, lock and the free-time grid stay |
 | 2026-12-11 | Khoa | Reuse the code of the old m2/m4 branches (BKT, flash cards, FSRS …) in v2? | No: v2 code is written new from the vault, to avoid conflicts. The "push old branches first" notes of WP07 / WP15 no longer apply |
 
 ## Hand-off log (newest last)

@@ -40,6 +40,11 @@ date: 2026-12-11
 | D16 | Milestone feedback loop ([[A04 Star milestones]], [[A18 Progress aggregation]]) | **Approved**: low day → one 20:00 reminder; 2 low weeks → next week's load × 0.85; 2 excellent weeks → × 1.10; assets get a **needs review** flag |
 | D17 | Gaps in the database list | **Approved**: Claude adds Lecture, LectureUnit, LectureLesson, QuizSession, Question ↔ asset link and FSRS review-card tables; **topic = the source asset** (grouped up to Book and Course) |
 
+## Added later the same day
+| # | Question | Decision |
+|---|---|---|
+| D18 | The vault says importing the class timetable also creates its Courses, but the code has no timetable import | **Build it in WP12**: CSV or form → class slots + the Courses they name |
+
 ## Still open
 - The visual style, UI library, how page settings open and what replaces the mascot — waiting for the UI/UX team ([[Open questions]]).
 - Handwritten exam photo answers stay AI only (the exception in [[Conflicts check]] #13 is unchanged).
