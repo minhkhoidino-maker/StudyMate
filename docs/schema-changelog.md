@@ -3,6 +3,14 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.3, 2026-12-11 (Khôi, lead, with Claude Code): asset requests (WP04)
+
+Additive, no table change.
+
+| Change | Why |
+|---|---|
+| `AssetCopy`, `LinkAssetCreate`, `CsvImport`, `SessionNoteCreate` | Asset note: copy to another Book; web link → Links asset; Anki/Quizlet CSV → flash cards; "Session note" after a mission → Text box (answer sheet #11) |
+
 ## v2.2, 2026-12-11 (Khôi, lead, with Claude Code): Book card (WP03)
 
 Additive, no table change.

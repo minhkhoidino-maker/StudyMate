@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from src.ai.mode import AiModeMiddleware
 from src.auth.ai_usage import AiUsageMiddleware
 from src.auth.router import router as auth_router
+from src.books.assets_router import router as assets_router
 from src.books.router import router as books_router
 from src.chat.router import router as chat_router
 from src.core.config import get_settings
@@ -48,6 +49,7 @@ for router in (
     auth_router,
     courses_router,
     books_router,
+    assets_router,
     planner_router,
     library_router,
     exams_router,

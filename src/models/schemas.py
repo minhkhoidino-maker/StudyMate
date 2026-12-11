@@ -2677,6 +2677,24 @@ class Asset(Schema):  # v2.0: one piece of the student's knowledge in one format
         return self
 
 
+class AssetCopy(Schema):  # v2.3: copy an asset into another Book (an asset has one Book)
+    book_id: int
+
+
+class LinkAssetCreate(Schema):  # v2.3: pasting a web link makes a Links asset
+    url: str = Field(min_length=1, max_length=2000, pattern=r"^https?://")
+    title: str = Field("", max_length=300)
+
+
+class CsvImport(Schema):  # v2.3: Anki / Quizlet export (term, definition per line) → flash cards
+    title: str = Field("Imported cards", min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=1_000_000)
+
+
+class SessionNoteCreate(Schema):  # v2.3: "Session note" button after a mission → Text box asset
+    text: str = Field("", max_length=20_000)
+
+
 class AssetVersion(Schema):  # v2.0: every change saves a version, kept 30 days
     id: int
     asset_id: int
