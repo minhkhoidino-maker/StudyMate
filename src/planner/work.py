@@ -41,6 +41,9 @@ REVIEW_MIN = 30
 REVIEW_WITHIN_DAYS = 3  # after the topic became weak
 REVIEW_AGAIN_DAYS = 7  # a finished review gives the student time to answer questions again
 MAX_REVIEWS = 3  # at a time, the weakest topics first
+# A14: due Quiz game cards come back as one short review mission per chosen Book
+CARD_MIN_PER_REVIEW = 1.0
+CARD_REVIEW_MIN, CARD_REVIEW_MAX = 15, 30
 # R40: more time for what the student is weak at, less for what they know
 WEAK_FACTOR, STRONG_FACTOR = 1.25, 0.8
 
@@ -66,6 +69,8 @@ def session_key(session: StudySession) -> str:
         return f"task:{session.task_id}"
     if session.kind == SessionKind.weak_review:
         return f"review:{session.asset_id}"
+    if session.kind == SessionKind.review:  # due cards of the Quiz game (A14)
+        return f"cards:{session.book_id}"
     return f"book:{session.book_id}"
 
 
@@ -73,6 +78,8 @@ def item_order(item: WorkItem) -> tuple[int, int]:
     """Tasks by id, then Books, then reviews: ties never depend on the order of the input (R46)."""
     if item.kind == SessionKind.weak_review:
         return 2, item.parts[0].asset_id
+    if item.kind == SessionKind.review:
+        return 3, item.book_id or 0
     return int(item.task_id is None), item.task_id or item.book_id or 0
 
 

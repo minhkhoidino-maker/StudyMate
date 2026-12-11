@@ -3484,5 +3484,75 @@ class GuidedHint(Schema):  # v2.13
     by_ai: bool
 
 
+
+# --- v2.14: WP15 Quiz game "Luyện liên tục" (A14) ---
+
+
+class QuizStart(Schema):  # v2.14: POST /quiz
+    mode: QuizMode = QuizMode.all_books
+    book_id: int | None = None  # one_book mode
+    timer: bool = False  # per-question timer, off by default
+
+
+class QuizQuestion(Schema):  # v2.14: a question while playing: NO answer, NO explanation
+    id: int
+    number: int = Field(ge=1)  # 1st … of this session
+    total: int = Field(ge=1)
+    type: QuestionType
+    text: str
+    options: list[str] = []
+    asset_id: int | None = None
+    book_id: int | None = None
+
+
+class QuizSessionView(Schema):  # v2.14
+    session: QuizSession
+    question: QuizQuestion | None = None  # the next one; None when the session is not running
+    ready_at: datetime | None = None  # a prepared session may start then (30 s after the last)
+    next_session_id: int | None = None
+
+
+class QuizAnswer(Schema):  # v2.14
+    question_id: int
+    answer: str = Field("", max_length=2000)
+    certainty: Certainty | None = None
+    time_ms: int | None = Field(None, ge=0)
+
+
+class QuizFeedback(Schema):  # v2.14: right / wrong + the correct answer
+    question_id: int
+    credit: float = Field(ge=0, le=1)
+    correct: bool
+    correct_answer: str
+    explanation: str = ""
+    answered: int = Field(ge=0)
+    total: int = Field(ge=0)
+    finished: bool
+    next_session_id: int | None = None
+
+
+class QuizCourseResult(Schema):  # v2.14: one Course's part of a session
+    course_id: int | None = None
+    answered: int = Field(ge=0)
+    correct: float = Field(ge=0)
+
+
+class QuizSummary(Schema):  # v2.14: the card after a session
+    session: QuizSession
+    score: float = Field(ge=0, le=100)
+    courses: list[QuizCourseResult] = []
+    next_session_id: int | None = None
+
+
+class QuizRecord(Schema):  # v2.14: GET /quiz/records, a quiz result under its Course
+    session_id: int
+    mode: QuizMode
+    finished_at: datetime | None = None
+    course_id: int | None = None
+    answered: int = Field(ge=0)
+    correct: float = Field(ge=0)
+    score: float = Field(ge=0, le=100)
+
+
 for _model in (StudyPlan, StudySession, Task, WorkItem, DailyProgress, WeeklyProgress):  # v2.0
     _model.model_rebuild()

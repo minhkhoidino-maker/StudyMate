@@ -406,9 +406,7 @@ def update_task(db: Session, user: UserRow, task_id: int, body: TaskUpdate) -> T
     return task
 
 
-def _relink(
-    db: Session, user: UserRow, task: TaskRow, linked: dict, text_changed: bool
-) -> None:
+def _relink(db: Session, user: UserRow, task: TaskRow, linked: dict, text_changed: bool) -> None:
     """The student's own link wins and stays (A06): `unlink` removes it, a Book or assets set it.
     A new title or description lets A06 look again at a link it made itself."""
     from src.books import task_link  # the books import the planner
@@ -555,7 +553,32 @@ def _work(db: Session, user: UserRow, sessions: list[StudySession]) -> list[Work
 
     tasks = [_planning_task(db, user.id, task) for task in _open_tasks(db, user)]
     items = work.work_items(tasks, schedulable_work(db, user), sessions)
-    return items + _reviews(db, user, tasks, sessions)
+    return items + _reviews(db, user, tasks, sessions) + _card_reviews(db, user, sessions)
+
+
+def _card_reviews(db: Session, user: UserRow, sessions: list[StudySession]) -> list[WorkItem]:
+    """Quiz game cards due by tomorrow come back as one short review mission per Book the
+    student chose to schedule, even when the game is not opened (A14, Quiz game)."""
+    from src.practice.quiz import due_cards  # practice imports the planner
+
+    now = local_now()
+    until = datetime.combine(now.date() + timedelta(days=1), time(23, 59), now.tzinfo)
+    found = []
+    for book_id, count in sorted(due_cards(db, user, until).items()):
+        book = db.get(BookRow, book_id)
+        minutes = max(work.CARD_REVIEW_MIN, min(work.CARD_REVIEW_MAX, count))
+        found.append(
+            WorkItem(
+                key=f"cards:{book_id}",
+                kind=SessionKind.review,
+                book_id=book_id,
+                subject=f"course:{book.course_id}",
+                title=book.name,
+                deadline=until,
+                minutes=work.ceil_grid(minutes),
+            )
+        )
+    return found
 
 
 def _reviews(

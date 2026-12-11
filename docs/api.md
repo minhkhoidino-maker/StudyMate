@@ -58,6 +58,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | FILE_NOT_READY | 409 | File still processing / failed |
 | FILE_NOT_FAILED | 409 | Retry asked for a file that is not `failed` (ready or still processing) (LIB-02) |
 | NOT_ENOUGH_CONTENT | 422 | Sources too short for N questions (EXM-01) |
+| QUIZ_NOT_READY | 409 | Quiz game: the next session is still preparing or its 30 s bar is not full (`details.seconds`), or the session is not running (v2 WP15) |
+| ALREADY_ANSWERED | 409 | Quiz game: that question of the session was answered already (v2 WP15) |
 | EXAM_EMPTY | 409 | Publishing an exam with 0 questions (EXM-04) |
 | ATTEMPT_SUBMITTED | 409 | Changing a submitted attempt (also when a timed attempt ran out) |
 | ATTEMPT_NOT_SUBMITTED | 409 | Result or retry requested before submit |
@@ -195,6 +197,21 @@ A lecture teaches one or several Books of one Course from the basics to the hard
 | POST | /lectures/explain | ExplainRequest (`asset_id`, `selection` from the asset's text, `question`) → Asset with a new AI-column note (`highlight` = the spot); the content never changes. Selection not in the asset → `422`; AI off or failing → `503 AI_UNAVAILABLE` | A12 step 8 | ✅ |
 
 A lecture with `schedule` on, whose Books include one chosen for scheduling (and `auto_lecture_schedule` on), replaces those Books' work in the plan by one piece of work in lecture order (missions of kind `lesson`), without the lessons already done (seam S5).
+
+## Quiz game "Luyện liên tục" (v2 WP15, A14; owner: Khôi)
+
+Questions until the student leaves, in sessions of up to 15. No lives, no penalty; the per-question timer is off by default.
+
+| Method | Path | Body → Response | UC | Status |
+|---|---|---|---|---|
+| POST | /quiz | QuizStart (`mode` one_book + `book_id` / all_books / survival, `timer`) → QuizSessionView 201: session 1 runs at once, session 2 is prepared meanwhile (`next_session_id`). Questions come from the chosen assets and can be graded by rules (multiple choice, true/false, fill-in); with fewer than 15 the rules write more (question-bank questions, no exam), and a small Book gives a shorter session. Picked by A14: weak topics, cards about to be forgotten (FSRS), a 75 % chance of success, unseen; not the last 10; Courses mixed in all-Books mode. No questions → `422 NOT_ENOUGH_CONTENT` | A14 (v2 WP15) | ✅ |
+| GET | /quiz/sessions/{id} | → QuizSessionView: the next question (`QuizQuestion`, no answer), or for a prepared session `ready_at` (30 s after the session before ended; null while it runs) | A14 | ✅ |
+| POST | /quiz/sessions/{id}/answer | QuizAnswer (`question_id`, `answer`, `certainty`, `time_ms`) → QuizFeedback (right / wrong, `correct_answer`, `explanation`, progress, `finished`). Graded by rules (A16), recorded through seam S7 (mastery, luck checks, stars, Daily counts), FSRS card updated (wrong → due again in 10 min). Survival: the third wrong answer ends the session. Not in the session → `404`; twice → `409 ALREADY_ANSWERED`; session not running → `409 QUIZ_NOT_READY` | A14, A16 | ✅ |
+| POST | /quiz/sessions/{id}/leave | → QuizSummary (the card after a session: `score` %, results per Course, `next_session_id`). The minutes count as study time (`quiz_game`, gaps over 10 min cut) | A14, A22 | ✅ |
+| POST | /quiz/sessions/{id}/start | → QuizSessionView: start the prepared session. Before the bar is full → `409 QUIZ_NOT_READY` with `details.seconds` | A14 | ✅ |
+| GET | /quiz/records?course_id= | → list[QuizRecord]: one per finished session and Course, newest first; in all-Books mode every answer counts for its own Course | Quiz game | ✅ |
+
+Cards due by tomorrow in Books (or assets) chosen for scheduling come back as one short review mission per Book (15–30 min, kind `review`) even when the game is not opened.
 
 ## Schedule & dashboard (owner: member 2)
 

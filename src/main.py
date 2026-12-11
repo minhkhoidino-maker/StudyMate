@@ -21,6 +21,7 @@ from src.lecture.router import router as lecture_router
 from src.library.router import router as library_router
 from src.notifications.router import router as notifications_router
 from src.planner.router import router as planner_router
+from src.practice.quiz_router import router as quiz_router
 from src.progress.router import router as progress_router
 
 API_PREFIX = "/api/v1"
@@ -52,6 +53,7 @@ for router in (
     books_router,
     assets_router,
     lecture_router,
+    quiz_router,
     planner_router,
     library_router,
     exams_router,

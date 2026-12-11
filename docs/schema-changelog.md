@@ -3,6 +3,15 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.14, 2026-12-11 (Khôi, lead, with Claude Code): Quiz game (WP15)
+
+No table change: `quiz_sessions` and `review_cards` came in v2.0.
+
+| Change | Why |
+|---|---|
+| `QuizStart`, `QuizQuestion`, `QuizSessionView`, `QuizAnswer`, `QuizFeedback` | Playing a session: no answer shown until answered (A14) |
+| `QuizCourseResult`, `QuizSummary`, `QuizRecord` | The card after a session and quiz records per Course |
+
 ## v2.13, 2026-12-11 (Khôi, lead, with Claude Code): Lecture module (WP14)
 
 No table change: the lecture tables came in v2.0; gaps are computed when a lecture is read.
