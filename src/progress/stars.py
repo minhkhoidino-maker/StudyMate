@@ -20,6 +20,7 @@ from src.models.schemas import (
     AnswerSource,
     StarAction,
     StarDay,
+    StarLabel,
     StarLevels,
     StarProgress,
 )
@@ -371,3 +372,15 @@ def progress(db: Session, user: UserRow, start: date | None = None) -> StarProgr
         day_levels=levels.day,
         week_levels=levels.week,
     )
+
+
+def last_weeks(db: Session, user: UserRow, today: date, weeks: int = 2) -> list[StarLabel]:
+    """Labels of the last full weeks, oldest first; empty when the student earned their first star
+    later than the first of them (D16: a new student is not a lazy one)."""
+    days = day_totals(db, user.id)[user.id]
+    monday = today - timedelta(days=today.weekday())
+    mondays = [monday - timedelta(weeks=n) for n in range(weeks, 0, -1)]
+    if not days or min(days) >= mondays[0] + timedelta(weeks=1):
+        return []
+    saved, totals = _saved_levels(db, user), week_totals(days)
+    return [a04.label(totals.get(one, 0), _levels_on(saved, one).week) for one in mondays]

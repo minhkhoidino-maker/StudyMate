@@ -99,7 +99,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /auth/email | EmailChange → UserPublic (needs the password) | ACC-07 | ✅ |
 | GET | /account/export | → application/zip (data.json + original files) | ACC-10 | ✅ |
 | POST | /account/delete | AccountDelete `{"confirm": "DELETE"}` → 204, cookie cleared; removes files, chunks, index rows, logs | ACC-10 | ✅ |
-| GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences. Fields other than `preferred_start`/`preferred_end` sent as `null` → `422 VALIDATION_ERROR`; a study window with `preferred_end` at or before `preferred_start` → `422 VALIDATION_ERROR` (a single end is checked against the stored start, and the reverse). `aquarium_scene` (lively / calm / off, default lively) is stored per account; `chat_backdrop` (bool, default `true`, v1.18) switches the aquarium scene behind the chat on or off, PATCH refuses `null` | SET-02, SET-07 | ✅ |
+| GET / PATCH | /settings/study-preferences | – / StudyPreferencesUpdate → StudyPreferences. Fields other than `preferred_start`/`preferred_end` sent as `null` → `422 VALIDATION_ERROR`; a study window with `preferred_end` at or before `preferred_start` → `422 VALIDATION_ERROR` (a single end is checked against the stored start, and the reverse). `refused_rules` (list of `PlanRule`, v2.10): rules the planner may not break for a deadline (A05 R36); the plan follows at once. `aquarium_scene` (lively / calm / off, default lively) is stored per account; `chat_backdrop` (bool, default `true`, v1.18) switches the aquarium scene behind the chat on or off, PATCH refuses `null` | SET-02, SET-07 | ✅ |
 | GET | /settings/ai-key | → AiKeyPublic or `null` (never the key; `key_hint` = last 4 characters) | IDEA-005 | ✅ |
 | PUT | /settings/ai-key | AiKeyCreate → AiKeyPublic. Reads the key's model list, picks `model` or the strongest one (`ai.model_rank`), makes one test call, then stores the key encrypted; a failing key is not stored (`AI_KEY_INVALID`, `AI_KEY_MODEL_UNKNOWN`, `AI_KEY_NO_MODEL`); refused while `SECRET_KEY` is the default (`AI_KEY_SECRET_NOT_SET`). PUT, PATCH and POST …/test count towards `AI_KEY_CHECKS_PER_HOUR` (`RATE_LIMITED`) | IDEA-005 | ✅ |
 | PATCH | /settings/ai-key | AiKeyUpdate → AiKeyPublic (another model of the saved key, tested first) | IDEA-005 | ✅ |
@@ -180,20 +180,23 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | POST | /free-slots | FreeSlotCreate → FreeSlot 201 (one-off exception); a busy/class slot pushes planned sessions later that day, then the plan follows from tomorrow; 409 `MOVE_REJECTED` as above | SCH-03 | ✅ |
 | PATCH | /free-slots/{id} | FreeSlotUpdate → FreeSlot (update course_id / label on class or busy slot) | SCH-03 | ✅ |
 | DELETE | /free-slots/{id} | → 204 | SCH-03 | ✅ |
+| GET | /lesson-hours?start=YYYY-MM-DD&end=YYYY-MM-DD | → list[LessonHour]: open exams that take place on a class of their Course, to draw on that class; `exact` = false when the deadline named no hour. Move one with `PATCH /tasks/{id}` `deadline`, take it off with `on_lesson_hour: false` | A05 R28–R30 (WP11) | ✅ |
 | GET | /tasks?status=&course_id= | → list[Task] | SCH-02 | ✅ |
 | POST | /tasks | TaskCreate → Task 201 | SCH-02, DSH-05 | ✅ |
 | POST | /tasks/parse | QuickAdd → ActionCard task_confirm (`payload.tasks`, `warnings`, `question`); saves nothing | DSH-05 | ✅ |
 | PATCH | /tasks/{id} | TaskUpdate → Task (a `deadline` without a time zone → `422 VALIDATION_ERROR`) | SCH-08 | ✅ |
 | DELETE | /tasks/{id} | → 204 (also deletes its future sessions) | SCH-08 | ✅ |
-| POST | /plans/generate | – → StudyPlan: plans from now on and **saves** it (accepted=true, version+1), no preview (R44). Plans open tasks and the Books / assets with `schedule` on. `shortfalls` by task, `book_shortfalls` by Book, `confidence` 0–1, `changes` = what moved since the plan before | SCH-04, SCH-05, SCH-07, A05 (WP10) | ✅ |
+| POST | /plans/generate | – → StudyPlan: plans from now on and **saves** it (accepted=true, version+1), no preview (R44). Plans open tasks and the Books / assets with `schedule` on. `shortfalls` by task, `book_shortfalls` by Book, `confidence` 0–1, `changes` = what moved since the plan before. `rules_broken` = rules broken for a deadline, with the work and the days; `risks` = every deadline with `coefficient`, `state` (safe / tight / rules_broken / impossible), `missing_minutes` and 25 / 50 / 75 % `targets`; `load` = this week's load (0.85 / 1 / 1.1) | SCH-04, SCH-05, SCH-07, A05 (WP10) | ✅ |
 | POST | /plans/study-today | – → StudyPlan: the "Study today" button. Opens today when it is a rest day, pulls missions from the next days into today and plans the other days again; makes the first plan when there is none | A05 R7 (WP10) | ✅ |
 | POST | /plans/{id}/accept | – → StudyPlan: puts a plan drafted in the **chat** into the schedule; a plan already in use is returned as it is; 409 `PLAN_REPLACED` when the plan changed since the draft. Goes away with the butler (WP16) | SCH-04, CHT-02 | ✅ |
 | GET | /plans/current | → StudyPlan in use, or 404. `changes` + `changed_at`: what the last automatic replan moved and when | SCH-01, A05 R44 | ✅ |
+| GET | /plans/priority-suggestion | → PrioritySuggestion or null: a Course the student did first in at least 7 of its last 10 choices | A05 R57 (WP11) | ✅ |
+| POST | /plans/priority-suggestion | PrioritySuggestionAnswer (`course_id`, `accept`) → 204: yes = its open tasks become high priority and the plan follows; either way quiet for 14 days; another student's Course → `404` | A05 R57 (WP11) | ✅ |
 | GET | /sessions?start=YYYY-MM-DD&end=YYYY-MM-DD | → list[StudySession] of the current plan | SCH-01 | ✅ |
 | POST | /sessions | SessionCreate → StudySession (manually create a session; `TASK_DONE` 400 for a done task, `SESSION_CONFLICT` 409 when the time breaks a scheduling rule) | SCH-01 | ✅ |
-| PATCH | /sessions/{id} | SessionUpdate → StudySession; also for sessions of a Book (`task_id` null). A moved session gets `by_hand` = true: no automatic replan moves it while its work is open and due later | SCH-06, SCH-09, SCH-10, A05 R36 | ✅ |
+| PATCH | /sessions/{id} | SessionUpdate → StudySession; also for sessions of a Book (`task_id` null). A moved session gets `by_hand` = true: no automatic replan moves it while its work is open and due later, and it no longer counts as breaking a rule | SCH-06, SCH-09, SCH-10, A05 R36 | ✅ |
 | DELETE | /sessions/{id} | → 204 (deletes an individual study session) | SCH-01 | ✅ |
-| GET | /dashboard/today | → TodayView; `rest_day` = true on a rest day (show "Study today"). The first visit of a day plans again what was not done, and fills a day without missions | DSH-01, DSH-02, A05 R6, R38 | ✅ |
+| GET | /dashboard/today | → TodayView; `rest_day` = true on a rest day (show "Study today"); `lesson_hours` = today's exams on a class. The first visit of a day plans again what was not done, and fills a day without missions | DSH-01, DSH-02, A05 R6, R38 | ✅ |
 | GET | /dashboard/next | → StudySuggestion (`kind`: session / task / plan / outside_free_time / nothing) | DSH-03 | ✅ |
 
 **Automatic replans (A05, R44, R56; seam S10 `planner.service.replan`).** Once a student has a plan,
@@ -201,10 +204,11 @@ these requests fit it to the change, in place (same plan id and version, session
 keep their ids), and `GET /plans/current` says what moved: a task is created, deleted, or edited in
 something the planner reads; free time; study preferences other than the look; a session marked missed,
 partial, or with another time than planned; a Course archived or opened again; a scheduled Book or
-asset. Today's missions stay and new sessions start tomorrow, unless a deadline needs today. When all
+asset. Today's missions stay and new sessions start tomorrow, unless a deadline needs today. Rules are broken only
+when that is not enough (docs/planner.md Step 4b). When all
 of today's sessions are done, the next ones come forward (R37). `PlanChange.reason` is one of
 `new_plan`, `new_day`, `task_changed`, `free_time_changed`, `settings_changed`, `session_marked`,
-`day_done`, `study_today`, `book_changed`, `course_changed`. Drag, lock, adding and deleting a
+`day_done`, `study_today`, `book_changed`, `course_changed`, `rules_checked` (AI found a milder plan). Drag, lock, adding and deleting a
 session start no replan.
 
 ## Library & retrieval (owner: member 3)
@@ -307,7 +311,7 @@ module endpoint** with the card's payload. One write path per object.
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
-| GET | /notifications | → list[Notification] (runs the student's due lazy jobs first (v2, D8, `src/core/jobs.py`), then creates due reminders/alerts; last 30 days, newest first; poll about once a minute) | NTF-01–03, v2 WP02 | ✅ |
+| GET | /notifications | → list[Notification] (runs the student's due lazy jobs first (v2, D8, `src/core/jobs.py`), then creates due reminders/alerts; last 30 days, newest first; poll about once a minute). A deadline that cannot be met is told however far it is, and so are rest times, rest days, class buffers, short breaks and long days the plan used for a deadline (v2 WP11) | NTF-01–03, v2 WP02 | ✅ |
 | POST | /notifications/{id}/read | → 204 | NTF-03 | ✅ |
 | POST | /notifications/read-all | → 204 | NTF-03 | ✅ |
 

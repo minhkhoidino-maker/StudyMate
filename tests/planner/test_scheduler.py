@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 from src.models.schemas import (
     FreeSlot,
+    PlanRule,
     Priority,
     RestInterval,
     SessionStatus,
@@ -100,7 +101,10 @@ def test_length_and_grid():
 
 
 def test_daily_cap():
-    prefs = StudyPreferences(user_id=1, max_hours_per_day=1.5)
+    # the week's work does not fit: only a student who refuses longer days keeps the limit (R36)
+    prefs = StudyPreferences(
+        user_id=1, max_hours_per_day=1.5, refused_rules=[PlanRule.long_day]
+    )
     sessions, _ = plan(prefs=prefs)
     grouped = {}
     for s in sessions:
@@ -197,8 +201,9 @@ def test_class_buffer_two_hours():
         slot(1, 1, 6, 23),
         slot(2, 1, 9, 11, kind="class"),
     ]
-    test_tasks = [task(1, 8, 3)]
-    sessions, _ = plan(tasks=test_tasks, slots=all_day_slots)
+    test_tasks = [task(1, 8, 3)]  # more than fits, so the buffer is only kept when asked (R36)
+    keep = StudyPreferences(user_id=1, refused_rules=[PlanRule.class_buffer])
+    sessions, _ = plan(tasks=test_tasks, slots=all_day_slots, prefs=keep)
     tuesday_sessions = [s for s in sessions if s.on_date.weekday() == 1]
     assert len(tuesday_sessions) > 0
     for s in tuesday_sessions:
@@ -308,6 +313,7 @@ def test_custom_daily_rest_intervals():
     prefs_custom = StudyPreferences(
         user_id=1,
         daily_rest_intervals=[RestInterval(start=time(12, 0), end=time(13, 0))],
+        refused_rules=[PlanRule.rest_time],  # else a deadline this near uses it (R36, R49)
     )
     sessions, _ = plan(tasks=[t], slots=slots, prefs=prefs_custom)
     assert len(sessions) > 0

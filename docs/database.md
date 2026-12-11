@@ -53,6 +53,7 @@ alembic stamp head                       # mark an existing database as up-to-da
 | free_slots | FreeSlot | weekly (`weekday`) or one-off (`on_date`) |
 | tasks | Task | |
 | study_plans | StudyPlan | `sessions` live in study_sessions |
+| order_pairs | OrderPair | one row per "chose X over Y" (A05, R57); goes with the user |
 | study_sessions | StudySession | |
 | folders | Folder | |
 | files | StoredFile | internal: `storage_path` (data/uploads/\<user_id\>/\<file_id\>.\<ext\>), `summary` (cached LIB-08) |

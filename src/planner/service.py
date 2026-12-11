@@ -5,6 +5,7 @@ replan is automatic (seam S10, `replan`).
 """
 
 import re
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -13,6 +14,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
+from src.ai.mode import ai_available
 from src.core import jobs
 from src.core.config import get_settings
 from src.core.errors import AppError
@@ -24,10 +26,18 @@ from src.models.schemas import (
     FreeSlot,
     FreeSlotCreate,
     FreeSlotUpdate,
+    LessonHour,
+    OrderPair,
+    OrderSide,
     ParsedTasks,
     PlanReason,
+    PlanRule,
+    Priority,
+    PrioritySuggestion,
     RestInterval,
+    RuleProposal,
     SessionCreate,
+    SessionKind,
     SessionStatus,
     SessionUpdate,
     SlotKind,
@@ -43,11 +53,15 @@ from src.models.schemas import (
     TaskUpdate,
     TodayView,
     WorkItem,
+    WorkPart,
 )
 from src.models.tables import (
+    AssetRow,
     BookRow,
     CourseRow,
     FreeSlotRow,
+    OrderPairRow,
+    RefereeLogRow,
     StudyPlanRow,
     StudyPreferencesRow,
     StudySessionRow,
@@ -55,12 +69,17 @@ from src.models.tables import (
     UserRow,
 )
 from src.orchestrator.messages import msg
-from src.planner import quick_add, scheduler, work
+from src.planner import lesson_hours, order, quick_add, scheduler, work
+from src.planner.load import week_load
+from src.referee import review
+from src.referee.service import input_hash, needs_ai
 from src.retrieval.search import _fold
 from src.safeguards.policy import detect_language
 
 CREDITED = (SessionStatus.done.value, SessionStatus.partial.value)
 NEW_DAY = "planner.new_day"
+CHECK_RULES = "planner.check_rules"
+Found = tuple[list[StudySession], dict[str, float]]  # sessions, shortfall hours by work key
 _PLANNED_FIELDS = (  # what a replan may change in a session it keeps
     *("kind", "task_id", "book_id", "asset_id", "lesson_id", "rules_broken", "by_hand"),
     *("on_date", "start", "end", "reason", "score"),
@@ -69,7 +88,11 @@ _PLANNED_FIELDS = (  # what a replan may change in a session it keeps
 
 def local_now() -> datetime:
     """Current wall-clock time in APP_TIMEZONE."""
-    return utcnow().astimezone(ZoneInfo(get_settings().APP_TIMEZONE))
+    return utcnow().astimezone(_zone())
+
+
+def _zone() -> ZoneInfo:
+    return ZoneInfo(get_settings().APP_TIMEZONE)
 
 
 # --- Free time (SCH-03) ---
@@ -335,7 +358,7 @@ def _planned_fields(task: TaskRow) -> tuple:
     """What the planner reads of a task: another title changes no plan."""
     done = task.status == TaskStatus.done.value
     when = task.deadline, task.est_hours, task.hours_done, task.priority, task.type
-    return *when, task.optional, task.book_id, done
+    return *when, task.optional, task.book_id, task.on_lesson_hour, done
 
 
 def update_task(db: Session, user: UserRow, task_id: int, body: TaskUpdate) -> TaskRow:
@@ -395,6 +418,12 @@ def _session_rows(db: Session, plan_id: int) -> list[StudySessionRow]:
 def plan_model(db: Session, plan: StudyPlanRow) -> StudyPlan:
     """Plan row + its sessions as the API shape."""
     sessions = [StudySession.model_validate(s) for s in _session_rows(db, plan.id)]
+    # a mission that is done, dragged or deleted since the replan breaks no rule any more
+    titles = {
+        f"task:{one['task_id']}" if one["task_id"] else f"book:{one['book_id']}": one["title"]
+        for one in plan.rules_broken or []
+    }
+    ahead = [s for s in sessions if s.on_date >= local_now().date()]
     return StudyPlan(
         id=plan.id,
         user_id=plan.user_id,
@@ -404,10 +433,12 @@ def plan_model(db: Session, plan: StudyPlanRow) -> StudyPlan:
         sessions=sessions,
         shortfalls={int(k): v for k, v in (plan.shortfalls or {}).items()},
         changes=plan.changes or [],
-        rules_broken=plan.rules_broken or [],
+        rules_broken=work.broken_rules(ahead, titles),
         book_shortfalls={int(k): v for k, v in (plan.book_shortfalls or {}).items()},
         confidence=plan.confidence,
         changed_at=plan.changed_at,
+        risks=plan.risks or [],
+        load=plan.load,
     )
 
 
@@ -447,11 +478,96 @@ def _copy_session(plan_id: int, s: StudySession) -> StudySessionRow:
     )
 
 
+def _planning_task(db: Session, user_id: int, task: Task) -> Task:
+    """The task as the planner sees it: an exam on a lesson hour is due when that class starts
+    (R29)."""
+    if task.type not in lesson_hours.LESSON_HOUR_TYPES:
+        return task
+    rows = db.scalars(select(FreeSlotRow).where(FreeSlotRow.user_id == user_id))
+    slots = [FreeSlot.model_validate(row) for row in rows]
+    return task.model_copy(update={"deadline": lesson_hours.study_deadline(task, slots, _zone())})
+
+
 def _work(db: Session, user: UserRow, sessions: list[StudySession]) -> list[WorkItem]:
-    """Open tasks and the Books the student chose (A05, seam S5)."""
+    """Open tasks, the Books the student chose (A05, seam S5) and reviews of weak topics (R39)."""
     from src.books.service import schedulable_work  # books import the planner
 
-    return work.work_items(_open_tasks(db, user), schedulable_work(db, user), sessions)
+    tasks = [_planning_task(db, user.id, task) for task in _open_tasks(db, user)]
+    items = work.work_items(tasks, schedulable_work(db, user), sessions)
+    return items + _reviews(db, user, tasks, sessions)
+
+
+def _reviews(
+    db: Session, user: UserRow, tasks: list[Task], sessions: list[StudySession]
+) -> list[WorkItem]:
+    """A short review for each weak topic of a Book or asset the student chose to schedule (R21d),
+    before the next exam of its Course and within 3 days of becoming weak (A08, R39)."""
+    from src.progress.mastery import weak_topics as weak_assets  # progress imports the planner
+
+    now = local_now()
+    recent = now.date() - timedelta(days=work.REVIEW_AGAIN_DAYS)
+    found: dict[int, WorkItem] = {}
+    reviewed = {
+        s.asset_id
+        for s in sessions
+        if s.kind == SessionKind.weak_review and s.status.value in CREDITED and s.on_date > recent
+    }
+    for topic in weak_assets(db, user):
+        if len(found) == work.MAX_REVIEWS:
+            break
+        asset = db.get(AssetRow, topic.review_first or topic.asset_id)
+        book = db.get(BookRow, asset.book_id) if asset else None
+        course = db.get(CourseRow, book.course_id) if book else None
+        if (
+            course is None
+            or course.archived
+            or book.user_id != user.id
+            or book.deleted_at is not None
+            or asset.deleted_at is not None
+            or asset.id in reviewed
+            or asset.id in found
+            or not (book.schedule or asset.schedule)
+        ):
+            continue
+        since = (topic.weak_since or now).astimezone(now.tzinfo).date()
+        day = max(since + timedelta(days=work.REVIEW_WITHIN_DAYS), now.date() + timedelta(days=1))
+        exams = [
+            task.deadline
+            for task in tasks
+            if task.type == TaskType.exam and task.course_id == course.id and task.deadline > now
+        ]
+        found[asset.id] = WorkItem(
+            key=f"review:{asset.id}",
+            kind=SessionKind.weak_review,
+            book_id=book.id,
+            subject=f"book:{book.id}" if course.unsorted else f"course:{course.id}",
+            title=asset.title,
+            priority=Priority.high,
+            deadline=min([datetime.combine(day, time(23, 59), now.tzinfo), *exams]),
+            minutes=work.REVIEW_MIN,
+            parts=[
+                WorkPart(
+                    asset_id=asset.id,
+                    minutes=work.REVIEW_MIN,
+                    complexity=(asset.measure or {}).get("complexity") or 0,
+                )
+            ],
+            confidence=topic.confidence,
+        )
+    return list(found.values())
+
+
+def _habits(db: Session, user: UserRow, sessions: list[StudySession]) -> dict:
+    """What the planner learned about this student: the order they like (R57) and how much to plan
+    this week (D16)."""
+    from src.progress import stars  # progress imports the planner
+
+    today = local_now().date()
+    monday = today - timedelta(days=today.weekday())
+    last = [s for s in sessions if monday - timedelta(weeks=2) <= s.on_date < monday]
+    done = sum(s.status == SessionStatus.done for s in last)
+    load = week_load(stars.last_weeks(db, user, today), done / len(last) if last else None)
+    return {"prefer": order.preference(_order_pairs(db, user)), "load": load}
 
 
 def _kept(sessions: list[StudySession], items: list[WorkItem], now: datetime) -> list[StudySession]:
@@ -484,8 +600,24 @@ def _titles(db: Session, sessions: list[StudySession], items: list[WorkItem]) ->
     return titles | {item.key: item.title for item in items}
 
 
-def _save_result(plan: StudyPlanRow, items: list[WorkItem], shortfalls: dict[str, float]) -> None:
-    """Store what did not fit (R45) and how sure the plan is (R47)."""
+def _save_result(
+    plan: StudyPlanRow,
+    items: list[WorkItem],
+    found: Found,
+    slots: list[FreeSlot],
+    prefs: StudyPreferences,
+    titles: dict[str, str],
+    load: float,
+) -> None:
+    """Store what did not fit (R45), every deadline's risk (R35), the rules broken (R53) and how
+    sure the plan is (R47)."""
+    sessions, shortfalls = found
+    now = local_now()
+    ahead = [s for s in sessions if s.on_date >= now.date()]
+    plan.rules_broken = [one.model_dump(mode="json") for one in work.broken_rules(ahead, titles)]
+    risks = scheduler.deadline_risks(now, items, slots, prefs, sessions, shortfalls)
+    plan.risks = [one.model_dump(mode="json") for one in risks]
+    plan.load = load
     by_key = {item.key: item for item in items}
     plan.shortfalls, plan.book_shortfalls = {}, {}
     for key, hours in shortfalls.items():
@@ -507,9 +639,10 @@ def _new_version(db: Session, user: UserRow, accepted: bool) -> StudyPlan:
     old = _sessions_of(db, old_plan)
     items = _work(db, user, old)
     kept = _kept(old, items, now)
-    sessions, shortfalls = scheduler.plan_work(
-        now, items, planner_slots(db, user), _prefs(db, user), kept
-    )
+    slots, prefs, habits = planner_slots(db, user), _prefs(db, user), _habits(db, user, old)
+    found = scheduler.plan_work(now, items, slots, prefs, kept, **habits)
+    sessions = found[0]
+    titles = _titles(db, old, items)
 
     # Only the newest draft keeps its sessions (BUG-22). The older draft rows stay, empty, so
     # their ids are never given to a new plan and their buttons answer PLAN_REPLACED.
@@ -519,13 +652,13 @@ def _new_version(db: Session, user: UserRow, accepted: bool) -> StudyPlan:
     db.execute(delete(StudySessionRow).where(StudySessionRow.plan_id.in_(older)))
     last = db.scalar(select(func.max(StudyPlanRow.version)).where(StudyPlanRow.user_id == user.id))
     plan = StudyPlanRow(user_id=user.id, version=(last or 0) + 1, accepted=accepted)
-    _save_result(plan, items, shortfalls)
+    _save_result(plan, items, found, slots, prefs, titles, habits["load"])
     if old_plan is not None:
         kept_ids = {s.id for s in kept}
         changes = work.plan_changes(
             [s for s in old if s.id not in kept_ids],
             [s for s in sessions if s.id == 0],
-            _titles(db, old, items),
+            titles,
             PlanReason.new_plan.value,
         )
         # the old ids belong to the old version
@@ -606,28 +739,22 @@ def replan(
         mine.values(version=StudyPlanRow.version), execution_options={"synchronize_session": False}
     )
     db.expire_all()
-    now = local_now()
     plan = current_plan_row(db, user)
     rows = {row.id: row for row in _session_rows(db, plan.id)}
     old = [StudySession.model_validate(row) for row in rows.values()]
-    items = _work(db, user, old)
-    kept = _kept(old, items, now)
-    kept_ids = {s.id for s in kept}
+    items, kept_ids, solve, habits = _solver(db, user, old, open_today=start == "today")
+    found = solve([])
+    if plan.kept_rules:  # AI's proposal stays as long as it is better (R47)
+        other = solve([PlanRule(rule) for rule in plan.kept_rules])
+        if scheduler.cost(items, other) < scheduler.cost(items, found):
+            found = other
+        else:
+            plan.kept_rules = []
     free = [s for s in old if s.id not in kept_ids]
-    useful = _still_useful(free, items, now)
-    todays = [s for s in free if s.on_date == now.date() and s.id in useful]
-    sessions, shortfalls = scheduler.replan_work(
-        now,
-        items,
-        planner_slots(db, user),
-        _prefs(db, user),
-        kept,
-        todays,
-        open_today=start == "today",
-    )
-    new = [s for s in sessions if s.id not in kept_ids]
+    new = [s for s in found[0] if s.id not in kept_ids]
+    titles = _titles(db, old, items)
     pairs, removed, added = work.match_sessions(free, new)
-    changes = work.plan_changes(free, new, _titles(db, old, items), reason.value)
+    changes = work.plan_changes(free, new, titles, reason.value)
     for before, after in pairs:
         if after.id == 0:
             for field in _PLANNED_FIELDS:
@@ -636,12 +763,87 @@ def replan(
     for session in removed:
         db.delete(rows[session.id])
     db.add_all(_copy_session(plan.id, s) for s in added)
-    _save_result(plan, items, shortfalls)
+    slots, prefs = planner_slots(db, user), _prefs(db, user)
+    _save_result(plan, items, found, slots, prefs, titles, habits["load"])
     if changes:
         plan.changes = [c.model_dump(mode="json") for c in changes]
         plan.changed_at = utcnow()
     db.commit()
     return plan_model(db, plan)
+
+
+def _solver(
+    db: Session, user: UserRow, old: list[StudySession], open_today: bool = False
+) -> tuple[list[WorkItem], set[int], Callable[[list[PlanRule]], Found], dict]:
+    """What a replan of these sessions has to plan, the ids it never moves, the planner itself
+    (call it with more rules to keep), and what was learned about the student."""
+    now = local_now()
+    items = _work(db, user, old)
+    kept = _kept(old, items, now)
+    kept_ids = {s.id for s in kept}
+    slots, prefs, habits = planner_slots(db, user), _prefs(db, user), _habits(db, user, old)
+    free = [s for s in old if s.id not in kept_ids]
+    useful = _still_useful(free, items, now)
+    refused = set(prefs.refused_rules)
+    todays = [
+        s
+        for s in free
+        if s.on_date == now.date() and s.id in useful and not refused & set(s.rules_broken)
+    ]
+
+    def solve(keep: list[PlanRule]) -> Found:
+        strict = prefs.model_copy(update={"refused_rules": [*prefs.refused_rules, *keep]})
+        return scheduler.replan_work(
+            now, items, slots, strict, kept, todays, open_today=open_today, **habits
+        )
+
+    return items, kept_ids, solve, habits
+
+
+@jobs.register(CHECK_RULES, every=timedelta(minutes=30))
+def check_rules(db: Session, user: UserRow, now: datetime) -> None:
+    """When an unsure plan breaks rules, ask AI which of them need not be broken (A17, R47). AI
+    never writes a mission: the planner plans again with those rules kept, and the referee takes
+    that plan only when no deadline loses time and it asks less of the student."""
+    plan = current_plan_row(db, user)
+    if plan is None or not ai_available(user) or not needs_ai(plan.confidence or 0):
+        return
+    old = _sessions_of(db, plan)
+    broken = plan_model(db, plan).rules_broken
+    table = {
+        "rules_broken": [one.model_dump(mode="json", exclude={"title"}) for one in broken],
+        "deadlines": [
+            {k: v for k, v in one.items() if k not in ("title", "targets")} for one in plan.risks
+        ],
+    }
+    asked = select(RefereeLogRow.id).where(
+        RefereeLogRow.user_id == user.id,
+        RefereeLogRow.algorithm == "A05",
+        RefereeLogRow.input_hash == input_hash(table),
+    )
+    if not broken or db.scalar(asked.limit(1)) is not None:
+        return
+    items, _, solve, _ = _solver(db, user, old)
+    usual = scheduler.cost(items, solve([]))
+    decision = review(
+        db,
+        user,
+        "A05",
+        table,
+        RuleProposal(),
+        plan.confidence or 0,
+        lambda client: client.generate_json(
+            load_prompt("check_broken_rules"), str(table), RuleProposal
+        ),
+        hard_checks=lambda found: scheduler.cost(items, solve(found.keep))[0] <= usual[0],
+        metric=lambda found: -scheduler.cost(items, solve(found.keep))[1],
+        same=lambda _, found: not set(found.keep) & {one.rule for one in broken},
+    )
+    if decision.used_ai:
+        plan.kept_rules = [rule.value for rule in decision.result.keep]
+    db.commit()
+    if decision.used_ai:
+        replan(db, user, PlanReason.rules_checked)
 
 
 def study_today(db: Session, user: UserRow) -> StudyPlan:
@@ -707,7 +909,11 @@ def _target(db: Session, s: StudySessionRow | StudySession) -> Task | WorkItem:
     """The task of a session, or its Book as a work item: both have a title and a deadline."""
     task = db.get(TaskRow, s.task_id) if s.task_id is not None else None
     if task is not None:
-        return Task.model_validate(task)
+        return _planning_task(db, task.user_id, Task.model_validate(task))
+    if s.kind == SessionKind.weak_review:
+        asset = db.get(AssetRow, s.asset_id)
+        title = asset.title if asset else ""
+        return WorkItem(key=work.session_key(s), kind=s.kind, book_id=s.book_id, title=title)
     book = db.get(BookRow, s.book_id) if s.book_id is not None else None
     return WorkItem(
         key=work.session_key(s),
@@ -844,7 +1050,7 @@ def update_session(
                 moved_b.start,
                 moved_b.end,
             )
-            target_row.by_hand = True
+            target_row.by_hand, target_row.rules_broken = True, []
         # 2) If overlapping sessions exist when resizing (or moving without swap), push them down!
         elif overlapping:
             # Check if modified session itself fits in free time (ignoring overlapping ones)
@@ -875,6 +1081,7 @@ def update_session(
                     pushed_row = row_map.get(pushed_session.id)
                     if pushed_row:
                         pushed_row.start, pushed_row.end = new_s, new_e
+                        pushed_row.rules_broken = []
 
             row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
         else:
@@ -883,6 +1090,7 @@ def update_session(
                 raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
             row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
         row.by_hand = True  # R36: it stays where the student put it
+        row.rules_broken = []  # and that was the student's own choice
 
     if "locked" in changes and changes["locked"] is not None:
         row.locked = changes["locked"]
@@ -907,10 +1115,124 @@ def update_session(
             from src.progress import stars  # progress imports the planner
 
             stars.award(db, user, StarAction.mission_done, {"session_id": row.id})
+            _note_order(db, user, row)
     db.commit()
     if changes.get("status") is not None:
         _replan_after_mark(db, user, row)
     return row
+
+
+# --- The order the student likes (R57) ---
+
+
+def _order_pairs(db: Session, user: UserRow) -> list[OrderPair]:
+    rows = db.scalars(
+        select(OrderPairRow)
+        .where(OrderPairRow.user_id == user.id)
+        .order_by(OrderPairRow.created_at.desc(), OrderPairRow.id.desc())
+        .limit(order.LAST_PAIRS)
+    )
+    return [OrderPair.model_validate(row) for row in rows][::-1]
+
+
+def _order_side(db: Session, s: StudySessionRow) -> OrderSide:
+    """What we know of a mission's work when it was chosen, or passed over."""
+    target, now = _target(db, s), local_now()
+    left = None
+    if target.deadline is not None:
+        left = round((target.deadline - now).total_seconds() / 3600, 1)
+    book = db.get(BookRow, s.book_id) if s.task_id is None and s.book_id is not None else None
+    course = db.get(CourseRow, book.course_id) if book else None
+    return OrderSide(
+        course_id=target.course_id if isinstance(target, Task) else course and course.id,
+        type=target.type if isinstance(target, Task) else None,
+        priority=target.priority,
+        hours_left=left,
+    )
+
+
+def _note_order(db: Session, user: UserRow, row: StudySessionRow) -> None:
+    """Remember "chose X over Y" when a mission is done before others planned earlier today."""
+    now = local_now()
+    if row.on_date != now.date():
+        return
+    chosen = _order_side(db, row)
+    earlier = {
+        work.session_key(s): s
+        for s in _session_rows(db, row.plan_id)
+        if s.on_date == row.on_date
+        and s.start < row.start
+        and s.status == SessionStatus.planned.value
+        and work.session_key(s) != work.session_key(row)
+    }
+    for s in earlier.values():
+        db.add(
+            OrderPairRow(
+                user_id=user.id,
+                chosen=chosen.model_dump(mode="json"),
+                over=_order_side(db, s).model_dump(mode="json"),
+                part_of_day=order.part_of_day(now.hour),
+            )
+        )
+
+
+def priority_suggestion(db: Session, user: UserRow) -> PrioritySuggestion | None:
+    """ "You usually do OOP first: make it high priority?" The strongest habit, or None (R57)."""
+    pairs = _order_pairs(db, user)
+    quiet = db.get(StudyPreferencesRow, user.id).quiet_suggestions or {}
+    today = local_now().date()
+    tasks = [task for task in _open_tasks(db, user) if task.priority != Priority.high]
+    found = []
+    for course_id in sorted({task.course_id for task in tasks}):
+        answered = quiet.get(str(course_id))
+        if answered and (today - date.fromisoformat(answered)).days < order.SUGGEST_COOLDOWN_DAYS:
+            continue
+        habit = order.often_first(pairs, course_id)
+        if habit:
+            found.append((habit[0], -course_id, habit))
+    if not found:
+        return None
+    _, negative_id, (first, chances) = max(found)
+    course = db.get(CourseRow, -negative_id)
+    return PrioritySuggestion(
+        course_id=course.id,
+        course_code=course.code,
+        course_name=course.name,
+        task_ids=[task.id for task in tasks if task.course_id == course.id],
+        first=first,
+        chances=chances,
+    )
+
+
+def answer_suggestion(db: Session, user: UserRow, course_id: int, accept: bool) -> None:
+    """Yes: the Course's open tasks get high priority and the plan follows from tomorrow. Either
+    way the question does not come back for 14 days (R56, R57)."""
+    course = db.get(CourseRow, course_id)
+    if course is None or course.user_id != user.id:
+        raise AppError("NOT_FOUND", "Course not found", 404)
+    prefs = db.get(StudyPreferencesRow, user.id)
+    prefs.quiet_suggestions = {
+        **(prefs.quiet_suggestions or {}),
+        str(course_id): local_now().date().isoformat(),
+    }
+    if accept:
+        for row in db.scalars(
+            select(TaskRow).where(
+                TaskRow.user_id == user.id,
+                TaskRow.course_id == course_id,
+                TaskRow.status != TaskStatus.done.value,
+            )
+        ):
+            row.priority = Priority.high.value
+    db.commit()
+    if accept:
+        replan(db, user, PlanReason.task_changed)
+
+
+def list_lesson_hours(db: Session, user: UserRow, start: date, end: date) -> list[LessonHour]:
+    """The open exams that take place on a lesson hour, between two days (R28)."""
+    slots = [FreeSlot.model_validate(row) for row in list_slots(db, user)]
+    return lesson_hours.lesson_hours(_open_tasks(db, user), slots, start, end, _zone())
 
 
 def _replan_after_mark(db: Session, user: UserRow, row: StudySessionRow) -> None:
@@ -963,7 +1285,8 @@ def create_session(db: Session, user: UserRow, body: SessionCreate) -> StudySess
         status=SessionStatus.planned,
         locked=body.locked,
     )
-    reason = scheduler.check_move(candidate, Task.model_validate(task), slots, others)
+    due = _planning_task(db, user.id, Task.model_validate(task))
+    reason = scheduler.check_move(candidate, due, slots, others)
     if reason:
         raise AppError("SESSION_CONFLICT", reason, 409, {"reason": reason})
 
@@ -1046,6 +1369,7 @@ def today_view(db: Session, user: UserRow) -> TodayView:
         deadlines=deadlines,
         has_plan=plan is not None,
         rest_day=prefs is not None and scheduler.is_rest_day(prefs, today),
+        lesson_hours=list_lesson_hours(db, user, today, today),
     )
 
 

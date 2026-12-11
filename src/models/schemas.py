@@ -401,8 +401,9 @@ class StudyPreferences(Schema):
     rest_dates: list[date] = []  # v2.0: R6 specific rest dates (holidays)
     spare_share: float = Field(0.2, ge=0, le=0.5)  # v2.0: R34 spare room kept free
     study_dates: list[date] = []  # v2.9: R7 rest days the student opened with "Study today"
+    refused_rules: list["PlanRule"] = []  # v2.10: R36 rules that may not be broken for a deadline
 
-    @field_validator("rest_weekdays", "rest_dates", "study_dates", mode="before")
+    @field_validator("rest_weekdays", "rest_dates", "study_dates", "refused_rules", mode="before")
     @classmethod
     def rest_default(cls, value: Any) -> Any:
         return value or []  # a column added to an existing local database is NULL
@@ -462,6 +463,7 @@ class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
     rest_weekdays: list[Annotated[int, Field(ge=0, le=6)]] | None = None  # v2.0: R6
     rest_dates: list[date] | None = None  # v2.0: R6
     spare_share: float | None = Field(None, ge=0, le=0.5)  # v2.0: R34
+    refused_rules: list["PlanRule"] | None = None  # v2.10: R36, the whole list
 
     _no_null = field_validator(
         "session_minutes",
@@ -472,6 +474,7 @@ class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
         "daily_rest_intervals",
         "aquarium_scene",
         "chat_backdrop",
+        "refused_rules",
     )(_not_null)  # v1.17: BUG-03; preferred_start/end may be null (clears the window)
 
     @model_validator(mode="after")
@@ -610,6 +613,7 @@ class TaskUpdate(Schema):  # v1.1: SCH-08
     book_id: int | None = None  # v2.0: link by hand
     asset_ids: list[int] | None = None  # v2.0: link by hand
     unlink: bool | None = None  # v2.0: remove the link (marks it unlinked by the student)
+    on_lesson_hour: bool | None = None  # v2.10: R28, False takes an exam off its lesson hour
 
     @field_validator("deadline")
     @classmethod
@@ -638,6 +642,7 @@ class Task(Schema):
     asset_ids: list[int] = []  # v2.0
     link_status: "TaskLinkStatus | None" = None  # v2.0
     link_confidence: float | None = Field(None, ge=0, le=1)  # v2.0
+    on_lesson_hour: bool = True  # v2.10: R28, an exam may be placed on a class of its Course
 
     @field_validator("asset_ids", mode="before")
     @classmethod
@@ -653,7 +658,7 @@ class StudySession(Schema):
     book_id: int | None = None  # v2.0
     asset_id: int | None = None  # v2.0
     lesson_id: int | None = None  # v2.0
-    rules_broken: list[str] = []  # v2.0: R53 rules broken to save a deadline
+    rules_broken: list["PlanRule"] = []  # v2.0 (typed in v2.10): R53, to save a deadline
     by_hand: bool = False  # v2.9: placed or dragged by the student: automatic replans keep it
     on_date: date
     start: time
@@ -697,10 +702,12 @@ class StudyPlan(Schema):
     sessions: list[StudySession]
     shortfalls: dict[int, float] = {}  # task_id -> hours that could not fit (SCH-05)
     changes: list["PlanChange"] = []  # v2.0: R44 what an automatic replan moved
-    rules_broken: list[str] = []  # v2.0: R53 rules broken in this plan, with the reason
+    rules_broken: list["BrokenRule"] = []  # v2.0 (typed in v2.10): R53, for which work and when
     book_shortfalls: dict[int, float] = {}  # v2.9: book_id -> hours that could not fit (R45)
     confidence: float | None = Field(None, ge=0, le=1)  # v2.9: A05, how sure this plan is (R47)
     changed_at: datetime | None = None  # v2.9: when `changes` happened
+    risks: list["DeadlineRisk"] = []  # v2.10: R35, R48 every deadline, soonest first
+    load: float = 1  # v2.10: D16, this week's load (see planner.load)
 
 
 class WorkPart(Schema):  # v2.9: an unfinished asset of a planned Book (A05, seam S5)
@@ -723,6 +730,49 @@ class WorkItem(Schema):  # v2.9: one thing the planner plans: an open task or a 
     minutes: int = Field(0, ge=0)  # work left, sessions already planned not subtracted
     parts: list[WorkPart] = []  # the Book's unfinished assets, in reading order
     confidence: float = Field(1, ge=0, le=1)  # how sure `minutes` is
+    since: datetime | None = None  # v2.10: R33, when the work was added
+    total: int = Field(0, ge=0)  # v2.10: R33, all its minutes, the finished ones too
+
+
+class OrderSide(Schema):  # v2.10: R57, what is known of one side of an `OrderPair`
+    course_id: int | None = None
+    type: TaskType | None = None  # None: a Book
+    priority: Priority = Priority.normal
+    hours_left: float | None = None  # to the deadline
+
+
+class OrderPair(Schema):  # v2.10: R57, the student did `chosen` before `over`, planned earlier
+    chosen: OrderSide
+    over: OrderSide
+    part_of_day: Literal["morning", "afternoon", "evening"]
+    created_at: datetime
+
+
+class PrioritySuggestion(Schema):  # v2.10: R57 "You usually do OOP first: make it high priority?"
+    course_id: int
+    course_code: str
+    course_name: str
+    task_ids: list[int]  # open tasks of the Course below high priority
+    first: int  # how often the Course was done first ...
+    chances: int  # ... in its last chances
+
+
+class PrioritySuggestionAnswer(Schema):  # v2.10: R57
+    course_id: int
+    accept: bool  # False: do not ask again for 14 days
+
+
+class LessonHour(Schema):  # v2.10: R28, an exam on a lesson hour; drawn on top of the class
+    task_id: int
+    course_id: int
+    title: str
+    type: TaskType  # the icon
+    slot_id: int
+    label: str | None = None  # the class's note (room)
+    on_date: date
+    start: time  # study for the exam is planned before this (R29)
+    end: time
+    exact: bool = True  # False: the deadline has no time, so the day's first class was taken
 
 
 # ---------------------------------------------------------------------------
@@ -1233,6 +1283,7 @@ class InjectionVerdict(Schema):  # v1.20: LLM output of the AI file scan (LIB-03
     verdict: Literal["attack", "benign"]  # attack = the passage tries to instruct an AI reader
     reason: str = Field("", max_length=300)  # one short sentence; not shown as an answer
 
+
 # ---------------------------------------------------------------------------
 # API view models (v1.1): read-only shapes returned by specific endpoints
 # ---------------------------------------------------------------------------
@@ -1262,6 +1313,7 @@ class TodayView(Schema):  # GET /dashboard/today (DSH-01, DSH-02)
     deadlines: list[DeadlineInfo]  # next 7 days, soonest first
     has_plan: bool
     rest_day: bool = False  # v2.9: R6, the page shows "Rest day" and the "Study today" button
+    lesson_hours: list[LessonHour] = []  # v2.10: R28, exams on today's classes
 
 
 class PasswordForgot(Schema):  # ACC-05
@@ -2466,6 +2518,56 @@ class PlanReason(str, Enum):  # v2.9: why the plan changed on its own (`PlanChan
     study_today = "study_today"  # R7
     book_changed = "book_changed"  # R56: a scheduled Book or asset changed
     course_changed = "course_changed"  # a Course was archived or opened again
+    rules_checked = "rules_checked"  # v2.10: R47, a check found a plan that breaks less
+
+
+class PlanRule(str, Enum):  # v2.10: A05 rules that give way to a deadline, the mildest first (R51)
+    spare_room = "spare_room"  # R34
+    exam_buffer = "exam_buffer"  # R27
+    same_subject = "same_subject"  # R25
+    class_buffer = "class_buffer"  # R3
+    rest_time = "rest_time"  # R2
+    short_break = "short_break"  # R12, R13: shorter breaks, longer study in a row
+    long_day = "long_day"  # R11
+    rest_day = "rest_day"  # R6
+
+
+class BrokenRule(Schema):  # v2.10: R53 "do it and tell": one rule broken for one piece of work
+    rule: PlanRule
+    task_id: int | None = None
+    book_id: int | None = None
+    title: str = ""
+    dates: list[date] = []
+
+
+class DeadlineState(str, Enum):  # v2.10: R48
+    safe = "safe"
+    tight = "tight"  # fits, but uses the spare room
+    rules_broken = "rules_broken"  # fits only because rules were broken
+    impossible = "impossible"  # does not fit: warn at once (R54)
+
+
+class DeadlineTarget(Schema):  # v2.10: R33 in-between target of big work with a far deadline
+    percent: int  # 25, 50, 75
+    on_date: date
+    done: bool = False
+
+
+class DeadlineRisk(Schema):  # v2.10: R35
+    task_id: int | None = None
+    book_id: int | None = None
+    title: str = ""
+    deadline: datetime
+    coefficient: float = Field(ge=0)  # work due until then / study time until then, rules kept
+    minutes_left: int = Field(ge=0)  # of this work alone
+    missing_minutes: int = Field(0, ge=0)  # what does not fit
+    state: DeadlineState
+    targets: list[DeadlineTarget] = []
+
+
+class RuleProposal(Schema):  # v2.10: AI's version of "which rules to break" (A17, R47)
+    keep: list[PlanRule] = []  # rules that need not be broken
+    reason: str = Field("", max_length=500)
 
 
 class PlanChange(Schema):  # v2.0: R44 "tell the user what moved" after an automatic replan

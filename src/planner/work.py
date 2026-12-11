@@ -4,10 +4,13 @@ A *work item* is an open task or a Book the student chose to schedule. Spec: doc
 docs/v2/04 Algorithms/A05 Scheduling.md, rules R20-R25 and R44.
 """
 
-from datetime import date, time
+from datetime import date, time, tzinfo
 
 from src.models.schemas import (
+    BrokenRule,
+    DeadlineTarget,
     PlanChange,
+    PlanRule,
     SessionKind,
     SessionStatus,
     StudySession,
@@ -29,6 +32,17 @@ DEFAULT_HOURS = {  # hours of a task created without est_hours (SCH-02, R24)
 }
 GUESSED_CONFIDENCE = 0.5  # a task that still has the default hours of its type: nobody measured it
 CREDITED = (SessionStatus.done, SessionStatus.partial)
+# R33: work of this size, due this many days after it was added, gets in-between targets
+TARGET_MIN_MINUTES = 6 * 60
+TARGET_MIN_DAYS = 7
+TARGET_SHARES = (25, 50, 75)  # % of the work
+# R39: a review of a weak topic
+REVIEW_MIN = 30
+REVIEW_WITHIN_DAYS = 3  # after the topic became weak
+REVIEW_AGAIN_DAYS = 7  # a finished review gives the student time to answer questions again
+MAX_REVIEWS = 3  # at a time, the weakest topics first
+# R40: more time for what the student is weak at, less for what they know
+WEAK_FACTOR, STRONG_FACTOR = 1.25, 0.8
 
 
 def ceil_grid(minutes: float) -> int:
@@ -50,12 +64,16 @@ def session_key(session: StudySession) -> str:
     work comes from the task's linked Book."""
     if session.task_id is not None:
         return f"task:{session.task_id}"
+    if session.kind == SessionKind.weak_review:
+        return f"review:{session.asset_id}"
     return f"book:{session.book_id}"
 
 
-def item_order(item: WorkItem) -> tuple[bool, int]:
-    """Tasks by id, then Books by id: ties never depend on the order of the input (R46)."""
-    return item.task_id is None, item.task_id or item.book_id or 0
+def item_order(item: WorkItem) -> tuple[int, int]:
+    """Tasks by id, then Books, then reviews: ties never depend on the order of the input (R46)."""
+    if item.kind == SessionKind.weak_review:
+        return 2, item.parts[0].asset_id
+    return int(item.task_id is None), item.task_id or item.book_id or 0
 
 
 # --- Work items --------------------------------------------------------------------------------
@@ -76,6 +94,8 @@ def _task_item(task: Task) -> WorkItem:
         deadline=task.deadline,
         minutes=max(round(task.est_hours * 60) - round(task.hours_done * 60), 0),
         confidence=GUESSED_CONFIDENCE if guessed else 1,
+        since=task.created_at,
+        total=round(task.est_hours * 60),
     )
 
 
@@ -87,6 +107,8 @@ def studied(book: WorkItem, sessions: list[StudySession]) -> WorkItem:
     places = {part.asset_id: n for n, part in enumerate(book.parts)}
     for session in sorted(sessions, key=lambda s: (s.on_date, s.start, s.id)):
         if session.book_id != book.book_id or session.status not in CREDITED:
+            continue
+        if session.kind == SessionKind.weak_review:  # studied again, the Book is not shorter
             continue
         minutes = session.actual_minutes
         minutes = float(length(session) if minutes is None else minutes)
@@ -145,6 +167,48 @@ def part_at(item: WorkItem, minutes_in: float) -> WorkPart | None:
             return part
         minutes_in -= part.minutes
     return None
+
+
+# --- Telling the student -----------------------------------------------------------------------
+
+
+def targets(item: WorkItem, tz: tzinfo) -> list[DeadlineTarget]:
+    """In-between dates of big work with a far deadline: a quarter of it after a quarter of the
+    time, and so on (R33). They stay the same while the student works."""
+    if item.deadline is None or item.since is None or item.total < TARGET_MIN_MINUTES:
+        return []
+    span = item.deadline - item.since
+    if span.days < TARGET_MIN_DAYS:
+        return []
+    done = 100 * (1 - item.minutes / item.total)
+    return [
+        DeadlineTarget(
+            percent=share,
+            on_date=(item.since + span * share / 100).astimezone(tz).date(),
+            done=done >= share,
+        )
+        for share in TARGET_SHARES
+    ]
+
+
+def broken_rules(sessions: list[StudySession], titles: dict[str, str]) -> list[BrokenRule]:
+    """The rules broken by the missions ahead, per piece of work, the mildest first (R53)."""
+    found: dict[tuple[str, PlanRule], BrokenRule] = {}
+    for s in sorted(sessions, key=lambda s: (s.on_date, s.start)):
+        if s.status != SessionStatus.planned:
+            continue
+        key = session_key(s)
+        for rule in s.rules_broken:
+            one = found.setdefault(
+                (key, rule),
+                BrokenRule(
+                    rule=rule, task_id=s.task_id, book_id=s.book_id, title=titles.get(key, "")
+                ),
+            )
+            if s.on_date not in one.dates:
+                one.dates.append(s.on_date)
+    order = list(PlanRule)
+    return sorted(found.values(), key=lambda b: (b.dates[0], b.title, order.index(b.rule)))
 
 
 # --- What moved (R44) --------------------------------------------------------------------------

@@ -32,11 +32,13 @@ from src.models.tables import (
     BookMemberRow,
     BookRow,
     CourseRow,
+    MasteryStateRow,
     StarEventRow,
     StudySessionRow,
     TaskRow,
     UserRow,
 )
+from src.practice import mastery
 
 TRASH_DAYS = 30  # Book note: the trash keeps a deleted Book for 30 days
 UNSORTED_CODE = "UNS"
@@ -256,7 +258,8 @@ def mark_done(db: Session, user: UserRow, book_id: int) -> BookRow:
 
 def schedulable_work(db: Session, user: UserRow) -> list[WorkItem]:
     """Seam S5: the Books and single assets the student chose to schedule, with the minutes of
-    their unfinished assets (A01) (A05, R20, R21, R21b).
+    their unfinished assets (A01): more for weak topics, less for strong ones (A05, R20, R21, R21b,
+    R40).
 
     Left out: Books that are done, late, in the trash or in an archived Course, and Books with
     nothing left to study. Books of the Unsorted Course are each their own subject (R25)."""
@@ -270,12 +273,13 @@ def schedulable_work(db: Session, user: UserRow) -> list[WorkItem]:
             BookRow.status != BookStatus.done.value,
             CourseRow.archived.is_(False),
             AssetRow.deleted_at.is_(None),
-            AssetRow.done.is_(False),
             or_(BookRow.schedule.is_(True), AssetRow.schedule.is_(True)),
         )
         .order_by(BookRow.id, AssetRow.created_at, AssetRow.id)
     ).all()
     now = utcnow()
+    factors = _strengths(db, user)
+    finished: dict[int, float] = {}
     found: dict[int, tuple[BookRow, bool, list[tuple[WorkPart, float]]]] = {}
     for book, asset, unsorted in rows:
         measure = asset.measure or {}
@@ -283,6 +287,10 @@ def schedulable_work(db: Session, user: UserRow) -> list[WorkItem]:
         deadline = _aware(book.deadline)
         if minutes <= 0 or (deadline is not None and deadline <= now):
             continue
+        if asset.done:
+            finished[book.id] = finished.get(book.id, 0) + minutes
+            continue
+        minutes *= factors.get(asset.id, 1)
         part = WorkPart(
             asset_id=asset.id, minutes=minutes, complexity=measure.get("complexity") or 0
         )
@@ -303,9 +311,23 @@ def schedulable_work(db: Session, user: UserRow) -> list[WorkItem]:
                 minutes=round(minutes),
                 parts=[part for part, _ in parts],
                 confidence=min(1, sum(part.minutes * sure for part, sure in parts) / minutes),
+                since=_aware(book.created_at),
+                total=round(minutes + finished.get(book.id, 0)),
             )
         )
     return items
+
+
+def _strengths(db: Session, user: UserRow) -> dict[int, float]:
+    """How much more or less time each topic (asset) needs, from the student's answers (R40)."""
+    from src.planner.work import STRONG_FACTOR, WEAK_FACTOR
+
+    states = db.scalars(select(MasteryStateRow).where(MasteryStateRow.user_id == user.id))
+    return {
+        state.asset_id: WEAK_FACTOR if state.weak else STRONG_FACTOR
+        for state in states
+        if state.weak or mastery.is_strong(state.p_mastered, state.answers)
+    }
 
 
 def follow_plan(db: Session, user: UserRow, book: BookRow, asset: AssetRow | None = None) -> None:

@@ -3,6 +3,23 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.10, 2026-12-11 (Khoa, M4, with Claude Code): planner part 2 (WP11). Not reviewed yet
+
+Columns in three tables and one new table (migration `e7f19a3c6b24`). Nothing is removed.
+
+| Change | Why |
+|---|---|
+| `PlanRule` | The rules that may give way to a deadline, the mildest first (R51) |
+| `BrokenRule`; `StudyPlan.rules_broken` is a list of it, `StudySession.rules_broken` a list of `PlanRule` | Say which rule was broken, for what and when (R53). Both were plain lists, always empty until now |
+| `DeadlineState`, `DeadlineTarget`, `DeadlineRisk`; `study_plans.risks` / `StudyPlan.risks` | Deadline check (R35, R48, R54) and in-between targets (R33) |
+| `study_preferences.refused_rules` / `StudyPreferences.refused_rules` (+ `StudyPreferencesUpdate`) | The student refuses a broken rule (R36) |
+| `tasks.on_lesson_hour` / `Task.on_lesson_hour` (+ `TaskUpdate`), `LessonHour`, `TodayView.lesson_hours` | Exams on a lesson hour (R28–R30); false = taken off by the student |
+| `order_pairs` table, `OrderSide`, `OrderPair` | "Chose X over Y", to learn the order the student likes (R57) |
+| `study_preferences.quiet_suggestions`, `PrioritySuggestion`, `PrioritySuggestionAnswer` | The suggestion to raise a Course's priority, quiet for 14 days after an answer. The column is not returned by the API |
+| `study_plans.load` / `StudyPlan.load` | This week's load (D16) |
+| `study_plans.kept_rules`, `RuleProposal`, `PlanReason.rules_checked` | AI's check of a plan that breaks rules (A17, R47) |
+| `WorkItem.since`, `total` | For the in-between targets; not returned by the API |
+
 ## v2.9, 2026-12-11 (Khoa, M4, with Claude Code): planner part 1 (WP10). Not reviewed yet
 
 Three tables get columns (migration `d4e8b27c5a13`). Nothing is removed.

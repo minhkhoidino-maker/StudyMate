@@ -92,6 +92,10 @@ class StudyPreferencesRow(Base):
     rest_dates: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R6, ISO dates
     spare_share: Mapped[float] = mapped_column(Float, default=0.2)  # v2.0: R34
     study_dates: Mapped[list] = mapped_column(JSON, default=list)  # v2.9: R7, ISO dates
+    refused_rules: Mapped[list] = mapped_column(JSON, default=list)  # v2.10: R36, PlanRule values
+    quiet_suggestions: Mapped[dict] = mapped_column(  # v2.10: R57, course id -> answered on
+        JSON, default=dict
+    )
     star_levels: Mapped[list] = mapped_column(JSON, default=list)  # v2.8: A04, StarLevels by date
 
 
@@ -173,6 +177,7 @@ class TaskRow(Base):
     asset_ids: Mapped[list] = mapped_column(JSON, default=list)  # v2.0
     link_status: Mapped[str | None] = mapped_column(String(10), nullable=True)  # v2.0
     link_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)  # v2.0
+    on_lesson_hour: Mapped[bool] = mapped_column(Boolean, default=True)  # v2.10: R28
 
 
 class StudyPlanRow(Base):
@@ -187,6 +192,9 @@ class StudyPlanRow(Base):
     book_shortfalls: Mapped[dict] = mapped_column(JSON, default=dict)  # v2.9: R45
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)  # v2.9: R47
     changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # v2.9
+    risks: Mapped[list] = mapped_column(JSON, default=list)  # v2.10: R35
+    load: Mapped[float] = mapped_column(Float, default=1)  # v2.10: D16
+    kept_rules: Mapped[list] = mapped_column(JSON, default=list)  # v2.10: R47, AI's proposal
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -219,6 +227,16 @@ class StudySessionRow(Base):
     actual_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reason: Mapped[str] = mapped_column(String(300), default="")
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class OrderPairRow(Base):  # v2.10: R57, one mission done before another that was planned earlier
+    __tablename__ = "order_pairs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    chosen: Mapped[dict] = mapped_column(JSON)
+    over: Mapped[dict] = mapped_column(JSON)
+    part_of_day: Mapped[str] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 # --- Library and exams ---

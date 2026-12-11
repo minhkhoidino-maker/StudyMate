@@ -180,6 +180,8 @@ def update_study_preferences(
         raise AppError("VALIDATION_ERROR", "Invalid input", 422, details)
     if dump.get("rest_dates") is not None:  # a JSON column
         dump["rest_dates"] = [day.isoformat() for day in body.rest_dates]
+    if body.refused_rules is not None:  # R36
+        dump["refused_rules"] = [rule.value for rule in dict.fromkeys(body.refused_rules)]
     for field, value in dump.items():
         setattr(prefs, field, value)
     db.commit()

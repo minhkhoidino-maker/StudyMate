@@ -1,7 +1,7 @@
-"""Benchmark of the A05 planner, part 1 (v2 WP10): the v2 rules against the planner before them.
+"""Benchmark of the A05 planner (v2 WP10, WP11): the v2 rules against the planner before them.
 
 Usage: python -m eval.v2.a05_planner [--seed 1] [--students 60] [--why]
-(no AI, no network, no database). `--why` switches v2 rules off one by one at the heavy load.
+(no AI, no network, no database). `--why` allows one more broken rule at a time at the heavy load.
 
 The old planner is read from git (commit OLD). Invented students study three weeks with both: they
 skip some missions and get new tasks on the way; every change is followed by a replan. All the
@@ -18,7 +18,9 @@ from statistics import mean
 from zoneinfo import ZoneInfo
 
 from src.models.schemas import (
+    DeadlineState,
     FreeSlot,
+    PlanRule,
     Priority,
     SessionStatus,
     SlotKind,
@@ -114,29 +116,19 @@ def plan_new(_, now, tasks, slots, prefs, sessions):
     return scheduler.replan_work(now, items, slots, prefs, kept, todays, tz=TZ)[0]
 
 
-def from_now(spare: float):
-    """v2 rules, but a replan may change today like before (only for `--why`)."""
+def keeping(*rules: PlanRule):
+    """v2 for a student who refuses these rules (R36), for `--why`."""
 
     def plan(_, now, tasks, slots, prefs, sessions):
-        changed = prefs.model_copy(update={"spare_share": spare})
-        fixed = [s for s in sessions if is_fixed(s, now)]
-        return scheduler.build_plan(now, tasks, slots, changed, fixed, tz=TZ)[0]
+        strict = prefs.model_copy(update={"refused_rules": list(rules)})
+        return plan_new(_, now, tasks, slots, strict, sessions)
 
     return plan
 
 
-def without_spare(_, now, tasks, slots, prefs, sessions):
-    """v2 without the spare room (only for `--why`)."""
-    return plan_new(_, now, tasks, slots, prefs.model_copy(update={"spare_share": 0}), sessions)
-
-
-WHY = {
-    "before": plan_old,
-    "v2": plan_new,
-    "v2, no spare room (R34)": without_spare,
-    "v2, replans may use today (R44)": from_now(0.2),
-    "v2, both": from_now(0),
-}
+LEVELS = scheduler.OPENS_TIME  # the mildest first
+WHY = {"before": plan_old, "v2, no rule broken": keeping(*LEVELS)}
+WHY |= {f"v2, up to {LEVELS[n].value}": keeping(*LEVELS[n + 1 :]) for n in range(len(LEVELS))}
 
 
 def minute(t: time) -> int:
@@ -175,8 +167,24 @@ def study(plan, module, seed: int, load: dict) -> dict[str, list[float]]:
     sessions = plan(module, START, tasks, slots, prefs, [])
     found = quality(sessions, tasks)
     found |= {"moved": [], "today": [], "ms": []}
+    warned: dict[int, datetime] = {}  # task → when the plan first said "impossible"
 
     by_id = {t.id: t for t in tasks}
+
+    def warn(now: datetime, open_tasks: list[Task]) -> None:
+        """The deadline check of v2 on the new plan (R54)."""
+        items = work.work_items(open_tasks, [], [])
+        ahead = [s for s in sessions if not is_fixed(s, now)]
+        short = {
+            i.key: (left - planned) / 60
+            for i in items
+            if (left := i.minutes)
+            > (planned := sum(work.length(s) for s in ahead if work.session_key(s) == i.key))
+            and i.deadline < now + timedelta(days=14)
+        }
+        for risk in scheduler.deadline_risks(now, items, slots, prefs, sessions, short, tz=TZ):
+            if risk.state == DeadlineState.impossible:
+                warned.setdefault(risk.task_id, now)
 
     def again(now: datetime) -> None:
         """Replan after a change, and note what it moved."""
@@ -197,6 +205,8 @@ def study(plan, module, seed: int, load: dict) -> dict[str, list[float]]:
         now_today = [(s.task_id, s.start, s.end) for s in later if s.on_date == now.date()]
         found["today"].append(sorted(today) != sorted(now_today))
         sessions = after
+        if plan is plan_new:
+            warn(now, open_tasks)
 
     def live(until: datetime) -> None:
         """Do or skip the missions one by one; a skipped one is planned again at once."""
@@ -229,6 +239,14 @@ def study(plan, module, seed: int, load: dict) -> dict[str, list[float]]:
     due = [t for t in tasks if t.deadline <= START + timedelta(days=DAYS)]
     found["met"] = [t.hours_done >= t.est_hours - 0.01 for t in due]
     found["missing"] = [sum(max(t.est_hours - t.hours_done, 0) for t in due)]
+    late = [t for t in due if t.hours_done < t.est_hours - 0.01]
+    found["warned"] = [t.id in warned for t in late]
+    early = [(t.deadline - warned[t.id]).total_seconds() / 86400 for t in late if t.id in warned]
+    found["days_before"] = early
+    done = [s for s in sessions if s.status == SessionStatus.done]
+    for rule in PlanRule:
+        found[f"rule:{rule.value}"] = [work.length(s) * (rule in s.rules_broken) / 60 for s in done]
+    found["hours"] = [work.length(s) / 60 for s in done]
     return found
 
 
@@ -255,6 +273,7 @@ def main() -> None:
         "| Longest study in a row (95 %) | Days over 80 % of the maximum | Sessions moved per "
         "replan | Replans that change today | ms per replan (median) |\n" + "|---" * 10 + "|"
     )
+    told = []
     for name, load in LOADS.items():
         for label, plan in (("before", plan_old), ("v2", plan_new)):
             total: dict[str, list[float]] = {}
@@ -269,6 +288,20 @@ def main() -> None:
                 f"| {full:.0%} | {mean(total['moved']):.1f} | {mean(total['today']):.0%} "
                 f"| {sorted(total['ms'])[len(total['ms']) // 2]:.0f} |"
             )
+            if label == "v2":
+                told.append((name, total))
+    rules = [rule for rule in PlanRule if rule != PlanRule.spare_room]
+    print("\nShare of the study hours that broke a rule (v2)\n\n| Load | ", end="")
+    print(" | ".join(rule.value for rule in rules), "|\n|---" + "|---" * len(rules) + "|")
+    for name, total in told:
+        shares = [sum(total[f"rule:{rule.value}"]) / sum(total["hours"]) for rule in rules]
+        print(f"| {name} | " + " | ".join(f"{share:.1%}" for share in shares) + " |")
+    print("\nMissed deadlines that were announced (v2)\n")
+    print("| Load | Missed | Announced | Days before the deadline (median) |\n|---|---|---|---|")
+    for name, total in told:
+        days = sorted(total["days_before"])
+        median = f"{days[len(days) // 2]:.1f}" if days else "-"
+        print(f"| {name} | {len(total['warned'])} | {sum(total['warned'])} | {median} |")
 
 
 if __name__ == "__main__":

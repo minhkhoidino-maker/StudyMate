@@ -14,6 +14,9 @@ from src.models.schemas import (
     FreeSlot,
     FreeSlotCreate,
     FreeSlotUpdate,
+    LessonHour,
+    PrioritySuggestion,
+    PrioritySuggestionAnswer,
     QuickAdd,
     SessionCreate,
     SessionUpdate,
@@ -82,6 +85,17 @@ def delete_free_slot(
 ) -> None:
     """Delete a slot (SCH-03)."""
     service.delete_slot(db, user, slot_id)
+
+
+@router.get("/lesson-hours", response_model=list[LessonHour])
+def get_lesson_hours(
+    start: date,
+    end: date,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[LessonHour]:
+    """Exams that take place on a class of their Course, to draw on top of it (A05, R28)."""
+    return service.list_lesson_hours(db, user, start, end)
 
 
 @router.get("/tasks", response_model=list[Task])
@@ -163,6 +177,24 @@ def get_current_plan(
 ) -> StudyPlan:
     """Latest accepted plan (SCH-01)."""
     return service.current_plan(db, user)
+
+
+@router.get("/plans/priority-suggestion", response_model=PrioritySuggestion | None)
+def get_priority_suggestion(
+    user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> PrioritySuggestion | None:
+    """A Course the student usually does first, to make it high priority; or null (A05, R57)."""
+    return service.priority_suggestion(db, user)
+
+
+@router.post("/plans/priority-suggestion", status_code=204)
+def answer_priority_suggestion(
+    body: PrioritySuggestionAnswer,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Accept or refuse the suggestion; it stays quiet for 14 days (A05, R57)."""
+    service.answer_suggestion(db, user, body.course_id, body.accept)
 
 
 @router.get("/sessions", response_model=list[StudySession])
