@@ -6,9 +6,9 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | **Khoa** (Claude Code, Opus 5.5), working since 2026-12-11 17:00. Khôi may take over: agree in chat first, then change this line |
+| **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP11 done — `d6bd528` — 2026-12-11 20:03 (WP10 and WP11 local, not pushed) |
+| **Last checkpoint** | WP11 done — `d6bd528` — 2026-12-11 20:03 (pushed) |
 | **WP in progress** | WP12 task link, study time, progress, timetable import (not started) |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | ahead: WP01–11 done by 20:03 |
@@ -23,6 +23,7 @@ WP12 — A06 + A22 + A18 + timetable import (plan section 4, WP12). Specs: `04 A
 - [ ] A timer start before an earlier mission also makes a "chose X over Y" pair: `_note_order` in `src/planner/service.py` (R57)
 - [ ] A18 Daily / Weekly / habit profile; asset `last_studied_at` and needs-review flag (weak, or 14 days not studied while scheduled), read by `_reviews` in the planner; 20:00 low-day reminder
 - [ ] Timetable import (lead, D18): CSV or form (weekday, start, end, Course code / name, room) → class slots + the Courses they name; reuse an active Course (case and spaces ignored), never an archived one; bad row → 422 with its number; 409 `MOVE_REJECTED` as the free-slot endpoints; duplicates tested
+- [ ] First plan on its own (D21): the first task or Book with work makes the first plan (today `replan` returns None without a plan)
 - [ ] Tests, docs, changelog, LOGBOOK, commit, WP12 → done, WP13 → doing with its checklist
 
 ## Work packages
@@ -75,12 +76,12 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 | Khoa's AI (WP05) | The A13 diagram says a file added to a Book makes "one asset", Q1 says the dialog creates an Asset. A long file as one asset breaks `PIECE_MAX`, so `into_book` makes one asset per piece. OK? | **Khoa (2026-12-11), passing on Khôi's answer: split a long file into several assets.** Already built that way |
 | 2026-12-11 | Khoa's AI (WP05) | Khoa wants to keep the schedule's plan preview ("plan changed" bar); ADR 0020 / R44 remove it. Which one wins? | **Khoa (2026-12-11): follow the v2 plan** — the preview is removed (R44), replans are automatic and say what moved; drag, lock and the free-time grid stay |
 | 2026-12-11 | Khoa | Reuse the code of the old m2/m4 branches (BKT, flash cards, FSRS …) in v2? | No: v2 code is written new from the vault, to avoid conflicts. The "push old branches first" notes of WP07 / WP15 no longer apply |
-| 2026-12-11 | Khoa's AI (WP06) | A21 says an asset that does not fit its Book's topic earns no stars. A new topic in a Book looks the same, so it would punish real work. Built as a note only (`off_topic`), stars stay. OK? | open — ask the lead |
-| 2026-12-11 | Khoa's AI (WP07) | The plan removes `best_streak` in WP07, but the frozen result page still shows it and would print an empty number. Remove it with the other removals in WP20 instead? | waiting for Khôi; kept until WP20 for now |
-| 2026-12-11 | Khoa's AI (WP10) | The plan removes `next_suggestion` (`GET /dashboard/next`) and the accept route now, but two frozen tests that ADR 0020 does **not** list use them (`test_frozen_archived_courses.py`, `test_frozen_chat_action_cards.py`). May they change, or do both go in WP20? | waiting for Khôi; both kept, accept only returns the plan or adds a chat draft |
-| 2026-12-11 | Khoa's AI (WP10) | R44 says "all replans are automatic". Should the **first** plan also appear on its own when the student adds a first task? Built: no, the first plan is made by the button; then everything is automatic | open — ask the lead |
+| 2026-12-11 | Khoa's AI (WP06) | A21 says an asset that does not fit its Book's topic earns no stars. A new topic in a Book looks the same, so it would punish real work. Built as a note only (`off_topic`), stars stay. OK? | **Lead (2026-12-11 21:10, D19): yes, a note only, stars stay** |
+| 2026-12-11 | Khoa's AI (WP07) | The plan removes `best_streak` in WP07, but the frozen result page still shows it and would print an empty number. Remove it with the other removals in WP20 instead? | **Lead (D20): yes, remove in WP20** |
+| 2026-12-11 | Khoa's AI (WP10) | The plan removes `next_suggestion` (`GET /dashboard/next`) and the accept route now, but two frozen tests that ADR 0020 does **not** list use them (`test_frozen_archived_courses.py`, `test_frozen_chat_action_cards.py`). May they change, or do both go in WP20? | **Lead (D20): keep both until WP20**; the tests stay as they are now |
+| 2026-12-11 | Khoa's AI (WP10) | R44 says "all replans are automatic". Should the **first** plan also appear on its own when the student adds a first task? Built: no, the first plan is made by the button; then everything is automatic | **Lead (D21): yes, the first task makes the first plan on its own** → built in WP12 |
 | 2026-12-11 | Khoa's AI (WP10) | With the decided numbers (20 % spare room, replans from tomorrow) fewer deadlines are met than with the old planner: 94.6 % against 96.9 % at a normal load, 71.7 % against 79.5 % at a heavy one (simulated students). WP11 should win this back. If it does not, lower the spare room or let a missed mission use today? | **Closed by WP11:** breaking rules wins it back (simulated, seed 1): 96.9 % against 96.9 % at a normal load, 91.2 % against 79.5 % at a heavy one. The numbers stay as decided |
-| 2026-12-11 | Khoa's AI (WP11) | Nearly all of the gain at a heavy load comes from one rule: days of up to 8 h instead of the student's own maximum. Spec R11 / R52 say so and the student is told and can refuse it. OK that it happens without asking first? | open — built as the spec says |
+| 2026-12-11 | Khoa's AI (WP11) | Nearly all of the gain at a heavy load comes from one rule: days of up to 8 h instead of the student's own maximum. Spec R11 / R52 say so and the student is told and can refuse it. OK that it happens without asking first? | **Lead (D22): OK as the spec says** (told, can refuse) |
 
 ## Hand-off log (newest last)
 | When | From | To | WP + checklist position | Last commit | Tests | Exact next step | Traps |
@@ -98,3 +99,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 17:57 | Khoa (Claude Code) | Khoa, new chat (Claude Code) | WP09 done; WP10 not started | `af3ab8d` | Full pytest with the stub: 1552 passed, 5 skipped; ruff clean; migration up / down / up on a temporary SQLite file | WP10 checklist | WP07–09 are committed locally, **not pushed**: each push needs Khoa's word. Full pytest takes 12 minutes, run it in the background. Run `python -m ruff check .` before `git commit`, not chained with a second commit |
 | 2026-12-11 19:15 | Khoa (Claude Code) | next runner | WP10 done; WP11 checklist written, not started | `43c0dce` | Full pytest with the stub: 1600 passed, 5 skipped; ruff clean; migration up / down / up on a temporary SQLite file | WP11 checklist, first item: read `_Attempt` and `plan_work` in `src/planner/scheduler.py` | WP10 is committed locally, **not pushed** (WP01–09 are on GitHub): each push needs Khoa's word. A replan commits: call it after your own commit. `POST /plans/generate` saves at once, the frozen frontend still shows its preview and then calls accept, which is harmless. Chat cannot name Book missions yet (WP16). `unlink` and `asset_ids` of a task are still not handled (WP12) |
 | 2026-12-11 20:03 | Khoa (Claude Code) | next runner | WP11 done; WP12 checklist written, not started | `d6bd528` | Full pytest with the stub: 1714 passed, 5 skipped; ruff clean; migration up / down / up on a temporary SQLite file | WP12 checklist, first item: read `src/planner/quick_add.py` and `docs/v2/04 Algorithms/A06` | WP10 and WP11 are committed locally, **not pushed**: each push needs Khoa's word. An old local database needs `alembic upgrade head` (v2.9, v2.10). In a test an overloaded plan now breaks rules: pass `refused_rules=list(PlanRule)` to keep them. Do not run `ruff format` on all of `src`: some old files are not formatted. Any route that changes a task, slot or Book must still call `replan` after its commit |
+| 2026-12-11 21:10 | Khoa (Claude Code) | **Khôi** (Claude Code) | WP12 not started; checklist ready | `b48aa3f` | green at `d6bd528` (1714 passed, 5 skipped) | Khôi's AI: WP12 checklist, first item | lead answered the open questions (D19–D22); D21 adds a checklist item |

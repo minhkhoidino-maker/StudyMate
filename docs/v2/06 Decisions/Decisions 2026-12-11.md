@@ -44,6 +44,10 @@ date: 2026-12-11
 | # | Question | Decision |
 |---|---|---|
 | D18 | The vault says importing the class timetable also creates its Courses, but the code has no timetable import | **Build it in WP12**: CSV or form → class slots + the Courses they name |
+| D19 | [[A21 Effort checks]]: an asset that does not fit its Book's topic | **A note only** (`off_topic`); its stars stay, because a genuinely new topic looks the same |
+| D20 | `best_streak`, `GET /dashboard/next`, `POST /plans/{id}/accept` and the two frozen tests that use them (`test_frozen_archived_courses.py`, `test_frozen_chat_action_cards.py`) | **Kept until WP20**, removed with the other removals there |
+| D21 | Should the first plan appear without the button? | **Yes**: the first task (or Book with work) makes the first plan; every later change replans on its own |
+| D22 | Rule breaking makes days of up to 8 h without asking first ([[Scheduling algorithm]] R11 / R52) | **OK as the spec says**: the student is told what was broken and can refuse it |
 
 ## Still open
 - The visual style, UI library, how page settings open and what replaces the mascot — waiting for the UI/UX team ([[Open questions]]).
