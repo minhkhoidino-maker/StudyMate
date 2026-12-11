@@ -18,6 +18,7 @@ Never write a number in a report that a script here did not produce (AGENTS.md �
 | `python -m eval.v2.a13_split` | A13 File → Book: cuts at topic starts against two baselines, and the format of 26 snippets ([report](reports/A13.md)) |
 | `python -m eval.v2.a01_measure` | A01 difficulty ranking against two baselines, and A21 fake notes caught ([report](reports/A01.md)) |
 | `python -m eval.v2.a08_mastery` | A08 weak points and A21 luck checks on simulated learners, against the mean of the last 10 ([report](reports/A08.md)) |
+| `python -m eval.v2.a07_questions [--show]` | A07 questions against the old rule builder, with a good / bad mark per question ([report](reports/A07.md)) |
 
 ## A17 AI referee (WP02) — status
 - Tests: `tests/referee/test_referee.py` (skip above the threshold, confirmed, hard checks, shadow,

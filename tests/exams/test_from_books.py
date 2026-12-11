@@ -1,0 +1,343 @@
+"""Exams from Books (v2 WP08): questions by rules (A07), exam level and stars (A09), AI only as a
+checked polish, and mistakes saved back into a Book."""
+
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from src.db import engine
+from src.exams import difficulty, templates
+from src.exams.generator import Terms, candidates, choose, definitions, whole_term
+from src.exams.grading import normalize
+from src.models.schemas import QuestionType
+from src.models.tables import MasteryStateRow, QuestionRow, RefereeLogRow, UserRow
+
+API = "/api/v1"
+MC, TF = QuestionType.multiple_choice, QuestionType.true_false
+FILL, SHORT, ESSAY = QuestionType.fill_blank, QuestionType.short_answer, QuestionType.essay
+ALL = [MC, TF, FILL, SHORT, ESSAY]
+
+VI = """# Chương 2: Cấu trúc dữ liệu
+
+**Ngăn xếp** là cấu trúc dữ liệu hoạt động theo nguyên tắc vào sau ra trước.
+Hàng đợi là cấu trúc dữ liệu hoạt động theo nguyên tắc vào trước ra trước.
+Danh sách liên kết là cấu trúc gồm các nút nối với nhau bằng con trỏ.
+Cây nhị phân là cây mà mỗi nút có nhiều nhất hai nút con.
+Bảng băm là cấu trúc ánh xạ khóa tới giá trị bằng một hàm tính chỉ số.
+Hàm tự gọi lại chính nó được gọi là đệ quy.
+
+Trình duyệt dùng ngăn xếp để lưu các trang đã mở và quay lại trang trước.
+Máy in dùng hàng đợi để in các tài liệu theo đúng thứ tự gửi đến.
+Khi duyệt cây nhị phân, ta thường dùng đệ quy hoặc một ngăn xếp phụ.
+Danh sách liên kết cho phép chèn phần tử nhanh nhưng truy cập ngẫu nhiên chậm.
+"""
+
+
+def asset(
+    number: int, content: dict, title: str = "Cấu trúc dữ liệu", **measure
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=number, book_id=1, title=title, content=content, measure=measure or {"difficulty": 0.5}
+    )
+
+
+def text_asset(number: int = 1, text: str = VI, **measure) -> SimpleNamespace:
+    return asset(number, {"format": "text", "markdown": text}, **measure)
+
+
+# --- A07 ----------------------------------------------------------------------------------------
+
+
+def test_definitions_in_both_languages() -> None:
+    found = {term: meaning for term, meaning, _ in definitions(VI)}
+    assert found["Ngăn xếp"].startswith("cấu trúc dữ liệu") and "đệ quy" in found
+    english = "A stack is a list where the last item added is removed first. It is very fast today."
+    assert [term for term, *_ in definitions(english)] == ["stack"]
+    assert definitions("Đây là một ví dụ rất hay về cấu trúc dữ liệu.") == []
+
+
+def test_every_type_comes_out_checked() -> None:
+    drafts = candidates([text_asset()], 10, ALL)
+    assert {draft.type for draft in drafts} == set(ALL)
+    for draft in drafts:
+        if draft.type == MC:
+            assert len({normalize(option) for option in draft.options}) == 4
+            assert draft.correct_answer in draft.options
+        if draft.type == FILL:
+            assert draft.text.count("___") == 1
+            assert normalize(draft.correct_answer) not in normalize(draft.text)
+        assert "Chương 2" not in draft.text  # never from a heading
+        assert 0 <= draft.confidence <= 1 and draft.asset_id == 1
+
+
+def test_false_statements_are_marked_false() -> None:
+    drafts = [d for d in candidates([text_asset()], 10, [TF]) if d.correct_answer == "false"]
+    assert drafts and all(d.text not in VI.replace("**", "") for d in drafts)
+
+
+def test_own_cards_and_quiz_items_keep_the_students_answer() -> None:
+    cards = [{"front": f"Từ {n}", "back": f"Nghĩa đầy đủ của từ số {n} nhé"} for n in range(5)]
+    quiz = [
+        {"question": "Thủ đô của Pháp?\nA. Rome\nB. Paris\nC. Berlin\nD. Madrid", "answer": "B"},
+        {"question": "TCP là giao thức tin cậy.", "answer": "Đúng"},
+        {"question": "Câu chưa có đáp án", "answer": ""},
+    ]
+    assets = [
+        asset(1, {"format": "flashcard", "cards": cards}, title="Từ vựng"),
+        asset(2, {"format": "quiz", "items": quiz}, title="Ôn tập"),
+    ]
+    drafts = candidates(assets, 10, [MC, TF, SHORT])
+    short = {d.text: d.correct_answer for d in drafts if d.type == SHORT}
+    assert short["Từ 1 là gì?"] == cards[1]["back"]
+    own = [d for d in drafts if d.asset_id == 2]
+    assert [(d.type, d.correct_answer) for d in own] == [(MC, "Paris"), (TF, "true")]
+    assert own[0].text == "Thủ đô của Pháp?" and all(d.confidence == 1 for d in own)
+
+
+def test_comparison_panels_ask_which_one() -> None:
+    panels = [
+        {"title": "TCP", "details": ["có bắt tay ba bước", "là giao thức tầng giao vận"]},
+        {"title": "UDP", "details": ["không bảo đảm thứ tự gói", "là giao thức tầng giao vận"]},
+    ]
+    drafts = candidates([asset(1, {"format": "comparison", "panels": panels})], 5, [FILL])
+    assert {(d.text, d.correct_answer) for d in drafts} == {
+        ("___: có bắt tay ba bước", "TCP"),
+        ("___: không bảo đảm thứ tự gói", "UDP"),
+    }  # what both share is not asked
+
+
+def test_wrong_options_are_met_near_the_answer() -> None:
+    sentences = ["Ngăn xếp và hàng đợi", "Hàng đợi và ngăn xếp", "Mặt trời", "Biển xanh", "Núi cao"]
+    terms = Terms(["Ngăn xếp", "Hàng đợi", "Mặt trời", "Biển xanh", "Số 12"], sentences)
+    assert terms.wrong_options("Ngăn xếp", "Ngăn xếp là gì")[0] == "hàng đợi"
+    assert "Số 12" not in terms.wrong_options("Ngăn xếp", "Ngăn xếp là gì", 9)
+    assert "hàng đợi" not in terms.wrong_options("Ngăn xếp", "Ngăn xếp khác hàng đợi", 9)
+
+
+def test_terms_are_whole_and_never_from_a_formula() -> None:
+    text = "Tăng hiệu điện thế thì dòng điện tăng. Giảm hiệu điện thế thì dòng điện giảm."
+    assert whole_term("hiệu điện", text) == "hiệu điện thế"
+    assert whole_term("dòng điện", text) == "dòng điện"
+    assert whole_term("ánh sáng", "Cây cần ánh sáng để lớn, dùng ánh sáng để sống.") == "ánh sáng"
+    said = "The top number tells how many parts. The low number tells how many parts."
+    assert whole_term("number tells", said) is None
+    maths = "Tích vô hướng $\\langle x, y \\rangle$ dùng $\\langle$ và $\\rangle$ để viết gọn lại."
+    drafts = candidates([text_asset(text=f"{maths}\n{maths} Tích vô hướng rất hay.")], 5, [FILL])
+    assert all("angle" not in draft.correct_answer for draft in drafts)
+
+
+def test_weak_assets_get_more_questions_and_ideas_do_not_repeat() -> None:
+    other = VI.replace("Ngăn xếp", "Chồng đĩa").replace("ngăn xếp", "chồng đĩa")
+    assets = [text_asset(1), text_asset(2, other)]
+    drafts = candidates(assets, 9, [FILL])
+    words = {1: 150, 2: 150}
+    plain = choose(drafts, 6, [FILL], words=words)
+    boosted = choose(drafts, 6, [FILL], words=words, weak={2})
+    count = [sum(d.asset_id == 2 for d in picked) for picked in (plain, boosted)]
+    assert count[0] == 3 and count[1] == 4
+    ideas = [(d.asset_id, d.explanation) for d in boosted]
+    assert len(set(ideas)) == len(ideas)
+
+
+def test_calculation_templates_are_right() -> None:
+    import random
+
+    text = "Hệ nhị phân và cách đổi số. Đạo hàm của hàm số. Trung bình cộng."
+    for seed in range(30):
+        made = templates.questions(text, [FILL, MC], random.Random(seed))
+        assert len(made) >= 6
+        for question in made:
+            said, answer = question["text"], question["correct_answer"]
+            if "thập phân) sang hệ nhị phân" in said:
+                assert int(answer, 2) == int(said.split()[2])
+            if "Số nhị phân" in said:
+                assert int(said.split()[3], 2) == int(answer)
+            assert question["type"] != MC or len(set(question["options"])) == 4
+    assert templates.questions("Lịch sử Việt Nam", [FILL], random.Random(1)) == []
+
+
+# --- A09 ----------------------------------------------------------------------------------------
+
+
+def test_harder_questions_never_lower_the_level() -> None:
+    base = [0.3] * 10
+    for extra in (0.3, 0.5, 0.9):
+        assert difficulty.exam_difficulty([*base, extra], False) >= difficulty.exam_difficulty(
+            base, False
+        )
+    assert difficulty.exam_difficulty(base, True) > difficulty.exam_difficulty(base, False)
+    assert [difficulty.level_of(v) for v in (0, 0.2, 0.5, 0.79, 1)] == [1, 2, 3, 4, 5]
+
+
+def test_question_difficulty_prefers_real_answers() -> None:
+    assert difficulty.question_difficulty(0.4, [1.0] * 9) == (0.4, False)
+    assert difficulty.question_difficulty(0.4, [1.0] * 9 + [0.0]) == (pytest.approx(0.1), True)
+    assert difficulty.estimate(0.5, ESSAY) > difficulty.estimate(0.5, MC)
+    assert difficulty.from_elo(difficulty.to_elo(0.3)) == pytest.approx(0.3)
+    assert difficulty.starting_elo(0.5, [1.0] * 10) == pytest.approx(0.5)
+
+
+# --- In the app -----------------------------------------------------------------------------------
+
+
+def make_book(client: TestClient, text: str = VI, name: str = "CTDL") -> tuple[int, int]:
+    book_id = client.post(f"{API}/books", json={"name": name}).json()["id"]
+    content = {"format": "text", "markdown": text}
+    res = client.post(
+        f"{API}/books/{book_id}/assets", json={"title": "Chương 2", "content": content}
+    )
+    assert res.status_code == 201, res.text
+    return book_id, res.json()["id"]
+
+
+def make_exam(client: TestClient, status: int = 201, **body) -> dict:
+    settings = {"num_questions": 5, "types": ["fill_blank", "true_false"]} | body.pop(
+        "settings", {}
+    )
+    res = client.post(f"{API}/exams", json={"title": "Ôn chương 2", "settings": settings, **body})
+    assert res.status_code == status, res.text
+    return res.json()
+
+
+def take(client: TestClient, exam: dict, right: bool) -> dict:
+    attempt = client.post(f"{API}/exams/{exam['id']}/attempts", json={"mode": "practice"}).json()
+    with Session(engine) as db:
+        rows = db.scalars(select(QuestionRow).where(QuestionRow.exam_id == exam["id"])).all()
+        key = {row.id: row.correct_answer for row in rows}
+    for question_id, answer in key.items():
+        body = {"question_id": question_id, "answer": answer if right else "sai bét"}
+        client.put(f"{API}/attempts/{attempt['id']}/answers", json=body)
+    return client.post(f"{API}/attempts/{attempt['id']}/submit").json()["attempt"]
+
+
+def test_an_exam_from_a_book_without_ai(signed_in: TestClient) -> None:
+    book_id, asset_id = make_book(signed_in)
+    exam = make_exam(signed_in, source_book_ids=[book_id])
+    assert exam["source_book_ids"] == [book_id] and exam["question_count"] == 5
+    assert 1 <= exam["level"] <= 5 and exam["star_value"] > 0 and exam["course_id"] is not None
+    with Session(engine) as db:
+        rows = db.scalars(select(QuestionRow)).all()
+        assert {row.asset_id for row in rows} == {asset_id}
+        assert all(row.difficulty_elo is not None and row.gen_confidence for row in rows)
+    take(signed_in, exam, right=False)
+    with Session(engine) as db:
+        assert db.scalars(select(MasteryStateRow)).one().weak is True
+
+
+def test_a_whole_course_selected_assets_and_a_topic(signed_in: TestClient) -> None:
+    book_id, asset_id = make_book(signed_in)
+    course_id = signed_in.get(f"{API}/books/{book_id}").json()["course_id"]
+    assert make_exam(signed_in, course_id=course_id, whole_course=True)["question_count"] == 5
+    assert make_exam(signed_in, source_asset_ids=[asset_id])["source_asset_ids"] == [asset_id]
+    make_exam(signed_in, 422, source_asset_ids=[asset_id], topic="quang hợp")
+    make_exam(signed_in, 422)  # no source at all
+    make_exam(signed_in, 404, source_book_ids=[999])
+
+
+def test_contradicting_choices_are_blocked(signed_in: TestClient) -> None:
+    book_id, _ = make_book(signed_in)
+    settings = {"difficulty": "easy", "target_level": 5}
+    error = make_exam(signed_in, 422, source_book_ids=[book_id], settings=settings)["error"]
+    assert error["details"]["allowed_levels"] == [1, 3]
+
+
+def test_too_little_content_says_so(signed_in: TestClient) -> None:
+    book_id, _ = make_book(signed_in, "Ngắn quá.")
+    error = make_exam(signed_in, 422, source_book_ids=[book_id])["error"]
+    assert error["code"] == "NOT_ENOUGH_CONTENT"
+
+
+def test_a_personal_exam_asks_old_mistakes_again(signed_in: TestClient) -> None:
+    book_id, _ = make_book(signed_in)
+    first = make_exam(signed_in, source_book_ids=[book_id])
+    take(signed_in, first, right=False)
+
+    def texts(exam: dict) -> set[str]:
+        with Session(engine) as db:
+            query = select(QuestionRow.text).where(QuestionRow.exam_id == exam["id"])
+            return set(db.scalars(query))
+
+    second = make_exam(signed_in, source_book_ids=[book_id], settings={"num_questions": 7})
+    assert len(texts(second)) == second["question_count"]
+    assert len(texts(first) & texts(second)) >= 2
+
+
+def test_felt_level_needs_a_finished_exam(signed_in: TestClient) -> None:
+    book_id, _ = make_book(signed_in)
+    exam = make_exam(signed_in, source_book_ids=[book_id])
+    url = f"{API}/exams/{exam['id']}/felt-level"
+    assert signed_in.put(url, json={"felt_level": 5}).status_code == 409
+    take(signed_in, exam, right=True)
+    rated = signed_in.put(url, json={"felt_level": 5}).json()
+    assert rated["felt_level"] == 5 and rated["level"] >= exam["level"]
+
+
+def test_mistakes_become_a_quiz_or_cards(signed_in: TestClient) -> None:
+    book_id, _ = make_book(signed_in)
+    exam = make_exam(signed_in, source_book_ids=[book_id])
+    attempt = take(signed_in, exam, right=False)
+    url = f"{API}/attempts/{attempt['id']}/mistakes"
+    quiz = signed_in.post(url, json={"format": "quiz"})
+    assert quiz.status_code == 201, quiz.text
+    assert quiz.json()["book_id"] == book_id and len(quiz.json()["content"]["items"]) == 5
+    cards = signed_in.post(url, json={"format": "flashcard"}).json()
+    assert cards["format"] == "flashcard" and cards["created_by"] == "exam"
+    clean = take(signed_in, make_exam(signed_in, source_book_ids=[book_id]), right=True)
+    assert signed_in.post(f"{API}/attempts/{clean['id']}/mistakes", json={}).status_code == 409
+
+
+def test_source_why_and_new_question_work_without_a_file(signed_in: TestClient) -> None:
+    book_id, asset_id = make_book(signed_in)
+    exam = make_exam(signed_in, source_book_ids=[book_id])
+    take(signed_in, exam, right=False)
+    question = signed_in.get(f"{API}/exams/{exam['id']}/questions").json()[0]
+    source = signed_in.get(f"{API}/questions/{question['id']}/source").json()
+    assert source["asset_id"] == asset_id and source["snippet"] in VI.replace("**", "")
+    why = signed_in.post(f"{API}/questions/{question['id']}/why", json={"answer": "x"})
+    assert why.status_code == 200 and why.json()["sentence"]
+    new = signed_in.post(f"{API}/questions/{question['id']}/regenerate").json()
+    assert new["text"] != question["text"] and new["status"] == "unverified"
+
+
+def test_ai_polish_is_kept_only_when_it_passes_the_checks(
+    signed_in: TestClient, monkeypatch
+) -> None:
+    class FakeAI:
+        def generate_json(self, system, prompt, schema):
+            import re
+
+            items = re.findall(r'<question id="(\d+)" type="\w+">(.*?)</question>', prompt, re.S)
+            first, *rest = [{"id": int(n), "text": text} for n, text in items]
+            first["text"] = f"Theo bài học, {first['text']}"
+            for item in rest:
+                item["text"] = "Một câu hoàn toàn khác"
+            return schema(questions=[first, *rest])
+
+        def answered_name(self) -> str:
+            return "fake"
+
+    monkeypatch.setattr("src.referee.service.ai_available", lambda user: True)
+    monkeypatch.setattr("src.referee.service._client", lambda db, user, tier: FakeAI())
+    monkeypatch.setattr("src.exams.from_books.needs_ai", lambda confidence: True)
+    monkeypatch.setattr("src.referee.service.needs_ai", lambda confidence, threshold=None: True)
+    book_id, _ = make_book(signed_in)
+    make_exam(signed_in, source_book_ids=[book_id])
+    with Session(engine) as db:
+        texts = db.scalars(select(QuestionRow.text)).all()
+        assert sum(text.startswith("Theo bài học, ") for text in texts) == 1
+        assert "Một câu hoàn toàn khác" not in texts
+        log = db.scalars(select(RefereeLogRow).where(RefereeLogRow.algorithm == "A07")).one()
+        assert log.outcome == "used_ai" and db.scalars(select(UserRow)).one()
+
+
+def test_other_students_books_are_not_found(signed_in: TestClient) -> None:
+    book_id, asset_id = make_book(signed_in)
+    other = TestClient(signed_in.app)
+    body = {"name": "Bo", "email": "bo@example.com", "password": "secret123",
+            "confirm_password": "secret123"}  # fmt: skip
+    assert other.post(f"{API}/auth/signup", json=body).status_code == 201
+    make_exam(other, 404, source_book_ids=[book_id])
+    make_exam(other, 404, source_asset_ids=[asset_id])

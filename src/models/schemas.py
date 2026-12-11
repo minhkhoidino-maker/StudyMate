@@ -763,12 +763,14 @@ class Chunk(Schema):
 
 
 class Source(Schema):  # a citation shown as a chip
-    file_id: int
-    file_name: str
+    file_id: int | None  # v2.7: None when the source is an asset
+    file_name: str  # v2.7: the asset's title when the source is an asset
     page: int
-    chunk_id: int
+    chunk_id: int | None  # v2.7: None when the source is an asset
     score: float
     snippet: str = ""  # v1.1: passage to highlight in the viewer (CHT-03)
+    asset_id: int | None = None  # v2.7
+    book_id: int | None = None  # v2.7
 
 
 class SearchHit(Source):  # v1.1: LIB-06 search result row
@@ -786,6 +788,7 @@ class ExamSettings(Schema):
     difficulty: Difficulty = Difficulty.mixed
     time_limit_min: int | None = Field(None, ge=5, le=180)  # None = untimed
     target_level: int | None = Field(None, ge=1, le=5)  # v2.0: the student's target level
+    personalized: bool = True  # v2.7: more on weak assets, old mistakes again (exams from Books)
 
 
 class Question(Schema):
@@ -842,9 +845,47 @@ class GeneratedQuestion(Schema):  # v1.1: what the LLM must return per question 
 class ExamCreate(Schema):  # v1.1: EXM-01, EXM-02, EXM-15
     title: str = Field(min_length=1, max_length=120)
     course_id: int | None = None
-    source_file_ids: list[int] = Field(min_length=1)
+    source_file_ids: list[int] = []  # Library files, or (v2.7) the three Book sources below
+    source_book_ids: list[int] = Field(default_factory=list, max_length=50)  # v2.7
+    source_asset_ids: list[int] = Field(default_factory=list, max_length=200)  # v2.7
+    whole_course: bool = False  # v2.7: every Book of `course_id`
     topic: str | None = Field(None, max_length=120)
     settings: ExamSettings = ExamSettings()
+
+    @model_validator(mode="after")
+    def has_sources(self) -> "ExamCreate":
+        books = bool(self.source_book_ids or self.source_asset_ids or self.whole_course)
+        if not books and not self.source_file_ids:
+            raise ValueError("choose at least one file, Book, asset or a whole Course")
+        if books and self.source_file_ids:
+            raise ValueError("an exam is made from files or from Books, not both")
+        if self.whole_course and self.course_id is None:
+            raise ValueError("whole_course needs course_id")
+        return self
+
+
+class QuestionDraft(Schema):  # v2.7: a question the rules made, before it is saved (A07)
+    type: QuestionType
+    text: str = Field(min_length=1)
+    options: list[str] = []
+    correct_answer: str
+    explanation: str = ""
+    topic: str = ""
+    rubric: list["RubricCriterion"] = []
+    asset_id: int
+    book_id: int
+    confidence: float = Field(ge=0, le=1)
+    difficulty: float = Field(ge=0, le=1)  # first estimate (A09)
+    reused: bool = False  # written by the student, or its answer is computed: never reworded
+
+
+class FeltLevel(Schema):  # v2.7: PUT /exams/{id}/felt-level (A09, A10)
+    felt_level: int = Field(ge=1, le=5)
+
+
+class WrongAnswersAsset(Schema):  # v2.7: POST /attempts/{id}/mistakes
+    format: Literal["quiz", "flashcard"] = "quiz"
+    book_id: int | None = None  # None → the Book most of the mistakes come from
 
 
 class Exam(Schema):

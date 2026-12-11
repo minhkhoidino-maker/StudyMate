@@ -19,11 +19,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMError, get_llm, load_prompt
+from src.books.assets import asset_text, get_asset_for
 from src.books.files import looks_like_image
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.db import utcnow
-from src.exams import checks, fallback, grading, mastery
+from src.exams import checks, fallback, from_books, grading, mastery
 from src.library.service import readable_file
 from src.models.schemas import (
     Answer,
@@ -69,6 +70,7 @@ from src.models.schemas import (
     WhyText,
 )
 from src.models.tables import (
+    AssetRow,
     AttemptRow,
     ChunkRow,
     CourseRow,
@@ -111,6 +113,11 @@ COPIED = (
     "report_reason",
     "original_answer",
     "variants",
+    "rubric",
+    "asset_id",
+    "book_id",
+    "difficulty_elo",
+    "gen_confidence",
 )
 
 
@@ -307,7 +314,10 @@ def generate_questions(
 
 
 def create_exam(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
-    """Check sources, generate questions and save a draft exam (EXM-01..03, EXM-15)."""
+    """Check sources, generate questions and save a draft exam (EXM-01..03, EXM-15). Exams from
+    Books, assets or a whole Course are made by `from_books` (v2 WP08)."""
+    if not body.source_file_ids:
+        return from_books.create(db, user, body)
     if body.course_id is not None:
         course = db.get(CourseRow, body.course_id)
         if course is None or course.user_id != user.id:
@@ -439,7 +449,10 @@ def update_question(
 
 def delete_question(db: Session, user: UserRow, question_id: int) -> None:
     """Remove one question (EXM-04)."""
-    db.delete(_owned_question(db, user, question_id))
+    row = _owned_question(db, user, question_id)
+    exam = db.get(ExamRow, row.exam_id)
+    db.delete(row)
+    _rerate(db, user, exam)
     db.commit()
 
 
@@ -486,8 +499,14 @@ def regenerate_question(db: Session, user: UserRow, question_id: int) -> Questio
     row = _owned_question(db, user, question_id)
     exam = db.get(ExamRow, row.exam_id)
     chunk = db.get(ChunkRow, row.source_chunk_id) if row.source_chunk_id else None
-    if chunk is None:
+    asset = _source_asset(db, user, row) if chunk is None else None
+    if chunk is None and asset is None:
         raise AppError("NOT_FOUND", "The source of this question was deleted", 404)
+    if asset is not None:
+        _replace(row, from_books.another(db, user, asset, row, _questions(db, exam.id)))
+        _rerate(db, user, exam)
+        db.commit()
+        return _review(row)
     body = ExamCreate(
         title=exam.title,
         source_file_ids=[chunk.file_id],
@@ -508,7 +527,14 @@ def regenerate_question(db: Session, user: UserRow, question_id: int) -> Questio
         raise AppError(
             "LLM_BAD_OUTPUT", "Could not write a different question from this passage", 502
         )
-    for field, value in new.model_dump(mode="json").items():
+    _replace(row, new.model_dump(mode="json"))
+    db.commit()
+    return _review(row)
+
+
+def _replace(row: QuestionRow, values: dict) -> None:
+    """Put a new, unseen question in the place of this one."""
+    for field, value in values.items():
         setattr(row, field, value)
     row.edited = False
     row.status = UNVERIFIED
@@ -516,8 +542,13 @@ def regenerate_question(db: Session, user: UserRow, question_id: int) -> Questio
     row.original_answer = None
     row.variants = []
     row.why_cache = {}
-    db.commit()
-    return _review(row)
+
+
+def _rerate(db: Session, user: UserRow, exam: ExamRow | None) -> None:
+    """The questions or their answers changed: work out the level and star value again (A09)."""
+    if exam is not None:
+        db.flush()
+        from_books.rate(db, user, exam)
 
 
 def publish_exam(db: Session, user: UserRow, exam_id: int) -> ExamRow:
@@ -556,7 +587,9 @@ def _exam_of(
         data = {field: getattr(q, field) for field in COPIED}
         data["options"] = list(q.options or [])
         data["variants"] = list(q.variants or [])
+        data["rubric"] = list(q.rubric or [])
         db.add(QuestionRow(exam_id=copy.id, position=position, **data))
+    _rerate(db, user, copy)
     db.commit()
     return copy
 
@@ -997,6 +1030,7 @@ def _log_answers(db: Session, attempt: AttemptRow, counted: list[Answer]) -> Non
                 time_ms=answer.time_ms,
             )
             record_answer(db, user, data, commit=False)
+    _rerate(db, user, db.get(ExamRow, attempt.exam_id))
 
 
 def _close(db: Session, attempt: AttemptRow) -> None:
@@ -1250,6 +1284,30 @@ def _passage(db: Session, row: QuestionRow) -> ChunkRow | None:
     return db.get(ChunkRow, row.source_chunk_id) if row.source_chunk_id else None
 
 
+def _source_asset(db: Session, user: UserRow, row: QuestionRow) -> AssetRow | None:
+    """The asset a question was made from, when the student can still open it."""
+    try:
+        return get_asset_for(db, user, row.asset_id) if row.asset_id else None
+    except AppError:
+        return None
+
+
+def _source_text(db: Session, user: UserRow, row: QuestionRow) -> tuple[str, str] | None:
+    """(passage, the same passage tagged for the AI) behind a question: its file passage, or the
+    part of its asset around the sentence that carries the answer (never the whole asset)."""
+    chunk = _passage(db, row)
+    if chunk is not None:
+        file = db.get(StoredFileRow, chunk.file_id)
+        name = file.name if file else ""
+        return chunk.text, source_tag(chunk.text, id=chunk.id, file=name, page=chunk.page)
+    asset = _source_asset(db, user, row)
+    if asset is None:
+        return None
+    answer = "" if row.type == QuestionType.true_false.value else row.correct_answer.split("|")[0]
+    text = checks.around(asset_text(asset), row.explanation or row.text, answer)
+    return text, source_tag(text, id=asset.id, file=asset.title)
+
+
 def _supported(row: QuestionRow, answer: str, passage: str) -> bool:
     probe = GeneratedQuestion(
         type=row.type,
@@ -1268,6 +1326,21 @@ def question_source(db: Session, user: UserRow, question_id: int) -> Source:
     row = _owned_question(db, user, question_id)
     _must_be_seen(row)
     chunk = _passage(db, row)
+    asset = _source_asset(db, user, row) if chunk is None else None
+    if asset is not None:
+        answer = (
+            "" if row.type == QuestionType.true_false.value else row.correct_answer.split("|")[0]
+        )
+        return Source(
+            file_id=None,
+            file_name=asset.title,
+            page=1,
+            chunk_id=None,
+            score=1.0,
+            snippet=checks.best_sentence(asset_text(asset), row.explanation or row.text, answer),
+            asset_id=asset.id,
+            book_id=asset.book_id,
+        )
     if chunk is None:
         raise AppError("NOT_FOUND", "The source of this question was deleted", 404)
     file = readable_file(db, user, chunk.file_id)
@@ -1350,15 +1423,12 @@ def recheck_question(db: Session, user: UserRow, question_id: int) -> AnswerProp
     """
     row = _owned_question(db, user, question_id)
     _must_be_seen(row)
-    chunk = _passage(db, row)
-    if chunk is None:
+    source = _source_text(db, user, row)
+    if source is None:
         raise AppError("NO_SOURCE", "The source passage is gone, so the AI cannot re-check it", 409)
-    file = db.get(StoredFileRow, chunk.file_id)
+    passage, tagged = source
     options = "".join(f"\n<option>{o}</option>" for o in row.options or [])
-    request = (
-        f"{source_tag(chunk.text, id=chunk.id, file=file.name if file else '', page=chunk.page)}\n"
-        f'<question type="{row.type}">{row.text}</question>{options}'
-    )
+    request = f'{tagged}\n<question type="{row.type}">{row.text}</question>{options}'
     try:
         check = get_llm().generate_json(_prompt("recheck_answer"), request, AnswerCheck)
     except LLMError as exc:
@@ -1374,7 +1444,7 @@ def recheck_question(db: Session, user: UserRow, question_id: int) -> AnswerProp
         explanation=check.explanation,
         confidence=check.confidence,
         agrees=_same_answer(row, answer),
-        supported=_supported(row, answer, chunk.text),
+        supported=_supported(row, answer, passage),
     )
 
 
@@ -1396,8 +1466,8 @@ def resolve_question(
         row.report_reason = None
     else:
         answer = _answer_key(row, body.correct_answer or "")
-        chunk = _passage(db, row)
-        if chunk is not None and not body.force and not _supported(row, answer, chunk.text):
+        source = _source_text(db, user, row)
+        if source is not None and not body.force and not _supported(row, answer, source[0]):
             raise AppError(
                 "ANSWER_NOT_SUPPORTED",
                 "This answer was not found in the source passage",
@@ -1427,11 +1497,11 @@ def explain_why(db: Session, user: UserRow, question_id: int, body: WhyRequest) 
     """
     row = _owned_question(db, user, question_id)
     _must_be_seen(row)
-    chunk = _passage(db, row)
+    source = _source_text(db, user, row)
     key_answer = (
         "" if row.type == QuestionType.true_false.value else row.correct_answer.split("|")[0]
     )
-    sentence = checks.best_sentence(chunk.text, row.text, key_answer) if chunk else ""
+    sentence = checks.best_sentence(source[0], row.text, key_answer) if source else ""
     given = body.answer.strip()
     if given and _same_answer(row, given):
         given = ""  # a right answer needs no "why is mine wrong"
@@ -1441,8 +1511,8 @@ def explain_why(db: Session, user: UserRow, question_id: int, body: WhyRequest) 
     if cached and not (lang == "vi" and checks.stray_english(cached)):
         return WhyExplanation(text=cached, sentence=sentence, from_ai=True)
     parts = [f"Reply in {'Vietnamese' if lang == 'vi' else 'English'}."]
-    if chunk is not None:
-        parts.append(source_tag(chunk.text, id=chunk.id, page=chunk.page))
+    if source is not None:
+        parts.append(source[1])
     parts.append(f'<question type="{row.type}">{row.text}</question>')
     parts += [f"<option>{o}</option>" for o in row.options or []]
     parts.append(f"<correct_answer>{row.correct_answer.split('|')[0]}</correct_answer>")

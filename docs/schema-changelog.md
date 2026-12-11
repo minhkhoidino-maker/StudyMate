@@ -3,6 +3,18 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.7, 2026-12-11 (Khoa, M4, with Claude Code): exams from Books (WP08). Not reviewed yet
+
+No table change. `Source` is the only shape that gets looser.
+
+| Change | Why |
+|---|---|
+| `ExamCreate`: `source_book_ids`, `source_asset_ids`, `whole_course`; `source_file_ids` may be empty when one of them is given | An exam from one or several Books, a whole Course or chosen assets (Exam module) |
+| `ExamSettings.personalized` (default true) | More questions on weak assets, old mistakes again |
+| `QuestionDraft` | A question the rules made, before it is saved (A07); not returned by the API |
+| `FeltLevel`, `WrongAnswersAsset` | `PUT /exams/{id}/felt-level`, `POST /attempts/{id}/mistakes` |
+| `Source`: `file_id` and `chunk_id` may be null; new `asset_id`, `book_id` | The source of a question can be an asset; A19 (WP13) needs the same |
+
 ## v2.6, 2026-12-11 (Khoa, M4, with Claude Code): answer pipeline (WP07). Not reviewed yet
 
 Additive, no table change (`attempts.answers` is JSON). Touches `Answer` and `AnswerSubmit`.

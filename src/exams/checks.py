@@ -109,6 +109,18 @@ def reword_problem(original: str, reworded: str, q_type: QuestionType, answer: s
 
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 MAX_SNIPPET = 300
+MAX_AROUND = 1500
+
+
+def around(text: str, question: str, answer: str, size: int = MAX_AROUND) -> str:
+    """The part of a long text around the sentence that carries the answer (v2 WP08)."""
+    if len(text) <= size:
+        return text
+    sentence = best_sentence(text, question, answer)
+    at = max(0, text.find(sentence[:60]) if sentence else 0)
+    start = max(0, at - size // 3)
+    start = text.rfind("\n", 0, start) + 1 if start else 0
+    return text[start : start + size]
 
 
 # English function words that never belong in a Vietnamese explanation (EXM-22, 2026-11-29:

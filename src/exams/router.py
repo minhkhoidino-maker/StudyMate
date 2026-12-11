@@ -6,18 +6,20 @@ from sqlalchemy.orm import Session
 from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
 from src.db import get_db
-from src.exams import service
+from src.exams import from_books, service
 from src.models.schemas import (
     AiFeature,
     AnswerFeedback,
     AnswerProposal,
     AnswerSubmit,
+    Asset,
     AttemptCreate,
     AttemptMode,
     AttemptPublic,
     AttemptResult,
     Exam,
     ExamCreate,
+    FeltLevel,
     FiftyFifty,
     FiftyFiftyRequest,
     OcrResult,
@@ -32,8 +34,9 @@ from src.models.schemas import (
     WeakExamCreate,
     WhyExplanation,
     WhyRequest,
+    WrongAnswersAsset,
 )
-from src.models.tables import AttemptRow, ExamRow, UserRow
+from src.models.tables import AssetRow, AttemptRow, ExamRow, UserRow
 
 router = APIRouter(
     tags=["exams"],
@@ -79,6 +82,18 @@ def delete_exam(
 ) -> None:
     """Delete an exam with its attempts (LIB-10)."""
     service.delete_exam(db, user, exam_id)
+
+
+@router.put("/exams/{exam_id}/felt-level", response_model=Exam)
+def set_felt_level(
+    exam_id: int,
+    body: FeltLevel,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> ExamRow:
+    """How hard a finished exam felt, 1–5; its level follows (A09, A10, WP08)."""
+    exam = service.owned_exam(db, user, exam_id)
+    return from_books.feel(db, user, exam, body.felt_level)
 
 
 @router.post("/exams/{exam_id}/duplicate", response_model=Exam, status_code=201)
@@ -286,6 +301,18 @@ def submit_attempt(
 ) -> AttemptResult:
     """Grade and close an attempt (EXM-08, EXM-09)."""
     return service.submit_attempt(db, user, attempt_id)
+
+
+@router.post("/attempts/{attempt_id}/mistakes", response_model=Asset, status_code=201)
+def save_mistakes(
+    attempt_id: int,
+    body: WrongAnswersAsset,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> AssetRow:
+    """Wrong answers of an attempt → a quiz or flash-card asset in the related Book (WP08)."""
+    attempt = service.owned_attempt(db, user, attempt_id)
+    return from_books.wrong_answers_asset(db, user, attempt, body)
 
 
 @router.post("/attempts/{attempt_id}/retry", response_model=Exam, status_code=201)

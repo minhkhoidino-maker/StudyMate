@@ -224,11 +224,12 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
 | GET | /exams | → list[Exam] (`question_count`, `verified_count` are counted, not from settings) | EXM-12 | ✅ |
-| POST | /exams | ExamCreate → Exam 201 (status=draft, questions generated, all unverified) | EXM-01–03, EXM-15 | ✅ |
+| POST | /exams | ExamCreate → Exam 201 (status=draft, questions generated, all unverified). **v2:** instead of `source_file_ids` send `source_book_ids`, `source_asset_ids` or `whole_course` + `course_id`: the rules write the questions (A07), no AI needed; `settings.personalized` (default true) asks more about weak assets and repeats old mistakes; the exam gets `level` and `star_value` (A09); difficulty and `target_level` that contradict → `422 VALIDATION_ERROR` with `details.allowed_levels`; fewer than 5 questions → `422 NOT_ENOUGH_CONTENT` | EXM-01–03, EXM-15 | ✅ |
 | POST | /exams/weak-topics | WeakExamCreate → Exam 201 (ready; copies of existing questions from topics under 70 % over their last 10 answers, 30 days; `NO_WEAK_TOPICS` without history). No AI | EXM-20 | ✅ |
 | GET | /exams/{id} | → Exam | EXM-04 | ✅ |
 | DELETE | /exams/{id} | → 204 | LIB-10 | ✅ |
 | POST | /exams/{id}/duplicate | – → Exam 201 (copy with the questions that were not dropped) | LIB-10 | ✅ |
+| PUT | /exams/{id}/felt-level | FeltLevel → Exam: how hard a finished exam felt, its level and star value follow; not finished → `409 ATTEMPT_NOT_SUBMITTED` | A09, A10 (WP08) | ✅ |
 | POST | /exams/{id}/questions | QuestionCreate → QuestionReview 201 (own question, edited=true, status=verified) | EXM-05 | ✅ |
 | POST | /questions/{id}/regenerate | – → QuestionReview (new question from the same passage, unverified again) | EXM-04 | ✅ |
 | GET | /exams/{id}/questions | → list[QuestionReview] (owner review; `correct_answer` and `explanation` are null while `status=unverified`) | EXM-04, EXM-16 | ✅ |
@@ -250,6 +251,7 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | POST | /attempts/{id}/fifty-fifty | FiftyFiftyRequest → FiftyFifty (greys out 2 wrong options of a multiple-choice question; uses one owned hint, asking again for the same question is free; `NO_ITEM`, `NO_HINTS` in the real exam) | PRG-07 | ✅ |
 | POST | /attempts/{id}/submit | – → AttemptResult (grades what is not graded yet; `attempt.reward` = coins paid) | EXM-08, PRG-06 | ✅ |
 | POST | /attempts/{id}/retry | – → Exam 201 (missed questions, shuffled) | EXM-11 | ✅ |
+| POST | /attempts/{id}/mistakes | WrongAnswersAsset → Asset 201: the wrong answers as a quiz or flash-card asset, in the Book most of them come from or `book_id`; nothing wrong → `409 EXAM_EMPTY` | WP08 | ✅ |
 | GET | /attempts?exam_id= | → list[AttemptPublic] (a timed real exam left open past its limit is closed here) | EXM-12 | ✅ |
 | GET | /attempts/{id}/result | → AttemptResult (only after submit; from the attempt's own copy of the questions, so later edits do not change it; `certainty`, `best_streak`, `record_streak`, `lives_left`) | EXM-10, EXM-19, EXM-23 | ✅ |
 
