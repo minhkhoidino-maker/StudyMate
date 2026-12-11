@@ -1,0 +1,26 @@
+# eval/v2 — benchmarks of the v2 algorithms
+
+Every finished algorithm gets a small benchmark here (AI instruction in the vault: "each completed
+function/feature/module/algorithm needs a benchmark along with the detailed limitations").
+Never write a number in a report that a script here did not produce (AGENTS.md §11).
+
+## Report format (one Markdown file per algorithm, `eval/v2/reports/A<nn>.md`)
+1. **What was measured** and on which data set (size, where it came from, VI/EN).
+2. **Results table**: algorithm alone, AI alone (if run), referee.
+3. **AI win rate per confidence bucket** — `python -m eval.v2.referee_report` (below).
+4. **Limitations**: cases where it fails, with examples. Small data sets are fine; say so here.
+5. **Test cases** added (file::name, what each proves).
+
+## Tools
+| Script | What it does |
+|---|---|
+| `python -m eval.v2.referee_report [--algorithm A01]` | Prints the A17 win-rate table (AI win share per algorithm × confidence bucket) from the database in `DATABASE_URL` |
+
+## A17 AI referee (WP02) — status
+- Tests: `tests/referee/test_referee.py` (skip above the threshold, confirmed, hard checks, shadow,
+  margin, AI failure, No-AI, win-rate table).
+- No accuracy benchmark yet: the referee has no data of its own; each algorithm's report adds its
+  win-rate rows once it calls `referee.review`.
+- **Limitations**: the "last run" of lazy jobs and the hard-tier budget are in memory (reset on
+  restart); shadow results are stored but scoring them against real data is each algorithm's job;
+  the margin (5 %) and threshold (0.6) are starting values, not tuned.

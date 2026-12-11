@@ -91,8 +91,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /auth/signin *public* | LoginRequest → UserPublic + cookie | ACC-02, ACC-04 | ✅ |
 | POST | /auth/guest *public* | – → UserPublic 201 + 7-day cookie; new writable account with sample courses, tasks, free slots | ACC-11 | ✅ |
 | POST | /auth/signout | – → 204, cookie cleared | ACC-03 | ✅ |
-| GET | /auth/me | – → UserPublic | ACC-02 | ✅ |
-| PATCH | /auth/me | UserUpdate → UserPublic. `name`, `language`, `theme`, `onboarding_done`, `save_chat_history` may be left out but not sent as `null` (`422 VALIDATION_ERROR`). `learner_level` (primary / middle / high / university) sent here is the student's own choice: the server sets `learner_level_source` to `student`, so a later inferred guess never overwrites it; `null` clears both | ACC-07, SET-03, ACC-12 | ✅ |
+| GET | /auth/me | – → UserPublic (v2: + `ai_enabled`) | ACC-02 | ✅ |
+| PATCH | /auth/me | UserUpdate → UserPublic. `name`, `language`, `theme`, `onboarding_done`, `save_chat_history` may be left out but not sent as `null` (`422 VALIDATION_ERROR`). `learner_level` (primary / middle / high / university) sent here is the student's own choice: the server sets `learner_level_source` to `student`, so a later inferred guess never overwrites it; `null` clears both. **v2:** `ai_enabled: false` is the No-AI switch (ADR 0020, D10): every AI call of that student's requests is refused and each feature uses its algorithm path; `null` → `422` | ACC-07, SET-03, ACC-12, v2 WP02 | ✅ |
 | POST | /auth/password/forgot *public* | PasswordForgot → 202 (always the same answer; link written to the server log, no mail server in the MVP) | ACC-05 | ✅ |
 | POST | /auth/password/reset *public* | PasswordReset → 204 (single use, 30 min; signs out every session) | ACC-05 | ✅ |
 | POST | /auth/demo *public* | – → UserPublic + cookie (read-only demo student; 404 "not available right now" until `python -m src.seed --demo`, the command is written to the server log, not shown to visitors) | ACC-08 | ✅ |
@@ -240,7 +240,7 @@ module endpoint** with the card's payload. One write path per object.
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
-| GET | /notifications | → list[Notification] (creates due reminders/alerts first; last 30 days, newest first; poll about once a minute) | NTF-01–03 | ✅ |
+| GET | /notifications | → list[Notification] (runs the student's due lazy jobs first (v2, D8, `src/core/jobs.py`), then creates due reminders/alerts; last 30 days, newest first; poll about once a minute) | NTF-01–03, v2 WP02 | ✅ |
 | POST | /notifications/{id}/read | → 204 | NTF-03 | ✅ |
 | POST | /notifications/read-all | → 204 | NTF-03 | ✅ |
 
