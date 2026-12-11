@@ -33,7 +33,7 @@ from src.books.convert import (
     split_blocks,
 )
 from src.books.service import create_book, get_book_for
-from src.books.structure import Picture, markdown_blocks, read_structure
+from src.books.structure import Picture, read_structure
 from src.core.errors import AppError
 from src.models.schemas import (
     IMAGE_FILE_TYPES,
@@ -64,6 +64,7 @@ from src.safeguards.ai_scan import rules_attack
 from src.safeguards.source_tag import source_tag
 
 MAX_OUTLINE_CHARS = 24_000  # a longer outline is not sent to AI; the algorithm's cut stays
+MAX_COURSE_PREFACE = 40  # words before the first chapter that do not need their own asset
 MERGE_FIELDS = {"quiz": "items", "flashcard": "cards", "links": "links"}
 _EXTENSION_OF = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 
@@ -259,13 +260,7 @@ def _merged_content(target: AssetRow, pieces: list[AssetPiece], stem: str) -> tu
             before = str(content.get("markdown", "")).rstrip()
             content["markdown"] = "\n\n".join([before, *sections]).strip()
         return content, [piece for piece in pieces if piece.image is not None]
-    field = MERGE_FIELDS.get(target.format)
-    if field is None:
-        raise AppError(
-            "VALIDATION_ERROR",
-            "Only a Text box, a quiz, flash cards or links can take in a file",
-            422,
-        )
+    field = MERGE_FIELDS[target.format]
     fitting = [piece for piece in pieces if piece.content.format == target.format]
     if not fitting:
         raise AppError("VALIDATION_ERROR", f"This file has no {target.format} to add", 422)
@@ -299,6 +294,9 @@ def upload(
         if asset_id is None:
             raise AppError("VALIDATION_ERROR", "Choose the asset to add this file to", 422)
         target = asset_service.get_asset_for(db, user, asset_id, "edit")
+        if target.format != "text" and target.format not in MERGE_FIELDS:
+            message = "Only a Text box, a quiz, flash cards or links can take in a file"
+            raise AppError("VALIDATION_ERROR", message, 422)
         book = db.get(BookRow, target.book_id)
     files.check_quota(db, user, len(data))
 
@@ -346,7 +344,8 @@ _SOURCES_HEADING = re.compile(r"^(nguồn|sources|references|tài liệu tham kh
 
 def course_pieces(markdown: str, title: str) -> list[AssetPiece]:
     """One Text box per `##` section of a web course, and its source list as a Links asset
-    (A13 step 5). Text before the first chapter is its own introduction."""
+    (A13 step 5). Text before the first chapter is its own introduction, unless it is only a
+    line or two: then it opens the first chapter."""
     sections: list[tuple[str, list[str]]] = [(title, [])]
     fenced = False
     for line in markdown.splitlines():
@@ -356,6 +355,9 @@ def course_pieces(markdown: str, title: str) -> list[AssetPiece]:
             sections.append((heading.group(1), []))
         elif not (re.match(r"^#\s+\S", line) and not sections[0][1]):  # the course's own title
             sections[-1][1].append(line)
+    preface = "\n".join(sections[0][1]).strip()
+    if len(sections) > 1 and preface and len(preface.split()) <= MAX_COURSE_PREFACE:
+        sections = [(sections[1][0], [preface, "", *sections[1][1]]), *sections[2:]]
     pieces = []
     for name, lines in sections:
         text = "\n".join(lines).strip()
@@ -373,7 +375,7 @@ def book_from_course(db: Session, user: UserRow, body: CourseBookCreate) -> dict
     """Save the web course the student accepted as a new Book (Q1 "No file", CHT-16). Nothing is
     stored before the button is pressed (AGENTS.md 6.9)."""
     pieces = course_pieces(body.markdown, body.title)
-    if not pieces or not markdown_blocks(body.markdown):
+    if not pieces:
         raise AppError("VALIDATION_ERROR", "The course is empty", 422)
     try:
         create = BookCreate(name=body.title, course_id=body.course_id)

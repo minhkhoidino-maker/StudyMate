@@ -186,6 +186,15 @@ def test_questions_with_answers_become_a_quiz(tmp_path: Path) -> None:
     assert "Ôn tập" not in pieces[0].content.markdown
 
 
+def test_numbered_exercises_need_answers_to_be_a_quiz(tmp_path: Path) -> None:
+    solved = "Bài 1. Tính 12 x 4\nLời giải: 48\n\nBài 2. Tính 81 : 9\nLời giải: 9"
+    page = FileBlock(kind="paragraph", text=solved)
+    [quiz] = convert(FileStructure(blocks=[page]), "file")
+    assert [item.answer for item in quiz.content.items] == ["48", "9"]
+    steps = "1. Mở máy tính lên\n2. Chạy chương trình\n3. Đọc kết quả"
+    assert formats(read(tmp_path, "buoc.md", steps)[2]) == ["text"]
+
+
 def test_an_exam_paper_without_answers_stays_text(tmp_path: Path) -> None:
     text = "Câu 1: Đệ quy là gì?\nCâu 2: Vòng lặp là gì?\nCâu 3: Hàm là gì?"
     assert formats(read(tmp_path, "de.txt", text)[2]) == ["text"]

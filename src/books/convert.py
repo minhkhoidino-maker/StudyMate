@@ -78,8 +78,9 @@ _COLUMN = {
     "term": r"thuật ngữ|khái niệm|từ|từ vựng|từ mới|mặt trước|term|word|concept|front|vocabulary",
     "definition": r"định nghĩa|giải thích|nghĩa|ý nghĩa|mặt sau|definition|meaning|explanation|"
     r"back",
-    "criterion": r"|tiêu chí|đặc điểm|tính chất|thuộc tính|nội dung so sánh|so sánh|"
-    r"điểm khác( biệt)?|criteria|criterion|feature|property|aspect|comparison|characteristic",
+    "criterion": r"|tiêu chí|đặc điểm|tính chất|thuộc tính|đại lượng|nội dung so sánh|so sánh|"
+    r"điểm khác( biệt)?|criteria|criterion|feature|property|quantity|aspect|comparison|"
+    r"characteristic",
 }
 
 
@@ -114,13 +115,24 @@ def _too_long(texts: Iterable[str]) -> bool:
     return any(len(text) > MAX_FIELD_CHARS for text in texts)
 
 
-def quiz_items(lines: list[str]) -> list[tuple[str, str]]:
+def _asks(line: str) -> bool:
+    return QUESTION_START.match(_plain(line)) is not None
+
+
+def _numbered(line: str) -> bool:
+    """ "Bài 2. …" or "3) …": a question only when answers follow, else a lesson or a list."""
+    return (
+        re.match(r"^\W*((bài( tập)?|exercise|problem)\s*\d+|\d{1,3}[.)]\s)", line, re.I) is not None
+    )
+
+
+def quiz_items(lines: list[str], starts: Callable[[str], bool] = _asks) -> list[tuple[str, str]]:
     """(question, answer) pairs of "Câu 1 … Đáp án …" lines; the first line starts a question.
     Lines after an answer belong to it (an explanation) until the next question."""
     items: list[tuple[list[str], list[str]]] = []
     in_answer = False
     for line in lines:
-        if QUESTION_START.match(_plain(line)):
+        if starts(line):
             question, answer = _question(line.strip())
             items.append(([question], [answer] if answer else []))
             in_answer = bool(answer)
@@ -176,10 +188,14 @@ Found = tuple[int, int, QuizContent | FlashcardContent | LinksContent, float]
 
 
 def _quiz_run(lines: list[str]) -> Found | None:
-    start = next((i for i, li in enumerate(lines) if QUESTION_START.match(_plain(li))), None)
+    return _quiz_by(lines, _asks) or _quiz_by(lines, _numbered)
+
+
+def _quiz_by(lines: list[str], starts: Callable[[str], bool]) -> Found | None:
+    start = next((i for i, li in enumerate(lines) if starts(li)), None)
     if start is None:
         return None
-    items = quiz_items(lines[start:])
+    items = quiz_items(lines[start:], starts)
     answered = sum(bool(answer) for _, answer in items) / len(items)
     if len(items) < MIN_QUESTIONS or answered < MIN_ANSWERED:
         return None

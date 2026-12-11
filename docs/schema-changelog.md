@@ -3,6 +3,18 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.4, 2026-12-11 (Khoa, M4, with Claude Code): File → Book (WP05). Not reviewed yet
+
+Additive, no table change.
+
+| Change | Why |
+|---|---|
+| `VIDEO_FILE_TYPES`, `BOOK_FILE_TYPES`; `StoredFile.file_type` accepts all of them | A Book can be made from ODT, XLSX, CSV, IPYNB, MP4 and WEBM too; the Library keeps `ALLOWED_FILE_TYPES` |
+| `AssetSourceRef.order`, `.headings`, `.confidence` (optional) | A13 output: source order, heading tree and confidence, read by A02 and A12 |
+| `UploadMode`, `BookUpload`, `CourseBookCreate` | `POST /books/upload` (3 choices of the "has a file" dialog) and `POST /books/from-course` |
+| `FileBlock`, `FileStructure`, `AssetPiece` | What A13 passes between reading, cutting and saving; not returned by the API |
+| `SplitPiece`, `SplitProposal` | The AI referee's version of a cut: block numbers and titles only, never text |
+
 ## v2.3, 2026-12-11 (Khôi, lead, with Claude Code): asset requests (WP04)
 
 Additive, no table change.
