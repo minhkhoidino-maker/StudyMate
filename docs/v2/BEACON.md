@@ -8,19 +8,18 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP18 done — `116bfcf` — 2026-12-12 00:05 |
-| **WP in progress** | WP19 OCR (not started) |
+| **Last checkpoint** | WP19 done — `f7a7bf1` — 2026-12-12 00:30 |
+| **WP in progress** | WP20 notifications + removals (waiting for the lead's OK on the removal list) |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–18 done by 00:05 on 12-12 (target 18–21 by 21:00) |
+| **On the timeline?** | ahead: WP01–19 done by 00:30 on 12-12 (target 18–21 by 21:00) |
 
 ## WP in progress: checklist
-WP19 — OCR (plan section 4, WP19). Spec: `04 Algorithms/A03 OCR and image understanding.md`, D12 (PaddleOCR + VietOCR, size does not matter), D11 (present it openly as small offline ML). Nothing written yet; wheels checked: paddlepaddle 3.3.1, paddleocr 3.8.0, vietocr 0.3.13, torch 2.15.0, rapidocr 3.10.1, onnxruntime 1.32.0 exist for Python 3.13 on Windows.
-- [ ] Install and keep them **optional**: `requirements-ocr.txt` (not in `requirements.txt`), imported lazily; without them A03 uses RapidOCR, then the AI fallback; tests run without any of them (stub / fakes)
-- [ ] A03 in `src/books/ocr.py`: PP-OCR detection + recognition, VietOCR for Vietnamese lines, PP-Structure layout (tables, figures); OpenCV boxes / arrows for diagrams; reading order; confidence per line
-- [ ] Give-up rule: below the confidence floor → AI fallback with today's `read_handwriting.md` / `read_diagram.md` prompts through the referee (D12); no AI → keep the OCR text, marked low confidence
-- [ ] Wire it into File → Book (images, scanned PDF pages) and image assets (`ocr_text`, `read_by`)
-- [ ] Benchmark on a few photos (Vietnamese + English, print + handwriting): character error rate, time; report `eval/v2/reports/A03.md`
-- [ ] Tests, docs, LOGBOOK (new dependencies and why), commit, WP19 → done, WP20 → doing with its checklist (removals: show the list to the human first)
+WP20 — A23 notifications + removals (plan section 4, WP20). Specs: `04 Algorithms/A23`, `03 Features/Removed features.md`. **Nothing is deleted before the lead approves the removal list** (shown to Khôi on 2026-12-12 00:30, waiting for the answer).
+- [ ] Lead's answer on the removal list (backend only: the old frontend is frozen and replaced by the new UI)
+- [ ] A23: Thompson sampling for the send hour (per user, per hour slot, from `opened_at`); deadline-risk warning no longer limited to the last 7 days
+- [ ] Removals as approved, moving reusable parts first (rules → stars, parsing → Books, unit quiz → Lecture); frozen tests only per ADR 0020 (library, lesson mode, guest / demo, confirm card, plan preview) + D20 (`best_streak`, `GET /dashboard/next`, plan accept and their two frozen tests)
+- [ ] Alembic migration dropping the removed tables; schema changelog; docs/api.md rows removed
+- [ ] Tests, LOGBOOK (every frozen test changed, with the reason), commit, WP20 → done, WP21 → doing
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -44,8 +43,8 @@ WP19 — OCR (plan section 4, WP19). Spec: `04 Algorithms/A03 OCR and image unde
 | 16 | Butler | done | `cbceddc` | `src/butler/` (catalogue S11, service, router), `/butler…`; graded work allowed (policy rewrite); frozen + eval changes per D14 / D23 listed in LOGBOOK row 201. Old chat cards (CHT-02) stay until WP20; CHT-10/11/12 removal moved to WP20. Left: AI-written plan descriptions (template now), suggestion on/off switch |
 | 17 | Sharing | done | `416f362` | `src/books/sharing.py`; S2 with roles; `/books/{id}/members`, `/my-schedule`; hand-over on leave / account deletion. Left: invite accept / decline step (members are added at once), member avatars on the card |
 | 18 | Live co-editing (soft lock + CRDT) | done | `116bfcf` | `src/books/live.py`, `live_router.py`: `WS /books/{id}/live`; new dependency pycrdt only. Left: state per process (one server); the Yjs client is the new UI's |
-| 19 | OCR (PaddleOCR + VietOCR) | doing | | |
-| 20 | A23 notifications + removals | todo | | show the removal list to the human first |
+| 19 | OCR (PaddleOCR + VietOCR) | done | `f7a7bf1` | `src/books/ocr.py`; engines optional in `requirements-ocr.txt` (VietOCR with `--no-deps`, Paddle with `enable_mkldnn=False`); report `eval/v2/reports/A03.md`. Left: real photos / handwriting set; scanned PDF pages are not OCR'd yet (only picture assets) |
+| 20 | A23 notifications + removals | doing | | removal list shown to Khôi 2026-12-12 00:30; nothing deleted before his OK |
 | 21 | Benchmarks, reports, final PR | todo | | |
 
 Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`.
@@ -103,3 +102,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 23:30 | Khôi (Claude Code) | (same runner, continues) | WP16 done; WP17 started | `cbceddc` | Full pytest with the stub: 1809 passed, 5 skipped; ruff clean | WP17 checklist, first item | graded work is no longer declined anywhere (only live-exam cheating); `src/books/sharing.py` is an uncommitted draft whose two error codes break the frozen error-code test until documented |
 | 2026-12-11 23:45 | Khôi (Claude Code) | next runner | WP17 done; WP18 checklist written, not started | `416f362` | Full pytest with the stub: 1817 passed, 5 skipped; ruff clean | WP18 checklist, first item: try installing `pycrdt` | to see a member's Books use `sharing.visible_book_ids(user)`; `get_book_for(..., need)` is the only role check |
 | 2026-12-12 00:05 | Khôi (Claude Code) | next runner | WP18 done; WP19 checklist written, not started | `116bfcf` | Full pytest with the stub: 1822 passed, 5 skipped; ruff clean | WP19 checklist, first item | run `pip install -r requirements.txt` (pycrdt is new); `tests/conftest.py` resets the live rooms; a REST edit of a locked asset is 409 ASSET_LOCKED |
+| 2026-12-12 00:30 | Khôi (Claude Code) | next runner | WP19 done; WP20 waits for the lead's OK on the removal list | `f7a7bf1` | Full pytest at 00:24: 1833 passed, 5 skipped, 1 failed = Phong's `test_create_and_delete_session`, which fails 00:00–07:00 Vietnam time on any code ("tomorrow" in UTC) | WP20 checklist, first item: ask Khôi to approve the removal list | OCR engines are optional: `pip install -r requirements-ocr.txt` then `pip install --no-deps vietocr==0.3.13`; tests never load them (`ocr.use_engines({})` in conftest) |
