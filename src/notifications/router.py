@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from src.auth.deps import current_user, writable_user
+from src.core import jobs
 from src.db import get_db
 from src.models.schemas import (
     Notification,
@@ -20,7 +21,9 @@ router = APIRouter(tags=["notifications"])
 def get_notifications(
     user: UserRow = Depends(current_user), db: Session = Depends(get_db)
 ) -> list[NotificationRow]:
-    """Due reminders and alerts, last 30 days, newest first (NTF-01..03)."""
+    """Due reminders and alerts, last 30 days, newest first (NTF-01..03). The app polls this
+    about once a minute, so it also runs the student's due lazy jobs first (v2, D8)."""
+    jobs.run_due(db, user)
     return service.list_notifications(db, user)
 
 

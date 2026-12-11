@@ -2753,6 +2753,23 @@ class MasteryState(Schema):  # v2.0: "TopicMastery" table of the vault (name tak
 # --- AI referee, butler, study time ---
 
 
+class RefereeDecision(Schema):  # v2.1: what referee.review (seam S6) returns to the algorithm
+    result: Any  # the kept result: the algorithm's, unless AI's measured better
+    outcome: RefereeOutcome
+    confidence: float = Field(ge=0, le=1)  # the algorithm's confidence (unchanged)
+    used_ai: bool = False
+    log_id: int | None = None  # RefereeLog row, None when skipped (nothing was asked)
+
+
+class RefereeWinRate(Schema):  # v2.1: A17 "when is AI better", per algorithm × confidence bucket
+    algorithm: str
+    bucket_low: float = Field(ge=0, le=1)
+    bucket_high: float = Field(ge=0, le=1)
+    checked: int = Field(ge=0)  # results AI was asked about
+    ai_wins: int = Field(ge=0)  # of those, kept AI's result
+    win_rate: float | None = Field(None, ge=0, le=1)  # None while checked == 0
+
+
 class RefereeLog(Schema):  # v2.0: A17, hidden from the student; feeds the win-rate table
     id: int
     user_id: int | None = None

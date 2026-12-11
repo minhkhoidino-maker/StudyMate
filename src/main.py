@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.ai.mode import AiModeMiddleware
 from src.auth.ai_usage import AiUsageMiddleware
 from src.auth.router import router as auth_router
 from src.chat.router import router as chat_router
@@ -31,6 +32,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="StudyMate API", version="0.1.0", lifespan=lifespan)
 install_error_handlers(app)
 app.add_middleware(AiUsageMiddleware)  # SET-05: AI use outside chat
+app.add_middleware(AiModeMiddleware)  # v2, D10: the No-AI switch, per request
 app.add_middleware(CsrfMiddleware)  # R7: unsafe requests must come from FRONTEND_ORIGIN
 app.add_middleware(
     CORSMiddleware,

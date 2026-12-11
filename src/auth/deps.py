@@ -5,6 +5,7 @@ from datetime import timedelta
 from fastapi import Cookie, Depends, Request
 from sqlalchemy.orm import Session
 
+from src.ai.mode import mark_user
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.core.security import hash_token, session_issued_at
@@ -41,6 +42,7 @@ def current_user(
     user = db.get(UserRow, row.user_id)
     if user is None:
         raise AppError("UNAUTHORIZED", "Please sign in", 401)
+    mark_user(user)  # v2, D10: the No-AI switch applies to this whole request
     return user
 
 

@@ -25,6 +25,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from src.ai.mode import NO_AI_MESSAGE, ai_off
 from src.core.config import get_settings
 
 T = TypeVar("T", bound=BaseModel)
@@ -52,9 +53,16 @@ def ai_step(name: str) -> Iterator[None]:
         _step.reset(token)
 
 
+def hard_key() -> str:
+    """The hard tier's key: HARD_LLM_API_KEY, else the team's ANTHROPIC_API_KEY (v2, D9: one
+    Claude key runs Haiku for quick jobs and Sonnet for long writing)."""
+    s = get_settings()
+    return s.HARD_LLM_API_KEY or s.ANTHROPIC_API_KEY
+
+
 def hard_configured() -> bool:
     """True when the hard tier (e.g. Claude) has a key in .env (ADR 0016)."""
-    return bool(get_settings().HARD_LLM_API_KEY)
+    return bool(hard_key())
 
 
 def provider_label(name: str) -> str:
@@ -346,7 +354,9 @@ def get_llm(
     """
     names = provider_names() or ["stub"]
     selected_tier = "hard" if tier == "hard" else "cheap"
-    if vision and user_key is None and hard_configured():
+    if ai_off():  # v2, D10: No-AI mode — every call fails, every feature takes its algorithm path
+        client: LLMClient = DisabledClient()
+    elif vision and user_key is None and hard_configured():
         client = _build_vision(names)
     elif selected_tier == "hard" and user_key is None:
         client = _build_hard(names)
@@ -359,6 +369,18 @@ def get_llm(
     return client
 
 
+class DisabledClient(LLMClient):
+    """The client of No-AI mode (D10): refuses every call, so callers use their fallback path."""
+
+    name = "no-ai"
+
+    def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        raise LLMError("LLM_UNAVAILABLE", NO_AI_MESSAGE)
+
+    def _raw_image(self, system: str, image: bytes, mime_type: str) -> str:
+        raise LLMError("LLM_UNAVAILABLE", NO_AI_MESSAGE)
+
+
 def _hard_client() -> LLMClient:
     """The HARD_LLM_* client (raises LLMError when it cannot be built)."""
     from src.ai.openai_compat import USER_KEY_URLS, HardTierClient
@@ -367,7 +389,7 @@ def _hard_client() -> LLMClient:
     base_url = s.HARD_LLM_BASE_URL or USER_KEY_URLS.get(
         s.HARD_LLM_PROVIDER.lower(), "https://api.anthropic.com/v1"
     )
-    return HardTierClient(base_url, s.HARD_LLM_API_KEY, s.HARD_LLM_MODEL)
+    return HardTierClient(base_url, hard_key(), s.HARD_LLM_MODEL)
 
 
 def _build_vision(names: list[str]) -> LLMClient:
@@ -385,9 +407,8 @@ def _build_vision(names: list[str]) -> LLMClient:
 
 def _build_hard(names: list[str]) -> LLMClient:
     """Build a hard-tier client with automatic fallback to `names` (ADR 0016)."""
-    s = get_settings()
     cap_hit = hard_cap_reached()
-    if s.HARD_LLM_API_KEY and not cap_hit:
+    if hard_key() and not cap_hit:
         from src.ai.fallback import FallbackClient
 
         try:

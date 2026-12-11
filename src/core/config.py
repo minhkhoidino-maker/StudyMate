@@ -40,7 +40,9 @@ class Settings(BaseSettings):
     # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral |
     # openrouter | cloudflare | github | openai | anthropic,
     # or several separated by commas, tried in order (ADR 0007), e.g. "groq,mistral,gemini"
-    LLM_PROVIDER: str = "stub"
+    # v2 (ADR 0020, D9): Claude first with the team key, Gemini next. No key at all = every
+    # feature runs on its algorithm path. Tests always use "stub" (tests/conftest.py)
+    LLM_PROVIDER: str = "anthropic,gemini"
     GEMINI_API_KEY: str = ""
     GEMINI_CHAT_MODEL: str = "gemini-3.5-flash"
     GEMINI_EMBED_MODEL: str = "gemini-embedding-001"
@@ -87,6 +89,11 @@ class Settings(BaseSettings):
     RETRIEVAL_TOP_K: int = 6
     RETRIEVAL_MIN_SCORE: float = 0.25
     SCAN_AI_MAX_CHUNKS: int = 8  # LIB-03: AI checks per uploaded file; 0 = rules only
+
+    # AI referee (A17, v2 decision D7): only results below this confidence go to AI; AI's
+    # result is kept only when its metric is better by REFEREE_MARGIN (relative)
+    REFEREE_CONFIDENCE_THRESHOLD: float = 0.6
+    REFEREE_MARGIN: float = 0.05
 
     # Web search (IDEA-001 Phase 5, ADR 0011): Tavily; no key = the chat says it cannot search
     TAVILY_API_KEY: str = ""

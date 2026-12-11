@@ -18,6 +18,7 @@ for _name in (
     "GITHUB_MODELS_MODEL",
     "HARD_LLM_PROVIDER",
     "HARD_LLM_API_KEY",
+    "ANTHROPIC_API_KEY",  # v2: the team Claude key in .env must never reach a test
 ):
     os.environ[_name] = ""  # tests never use the team's real keys (they set fakes themselves)
 
@@ -26,7 +27,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from src.ai import llm as llm_module  # noqa: E402
 from src.ai.stub import StubClient  # noqa: E402
-from src.core import ratelimit  # noqa: E402
+from src.core import jobs, ratelimit  # noqa: E402
 from src.db import Base, engine, init_db  # noqa: E402
 from src.main import app  # noqa: E402
 
@@ -40,6 +41,7 @@ def fresh_db():
     init_db()
     StubClient.clear()
     ratelimit.reset()
+    jobs.reset()
     llm_module.reset_hard_budget()
     yield
 

@@ -3,6 +3,15 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.1, 2026-12-11 (Khôi, lead, with Claude Code): referee results (WP02)
+
+Additive, no table change.
+
+| Change | Why |
+|---|---|
+| `RefereeDecision` | What `referee.review` (seam S6) hands back: the kept result, the outcome, whether AI's result was used, the log row |
+| `RefereeWinRate` | A17's required "measurement of when AI gives the better result": AI win share per algorithm and confidence bucket |
+
 ## v2.0, 2026-12-11 (Khôi, lead, with Claude Code): StudyMate v2 (ADR 0020, WP01)
 
 The database for the v2 rebuild, in one migration (`alembic/versions/b828ce4d33fd_…`). Tables
