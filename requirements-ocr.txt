@@ -1,0 +1,15 @@
+# Optional: local OCR for pictures (A03, v2 WP19, D12). Small offline ML models, not LLMs (D11).
+# Without these the app still works: pictures go to the AI fallback (or are marked unreadable).
+# The models are downloaded once on first use (PaddleOCR ~20 MB, VietOCR ~550 MB VGG backbone).
+# Install: pip install -r requirements-ocr.txt  &&  pip install --no-deps vietocr==0.3.13
+#   (vietocr pins Pillow 10.2.0, which has no wheel for Python 3.13; its other pins are for
+#    training only, so it is installed without them.)
+paddlepaddle==3.3.1        # PaddleOCR's engine; run with enable_mkldnn=False on Windows CPU
+paddleocr==3.8.0           # text detection (PP-OCR) and layout
+rapidocr==3.10.1           # fallback when PaddleOCR will not start (ONNX models)
+onnxruntime>=1.20
+opencv-python-headless>=4.9  # boxes, lines and arrows for diagrams and tables
+torch>=2.5                 # VietOCR's engine
+torchvision>=0.20
+einops>=0.8
+gdown>=4.4                 # VietOCR downloads its weights with it

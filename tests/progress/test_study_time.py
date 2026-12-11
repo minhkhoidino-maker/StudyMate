@@ -174,7 +174,7 @@ def test_real_minutes_calibrate_the_asset_measure(signed_in: TestClient) -> None
 def test_the_daily_panel_counts_the_day(signed_in: TestClient) -> None:
     _, task = _course_and_task(signed_in)
     today = datetime.now(_zone()).date()
-    start = datetime.now(_zone()) - _m(30)
+    start = datetime.combine(today, time(0, 0), _zone())  # never yesterday at 00:10
     body = {"started_at": start.isoformat(), "ended_at": (start + _m(20)).isoformat()}
     signed_in.post(f"{API}/study-time", json=body)
     book = signed_in.post(f"{API}/books", json={"name": "Notes"}).json()["id"]

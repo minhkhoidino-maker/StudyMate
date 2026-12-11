@@ -2636,6 +2636,8 @@ class ImageContent(Schema):
     diagram_lines: list[str] = Field(default_factory=list, max_length=500)
     image_type: str | None = Field(None, max_length=40)  # printed, handwriting, table, diagram …
     read_by: Literal["ocr", "ai"] | None = None
+    read_confidence: float | None = Field(None, ge=0, le=1)  # v2.18: A03 confidence
+    unreadable: bool = False  # v2.18: OCR gave up and no AI could read it ("could not read")
 
 
 class VideoContent(Schema):

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from src.auth.deps import current_user, writable_user
 from src.books import assets as service
-from src.books import organize
+from src.books import ocr, organize
 from src.db import get_db
 from src.models.schemas import (
     Asset,
@@ -42,6 +42,15 @@ def search(
     """Passages of the student's assets for a query, varied by MMR, with the asset and the source
     file page (A19, v2 WP13)."""
     return search_assets(db, user.id, q, limit, asset_id, book_id, course_id)
+
+
+@router.post("/assets/{asset_id}/read", response_model=Asset)
+def read_picture(
+    asset_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> AssetRow:
+    """Read a picture asset now: local OCR (PaddleOCR + VietOCR), AI only when OCR gives up or
+    is unsure (A03, v2 WP19). Pictures are also read on their own by a lazy job."""
+    return ocr.read_asset(db, user, asset_id)
 
 
 @router.get("/assets/{asset_id}/related", response_model=list[RelatedAsset])

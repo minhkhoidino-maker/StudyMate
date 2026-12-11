@@ -3,6 +3,15 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.18, 2026-12-12 (Khôi, lead, with Claude Code): reading pictures (WP19)
+
+No table change: an asset's content is JSON.
+
+| Change | Why |
+|---|---|
+| `ImageContent.read_confidence` | How sure A03 is of the reading |
+| `ImageContent.unreadable` | OCR gave up and no AI could read it ("could not read" on the card) |
+
 ## v2.17, 2026-12-11 (Khôi, lead, with Claude Code): live co-editing (WP18)
 
 No schema or table change: the WebSocket messages are JSON described in docs/api.md "Live co-editing" (not app data stored anywhere); locks and merge state live in memory.

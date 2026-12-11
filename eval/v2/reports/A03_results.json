@@ -1,0 +1,204 @@
+[
+ {
+  "engines": "paddle+viet",
+  "case": "printed EN",
+  "cer": 0.013,
+  "edges_found": null,
+  "seconds": 2.56,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Recursion is a function calling itself\nMerge sort runs in O(n log n) time."
+ },
+ {
+  "engines": "paddle+viet",
+  "case": "printed VI",
+  "cer": 0.0,
+  "edges_found": null,
+  "seconds": 2.2,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Đệ quy là hàm gọi chính nó.\nCần có điểm dừng để không lặp mãi."
+ },
+ {
+  "engines": "paddle+viet",
+  "case": "small VI",
+  "cer": 0.016,
+  "edges_found": null,
+  "seconds": 2.08,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Đệ quy là hàm gọi chính nó.\nCần có điểm dừng để không lập mãi."
+ },
+ {
+  "engines": "paddle+viet",
+  "case": "noisy scan VI",
+  "cer": 0.016,
+  "edges_found": null,
+  "seconds": 2.06,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Đệ quy là hàm gọi chính nó\nCần có điểm dừng để không lặp mãi."
+ },
+ {
+  "engines": "paddle+viet",
+  "case": "script font EN",
+  "cer": 0.027,
+  "edges_found": null,
+  "seconds": 2.35,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Recursion is a function calling itself.\nMerge sortruns in O(n logn) time."
+ },
+ {
+  "engines": "paddle+viet",
+  "case": "script font VI",
+  "cer": 0.081,
+  "edges_found": null,
+  "seconds": 2.16,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Để quy là hàm gồi chính nó\nCần có điểm dựng để không lập mãi."
+ },
+ {
+  "engines": "paddle+viet",
+  "case": "table VI",
+  "cer": 0.017,
+  "edges_found": null,
+  "seconds": 1.99,
+  "type": "table",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "| Thuật toán | Thời gian |\n| Merge sort | n logn |\n| Bubble sort | n mũ 2 |"
+ },
+ {
+  "engines": "paddle+viet",
+  "case": "diagram",
+  "cer": 0.0,
+  "edges_found": 1.0,
+  "seconds": 1.61,
+  "type": "diagram",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [
+   "Sort → Output",
+   "Input → Sort"
+  ],
+  "text": "Input Sort Output"
+ },
+ {
+  "engines": "rapid",
+  "case": "printed EN",
+  "cer": 0.0,
+  "edges_found": null,
+  "seconds": 0.95,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Recursion is a function calling itself.\nMerge sort runs in O(n log n) time."
+ },
+ {
+  "engines": "rapid",
+  "case": "printed VI",
+  "cer": 0.113,
+  "edges_found": null,
+  "seconds": 1.58,
+  "type": "printed",
+  "to_ai": true,
+  "reasons": [
+   "few_real_words"
+  ],
+  "diagram": [],
+  "text": "Đ quy là hàm gi chính nó.\nCn có đim dng đ không lp mãi."
+ },
+ {
+  "engines": "rapid",
+  "case": "small VI",
+  "cer": 0.113,
+  "edges_found": null,
+  "seconds": 1.25,
+  "type": "printed",
+  "to_ai": true,
+  "reasons": [
+   "few_real_words"
+  ],
+  "diagram": [],
+  "text": "Đ quy là hàm gi chính nó.\nCn có đim dng đ không lp mãi."
+ },
+ {
+  "engines": "rapid",
+  "case": "noisy scan VI",
+  "cer": 0.113,
+  "edges_found": null,
+  "seconds": 1.42,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Đ quy là hàm goi chính nó.\nCn có đim ding đ không lāp mãi."
+ },
+ {
+  "engines": "rapid",
+  "case": "script font EN",
+  "cer": 0.0,
+  "edges_found": null,
+  "seconds": 1.39,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Recursion is a function calling itself.\nMerge sort runs in O(n log n) time."
+ },
+ {
+  "engines": "rapid",
+  "case": "script font VI",
+  "cer": 0.597,
+  "edges_found": null,
+  "seconds": 1.24,
+  "type": "printed",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "Đ quy là hàm gi chính nó."
+ },
+ {
+  "engines": "rapid",
+  "case": "table VI",
+  "cer": 0.052,
+  "edges_found": null,
+  "seconds": 1.61,
+  "type": "table",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [],
+  "text": "| Thut toán | Thi gian |\n| Merge sort | n log n |\n| Bubble sort | n mã 2 |"
+ },
+ {
+  "engines": "rapid",
+  "case": "diagram",
+  "cer": 0.059,
+  "edges_found": 0.5,
+  "seconds": 1.57,
+  "type": "diagram",
+  "to_ai": false,
+  "reasons": [],
+  "diagram": [
+   "Sort → Ouput",
+   "Input → Sort"
+  ],
+  "text": "Input Sort Ouput"
+ }
+]
