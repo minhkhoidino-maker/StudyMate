@@ -235,12 +235,6 @@ class ChatActionOp(str, Enum):  # v1.8: what a chat message asks to change (CHT-
     progress = "progress"  # read only: "how much did I study this week?"
 
 
-class ExplainLevel(str, Enum):  # v1.1: CHT-10
-    beginner = "beginner"
-    normal = "normal"
-    exam_ready = "exam_ready"
-
-
 class SafetyKind(str, Enum):  # v1.1: red-team log (CHT-05, LIB-03)
     decline = "decline"
     off_topic = "off_topic"
@@ -1056,7 +1050,6 @@ class Request(Schema):  # what the UI sends to the orchestrator
     text: str = Field(min_length=1, max_length=4000)
     attached_file_ids: list[int] = []
     page_context: str | None = None  # e.g. "exam:12" from the Ask panel
-    explain_level: ExplainLevel = ExplainLevel.normal  # v1.1: CHT-10
     guided: bool = False  # v1.9: CHT-14 guided tutor mode: one step at a time, recent history
     choice: "ChoiceAnswer | None" = None  # v1.17: a pressed chip with its value (CHT-17, CHT-18)
 
@@ -1066,7 +1059,6 @@ class ChatSend(Schema):  # v1.1: browser body for POST /chat; server builds Requ
     text: str = Field(min_length=1, max_length=4000)
     attached_file_ids: list[int] = []
     page_context: str | None = Field(None, max_length=60)
-    explain_level: ExplainLevel = ExplainLevel.normal
     guided: bool = False  # v1.9: CHT-14 guided tutor mode: one step at a time, recent history
     choice: "ChoiceAnswer | None" = None  # v1.17: a pressed chip with its value (CHT-17, CHT-18)
     side_of: int | None = None  # v1.22: start the new conversation as a side chat of this one
@@ -1086,14 +1078,6 @@ class WebSource(Schema):  # v1.10: one web search result cited by a web answer (
     snippet: str = ""
 
 
-class AiCallTrace(Schema):  # v1.21: one AI call behind an answer ("Why this answer?", CHT-11)
-    step: str = Field(max_length=60)  # "lesson_plan", "lesson_unit:teach", "route", "other"
-    tier: str = Field(max_length=10)  # "hard" | "cheap" (ADR 0016)
-    provider: str = Field(max_length=80)  # "anthropic claude-sonnet-5-5", "groq"; "none" = failed
-    fallback: bool = False  # a hard step answered by a free provider
-    ok: bool = True  # False: every provider failed for this call
-
-
 class Response(Schema):  # what the orchestrator sends back
     route: Route
     text: str
@@ -1103,10 +1087,8 @@ class Response(Schema):  # what the orchestrator sends back
     checks_passed: list[str] = []  # e.g. ["grounded", "constraints_ok"]
     conversation_id: int | None = None  # v1.1
     message_id: int | None = None  # v1.1: needed for feedback (CHT-09)
-    decided_by: str | None = None  # v1.2: "rules" or "llm" for "Why this answer?" (CHT-11)
     web_sources: list[WebSource] = []  # v1.10: links behind a web answer (IDEA-001 Phase 5)
     parts: list["MessagePart"] = []  # v1.17: typed blocks around `text` (CHT-17)
-    ai_calls: list[AiCallTrace] = []  # v1.21: which provider and tier answered (CHT-11)
 
 
 class ChatStreamKind(str, Enum):  # v1.14: one event of POST /chat/stream (CHT-01, ADR 0014)

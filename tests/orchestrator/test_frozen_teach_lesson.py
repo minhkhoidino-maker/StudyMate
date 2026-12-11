@@ -174,9 +174,8 @@ def test_every_lesson_turn_goes_to_the_hard_tier_and_says_so(signed_in: TestClie
     teaching = _card(clients, PLAN_LINE) + _card(clients, UNIT_LINE)
     assert len(_card(clients, PLAN_LINE)) == 1 and len(_card(clients, UNIT_LINE)) == 3
     assert {tier for tier, *_ in teaching} == {"hard"}
-    calls = second["ai_calls"]
-    assert any(c["step"] == "lesson_unit:teach" and c["tier"] == "hard" for c in calls)
-    assert all(c["provider"] and not c["fallback"] for c in calls if c["step"].startswith("less"))
+    # ADR 0020 / D24 item 7: the "Why this answer?" panel (CHT-11) and its `ai_calls` are gone
+    assert "ai_calls" not in second
 
 
 def test_the_plan_sees_an_outline_of_the_whole_file(signed_in: TestClient, clients):

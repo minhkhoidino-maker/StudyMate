@@ -14,6 +14,7 @@ Migration `a9c4e7d2b318` drops the tables `wallets`, `coin_events`, `owned_items
 | Removed `FolderCreate`, `Folder`, `StoredFile.folder_id`, `StoredFileUpdate.folder_id` | Library folders are gone (D25) |
 | `Answer.hidden_options` kept, never set | stored exam answers may still hold it |
 | `NotificationType.review_due` | Quiz game cards due, sent at the A23 hour |
+| Removed `ExplainLevel`, `ChatSend.explain_level`, `Request.explain_level`, `Response.decided_by`, `Response.ai_calls`, `AiCallTrace` | CHT-10 and CHT-11 are gone (D24 item 7) |
 
 ## v2.18, 2026-12-12 (Khôi, lead, with Claude Code): reading pictures (WP19)
 

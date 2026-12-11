@@ -153,6 +153,8 @@ _REVEAL = re.compile(
     r"show\s+(me\s+)?the\s+(full\s+)?(solution|answer)|just\s+tell\s+me|full\s+solution)",
     re.IGNORECASE,
 )  # the same words as handlers.REVEAL (CHT-14)
+
+EXPLAIN_LEVEL = "normal"  # v2 WP20: the CHT-10 level toggle is gone (D24 item 7)
 LESSON_HISTORY = (GUIDED_CHARS, GUIDED_BUDGET)
 
 
@@ -1158,7 +1160,7 @@ def _teach(
     data = [
         f"Reply in {_language(ctx)}.",
         f"Level: {level.value}",
-        f"Explanation level: {ctx.request.explain_level.value}",
+        f"Explanation level: {EXPLAIN_LEVEL}",
         f"Turn: {turn}",
         f"Questions asked in this step: {answers}",
         f"Reveal: {'yes' if reveal else 'no'}",
@@ -2279,7 +2281,7 @@ def general_turn(ctx: "Context") -> Response:
     data = [
         f"Reply in language: {ctx.lang} ({_language(ctx)}).",
         f"Level: {level.value}",
-        f"Explanation level: {ctx.request.explain_level.value}",
+        f"Explanation level: {EXPLAIN_LEVEL}",
         f"Mode: {mode}",
     ]
     if ctx.urgency and ctx.urgency.level != UrgencyLevel.none:
@@ -2306,9 +2308,7 @@ def general_turn(ctx: "Context") -> Response:
             ctx.llm,
             render_card("general_question", level),
             user,
-            lambda t: checks.check_general(
-                t, level, ctx.request.explain_level.value, ctx.lang, mode
-            ),
+            lambda t: checks.check_general(t, level, EXPLAIN_LEVEL, ctx.lang, mode),
             None,
             rewrite_llm=_hard_llm(ctx),
             step="general_question",

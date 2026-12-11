@@ -171,6 +171,8 @@ _WHOLE_FILE = re.compile(
     re.IGNORECASE,
 )
 
+EXPLAIN_LEVEL = "normal"  # v2 WP20: the CHT-10 level toggle is gone (D24 item 7)
+
 
 def about_whole_file(text: str) -> bool:
     """True when a message asks about the attached file itself rather than a topic of its own
@@ -211,7 +213,7 @@ def answer_question(ctx: "Context") -> Response:
     if not hits and ctx.request.attached_file_ids and about_whole_file(ctx.request.text):
         hits = _opening_passages(ctx, settings.RETRIEVAL_TOP_K)  # "dạy mình phần 1"
     route = ctx.decision.route
-    level = ctx.request.explain_level.value
+    level = EXPLAIN_LEVEL
     mood = detect_mood(ctx.request.text)  # IDEA-004: a stressed question gets a kinder teacher
     if ctx.request.guided:
         return guided_answer(ctx, hits, mood)
@@ -638,7 +640,7 @@ def _web_searches_today(ctx: "Context") -> int:
 def _general_instead(ctx: "Context", key: str, checks: list[str]) -> Response:
     """Say why the web was not used, then a general answer (IDEA-001 Phase 5)."""
     note = msg(key, ctx.lang)
-    level = ctx.request.explain_level.value
+    level = EXPLAIN_LEVEL
     try:
         general, passed = compose_answer(
             ctx.llm, ctx.request.text, level, ctx.lang, [], history=ctx.history
@@ -673,7 +675,7 @@ def answer_from_web(ctx: "Context") -> Response:
     if not results:
         return _general_instead(ctx, "web_none", ["web_none"])
     user = (
-        f"Explanation level: {ctx.request.explain_level.value}\nReply in language: {ctx.lang}\n\n"
+        f"Explanation level: {EXPLAIN_LEVEL}\nReply in language: {ctx.lang}\n\n"
         f"{web_block(results)}\n\nQuestion: {ctx.request.text}"
     )
     if ctx.history:

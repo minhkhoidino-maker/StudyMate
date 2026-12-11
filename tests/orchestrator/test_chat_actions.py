@@ -77,7 +77,7 @@ def test_search_notes(signed_in: TestClient):
     assert "sources" in res
     assert len(res["sources"]) > 0
     assert res["sources"][0]["file_name"] == "rec.txt"
-    assert "decided_by" in res
+    assert "decided_by" not in res  # v2: the "Why this answer?" panel (CHT-11) is gone
 
 
 def test_chat_suggestions(signed_in: TestClient):
