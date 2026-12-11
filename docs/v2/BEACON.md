@@ -8,19 +8,21 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP12 done — `6233743` — 2026-12-11 21:40 |
-| **WP in progress** | WP13 organize (A02) + retrieval over assets (A19) |
+| **Last checkpoint** | WP13 done — `ef5bfda` — 2026-12-11 21:45 |
+| **WP in progress** | WP14 Lecture module |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–12 done by 21:40 (target 08–12 by 10:00 tomorrow) |
+| **On the timeline?** | ahead: WP01–13 done by 21:45 (target 13–17 by 16:00 tomorrow) |
 
 ## WP in progress: checklist
-WP13 — A02 organize + A19 retrieval (plan section 4, WP13). Specs: `04 Algorithms/A02`, `A19`. Drafts written, not wired: `src/books/organize.py`, `src/retrieval/assets.py`.
-- [ ] Schema v2.12: `BoardState.undo` (not returned), `OrganizeResult`, `RelatedAsset`, `GraphNode`, `BookGraph`
-- [ ] A02 routes: `POST /books/{id}/organize`, `POST /books/{id}/organize/undo`, `GET /books/{id}/graph`, `GET /assets/{id}/related`; a new asset gets arrows + a place next to its neighbour (`place_new`), File → Book runs a full organize
-- [ ] A02 AI check through the referee (shadow: titles + arrows, never content)
-- [ ] A19: asset passages indexed on create / edit / restore (`index_asset`), backfill job `a19_index`; `search_assets` with MMR (λ 0.7) and `context_for` (prerequisite passage, MIN_COVERAGE 0.2); `GET /assets/search`
-- [ ] Chat: asset passages next to file passages when the student asks about their material (`search(..., assets=True)` or merge in `orchestrator/handlers.py`)
-- [ ] Tests (user arrows kept, Undo exact, same input → same layout, no content change, MMR variety, trash skipped, other student's assets never found), docs, changelog, LOGBOOK, commit, WP13 → done, WP14 → doing with its checklist
+WP14 — Lecture module (plan section 4, WP14). Specs: `04 Algorithms/A12`, `03 Features/Lecture.md`. Draft written: `src/lecture/pattern.py` (pure: order, units, lessons, gaps, confidence).
+- [ ] Schema v2.13: `LectureCreate`, `LectureUpdate`, `LectureView` (units with lessons, gaps), `LessonUpdate`, `ExplainRequest`, `GuidedHintRequest`, `GuidedHint` (no table change: gaps are computed when the lecture is read)
+- [ ] `src/lecture/service.py`: build from 1–10 Books of one Course (order with A02 prerequisite arrows, units from A02 groups, lessons, reuse an asset of another Book of the Course for a concept gap, AI writes only the remaining gaps as new `lecture` assets, checked by key-term overlap); lesson done by the student, unit done when all lessons are; rebuild when a Book changes (lazy job) keeping done lessons unless their assets changed, `changes` + `changed` lessons
+- [ ] Unit quiz and cram drill = exams from the unit's assets / the Course's weak + lecture assets (`exams.from_books.create`), graded by A16, stars by A15
+- [ ] Guided solving: hint → partial step → full solution; AI writes the hint, `protocol_checks.leaks` refuses a hint that gives the answer, rule hints without AI
+- [ ] Explain a spot: AI note with `highlight` in the asset's AI column (no content change)
+- [ ] Lessons into S5: a lecture with `schedule` on and a chosen Book replaces its Books' work item, in lecture order, done lessons left out
+- [ ] The old chat lesson mode stays until WP20 (removals); its frozen tests are not touched now
+- [ ] Routes `/lectures…`, tests, docs, changelog, LOGBOOK, commit, WP14 → done, WP15 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -38,8 +40,8 @@ WP13 — A02 organize + A19 retrieval (plan section 4, WP13). Specs: `04 Algorit
 | 10 | Planner part 1 | done | `43c0dce` | `src/planner/work.py` (what is planned, what moved), `scheduler.py` (where), `service.replan`; report `eval/v2/reports/A05.md`: the rules hold, but fewer deadlines are met until WP11 breaks rules. Left on purpose: `next_suggestion`, `/plans/{id}/accept`, the chat's plan card (see Questions) |
 | 11 | Planner part 2 | done | `d6bd528` | rule breaking in `scheduler.py` (`_break_rules`, `deadline_risks`), new pure `lesson_hours.py`, `order.py`, `load.py`; described in `docs/planner.md`; report `eval/v2/reports/A05.md`: heavy load 91.2 % of the deadlines against 79.5 % before. Left: needs-review flag and timer starts (→ WP12); AI check only tested with the stub |
 | 12 | A06 task link + A22 study time + A18 progress | done | `6233743` | `src/books/task_link.py`, `src/progress/study_time.py`, `daily.py`, `src/planner/timetable.py` (`POST /timetable`, not under /free-slots: a frozen test counts those rows). First plan = lazy job `planner.first_plan` (D21). Left: Quiz game minutes (WP15), A06 benchmark set (WP21), nightly re-measure with the new time factor |
-| 13 | A02 organize + A19 retrieval | doing | | |
-| 14 | Lecture module | todo | | |
+| 13 | A02 organize + A19 retrieval | done | `ef5bfda` | `src/books/organize.py`, `src/retrieval/assets.py`; `GET /assets/search`; chat merges asset passages. Left: A02 benchmark (hand-labelled Books, WP21); AI check is shadow only |
+| 14 | Lecture module | doing | | |
 | 15 | Quiz game (FSRS) | todo | | Khoa: push `m4/schema-flashcards`, `m4/exm-14-fsrs` first if they exist |
 | 16 | Butler | todo | | |
 | 17 | Sharing | todo | | |
@@ -97,3 +99,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 20:03 | Khoa (Claude Code) | next runner | WP11 done; WP12 checklist written, not started | `d6bd528` | Full pytest with the stub: 1714 passed, 5 skipped; ruff clean; migration up / down / up on a temporary SQLite file | WP12 checklist, first item: read `src/planner/quick_add.py` and `docs/v2/04 Algorithms/A06` | WP10 and WP11 are committed locally, **not pushed**: each push needs Khoa's word. An old local database needs `alembic upgrade head` (v2.9, v2.10). In a test an overloaded plan now breaks rules: pass `refused_rules=list(PlanRule)` to keep them. Do not run `ruff format` on all of `src`: some old files are not formatted. Any route that changes a task, slot or Book must still call `replan` after its commit |
 | 2026-12-11 21:10 | Khoa (Claude Code) | **Khôi** (Claude Code) | WP12 not started; checklist ready | `b48aa3f` | green at `d6bd528` (1714 passed, 5 skipped) | Khôi's AI: WP12 checklist, first item | lead answered the open questions (D19–D22); D21 adds a checklist item |
 | 2026-12-11 21:45 | Khôi (Claude Code) | (same runner, continues) | WP12 done; WP13 started | `6233743` | Full pytest with the stub: 1753 passed, 5 skipped; ruff clean; migration up / down / up | WP13 checklist, first item | old local database: `alembic upgrade head` (v2.11). The first plan is made by the lazy job at the next GET /notifications, not inside POST /tasks. Asset search lives in `src/retrieval/assets.py` (draft) |
+| 2026-12-11 21:50 | Khôi (Claude Code) | (same runner, continues) | WP13 done; WP14 started | `ef5bfda` | Full pytest with the stub: 1769 passed, 5 skipped; ruff clean | WP14 checklist, first item | every asset save now re-indexes its passages (`_save_version` → `index_asset`); a new asset gets suggested arrows; `board.undo` is stored in the Book's JSON and never returned |
