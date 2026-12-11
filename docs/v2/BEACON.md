@@ -6,10 +6,10 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | free — handed to **Khoa** for WP05 (2026-12-11 ~15:40) |
+| **Baton** | **Khoa** (Claude Code, Opus 5.5) since 2026-12-11 15:38 |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
 | **Last checkpoint** | WP04 done — `262037b` — 2026-12-11 |
-| **WP in progress** | WP05 File → Book + web course → Book (not started) |
+| **WP in progress** | WP05 File → Book + web course → Book (doing) |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | ahead: WP01–04 done by 15:35 (target was WP01–03 by 20:00); next target WP04–07 by 2026-12-12 02:00 |
 
