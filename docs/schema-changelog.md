@@ -3,6 +3,10 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.17, 2026-12-11 (Khôi, lead, with Claude Code): live co-editing (WP18)
+
+No schema or table change: the WebSocket messages are JSON described in docs/api.md "Live co-editing" (not app data stored anywhere); locks and merge state live in memory.
+
 ## v2.16, 2026-12-11 (Khôi, lead, with Claude Code): sharing (WP17)
 
 No table change: `book_members` came in v2.0.

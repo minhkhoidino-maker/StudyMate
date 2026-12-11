@@ -11,6 +11,7 @@ pypdf>=5.0
 python-docx>=1.1
 python-pptx>=1.0
 openpyxl>=3.1  # .xlsx → Book (v2 WP05, A13)
+pycrdt>=0.14,<0.15  # live merge of Text boxes, Yjs-compatible CRDT (v2 WP18, D13)
 google-genai>=1.0
 httpx>=0.27  # Groq / Mistral / OpenAI-compatible providers (ADR 0007); also used by tests
 tzdata>=2024.1  # time zone database for APP_TIMEZONE on Windows (planner)

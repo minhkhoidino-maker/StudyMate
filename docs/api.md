@@ -58,6 +58,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | FILE_NOT_READY | 409 | File still processing / failed |
 | FILE_NOT_FAILED | 409 | Retry asked for a file that is not `failed` (ready or still processing) (LIB-02) |
 | NOT_ENOUGH_CONTENT | 422 | Sources too short for N questions (EXM-01) |
+| ASSET_LOCKED | 409 | Live co-editing: a classmate holds the asset's soft lock (`details.by`); try again after they release it (v2 WP18) |
 | ALREADY_MEMBER | 409 | Sharing: that classmate is already in the Book, or it is the owner (v2 WP17) |
 | NO_EDITOR | 409 | Sharing: the owner leaves a Book that has no editor to take it over (v2 WP17) |
 | QUIZ_NOT_READY | 409 | Quiz game: the next session is still preparing or its 30 s bar is not full (`details.seconds`), or the session is not running (v2 WP15) |
@@ -153,6 +154,21 @@ another student's Book, a missing one and one in the trash all answer `404 NOT_F
 | POST | /books/{id}/done | → Book: the done button; the flag totals the owner's stars into `stars_total` | BOOK (WP03) | ✅ |
 
 **Roles (v2 WP17):** a shared Book is seen by its members everywhere the owner sees it (`GET /books`, assets, asset search, the Quiz game pool, lectures); **viewers** read and study, **editors** also edit content, the **owner** also invites, changes roles, trashes and restores. Anyone else still gets `404`. Each member has their own stars, progress, weak points and schedule choice; stars for creating an asset go to its creator; AI runs on the asking member's own quota or key. A lecture with `scope` shared is visible to all members of its Books.
+
+## Live co-editing (v2 WP18; owner: Khôi)
+
+`WS /api/v1/books/{id}/live`, signed in by the session cookie; a non-member is closed with code 4404 (like "no such Book"). Viewers receive; the owner and editors also send. Messages are JSON objects with a `type`; state is kept in memory by the server process (no background workers, ADR 0005).
+
+| Direction | `type` | Fields | Meaning |
+|---|---|---|---|
+| server → client | `hello` | `user_id`, `role`, `locks` (asset → user) | sent once on join |
+| client → server | `lock` / `heartbeat` / `unlock` | `asset_id` | step 1, soft lock: one member edits an asset at a time; a lock without a heartbeat ends after 30 s; `lock_refused` (`by`) when someone else holds it. While it is held, another member's `PATCH /assets/{id}` of title or content → `409 ASSET_LOCKED`. Unlock (or leaving) saves a merged text |
+| server → client | `locked` / `unlocked` | `asset_id`, `by` | to every member |
+| server → client | `asset_added` / `asset_changed` (`version`) / `asset_trashed` | `asset_id`, `by` | pushed at once after any saved change of the Book, also through the REST routes |
+| client → server | `crdt_sync` | `asset_id` | step 2 (Text boxes only): the whole document as one base64 Yjs update → `crdt_state` |
+| client → server | `crdt_update` | `asset_id`, `update` (base64 Yjs update) | merged on the server with pycrdt and sent to every member as `crdt_update` (`by`); several members may type at once |
+| client → server | `crdt_save` | `asset_id` | saves the merged text as a new asset version (also after every 20 updates and on unlock): measured, stars only to the creator → `saved` (`version`) |
+| server → client | `error` | `code`, `message` | e.g. a viewer sending, an asset of another Book (`NOT_FOUND`), a broken update (`VALIDATION_ERROR`) |
 
 ## Assets (v2, ADR 0020; owner: Khôi)
 
