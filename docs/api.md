@@ -118,6 +118,26 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | POST | /courses | CourseCreate → Course 201 (`COURSE_CODE_TAKEN` if an active course has this code) | SET-01, ACC-06 | ✅ |
 | PATCH | /courses/{id} | CourseUpdate → Course (`COURSE_CODE_TAKEN` when a new code or unarchiving clashes with an active course; `code`, `name`, `credits`, `color`, `archived` sent as `null` → `422 VALIDATION_ERROR`) | SET-01 | ✅ |
 
+v2: `Course.unsorted` marks the student's "Unsorted" Course (code `UNS`), created the first time a
+Book is made without a Course. It works like any other Course.
+
+## Books (v2, ADR 0020; owner: Khôi)
+
+Spec: `docs/v2/02 Core objects/Book.md`. Only the owner reaches a Book for now (sharing: WP17);
+another student's Book, a missing one and one in the trash all answer `404 NOT_FOUND`.
+
+| Method | Path | Body → Response | UC | Status |
+|---|---|---|---|---|
+| POST | /books | BookCreate → Book 201. No `course_id` → the Unsorted Course; another student's `course_id` → `404 NOT_FOUND`; a deadline without timezone → `422 VALIDATION_ERROR` | BOOK (WP03) | ✅ |
+| GET | /books?course_id=&status=&trash=false&include_archived=false&sort=deadline | → list[Book]. `trash=true` lists the trash instead; Books of archived Courses only with `include_archived=true`; `sort` = `deadline` (none last) / `created` (newest first) / `name`. A Book whose deadline passed while not done becomes `late` on read | BOOK (WP03) | ✅ |
+| GET | /books/cards?course_id=&sort=deadline | → list[BookCard] (Dashboard, Course Books tab): Course, assets count and % studied, minutes left (A01), the student's own stars, linked tasks, scheduled, members | BOOK (WP03) | ✅ |
+| GET | /books/{id} | → Book | BOOK (WP03) | ✅ |
+| GET | /books/{id}/card | → BookCard | BOOK (WP03) | ✅ |
+| PATCH | /books/{id} | BookUpdate → Book. `course_id: null` moves the Book to the Unsorted Course; a later deadline reopens a late Book; done and late Books stay editable; `name`, `schedule`, `protected_default`, `auto_lecture_schedule` sent as `null` → `422` | BOOK (WP03) | ✅ |
+| DELETE | /books/{id} | → 204: moves the Book to the trash; after 30 days a lazy job deletes it and its assets for good (stars stay) | BOOK (WP03) | ✅ |
+| POST | /books/{id}/restore | → Book: out of the trash (idempotent) | BOOK (WP03) | ✅ |
+| POST | /books/{id}/done | → Book: the done button; the flag totals the owner's stars into `stars_total` | BOOK (WP03) | ✅ |
+
 ## Schedule & dashboard (owner: member 2)
 
 | Method | Path | Body → Response | UC | Status |
