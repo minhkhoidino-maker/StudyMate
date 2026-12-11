@@ -1,16 +1,19 @@
 """Schedule logic: tasks, free time, plans, sessions, today view (SCH-02..10, DSH-01, DSH-02).
 
-Loads rows, calls the pure planner in scheduler.py, saves the result.
+Loads rows, calls the pure planner in scheduler.py, saves the result. After the first plan every
+replan is automatic (seam S10, `replan`).
 """
 
 import re
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Literal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
+from src.core import jobs
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.db import utcnow
@@ -22,6 +25,7 @@ from src.models.schemas import (
     FreeSlotCreate,
     FreeSlotUpdate,
     ParsedTasks,
+    PlanReason,
     RestInterval,
     SessionCreate,
     SessionStatus,
@@ -38,8 +42,10 @@ from src.models.schemas import (
     TaskType,
     TaskUpdate,
     TodayView,
+    WorkItem,
 )
 from src.models.tables import (
+    BookRow,
     CourseRow,
     FreeSlotRow,
     StudyPlanRow,
@@ -49,11 +55,16 @@ from src.models.tables import (
     UserRow,
 )
 from src.orchestrator.messages import msg
-from src.planner import quick_add, scheduler
+from src.planner import quick_add, scheduler, work
 from src.retrieval.search import _fold
 from src.safeguards.policy import detect_language
 
 CREDITED = (SessionStatus.done.value, SessionStatus.partial.value)
+NEW_DAY = "planner.new_day"
+_PLANNED_FIELDS = (  # what a replan may change in a session it keeps
+    *("kind", "task_id", "book_id", "asset_id", "lesson_id", "rules_broken", "by_hand"),
+    *("on_date", "start", "end", "reason", "score"),
+)
 
 
 def local_now() -> datetime:
@@ -155,7 +166,7 @@ def _push_sessions_for_blocking_slots(
     if not by_day:
         return
 
-    all_tasks = {t.id: Task.model_validate(t) for t in _open_tasks(db, user, include_archived=True)}
+    all_tasks = _targets(db, future_planned)
     row_map = {s.id: s for s in all_sessions}
 
     for day, day_overlapping in sorted(by_day.items()):
@@ -164,6 +175,7 @@ def _push_sessions_for_blocking_slots(
             id=-1,
             plan_id=plan.id,
             task_id=earliest.task_id,
+            book_id=earliest.book_id,
             on_date=day,
             start=earliest.start,
             end=earliest.start,
@@ -178,6 +190,10 @@ def _push_sessions_for_blocking_slots(
             now=now,
             after_study_session=False,
         )
+        if push_err and day > now.date() and not any(s.locked for s in day_overlapping):
+            for s in day_overlapping:  # no room left that day: the replan moves them elsewhere
+                s.by_hand = False
+            continue
         if push_err:
             db.rollback()
             raise AppError("MOVE_REJECTED", push_err, 409, {"reason": push_err})
@@ -215,6 +231,7 @@ def replace_weekly_slots(
     _push_sessions_for_blocking_slots(db, user, blocking, all_slots)
 
     db.commit()
+    replan(db, user, PlanReason.free_time_changed)
     return list_slots(db, user)
 
 
@@ -231,6 +248,7 @@ def create_slot(db: Session, user: UserRow, body: FreeSlotCreate) -> FreeSlotRow
         _push_sessions_for_blocking_slots(db, user, [FreeSlot.model_validate(row)], all_slots)
 
     db.commit()
+    replan(db, user, PlanReason.free_time_changed)
     return row
 
 
@@ -260,6 +278,7 @@ def delete_slot(db: Session, user: UserRow, slot_id: int) -> None:
         raise AppError("NOT_FOUND", "Slot not found", 404)
     db.delete(row)
     db.commit()
+    replan(db, user, PlanReason.free_time_changed)
 
 
 # --- Tasks (SCH-02, SCH-08) ---
@@ -290,6 +309,7 @@ def create_task(db: Session, user: UserRow, body: TaskCreate) -> TaskRow:
     course = db.get(CourseRow, body.course_id)
     if course is None or course.user_id != user.id:
         raise AppError("NOT_FOUND", "Course not found", 404)
+    _check_book(db, user, body.book_id)
     data = body.model_dump(mode="json", exclude={"deadline", "est_hours"})
     task = TaskRow(
         user_id=user.id,
@@ -299,7 +319,23 @@ def create_task(db: Session, user: UserRow, body: TaskCreate) -> TaskRow:
     )
     db.add(task)
     db.commit()
+    replan(db, user, PlanReason.task_changed)
     return task
+
+
+def _check_book(db: Session, user: UserRow, book_id: int | None) -> None:
+    """A task links only to a Book the student may see (404 otherwise, AGENTS.md 5.2)."""
+    from src.books.service import get_book_for  # books import the planner
+
+    if book_id is not None:
+        get_book_for(db, user, book_id)
+
+
+def _planned_fields(task: TaskRow) -> tuple:
+    """What the planner reads of a task: another title changes no plan."""
+    done = task.status == TaskStatus.done.value
+    when = task.deadline, task.est_hours, task.hours_done, task.priority, task.type
+    return *when, task.optional, task.book_id, done
 
 
 def update_task(db: Session, user: UserRow, task_id: int, body: TaskUpdate) -> TaskRow:
@@ -308,25 +344,35 @@ def update_task(db: Session, user: UserRow, task_id: int, body: TaskUpdate) -> T
     changes = body.model_dump(exclude_unset=True)
     if changes.get("deadline") is not None and changes["deadline"] <= utcnow():
         raise AppError("VALIDATION_ERROR", "Deadline must be in the future", 422)
+    _check_book(db, user, changes.get("book_id"))
+    before = _planned_fields(task)
     for field, value in changes.items():
         if value is not None:
             setattr(task, field, getattr(value, "value", value))
     db.commit()
+    if _planned_fields(task) != before:
+        replan(db, user, PlanReason.task_changed)
     return task
 
 
 def delete_task(db: Session, user: UserRow, task_id: int) -> None:
     """Delete a task and its future planned sessions (SCH-08)."""
     task = get_owned_task(db, user, task_id)
+    drop_planned(db, StudySessionRow.task_id == task.id)
+    db.delete(task)
+    db.commit()
+    replan(db, user, PlanReason.task_changed)
+
+
+def drop_planned(db: Session, which) -> None:
+    """Delete the sessions still planned from today on of a deleted task or Book (SCH-08)."""
     db.execute(
         delete(StudySessionRow).where(
-            StudySessionRow.task_id == task.id,
+            which,
             StudySessionRow.status == SessionStatus.planned.value,
             StudySessionRow.on_date >= local_now().date(),
         )
     )
-    db.delete(task)
-    db.commit()
 
 
 # --- Plans (SCH-04, SCH-05, SCH-07) ---
@@ -357,6 +403,11 @@ def plan_model(db: Session, plan: StudyPlanRow) -> StudyPlan:
         accepted=plan.accepted,
         sessions=sessions,
         shortfalls={int(k): v for k, v in (plan.shortfalls or {}).items()},
+        changes=plan.changes or [],
+        rules_broken=plan.rules_broken or [],
+        book_shortfalls={int(k): v for k, v in (plan.book_shortfalls or {}).items()},
+        confidence=plan.confidence,
+        changed_at=plan.changed_at,
     )
 
 
@@ -366,25 +417,18 @@ def _is_fixed(s: StudySessionRow | StudySession, now: datetime) -> bool:
     return past or s.locked or s.status != SessionStatus.planned.value
 
 
-def _fixed_sessions(db: Session, user: UserRow, now: datetime) -> list[StudySession]:
-    plan = current_plan_row(db, user)
-    if plan is None:
-        return []
-    return [StudySession.model_validate(s) for s in _session_rows(db, plan.id) if _is_fixed(s, now)]
-
-
 def _prefs(db: Session, user: UserRow) -> StudyPreferences:
     return StudyPreferences.model_validate(db.get(StudyPreferencesRow, user.id))
 
 
-def _open_tasks(db: Session, user: UserRow, include_archived: bool = False) -> list[Task]:
+def _open_tasks(db: Session, user: UserRow) -> list[Task]:
     """Tasks not done. Tasks of an archived course are not planned or suggested (SET-01,
-    BUG-25); `include_archived` keeps them where their existing sessions still have to move."""
+    BUG-25)."""
     query = select(TaskRow).where(
-        TaskRow.user_id == user.id, TaskRow.status != TaskStatus.done.value
+        TaskRow.user_id == user.id,
+        TaskRow.status != TaskStatus.done.value,
+        TaskRow.course_id.in_(active_course_ids(user)),
     )
-    if not include_archived:
-        query = query.where(TaskRow.course_id.in_(active_course_ids(user)))
     return [Task.model_validate(r) for r in db.scalars(query)]
 
 
@@ -403,62 +447,228 @@ def _copy_session(plan_id: int, s: StudySession) -> StudySessionRow:
     )
 
 
-def generate_plan(db: Session, user: UserRow) -> StudyPlan:
-    """Build a preview plan (accepted=false, version+1) with shortfalls (SCH-04, SCH-05, SCH-07)."""
-    if (
-        db.scalar(select(func.count()).select_from(CourseRow).where(CourseRow.user_id == user.id))
-        == 0
-    ):
+def _work(db: Session, user: UserRow, sessions: list[StudySession]) -> list[WorkItem]:
+    """Open tasks and the Books the student chose (A05, seam S5)."""
+    from src.books.service import schedulable_work  # books import the planner
+
+    return work.work_items(_open_tasks(db, user), schedulable_work(db, user), sessions)
+
+
+def _kept(sessions: list[StudySession], items: list[WorkItem], now: datetime) -> list[StudySession]:
+    """Sessions no replan moves: past, marked or locked ones (R41), and those the student placed
+    by hand (R36) as long as their work is still open and due later."""
+    useful = _still_useful(sessions, items, now)
+    return [s for s in sessions if _is_fixed(s, now) or (s.by_hand and s.id in useful)]
+
+
+def _still_useful(sessions: list[StudySession], items: list[WorkItem], now: datetime) -> set[int]:
+    """Ids of the sessions whose work is still open and that end before its deadline."""
+    far = datetime.max.replace(tzinfo=UTC)
+    deadlines = {item.key: item.deadline or far for item in items}
+    return {
+        s.id
+        for s in sessions
+        if (deadline := deadlines.get(work.session_key(s))) is not None
+        and datetime.combine(s.on_date, s.end, now.tzinfo) <= deadline
+    }
+
+
+def _sessions_of(db: Session, plan: StudyPlanRow | None) -> list[StudySession]:
+    rows = _session_rows(db, plan.id) if plan else []
+    return [StudySession.model_validate(s) for s in rows]
+
+
+def _titles(db: Session, sessions: list[StudySession], items: list[WorkItem]) -> dict[str, str]:
+    """Names for "what moved"; a session's work may be finished, so not only the open items."""
+    titles = {key: target.title for key, target in _targets(db, sessions, by_key=True).items()}
+    return titles | {item.key: item.title for item in items}
+
+
+def _save_result(plan: StudyPlanRow, items: list[WorkItem], shortfalls: dict[str, float]) -> None:
+    """Store what did not fit (R45) and how sure the plan is (R47)."""
+    by_key = {item.key: item for item in items}
+    plan.shortfalls, plan.book_shortfalls = {}, {}
+    for key, hours in shortfalls.items():
+        item = by_key[key]
+        if item.task_id is not None:
+            plan.shortfalls = {**plan.shortfalls, str(item.task_id): hours}
+        else:
+            plan.book_shortfalls = {**plan.book_shortfalls, str(item.book_id): hours}
+    plan.confidence = scheduler.plan_confidence(items, shortfalls)
+
+
+def _new_version(db: Session, user: UserRow, accepted: bool) -> StudyPlan:
+    """Plan from now on and save it as the next version; the sessions of older versions stay."""
+    owned = select(func.count()).select_from(CourseRow).where(CourseRow.user_id == user.id)
+    if db.scalar(owned) == 0:
         raise AppError("NO_COURSE", "Add a course before planning", 409)
     now = local_now()
-    slots = planner_slots(db, user)
-    fixed = _fixed_sessions(db, user, now)
-    sessions, shortfalls = scheduler.build_plan(
-        now, _open_tasks(db, user), slots, _prefs(db, user), fixed
+    old_plan = current_plan_row(db, user)
+    old = _sessions_of(db, old_plan)
+    items = _work(db, user, old)
+    kept = _kept(old, items, now)
+    sessions, shortfalls = scheduler.plan_work(
+        now, items, planner_slots(db, user), _prefs(db, user), kept
     )
 
-    # Only the newest preview keeps its sessions (BUG-22). The older preview rows stay, empty, so
+    # Only the newest draft keeps its sessions (BUG-22). The older draft rows stay, empty, so
     # their ids are never given to a new plan and their buttons answer PLAN_REPLACED.
     older = select(StudyPlanRow.id).where(
         StudyPlanRow.user_id == user.id, StudyPlanRow.accepted.is_(False)
     )
     db.execute(delete(StudySessionRow).where(StudySessionRow.plan_id.in_(older)))
     last = db.scalar(select(func.max(StudyPlanRow.version)).where(StudyPlanRow.user_id == user.id))
-    plan = StudyPlanRow(
-        user_id=user.id,
-        version=(last or 0) + 1,
-        accepted=False,
-        shortfalls={str(k): v for k, v in shortfalls.items()},
-    )
+    plan = StudyPlanRow(user_id=user.id, version=(last or 0) + 1, accepted=accepted)
+    _save_result(plan, items, shortfalls)
+    if old_plan is not None:
+        kept_ids = {s.id for s in kept}
+        changes = work.plan_changes(
+            [s for s in old if s.id not in kept_ids],
+            [s for s in sessions if s.id == 0],
+            _titles(db, old, items),
+            PlanReason.new_plan.value,
+        )
+        # the old ids belong to the old version
+        plan.changes = [c.model_dump(mode="json") | {"session_id": None} for c in changes]
+        plan.changed_at = utcnow() if changes else None
     db.add(plan)
     db.flush()
     db.add_all(_copy_session(plan.id, s) for s in sessions)
     db.commit()
+    if accepted:
+        jobs.mark_day(user.id, NEW_DAY, now.date())
     return plan_model(db, plan)
 
 
+def generate_plan(db: Session, user: UserRow) -> StudyPlan:
+    """Make a plan from now on and save it: the first plan, or a fresh start the student asked
+    for (SCH-04, SCH-05, SCH-07, R44)."""
+    return _new_version(db, user, accepted=True)
+
+
+def draft_plan(db: Session, user: UserRow) -> StudyPlan:
+    """The same plan, not saved as the schedule yet: the chat's card needs the student's yes
+    (CHT-02, AGENTS.md 6.9)."""
+    return _new_version(db, user, accepted=False)
+
+
 def accept_plan(db: Session, user: UserRow, plan_id: int) -> StudyPlan:
-    """Accept a preview: future unlocked planned sessions are replaced (SCH-04, SCH-07)."""
+    """Put a draft from the chat in the schedule; a plan that already is stays as it is
+    (SCH-04, SCH-07, CHT-02)."""
     plan = db.get(StudyPlanRow, plan_id)
     if plan is None or plan.user_id != user.id:
         raise AppError("NOT_FOUND", "Plan not found", 404)
+    if plan.accepted:
+        return plan_model(db, plan)
     newer = db.scalar(
         select(StudyPlanRow.id).where(
             StudyPlanRow.user_id == user.id, StudyPlanRow.version > plan.version
         )
     )
-    if not plan.accepted and newer is not None:  # BUG-22: a newer plan replaced this preview
+    current = current_plan_row(db, user)
+    moved = current is not None and current.changed_at and current.changed_at > plan.created_at
+    if newer is not None or moved:  # BUG-22, and an automatic replan since the draft (R44)
         raise AppError("PLAN_REPLACED", "A newer plan replaced this preview; make a new one", 409)
-    if not plan.accepted:
-        now = local_now()
-        # Sessions marked or locked since the preview was made win over the preview's copies.
-        for row in _session_rows(db, plan.id):
-            if _is_fixed(row, now):
-                db.delete(row)
-        db.add_all(_copy_session(plan.id, s) for s in _fixed_sessions(db, user, now))
-        plan.accepted = True
-        db.commit()
+    now = local_now()
+    now_fixed = _sessions_of(db, current)
+    kept = _kept(now_fixed, _work(db, user, now_fixed), now)
+    # Sessions marked, locked or placed since the draft was made win over the draft's copies.
+    for row in _session_rows(db, plan.id):
+        clash = any(
+            s.on_date == row.on_date and s.start < row.end and row.start < s.end for s in kept
+        )
+        if _is_fixed(row, now) or row.by_hand or clash:
+            db.delete(row)
+    db.add_all(_copy_session(plan.id, s) for s in kept)
+    plan.accepted = True
+    db.commit()
     return plan_model(db, plan)
+
+
+def replan(
+    db: Session,
+    user: UserRow,
+    reason: PlanReason,
+    start: Literal["tomorrow", "today"] = "tomorrow",
+) -> StudyPlan | None:
+    """Seam S10: fit the current plan to what changed and say what moved (A05, R44, R56).
+
+    Call it after the commit of the change. Today's missions stay; new sessions start tomorrow
+    (`start="today"`: also today, R7, R37, R38), unless a deadline needs today. Sessions that
+    stay or move keep their ids. Returns None when the student has no plan yet: the first one is
+    made on request."""
+    if current_plan_row(db, user) is None:
+        return None
+    db.flush()
+    # Take the write lock first, so two requests never change one plan at the same time.
+    mine = update(StudyPlanRow).where(StudyPlanRow.user_id == user.id)
+    db.execute(
+        mine.values(version=StudyPlanRow.version), execution_options={"synchronize_session": False}
+    )
+    db.expire_all()
+    now = local_now()
+    plan = current_plan_row(db, user)
+    rows = {row.id: row for row in _session_rows(db, plan.id)}
+    old = [StudySession.model_validate(row) for row in rows.values()]
+    items = _work(db, user, old)
+    kept = _kept(old, items, now)
+    kept_ids = {s.id for s in kept}
+    free = [s for s in old if s.id not in kept_ids]
+    useful = _still_useful(free, items, now)
+    todays = [s for s in free if s.on_date == now.date() and s.id in useful]
+    sessions, shortfalls = scheduler.replan_work(
+        now,
+        items,
+        planner_slots(db, user),
+        _prefs(db, user),
+        kept,
+        todays,
+        open_today=start == "today",
+    )
+    new = [s for s in sessions if s.id not in kept_ids]
+    pairs, removed, added = work.match_sessions(free, new)
+    changes = work.plan_changes(free, new, _titles(db, old, items), reason.value)
+    for before, after in pairs:
+        if after.id == 0:
+            for field in _PLANNED_FIELDS:
+                value = getattr(after, field)
+                setattr(rows[before.id], field, getattr(value, "value", value))
+    for session in removed:
+        db.delete(rows[session.id])
+    db.add_all(_copy_session(plan.id, s) for s in added)
+    _save_result(plan, items, shortfalls)
+    if changes:
+        plan.changes = [c.model_dump(mode="json") for c in changes]
+        plan.changed_at = utcnow()
+    db.commit()
+    return plan_model(db, plan)
+
+
+def study_today(db: Session, user: UserRow) -> StudyPlan:
+    """ "Study today": a rest day gets missions from the next days, the other days are planned
+    again (A05, R7)."""
+    today = local_now().date()
+    prefs = db.get(StudyPreferencesRow, user.id)
+    if scheduler.is_rest_day(_prefs(db, user), today):
+        later = [day for day in prefs.study_dates or [] if day >= today.isoformat()]
+        prefs.study_dates = [*later, today.isoformat()]
+        db.commit()
+    return replan(db, user, PlanReason.study_today, start="today") or generate_plan(db, user)
+
+
+@jobs.register(NEW_DAY, every=timedelta(minutes=10))
+def new_day(db: Session, user: UserRow, now: datetime) -> None:
+    """Once a day: what was not done yesterday goes back into the plan, the 14 days move on by
+    one, and a day without missions takes some from the next days (R38, R44)."""
+    today = local_now().date()
+    if jobs.done_today(user.id, NEW_DAY, today):
+        return
+    plan = current_plan_row(db, user)
+    if plan is None:
+        return
+    empty = not any(s.on_date == today for s in _session_rows(db, plan.id))
+    replan(db, user, PlanReason.new_day, start="today" if empty else "tomorrow")
+    jobs.mark_day(user.id, NEW_DAY, today)
 
 
 def current_plan(db: Session, user: UserRow) -> StudyPlan:
@@ -480,6 +690,34 @@ def list_sessions(db: Session, user: UserRow, start: date, end: date) -> list[St
     return [s for s in _session_rows(db, plan.id) if start <= s.on_date <= end]
 
 
+def _targets(
+    db: Session, sessions: list[StudySessionRow] | list[StudySession], by_key: bool = False
+) -> dict[int | str, Task | WorkItem]:
+    """What the sessions are for: tasks by id (by session key with `by_key`), Books by key."""
+    found: dict[int | str, Task | WorkItem] = {}
+    for s in sessions:
+        key = work.session_key(s)
+        name = key if by_key or s.task_id is None else s.task_id
+        if name not in found:
+            found[name] = _target(db, s)
+    return found
+
+
+def _target(db: Session, s: StudySessionRow | StudySession) -> Task | WorkItem:
+    """The task of a session, or its Book as a work item: both have a title and a deadline."""
+    task = db.get(TaskRow, s.task_id) if s.task_id is not None else None
+    if task is not None:
+        return Task.model_validate(task)
+    book = db.get(BookRow, s.book_id) if s.book_id is not None else None
+    return WorkItem(
+        key=work.session_key(s),
+        kind=s.kind,
+        book_id=s.book_id,
+        title=book.name if book else "",
+        deadline=book.deadline if book else None,
+    )
+
+
 def _owned_session(db: Session, user: UserRow, session_id: int) -> StudySessionRow:
     row = db.get(StudySessionRow, session_id)
     plan = db.get(StudyPlanRow, row.plan_id) if row else None
@@ -497,10 +735,11 @@ def update_session(
 ) -> StudySessionRow:
     """Mark done/partial/missed, lock, or move a session (SCH-06, SCH-09, SCH-10)."""
     row = _owned_session(db, user, session_id)
-    task = db.get(TaskRow, row.task_id)
+    task = db.get(TaskRow, row.task_id) if row.task_id is not None else None  # None: a Book
     changes = body.model_dump(exclude_unset=True)
 
     if any(k in changes for k in ("on_date", "start", "end")):
+        target = _target(db, row)
         now = local_now()
         past_self = (
             datetime.combine(row.on_date, row.end) <= now.replace(tzinfo=None)
@@ -553,7 +792,6 @@ def update_session(
                     {"reason": "Cannot swap with a past or completed session"},
                 )
 
-            target_task = db.get(TaskRow, target_row.task_id)
             dur_a = scheduler.minutes_between(row.start, row.end)
             dur_b = scheduler.minutes_between(target_row.start, target_row.end)
 
@@ -584,9 +822,7 @@ def update_session(
             others_clean = [s for s in others if s.id != target_row.id]
 
             # Validate moved_a
-            reason_a = scheduler.check_move(
-                moved_a, Task.model_validate(task), slots, others_clean
-            )
+            reason_a = scheduler.check_move(moved_a, target, slots, others_clean)
             if reason_a:
                 raise AppError(
                     "MOVE_REJECTED", f"Cannot swap: {reason_a}", 409, {"reason": reason_a}
@@ -594,7 +830,7 @@ def update_session(
 
             # Validate moved_b
             reason_b = scheduler.check_move(
-                moved_b, Task.model_validate(target_task), slots, others_clean + [moved_a]
+                moved_b, _target(db, target_row), slots, others_clean + [moved_a]
             )
             if reason_b:
                 raise AppError(
@@ -608,23 +844,17 @@ def update_session(
                 moved_b.start,
                 moved_b.end,
             )
+            target_row.by_hand = True
         # 2) If overlapping sessions exist when resizing (or moving without swap), push them down!
         elif overlapping:
             # Check if modified session itself fits in free time (ignoring overlapping ones)
             overlap_ids = {o.id for o in overlapping}
             others_without_overlap = [s for s in others if s.id not in overlap_ids]
-            reason = scheduler.check_move(
-                moved, Task.model_validate(task), slots, others_without_overlap
-            )
+            reason = scheduler.check_move(moved, target, slots, others_without_overlap)
             if reason:
                 raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
 
-            all_tasks = {
-                t.id: Task.model_validate(t) for t in _open_tasks(db, user, include_archived=True)
-            }
-            if task.id not in all_tasks:
-                all_tasks[task.id] = Task.model_validate(task)
-
+            all_tasks = _targets(db, all_plan_sessions)
             prefs = _prefs(db, user)
             updates, push_err = scheduler.shift_overlapping_sessions(
                 modified=moved,
@@ -648,10 +878,11 @@ def update_session(
 
             row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
         else:
-            reason = scheduler.check_move(moved, Task.model_validate(task), slots, others)
+            reason = scheduler.check_move(moved, target, slots, others)
             if reason:
                 raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
             row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
+        row.by_hand = True  # R36: it stays where the student put it
 
     if "locked" in changes and changes["locked"] is not None:
         row.locked = changes["locked"]
@@ -668,15 +899,34 @@ def update_session(
         before = _credit(row.status, row.actual_minutes)
         row.status, row.actual_minutes = status.value, minutes
         after = _credit(row.status, minutes)
-        task.hours_done = round(max(task.hours_done + (after - before) / 60, 0), 2)
-        if task.status == TaskStatus.todo.value and task.hours_done > 0:
-            task.status = TaskStatus.in_progress.value
+        if task is not None:
+            task.hours_done = round(max(task.hours_done + (after - before) / 60, 0), 2)
+            if task.status == TaskStatus.todo.value and task.hours_done > 0:
+                task.status = TaskStatus.in_progress.value
         if status == SessionStatus.done:
             from src.progress import stars  # progress imports the planner
 
             stars.award(db, user, StarAction.mission_done, {"session_id": row.id})
     db.commit()
+    if changes.get("status") is not None:
+        _replan_after_mark(db, user, row)
     return row
+
+
+def _replan_after_mark(db: Session, user: UserRow, row: StudySessionRow) -> None:
+    """A session that went as planned changes nothing, unless it was the last one of today: then
+    the next sessions come forward (R37). Anything else is planned again from tomorrow (R44)."""
+    plan = current_plan_row(db, user)
+    if plan is None or plan.id != row.plan_id:
+        return
+    as_planned = row.actual_minutes == scheduler.minutes_between(row.start, row.end)
+    if row.status == SessionStatus.done.value and as_planned:
+        today = local_now().date()
+        missions = [s for s in _session_rows(db, plan.id) if s.on_date == today]
+        if row.on_date == today and all(s.status == SessionStatus.done.value for s in missions):
+            replan(db, user, PlanReason.day_done, start="today")
+        return
+    replan(db, user, PlanReason.session_marked)
 
 
 def create_session(db: Session, user: UserRow, body: SessionCreate) -> StudySessionRow:
@@ -725,6 +975,7 @@ def create_session(db: Session, user: UserRow, body: SessionCreate) -> StudySess
         end=body.end,
         status=SessionStatus.planned.value,
         locked=body.locked,
+        by_hand=True,
         reason="Manually added",
     )
     db.add(row)
@@ -736,7 +987,7 @@ def create_session(db: Session, user: UserRow, body: SessionCreate) -> StudySess
 def delete_session(db: Session, user: UserRow, session_id: int) -> None:
     """Delete an individual study session (SCH-01)."""
     row = _owned_session(db, user, session_id)
-    task = db.get(TaskRow, row.task_id)
+    task = db.get(TaskRow, row.task_id) if row.task_id is not None else None
     if task and row.status in CREDITED:
         credited = _credit(row.status, row.actual_minutes)
         task.hours_done = round(max(task.hours_done - credited / 60, 0), 2)
@@ -751,6 +1002,7 @@ def delete_session(db: Session, user: UserRow, session_id: int) -> None:
 
 def today_view(db: Session, user: UserRow) -> TodayView:
     """Today's sessions and the next 7 days of deadlines with a risk color (DSH-01, DSH-02)."""
+    jobs.run_one(db, user, NEW_DAY)
     now = local_now()
     today = now.date()
     plan = current_plan_row(db, user)
@@ -789,7 +1041,11 @@ def today_view(db: Session, user: UserRow) -> TodayView:
         )
     sessions = [StudySession.model_validate(s) for s in rows if s.on_date == today]
     return TodayView(
-        on_date=today, sessions=sessions, deadlines=deadlines, has_plan=plan is not None
+        on_date=today,
+        sessions=sessions,
+        deadlines=deadlines,
+        has_plan=plan is not None,
+        rest_day=prefs is not None and scheduler.is_rest_day(prefs, today),
     )
 
 

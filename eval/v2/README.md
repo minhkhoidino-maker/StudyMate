@@ -19,6 +19,7 @@ Never write a number in a report that a script here did not produce (AGENTS.md Â
 | `python -m eval.v2.a01_measure` | A01 difficulty ranking against two baselines, and A21 fake notes caught ([report](reports/A01.md)) |
 | `python -m eval.v2.a08_mastery` | A08 weak points and A21 luck checks on simulated learners, against the mean of the last 10 ([report](reports/A08.md)) |
 | `python -m eval.v2.a07_questions [--show]` | A07 questions against the old rule builder, with a good / bad mark per question ([report](reports/A07.md)) |
+| `python -m eval.v2.a05_planner [--seed 1]` | A05 planner against the one before WP10, with simulated students over three weeks ([report](reports/A05.md)) |
 | `python -m eval.v2.a15_personas [--seed 1]` | A15 stars and A04 levels with simulated students ([report](reports/A15.md)) |
 
 ## A17 AI referee (WP02) â€” status

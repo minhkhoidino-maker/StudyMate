@@ -208,7 +208,14 @@ def _listed_sessions(db: Session, user: UserRow, now: datetime) -> list[StudySes
         return []
     first = now.date() - timedelta(days=LIST_PAST_DAYS)
     last = now.date() + timedelta(days=LIST_AHEAD_DAYS)
-    return [s for s in planner._session_rows(db, plan.id) if first <= s.on_date <= last]
+    rows = _task_sessions(db, plan.id)
+    return [s for s in rows if first <= s.on_date <= last]
+
+
+def _task_sessions(db: Session, plan_id: int) -> list[StudySessionRow]:
+    """Sessions of tasks; those of Books are changed on the Schedule page until the butler
+    (v2 WP16) can name them."""
+    return [s for s in planner._session_rows(db, plan_id) if s.task_id is not None]
 
 
 def schedule_list(
@@ -447,11 +454,7 @@ def find_sessions(db: Session, user: UserRow, target: str, now: datetime) -> lis
     now_naive = now.replace(tzinfo=None)
     rows = [
         s
-        for s in db.scalars(
-            select(StudySessionRow)
-            .where(StudySessionRow.plan_id == plan.id)
-            .order_by(StudySessionRow.on_date, StudySessionRow.start)
-        )
+        for s in _task_sessions(db, plan.id)
         if s.status == SessionStatus.planned.value
         and datetime.combine(s.on_date, s.end) > now_naive
     ]

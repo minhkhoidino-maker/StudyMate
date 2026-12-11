@@ -1035,7 +1035,7 @@ def plan_by_chat(ctx: "Context") -> Response:
     if planner.list_tasks(ctx.db, ctx.user):
         if not plan_request:  # not a plan request: ask, never rearrange everything (ADR 0019)
             return Response(route=Route.planner, text=msg("draft_unclear", ctx.lang))
-        plan = planner.generate_plan(ctx.db, ctx.user)
+        plan = planner.draft_plan(ctx.db, ctx.user)
         card = ActionCard(
             type=ActionType.plan_preview, payload={"plan": plan.model_dump(mode="json")}
         )

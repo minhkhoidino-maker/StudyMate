@@ -32,7 +32,7 @@ from src.books.convert import (
     prepare,
     split_blocks,
 )
-from src.books.service import create_book, get_book_for
+from src.books.service import create_book, follow_plan, get_book_for
 from src.books.structure import Picture, read_structure
 from src.core.errors import AppError
 from src.models.schemas import (
@@ -334,6 +334,7 @@ def upload(
         db.rollback()
         files.unlink_all(paths)
         raise
+    follow_plan(db, user, book)
     return {"book": book, "file": original, "assets": made, "confidence": round(confidence, 3)}
 
 

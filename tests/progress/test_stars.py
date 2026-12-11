@@ -239,7 +239,7 @@ def test_a_mission_earns_once_even_after_a_replan(signed_in: TestClient) -> None
         db.add_all([course, *plans])
         db.flush()
         task = TaskRow(
-            user_id=user.id, course_id=course.id, title="Ôn", type="other", est_hours=9,
+            user_id=user.id, course_id=course.id, title="Ôn", type="self_study", est_hours=9,
             deadline=utcnow() + timedelta(days=5),
         )  # fmt: skip
         db.add(task)

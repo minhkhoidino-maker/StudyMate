@@ -137,8 +137,14 @@ def delete_task(
 def generate_plan(
     user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
 ) -> StudyPlan:
-    """Build a preview plan with shortfalls (SCH-04, SCH-05, SCH-07)."""
+    """Make a plan from now on and save it, with shortfalls and what moved (SCH-04, SCH-05)."""
     return service.generate_plan(db, user)
+
+
+@router.post("/plans/study-today", response_model=StudyPlan)
+def study_today(user: UserRow = Depends(writable_user), db: Session = Depends(get_db)) -> StudyPlan:
+    """ "Study today" on a rest day or a free day: missions come forward (A05, R7)."""
+    return service.study_today(db, user)
 
 
 @router.post("/plans/{plan_id}/accept", response_model=StudyPlan)
@@ -147,7 +153,7 @@ def accept_plan(
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
 ) -> StudyPlan:
-    """Accept a preview plan (SCH-04, SCH-07)."""
+    """Put a plan drafted in the chat into the schedule (SCH-04, CHT-02)."""
     return service.accept_plan(db, user, plan_id)
 
 

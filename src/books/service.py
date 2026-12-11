@@ -9,20 +9,31 @@ Book stays in the trash for 30 days. Every route reaches a Book only through `ge
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from src.books.files import book_file_paths, unlink_all
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import utcnow
-from src.models.schemas import BookCard, BookCreate, BookSource, BookStatus, BookUpdate
+from src.models.schemas import (
+    BookCard,
+    BookCreate,
+    BookSource,
+    BookStatus,
+    BookUpdate,
+    PlanReason,
+    SessionKind,
+    WorkItem,
+    WorkPart,
+)
 from src.models.tables import (
     AssetRow,
     BookMemberRow,
     BookRow,
     CourseRow,
     StarEventRow,
+    StudySessionRow,
     TaskRow,
     UserRow,
 )
@@ -204,14 +215,20 @@ def update_book(db: Session, user: UserRow, book_id: int, body: BookUpdate) -> B
         setattr(book, field, value)
     refresh_status(db, book)
     db.commit()
+    if {"schedule", "deadline", "course_id"} & body.model_fields_set:
+        follow_plan(db, user, book)
     return book
 
 
 def trash_book(db: Session, user: UserRow, book_id: int) -> None:
     """Move a Book to the trash for 30 days (only the owner may)."""
+    from src.planner.service import drop_planned
+
     book = get_book_for(db, user, book_id, "owner")
     book.deleted_at = utcnow()
+    drop_planned(db, StudySessionRow.book_id == book.id)
     db.commit()
+    follow_plan(db, user, book)
 
 
 def restore_book(db: Session, user: UserRow, book_id: int) -> BookRow:
@@ -219,6 +236,7 @@ def restore_book(db: Session, user: UserRow, book_id: int) -> BookRow:
     book = get_book_for(db, user, book_id, "owner", include_deleted=True)
     book.deleted_at = None
     db.commit()
+    follow_plan(db, user, book)
     return book
 
 
@@ -229,7 +247,81 @@ def mark_done(db: Session, user: UserRow, book_id: int) -> BookRow:
         book.finished_at = None  # a late Book finished now: its finish time is now
         close_flag(db, book, BookStatus.done, utcnow())
         db.commit()
+        follow_plan(db, user, book)
     return book
+
+
+# --- Work for the planner (seam S5) ------------------------------------------------------------
+
+
+def schedulable_work(db: Session, user: UserRow) -> list[WorkItem]:
+    """Seam S5: the Books and single assets the student chose to schedule, with the minutes of
+    their unfinished assets (A01) (A05, R20, R21, R21b).
+
+    Left out: Books that are done, late, in the trash or in an archived Course, and Books with
+    nothing left to study. Books of the Unsorted Course are each their own subject (R25)."""
+    rows = db.execute(
+        select(BookRow, AssetRow, CourseRow.unsorted)
+        .join(CourseRow, CourseRow.id == BookRow.course_id)
+        .join(AssetRow, AssetRow.book_id == BookRow.id)
+        .where(
+            BookRow.user_id == user.id,
+            BookRow.deleted_at.is_(None),
+            BookRow.status != BookStatus.done.value,
+            CourseRow.archived.is_(False),
+            AssetRow.deleted_at.is_(None),
+            AssetRow.done.is_(False),
+            or_(BookRow.schedule.is_(True), AssetRow.schedule.is_(True)),
+        )
+        .order_by(BookRow.id, AssetRow.created_at, AssetRow.id)
+    ).all()
+    now = utcnow()
+    found: dict[int, tuple[BookRow, bool, list[tuple[WorkPart, float]]]] = {}
+    for book, asset, unsorted in rows:
+        measure = asset.measure or {}
+        minutes = float(measure.get("completion_minutes") or 0)
+        deadline = _aware(book.deadline)
+        if minutes <= 0 or (deadline is not None and deadline <= now):
+            continue
+        part = WorkPart(
+            asset_id=asset.id, minutes=minutes, complexity=measure.get("complexity") or 0
+        )
+        found.setdefault(book.id, (book, unsorted, []))[2].append(
+            (part, float(measure.get("confidence") or 0))
+        )
+    items = []
+    for book, unsorted, parts in found.values():
+        minutes = sum(part.minutes for part, _ in parts)
+        items.append(
+            WorkItem(
+                key=f"book:{book.id}",
+                kind=SessionKind.book if book.schedule else SessionKind.asset,
+                book_id=book.id,
+                subject=f"book:{book.id}" if unsorted else f"course:{book.course_id}",
+                title=book.name,
+                deadline=_aware(book.deadline),
+                minutes=round(minutes),
+                parts=[part for part, _ in parts],
+                confidence=min(1, sum(part.minutes * sure for part, sure in parts) / minutes),
+            )
+        )
+    return items
+
+
+def follow_plan(db: Session, user: UserRow, book: BookRow, asset: AssetRow | None = None) -> None:
+    """Replan from tomorrow after a change to a Book the plan knows: one that is chosen (or the
+    changed `asset` is), or one that already has sessions (R44, R56). Call it after the commit."""
+    from src.planner.service import replan  # the planner reads this module
+
+    chosen = select(AssetRow.id).where(AssetRow.book_id == book.id, AssetRow.schedule.is_(True))
+    planned = select(StudySessionRow.id).where(StudySessionRow.book_id == book.id)
+    if (
+        book.schedule
+        or (asset is not None and asset.schedule)
+        or (asset is None and db.scalar(chosen.limit(1)) is not None)
+        or db.scalar(planned.limit(1)) is not None
+    ):
+        replan(db, user, PlanReason.book_changed)
 
 
 # --- The card ----------------------------------------------------------------------------------

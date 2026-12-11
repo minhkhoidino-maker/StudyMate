@@ -103,8 +103,7 @@ def seed_demo() -> None:
 
     with SessionLocal() as db:
         user = db.get(UserRow, user_id)
-        plan = planner.generate_plan(db, user)
-        planner.accept_plan(db, user, plan.id)
+        planner.generate_plan(db, user)
         recursion = [
             f
             for f in db.scalars(select(StoredFileRow).where(StoredFileRow.id.in_(file_ids)))

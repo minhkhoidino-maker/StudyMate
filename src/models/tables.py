@@ -91,6 +91,7 @@ class StudyPreferencesRow(Base):
     rest_weekdays: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R6
     rest_dates: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R6, ISO dates
     spare_share: Mapped[float] = mapped_column(Float, default=0.2)  # v2.0: R34
+    study_dates: Mapped[list] = mapped_column(JSON, default=list)  # v2.9: R7, ISO dates
     star_levels: Mapped[list] = mapped_column(JSON, default=list)  # v2.8: A04, StarLevels by date
 
 
@@ -183,6 +184,9 @@ class StudyPlanRow(Base):
     shortfalls: Mapped[dict] = mapped_column(JSON, default=dict)
     changes: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R44
     rules_broken: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R53
+    book_shortfalls: Mapped[dict] = mapped_column(JSON, default=dict)  # v2.9: R45
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)  # v2.9: R47
+    changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # v2.9
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -206,6 +210,7 @@ class StudySessionRow(Base):
         ForeignKey("lecture_lessons.id", ondelete="CASCADE"), nullable=True
     )
     rules_broken: Mapped[list] = mapped_column(JSON, default=list)  # v2.0
+    by_hand: Mapped[bool] = mapped_column(Boolean, default=False)  # v2.9: R36
     on_date: Mapped[date]
     start: Mapped[time]
     end: Mapped[time]

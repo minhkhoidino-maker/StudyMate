@@ -21,6 +21,7 @@ from src.models.schemas import (
     LoginRequest,
     PasswordForgot,
     PasswordReset,
+    PlanReason,
     StudyPreferences,
     StudyPreferencesUpdate,
     UserCreate,
@@ -28,6 +29,7 @@ from src.models.schemas import (
     UserUpdate,
 )
 from src.models.tables import StudyPreferencesRow, UserRow
+from src.planner.service import replan
 
 router = APIRouter(tags=["auth"])
 
@@ -176,9 +178,13 @@ def update_study_preferences(
     if start is not None and end is not None and end <= start:
         details = [{"field": "preferred_end", "msg": "must be after preferred_start"}]
         raise AppError("VALIDATION_ERROR", "Invalid input", 422, details)
+    if dump.get("rest_dates") is not None:  # a JSON column
+        dump["rest_dates"] = [day.isoformat() for day in body.rest_dates]
     for field, value in dump.items():
         setattr(prefs, field, value)
     db.commit()
+    if dump.keys() - {"aquarium_scene", "chat_backdrop"}:
+        replan(db, user, PlanReason.settings_changed)
     return prefs
 
 

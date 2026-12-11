@@ -3,6 +3,19 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.9, 2026-12-11 (Khoa, M4, with Claude Code): planner part 1 (WP10). Not reviewed yet
+
+Three tables get columns (migration `d4e8b27c5a13`). Nothing is removed.
+
+| Change | Why |
+|---|---|
+| `study_preferences.study_dates` / `StudyPreferences.study_dates` | Rest days the student opened with "Study today" (R7); only the API writes it, so it is not in `StudyPreferencesUpdate` |
+| `study_sessions.by_hand` / `StudySession.by_hand` | A session the student placed or dragged stays there in automatic replans (R36) |
+| `study_plans.book_shortfalls`, `confidence`, `changed_at`; the same fields in `StudyPlan` | Book hours that do not fit (R45), how sure the plan is (R47), when `changes` happened (R44) |
+| `TodayView.rest_day` | The Today page shows "Rest day" and the "Study today" button (R6) |
+| `WorkItem`, `WorkPart` | What the planner plans: an open task or a chosen Book (seam S5); not returned by the API |
+| `PlanReason` | The values of `PlanChange.reason`, so the UI can translate them |
+
 ## v2.8, 2026-12-11 (Khoa, M4, with Claude Code): stars and milestones (WP09). Not reviewed yet
 
 | Change | Why |

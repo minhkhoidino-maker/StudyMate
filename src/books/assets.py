@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from src.books import measuring
-from src.books.service import get_book_for
+from src.books.service import follow_plan, get_book_for
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import utcnow
@@ -170,6 +170,7 @@ def create_asset(
     _measure_and_reward(db, user, asset, True, ChangedBy(changed_by), seconds=data.editing_seconds)
     if commit:
         db.commit()
+        follow_plan(db, user, book, asset)
     return asset
 
 
@@ -209,6 +210,7 @@ def update_asset(
         for field in ("title", "content")
     )
     new_content = "content" in changes and changes["content"] != asset.content
+    planned = _planned(asset)
     for field, value in changes.items():
         setattr(asset, field, value)
     if new_version:
@@ -220,7 +222,15 @@ def update_asset(
     elif "user_rating" in changes:
         measuring.blend_again(db, asset)
     db.commit()
+    if _planned(asset) != planned:
+        follow_plan(db, user, db.get(BookRow, asset.book_id), asset)
     return asset
+
+
+def _planned(asset: AssetRow) -> tuple:
+    """What the planner reads of an asset (seam S5)."""
+    measure = asset.measure or {}
+    return asset.schedule, asset.done, measure.get("completion_minutes"), measure.get("complexity")
 
 
 def trash_asset(db: Session, user: UserRow, asset_id: int) -> None:
@@ -228,6 +238,7 @@ def trash_asset(db: Session, user: UserRow, asset_id: int) -> None:
     asset = get_asset_for(db, user, asset_id, "edit")
     asset.deleted_at = utcnow()
     db.commit()
+    follow_plan(db, user, db.get(BookRow, asset.book_id), asset)
 
 
 def restore_asset(db: Session, user: UserRow, asset_id: int) -> AssetRow:
@@ -235,6 +246,7 @@ def restore_asset(db: Session, user: UserRow, asset_id: int) -> AssetRow:
     asset = get_asset_for(db, user, asset_id, "edit", include_deleted=True)
     asset.deleted_at = None
     db.commit()
+    follow_plan(db, user, db.get(BookRow, asset.book_id), asset)
     return asset
 
 
@@ -263,6 +275,7 @@ def restore_version(db: Session, user: UserRow, asset_id: int, version: int) -> 
     _save_version(db, asset, ChangedBy.user, user.id)
     _measure_and_reward(db, user, asset, created=False)
     db.commit()
+    follow_plan(db, user, db.get(BookRow, asset.book_id), asset)
     return asset
 
 
@@ -375,6 +388,7 @@ def accept_note(db: Session, user: UserRow, asset_id: int, note_id: str) -> Asse
         _save_version(db, asset, ChangedBy.ai, user.id)
         _measure_and_reward(db, user, asset, False, ChangedBy.ai)
         db.commit()
+        follow_plan(db, user, db.get(BookRow, asset.book_id), asset)
     return asset
 
 

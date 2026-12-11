@@ -1,7 +1,10 @@
 # FROZEN (Agent 3, approved 2026-11-28): change only with the lead's OK.
 """Only the newest plan preview is kept; "Add to schedule" on an older one says it was replaced
 (SCH-04, SCH-07, CHT-02; BUG-22). Lead's decision (2026-11-28): 409 PLAN_REPLACED, not a bare
-404."""
+404.
+
+v2 WP10 (ADR 0020, R44): `POST /plans/generate` saves the plan at once; only the chat still makes
+drafts, so the tests make theirs there."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -27,6 +30,14 @@ def _setup(client: TestClient) -> None:
     assert client.post(f"{API}/tasks", json=body).status_code == 201
 
 
+def _draft(client: TestClient) -> dict:
+    """The plan on the chat's "Add to schedule" card, not in the schedule yet (CHT-02)."""
+    res = client.post(f"{API}/chat", json={"text": "plan my week"}).json()
+    plan = res["action"]["payload"]["plan"]
+    assert plan["accepted"] is False
+    return plan
+
+
 def _sessions_of(plan_id: int) -> int:
     with SessionLocal() as db:
         query = select(func.count()).where(StudySessionRow.plan_id == plan_id)
@@ -36,8 +47,8 @@ def _sessions_of(plan_id: int) -> int:
 def test_an_older_preview_answers_plan_replaced(signed_in: TestClient):
     """Two previews: the first one's button gets 409 PLAN_REPLACED (BUG-22)."""
     _setup(signed_in)
-    old = signed_in.post(f"{API}/plans/generate").json()
-    new = signed_in.post(f"{API}/plans/generate").json()
+    old = _draft(signed_in)
+    new = _draft(signed_in)
     res = signed_in.post(f"{API}/plans/{old['id']}/accept")
     assert res.status_code == 409
     assert res.json()["error"]["code"] == "PLAN_REPLACED"
@@ -47,8 +58,8 @@ def test_an_older_preview_answers_plan_replaced(signed_in: TestClient):
 def test_a_preview_older_than_an_accepted_plan_is_replaced(signed_in: TestClient):
     """A preview made before the plan that was accepted is replaced too (SCH-07, BUG-22)."""
     _setup(signed_in)
-    old = signed_in.post(f"{API}/plans/generate").json()
-    new = signed_in.post(f"{API}/plans/generate").json()
+    old = _draft(signed_in)
+    new = _draft(signed_in)
     assert signed_in.post(f"{API}/plans/{new['id']}/accept").status_code == 200
     res = signed_in.post(f"{API}/plans/{old['id']}/accept")
     assert res.status_code == 409
@@ -59,8 +70,8 @@ def test_only_the_newest_preview_keeps_its_sessions(signed_in: TestClient):
     """An older preview holds no sessions any more, and the new one never reuses its id: SQLite
     gave a deleted preview's id to the next one, so an old button accepted the new plan (BUG-22)."""
     _setup(signed_in)
-    old = signed_in.post(f"{API}/plans/generate").json()
-    new = signed_in.post(f"{API}/plans/generate").json()
+    old = _draft(signed_in)
+    new = _draft(signed_in)
     assert new["id"] != old["id"]
     assert _sessions_of(old["id"]) == 0
     assert _sessions_of(new["id"]) == len(new["sessions"]) > 0

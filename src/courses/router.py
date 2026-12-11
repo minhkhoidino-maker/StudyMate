@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from src.auth.deps import current_user, writable_user
 from src.core.errors import AppError
 from src.db import get_db
-from src.models.schemas import Course, CourseCreate, CourseUpdate
+from src.models.schemas import Course, CourseCreate, CourseUpdate, PlanReason
 from src.models.tables import CourseRow, UserRow
+from src.planner.service import replan
 
 router = APIRouter(tags=["courses"])
 
@@ -74,7 +75,10 @@ def update_course(
     archived = changes.get("archived", course.archived)
     if not archived and ("code" in changes or "archived" in changes):
         check_code_free(db, user, changes.get("code", course.code), except_id=course.id)
+    was_archived = course.archived
     for field, value in changes.items():
         setattr(course, field, value)
     db.commit()
+    if course.archived != was_archived:
+        replan(db, user, PlanReason.course_changed)
     return course

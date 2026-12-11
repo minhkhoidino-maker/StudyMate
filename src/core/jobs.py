@@ -14,7 +14,7 @@ next Quiz session prepared (WP15), unlinked-task retry (WP12), weekly replan (WP
 import logging
 import threading
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -27,6 +27,7 @@ Job = Callable[[Session, UserRow, datetime], None]
 
 _jobs: dict[str, tuple[Job, timedelta]] = {}
 _last_run: dict[tuple[int, str], datetime] = {}
+_done_on: dict[tuple[int, str], date] = {}
 _lock = threading.Lock()
 
 
@@ -62,18 +63,43 @@ def run_due(db: Session, user: UserRow, now: datetime | None = None) -> list[str
     for name, (fn, every) in list(_jobs.items()):
         if not _claim(user.id, name, every, now):
             continue
-        try:
-            fn(db, user, now)
+        if _run(db, user, name, fn, now):
             ran.append(name)
-        except Exception:  # noqa: BLE001 - a lazy job must never break the request
-            db.rollback()
-            log.exception("lazy job %s failed for user %s", name, user.id)
     return ran
+
+
+def _run(db: Session, user: UserRow, name: str, fn: Job, now: datetime) -> bool:
+    try:
+        fn(db, user, now)
+        return True
+    except Exception:  # noqa: BLE001 - a lazy job must never break the request
+        db.rollback()
+        log.exception("lazy job %s failed for user %s", name, user.id)
+        return False
+
+
+def run_one(db: Session, user: UserRow, name: str) -> None:
+    """Run one job now if it is due: a page that shows its result does not wait for the poll."""
+    fn, every = _jobs[name]
+    now = utcnow()
+    if _claim(user.id, name, every, now):
+        _run(db, user, name, fn, now)
+
+
+def done_today(user_id: int, name: str, today: date) -> bool:
+    """For a job that does its work once per local day: is today's work done?"""
+    return _done_on.get((user_id, name)) == today
+
+
+def mark_day(user_id: int, name: str, today: date) -> None:
+    """Today's work of `name` is done for this student (see `done_today`)."""
+    _done_on[(user_id, name)] = today
 
 
 def reset(clear_jobs: bool = False) -> None:
     """Forget every "last run" (tests); `clear_jobs` also drops the registered jobs."""
     with _lock:
         _last_run.clear()
+        _done_on.clear()
         if clear_jobs:
             _jobs.clear()

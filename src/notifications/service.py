@@ -19,6 +19,7 @@ from src.models.schemas import (
     TaskStatus,
 )
 from src.models.tables import (
+    BookRow,
     CourseRow,
     NotificationPreferencesRow,
     NotificationRow,
@@ -122,10 +123,12 @@ def refresh(db: Session, user: UserRow, now: datetime | None = None) -> None:
         ):
             start = datetime.combine(s.on_date, s.start)
             task = tasks.get(s.task_id)
+            if s.task_id is None and s.book_id is not None:  # a Book the student scheduled (R20)
+                task = db.get(BookRow, s.book_id)
             if task and clock <= start <= clock + lead:
                 body = text["session"].format(
                     course=courses.get(task.course_id, ""),
-                    title=task.title,
+                    title=task.name if isinstance(task, BookRow) else task.title,
                     start=s.start.strftime("%H:%M"),
                 )
                 _add(

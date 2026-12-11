@@ -563,79 +563,65 @@ def test_edf_guard_respects_daily_cap():
     assert 2 in day0_tasks
 
 
-def test_same_course_sessions_clustered_within_day():
-    # Course 1 has two 1h tasks (id=1, id=3); Course 2 has one 1h task (id=2).
-    # Day 0 has 18:00-22:00 free (with 17:00-19:00 rest -> 19:00-22:00 = 3h).
-    # All three 1h sessions land on day 0; Course 1 sessions must be adjacent (no A -> B -> A).
-    d0 = NOW.date()
-    slots = [slot(1, d0.weekday(), 19, 22)]
-    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=3.0)
-    t1 = Task(
-        id=1, user_id=1, course_id=10, title="C1-A", type=TaskType.assignment,
-        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.high, created_at=NOW,
+def _evening(*sessions_of_course, hours=4, day_end=23):
+    """One evening (19:00 on, day 0) for 1-hour tasks given as (id, course, deadline, priority)."""
+    slots = [slot(1, NOW.weekday(), 19, day_end)]
+    prefs = StudyPreferences(
+        user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=hours, spare_share=0
     )
-    t2 = Task(
-        id=2, user_id=1, course_id=20, title="C2-A", type=TaskType.assignment,
-        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.normal, created_at=NOW,
+    tasks = [
+        task(id, 1, 0, priority=priority).model_copy(
+            update={"course_id": course, "deadline": deadline}
+        )
+        for id, course, deadline, priority in sessions_of_course
+    ]
+    return tasks, slots, prefs
+
+
+LATER = NOW + timedelta(days=3)
+
+
+def test_same_course_is_not_back_to_back_within_a_day():
+    """Two tasks of one course get the other course between them (R25)."""
+    tasks, slots, prefs = _evening(
+        (1, 10, LATER, Priority.high),
+        (2, 20, LATER, Priority.normal),
+        (3, 10, LATER, Priority.low),
     )
-    t3 = Task(
-        id=3, user_id=1, course_id=10, title="C1-B", type=TaskType.assignment,
-        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.low, created_at=NOW,
-    )
-    sessions, shortfalls = plan(tasks=[t1, t2, t3], slots=slots, prefs=prefs)
+    sessions, shortfalls = plan(tasks=tasks, slots=slots, prefs=prefs)
     assert shortfalls == {}
-    courses_order = [10 if s.task_id in (1, 3) else 20 for s in sessions]
-    assert courses_order in ([10, 10, 20], [20, 10, 10])
+    assert [10 if s.task_id in (1, 3) else 20 for s in sessions] == [10, 20, 10]
 
 
-def test_cluster_respects_intra_day_deadline():
-    # Course 2 (id=2) has a hard deadline at 20:00 on day 0 -> must stay in 19:00-20:00,
-    # even though Course 1 has two tasks (id=1, id=3) on the same day.
-    d0 = NOW.date()
-    slots = [slot(1, d0.weekday(), 19, 22)]
-    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=3.0)
-    t1 = Task(
-        id=1, user_id=1, course_id=10, title="C1-A", type=TaskType.assignment,
-        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.high, created_at=NOW,
+def test_mixing_respects_intra_day_deadline():
+    """A task due at 20:00 takes 19:00-20:00, however the courses would mix better (R17)."""
+    due_today = datetime.combine(NOW.date(), time(20, 0), tzinfo=TZ)
+    tasks, slots, prefs = _evening(
+        (1, 10, LATER, Priority.high),
+        (2, 20, due_today, Priority.low),
+        (3, 10, LATER, Priority.normal),
     )
-    t2 = Task(
-        id=2, user_id=1, course_id=20, title="C2-DueToday", type=TaskType.assignment,
-        deadline=datetime.combine(d0, time(20, 0), tzinfo=TZ),
-        est_hours=1.0, priority=Priority.low, created_at=NOW,
-    )
-    t3 = Task(
-        id=3, user_id=1, course_id=10, title="C1-B", type=TaskType.assignment,
-        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.normal, created_at=NOW,
-    )
-    sessions, shortfalls = plan(tasks=[t1, t2, t3], slots=slots, prefs=prefs)
+    sessions, shortfalls = plan(tasks=tasks, slots=slots, prefs=prefs)
     assert shortfalls == {}
-    s2 = next(s for s in sessions if s.task_id == 2)
-    assert s2.end <= time(20, 0)
+    assert next(s for s in sessions if s.task_id == 2).end <= time(20, 0)
 
 
-def test_cluster_adjoins_fixed_session_of_same_course():
-    # Fixed session for Course 1 (task 1) at 19:00-20:00; remaining 1h of task 1 and 1h of task 2.
-    # New session of task 1 should land at 20:00-21:00 (adjacent to fixed), task 2 at 21:00-22:00.
-    d0 = NOW.date()
-    slots = [slot(1, d0.weekday(), 19, 22)]
-    prefs = StudyPreferences(user_id=1, session_minutes=60, break_minutes=0, max_hours_per_day=3.0)
+def test_session_after_a_fixed_one_is_of_another_course():
+    """A fixed session counts: the next one is of another course, then the rest (R25)."""
+    tasks, slots, prefs = _evening(
+        (1, 10, LATER, Priority.normal), (2, 10, LATER, Priority.high), (3, 20, LATER, Priority.low)
+    )
     fixed = [
         StudySession(
-            id=99, plan_id=1, task_id=1, on_date=d0,
+            id=99, plan_id=1, task_id=1, on_date=NOW.date(),
             start=time(19, 0), end=time(20, 0), status=SessionStatus.done,
         )
     ]
-    t1 = Task(
-        id=1, user_id=1, course_id=10, title="C1", type=TaskType.assignment,
-        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.low, created_at=NOW,
-    )
-    t2 = Task(
-        id=2, user_id=1, course_id=20, title="C2", type=TaskType.assignment,
-        deadline=NOW + timedelta(days=3), est_hours=1.0, priority=Priority.high, created_at=NOW,
-    )
-    sessions, shortfalls = plan(tasks=[t1, t2], slots=slots, prefs=prefs, fixed=fixed)
+    tasks[0].hours_done = 1
+    sessions, shortfalls = plan(tasks=tasks, slots=slots, prefs=prefs, fixed=fixed)
     assert shortfalls == {}
-    assert [s.task_id for s in sessions] == [1, 1, 2]
+    assert [s.task_id for s in sessions] == [1, 3, 2]
+
 
 # --- Default weekly free time until a grid is saved (SCH-03, ACC-06) ---
 

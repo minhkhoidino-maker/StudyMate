@@ -1,10 +1,12 @@
-"""Deterministic study planner (SCH-04, SCH-05, SCH-07, SCH-09, DSH-02). Pure functions only.
+"""Deterministic study planner (A05; SCH-04, SCH-05, SCH-07, SCH-09, DSH-02). Pure functions only.
 
 The algorithm is specified step by step in docs/planner.md. All arithmetic is in whole minutes on
-a local wall-clock timeline: minute 0 is midnight starting `today` in APP_TIMEZONE.
+a local wall-clock timeline: minute 0 is midnight starting `today` in APP_TIMEZONE. What is planned
+(tasks and chosen Books) comes from `work.work_items`.
 """
 
 from datetime import date, datetime, time, timedelta, tzinfo
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from src.core.config import get_settings
@@ -17,14 +19,24 @@ from src.models.schemas import (
     StudyPreferences,
     StudySession,
     Task,
-    TaskStatus,
     TaskType,
+    WorkItem,
+)
+from src.planner.work import (
+    DEFAULT_HOURS,
+    GRID_MIN,
+    MIN_SESSION_MIN,
+    item_order,
+    part_at,
+    session_key,
+    work_items,
 )
 
 # Changing a constant needs a LOGBOOK entry (docs/planner.md).
-GRID_MIN = 15
-MIN_SESSION_MIN = 30
 MAX_SESSION_MIN = 120
+MAX_CONTINUOUS_MIN = 120  # R13: study in a row before a longer break
+LONG_BREAK_MIN = 20  # R13: a shorter break does not end "in a row"
+HARD_SHORTEN = 0.3  # R14: sessions on material of complexity 1 are 30 % shorter
 DAY_MIN = 24 * 60
 HORIZON_DAYS = 14
 # Daily rest intervals automatically skipped by the planner (11-13, 17-19).
@@ -52,14 +64,6 @@ TYPE_WEIGHT = {
 }
 OPTIONAL_FACTOR = 0.1
 SAME_TASK_AFFINITY = 1.25
-SAME_COURSE_AFFINITY = 1.15
-DEFAULT_HOURS = {
-    TaskType.assignment: 6.0,
-    TaskType.lab: 4.0,
-    TaskType.quiz: 3.0,
-    TaskType.exam: 10.0,
-    TaskType.self_study: 2.0,
-}
 
 Interval = tuple[int, int]  # (start minute, end minute) on the planner timeline
 
@@ -87,6 +91,13 @@ def with_default_free(slots: list[FreeSlot], user_id: int) -> list[FreeSlot]:
         for day in range(7)
     ]
     return default + slots
+
+
+def is_rest_day(prefs: StudyPreferences | None, day: date) -> bool:
+    """A weekly or dated rest day the student did not open with "Study today" (R6, R7)."""
+    if prefs is None or day in prefs.study_dates:
+        return False
+    return day.weekday() in prefs.rest_weekdays or day in prefs.rest_dates
 
 
 def _tz(tz: tzinfo | None) -> tzinfo:
@@ -171,7 +182,7 @@ def build_timeline(
     fixed: list[StudySession],
     prefs: StudyPreferences | None = None,
 ) -> list[Interval]:
-    """Free study intervals, minus class/busy time, rest hours, and buffers (SCH-04)."""
+    """Free study intervals, minus class/busy time, rest hours, buffers and rest days (SCH-04)."""
     fixed_blocks = [_session_interval(today, s) for s in fixed]
     timeline: list[Interval] = []
     day = today
@@ -189,6 +200,9 @@ def build_timeline(
         else CLASS_BUFFER_MIN
     )
     while day <= last_day:
+        if is_rest_day(prefs, day):
+            day += timedelta(days=1)
+            continue
         free, blocks = [], list(fixed_blocks)
         day_offset = (day - today).days * DAY_MIN
         for r_start, r_end in rest_intervals:
@@ -216,241 +230,287 @@ def build_timeline(
     return _usable(timeline)
 
 
-def _remaining(task: Task, fixed: list[StudySession], today: date, now_min: int) -> int:
-    planned_ahead = sum(
-        b - a
-        for s in fixed
-        if s.task_id == task.id and s.status == SessionStatus.planned
-        for a, b in [_session_interval(today, s)]
-        if b > now_min
-    )
-    minutes = round(task.est_hours * 60) - round(task.hours_done * 60) - planned_ahead
-    return max(_ceil_grid(minutes), 0)
-
-
-def score(task: Task, remaining_min: int, deadline_min: int, start_min: int) -> float:
+def score(item: Task | WorkItem, remaining_min: int, deadline_min: int, start_min: int) -> float:
     """Urgency x priority x hours left; higher = more urgent (SCH-04, shown in SCH-11)."""
     hours_to_deadline = max((deadline_min - start_min) / 60, 1)
     value = (
-        PRIORITY_WEIGHT[task.priority]
-        * TYPE_WEIGHT[task.type]
+        PRIORITY_WEIGHT[item.priority]
+        * TYPE_WEIGHT[item.type]
         * (remaining_min / 60)
         / hours_to_deadline
         * 100
     )
-    if task.optional:
+    if item.optional:
         value *= OPTIONAL_FACTOR
     return round(value, 3)
 
 
-def _usable_minutes_until(
-    cursor: int,
-    target_min: int,
-    timeline: list[Interval],
-    day_used: dict[int, int],
-    cap_per_day: int,
-    session_min: int,
-    break_min: int,
-) -> int:
-    """Usable study minutes in `timeline` from `cursor` to `target_min`, capped per day."""
-    step_study = min(session_min, MAX_SESSION_MIN)
-    step_break = _ceil_grid(break_min)
-    cycle = step_study + step_break
-    by_day: dict[int, int] = {}
-    for start, end in timeline:
-        if end <= cursor:
+@lru_cache(maxsize=4096)
+def _study_in_span(span: int, session_min: int, break_min: int) -> int:
+    """Study minutes that fit in a free span with a break after each session and a longer one
+    after MAX_CONTINUOUS_MIN in a row (R12, R13)."""
+    at = in_a_row = total = last_end = 0
+    while span - at >= MIN_SESSION_MIN:
+        length = _floor_grid(min(session_min, span - at))
+        if in_a_row and in_a_row + length > MAX_CONTINUOUS_MIN:
+            at, in_a_row = _ceil_grid(last_end + LONG_BREAK_MIN), 0
             continue
-        if start >= target_min:
-            break
-        iv_a = _ceil_grid(max(start, cursor))
-        iv_b = _floor_grid(min(end, target_min))
-        span = iv_b - iv_a
-        if span < MIN_SESSION_MIN:
-            continue
-        if step_break == 0:
-            study_min = span
-        else:
-            full, rem = divmod(span, cycle)
-            study_min = full * step_study + (min(rem, step_study) if rem >= MIN_SESSION_MIN else 0)
-        day = iv_a // DAY_MIN
-        by_day[day] = by_day.get(day, 0) + study_min
-    return sum(
-        min(mins, max(0, cap_per_day - day_used.get(day, 0)))
-        for day, mins in by_day.items()
-    )
+        last_end = at + length
+        total, in_a_row = total + length, in_a_row + length
+        at = _ceil_grid(last_end + break_min)
+        if at - last_end >= LONG_BREAK_MIN:
+            in_a_row = 0
+    return total
 
 
-def _urgent_edf_deadline(
-    cursor: int,
-    tasks: list[Task],
-    remaining: dict[int, int],
-    deadline: dict[int, int],
-    timeline: list[Interval],
-    day_used: dict[int, int],
-    cap_per_day: int,
-    prefs: StudyPreferences,
-) -> int | None:
-    """Earliest hard deadline whose mandatory tasks risk missing their deadline (EDF guard)."""
-    mandatory = sorted(
-        (t for t in tasks if not t.optional and remaining[t.id] > 0 and deadline[t.id] > cursor),
-        key=lambda t: (deadline[t.id], t.id),
-    )
-    safety_margin = min(prefs.session_minutes, MAX_SESSION_MIN)
-    cum_need = 0
-    for t in mandatory:
-        cum_need += remaining[t.id]
-        cap = _usable_minutes_until(
-            cursor,
-            deadline[t.id],
-            timeline,
-            day_used,
-            cap_per_day,
-            prefs.session_minutes,
-            prefs.break_minutes,
-        )
-        if cap - cum_need < safety_margin:
-            return deadline[t.id]
-    return None
+def _session_length(wanted: int, left: int, room: int) -> int:
+    """Grid minutes of the next session: at most `wanted`, unless that leaves a rest too short to
+    be planned (75 min left with 60-min sessions: 45 + 30)."""
+    length = _floor_grid(min(wanted, left, room))
+    rest = left - length
+    if 0 < rest < MIN_SESSION_MIN:
+        if length - (MIN_SESSION_MIN - rest) >= MIN_SESSION_MIN:
+            return length - (MIN_SESSION_MIN - rest)
+        if length + rest <= min(room, MAX_SESSION_MIN):
+            return length + rest
+    return length
 
 
-def _prev_course_task(
-    day: int,
-    cursor: int,
-    today: date,
-    existing: list[StudySession],
-    sessions: list[StudySession],
-    task_course: dict[int, int],
-) -> tuple[int | None, int | None]:
-    """Return (task_id, course_id) of the latest session on `day` ending at or before `cursor`."""
-    best_end = -1
-    best_tid: int | None = None
-    for s in existing + sessions:
-        a, b = _session_interval(today, s)
-        if a // DAY_MIN == day and b <= cursor and b > best_end:
-            best_end = b
-            best_tid = s.task_id
-    if best_tid is None:
-        return None, None
-    return best_tid, task_course.get(best_tid)
+class _Attempt:
+    """One try at filling the free time (docs/planner.md Step 4). `reserve_for` = the items that
+    may also use the spare room (R34)."""
 
+    def __init__(
+        self,
+        items: list[WorkItem],
+        left: dict[str, int],
+        deadline: dict[str, int],
+        timeline: list[Interval],
+        fixed: list[StudySession],
+        prefs: StudyPreferences,
+        today: date,
+        horizon: int,
+        reserve_for: set[str],
+    ) -> None:
+        self.items, self.deadline, self.prefs, self.today = items, deadline, prefs, today
+        self.left = dict(left)
+        self.horizon, self.reserve_for = horizon, reserve_for
+        self.subject = {item.key: item.subject for item in items}
+        self.cap = round(prefs.max_hours_per_day * 60)
+        self.placed: dict[int, list[tuple[int, int, str]]] = {}  # day → (start, end, item key)
+        self.used: dict[int, int] = {}
+        for s in fixed:
+            if s.status != SessionStatus.missed:
+                self._put(*_session_interval(today, s), session_key(s))
+        free = dict(self.used)
+        for start, end in timeline:
+            free[start // DAY_MIN] = free.get(start // DAY_MIN, 0) + end - start
+        self.normal = {
+            day: _floor_grid(round(min(self.cap, minutes) * (1 - prefs.spare_share)))
+            for day, minutes in free.items()
+        }
+        self.new: list[StudySession] = []
 
-def _fill(
-    timeline: list[Interval],
-    tasks: list[Task],
-    remaining: dict[int, int],
-    cutoff: dict[int, int],
-    deadline: dict[int, int],
-    day_used: dict[int, int],
-    prefs: StudyPreferences,
-    today: date,
-    allow_partial: bool = True,
-    existing: list[StudySession] | None = None,
-) -> list[StudySession]:
-    """Greedy earliest-slot-first fill with EDF feasibility guard (Step 4)."""
-    cap_per_day = round(prefs.max_hours_per_day * 60)
-    sessions: list[StudySession] = []
-    task_course = {t.id: t.course_id for t in tasks}
-    prior = existing or []
-    for idx, (start, end) in enumerate(timeline):
+    def _put(self, start: int, end: int, key: str) -> None:
         day = start // DAY_MIN
-        cursor = start
-        ineligible: set[int] = set()
-        rem_timeline = timeline[idx:]
-        while end - cursor >= MIN_SESSION_MIN:
-            cap_today = cap_per_day - day_used.get(day, 0)
-            if cap_today < MIN_SESSION_MIN:
-                break
-            candidates = [
-                t
-                for t in tasks
-                if remaining[t.id] > 0
-                and t.id not in ineligible
-                and cutoff[t.id] >= cursor + MIN_SESSION_MIN
-            ]
-            if not candidates:
-                break
-            urgent_dl = _urgent_edf_deadline(
-                cursor, tasks, remaining, deadline, rem_timeline, day_used, cap_per_day, prefs
-            )
-            urgent = (
-                [t for t in candidates if not t.optional and deadline[t.id] <= urgent_dl]
-                if urgent_dl is not None
-                else []
-            )
-            if urgent:
-                best = max(
-                    urgent,
-                    key=lambda t: (
-                        -deadline[t.id],
-                        score(t, remaining[t.id], deadline[t.id], cursor),
-                        PRIORITY_WEIGHT[t.priority],
-                        -t.id,
-                    ),
-                )
-            else:
-                prev_tid, prev_cid = _prev_course_task(
-                    day, cursor, today, prior, sessions, task_course
-                )
+        self.placed.setdefault(day, []).append((start, end, key))
+        self.used[day] = self.used.get(day, 0) + end - start
 
-                def _affinity_score(
-                    t: Task,
-                    cur: int = cursor,
-                    p_tid: int | None = prev_tid,
-                    p_cid: int | None = prev_cid,
-                ) -> float:
-                    base = score(t, remaining[t.id], deadline[t.id], cur)
-                    if p_tid is not None and t.id == p_tid:
-                        return base * SAME_TASK_AFFINITY
-                    if p_cid is not None and t.course_id == p_cid:
-                        return base * SAME_COURSE_AFFINITY
-                    return base
+    def room_today(self, item: WorkItem, day: int) -> int:
+        """Minutes the item may still get on a day: the daily maximum, less the spare room."""
+        limit = self.cap if item.key in self.reserve_for else self.normal.get(day, 0)
+        return limit - self.used.get(day, 0)
 
-                best = max(
-                    candidates,
-                    key=lambda t: (
-                        _affinity_score(t),
-                        -deadline[t.id],
-                        PRIORITY_WEIGHT[t.priority],
-                        -t.id,
-                    ),
-                )
-            length = _floor_grid(
-                min(
-                    prefs.session_minutes,
-                    MAX_SESSION_MIN,
-                    remaining[best.id],
-                    end - cursor,
-                    cap_today,
-                    cutoff[best.id] - cursor,
-                )
-            )
-            desired_len = min(prefs.session_minutes, MAX_SESSION_MIN, remaining[best.id])
-            target_len = MIN_SESSION_MIN if allow_partial else max(MIN_SESSION_MIN, desired_len)
-            if length < target_len:
-                ineligible.add(best.id)
+    def usable_until(
+        self, item: WorkItem, cursor: int, target: int, timeline: list[Interval]
+    ) -> int:
+        """Study minutes the item could get between `cursor` and `target`."""
+        by_day: dict[int, int] = {}
+        wanted = min(self.prefs.session_minutes, MAX_SESSION_MIN)
+        for start, end in timeline:
+            if end <= cursor:
                 continue
-            on_date, s_time = _to_date_time(today, cursor)
-            _, e_time = _to_date_time(today, cursor + length)
-            days_left = max((deadline[best.id] - cursor) // DAY_MIN, 0)
-            sessions.append(
-                StudySession(
-                    id=0,
-                    plan_id=0,
-                    task_id=best.id,
-                    on_date=on_date,
-                    start=s_time,
-                    end=e_time,
-                    reason=(
-                        f"deadline in {days_left} days, {best.priority.value} priority, "
-                        f"{remaining[best.id] / 60:.1f} h left"
-                    ),
-                    score=score(best, remaining[best.id], deadline[best.id], cursor),
-                )
+            if start >= target:
+                break
+            first = _ceil_grid(max(start, cursor))
+            span = _floor_grid(min(end, target)) - first
+            if span >= MIN_SESSION_MIN:
+                minutes = _study_in_span(span, wanted, self.prefs.break_minutes)
+                by_day[first // DAY_MIN] = by_day.get(first // DAY_MIN, 0) + minutes
+        return sum(min(m, max(0, self.room_today(item, day))) for day, m in by_day.items())
+
+    def _urgent_deadline(self, cursor: int, timeline: list[Interval]) -> int | None:
+        """The earliest deadline whose mandatory work risks not fitting any more (EDF guard,
+        R16): everything due until then goes first."""
+        margin = min(self.prefs.session_minutes, MAX_SESSION_MIN)
+        due = [
+            i
+            for i in self.items
+            if i.deadline and not i.optional and self.left[i.key] and self.deadline[i.key] > cursor
+        ]
+        need = 0
+        for item in sorted(due, key=lambda i: (self.deadline[i.key], item_order(i))):
+            need += self.left[item.key]
+            target = self.deadline[item.key]
+            usable = self.usable_until(item, cursor, target, timeline)
+            if target > self.horizon:  # the weeks after the horizon have free time too
+                usable = usable * (target - cursor) // (self.horizon - cursor)
+            if usable - need < margin:
+                return target
+        return None
+
+    def _neighbours(self, cursor: int) -> tuple[str | None, str | None]:
+        """The items studied just before and just after `cursor` that day."""
+        day = sorted(self.placed.get(cursor // DAY_MIN, []))
+        before = [key for _, end, key in day if end <= cursor]
+        after = [key for start, _, key in day if start >= cursor]
+        return (before[-1] if before else None), (after[0] if after else None)
+
+    def _pick(self, candidates: list[WorkItem], cursor: int, timeline: list[Interval]) -> WorkItem:
+        """The work for this slot: a deadline in danger first; else the highest score of another
+        subject than the sessions next to it. The same subject follows itself only when nothing
+        else can be planned here, or when it is the same item (R25, R26)."""
+
+        def rank(item: WorkItem) -> int:
+            return -self.items.index(item)
+
+        def points(item: WorkItem) -> float:
+            return score(item, self.left[item.key], self.deadline[item.key], cursor)
+
+        urgent = self._urgent_deadline(cursor, timeline)
+        due = [
+            i
+            for i in candidates
+            if urgent is not None
+            and i.deadline
+            and not i.optional
+            and self.deadline[i.key] <= urgent
+        ]
+        if due:
+            return max(
+                due,
+                key=lambda i: (
+                    -self.deadline[i.key],
+                    points(i),
+                    PRIORITY_WEIGHT[i.priority],
+                    rank(i),
+                ),
             )
-            remaining[best.id] -= length
-            day_used[day] = day_used.get(day, 0) + length
-            cursor = _ceil_grid(cursor + length + prefs.break_minutes)
-    return sessions
+        before, after = self._neighbours(cursor)
+
+        def repeats(item: WorkItem) -> bool:
+            return any(
+                key is not None and key != item.key and self.subject.get(key) == item.subject
+                for key in (before, after)
+            )
+
+        return max(
+            [i for i in candidates if not repeats(i)] or candidates,
+            key=lambda i: (
+                i.deadline is not None,  # R23: a Book without a deadline comes after the rest
+                points(i) * (SAME_TASK_AFFINITY if i.key == before else 1),
+                -self.deadline[i.key],
+                PRIORITY_WEIGHT[i.priority],
+                rank(i),
+            ),
+        )
+
+    def _wanted(self, item: WorkItem) -> int:
+        """The session length for the item's next asset: shorter when it is complex (R14)."""
+        part = part_at(item, item.minutes - self.left[item.key])
+        shorter = 1 - HARD_SHORTEN * (part.complexity if part else 0)
+        wanted = _floor_grid(round(min(self.prefs.session_minutes, MAX_SESSION_MIN) * shorter))
+        return max(wanted, MIN_SESSION_MIN)
+
+    def _in_a_row(self, cursor: int) -> tuple[int, int]:
+        """(minutes studied without a long break up to `cursor`, when the last of them ended)."""
+        minutes, edge, last_end = 0, cursor, 0
+        for start, end, _ in sorted(self.placed.get(cursor // DAY_MIN, []), reverse=True):
+            if end > edge:
+                continue
+            if edge - end >= LONG_BREAK_MIN:
+                break
+            minutes, edge, last_end = minutes + end - start, start, last_end or end
+        return minutes, last_end
+
+    def _following(self, end_min: int) -> tuple[int, int]:
+        """(minutes studied without a long break right after `end_min`, when they start)."""
+        minutes, edge, first = 0, end_min, 0
+        for start, end, _ in sorted(self.placed.get(end_min // DAY_MIN, [])):
+            if start < edge:
+                continue
+            if start - edge >= LONG_BREAK_MIN:
+                break
+            minutes, edge, first = minutes + end - start, end, first or start
+        return minutes, first
+
+    def fill(
+        self,
+        timeline: list[Interval],
+        items: list[WorkItem],
+        cutoff: dict[str, int],
+        whole: bool,
+    ) -> None:
+        """Earliest slot first. `whole` = only sessions of the full wanted length."""
+        for place, (start, end) in enumerate(timeline):
+            day, cursor = start // DAY_MIN, start
+            skipped: set[str] = set()
+            while end - cursor >= MIN_SESSION_MIN:
+                candidates = [
+                    i
+                    for i in items
+                    if self.left[i.key] > 0
+                    and i.key not in skipped
+                    and cutoff[i.key] >= cursor + MIN_SESSION_MIN
+                    and self.room_today(i, day) >= MIN_SESSION_MIN
+                ]
+                if not candidates:
+                    break
+                best = self._pick(candidates, cursor, timeline[place:])
+                left, wanted = self.left[best.key], self._wanted(best)
+                shortest = MIN_SESSION_MIN
+                if whole:
+                    shortest = max(shortest, _session_length(wanted, left, MAX_SESSION_MIN))
+                room = min(end - cursor, self.room_today(best, day), cutoff[best.key] - cursor)
+                length = _session_length(wanted, left, room)
+                before, last_end = self._in_a_row(cursor)
+                if before and length >= shortest and before + length > MAX_CONTINUOUS_MIN:
+                    cursor = _ceil_grid(last_end + LONG_BREAK_MIN)  # R13: a longer break first
+                    continue
+                after, next_start = self._following(cursor + length)
+                if after and before + length + after > MAX_CONTINUOUS_MIN:
+                    room = min(room, next_start - LONG_BREAK_MIN - cursor)
+                    length = _session_length(wanted, left, room)
+                if length < shortest:
+                    skipped.add(best.key)
+                    continue
+                self._add(best, cursor, length)
+                cursor = _ceil_grid(cursor + length + self.prefs.break_minutes)
+
+    def _add(self, item: WorkItem, cursor: int, length: int) -> None:
+        left = self.left[item.key]
+        on_date, start = _to_date_time(self.today, cursor)
+        _, end = _to_date_time(self.today, cursor + length)
+        when = "no deadline, after the other work"
+        if item.deadline is not None:
+            days = max((self.deadline[item.key] - cursor) // DAY_MIN, 0)
+            when = f"deadline in {days} days, {item.priority.value} priority"
+        self.new.append(
+            StudySession(
+                id=0,
+                plan_id=0,
+                task_id=item.task_id,
+                kind=item.kind,
+                book_id=item.book_id,
+                on_date=on_date,
+                start=start,
+                end=end,
+                reason=f"{when}, {left / 60:.1f} h left",
+                score=score(item, left, self.deadline[item.key], cursor),
+            )
+        )
+        self.left[item.key] -= length
+        self._put(cursor, cursor + length, item.key)
 
 
 def _subtract_sessions(
@@ -470,87 +530,188 @@ def _subtract_sessions(
     return _usable(_subtract(timeline, used))
 
 
-def _cluster_day_sessions(
+def _mix_day_sessions(
     new: list[StudySession],
     fixed: list[StudySession],
-    tasks: list[Task],
-    cutoff: dict[int, int],
-    deadline: dict[int, int],
+    subject: dict[str, str],
+    latest_end: list[int],
     today: date,
 ) -> list[StudySession]:
-    """Safely reorder same-duration new sessions within each day to group same courses/tasks."""
-    if len(new) < 2:
-        return new
-    task_course = {t.id: t.course_id for t in tasks}
-    max_end_for: list[int] = []
-    for s in new:
-        end_min = _abs(today, s.on_date, s.end)
-        c_end = cutoff[s.task_id]
-        max_end_for.append(c_end if end_min <= c_end else deadline[s.task_id])
-
-    by_day: dict[date, list[int]] = {}
-    for idx, s in enumerate(new):
-        by_day.setdefault(s.on_date, []).append(idx)
-
-    fixed_by_day: dict[date, list[StudySession]] = {}
-    for s in fixed:
-        fixed_by_day.setdefault(s.on_date, []).append(s)
-
+    """Swap new sessions of the same length within a day while that leaves fewer sessions of one
+    subject back to back (R25), then more sessions of one task together. `latest_end[i]` is when
+    session i has to be over."""
     result = list(new)
+    by_day: dict[date, list[int]] = {}
+    for n, s in enumerate(new):
+        by_day.setdefault(s.on_date, []).append(n)
 
-    def _adj_score(day: date, indices: list[int]) -> tuple[int, int]:
-        day_all = sorted(
-            [(s.start, s.end, s.task_id) for s in fixed_by_day.get(day, [])]
-            + [(result[i].start, result[i].end, result[i].task_id) for i in indices]
-        )
-        same_course, same_task = 0, 0
-        for a, b in zip(day_all, day_all[1:], strict=False):
-            tid_a, tid_b = a[2], b[2]
-            if tid_a == tid_b:
-                same_task += 1
-            cid_a, cid_b = task_course.get(tid_a), task_course.get(tid_b)
-            if cid_a is not None and cid_a == cid_b:
-                same_course += 1
-        return same_course, same_task
+    def mixed(day: date, places: list[int]) -> tuple[int, int]:
+        day_all = [s for s in fixed if s.on_date == day and s.status != SessionStatus.missed]
+        day_all = sorted([*day_all, *(result[n] for n in places)], key=lambda s: (s.start, s.end))
+        repeated = same_item = 0
+        for one, two in zip(day_all, day_all[1:], strict=False):
+            a, b = session_key(one), session_key(two)
+            same_item += a == b
+            repeated += a != b and a in subject and subject[a] == subject.get(b)
+        return -repeated, same_item
 
-    for day, day_indices in sorted(by_day.items()):
-        if len(day_indices) < 2:
-            continue
-        day_indices.sort(key=lambda i: result[i].start)
-        by_dur: dict[int, list[int]] = {}
-        for i in day_indices:
-            dur = _tod(result[i].end) - _tod(result[i].start)
-            by_dur.setdefault(dur, []).append(i)
-
-        for dur_indices in by_dur.values():
-            if len(dur_indices) < 2:
-                continue
-            improved = True
-            while improved:
-                improved = False
-                cur_score = _adj_score(day, day_indices)
-                for p in range(len(dur_indices)):
-                    for q in range(p + 1, len(dur_indices)):
-                        i, j = dur_indices[p], dur_indices[q]
-                        si, sj = result[i], result[j]
-                        if si.task_id == sj.task_id:
-                            continue
-                        end_i = _abs(today, si.on_date, si.end)
-                        end_j = _abs(today, sj.on_date, sj.end)
-                        if end_j > max_end_for[i] or end_i > max_end_for[j]:
-                            continue
-                        result[i] = si.model_copy(update={"start": sj.start, "end": sj.end})
-                        result[j] = sj.model_copy(update={"start": si.start, "end": si.end})
-                        new_score = _adj_score(day, day_indices)
-                        if new_score > cur_score:
-                            # max_end_for stays with its session: the limit belongs to the task,
-                            # not the slot; swapping it let a later swap pass a deadline.
-                            improved = True
-                            break
-                        result[i], result[j] = si, sj
-                    if improved:
-                        break
+    for day, places in sorted(by_day.items()):
+        places.sort(key=lambda n: result[n].start)
+        swaps = [
+            (i, j)
+            for n, i in enumerate(places)
+            for j in places[n + 1 :]
+            if minutes_between(result[i].start, result[i].end)
+            == minutes_between(result[j].start, result[j].end)
+        ]
+        improved = True
+        while improved:
+            improved = False
+            current = mixed(day, places)
+            for i, j in swaps:
+                one, two = result[i], result[j]
+                if session_key(one) == session_key(two):
+                    continue
+                if (
+                    _session_interval(today, two)[1] > latest_end[i]
+                    or _session_interval(today, one)[1] > latest_end[j]
+                ):
+                    continue
+                result[i] = one.model_copy(update={"start": two.start, "end": two.end})
+                result[j] = two.model_copy(update={"start": one.start, "end": one.end})
+                if mixed(day, places) > current:
+                    improved = True
+                    break
+                result[i], result[j] = one, two
     return result
+
+
+def _name_assets(
+    new: list[StudySession], items: list[WorkItem], left: dict[str, int]
+) -> list[StudySession]:
+    """Say which asset each session of a Book starts with, in time order. `left` = the minutes of
+    each item before its new sessions."""
+    by_key = {item.key: item for item in items}
+    done = {item.key: item.minutes - left[item.key] for item in items}
+    named = []
+    for s in sorted(new, key=lambda s: (s.on_date, s.start)):
+        key = session_key(s)
+        part = part_at(by_key[key], done[key])
+        done[key] += minutes_between(s.start, s.end)
+        named.append(s.model_copy(update={"asset_id": part.asset_id if part else None}))
+    return named
+
+
+def plan_work(
+    now: datetime,
+    items: list[WorkItem],
+    slots: list[FreeSlot],
+    prefs: StudyPreferences,
+    fixed: list[StudySession],
+    horizon_days: int = HORIZON_DAYS,
+    tz: tzinfo | None = None,
+    first_day: date | None = None,
+) -> tuple[list[StudySession], dict[str, float]]:
+    """Plan study sessions; return (fixed + new sessions sorted, shortfall hours by item key)
+    (A05, SCH-04/05/07).
+
+    `first_day` = the first day that may get new sessions (None: from now on). New sessions have
+    id=0 and plan_id=0; the service assigns real ids when saving.
+    """
+    tz = _tz(tz)
+    local_now = now.astimezone(tz)
+    today = local_now.date()
+    now_min = local_now.hour * 60 + local_now.minute
+    start_min = max(now_min, (first_day - today).days * DAY_MIN) if first_day else now_min
+    items = sorted(items, key=item_order)
+
+    def in_order(s: StudySession) -> tuple:
+        return s.on_date, s.start, s.end, session_key(s), s.id
+
+    fixed = sorted(fixed, key=in_order)
+    current = [s for s in fixed if s.on_date >= today]
+    if not items:
+        return fixed, {}
+
+    horizon_end = today + timedelta(days=horizon_days)
+    after_horizon = (horizon_days + 1) * DAY_MIN
+    deadline = {
+        i.key: _abs_dt(today, i.deadline, tz) if i.deadline else after_horizon for i in items
+    }
+    left = {}
+    for item in items:
+        ahead = sum(
+            minutes_between(s.start, s.end)
+            for s in current
+            if session_key(s) == item.key
+            and s.status == SessionStatus.planned
+            and _session_interval(today, s)[1] > now_min
+        )
+        left[item.key] = max(_ceil_grid(item.minutes - ahead), 0)
+
+    last_day = horizon_end
+    if all(i.deadline for i in items):
+        last_day = min(horizon_end, max(i.deadline.astimezone(tz).date() for i in items))
+    timeline = build_timeline(start_min, today, last_day, slots, current, prefs=prefs)
+    studied = [s for s in current if s.status != SessionStatus.missed]
+    if prefs.break_minutes > 0:
+        timeline = _subtract_sessions(timeline, studied, today, prefs.break_minutes)
+
+    def attempt(reserve_for: set[str]) -> _Attempt:
+        return _Attempt(
+            items, left, deadline, timeline, current, prefs, today, after_horizon, reserve_for
+        )
+
+    buffer = prefs.buffer_days_before_exam
+    cutoff = dict(deadline)
+    for item in items:
+        if item.type == TaskType.exam and item.deadline and buffer > 0:
+            buffer_day = item.deadline.astimezone(tz).date() - timedelta(days=buffer)
+            before_buffer = (buffer_day - today).days * DAY_MIN
+            # Buffer day only "when possible": if the exam work does not fit before the buffer
+            # day, the exam may use the days up to its deadline (E2E-01).
+            whole_day = attempt({item.key})
+            if whole_day.usable_until(item, start_min, before_buffer, timeline) >= left[item.key]:
+                cutoff[item.key] = before_buffer
+
+    # R34: the spare room stays free unless a deadline needs it; then only that item may use it.
+    reserve_for: set[str] = set()
+    while True:
+        tried = attempt(reserve_for)
+        tried.fill(timeline, items, cutoff, whole=True)
+        if any(minutes >= MIN_SESSION_MIN for minutes in tried.left.values()):
+            rest = _subtract_sessions(timeline, tried.new, today, prefs.break_minutes)
+            tried.fill(rest, items, cutoff, whole=False)
+        late = {
+            i.key
+            for i in items
+            if i.deadline
+            and not i.optional
+            and tried.left[i.key] >= MIN_SESSION_MIN
+            and start_min < deadline[i.key] < after_horizon
+        }
+        if late <= reserve_for:
+            break
+        reserve_for = reserve_for | late
+
+    exams = [i for i in items if cutoff[i.key] < deadline[i.key] and tried.left[i.key]]
+    if exams:  # the buffer day after all
+        rest = _subtract_sessions(timeline, tried.new, today, prefs.break_minutes)
+        tried.fill(rest, exams, deadline, whole=False)
+
+    latest_end = []
+    for s in tried.new:
+        key = session_key(s)
+        in_time = _session_interval(today, s)[1] <= cutoff[key]
+        latest_end.append(cutoff[key] if in_time else deadline[key])
+    new = _mix_day_sessions(tried.new, current, tried.subject, latest_end, today)
+    new = _name_assets(new, items, left)
+    shortfalls = {
+        i.key: round(tried.left[i.key] / 60, 2)
+        for i in items
+        if i.deadline and tried.left[i.key] > 0 and deadline[i.key] < after_horizon
+    }
+    return sorted(fixed + new, key=in_order), shortfalls
 
 
 def build_plan(
@@ -562,112 +723,56 @@ def build_plan(
     horizon_days: int = HORIZON_DAYS,
     tz: tzinfo | None = None,
 ) -> tuple[list[StudySession], dict[int, float]]:
-    """Plan study sessions; return (fixed + new sessions sorted, shortfall hours) (SCH-04/05/07).
+    """`plan_work` for tasks only: (sessions, shortfall hours by task id) (SCH-04/05/07)."""
+    items = work_items(tasks, [], fixed)
+    sessions, shortfalls = plan_work(now, items, slots, prefs, fixed, horizon_days, tz)
+    by_key = {i.key: i.task_id for i in items}
+    return sessions, {by_key[key]: hours for key, hours in shortfalls.items()}
 
-    New sessions have id=0 and plan_id=0; the service assigns real ids when saving.
-    """
+
+def _mandatory_short(items: list[WorkItem], shortfalls: dict[str, float]) -> float:
+    return sum(shortfalls.get(i.key, 0) for i in items if not i.optional)
+
+
+def replan_work(
+    now: datetime,
+    items: list[WorkItem],
+    slots: list[FreeSlot],
+    prefs: StudyPreferences,
+    kept: list[StudySession],
+    todays: list[StudySession],
+    open_today: bool = False,
+    tz: tzinfo | None = None,
+) -> tuple[list[StudySession], dict[str, float]]:
+    """An automatic replan (R44): `kept` sessions never move, `todays` (the rest of today's
+    missions) stay too, and new sessions start tomorrow (today when `open_today`: R7, R37, R38).
+
+    Only when a deadline does not fit that way: first add work to today, then also move today's
+    missions (R49, R56)."""
     tz = _tz(tz)
-    local_now = now.astimezone(tz)
-    today = local_now.date()
-    now_min = local_now.hour * 60 + local_now.minute
-    tasks = sorted((t for t in tasks if t.status != TaskStatus.done), key=lambda t: t.id)
-    fixed = sorted(fixed, key=lambda s: (s.on_date, s.start, s.end, s.task_id, s.id))
+    tomorrow = now.astimezone(tz).date() + timedelta(days=1)
+    tries = [([*kept, *todays], tomorrow), ([*kept, *todays], None), (kept, None)]
+    best: tuple[list[StudySession], dict[str, float]] | None = None
+    for fixed, first_day in tries[1:] if open_today else tries:
+        found = plan_work(now, items, slots, prefs, fixed, tz=tz, first_day=first_day)
+        if best is None or _mandatory_short(items, found[1]) < _mandatory_short(items, best[1]):
+            best = found
+        if not _mandatory_short(items, best[1]):
+            break
+    return best
 
-    deadline = {t.id: _abs_dt(today, t.deadline, tz) for t in tasks}
-    remaining = {t.id: _remaining(t, fixed, today, now_min) for t in tasks}
-    new: list[StudySession] = []
-    horizon_end = today + timedelta(days=horizon_days)
-    if tasks:
-        latest = max(t.deadline.astimezone(tz).date() for t in tasks)
-        last_day = min(horizon_end, latest)
-        timeline = build_timeline(now_min, today, last_day, slots, fixed, prefs=prefs)
-        if prefs.break_minutes > 0:
-            active_fixed = [s for s in fixed if s.status != SessionStatus.missed]
-            timeline = _subtract_sessions(timeline, active_fixed, today, prefs.break_minutes)
 
-        day_used: dict[int, int] = {}
-        for s in fixed:
-            if s.status != SessionStatus.missed:
-                a, b = _session_interval(today, s)
-                day_used[a // DAY_MIN] = day_used.get(a // DAY_MIN, 0) + (b - a)
-
-        buffer = prefs.buffer_days_before_exam
-        cutoff = {}
-        for t in tasks:
-            if t.type == TaskType.exam and buffer > 0:
-                buffer_day = t.deadline.astimezone(tz).date() - timedelta(days=buffer)
-                buffer_cutoff = (buffer_day - today).days * DAY_MIN
-                # Buffer day only "when possible": if the exam work does not fit before
-                # the buffer day, the exam may use the days up to its deadline (E2E-01).
-                fits = (
-                    _usable_minutes_until(
-                        now_min,
-                        buffer_cutoff,
-                        timeline,
-                        dict(day_used),
-                        round(prefs.max_hours_per_day * 60),
-                        prefs.session_minutes,
-                        prefs.break_minutes,
-                    )
-                    >= remaining[t.id]
-                )
-                cutoff[t.id] = buffer_cutoff if fits else deadline[t.id]
-            else:
-                cutoff[t.id] = deadline[t.id]
-        new = _fill(
-            timeline,
-            tasks,
-            remaining,
-            cutoff,
-            deadline,
-            day_used,
-            prefs,
-            today,
-            allow_partial=False,
-            existing=fixed,
-        )
-
-        if any(remaining[t.id] >= MIN_SESSION_MIN for t in tasks):
-            leftover = _subtract_sessions(timeline, new, today, prefs.break_minutes)
-            new += _fill(
-                leftover,
-                tasks,
-                remaining,
-                cutoff,
-                deadline,
-                day_used,
-                prefs,
-                today,
-                allow_partial=True,
-                existing=fixed + new,
-            )
-
-        exams = [t for t in tasks if t.type == TaskType.exam and buffer > 0 and remaining[t.id]]
-        if exams:  # pass 3: "buffer day when possible"
-            leftover = _subtract_sessions(timeline, new, today, prefs.break_minutes)
-            new += _fill(
-                leftover,
-                exams,
-                remaining,
-                deadline,
-                deadline,
-                day_used,
-                prefs,
-                today,
-                allow_partial=True,
-                existing=fixed + new,
-            )
-
-        new = _cluster_day_sessions(new, fixed, tasks, cutoff, deadline, today)
-
-    sessions = sorted(fixed + new, key=lambda s: (s.on_date, s.start, s.end, s.task_id, s.id))
-    in_horizon = {t.id for t in tasks if t.deadline.astimezone(tz).date() <= horizon_end}
-    shortfalls = {
-        tid: round(m / 60, 2)
-        for tid, m in sorted(remaining.items())
-        if m > 0 and tid in in_horizon
-    }
-    return sessions, shortfalls
+def plan_confidence(items: list[WorkItem], shortfalls: dict[str, float]) -> float | None:
+    """How sure the plan is (A05, R47): the share of the work with a deadline that fits, times how
+    sure the estimates are. None when there is nothing to plan."""
+    need = {i.key: i.minutes for i in items if i.minutes}
+    if not need:
+        return None
+    due = sum(need[i.key] for i in items if i.key in need and i.deadline and not i.optional)
+    short = _mandatory_short(items, shortfalls) * 60
+    fits = 1 - min(short / due, 1) if due else 1
+    sure = sum(i.confidence * need[i.key] for i in items if i.key in need) / sum(need.values())
+    return round(fits * sure, 3)
 
 
 def free_hours_before(
@@ -703,7 +808,7 @@ def risk_level(hours_left: float, free_hours: float) -> RiskLevel:
 
 def check_move(
     moved: StudySession,
-    task: Task,
+    task: Task | WorkItem,
     slots: list[FreeSlot],
     others: list[StudySession],
     tz: tzinfo | None = None,
@@ -727,9 +832,10 @@ def check_move(
     for s in others:
         if s.id != moved.id and s.on_date == day and _tod(s.start) < end and start < _tod(s.end):
             return "Overlaps another session"
-    local_deadline = task.deadline.astimezone(tz)
-    if datetime.combine(day, moved.end) > local_deadline.replace(tzinfo=None):
-        return "After the task's deadline"
+    if task.deadline is not None:  # a Book may have none
+        local_deadline = task.deadline.astimezone(tz)
+        if datetime.combine(day, moved.end) > local_deadline.replace(tzinfo=None):
+            return "After the task's deadline"
     return None
 
 
@@ -744,7 +850,10 @@ def day_free_timeline(
     slots: list[FreeSlot],
     prefs: StudyPreferences | None = None,
 ) -> list[Interval]:
-    """Local minute intervals [start, end) on `day` allowed by free slots, rest, buffers, prefs."""
+    """Local minute intervals [start, end) on `day` allowed by free slots, rest, buffers, prefs.
+    A rest day counts as open: only sessions the student put there by hand are moved on it (R36)."""
+    if prefs is not None:
+        prefs = prefs.model_copy(update={"rest_weekdays": [], "rest_dates": []})
     today = now.date()
     now_min = now.hour * 60 + now.minute
     raw_timeline = build_timeline(
@@ -770,7 +879,7 @@ def shift_overlapping_sessions(
     overlapping: list[StudySession],
     all_sessions: list[StudySession],
     slots: list[FreeSlot],
-    tasks: dict[int, Task],
+    tasks: dict[int | str, Task | WorkItem],
     prefs: StudyPreferences | None = None,
     now: datetime | None = None,
     tz: tzinfo | None = None,
@@ -780,7 +889,7 @@ def shift_overlapping_sessions(
 
     Finds the earliest valid slot on the same day for each displaced session, respecting
     break_minutes between sessions, rest intervals, preferred windows, class buffers,
-    free time, grid rules, and task deadlines.
+    free time, grid rules, and deadlines. `tasks` holds tasks by id, and Books by session key.
     Returns (updates, None) where updates is a list of (session, new_start, new_end),
     or (None, failure_reason).
     """
@@ -842,16 +951,11 @@ def shift_overlapping_sessions(
             cursor_min = _ceil_grid(s_end + break_min)
             continue
 
-        task = tasks.get(s.task_id)
+        task = tasks.get(s.task_id if s.task_id is not None else session_key(s))
         if not task:
             return None, "Task not found"
 
-        local_deadline = task.deadline.astimezone(tz)
-        deadline_end_min = (
-            (local_deadline.date() - day).days * DAY_MIN
-            + local_deadline.hour * 60
-            + local_deadline.minute
-        )
+        deadline_end_min = DAY_MIN if task.deadline is None else _abs_dt(day, task.deadline, tz)
 
         # If triggered by a blocking slot (e.g. busy/class), push downward from at least s_start
         search_from = cursor_min if after_study_session else max(cursor_min, s_start)
@@ -886,4 +990,3 @@ def shift_overlapping_sessions(
             )
 
     return updates, None
-

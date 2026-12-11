@@ -400,8 +400,9 @@ class StudyPreferences(Schema):
     rest_weekdays: list[int] = []  # v2.0: R6 weekly rest days, 0 = Monday
     rest_dates: list[date] = []  # v2.0: R6 specific rest dates (holidays)
     spare_share: float = Field(0.2, ge=0, le=0.5)  # v2.0: R34 spare room kept free
+    study_dates: list[date] = []  # v2.9: R7 rest days the student opened with "Study today"
 
-    @field_validator("rest_weekdays", "rest_dates", mode="before")
+    @field_validator("rest_weekdays", "rest_dates", "study_dates", mode="before")
     @classmethod
     def rest_default(cls, value: Any) -> Any:
         return value or []  # a column added to an existing local database is NULL
@@ -653,6 +654,7 @@ class StudySession(Schema):
     asset_id: int | None = None  # v2.0
     lesson_id: int | None = None  # v2.0
     rules_broken: list[str] = []  # v2.0: R53 rules broken to save a deadline
+    by_hand: bool = False  # v2.9: placed or dragged by the student: automatic replans keep it
     on_date: date
     start: time
     end: time
@@ -696,6 +698,31 @@ class StudyPlan(Schema):
     shortfalls: dict[int, float] = {}  # task_id -> hours that could not fit (SCH-05)
     changes: list["PlanChange"] = []  # v2.0: R44 what an automatic replan moved
     rules_broken: list[str] = []  # v2.0: R53 rules broken in this plan, with the reason
+    book_shortfalls: dict[int, float] = {}  # v2.9: book_id -> hours that could not fit (R45)
+    confidence: float | None = Field(None, ge=0, le=1)  # v2.9: A05, how sure this plan is (R47)
+    changed_at: datetime | None = None  # v2.9: when `changes` happened
+
+
+class WorkPart(Schema):  # v2.9: an unfinished asset of a planned Book (A05, seam S5)
+    asset_id: int
+    minutes: float = Field(ge=0)  # A01 completion minutes still to study
+    complexity: float = Field(0, ge=0, le=1)  # R14: complex material, shorter sessions
+
+
+class WorkItem(Schema):  # v2.9: one thing the planner plans: an open task or a chosen Book (A05)
+    key: str  # "task:5" or "book:3", see planner.work.session_key
+    kind: "SessionKind" = "task"
+    task_id: int | None = None
+    book_id: int | None = None
+    subject: str = ""  # R25: two items with the same subject do not follow each other
+    title: str = ""
+    type: TaskType = TaskType.self_study
+    priority: Priority = Priority.normal
+    optional: bool = False
+    deadline: datetime | None = None  # None: after all work that has a deadline (R23)
+    minutes: int = Field(0, ge=0)  # work left, sessions already planned not subtracted
+    parts: list[WorkPart] = []  # the Book's unfinished assets, in reading order
+    confidence: float = Field(1, ge=0, le=1)  # how sure `minutes` is
 
 
 # ---------------------------------------------------------------------------
@@ -1234,6 +1261,7 @@ class TodayView(Schema):  # GET /dashboard/today (DSH-01, DSH-02)
     sessions: list[StudySession]
     deadlines: list[DeadlineInfo]  # next 7 days, soonest first
     has_plan: bool
+    rest_day: bool = False  # v2.9: R6, the page shows "Rest day" and the "Study today" button
 
 
 class PasswordForgot(Schema):  # ACC-05
@@ -2427,13 +2455,26 @@ class CardState(str, Enum):  # v2.0: FSRS card state (A14)
 # --- Plan output added to the v1 planner shapes ---
 
 
+class PlanReason(str, Enum):  # v2.9: why the plan changed on its own (`PlanChange.reason`)
+    new_plan = "new_plan"  # the student asked for a new plan
+    new_day = "new_day"  # the first visit of the day
+    task_changed = "task_changed"  # a task was added, edited, finished or deleted
+    free_time_changed = "free_time_changed"
+    settings_changed = "settings_changed"  # study preferences, rest days
+    session_marked = "session_marked"  # missed, partial, or another time than planned
+    day_done = "day_done"  # R37: today was finished early
+    study_today = "study_today"  # R7
+    book_changed = "book_changed"  # R56: a scheduled Book or asset changed
+    course_changed = "course_changed"  # a Course was archived or opened again
+
+
 class PlanChange(Schema):  # v2.0: R44 "tell the user what moved" after an automatic replan
     session_id: int | None = None
     title: str
     change: Literal["added", "moved", "removed", "resized"]
     from_date: date | None = None
     to_date: date | None = None
-    reason: str = ""
+    reason: str = ""  # a PlanReason
 
 
 # --- Assets: per-format content (every format has `format` so the JSON says what it is) ---
@@ -3113,5 +3154,5 @@ class ReviewCard(Schema):  # v2.0: FSRS state of one question for one student (A
     last_review_at: datetime | None = None
 
 
-for _model in (StudyPlan, StudySession, Task):  # v2.0: they name enums defined above
+for _model in (StudyPlan, StudySession, Task, WorkItem):  # v2.0: they name enums defined above
     _model.model_rebuild()

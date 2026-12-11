@@ -47,8 +47,8 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
 | INVALID_TOKEN | 400 | Password reset link unknown, used or expired (ACC-05) |
-| PLAN_REPLACED | 409 | "Add to schedule" on a preview that a newer plan replaced (only the newest preview is kept) (SCH-04, BUG-22) |
-| MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09); also a new busy or class slot whose planned sessions cannot be pushed to a later free time that day (SCH-03) |
+| PLAN_REPLACED | 409 | "Add to schedule" on a chat draft that a newer plan, or an automatic replan, replaced (only the newest draft is kept) (SCH-04, BUG-22, R44) |
+| MOVE_REJECTED | 409 | Session drag breaks a rule (`details.reason`) (SCH-09); also a new busy or class slot over a session of today, or a locked one, that cannot be pushed to a later free time that day (SCH-03) |
 | SESSION_CONFLICT | 409 | A study session added by hand breaks the same rules as a drag (`details.reason`) (SCH-01) |
 | TASK_DONE | 400 | Adding a study session to a task that is already done (SCH-01) |
 | FILE_TYPE_NOT_ALLOWED | 415 | Not pdf/docx/pptx/odp/txt/md, a code file (py, js, ts, jsx, tsx, java, c, h, cpp, hpp, cs, go, rs, kt, php, rb, sql, sh) or png/jpg/jpeg/webp; an image whose signature is not a real image; a txt/md/code file that looks binary (NUL byte, or neither UTF-8 nor cp1258 text) (LIB-01, LIB-14) |
@@ -176,8 +176,8 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
 | GET | /free-slots | → list[FreeSlot] | SCH-03 | ✅ |
-| PUT | /free-slots/weekly | list[FreeSlotCreate] (weekday set) → list[FreeSlot]; replaces all weekly slots (grid paint); new busy/class time pushes planned sessions later that day, else 409 `MOVE_REJECTED` and nothing is saved | SCH-03, ACC-06 | ✅ |
-| POST | /free-slots | FreeSlotCreate → FreeSlot 201 (one-off exception); a busy/class slot pushes planned sessions later that day, else 409 `MOVE_REJECTED` | SCH-03 | ✅ |
+| PUT | /free-slots/weekly | list[FreeSlotCreate] (weekday set) → list[FreeSlot]; replaces all weekly slots (grid paint); new busy/class time pushes planned sessions later that day, then the plan follows from tomorrow (R44). 409 `MOVE_REJECTED`, nothing saved, only when a session of today or a locked one finds no room | SCH-03, ACC-06 | ✅ |
+| POST | /free-slots | FreeSlotCreate → FreeSlot 201 (one-off exception); a busy/class slot pushes planned sessions later that day, then the plan follows from tomorrow; 409 `MOVE_REJECTED` as above | SCH-03 | ✅ |
 | PATCH | /free-slots/{id} | FreeSlotUpdate → FreeSlot (update course_id / label on class or busy slot) | SCH-03 | ✅ |
 | DELETE | /free-slots/{id} | → 204 | SCH-03 | ✅ |
 | GET | /tasks?status=&course_id= | → list[Task] | SCH-02 | ✅ |
@@ -185,15 +185,27 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | POST | /tasks/parse | QuickAdd → ActionCard task_confirm (`payload.tasks`, `warnings`, `question`); saves nothing | DSH-05 | ✅ |
 | PATCH | /tasks/{id} | TaskUpdate → Task (a `deadline` without a time zone → `422 VALIDATION_ERROR`) | SCH-08 | ✅ |
 | DELETE | /tasks/{id} | → 204 (also deletes its future sessions) | SCH-08 | ✅ |
-| POST | /plans/generate | – → StudyPlan (accepted=false preview, incl. shortfalls); older previews lose their sessions | SCH-04, SCH-05, SCH-07 | ✅ |
-| POST | /plans/{id}/accept | – → StudyPlan (accepted=true; replaces future unlocked sessions); 409 `PLAN_REPLACED` when a newer plan exists | SCH-04 | ✅ |
-| GET | /plans/current | → StudyPlan (latest accepted) or 404 | SCH-01 | ✅ |
+| POST | /plans/generate | – → StudyPlan: plans from now on and **saves** it (accepted=true, version+1), no preview (R44). Plans open tasks and the Books / assets with `schedule` on. `shortfalls` by task, `book_shortfalls` by Book, `confidence` 0–1, `changes` = what moved since the plan before | SCH-04, SCH-05, SCH-07, A05 (WP10) | ✅ |
+| POST | /plans/study-today | – → StudyPlan: the "Study today" button. Opens today when it is a rest day, pulls missions from the next days into today and plans the other days again; makes the first plan when there is none | A05 R7 (WP10) | ✅ |
+| POST | /plans/{id}/accept | – → StudyPlan: puts a plan drafted in the **chat** into the schedule; a plan already in use is returned as it is; 409 `PLAN_REPLACED` when the plan changed since the draft. Goes away with the butler (WP16) | SCH-04, CHT-02 | ✅ |
+| GET | /plans/current | → StudyPlan in use, or 404. `changes` + `changed_at`: what the last automatic replan moved and when | SCH-01, A05 R44 | ✅ |
 | GET | /sessions?start=YYYY-MM-DD&end=YYYY-MM-DD | → list[StudySession] of the current plan | SCH-01 | ✅ |
 | POST | /sessions | SessionCreate → StudySession (manually create a session; `TASK_DONE` 400 for a done task, `SESSION_CONFLICT` 409 when the time breaks a scheduling rule) | SCH-01 | ✅ |
-| PATCH | /sessions/{id} | SessionUpdate → StudySession | SCH-06, SCH-09, SCH-10 | ✅ |
+| PATCH | /sessions/{id} | SessionUpdate → StudySession; also for sessions of a Book (`task_id` null). A moved session gets `by_hand` = true: no automatic replan moves it while its work is open and due later | SCH-06, SCH-09, SCH-10, A05 R36 | ✅ |
 | DELETE | /sessions/{id} | → 204 (deletes an individual study session) | SCH-01 | ✅ |
-| GET | /dashboard/today | → TodayView | DSH-01, DSH-02 | ✅ |
+| GET | /dashboard/today | → TodayView; `rest_day` = true on a rest day (show "Study today"). The first visit of a day plans again what was not done, and fills a day without missions | DSH-01, DSH-02, A05 R6, R38 | ✅ |
 | GET | /dashboard/next | → StudySuggestion (`kind`: session / task / plan / outside_free_time / nothing) | DSH-03 | ✅ |
+
+**Automatic replans (A05, R44, R56; seam S10 `planner.service.replan`).** Once a student has a plan,
+these requests fit it to the change, in place (same plan id and version, sessions that stay or move
+keep their ids), and `GET /plans/current` says what moved: a task is created, deleted, or edited in
+something the planner reads; free time; study preferences other than the look; a session marked missed,
+partial, or with another time than planned; a Course archived or opened again; a scheduled Book or
+asset. Today's missions stay and new sessions start tomorrow, unless a deadline needs today. When all
+of today's sessions are done, the next ones come forward (R37). `PlanChange.reason` is one of
+`new_plan`, `new_day`, `task_changed`, `free_time_changed`, `settings_changed`, `session_marked`,
+`day_done`, `study_today`, `book_changed`, `course_changed`. Drag, lock, adding and deleting a
+session start no replan.
 
 ## Library & retrieval (owner: member 3)
 
@@ -279,7 +291,7 @@ module endpoint** with the card's payload. One write path per object.
 | `type` | `payload` | Button → endpoint |
 |---|---|---|
 | task_confirm | `{"tasks": [TaskCreate, ...], "warnings": [str]}` | "Save" → `POST /tasks` per task, then `POST /plans/generate` |
-| plan_preview | `{"plan": StudyPlan}` (accepted=false) | "Add to schedule" → `POST /plans/{id}/accept` |
+| plan_preview | `{"plan": StudyPlan}` (accepted=false, a draft made by the chat) | "Add to schedule" → `POST /plans/{id}/accept` |
 | exam_settings | `{"exam": ExamCreate, "warnings": [str]}` (fields editable on the card) | "Create" → `POST /exams` |
 | task_update | `{"op": "task_done" \| "task_deadline" \| "task_priority", "task": Task, "changes": {status \| deadline \| priority}}` | "Confirm" → `PATCH /tasks/{id}` with `changes` (CHT-02, SCH-08) |
 | task_delete | `{"task": Task, "sessions": int}` (future planned sessions removed too) | "Delete" → `DELETE /tasks/{id}` (CHT-02, SCH-08) |
