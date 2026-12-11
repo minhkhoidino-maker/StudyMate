@@ -8,20 +8,20 @@
 |---|---|
 | **Baton** | **Khoa** (Claude Code, Opus 5.5), working since 2026-12-11 17:00. Khôi may take over: agree in chat first, then change this line |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP08 done — `c27f9a5` — 2026-12-11 17:35 |
-| **WP in progress** | WP09 stars + milestones |
+| **Last checkpoint** | WP09 done — `af3ab8d` — 2026-12-11 17:57 |
+| **WP in progress** | WP10 planner part 1 (not started) |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–08 done by 17:35; the plan's target was WP04–07 by 2026-12-12 02:00 |
+| **On the timeline?** | ahead: WP01–09 done by 17:57 |
 
 ## WP in progress: checklist
-WP09 — Stars + milestones: A15 + A04 (plan section 4, WP09). Specs: `docs/v2/04 Algorithms/` A15, A04 and `02 Core objects/Star.md`. Coins and the shop (`src/progress/rewards.py`, `shop.py`) stay until WP20.
-- [ ] A15 (pure) `src/progress/star_rules.py`: assets, answers, exams, missions, weak cleared, daily caps
-- [ ] A04 (pure) `src/progress/milestones.py`: thresholds 25 / 60 / 90 %, blend, labels, streak with rest days
-- [ ] Seam S8 `stars.award` writes StarEvent; call it from assets, answers, exams, missions, weak cleared; same question within a day gives nothing
-- [ ] Thresholds stored per student (Alembic migration), monthly job; `GET /progress/stars`
-- [ ] Persona simulator `eval/v2/a15_personas.py`, report `eval/v2/reports/A15.md`
-- [ ] Tests, `docs/api.md`, changelog
-- [ ] Commit, push, WP09 → done, WP10 → doing with its checklist
+WP10 — Planner part 1 (plan section 4, WP10). Specs: `docs/v2/04 Algorithms/` A05 and the Schedule note. Keep drag and drop, resize, lock and the free-time grid working; keep the 10 scheduler invariants green. Nothing is written yet.
+- [ ] Seam S5: work comes from chosen Books / assets, minutes left from S4
+- [ ] R20–R26: not the same subject back to back, `SAME_COURSE_AFFINITY` removed
+- [ ] R34 spare room 20 %; R6 / R7 rest days and "Study today"; R13 non-stop limit; R14 shorter sessions for hard material
+- [ ] Remove plan preview / accept and `next_suggestion` (DSH-03); the frozen tests this touches: only those ADR 0020 lists, each named in the LOGBOOK row
+- [ ] Seam S10 `replan(..., start="tomorrow")`, automatic, says what moved (R44, R56)
+- [ ] Tests, benchmark + report, `docs/api.md`, `docs/planner.md`, changelog
+- [ ] Commit, WP10 → done, WP11 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -35,8 +35,8 @@ WP09 — Stars + milestones: A15 + A04 (plan section 4, WP09). Specs: `docs/v2/0
 | 06 | A01 measure + A10 blend + A21 part 1 | done | `b0eccf3` | pure: `measure.py`, `blend.py`, `effort.py`; database: `measuring.py`; report `eval/v2/reports/A01.md` |
 | 07 | Answer pipeline: A16 + A21 part 2 + A08 | done | `6c5b59b` | `src/practice/` (luck, mastery, answers, comparison), `src/progress/mastery.py`; report `eval/v2/reports/A08.md`. Left: `best_streak` still there (→ WP20, see Questions), AI check of A08 not built |
 | 08 | A07 questions + exams from Books + A09 | done | `c27f9a5` | `src/exams/` generator, templates, difficulty, from_books; report `eval/v2/reports/A07.md`. `fallback.py` is now A07's cloze step. Left: AI's own opinion of the exam level (shadow) not built |
-| 09 | A15 stars + A04 milestones | doing | | |
-| 10 | Planner part 1 | todo | | |
+| 09 | A15 stars + A04 milestones | done | `af3ab8d` | `src/progress/` star_rules, milestones, stars; report `eval/v2/reports/A15.md`. `ASSET_K` is 10, not 1: A01 minutes are reading time. Farming with pasted notes and ticked missions still beats a normal student (not a focused one). Coins stay until WP20 |
+| 10 | Planner part 1 | doing | | |
 | 11 | Planner part 2 | todo | | |
 | 12 | A06 task link + A22 study time + A18 progress | todo | | + timetable import that creates Courses (lead, 2026-12-11) |
 | 13 | A02 organize + A19 retrieval | todo | | |
@@ -89,3 +89,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 16:50 | Khoa (Claude Code) | next runner (Khoa after 17:00, or Khôi) | WP06 done; WP07 checklist written, not started | `b0eccf3` | full suite green after WP06 (1496 passed, 5 skipped, 11 min); ruff clean | WP07 checklist, first item: read `src/exams/grading.py` and `mastery.py` | `stars.award` now gets `effort_factor` (WP09 must multiply by it); confidence of A01 stays at 0.5 or less until WP12 gives real study time: pass it to `measure(time_factor=, timed=)` there; the editor should send `editing_seconds` |
 | 2026-12-11 17:20 | Khoa (Claude Code) | (same runner, continues) | WP07 done; WP08 started | `6c5b59b` | Full pytest with the stub: 1518 passed, 5 skipped | WP08 checklist | a question without a source asset is logged but changes no mastery; `sure` still works next to the new `certainty`; the frozen weak-topics test was not changed |
 | 2026-12-11 17:35 | Khoa (Claude Code) | (same runner, continues) | WP08 done; WP09 started | `c27f9a5` | Full pytest with the stub: 1539 passed, 5 skipped; ruff clean | WP09 checklist | exams from Library files keep the old AI-first way; `Source.file_id` can be null now (asset sources) |
+| 2026-12-11 17:57 | Khoa (Claude Code) | Khoa, new chat (Claude Code) | WP09 done; WP10 not started | `af3ab8d` | Full pytest with the stub: 1552 passed, 5 skipped; ruff clean; migration up / down / up on a temporary SQLite file | WP10 checklist | WP07–09 are committed locally, **not pushed**: each push needs Khoa's word. Full pytest takes 12 minutes, run it in the background. Run `python -m ruff check .` before `git commit`, not chained with a second commit |
