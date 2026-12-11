@@ -1,0 +1,4 @@
+# Obsidian per-user state (the vault settings above it are shared)
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/

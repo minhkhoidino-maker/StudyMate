@@ -4,6 +4,13 @@ This file is the contract for the whole team. Claude, ChatGPT/Codex, Gemini, Cop
 humans all follow it. If a rule here conflicts with what an AI tool "would normally do", this file
 wins. If something you need is not covered, **stop and ask the lead**. Don't guess.
 
+> **StudyMate v2 rebuild (from 2026-12-11, [ADR 0020](docs/decisions/0020-studymate-v2.md)).**
+> AI sessions working on v2 start with [docs/v2/INSTRUCTIONS.md](docs/v2/INSTRUCTIONS.md) and the
+> beacon [docs/v2/BEACON.md](docs/v2/BEACON.md). The v2 description (Obsidian vault) is in
+> [docs/v2/](docs/v2/). Where ADR 0020 changes a rule below (integration branch `v2` instead of a
+> PR per use case, own-words confirmation in the butler instead of a confirm button, graded work
+> allowed, new folders and owners, frozen tests it lists), ADR 0020 wins.
+
 **Read before any work:** this file → [docs/use-cases.md](docs/use-cases.md) (what to build) →
 [docs/architecture.md](docs/architecture.md) (how it fits) → [docs/api.md](docs/api.md) → the doc
 for your area (planner.md, database.md, ai-integration.md, frontend-design.md, evaluation.md).
