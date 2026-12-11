@@ -42,7 +42,7 @@ deadline: 2026-12-12 22:00
 | **09** | P | 1.5 h | **Stars (A15) + milestones (A04)** | 06, 07 | [[Star]], [[A15 Star rewards]], [[A04 Star milestones]] |
 | **10** | P | 2 h | **Planner part 1 (A05)**: Books/assets as work, mixing rules, spare room, rest days, automatic replans | 06 | [[Scheduling algorithm]], [[A05 Scheduling]] |
 | **11** | P | 2 h | **Planner part 2 (A05)**: deadline risk + rule breaking, lesson-hour exams, R36, R57, review missions, milestone load factor | 10 | same as 10 |
-| **12** | K+P | 1.5 h | **Task ↔ Book (A06) + study time (A22) + Daily/Weekly (A18)** | 10 | [[A06 Task understanding]], [[Task and Book link]], [[A22 Study time counting]], [[A18 Progress aggregation]], [[Q3 Progress]] |
+| **12** | K+P | 2 h | **Task ↔ Book (A06) + study time (A22) + Daily/Weekly (A18) + timetable import → Courses** | 10 | [[A06 Task understanding]], [[Task and Book link]], [[A22 Study time counting]], [[A18 Progress aggregation]], [[Q3 Progress]] |
 | **13** | K | 1.5 h | **Organize (A02) + retrieval over assets (A19)** | 06 | [[A02 Organize and connect]], [[A19 Chat context retrieval]] |
 | **14** | K | 2.5 h | **Lecture module (A12)** incl. unit quiz, cram drill, guided solving moved from chat | 07, 13 | [[Lecture]], [[A12 Lecture pattern]] |
 | **15** | P | 2 h | **Quiz game "Luyện liên tục" (A14, FSRS)** + spaced-repetition review missions | 08, 11 | [[Quiz game]], [[A14 Question picker]] |
@@ -119,6 +119,7 @@ deadline: 2026-12-12 22:00
 ### WP12 — A06 + A22 + A18
 - A06 in `src/books/` (uses `quick_add.py`, `retrieval/search.py`): task → Book/asset link, effort, unlinked + retry (lazy job), user links never changed.
 - A22 study time (focus timer, missions, exams, quiz; no double counting). A18 Daily / Weekly / streak / habit profile / needs-review flag / 20:00 low-day reminder.
+- **Timetable import → Courses** (lead, 2026-12-11; there was no import in the code): an endpoint that takes the class timetable as CSV or a form (rows: weekday, start, end, Course code/name, room) → creates the class slots of the free-time grid **and the Courses they name** (reuse an active Course with the same code, case and spaces ignored; never touch archived ones); returns what was created; tests for duplicates, bad rows (422 with the row number) and the 409 `MOVE_REJECTED` rule of the free-slot endpoints.
 
 ### WP13 — A02 + A19
 - A02: related assets, suggested arrows (added directly), layout with Undo, key terms, graph-view data.

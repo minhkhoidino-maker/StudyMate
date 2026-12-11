@@ -40,7 +40,7 @@ WP05 — File → Book (A13) + web course → Book (plan section 4, WP05). Spec:
 | 09 | A15 stars + A04 milestones | todo | | |
 | 10 | Planner part 1 | todo | | |
 | 11 | Planner part 2 | todo | | |
-| 12 | A06 task link + A22 study time + A18 progress | todo | | |
+| 12 | A06 task link + A22 study time + A18 progress | todo | | + timetable import that creates Courses (lead, 2026-12-11) |
 | 13 | A02 organize + A19 retrieval | todo | | |
 | 14 | Lecture module | todo | | |
 | 15 | Quiz game (FSRS) | todo | | Khoa: push `m4/schema-flashcards`, `m4/exm-14-fsrs` first if they exist |
@@ -71,7 +71,7 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 ## Questions asked and answers (newest last)
 | When | Who asked | Question | Answer |
 |---|---|---|---|
-| 2026-12-11 | Khôi's AI (WP03) | The vault says "importing the class timetable also creates the Courses it names", but the code has **no timetable import** (only the free-time grid, where a class slot's `label` is a room or note, not a Course name). Build a CSV/form timetable import that creates Courses, and in which WP? | open — ask the lead |
+| 2026-12-11 | Khôi's AI (WP03) | The vault says "importing the class timetable also creates the Courses it names", but the code has **no timetable import** (only the free-time grid, where a class slot's `label` is a room or note, not a Course name). Build a CSV/form timetable import that creates Courses, and in which WP? | **Lead (2026-12-11): build it in WP12.** Added to the plan's WP12 section |
 
 ## Hand-off log (newest last)
 | When | From | To | WP + checklist position | Last commit | Tests | Exact next step | Traps |
