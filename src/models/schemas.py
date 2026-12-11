@@ -2606,6 +2606,21 @@ class BookMember(Schema):  # v2.0: a classmate in a shared Book (the owner is Bo
     joined_at: datetime
 
 
+class BookCard(Schema):  # v2.2: the closed Book as a "description paper" (Dashboard, Books tab)
+    book: Book
+    course_code: str
+    course_name: str
+    course_color: str
+    assets_count: int = Field(0, ge=0)
+    assets_done: int = Field(0, ge=0)
+    percent_studied: float = Field(0, ge=0, le=100)  # assets marked done / assets
+    minutes_left: float = Field(0, ge=0)  # A01 completion minutes of the unfinished assets
+    stars: float = Field(0, ge=0)  # stars this student earned in the Book (private)
+    linked_tasks: int = Field(0, ge=0)  # A06
+    scheduled: bool = False  # this student's schedule choice
+    members_count: int = Field(0, ge=0)  # 0 = not shared
+
+
 # --- Assets ---
 
 

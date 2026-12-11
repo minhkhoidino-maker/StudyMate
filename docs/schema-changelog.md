@@ -3,6 +3,14 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.2, 2026-12-11 (Khôi, lead, with Claude Code): Book card (WP03)
+
+Additive, no table change.
+
+| Change | Why |
+|---|---|
+| `BookCard` | The closed Book as a "description paper" on the Dashboard and the Course's Books tab: Course, assets count and % studied, study time left (A01), the student's own stars (private), linked tasks (A06), scheduled or not, members when shared (Book note, answer sheet #10) |
+
 ## v2.1, 2026-12-11 (Khôi, lead, with Claude Code): referee results (WP02)
 
 Additive, no table change.
