@@ -6,23 +6,22 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | **Khoa** (Claude Code, Opus 5.5), paused 2026-12-11 16:50 at the token limit (resets 17:00). Khôi may take over: agree in chat first, then change this line |
+| **Baton** | **Khoa** (Claude Code, Opus 5.5), working since 2026-12-11 17:00. Khôi may take over: agree in chat first, then change this line |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP06 done — `b0eccf3` — 2026-12-11 16:50 |
-| **WP in progress** | WP07 answer pipeline (checklist ready, no code yet) |
+| **Last checkpoint** | WP07 done — `6c5b59b` — 2026-12-11 17:20 |
+| **WP in progress** | WP08 questions + exams from Books |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–06 done by 16:50; next target WP04–07 by 2026-12-12 02:00 |
+| **On the timeline?** | ahead: WP01–07 done by 17:20; the plan's target was WP04–07 by 2026-12-12 02:00 |
 
 ## WP in progress: checklist
-WP07 — Answer pipeline: A16 + A21 part 2 + A08 (plan section 4, WP07). Specs: `docs/v2/04 Algorithms/` A16, A08, A21 (part 2). Written new from the vault, not from the old branches (Khoa, 2026-12-11).
-- [ ] Read first: `src/exams/grading.py`, `src/exams/mastery.py` and who calls it, `AnswerLog` / `MasteryState` in `schemas.py` and `tables.py`, `tests/exams/test_frozen_weak_topics.py`, decision D14
-- [ ] A16: comparison graded panel by panel against the reference panel; Sure / Not sure / Don't know; `best_streak` removed
-- [ ] A21 part 2 (pure): rapid guess, maybe luck, don't know → flags and a credit weight
-- [ ] A08 (pure): Elo update, question difficulty, forgetting, weak / strong, confidence; keep the old mean-of-10 as the benchmark baseline
-- [ ] Seam S7 `src/practice/answers.py` `record_answer(...)`, the only door for graded answers (exams use it too) → flags → A08 → `stars.award`; seam S9 `weak_topics(...)`
-- [ ] The frozen weak-topics test: change only what ADR 0020 allows, list it in the LOGBOOK row
-- [ ] Tests, benchmark `eval/v2/reports/A08.md`, `docs/api.md`, changelog if a shape changes
-- [ ] Commit, push, WP07 → done, WP08 → doing with its checklist
+WP08 — Exams from Books: A07 + A09 (plan section 4, WP08). Specs: `docs/v2/04 Algorithms/` A07, A09 and `03 Features/Exam module.md`. Exams from Library files keep their own path until the Library goes.
+- [ ] A07 (pure) `src/exams/generator.py`: own quiz items / cards / panels, definitions, cloze, calculation templates, wrong options by PMI, over-generate + rank
+- [ ] A09 (pure) `src/exams/difficulty.py`: question → exam level → `star_value`, contradiction block, first Elo of a new question
+- [ ] `src/exams/from_books.py`: sources = Books, whole Course, assets; personalized (weak assets ×2, old mistakes); AI polish through the referee
+- [ ] `POST /exams` takes the new sources; felt level; mistakes of an attempt → quiz / flash-card asset (S3)
+- [ ] Source, why, re-check and "new question" work for questions without a file
+- [ ] Tests, benchmark `eval/v2/reports/A07.md`, `docs/api.md`, changelog
+- [ ] Commit, push, WP08 → done, WP09 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -34,8 +33,8 @@ WP07 — Answer pipeline: A16 + A21 part 2 + A08 (plan section 4, WP07). Specs: 
 | 04 | Assets | done | `262037b` | `src/books/assets.py` + `assets_router.py` |
 | 05 | File → Book + web course → Book | done | `cedd22f` | `src/books/` structure (read) → convert (cut) → upload (save); report `eval/v2/reports/A13.md` |
 | 06 | A01 measure + A10 blend + A21 part 1 | done | `b0eccf3` | pure: `measure.py`, `blend.py`, `effort.py`; database: `measuring.py`; report `eval/v2/reports/A01.md` |
-| 07 | Answer pipeline: A16 + A21 part 2 + A08 | doing | | written new from the vault |
-| 08 | A07 questions + exams from Books + A09 | todo | | |
+| 07 | Answer pipeline: A16 + A21 part 2 + A08 | done | `6c5b59b` | `src/practice/` (luck, mastery, answers, comparison), `src/progress/mastery.py`; report `eval/v2/reports/A08.md`. Left: `best_streak` still there (→ WP20, see Questions), AI check of A08 not built |
+| 08 | A07 questions + exams from Books + A09 | doing | | |
 | 09 | A15 stars + A04 milestones | todo | | |
 | 10 | Planner part 1 | todo | | |
 | 11 | Planner part 2 | todo | | |
@@ -61,9 +60,9 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | S4 `measure` | done (`src/books/measure.py`, with the student's data: `measuring.measure_asset`) |
 | S5 `schedulable_work` | — |
 | S6 `referee.review` | done (`src/referee`) |
-| S7 `record_answer` | — |
+| S7 `record_answer` | done (`src/practice/answers.py`); exams and comparisons use it, pass `commit=False` inside a bigger change |
 | S8 `stars.award` | stub in `src/progress/stars.py` (WP09), already called by assets |
-| S9 `weak_topics` | — |
+| S9 `weak_topics` | done (`src/progress/mastery.py`); the old name-based weak topics stay for the dashboard and the weak-topic exam until WP11/WP12 |
 | S10 `replan` | stub |
 | S11 butler catalogue | — |
 
@@ -75,6 +74,7 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 | Khoa's AI (WP05) | Khoa wants to keep the schedule's plan preview ("plan changed" bar); ADR 0020 / R44 remove it. Which one wins? | **Khoa (2026-12-11): follow the v2 plan** — the preview is removed (R44), replans are automatic and say what moved; drag, lock and the free-time grid stay |
 | 2026-12-11 | Khoa | Reuse the code of the old m2/m4 branches (BKT, flash cards, FSRS …) in v2? | No: v2 code is written new from the vault, to avoid conflicts. The "push old branches first" notes of WP07 / WP15 no longer apply |
 | 2026-12-11 | Khoa's AI (WP06) | A21 says an asset that does not fit its Book's topic earns no stars. A new topic in a Book looks the same, so it would punish real work. Built as a note only (`off_topic`), stars stay. OK? | open — ask the lead |
+| 2026-12-11 | Khoa's AI (WP07) | The plan removes `best_streak` in WP07, but the frozen result page still shows it and would print an empty number. Remove it with the other removals in WP20 instead? | waiting for Khôi; kept until WP20 for now |
 
 ## Hand-off log (newest last)
 | When | From | To | WP + checklist position | Last commit | Tests | Exact next step | Traps |
@@ -87,3 +87,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 15:40 | Khôi (Claude Code) | **Khoa** | WP05 not started; checklist ready | (this commit) | full suite green at `511857e` | Khoa: `git fetch origin` → `git switch v2` → `git pull`, then give `docs/v2/INSTRUCTIONS.md` to your AI; start the WP05 checklist | push your old branches `m4/exm-20-bkt-elo`, `m4/schema-flashcards`, `m4/exm-14-fsrs` if they exist (needed in WP07 / WP15); put the team `ANTHROPIC_API_KEY` in your own `.env` (never commit it); delete an old `data/studymate.db` or run `alembic stamp bebb83125cdf` + `alembic upgrade head` |
 | 2026-12-11 16:25 | Khoa (Claude Code) | next runner (Khoa after the limit resets, or Khôi) | WP05 done; WP06 checklist written, not started | `cedd22f` | full suite green after WP05 (1461 passed, 5 skipped, 11 min); ruff clean | WP06 checklist, first item: read `src/books/measure.py` and its caller | run `pip install -r requirements.txt` (openpyxl is new); the parser now lives in `src/books/parsing.py`; the chat card still saves the web course to the Library until the new UI calls `POST /books/from-course`; uploads convert inside the request (about 10 s for a 21-page PDF full of pictures) |
 | 2026-12-11 16:50 | Khoa (Claude Code) | next runner (Khoa after 17:00, or Khôi) | WP06 done; WP07 checklist written, not started | `b0eccf3` | full suite green after WP06 (1496 passed, 5 skipped, 11 min); ruff clean | WP07 checklist, first item: read `src/exams/grading.py` and `mastery.py` | `stars.award` now gets `effort_factor` (WP09 must multiply by it); confidence of A01 stays at 0.5 or less until WP12 gives real study time: pass it to `measure(time_factor=, timed=)` there; the editor should send `editing_seconds` |
+| 2026-12-11 17:20 | Khoa (Claude Code) | (same runner, continues) | WP07 done; WP08 started | `6c5b59b` | Full pytest with the stub: 1518 passed, 5 skipped | WP08 checklist | a question without a source asset is logged but changes no mastery; `sure` still works next to the new `certainty`; the frozen weak-topics test was not changed |
