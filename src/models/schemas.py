@@ -2492,8 +2492,16 @@ class AssetMeasure(Schema):  # v2.0: A01 (+ A10 blend): length → difficulty �
     blended_difficulty_level: float | None = Field(None, ge=1, le=5)  # A10
     blended_length_level: float | None = Field(None, ge=1, le=5)  # A10
     effort_factor: float = Field(1, ge=0, le=1)  # A21 part 1: is the asset real work
+    effort_notes: list[str] = []  # v2.5: why: copy, paste, machine, gibberish, off_topic …
     confidence: float = Field(0, ge=0, le=1)
     measured_at: datetime | None = None
+
+
+class MeasureProposal(Schema):  # v2.5: AI's version of an A01 measurement (A17, shadow mode)
+    difficulty: float = Field(ge=0, le=1)
+    complexity: float = Field(ge=0, le=1)
+    completion_minutes: float = Field(ge=0, le=1440)
+    reason: str = Field("", max_length=500)
 
 
 class UserRating(Schema):  # v2.0: the student's own 5-level rating (Measurements note)
@@ -2637,6 +2645,7 @@ class AssetCreate(Schema):  # v2.0: AST
     protected: bool | None = None  # None → the Book's protected_default
     schedule: bool = False  # schedule this one asset on its own (R21b)
     user_rating: UserRating | None = None
+    editing_seconds: float | None = Field(None, ge=0)  # v2.5: time in the editor (A21 paste check)
 
 
 class AssetUpdate(Schema):  # v2.0
@@ -2646,6 +2655,7 @@ class AssetUpdate(Schema):  # v2.0
     schedule: bool | None = None
     user_rating: UserRating | None = None
     done: bool | None = None  # "% of assets studied" on the Book card
+    editing_seconds: float | None = Field(None, ge=0)  # v2.5: since the last save (A21)
 
     _no_null = field_validator("title", "protected", "schedule", "done")(_not_null)
 

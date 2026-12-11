@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from src.books.measure import measure
+from src.books import measuring
 from src.books.service import get_book_for
 from src.core import jobs
 from src.core.errors import AppError
@@ -118,22 +118,28 @@ def _save_version(db: Session, asset: AssetRow, changed_by: ChangedBy, user_id: 
     )
 
 
-def _measure_and_reward(db: Session, user: UserRow, asset: AssetRow, created: bool) -> None:
+def _measure_and_reward(
+    db: Session,
+    user: UserRow,
+    asset: AssetRow,
+    created: bool,
+    changed_by: ChangedBy = ChangedBy.user,
+    seconds: float | None = None,
+) -> None:
     """Re-measure after every change (A01, S4) and give stars for the work (A15, S8). Stars for
     creating go only to the creator; stars are never taken back (Star note)."""
     before = float((asset.measure or {}).get("completion_minutes", 0) or 0)
-    result = measure(asset, asset_text(asset))
-    if result is not None:
-        asset.measure = result.model_dump(mode="json")
-    after = float((asset.measure or {}).get("completion_minutes", 0) or 0)
+    result = measuring.measure_asset(db, asset, changed_by, seconds)
+    asset.measure = result.model_dump(mode="json")
+    after, effort = result.completion_minutes, result.effort_factor
     if asset.user_id != user.id:
         return
     if created:
-        stars.award(db, user, StarAction.asset_created, {"asset_id": asset.id})
+        done = {"asset_id": asset.id, "effort_factor": effort}
+        stars.award(db, user, StarAction.asset_created, done)
     elif after > before:
-        stars.award(
-            db, user, StarAction.asset_grown, {"asset_id": asset.id, "grew": after - before}
-        )
+        done = {"asset_id": asset.id, "grew": after - before, "effort_factor": effort}
+        stars.award(db, user, StarAction.asset_grown, done)
 
 
 # --- Seam S3: create ---------------------------------------------------------------------------
@@ -167,7 +173,7 @@ def create_asset(
     db.add(asset)
     db.flush()
     _save_version(db, asset, ChangedBy(changed_by), user.id)
-    _measure_and_reward(db, user, asset, created=True)
+    _measure_and_reward(db, user, asset, True, ChangedBy(changed_by), seconds=data.editing_seconds)
     if commit:
         db.commit()
     return asset
@@ -197,7 +203,7 @@ def update_asset(
     """Edit an asset; a change of title or content saves a new version (Asset note). The format
     cannot change (make a new asset instead)."""
     asset = get_asset_for(db, user, asset_id, "edit")
-    changes = body.model_dump(exclude_unset=True)
+    changes = body.model_dump(exclude_unset=True, exclude={"editing_seconds"})
     if "content" in changes and body.content is not None:
         if body.content.format != asset.format:
             raise AppError("VALIDATION_ERROR", "An asset cannot change its format", 422)
@@ -208,12 +214,17 @@ def update_asset(
         field in changes and changes[field] != getattr(asset, field)
         for field in ("title", "content")
     )
+    new_content = "content" in changes and changes["content"] != asset.content
     for field, value in changes.items():
         setattr(asset, field, value)
     if new_version:
         asset.version += 1
         _save_version(db, asset, changed_by, user.id)
-        _measure_and_reward(db, user, asset, created=False)
+        db.flush()
+    if new_content:  # a new title changes nothing to learn (A01 "When it runs")
+        _measure_and_reward(db, user, asset, False, changed_by, body.editing_seconds)
+    elif "user_rating" in changes:
+        measuring.blend_again(db, asset)
     db.commit()
     return asset
 
@@ -368,7 +379,7 @@ def accept_note(db: Session, user: UserRow, asset_id: int, note_id: str) -> Asse
         asset.ai_notes = [n.model_dump(mode="json") for n in notes]
         asset.version += 1
         _save_version(db, asset, ChangedBy.ai, user.id)
-        _measure_and_reward(db, user, asset, created=False)
+        _measure_and_reward(db, user, asset, False, ChangedBy.ai)
         db.commit()
     return asset
 
