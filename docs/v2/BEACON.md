@@ -6,23 +6,23 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | **Khoa** (Claude Code, Opus 5.5), paused 2026-12-11 16:25 near the token limit. Khôi may take over: agree in chat first, then change this line |
+| **Baton** | **Khoa** (Claude Code, Opus 5.5), paused 2026-12-11 16:50 at the token limit (resets 17:00). Khôi may take over: agree in chat first, then change this line |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP05 done — `cedd22f` — 2026-12-11 16:20 |
-| **WP in progress** | WP06 measure + blend + effort (checklist ready, no code yet) |
+| **Last checkpoint** | WP06 done — `b0eccf3` — 2026-12-11 16:50 |
+| **WP in progress** | WP07 answer pipeline (checklist ready, no code yet) |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–05 done by 16:20; next target WP04–07 by 2026-12-12 02:00 |
+| **On the timeline?** | ahead: WP01–06 done by 16:50; next target WP04–07 by 2026-12-12 02:00 |
 
 ## WP in progress: checklist
-WP06 — A01 measure + A10 blend + A21 part 1 (plan section 4, WP06). Specs: `docs/v2/04 Algorithms/` A01, A10, A21 (part 1 only). Written new, not from the old m2/m4 branches (Khoa, 2026-12-11).
-- [ ] Read first: `src/books/measure.py` (stub, seam S4), `_measure_and_reward` in `src/books/assets.py` (its only caller), `AssetMeasure` / `UserRating` in `schemas.py`, `normalize` / `key_words` in `src/exams/grading.py`, weights already in `src/books/convert.py` (`W_FORMULA`, `W_CODE_LINE`, `W_TABLE_CELL`: move them to one place)
-- [ ] A01 in `src/books/measure.py` (pure): units → length → difficulty → complexity → minutes → levels 1–5 + confidence; re-measure after every edit, never on a rename
-- [ ] Decide where the personal time factor and the A10 bias per user are stored: no column exists yet (a table change needs a migration + changelog row)
-- [ ] A10 blend in its own pure module: 1 : 1 start, weight × confidence, bias only from confident measurements; blend again when the student rates
-- [ ] A21 part 1: gibberish, junk, copy of own asset, big paste, made by AI / file → `effort_factor`, stored in the measure and passed to `stars.award`
-- [ ] Referee for A01 in shadow mode (no metric yet). An upload can make 20 assets at once: do not send 20 AI calls in one request
-- [ ] Tests (spec lists them) + small labelled set and report `eval/v2/reports/A01.md`; `docs/api.md` if a response changes
-- [ ] Commit, push, WP06 → done, WP07 → doing with its checklist
+WP07 — Answer pipeline: A16 + A21 part 2 + A08 (plan section 4, WP07). Specs: `docs/v2/04 Algorithms/` A16, A08, A21 (part 2). Written new from the vault, not from the old branches (Khoa, 2026-12-11).
+- [ ] Read first: `src/exams/grading.py`, `src/exams/mastery.py` and who calls it, `AnswerLog` / `MasteryState` in `schemas.py` and `tables.py`, `tests/exams/test_frozen_weak_topics.py`, decision D14
+- [ ] A16: comparison graded panel by panel against the reference panel; Sure / Not sure / Don't know; `best_streak` removed
+- [ ] A21 part 2 (pure): rapid guess, maybe luck, don't know → flags and a credit weight
+- [ ] A08 (pure): Elo update, question difficulty, forgetting, weak / strong, confidence; keep the old mean-of-10 as the benchmark baseline
+- [ ] Seam S7 `src/practice/answers.py` `record_answer(...)`, the only door for graded answers (exams use it too) → flags → A08 → `stars.award`; seam S9 `weak_topics(...)`
+- [ ] The frozen weak-topics test: change only what ADR 0020 allows, list it in the LOGBOOK row
+- [ ] Tests, benchmark `eval/v2/reports/A08.md`, `docs/api.md`, changelog if a shape changes
+- [ ] Commit, push, WP07 → done, WP08 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -33,8 +33,8 @@ WP06 — A01 measure + A10 blend + A21 part 1 (plan section 4, WP06). Specs: `do
 | 03 | Books + Courses | done | `c611fe9` | `src/books/`; timetable import → Courses NOT built (see Questions) |
 | 04 | Assets | done | `262037b` | `src/books/assets.py` + `assets_router.py` |
 | 05 | File → Book + web course → Book | done | `cedd22f` | `src/books/` structure (read) → convert (cut) → upload (save); report `eval/v2/reports/A13.md` |
-| 06 | A01 measure + A10 blend + A21 part 1 | doing | | |
-| 07 | Answer pipeline: A16 + A21 part 2 + A08 | todo | | Khoa: push `m4/exm-20-bkt-elo` first if it exists |
+| 06 | A01 measure + A10 blend + A21 part 1 | done | `b0eccf3` | pure: `measure.py`, `blend.py`, `effort.py`; database: `measuring.py`; report `eval/v2/reports/A01.md` |
+| 07 | Answer pipeline: A16 + A21 part 2 + A08 | doing | | written new from the vault |
 | 08 | A07 questions + exams from Books + A09 | todo | | |
 | 09 | A15 stars + A04 milestones | todo | | |
 | 10 | Planner part 1 | todo | | |
@@ -58,7 +58,7 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | S1 `asset_text` | done (`src/books/assets.py`) |
 | S2 `get_book_for` | done, owner-only (roles in WP17) |
 | S3 `create_asset` | done (`src/books/assets.py`) |
-| S4 `measure` | stub in `src/books/measure.py` (WP06) |
+| S4 `measure` | done (`src/books/measure.py`, with the student's data: `measuring.measure_asset`) |
 | S5 `schedulable_work` | — |
 | S6 `referee.review` | done (`src/referee`) |
 | S7 `record_answer` | — |
@@ -74,6 +74,7 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 | Khoa's AI (WP05) | The A13 diagram says a file added to a Book makes "one asset", Q1 says the dialog creates an Asset. A long file as one asset breaks `PIECE_MAX`, so `into_book` makes one asset per piece. OK? | **Khoa (2026-12-11), passing on Khôi's answer: split a long file into several assets.** Already built that way |
 | 2026-12-11 | Khoa's AI (WP05) | Khoa wants to keep the schedule's plan preview ("plan changed" bar); ADR 0020 / R44 remove it. Which one wins? | **Khoa (2026-12-11): follow the v2 plan** — the preview is removed (R44), replans are automatic and say what moved; drag, lock and the free-time grid stay |
 | 2026-12-11 | Khoa | Reuse the code of the old m2/m4 branches (BKT, flash cards, FSRS …) in v2? | No: v2 code is written new from the vault, to avoid conflicts. The "push old branches first" notes of WP07 / WP15 no longer apply |
+| 2026-12-11 | Khoa's AI (WP06) | A21 says an asset that does not fit its Book's topic earns no stars. A new topic in a Book looks the same, so it would punish real work. Built as a note only (`off_topic`), stars stay. OK? | open — ask the lead |
 
 ## Hand-off log (newest last)
 | When | From | To | WP + checklist position | Last commit | Tests | Exact next step | Traps |
@@ -85,3 +86,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 15:35 | Khôi (Claude Code) | next runner | WP04 done; WP05 checklist written, not started | `262037b` | full suite green after WP04; ruff clean | WP05 checklist, first item: read src/library/parsing.py | create_asset accepts enum or plain string for created_by / changed_by; asset measure stays empty until WP06 (card shows 0 min); stars.award is called on create/grow but gives nothing until WP09; open question about the timetable import is still in Questions |
 | 2026-12-11 15:40 | Khôi (Claude Code) | **Khoa** | WP05 not started; checklist ready | (this commit) | full suite green at `511857e` | Khoa: `git fetch origin` → `git switch v2` → `git pull`, then give `docs/v2/INSTRUCTIONS.md` to your AI; start the WP05 checklist | push your old branches `m4/exm-20-bkt-elo`, `m4/schema-flashcards`, `m4/exm-14-fsrs` if they exist (needed in WP07 / WP15); put the team `ANTHROPIC_API_KEY` in your own `.env` (never commit it); delete an old `data/studymate.db` or run `alembic stamp bebb83125cdf` + `alembic upgrade head` |
 | 2026-12-11 16:25 | Khoa (Claude Code) | next runner (Khoa after the limit resets, or Khôi) | WP05 done; WP06 checklist written, not started | `cedd22f` | full suite green after WP05 (1461 passed, 5 skipped, 11 min); ruff clean | WP06 checklist, first item: read `src/books/measure.py` and its caller | run `pip install -r requirements.txt` (openpyxl is new); the parser now lives in `src/books/parsing.py`; the chat card still saves the web course to the Library until the new UI calls `POST /books/from-course`; uploads convert inside the request (about 10 s for a 21-page PDF full of pictures) |
+| 2026-12-11 16:50 | Khoa (Claude Code) | next runner (Khoa after 17:00, or Khôi) | WP06 done; WP07 checklist written, not started | `b0eccf3` | full suite green after WP06 (1496 passed, 5 skipped, 11 min); ruff clean | WP07 checklist, first item: read `src/exams/grading.py` and `mastery.py` | `stars.award` now gets `effort_factor` (WP09 must multiply by it); confidence of A01 stays at 0.5 or less until WP12 gives real study time: pass it to `measure(time_factor=, timed=)` there; the editor should send `editing_seconds` |
