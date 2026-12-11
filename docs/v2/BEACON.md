@@ -8,20 +8,19 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP15 done — `cd94260` — 2026-12-11 22:05 |
-| **WP in progress** | WP16 Butler (not started) |
+| **Last checkpoint** | WP16 done — `cbceddc` — 2026-12-11 23:30 |
+| **WP in progress** | WP17 Sharing |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–15 done by 22:05 (target 13–17 by 16:00 tomorrow) |
+| **On the timeline?** | ahead: WP01–16 done by 23:30 (target 13–17 by 16:00 tomorrow) |
 
 ## WP in progress: checklist
-WP16 — Butler (plan section 4, WP16). Specs: `04 Algorithms/A20`, `03 Features/Chat module.md`, D10 (off without AI), D14 (refusal evals). Nothing written yet.
-- [ ] Read `src/chat/`, `src/orchestrator/` (routing rules), `src/planner/chat_actions.py` (first catalogue actions) and the frozen chat tests before touching anything
-- [ ] New `src/butler/`: seam S11 catalogue (name + args schema + `dry_run` + `apply` + `undo`), first actions from `chat_actions.py` (move / skip session, add task, task done / deadline / priority) + `set_rest_day`, `change_setting`, `create_asset`, `start_lecture`, `start_quiz`
-- [ ] Flow: intent rules first (AI when unsure) → targets → plan (max 20 actions) → every action dry-run → plan text → own-words reply (rules for clear yes / no, AI for "ok but …") → live run, one action at a time, undo record each → Stop + Undo → `ButlerAction` history; never delete Books / assets except its own creations in that chat
-- [ ] Off without AI (D10): the butler answers that it is off, like Claude out of tokens; the pages keep working
-- [ ] Books-first answers with citations (asset passages, A19); graded work allowed + a learn nudge (**REWRITE** `src/safeguards/policy.py`); ~32 refusal eval cases updated (D14); suggestion triggers; CHT-10/11/12 removed
-- [ ] Frozen chat tests: change only those ADR 0020 lists (D14), with the reason in the LOGBOOK row
-- [ ] Tests, docs, changelog, LOGBOOK, commit, WP16 → done, WP17 → doing with its checklist
+WP17 — Sharing (plan section 4, WP17). Spec: `02 Core objects/Book.md` "Sharing — edit together". Draft written, not wired: `src/books/sharing.py` (roles, invite, set role, remove / leave, hand-over to the longest editor, account deletion hook, member's own schedule choice).
+- [ ] Error codes `ALREADY_MEMBER` 409, `NO_EDITOR` 409 in docs/api.md (the frozen error-code test fails until they are)
+- [ ] Seam S2 with roles: `get_book_for` uses `sharing.allowed` (view: any member, edit: owner + editors, owner: owner); `list_books` shows member Books; every `BookRow.user_id == user.id` read check (13 places: assets, search, quiz pool, lecture, planner S5, butler…) becomes "visible to the user" where a member should see it, owner-only where it must stay
+- [ ] Each member separately: S5 schedules a shared Book for a member when their own `BookMember.schedule` is on; stars, progress, weak points stay per user; stars for creating an asset only to its creator (already)
+- [ ] A shared lecture (`scope` shared) is visible to the Books' members; a personal one only to its maker
+- [ ] `delete_account` hands shared Books to the longest-standing editor first
+- [ ] Routes `/books/{id}/members…`, tests (roles, viewer cannot edit, hand-over, account deletion, member schedule, another student still 404), docs, changelog, LOGBOOK, commit, WP17 → done, WP18 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -42,8 +41,8 @@ WP16 — Butler (plan section 4, WP16). Specs: `04 Algorithms/A20`, `03 Features
 | 13 | A02 organize + A19 retrieval | done | `ef5bfda` | `src/books/organize.py`, `src/retrieval/assets.py`; `GET /assets/search`; chat merges asset passages. Left: A02 benchmark (hand-labelled Books, WP21); AI check is shadow only |
 | 14 | Lecture module | done | `7723a6f` | `src/lecture/` (pattern, service, router), `/lectures`, `/lessons/{id}`, `/units/{id}/quiz`. Old chat lesson mode NOT moved: it goes with the WP20 removals (its frozen tests untouched). Left: "next" arrows on the whiteboard, AI refining assets on copies, AI order check |
 | 15 | Quiz game (FSRS) | done | `cd94260` | `src/practice/{fsrs,picker,quiz,quiz_router}.py`, `/quiz…`; due cards → review missions `cards:{book}`. Left: per-question timer is only a flag (the UI times it); quiz answers feed readiness through mastery only; AI help in making sessions not used (rules only) |
-| 16 | Butler | doing | | |
-| 17 | Sharing | todo | | |
+| 16 | Butler | done | `cbceddc` | `src/butler/` (catalogue S11, service, router), `/butler…`; graded work allowed (policy rewrite); frozen + eval changes per D14 / D23 listed in LOGBOOK row 201. Old chat cards (CHT-02) stay until WP20; CHT-10/11/12 removal moved to WP20. Left: AI-written plan descriptions (template now), suggestion on/off switch |
+| 17 | Sharing | doing | | |
 | 18 | Live co-editing (soft lock + CRDT) | todo | | |
 | 19 | OCR (PaddleOCR + VietOCR) | todo | | |
 | 20 | A23 notifications + removals | todo | | show the removal list to the human first |
@@ -64,7 +63,7 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | S8 `stars.award` | done (`src/progress/stars.py`) |
 | S9 `weak_topics` | done (`src/progress/mastery.py`); the planner uses it for reviews (WP11); the old name-based weak topics stay for the dashboard and the weak-topic exam until WP12 |
 | S10 `replan` | done (`src/planner/service.py`): `replan(db, user, PlanReason.x, start="tomorrow")` after your commit; None when there is no plan yet. After a change to a Book call `books.service.follow_plan` |
-| S11 butler catalogue | — |
+| S11 butler catalogue | done (`src/butler/catalogue.py`): `register(Action(name, args, dry_run, apply, undo, describe))` |
 
 ## Questions asked and answers (newest last)
 | When | Who asked | Question | Answer |
@@ -101,3 +100,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 21:50 | Khôi (Claude Code) | (same runner, continues) | WP13 done; WP14 started | `ef5bfda` | Full pytest with the stub: 1769 passed, 5 skipped; ruff clean | WP14 checklist, first item | every asset save now re-indexes its passages (`_save_version` → `index_asset`); a new asset gets suggested arrows; `board.undo` is stored in the Book's JSON and never returned |
 | 2026-12-11 21:55 | Khôi (Claude Code) | (same runner, continues) | WP14 done; WP15 started | `7723a6f` | Full pytest with the stub: 1783 passed, 5 skipped; ruff clean | WP15 checklist, first item | `schedulable_work` now ends with `lecture.service.as_work` (a scheduled lecture replaces its Books' work item); the lecture rebuild is a lazy job |
 | 2026-12-11 22:05 | Khôi (Claude Code) | next runner | WP15 done; WP16 checklist written, not started | `cd94260` | Full pytest with the stub: 1793 passed, 5 skipped; ruff clean | WP16 checklist, first item: read `src/chat/`, `src/orchestrator/`, `src/planner/chat_actions.py` | WP16 touches many frozen chat tests: change only those ADR 0020 lists. New since WP12: lazy jobs `planner.first_plan`, `a06_retry`, `a18_*`, `a02_ai_check`, `a19_index`, `lecture.rebuild`, `quiz.prepare` |
+| 2026-12-11 23:30 | Khôi (Claude Code) | (same runner, continues) | WP16 done; WP17 started | `cbceddc` | Full pytest with the stub: 1809 passed, 5 skipped; ruff clean | WP17 checklist, first item | graded work is no longer declined anywhere (only live-exam cheating); `src/books/sharing.py` is an uncommitted draft whose two error codes break the frozen error-code test until documented |
