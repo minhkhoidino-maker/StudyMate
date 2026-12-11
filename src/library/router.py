@@ -6,12 +6,11 @@ from sqlalchemy.orm import Session
 
 from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
-from src.core.config import get_settings
+from src.books.files import max_upload_bytes, storage_usage
 from src.db import get_db
 from src.library import service
 from src.models.schemas import (
     IMAGE_FILE_TYPES,
-    MAX_FILE_BYTES,
     AiFeature,
     FileCheatSheet,
     FileCheatSheetUpdate,
@@ -85,8 +84,7 @@ async def upload_file(
 ) -> StoredFileRow:
     """Upload a file; it is processed in the background (LIB-01, LIB-02)."""
     service.file_type_of(file.filename or "")
-    limit = min(MAX_FILE_BYTES, get_settings().MAX_FILE_MB * 1024 * 1024)
-    data = await file.read(limit + 1)  # never read more than one byte past the limit
+    data = await file.read(max_upload_bytes() + 1)  # never read more than one byte past the limit
     row = service.save_upload(db, user, file.filename or "", data, folder_id, course_id)
     background.add_task(service.process_file, row.id)
     return row
@@ -231,7 +229,7 @@ def get_storage_usage(
     user: UserRow = Depends(current_user), db: Session = Depends(get_db)
 ) -> StorageUsage:
     """Storage used vs quota (LIB-09)."""
-    return service.storage_usage(db, user)
+    return storage_usage(db, user)
 
 
 @router.get("/chunks/{chunk_id}", response_model=Source)

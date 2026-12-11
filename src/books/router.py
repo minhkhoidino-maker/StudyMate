@@ -1,12 +1,24 @@
 """Books API routes (v2, ADR 0020). Owner: Khôi (Knowledge track). Contract: docs/api.md "Books"."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy.orm import Session
 
+from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
-from src.books import service
+from src.books import files, service
+from src.books import upload as upload_service
 from src.db import get_db
-from src.models.schemas import Book, BookCard, BookCreate, BookStatus, BookUpdate
+from src.models.schemas import (
+    AiFeature,
+    Book,
+    BookCard,
+    BookCreate,
+    BookStatus,
+    BookUpdate,
+    BookUpload,
+    CourseBookCreate,
+    UploadMode,
+)
 from src.models.tables import BookRow, UserRow
 
 router = APIRouter(tags=["books"])
@@ -18,6 +30,38 @@ def create_book(
 ) -> BookRow:
     """Create an empty Book; no Course → the Unsorted Course (BOOK)."""
     return service.create_book(db, user, body)
+
+
+@router.post(
+    "/books/upload",
+    response_model=BookUpload,
+    status_code=201,
+    dependencies=[Depends(ai_feature(AiFeature.library))],  # SET-05: count AI use
+)
+def upload_file(
+    file: UploadFile = File(...),
+    mode: UploadMode = Form(UploadMode.new_book),
+    book_id: int | None = Form(None),
+    asset_id: int | None = Form(None),
+    course_id: int | None = Form(None),
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """A file → a new Book, new assets in a Book, or more of one asset (A13, WP05)."""
+    name = file.filename or ""
+    files.book_file_type(name)
+    data = file.file.read(files.max_upload_bytes() + 1)  # never more than one byte past the limit
+    return upload_service.upload(db, user, name, data, mode, book_id, asset_id, course_id)
+
+
+@router.post("/books/from-course", response_model=BookUpload, status_code=201)
+def save_course(
+    body: CourseBookCreate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Save a web course as a Book, one asset per chapter (A13, CHT-16, WP05)."""
+    return upload_service.book_from_course(db, user, body)
 
 
 @router.get("/books", response_model=list[Book])

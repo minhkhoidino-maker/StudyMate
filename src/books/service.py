@@ -12,10 +12,11 @@ from typing import Literal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from src.books.files import book_file_paths, unlink_all
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import utcnow
-from src.models.schemas import BookCard, BookCreate, BookStatus, BookUpdate
+from src.models.schemas import BookCard, BookCreate, BookSource, BookStatus, BookUpdate
 from src.models.tables import (
     AssetRow,
     BookMemberRow,
@@ -135,15 +136,22 @@ def refresh_status(db: Session, book: BookRow, now: datetime | None = None) -> b
 # --- CRUD --------------------------------------------------------------------------------------
 
 
-def create_book(db: Session, user: UserRow, body: BookCreate) -> BookRow:
+def create_book(
+    db: Session,
+    user: UserRow,
+    body: BookCreate,
+    source: BookSource = BookSource.manual,
+    commit: bool = True,
+) -> BookRow:
     """Create an empty Book; no Course → the Unsorted Course (BOOK)."""
     course = owned_course(db, user, body.course_id)
     data = body.model_dump(exclude={"course_id"})
-    book = BookRow(user_id=user.id, course_id=course.id, **data)
+    book = BookRow(user_id=user.id, course_id=course.id, source=source.value, **data)
     db.add(book)
     db.flush()
     refresh_status(db, book)
-    db.commit()
+    if commit:
+        db.commit()
     return book
 
 
@@ -274,7 +282,8 @@ def book_card(db: Session, user: UserRow, book: BookRow) -> BookCard:
 @jobs.register("books.purge_trash", every=timedelta(hours=6))
 def purge_trash(db: Session, user: UserRow, now: datetime) -> None:
     """Delete for good the student's Books that sat in the trash for 30 days, with their assets
-    (cascade). Stars stay: they are effort and are never taken back (Star note)."""
+    and original files (cascade). Stars stay: they are effort and are never taken back (Star
+    note)."""
     cutoff = now - timedelta(days=TRASH_DAYS)
     old = db.scalars(
         select(BookRow).where(
@@ -283,7 +292,9 @@ def purge_trash(db: Session, user: UserRow, now: datetime) -> None:
             BookRow.deleted_at <= cutoff,
         )
     ).all()
+    paths = [path for book in old for path in book_file_paths(db, book.id)]
     for book in old:
         db.delete(book)
     if old:
         db.commit()
+        unlink_all(paths)

@@ -19,11 +19,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMError, get_llm, load_prompt
+from src.books.files import looks_like_image
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.db import utcnow
 from src.exams import checks, fallback, grading, mastery
-from src.library.service import _looks_like_image as looks_like_image
 from src.library.service import readable_file
 from src.models.schemas import (
     Answer,

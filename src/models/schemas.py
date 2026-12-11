@@ -52,6 +52,10 @@ ALLOWED_FILE_TYPES = (
     *CODE_FILE_TYPES,
 )  # LIB-01; v1.17: + code files (LIB-14); v1.23: + odp
 IMAGE_FILE_TYPES = ("png", "jpg", "jpeg", "webp")  # v1.2: LIB-13 photos, read by the AI
+VIDEO_FILE_TYPES = ("mp4", "webm")  # v2.4: uploaded video → Video asset (A13)
+BOOK_FILE_TYPES = (  # v2.4: what POST /books/upload reads (A13, Q1 "Special files")
+    *ALLOWED_FILE_TYPES, "odt", "xlsx", "csv", "ipynb", *VIDEO_FILE_TYPES,
+)  # fmt: skip
 
 
 class Schema(BaseModel):
@@ -715,7 +719,7 @@ class StoredFile(Schema):
     folder_id: int | None
     course_id: int | None = None  # v1.1: chunk metadata "course" (R3)
     name: str = Field(min_length=1, max_length=255)
-    file_type: str  # one of ALLOWED_FILE_TYPES
+    file_type: str  # one of BOOK_FILE_TYPES (the Library itself takes ALLOWED_FILE_TYPES)
     size_bytes: int = Field(ge=1, le=MAX_FILE_BYTES)
     status: FileStatus = FileStatus.processing
     error: str | None = None  # v1.1: e.g. "No text found" (LIB-02)
@@ -733,8 +737,8 @@ class StoredFile(Schema):
     @field_validator("file_type")
     @classmethod
     def allowed_type(cls, value: str) -> str:
-        if value not in ALLOWED_FILE_TYPES:
-            raise ValueError(f"file type must be one of {ALLOWED_FILE_TYPES}")
+        if value not in BOOK_FILE_TYPES:
+            raise ValueError(f"file type must be one of {BOOK_FILE_TYPES}")
         return value
 
 
@@ -2505,6 +2509,9 @@ class AssetSourceRef(Schema):  # v2.0: where an asset's content came from, for c
     attempt_id: int | None = None
     question_id: int | None = None
     session_id: int | None = None  # "Session note" from a mission
+    order: int | None = Field(None, ge=0)  # v2.4: place in the file, for A02 and A12
+    headings: list[str] = []  # v2.4: the headings above this piece, outermost first (A13)
+    confidence: float | None = Field(None, ge=0, le=1)  # v2.4: A13, how sure the cut is
 
 
 class AiNote(Schema):  # v2.0: one note in the asset's right-edge AI column
@@ -2693,6 +2700,66 @@ class CsvImport(Schema):  # v2.3: Anki / Quizlet export (term, definition per li
 
 class SessionNoteCreate(Schema):  # v2.3: "Session note" button after a mission → Text box asset
     text: str = Field("", max_length=20_000)
+
+
+class UploadMode(str, Enum):  # v2.4: the "has a file" dialog (Q1)
+    new_book = "new_book"
+    into_book = "into_book"
+    merge_asset = "merge_asset"
+
+
+class FileBlock(Schema):  # v2.4: A13, one unit of a file in reading order (never stored)
+    kind: Literal[
+        "heading", "paragraph", "table", "code", "image",
+        "quiz", "flashcard", "comparison", "links",
+    ]  # fmt: skip
+    text: str = ""  # everything the block says, whatever its kind: nothing may be lost
+    level: int = Field(0, ge=0)  # headings: 1 = outermost
+    page: int = Field(1, ge=1)
+    rows: list[list[str]] = []  # tables
+    lang: str = ""  # code
+    image: int | None = None  # index into the file's pictures
+    title: str = ""  # quiz, flashcard, comparison, links: the heading they stood under
+    content: AssetContent | None = None  # the same four kinds, already in their asset format
+    fit: float = Field(1, ge=0, le=1)  # share of lines that match the format's pattern
+
+
+class FileStructure(Schema):  # v2.4: A13, a file read into blocks
+    blocks: list[FileBlock] = []
+    tree_confidence: float = Field(1, ge=0, le=1)  # 1 = the file's own headings
+    page_count: int = Field(1, ge=1)
+
+
+class AssetPiece(Schema):  # v2.4: A13, one future asset
+    title: str = Field(min_length=1, max_length=200)
+    content: AssetContent
+    pages: list[int] = []
+    headings: list[str] = []
+    image: int | None = None  # index into the file's pictures (image pieces)
+    confidence: float = Field(1, ge=0, le=1)
+
+
+class SplitPiece(Schema):  # v2.4: A13 + A17, AI's version of one cut
+    first_block: int = Field(ge=0)
+    title: str = Field("", max_length=200)
+
+
+class SplitProposal(Schema):  # v2.4: A13 + A17, AI sees the outline, not the file
+    pieces: list[SplitPiece] = Field(min_length=1, max_length=500)
+    as_text: list[int] = []  # blocks the algorithm took for a quiz, cards … that are plain text
+
+
+class BookUpload(Schema):  # v2.4: POST /books/upload and POST /books/from-course
+    book: Book
+    file: StoredFile | None = None  # the kept original (None for a web course)
+    assets: list[Asset]  # created, or the one that grew first (merge_asset)
+    confidence: float = Field(1, ge=0, le=1)  # A13 for the whole file
+
+
+class CourseBookCreate(Schema):  # v2.4: the web course's Save button → a Book (Q1 "No file")
+    title: str = Field(min_length=1, max_length=120)
+    markdown: str = Field(min_length=1, max_length=400_000)
+    course_id: int | None = None  # None → the "Unsorted" Course
 
 
 class AssetVersion(Schema):  # v2.0: every change saves a version, kept 30 days

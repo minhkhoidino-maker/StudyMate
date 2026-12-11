@@ -1,30 +1,28 @@
 """Library logic: folders, upload, processing, viewer, summary, quota (LIB-01..09)."""
 
 import re
-import unicodedata
-import uuid
 from collections import Counter
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMError, get_llm, load_prompt
-from src.core.config import get_settings
-from src.core.errors import AppError
-from src.db import SessionLocal, utcnow
-from src.library.parsing import (
+from src.books.files import MIME_TYPES, check_quota, checked_bytes, write_bytes
+from src.books.parsing import (
     chunk_code,
     chunk_text,
     extract_page_images,
     extract_pages,
     ocr_path,
 )
+from src.core.config import get_settings
+from src.core.errors import AppError
+from src.db import SessionLocal, utcnow
 from src.models.schemas import (
     ALLOWED_FILE_TYPES,
     CODE_FILE_TYPES,
     IMAGE_FILE_TYPES,
-    MAX_FILE_BYTES,
     ChunkKind,
     FileAnalysis,
     FileCheatSheet,
@@ -38,7 +36,6 @@ from src.models.schemas import (
     PageText,
     SafetyKind,
     Source,
-    StorageUsage,
     StoredFileUpdate,
     TermItem,
 )
@@ -172,16 +169,6 @@ def mark_file_opened(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
     return row
 
 
-def storage_usage(db: Session, user: UserRow) -> StorageUsage:
-    """Bytes used by the user's own files vs the quota (LIB-09)."""
-    used = db.scalar(
-        select(func.coalesce(func.sum(StoredFileRow.size_bytes), 0)).where(
-            StoredFileRow.user_id == user.id
-        )
-    )
-    return StorageUsage(used_bytes=used, limit_bytes=get_settings().USER_QUOTA_MB * 1024 * 1024)
-
-
 def file_type_of(name: str) -> str:
     """Lower-case extension without the dot, or raise 415 (LIB-01)."""
     ext = Path(name).suffix.lower().lstrip(".")
@@ -195,24 +182,6 @@ def file_type_of(name: str) -> str:
     return ext
 
 
-def _decode_text(data: bytes) -> str | None:
-    """Text of an uploaded text/code file, or None when it looks binary (LIB-01, LIB-14).
-    UTF-8 (with or without a BOM) first, then the legacy Vietnamese code page cp1258; only when
-    neither fits, more than 1 % undecodable characters means binary. A NUL byte always does."""
-    if b"\x00" in data[:8192]:
-        return None
-    for encoding in ("utf-8-sig", "cp1258"):
-        try:
-            text = data.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-        return unicodedata.normalize("NFC", text) if encoding == "cp1258" else text
-    text = data.decode("utf-8", errors="replace")
-    if text.count("�") > max(1, len(text) * 0.01):
-        return None
-    return text
-
-
 def save_upload(
     db: Session,
     user: UserRow,
@@ -222,37 +191,15 @@ def save_upload(
     course_id: int | None,
 ) -> StoredFileRow:
     """Check type, size and quota, store the bytes, create a processing row (LIB-01, LIB-09)."""
-    settings = get_settings()
     file_type = file_type_of(name)
-    limit = min(MAX_FILE_BYTES, settings.MAX_FILE_MB * 1024 * 1024)
-    if len(data) > limit:
-        raise AppError("FILE_TOO_LARGE", f"Files can be at most {limit // 2**20} MB", 413)
-    if not data:
-        raise AppError("VALIDATION_ERROR", "The file is empty", 422)
-    if file_type in IMAGE_FILE_TYPES and not _looks_like_image(data):
-        raise AppError(
-            "FILE_TYPE_NOT_ALLOWED", "This file is not a real PNG, JPG or WEBP image", 415
-        )
-    # Reject binary files disguised as code or plain text; text is stored as UTF-8.
-    if file_type in CODE_FILE_TYPES or file_type in ("txt", "md"):
-        decoded = _decode_text(data)
-        if decoded is None:
-            raise AppError(
-                "FILE_TYPE_NOT_ALLOWED", "Binary file is not allowed as text or code", 415
-            )
-        data = decoded.encode("utf-8")
-    usage = storage_usage(db, user)
-    if usage.used_bytes + len(data) > usage.limit_bytes:
-        raise AppError("QUOTA_EXCEEDED", "Your storage is full. Delete files to upload more", 413)
+    data = checked_bytes(file_type, data)
+    check_quota(db, user, len(data))
     if folder_id is not None:
         folder = _owned_folder(db, user, folder_id)
         course_id = course_id or folder.course_id
     _check_course(db, user, course_id)
 
-    folder_path = settings.UPLOAD_DIR / str(user.id)
-    folder_path.mkdir(parents=True, exist_ok=True)
-    path = folder_path / f"{uuid.uuid4().hex}.{file_type}"
-    path.write_bytes(data)
+    path = write_bytes(user.id, file_type, data)
     row = StoredFileRow(
         user_id=user.id,
         folder_id=folder_id,
@@ -300,18 +247,8 @@ def _clear_chunks(db: Session, row: StoredFileRow) -> None:
     _drop_chunks(db, list(db.scalars(select(ChunkRow).where(ChunkRow.file_id == row.id))))
 
 
-MIME_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
 PHOTO_NEEDS_AI = "Reading a photo needs the AI. Set GEMINI_API_KEY in .env, then press Retry"
 PHOTO_EMPTY = "No readable text in this photo"
-
-
-def _looks_like_image(data: bytes) -> bool:
-    """Check the file signature, not just the extension, before a photo reaches the AI (R7)."""
-    return (
-        data.startswith(b"\x89PNG\r\n\x1a\n")
-        or data.startswith(b"\xff\xd8\xff")
-        or (data[:4] == b"RIFF" and data[8:12] == b"WEBP")
-    )
 
 
 _DIAGRAM_MARK = re.compile(r"\[diagram[^\]]*\]?", re.IGNORECASE)
