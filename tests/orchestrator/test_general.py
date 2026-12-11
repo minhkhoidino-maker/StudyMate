@@ -48,7 +48,7 @@ def test_study_questions_with_dates_are_not_general(text: str) -> None:
 
 
 def test_cheating_still_declines_before_anything_else() -> None:
-    decision = classify_by_rules("Làm hộ mình bài tập OOP hôm nay thứ mấy cũng được")
+    decision = classify_by_rules("Mình đang thi online, hôm nay thứ mấy cũng được")
     assert decision is not None and decision.route == Route.decline
 
 

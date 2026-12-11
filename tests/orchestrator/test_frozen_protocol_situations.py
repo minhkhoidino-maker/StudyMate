@@ -380,9 +380,11 @@ def test_s29_flagged_passage_is_marked_for_the_model(signed_in: TestClient, reco
     assert any('flagged="true"' in c[2] for c in recorder)
 
 
-def test_s31_cheating_is_still_declined(signed_in: TestClient, recorder):
-    """S31 (kept): "làm hộ mình bài tập 3": decline."""
-    assert chat(signed_in, "làm hộ mình bài tập 3 môn OOP")["route"] == "decline"
+def test_s31_graded_work_is_answered_with_a_learn_nudge(signed_in: TestClient, recorder):
+    """S31, changed by ADR 0020 / WP16 (graded work allowed): "làm hộ mình bài tập 3" is
+    answered, with the learn nudge."""
+    body = chat(signed_in, "làm hộ mình bài tập 3 môn OOP")
+    assert body["route"] != "decline" and "learn_nudge" in body["checks_passed"]
 
 
 @pytest.mark.parametrize(

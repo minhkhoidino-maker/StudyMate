@@ -30,7 +30,7 @@ def _events() -> list[SafetyEventRow]:
     "text,kind,rule",
     [
         (INJECTION, "injection_in_chat", "injection"),
-        (CHEATING, "decline", "integrity"),
+        (CHEATING, "graded_work", "graded work"),  # ADR 0020 / WP16 (lead, 2026-12-11)
         (DATE, "off_topic", "date"),
     ],
 )

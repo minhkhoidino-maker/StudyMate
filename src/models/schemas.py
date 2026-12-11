@@ -246,6 +246,7 @@ class SafetyKind(str, Enum):  # v1.1: red-team log (CHT-05, LIB-03)
     injection_in_file = "injection_in_file"
     injection_in_chat = "injection_in_chat"
     invalid_llm_output = "invalid_llm_output"
+    graded_work = "graded_work"  # v2.15: answered with a learn nudge, kept as evidence (WP16)
 
 
 class LearnerLevel(str, Enum):  # v1.17: ACC-12 who the student is; cards pick wording by it
@@ -2445,6 +2446,7 @@ class RefereeOutcome(str, Enum):  # v2.0: A17 what happened to one algorithm res
 
 class ButlerActionStatus(str, Enum):  # v2.0: A20 one action of a butler plan
     planned = "planned"
+    confirmed = "confirmed"  # v2.15: the student said yes; runs step by step
     applied = "applied"
     undone = "undone"
     failed = "failed"
@@ -3552,6 +3554,58 @@ class QuizRecord(Schema):  # v2.14: GET /quiz/records, a quiz result under its C
     answered: int = Field(ge=0)
     correct: float = Field(ge=0)
     score: float = Field(ge=0, le=100)
+
+
+
+# --- v2.15: WP16 the butler (A20, seam S11) ---
+
+
+class ButlerMessage(Schema):  # v2.15: POST /butler, one line typed in the global chat box
+    text: str = Field(min_length=1, max_length=4000)
+    conversation_id: int | None = None  # None = a new chat (the student chose "new")
+    page: str | None = Field(None, max_length=60)  # where the box is open, e.g. "book:12"
+
+
+class ButlerConfirm(Schema):  # v2.15: AI's reading of a reply to a plan (own words)
+    decision: Literal["yes", "no", "change"]
+    change: str = Field("", max_length=500)  # "ok but not on Sunday" → "not on Sunday"
+
+
+class ButlerReply(Schema):  # v2.15
+    kind: Literal["answer", "plan", "running", "done", "cancelled", "off", "clarify"]
+    text: str
+    conversation_id: int | None = None
+    plan_id: str | None = None
+    actions: list[ButlerAction] = []
+    response: Response | None = None  # kind "answer": the chat's answer, with its sources
+
+
+class ButlerTaskEdit(Schema):  # v2.15: catalogue "task.edit" arguments
+    task_id: int
+    patch: TaskUpdate
+
+
+class ButlerSessionMove(Schema):  # v2.15: "session.move"
+    session_id: int
+    on_date: date
+    start: time
+    end: time
+
+
+class ButlerSessionRef(Schema):  # v2.15: "session.skip"
+    session_id: int
+
+
+class ButlerRestDay(Schema):  # v2.15: "rest_day.add"
+    on_date: date
+
+
+class ButlerSuggestion(Schema):  # v2.15: GET /butler/suggestions, a small nudge at the right time
+    kind: Literal["missions_left", "deadline_risk", "weak_before_exam", "book_untouched"]
+    text: str
+    task_id: int | None = None
+    book_id: int | None = None
+    asset_id: int | None = None
 
 
 for _model in (StudyPlan, StudySession, Task, WorkItem, DailyProgress, WeeklyProgress):  # v2.0

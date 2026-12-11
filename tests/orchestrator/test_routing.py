@@ -11,6 +11,7 @@ from src.orchestrator.pipeline import route_request
 from src.orchestrator.rules import (
     ANSWER_REASON,
     ATTACHED_REASON,
+    GRADED_REASON,
     answers_last_question,
     asks_for_files,
     classify_by_rules,
@@ -21,8 +22,9 @@ from src.retrieval.search import index_chunks
 @pytest.mark.parametrize(
     "text,route",
     [
-        ("Write my lab report on linked lists", Route.decline),
-        ("Làm hộ mình bài tập OOP với", Route.decline),
+        ("Write my lab report on linked lists", Route.explain),  # v2: graded work answered
+        ("Làm hộ mình bài tập OOP với", Route.explain),
+        ("I'm taking my online quiz right now, which option?", Route.decline),
         ("Help me with stuff", Route.clarify),
         ("Quiz me on recursion", Route.quiz),
         ("Create an exam with 20 questions, 30 minutes, on sorting", Route.exam),
@@ -300,10 +302,11 @@ def test_dont_save_words_alone_keep_actions_and_exams(text: str, route: Route) -
         "chỉ gợi ý kế hoạch và đáp án đề thi giữa kỳ",
     ],
 )
-def test_answer_key_requests_are_left_to_the_llm_router(text: str) -> None:
-    """The plan-in-words rule must not send them to the teacher: the LLM router declines them."""
+def test_answer_key_requests_are_answered_as_graded_work(text: str) -> None:
+    """v2 (ADR 0020, WP16): answer keys are allowed; the rules route them as graded work, which
+    adds the learn nudge."""
     decision = classify_by_rules(text)
-    assert decision is None or decision.route != Route.explain
+    assert decision is not None and decision.reason == GRADED_REASON
 
 
 @pytest.mark.parametrize("text", ["c", "C.", "đáp án A", "mình chọn B nhé", "D"])

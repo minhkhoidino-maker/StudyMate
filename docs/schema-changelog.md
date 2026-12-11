@@ -3,6 +3,18 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.15, 2026-12-11 (Khôi, lead, with Claude Code): the butler (WP16)
+
+No table change: `butler_actions` came in v2.0; the new enum values are stored as strings.
+
+| Change | Why |
+|---|---|
+| `ButlerActionStatus.confirmed` | The student said yes; the plan runs step by step (live editing) |
+| `ButlerMessage`, `ButlerReply`, `ButlerConfirm` | The butler box, its reply, and AI's reading of an own-words reply (A20) |
+| `ButlerTaskEdit`, `ButlerSessionMove`, `ButlerSessionRef`, `ButlerRestDay` | Arguments of catalogue actions (seam S11); `task.add`, `book.create` and `lecture.start` use `TaskCreate`, `BookCreate`, `LectureCreate` |
+| `ButlerSuggestion` | The small suggestions at the right moment |
+| `SafetyKind.graded_work` | Graded work is answered and kept as evidence instead of declined |
+
 ## v2.14, 2026-12-11 (Khôi, lead, with Claude Code): Quiz game (WP15)
 
 No table change: `quiz_sessions` and `review_cards` came in v2.0.

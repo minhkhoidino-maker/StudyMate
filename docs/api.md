@@ -213,6 +213,21 @@ Questions until the student leaves, in sessions of up to 15. No lives, no penalt
 
 Cards due by tomorrow in Books (or assets) chosen for scheduling come back as one short review mission per Book (15–30 min, kind `review`) even when the game is not opened.
 
+## Butler (v2 WP16, A20; owner: Khôi)
+
+The global chat box. Commands become a plan of catalogue actions (`task.add`, `task.edit`, `session.move`, `session.skip`, `rest_day.add`, `book.create`, `lecture.start`), each dry-run with the page's own checks; nothing changes before the student answers in their own words. There is no action that deletes a Book or an asset or touches the account or the AI key. Without AI (No-AI mode, AI switched off, no key or quota) the butler is off; every page still works by hand (D10).
+
+| Method | Path | Body → Response | UC | Status |
+|---|---|---|---|---|
+| POST | /butler | ButlerMessage (`text`, `conversation_id` = continue an old chat or null = new, `page` e.g. "book:12") → ButlerReply. `kind`: **plan** (the steps; `actions` with status planned), **running** (the reply was a yes: actions confirmed), **cancelled** (a no), a new **plan** (a change: "ok but …", read by AI; the old plan is stopped), **answer** (a question: the chat's answer in `response`, Books first with citations), **clarify** (nothing could be done, says why), **off** (no AI). Clear yes / no are read by rules ("ok", "đồng ý", "không", "thôi"), the rest by AI. Several jobs in one line ("…; …", "rồi", "then") make one plan. Rate-limited like the chat | A20 (v2 WP16) | ✅ |
+| POST | /butler/plans/{plan_id}/step | → ButlerReply: runs the next confirmed action through the page's own function (live editing); call again until `kind` is done. A failing action is `failed` with `result.error`, the rest goes on | A20 step 6 | ✅ |
+| POST | /butler/plans/{plan_id}/stop | → ButlerReply: what has not run yet is `stopped` | A20 step 7 | ✅ |
+| POST | /butler/plans/{plan_id}/undo | → ButlerReply: stops, then undoes the applied actions last first (`undone`); Undo may remove only what the butler created (its Book goes to the trash, its tasks and lectures are deleted); possible while the chat exists | A20 step 7 | ✅ |
+| GET | /butler/actions?conversation_id= | → list[ButlerAction]: the visible action history, newest first; another student's plan → `404` on every plan route | A20 | ✅ |
+| GET | /butler/suggestions | → list[ButlerSuggestion] (`kind` missions_left after 18:00 with 2+ missions left / deadline_risk / weak_before_exam within 7 days / book_untouched for 7 days), in the student's language | Chat module | ✅ |
+
+**Graded work (v2, ADR 0020):** the chat and the butler do graded work and answer-key searches; the answer ends with a "learn it too" nudge (`checks_passed` has `learn_nudge`), the closest asset gets `needs_review`, and a `graded_work` safety event keeps the evidence (only the rule in a private chat). Only cheating while an exam or quiz is running is still declined.
+
 ## Schedule & dashboard (owner: member 2)
 
 | Method | Path | Body → Response | UC | Status |

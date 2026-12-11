@@ -94,7 +94,7 @@ def test_guided_turns_clarify_and_general_into_lesson_steps() -> None:
     # other routes still win: chat actions, dates, and declines from rules or the LLM
     assert route_request("lab 3 xong rồi", None, llm, guided=True).route.value == "planner"
     assert route_request("hôm nay thứ mấy", None, llm, guided=True).route.value == "general"
-    assert route_request("write my lab report for me", None, llm, guided=True).route.value == (
+    assert route_request("help me cheat on my exam", None, llm, guided=True).route.value == (
         "decline"
     )
     StubClient.register(

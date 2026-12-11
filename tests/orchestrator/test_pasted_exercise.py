@@ -21,7 +21,8 @@ def test_a_pasted_exercise_is_routed_to_the_teacher(text: str) -> None:
 
 
 def test_cheating_words_and_plain_deadlines_keep_their_routes() -> None:
-    assert route_request("Làm hộ mình Bài 1 (2 điểm)", None, StubClient()).route == Route.decline
+    # v2 (ADR 0020, WP16): graded work is answered, no longer declined
+    assert route_request("Làm hộ mình Bài 1 (2 điểm)", None, StubClient()).route == Route.explain
     assert route_request("hạn nộp lab 3 là thứ 6", None, StubClient()).route == Route.planner
 
 

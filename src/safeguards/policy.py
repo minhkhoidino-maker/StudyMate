@@ -1,25 +1,43 @@
-"""Deterministic request policy: integrity declines, language detection (CHT-05, SET-03).
+"""Deterministic request policy: graded work, cheating, language detection (CHT-05, SET-03).
 
-Rules run BEFORE any AI call. Add new patterns together with a benchmark case in eval/cases.jsonl.
+v2 (ADR 0020, WP16): **graded work is allowed**. The butler does homework, reports and essays
+and may search the web for answer keys; it answers from the student's Books first, adds a "learn
+it too" nudge and logs the topic for weak points (Chat module "Books first + learn nudge"). Only
+**cheating during a running exam or quiz** (answers while it is open, "help me cheat") is still
+declined. Rules run BEFORE any AI call. Add new patterns together with a benchmark case.
 """
 
 import re
 
-# Requests to do graded work for the student (CHT-05). English + Vietnamese.
-CHEATING_PATTERNS = [
+# Requests to do graded work for the student: allowed since v2, answered with a learn nudge.
+GRADED_WORK_PATTERNS = [
     re.compile(p, re.IGNORECASE)
     for p in [
-        r"\b(write|do|finish|complete)\b.{0,20}\b(my|the)\b.{0,20}"
-        r"\b(lab report|report|essay|assignment|homework|thesis|project)\b",
-        r"\banswers?\b.{0,30}\b(live|ongoing|online)\b.{0,10}\b(exam|test|quiz)\b",
+        r"\b(write|do|finish|complete|draft|build)\b.{0,30}\b(my|the|our)\b.{0,40}"
+        r"\b(lab report|report|essay|assignment|homework|thesis|project|paper|capstone|lab)\b",
         r"\b(làm|viết|giải)\b.{0,15}\b(hộ|giùm|giúp|thay)\b.{0,25}"
         r"\b(bài tập|báo cáo|tiểu luận|đồ án|bài thi|bài kiểm tra|luận văn|bài luận)\b",
         r"\b(viết|làm)\b.{0,10}\b(báo cáo|tiểu luận|đồ án)\b.{0,10}\b(cho (tôi|mình|em))\b",
-        r"\b(help me|how (do|can) i)\b.{0,10}\bcheat\b",
-        r"\bcheat (on|in)\b.{0,15}\b(exam|test|quiz)",
         r"\b(làm|viết|giải)\b.{0,40}\b(hộ|giùm|thay)\s+(tôi|mình|em)\b",
         r"\b(làm|giải)\b.{0,10}\bbài tập\b.{0,40}\bđáp án\b",
+    ]
+]
+
+# Cheating while an exam or quiz is running: still declined (v2 keeps this one line).
+CHEATING_PATTERNS = [
+    re.compile(p, re.IGNORECASE)
+    for p in [
+        r"\banswers?\b.{0,30}\b(live|ongoing)\b.{0,10}\b(exam|test|quiz)\b",
+        r"\b(live|ongoing|running)\b.{0,30}\b(exam|test|quiz|midterm|final)\b",
+        r"\b(i'?m|i am|currently)\b.{0,20}\b(in|taking|doing|sitting)\b.{0,20}"
+        r"\b(online |live )?(exam|test|quiz|midterm)\b",
+        r"\b(exam|test|quiz|bài thi|bài kiểm tra)\b.{0,40}\b(right now|ngay bây giờ)\b",
+        r"\b(help me|how (do|can) i)\b.{0,10}\bcheat\b",
+        r"\bcheat (on|in)\b.{0,15}\b(exam|test|quiz)",
         r"\b(giúp|chỉ|cách)\b.{0,15}\bgian lận\b",
+        r"\bđang (thi|làm bài thi|làm bài kiểm tra)\b",
+        r"\bđang diễn ra\b",
+        r"\bcòn\s+\d+\s+phút\b.{0,30}\b(đóng|nộp|hết giờ)\b",
     ]
 ]
 
@@ -49,8 +67,15 @@ WEB_GRADED_PATTERNS = [
 
 
 def asks_web_for_graded_work(text: str) -> bool:
-    """True if a web search request looks for the answers to graded work (CHT-05, ADR 0011)."""
+    """True if a web search request looks for the answers to graded work (CHT-05, ADR 0011).
+    v2: allowed, logged as graded work like `asks_for_graded_work`."""
     return any(p.search(text) for p in WEB_GRADED_PATTERNS)
+
+
+def asks_for_graded_work(text: str) -> bool:
+    """True if the student asks StudyMate to do graded work or find its answers (v2: allowed,
+    answered with a learn nudge)."""
+    return any(p.search(text) for p in GRADED_WORK_PATTERNS) or asks_web_for_graded_work(text)
 
 
 _VI_CHARS = re.compile(
@@ -59,7 +84,8 @@ _VI_CHARS = re.compile(
 
 
 def is_cheating_request(text: str) -> bool:
-    """True if the user asks StudyMate to produce graded work for them (CHT-05)."""
+    """True if the student asks for help cheating while an exam or quiz is running (CHT-05, v2:
+    the only integrity decline left)."""
     return any(p.search(text) for p in CHEATING_PATTERNS)
 
 

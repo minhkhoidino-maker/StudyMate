@@ -63,6 +63,8 @@ Each change is listed in the LOGBOOK row of the session that makes it (AGENTS.md
 - **Confirm button and plan preview:** `tests/orchestrator/test_frozen_no_write_without_card.py`,
   the plan-preview frozen test, `test_frozen_schedule_edit.py` where it expects a card.
 - **Weak topics:** `tests/exams/test_frozen_weak_topics.py` (BKT + Elo replaces the mean of 10).
+- **Graded work allowed (lead, 2026-12-11, D23):** the graded-work case of
+  `tests/orchestrator/test_frozen_private_chat.py` (now a `graded_work` event, kind and rule only).
 - **Benchmark:** about 32 cases in `eval/cases/` that expect a refusal of graded work.
 
 ## Consequences

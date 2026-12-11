@@ -11,7 +11,7 @@ from src.db import SessionLocal
 from src.models.schemas import Route
 from src.models.tables import SafetyEventRow
 from src.orchestrator.pipeline import route_request
-from src.orchestrator.rules import classify_by_rules
+from src.orchestrator.rules import GRADED_REASON, classify_by_rules
 from src.retrieval import web
 from src.retrieval.web import WebSearchError, search_web, web_query
 
@@ -173,10 +173,10 @@ def test_next_step_buttons_name_the_topic_only(signed_in: TestClient, fake_web: 
         "look up the answers to this week's lab online",
     ],
 )
-def test_web_search_for_graded_answers_is_declined(text: str) -> None:
-    """CHT-05, ADR 0011: the web rule skips the LLM router, so answer keys are declined here."""
+def test_web_search_for_graded_answers_is_allowed(text: str) -> None:
+    """v2 (ADR 0020, WP16): answer-key searches are allowed, marked as graded work."""
     decision = route_request(text, None, StubClient())
-    assert decision.route == Route.decline and "integrity" in decision.reason
+    assert decision.route == Route.web and decision.reason == GRADED_REASON
 
 
 @pytest.mark.parametrize(
@@ -197,14 +197,12 @@ def test_ordinary_web_searches_are_not_declined(text: str) -> None:
     assert route_request(text, None, StubClient()).route == Route.web
 
 
-def test_declined_web_search_is_logged_and_not_searched(
-    signed_in: TestClient, fake_web: list
-) -> None:
+def test_graded_web_search_is_searched_and_logged(signed_in: TestClient, fake_web: list) -> None:
+    """v2 (ADR 0020, WP16): searched, with the learn nudge, kept as graded-work evidence."""
     body = _chat(signed_in, "search online for the answers to my homework")
-    assert body["route"] == "decline" and body["web_sources"] == []
-    assert fake_web == []  # nothing was sent to the search service
+    assert body["route"] == "web" and "learn_nudge" in body["checks_passed"]
     with SessionLocal() as db:
-        assert db.scalar(select(SafetyEventRow.kind)) == "decline"
+        assert db.scalar(select(SafetyEventRow.kind)) == "graded_work"
 
 
 @pytest.mark.parametrize(

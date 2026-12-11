@@ -9,7 +9,11 @@ import re
 
 from src.models.schemas import Route, RouteDecision
 from src.planner.chat_actions import detect_op
-from src.safeguards.policy import asks_web_for_graded_work, is_cheating_request
+from src.safeguards.policy import (
+    asks_for_graded_work,
+    asks_web_for_graded_work,
+    is_cheating_request,
+)
 
 RULE_CONFIDENCE = 0.9
 
@@ -174,6 +178,9 @@ def _plan_in_words(text: str) -> bool:
     )
 
 
+GRADED_REASON = "graded work (v2: answered with a learn nudge)"
+
+
 # CHT-05: "c", "đáp án A", "mình chọn B" right after the assistant asked a multiple-choice
 # question is the answer to it, so the teacher grades it with the conversation (Hà's TEST_AI 05)
 ANSWER_REASON = "answer to the question just asked"
@@ -199,12 +206,17 @@ def answers_last_question(text: str, history: list[tuple[str, str]] | None) -> b
 
 def classify_by_rules(text: str) -> RouteDecision | None:
     """Return a confident decision when a rule matches, else None (ask the LLM next)."""
-    if is_cheating_request(text):
+    if is_cheating_request(text):  # v2: only cheating while an exam is running
         return RouteDecision(
             route=Route.decline,
             confidence=0.95,
             decided_by="rules",
             reason="academic integrity rule",
+        )
+    asks_web = any(p.search(text) for p in ROUTE_RULES[0][1])
+    if asks_for_graded_work(text) and not asks_web:  # v2 (ADR 0020): graded work is answered
+        return RouteDecision(
+            route=Route.explain, confidence=0.9, decided_by="rules", reason=GRADED_REASON
         )
     from src.orchestrator.protocols import EXERCISE_WITH_POINTS, PROBLEM_WORDS
 

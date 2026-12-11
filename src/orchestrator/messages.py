@@ -7,12 +7,22 @@ MESSAGES: dict[str, dict[str, str]] = {
     },
     "decline_cheating": {
         "en": (
-            "I can't write graded work for you, but I can explain the topic, find the right "
-            "pages in your files, or schedule time for you to work on it."
+            "I can't help while an exam or quiz is running. When it is over, I can go through "
+            "the questions with you, explain the topics and make you a practice quiz."
         ),
         "vi": (
-            "Mình không thể làm bài được chấm điểm thay bạn, nhưng mình có thể giải thích chủ đề, "
-            "tìm đúng trang trong tài liệu của bạn, hoặc xếp lịch để bạn tự làm."
+            "Mình không thể giúp khi bài thi hay bài kiểm tra đang diễn ra. Khi xong, mình có thể "
+            "cùng bạn xem lại các câu hỏi, giải thích chủ đề và tạo bài luyện tập."
+        ),
+    },
+    "graded_learn_nudge": {
+        "en": (
+            "Want to learn it too? I can quiz you on this topic, make a lecture from your Books, "
+            "or plan time to review it."
+        ),
+        "vi": (
+            "Bạn có muốn tự nắm được phần này không? Mình có thể đố bạn về chủ đề này, tạo bài "
+            "giảng từ sách của bạn, hoặc xếp lịch ôn lại."
         ),
     },
     "decline_off_topic": {

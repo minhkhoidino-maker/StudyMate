@@ -10,6 +10,7 @@ from src.auth.ai_usage import AiUsageMiddleware
 from src.auth.router import router as auth_router
 from src.books.assets_router import router as assets_router
 from src.books.router import router as books_router
+from src.butler.router import router as butler_router
 from src.chat.router import router as chat_router
 from src.core.config import get_settings
 from src.core.errors import install_error_handlers
@@ -54,6 +55,7 @@ for router in (
     assets_router,
     lecture_router,
     quiz_router,
+    butler_router,
     planner_router,
     library_router,
     exams_router,

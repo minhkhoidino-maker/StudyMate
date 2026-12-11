@@ -76,6 +76,7 @@ from src.orchestrator.rules import (
     ATTACHED_REASON,
     CRISIS_REASON,
     DATE_REASON,
+    GRADED_REASON,
     GUIDED_REASON,
     HARD_TOPIC_REASON,
     SUPPORT_REASON,
@@ -85,7 +86,7 @@ from src.orchestrator.rules import (
     classify_by_rules,
 )
 from src.safeguards.injection import is_flagged
-from src.safeguards.policy import asks_web_for_graded_work
+from src.safeguards.policy import asks_for_graded_work, asks_web_for_graded_work
 from src.safeguards.wellbeing import detect_mood, detect_situation, names_a_topic
 
 MIN_LLM_CONFIDENCE = 0.6
@@ -250,13 +251,7 @@ def route_request(
                 route=route, confidence=0.0, decided_by="rules", reason="llm unavailable"
             )
     if decision.route == Route.web and asks_web_for_graded_work(text):
-        # CHT-05, ADR 0011: the web rule skips the LLM router, which is what declined these
-        decision = RouteDecision(
-            route=Route.decline,
-            confidence=0.95,
-            decided_by="rules",
-            reason="academic integrity rule (web answers)",
-        )
+        decision.reason = GRADED_REASON  # v2 (ADR 0020): answer-key searches are allowed
     low_confidence = decision.decided_by == "llm" and decision.confidence < MIN_LLM_CONFIDENCE
     if low_confidence and decision.route != Route.decline:
         decision.route = Route.clarify
@@ -475,7 +470,14 @@ def run(
     if in_lesson and lesson_step:  # "ok tiếp đi", an answer, a pressed chip: the next step
         decision.route = Route.explain
         decision.reason = f"{LESSON_REASON} ({decision.reason})"
-    if decision.route == Route.decline:
+    graded = decision.route != Route.decline and (
+        decision.reason == GRADED_REASON or asks_for_graded_work(request.text)
+    )
+    if graded:  # v2: answered, kept as evidence with the rule only in a private chat
+        decision.reason = GRADED_REASON
+        decision.decided_by = "rules"
+        log_safety(db, user.id, SafetyKind.graded_work, safety_detail(user, request.text, decision))
+    elif decision.route == Route.decline:
         kind = (
             SafetyKind.injection_in_chat
             if decision.reason == "injection"
@@ -535,11 +537,27 @@ def run(
     if response is None:
         response = HANDLERS[decision.route](ctx)
     teaching.touch(ctx.lesson)
+    if graded and not side:
+        response.text += "\n\n" + msg("graded_learn_nudge", lang)
+        response.checks_passed = [*response.checks_passed, "learn_nudge"]
+        _flag_topic(db, user, request.text)
     if level_parts and ctx.level is not None:
         names = LEVEL_NAMES["vi" if lang == "vi" else "en"]
         response.text += "\n\n" + msg("level_guess", lang, level=names[ctx.level.value])
         response.parts = [*(response.parts or [TextPart()]), *level_parts]
     return response, decision
+
+
+def _flag_topic(db: Session, user: UserRow, text: str) -> None:
+    """Graded work done by the butler: the asset closest to its topic needs review (A08 / A18,
+    Chat module "Books first + learn nudge")."""
+    from src.models.tables import AssetRow
+    from src.retrieval.assets import search_assets
+
+    hits = search_assets(db, user.id, text, 1)
+    if hits and (asset := db.get(AssetRow, hits[0].asset_id)) is not None:
+        asset.needs_review = True
+        db.commit()
 
 
 # v1.17: why a request skipped routing or became a lesson step (shown in CHT-11)
