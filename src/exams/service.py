@@ -1061,6 +1061,9 @@ def _close(db: Session, attempt: AttemptRow) -> None:
     counted = grading.counted(list(graded.values()))
     attempt.score = grading.score_percent(counted, len(counted))
     attempt.submitted_at = utcnow()
+    from src.progress import study_time  # progress imports the exams
+
+    study_time.on_exam(db, attempt)  # A22
     _mark_seen(db, list(graded))
     _log_answers(db, attempt, counted)
     _award_stars(db, attempt, len(counted))

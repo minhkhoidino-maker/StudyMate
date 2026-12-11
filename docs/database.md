@@ -83,7 +83,7 @@ alembic stamp head                       # mark an existing database as up-to-da
 | mastery_states | MasteryState | the vault's "TopicMastery": unique (user_id, asset_id), topic = source asset |
 | referee_logs | RefereeLog | A17; hidden from the student |
 | butler_actions | ButlerAction | A20 undo log; `created_ids` = what Undo may delete |
-| study_time_events | StudyTimeEvent | A22; `on_date` is the local day |
+| study_time_events | StudyTimeEvent | A22; `on_date` is the local day; `asset_id` (v2.11) = the asset studied, for A01 |
 | lectures, lecture_units, lecture_lessons | Lecture, LectureUnit, LectureLesson | Lecture module |
 | quiz_sessions | QuizSession | Quiz game sessions of up to 15 questions; a finished one is a quiz record |
 | review_cards | ReviewCard | FSRS state, unique (user_id, question_id) |

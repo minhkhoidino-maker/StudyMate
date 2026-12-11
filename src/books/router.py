@@ -5,7 +5,11 @@ from sqlalchemy.orm import Session
 
 from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
-from src.books import files, service
+from src.books import (
+    files,
+    service,
+    task_link,  # noqa: F401  registers the A06 retry job
+)
 from src.books import upload as upload_service
 from src.db import get_db
 from src.models.schemas import (

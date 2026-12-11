@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMClient, load_prompt
 from src.books import blend, effort
-from src.books.measure import features, measure
+from src.books.measure import features, measure, time_factor_of
 from src.core import jobs
 from src.db import utcnow
 from src.models.schemas import AssetMeasure, ChangedBy, LinkKind, MeasureProposal
@@ -23,6 +23,7 @@ from src.models.tables import (
     RefereeLogRow,
     UserRow,
 )
+from src.progress.study_time import asset_minutes
 from src.referee import review
 from src.referee.service import input_hash
 from src.safeguards.source_tag import source_tag
@@ -138,16 +139,19 @@ def measure_asset(
 ) -> AssetMeasure:
     """Everything the app knows about an asset's size after its content changed (A01, A10, A21).
     `seconds` = how long the student edited, when the editor tells."""
-    stored = [
-        values
-        for values in db.scalars(
-            select(AssetRow.measure).where(
-                AssetRow.user_id == asset.user_id,
-                AssetRow.id != asset.id,
-                AssetRow.deleted_at.is_(None),
-            )
+    others = db.execute(
+        select(AssetRow.id, AssetRow.measure).where(
+            AssetRow.user_id == asset.user_id,
+            AssetRow.id != asset.id,
+            AssetRow.deleted_at.is_(None),
         )
-        if values and values.get("length_words")
+    ).all()
+    stored = [values for _, values in others if values and values.get("length_words")]
+    real = asset_minutes(db, asset.user_id)  # A22: how long this student really needed
+    timed = [
+        (real[asset_id], values["completion_minutes"])
+        for asset_id, values in sorted(others, key=lambda pair: pair[0])
+        if asset_id in real and values and values.get("completion_minutes")
     ]
     needs = select(AssetLinkRow.id).where(
         AssetLinkRow.to_asset_id == asset.id, AssetLinkRow.kind == LinkKind.prerequisite.value
@@ -159,6 +163,8 @@ def measure_asset(
         own_lengths=[values["length_words"] for values in stored],
         own_difficulties=[values["difficulty"] for values in stored],
         needs=len(db.scalars(needs).all()),
+        time_factor=time_factor_of(timed),
+        timed=len(timed),
     )
     result.effort_factor, result.effort_notes = _effort(db, asset, changed_by, seconds)
     result.measured_at = utcnow()

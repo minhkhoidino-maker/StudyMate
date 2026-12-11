@@ -27,10 +27,12 @@ from src.models.schemas import (
     TaskCreate,
     TaskStatus,
     TaskUpdate,
+    TimetableImport,
+    TimetableImportResult,
     TodayView,
 )
 from src.models.tables import FreeSlotRow, StudySessionRow, TaskRow, UserRow
-from src.planner import service
+from src.planner import service, timetable
 
 router = APIRouter(
     tags=["schedule"],
@@ -54,6 +56,16 @@ def update_weekly_free_slots(
 ) -> list[FreeSlotRow]:
     """Replace all weekly slots, as painted on the grid (SCH-03, ACC-06)."""
     return service.replace_weekly_slots(db, user, body)
+
+
+@router.post("/timetable", response_model=TimetableImportResult, status_code=201)
+def import_timetable(
+    body: TimetableImport,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> TimetableImportResult:
+    """Import the class timetable: class slots and the Courses they name (D18, v2 WP12)."""
+    return timetable.import_timetable(db, user, body)
 
 
 @router.post("/free-slots", response_model=FreeSlot, status_code=201)

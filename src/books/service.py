@@ -332,9 +332,15 @@ def _strengths(db: Session, user: UserRow) -> dict[int, float]:
 
 def follow_plan(db: Session, user: UserRow, book: BookRow, asset: AssetRow | None = None) -> None:
     """Replan from tomorrow after a change to a Book the plan knows: one that is chosen (or the
-    changed `asset` is), or one that already has sessions (R44, R56). Call it after the commit."""
+    changed `asset` is), or one that already has sessions (R44, R56). Unlinked tasks of its Course
+    are tried again first (A06). Call it after the commit."""
+    from src.books import task_link  # it reads this module too
     from src.planner.service import replan  # the planner reads this module
 
+    linked = task_link.retry(db, user, book.course_id)  # A06 step 6
+    if linked:
+        db.commit()
+        replan(db, user, PlanReason.task_changed)
     chosen = select(AssetRow.id).where(AssetRow.book_id == book.id, AssetRow.schedule.is_(True))
     planned = select(StudySessionRow.id).where(StudySessionRow.book_id == book.id)
     if (

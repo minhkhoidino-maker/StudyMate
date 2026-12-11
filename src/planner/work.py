@@ -141,7 +141,7 @@ def work_items(
         if task.status == TaskStatus.done:
             continue
         item = _task_item(task)
-        book = open_books.pop(task.book_id, None) if task.book_id is not None else None
+        book = _take(open_books, task)
         if book is not None and book.minutes:
             deadline = min(d for d in (item.deadline, book.deadline) if d is not None)
             larger = item if item.minutes >= book.minutes else book
@@ -157,6 +157,28 @@ def work_items(
         items.append(item)
     items += [book for book in open_books.values() if book.minutes]
     return sorted(items, key=item_order)
+
+
+def _parts_minutes(parts: list[WorkPart]) -> int:
+    total = ceil_grid(sum(part.minutes for part in parts))
+    return max(total, MIN_SESSION_MIN) if total else 0
+
+
+def _take(open_books: dict[int, WorkItem], task: Task) -> WorkItem | None:
+    """The chosen Book's work that belongs to a task: all of it, or only the assets the task
+    links to (A06); the rest of the Book stays its own work item."""
+    book = open_books.get(task.book_id) if task.book_id is not None else None
+    if book is None:
+        return None
+    wanted = set(task.asset_ids)
+    if not wanted:
+        return open_books.pop(task.book_id)
+    mine = [part for part in book.parts if part.asset_id in wanted]
+    rest = [part for part in book.parts if part.asset_id not in wanted]
+    open_books[task.book_id] = book.model_copy(
+        update={"parts": rest, "minutes": _parts_minutes(rest)}
+    )
+    return book.model_copy(update={"parts": mine, "minutes": _parts_minutes(mine)})
 
 
 def part_at(item: WorkItem, minutes_in: float) -> WorkPart | None:

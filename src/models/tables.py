@@ -812,6 +812,9 @@ class StudyTimeEventRow(Base):
     started_at: Mapped[datetime] = mapped_column(UTCDateTime)
     ended_at: Mapped[datetime] = mapped_column(UTCDateTime)
     minutes: Mapped[float] = mapped_column(Float)
+    asset_id: Mapped[int | None] = mapped_column(  # v2.11
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class LectureRow(Base):

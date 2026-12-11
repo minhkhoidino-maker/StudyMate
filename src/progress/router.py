@@ -2,25 +2,32 @@
 
 from datetime import date
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
-from src.auth.deps import current_user
+from src.auth.deps import current_user, writable_user
 from src.db import get_db
 from src.models.schemas import (
     CourseProgress,
     CourseReadiness,
+    DailyProgress,
     EquipUpdate,
+    HabitProfile,
     PurchaseCreate,
     Shop,
     StarProgress,
+    StudyTimeCreate,
+    StudyTimeDay,
+    StudyTimeEvent,
+    TimerStart,
     TopicMastery,
     TopicState,
     Wallet,
+    WeeklyProgress,
     WeekProgress,
 )
-from src.models.tables import UserRow
-from src.progress import mastery, service, shop, stars
+from src.models.tables import StudyTimeEventRow, UserRow
+from src.progress import daily, mastery, service, shop, stars, study_time
 
 router = APIRouter(tags=["progress"])
 
@@ -111,3 +118,61 @@ def put_equipped(
 ) -> Wallet:
     """Choose what the penguin wears: owned skins, one per slot (PRG-08)."""
     return shop.set_equipped(db, user, body.equipped)
+
+
+@router.get("/progress/daily", response_model=DailyProgress)
+def get_daily(
+    day: date | None = None,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> DailyProgress:
+    """The Daily panel: hours, stars, streak, answers, tests, assets, done / left (A18, WP12)."""
+    return daily.daily(db, user, day)
+
+
+@router.get("/progress/weekly", response_model=WeeklyProgress)
+def get_weekly(
+    start: date | None = None,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> WeeklyProgress:
+    """The Weekly view: the 7 dailies summed and the week's extras (A18, WP12)."""
+    return daily.weekly(db, user, start)
+
+
+@router.get("/progress/habits", response_model=HabitProfile)
+def get_habits(
+    user: UserRow = Depends(current_user), db: Session = Depends(get_db)
+) -> HabitProfile:
+    """Usual study hours, session length and keep rate of the last 28 days (A18, WP12)."""
+    return daily.habits(db, user)
+
+
+@router.post("/study-time", response_model=StudyTimeEvent, status_code=201)
+def post_study_time(
+    body: StudyTimeCreate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> StudyTimeEventRow:
+    """The focus timer stopped: save its real minutes (A22, WP12)."""
+    return study_time.record_timer(db, user, body)
+
+
+@router.post("/study-time/timer-start", status_code=204)
+def post_timer_start(
+    body: TimerStart, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> Response:
+    """The focus timer started for a mission (R57 "chose X over Y", WP12)."""
+    study_time.timer_started(db, user, body.session_id)
+    return Response(status_code=204)
+
+
+@router.get("/study-time", response_model=list[StudyTimeDay])
+def get_study_time(
+    start: date,
+    end: date,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[StudyTimeDay]:
+    """Minutes studied per local day, each minute counted once (A22, WP12)."""
+    return study_time.days(db, user, start, end)

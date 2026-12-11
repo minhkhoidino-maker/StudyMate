@@ -205,6 +205,7 @@ class NotificationType(str, Enum):  # v1.1 (was a plain str), NTF-01..04
     plan_changed = "plan_changed"
     file_ready = "file_ready"
     weekly_report = "weekly_report"
+    low_day = "low_day"  # v2.11: A18 / D16, one 20:00 reminder on a low day
 
 
 class ActionType(str, Enum):  # v1.1: typed action cards in chat
@@ -3181,6 +3182,7 @@ class StudyTimeEvent(Schema):  # v2.0: A22 minutes studied, never counted twice
     started_at: datetime
     ended_at: datetime
     minutes: float = Field(ge=0, le=180)
+    asset_id: int | None = None  # v2.11: real time per asset for A01
 
 
 # --- Lecture module ---
@@ -3256,5 +3258,134 @@ class ReviewCard(Schema):  # v2.0: FSRS state of one question for one student (A
     last_review_at: datetime | None = None
 
 
-for _model in (StudyPlan, StudySession, Task, WorkItem):  # v2.0: they name enums defined above
+# --- v2.11: WP12 task link (A06), study time (A22), Daily / Weekly (A18), timetable import ---
+
+
+class TaskLinkPick(Schema):  # v2.11: AI's pick for a task's Book (A06 check, A17)
+    book_id: int | None = None  # None: none of the candidates
+    asset_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+def _aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        raise ValueError("include a timezone")
+    return value
+
+
+class StudyTimeCreate(Schema):  # v2.11: POST /study-time, the focus timer stopped (A22)
+    started_at: datetime
+    ended_at: datetime
+    session_id: int | None = None  # the mission it was run for
+    book_id: int | None = None
+    asset_id: int | None = None
+
+    _tz = field_validator("started_at", "ended_at")(_aware)
+
+    @model_validator(mode="after")
+    def check_times(self) -> "StudyTimeCreate":
+        if self.ended_at <= self.started_at:
+            raise ValueError("ended_at must be after started_at")
+        if (self.ended_at - self.started_at).total_seconds() > 12 * 3600:
+            raise ValueError("a timer run is at most 12 hours")
+        return self
+
+
+class TimerStart(Schema):  # v2.11: POST /study-time/timer-start (R57 "chose X over Y")
+    session_id: int
+
+
+class StudyTimeDay(Schema):  # v2.11: GET /study-time, minutes of one local day (A22)
+    on_date: date
+    minutes: float = Field(ge=0)  # overlaps counted once
+    measured_minutes: float = Field(ge=0)  # from the timer or answer times, not planned lengths
+    confidence: float = Field(ge=0, le=1)  # measured / all (A22 confidence)
+    by_course: dict[int, float] = {}  # course_id -> minutes (0 = no Course)
+
+
+class DailyItem(Schema):  # v2.11: one line of the Daily panel's done / left lists
+    kind: Literal["task", "mission"]
+    id: int
+    title: str
+    done: bool
+
+
+class DailyProgress(Schema):  # v2.11: GET /progress/daily (A18)
+    on_date: date
+    minutes: float = Field(ge=0)  # A22
+    minutes_confidence: float = Field(ge=0, le=1)
+    stars: float = Field(ge=0)
+    label: "StarLabel"
+    rest_day: bool = False
+    streak: int = Field(ge=0)
+    questions: int = Field(ge=0)  # answers recorded that day
+    tests_done: int = Field(ge=0)
+    assets_made: int = Field(ge=0)
+    done: list[DailyItem] = []  # first one shown, the rest behind "detail"
+    left: list[DailyItem] = []
+
+
+class WeeklyProgress(Schema):  # v2.11: GET /progress/weekly (A18), the 7 dailies summed
+    start: date  # Monday
+    days: list[DailyProgress]
+    minutes: float = Field(ge=0)
+    stars: float = Field(ge=0)
+    label: "StarLabel"
+    questions: int = Field(ge=0)
+    tests_done: int = Field(ge=0)
+    assets_made: int = Field(ge=0)
+    tasks_done: int = Field(ge=0)
+    minutes_change: float | None = None  # against the week before; None without one
+    stars_change: float | None = None
+    weak_topics: list["TopicState"] = []  # the 3 weakest
+    flagged_book_ids: list[int] = []  # Books with an asset that needs review
+    keep_rate: float | None = Field(None, ge=0, le=1)  # missions done as planned
+
+
+class HabitProfile(Schema):  # v2.11: GET /progress/habits (A18), last 28 days
+    usual_start: time | None = None
+    usual_end: time | None = None
+    session_minutes: float | None = None  # average real length of a mission
+    keep_rate: float | None = Field(None, ge=0, le=1)
+    study_days: int = Field(0, ge=0)
+    confidence: float = Field(0, ge=0, le=1)  # days with data / 28
+
+
+class TimetableRow(Schema):  # v2.11: one class of the timetable (D18)
+    weekday: int = Field(ge=0, le=6)  # 0 = Monday
+    start: time
+    end: time
+    course: str = Field(min_length=1, max_length=140)  # "CSC10014 Computational Thinking"
+    room: str | None = Field(None, max_length=120)
+
+    @field_validator("room", mode="before")
+    @classmethod
+    def clean_room(cls, value: Any) -> Any:
+        return _clean_optional_label(value)
+
+    @model_validator(mode="after")
+    def check_times(self) -> "TimetableRow":
+        if self.end <= self.start:
+            raise ValueError("end must be after start")
+        return self
+
+
+class TimetableImport(Schema):  # v2.11: POST /timetable, form rows or CSV text
+    rows: list[TimetableRow] = Field(default_factory=list, max_length=200)
+    csv: str | None = Field(None, max_length=100_000)  # weekday,start,end,course,room
+
+    @model_validator(mode="after")
+    def one_input(self) -> "TimetableImport":
+        if bool(self.rows) == bool(self.csv and self.csv.strip()):
+            raise ValueError("send either rows or csv")
+        return self
+
+
+class TimetableImportResult(Schema):  # v2.11
+    slots: list[FreeSlot]  # the class slots created
+    created_courses: list[Course]
+    reused_courses: list[Course]
+    skipped: int = Field(0, ge=0)  # rows already in the grid
+
+
+for _model in (StudyPlan, StudySession, Task, WorkItem, DailyProgress, WeeklyProgress):  # v2.0
     _model.model_rebuild()

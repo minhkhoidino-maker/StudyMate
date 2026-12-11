@@ -3,6 +3,19 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.11, 2026-12-11 (Khôi, lead, with Claude Code): task link, study time, progress, timetable (WP12)
+
+One column (migration `f2a6c81d9e35`). Nothing is removed.
+
+| Change | Why |
+|---|---|
+| `study_time_events.asset_id` / `StudyTimeEvent.asset_id` | Real minutes per asset for A01's personal time estimate (A22 → A01) |
+| `NotificationType.low_day` | The one 20:00 reminder on a low day (D16) |
+| `TaskLinkPick` | AI's pick in the A06 check (A17); not returned by the API |
+| `StudyTimeCreate`, `TimerStart`, `StudyTimeDay` | Focus timer stop / start and minutes per day (A22) |
+| `DailyItem`, `DailyProgress`, `WeeklyProgress`, `HabitProfile` | Daily panel, Weekly view, habit profile (A18) |
+| `TimetableRow`, `TimetableImport`, `TimetableImportResult` | Timetable import that creates the Courses it names (D18) |
+
 ## v2.10, 2026-12-11 (Khoa, M4, with Claude Code): planner part 2 (WP11). Not reviewed yet
 
 Columns in three tables and one new table (migration `e7f19a3c6b24`). Nothing is removed.

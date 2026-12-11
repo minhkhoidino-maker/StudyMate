@@ -48,6 +48,7 @@ from src.models.schemas import (
     StudySuggestion,
     Task,
     TaskCreate,
+    TaskLinkStatus,
     TaskStatus,
     TaskType,
     TaskUpdate,
@@ -341,9 +342,33 @@ def create_task(db: Session, user: UserRow, body: TaskCreate) -> TaskRow:
         **data,
     )
     db.add(task)
+    db.flush()
+    _link_new(db, user, task, guessed=body.est_hours is None)
     db.commit()
     replan(db, user, PlanReason.task_changed)
     return task
+
+
+def _link_new(db: Session, user: UserRow, task: TaskRow, guessed: bool) -> None:
+    """A Book chosen by the student is their link; otherwise A06 looks for one."""
+    from src.books import task_link  # the books import the planner
+
+    if task.book_id is not None:
+        task.link_status, task.link_confidence = TaskLinkStatus.user.value, 1.0
+        return
+    task_link.link(db, user, task, guessed=guessed)
+
+
+FIRST_PLAN = "planner.first_plan"
+
+
+@jobs.register(FIRST_PLAN, every=timedelta(minutes=1))
+def first_plan(db: Session, user: UserRow, now: datetime | None = None) -> StudyPlan | None:
+    """The first plan appears on its own at the next request once there is work to plan: a task
+    or a chosen Book (D21). Later changes replan (`replan`)."""
+    if current_plan_row(db, user) is not None or not _work(db, user, []):
+        return None
+    return generate_plan(db, user)
 
 
 def _check_book(db: Session, user: UserRow, book_id: int | None) -> None:
@@ -358,7 +383,8 @@ def _planned_fields(task: TaskRow) -> tuple:
     """What the planner reads of a task: another title changes no plan."""
     done = task.status == TaskStatus.done.value
     when = task.deadline, task.est_hours, task.hours_done, task.priority, task.type
-    return *when, task.optional, task.book_id, task.on_lesson_hour, done
+    link = task.book_id, tuple(task.asset_ids or [])
+    return *when, task.optional, *link, task.on_lesson_hour, done
 
 
 def update_task(db: Session, user: UserRow, task_id: int, body: TaskUpdate) -> TaskRow:
@@ -369,13 +395,48 @@ def update_task(db: Session, user: UserRow, task_id: int, body: TaskUpdate) -> T
         raise AppError("VALIDATION_ERROR", "Deadline must be in the future", 422)
     _check_book(db, user, changes.get("book_id"))
     before = _planned_fields(task)
+    linked = {k: changes.pop(k) for k in ("book_id", "asset_ids", "unlink") if k in changes}
     for field, value in changes.items():
         if value is not None:
             setattr(task, field, getattr(value, "value", value))
+    _relink(db, user, task, linked, text_changed=bool({"title", "description"} & set(changes)))
     db.commit()
     if _planned_fields(task) != before:
         replan(db, user, PlanReason.task_changed)
     return task
+
+
+def _relink(
+    db: Session, user: UserRow, task: TaskRow, linked: dict, text_changed: bool
+) -> None:
+    """The student's own link wins and stays (A06): `unlink` removes it, a Book or assets set it.
+    A new title or description lets A06 look again at a link it made itself."""
+    from src.books import task_link  # the books import the planner
+
+    if linked.get("unlink"):
+        task.book_id, task.asset_ids = None, []
+        task.link_status, task.link_confidence = TaskLinkStatus.user.value, None
+        return
+    book_id, asset_ids = linked.get("book_id"), linked.get("asset_ids")
+    if book_id is not None or asset_ids is not None:
+        books = _assets_books(db, user, asset_ids or [])
+        if book_id is None:
+            book_id = books[0] if books else task.book_id
+        if any(one != book_id for one in books):
+            raise AppError("VALIDATION_ERROR", "The assets must belong to the task's Book", 422)
+        _check_book(db, user, book_id)
+        task.book_id, task.asset_ids = book_id, sorted(set(asset_ids or []))
+        task.link_status, task.link_confidence = TaskLinkStatus.user.value, 1.0
+        return
+    if text_changed:
+        task_link.link(db, user, task)
+
+
+def _assets_books(db: Session, user: UserRow, asset_ids: list[int]) -> list[int]:
+    """The Book of each asset; 404 when one is not the student's (AGENTS.md 5.2)."""
+    from src.books.assets import get_asset_for  # the books import the planner
+
+    return [get_asset_for(db, user, asset_id).book_id for asset_id in asset_ids]
 
 
 def delete_task(db: Session, user: UserRow, task_id: int) -> None:
@@ -501,7 +562,8 @@ def _reviews(
     db: Session, user: UserRow, tasks: list[Task], sessions: list[StudySession]
 ) -> list[WorkItem]:
     """A short review for each weak topic of a Book or asset the student chose to schedule (R21d),
-    before the next exam of its Course and within 3 days of becoming weak (A08, R39)."""
+    before the next exam of its Course and within 3 days of becoming weak (A08, R39); then for
+    the assets A18 flagged as needing review (D16)."""
     from src.progress.mastery import weak_topics as weak_assets  # progress imports the planner
 
     now = local_now()
@@ -512,10 +574,23 @@ def _reviews(
         for s in sessions
         if s.kind == SessionKind.weak_review and s.status.value in CREDITED and s.on_date > recent
     }
-    for topic in weak_assets(db, user):
+    flagged = db.scalars(  # A18: not studied for 14 days while scheduled (D16)
+        select(AssetRow)
+        .where(
+            AssetRow.user_id == user.id,
+            AssetRow.needs_review.is_(True),
+            AssetRow.deleted_at.is_(None),
+        )
+        .order_by(AssetRow.last_studied_at, AssetRow.id)
+    ).all()
+    stale = [(None, asset) for asset in flagged]
+    for topic, flagged_asset in [*((t, None) for t in weak_assets(db, user)), *stale]:
         if len(found) == work.MAX_REVIEWS:
             break
-        asset = db.get(AssetRow, topic.review_first or topic.asset_id)
+        if topic is None:
+            asset = flagged_asset
+        else:
+            asset = db.get(AssetRow, topic.review_first or topic.asset_id)
         book = db.get(BookRow, asset.book_id) if asset else None
         course = db.get(CourseRow, book.course_id) if book else None
         if (
@@ -529,7 +604,7 @@ def _reviews(
             or not (book.schedule or asset.schedule)
         ):
             continue
-        since = (topic.weak_since or now).astimezone(now.tzinfo).date()
+        since = ((topic and topic.weak_since) or now).astimezone(now.tzinfo).date()
         day = max(since + timedelta(days=work.REVIEW_WITHIN_DAYS), now.date() + timedelta(days=1))
         exams = [
             task.deadline
@@ -552,7 +627,7 @@ def _reviews(
                     complexity=(asset.measure or {}).get("complexity") or 0,
                 )
             ],
-            confidence=topic.confidence,
+            confidence=topic.confidence if topic else 0.5,
         )
     return list(found.values())
 
@@ -1116,6 +1191,9 @@ def update_session(
 
             stars.award(db, user, StarAction.mission_done, {"session_id": row.id})
             _note_order(db, user, row)
+        from src.progress import study_time  # progress imports the planner
+
+        study_time.on_mission(db, user, row)  # A22
     db.commit()
     if changes.get("status") is not None:
         _replan_after_mark(db, user, row)
