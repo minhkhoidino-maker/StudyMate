@@ -6,27 +6,24 @@
 ## Now
 | | |
 |---|---|
-| **Baton** | Khôi — Claude Code (Opus 5.5) — continuing with WP04 |
+| **Baton** | free — waiting for the next runner (Khôi or Khoa) |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP03 done — `c611fe9` — 2026-12-11 |
-| **WP in progress** | WP04 Assets (doing) |
+| **Last checkpoint** | WP04 done — `262037b` — 2026-12-11 |
+| **WP in progress** | WP05 File → Book + web course → Book (not started) |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | yes (target: WP01–03 done by 2026-12-11 20:00) |
 
 ## WP in progress: checklist
-WP04 — Assets (plan section 4, WP04). Spec: `docs/v2/02 Core objects/Asset.md`
-- [ ] Read first: `src/books/service.py` (S2 `get_book_for`, card), `src/models/schemas.py` v2.0 asset section (`AssetContent` union, `AssetCreate/Update`, `AssetVersion`, `AssetLink`), `docs/api.md` "Books (v2)"
-- [ ] Seam **S1** `asset_text(asset) -> str` in `src/books/service.py`: plain text of any format (text: markdown; quiz: Q + A lines; comparison: titles + details; flash cards: front — back; image: ocr_text + diagram lines; video: url/title; links: titles + urls)
-- [ ] Seam **S3** `create_asset(db, user, book_id, data: AssetCreate, created_by="user", source=None) -> AssetRow`: needs "edit" on the Book; `protected=None` → Book's `protected_default`; writes AssetVersion v1; calls `progress.stars.award` stub (seam S8: a function that returns None until WP09) and `measure` stub (S4: none until WP06)
-- [ ] Endpoints under `/books/{book_id}/assets` (list, create) and `/assets/{id}` (get, patch, delete → trash, restore): every write saves a version (`changed_by` user), `version` +1; trashed asset 404
-- [ ] Versions: `GET /assets/{id}/versions`, `POST /assets/{id}/versions/{v}/restore` (restore = a new version); lazy job purges versions older than 30 days (keep the latest)
-- [ ] Arrows: `POST /books/{id}/links` (AssetLinkCreate; both assets in that Book else 404/422), `GET /books/{id}/links`, `DELETE /links/{id}`
-- [ ] Copy to another Book: `POST /assets/{id}/copy {book_id}` (one Book per asset; copy = new asset, `created_by` kept, source points to the original)
-- [ ] AI column: `POST /assets/{id}/ai-notes/{note_id}/accept` moves the note into the content as a new version (text: appended paragraph; other formats: 422 unless text) — notes themselves are written by AI in later WPs
-- [ ] Session note: `POST /sessions/{id}/note {text}` → Text box asset (`created_by=schedule`, source.session_id) in the session's Book or the task's linked Book, else 422 (only when the student presses it)
-- [ ] Web link → Links asset (`POST /books/{id}/assets/link {url}`); Anki/Quizlet CSV → flash cards (`POST /books/{id}/assets/import-csv`, term,definition per line; tab or comma)
-- [ ] Tests `tests/books/test_assets_api.py` (every format round-trip, version on edit + restore, links validation, copy, accept note, session note, CSV import, 404 for other user, trash); `docs/api.md`
-- [ ] Commit, push, WP04 → done, WP05 → doing with its checklist
+WP05 — File → Book (A13) + web course → Book (plan section 4, WP05). Spec: `docs/v2/04 Algorithms/A13 File to Book conversion.md`, `docs/v2/01 Four questions/Q1 Information.md` ("has a file" dialog)
+- [ ] Read first: `src/library/parsing.py` (PDF/DOCX/PPTX/ODP/TXT/MD/code + images), `src/library/service.py` (allowed types, size + quota checks, cp1258 decoding, background processing), `src/orchestrator/course.py` + `src/ai/prompts/course_from_web.md`, `src/books/assets.py` (S3 `create_asset`)
+- [ ] **MOVE** parsing into `src/books/parsing.py` (keep `src/library/parsing.py` importing from it until WP20 removes the Library) — library tests must stay green
+- [ ] `src/books/convert.py` (A13, pure functions): heading tree (font-size clustering for PDF, styles for DOCX, slide titles for PPTX/ODP, `#` for MD), cut into pieces, pick a format per piece (Q&A pattern → quiz; term: definition list → flash cards; code → text with a code block; image → image asset), keep source pages and order; confidence per piece; referee hook (S6) for low-confidence splits
+- [ ] New types: XLSX / CSV (columns → flash cards or quiz or a table as text), IPYNB (markdown cells → text, code cells → code blocks), ODT (like DOCX). New dependency `openpyxl` only if not already installed (write the reason in the LOGBOOK)
+- [ ] Upload endpoint `POST /books/upload` (multipart: file + `mode` = new_book / into_book / merge_asset, + `book_id` / `asset_id`): checks extension, size and quota (reuse library limits); the original file is saved as a StoredFile with `book_id` (kept, downloadable, cited); Book `source=file`; Course → Unsorted if none
+- [ ] Web course → Book: `src/orchestrator/course.py` saving changed to create a new Book (`source=web_course`), one Text asset per chapter, sources as Links (the chat card keeps working)
+- [ ] Tests `tests/books/test_convert.py` (pure split + format pick on small fixtures, no text lost) and `tests/books/test_upload.py` (the 3 modes, 404/415/413 errors); library frozen tests moved only if they must (ADR 0020 list, LOGBOOK)
+- [ ] Small benchmark `eval/v2/` (split by headings vs split by page on the sample files in `eval/corpus`), report with limitations; `docs/api.md`
+- [ ] Commit, push, WP05 → done, WP06 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -35,8 +32,8 @@ WP04 — Assets (plan section 4, WP04). Spec: `docs/v2/02 Core objects/Asset.md`
 | 01 | Schema v2 | done | `f85d5eb` | `MasteryState` = the vault's TopicMastery (name clash); v2.0 in schema-changelog |
 | 02 | AI referee + No-AI + Claude default + lazy jobs | done | `f4dc53e` | No-AI = `src/ai/mode.py` + `DisabledClient`; jobs run from GET /notifications |
 | 03 | Books + Courses | done | `c611fe9` | `src/books/`; timetable import → Courses NOT built (see Questions) |
-| 04 | Assets | doing | | |
-| 05 | File → Book + web course → Book | todo | | |
+| 04 | Assets | done | `262037b` | `src/books/assets.py` + `assets_router.py` |
+| 05 | File → Book + web course → Book | doing | | |
 | 06 | A01 measure + A10 blend + A21 part 1 | todo | | |
 | 07 | Answer pipeline: A16 + A21 part 2 + A08 | todo | | Khoa: push `m4/exm-20-bkt-elo` first if it exists |
 | 08 | A07 questions + exams from Books + A09 | todo | | |
@@ -59,14 +56,14 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 ## Seams status (plan section 7)
 | Seam | Status |
 |---|---|
-| S1 `asset_text` | stub |
+| S1 `asset_text` | done (`src/books/assets.py`) |
 | S2 `get_book_for` | done, owner-only (roles in WP17) |
-| S3 `create_asset` | — |
-| S4 `measure` | stub |
+| S3 `create_asset` | done (`src/books/assets.py`) |
+| S4 `measure` | stub in `src/books/measure.py` (WP06) |
 | S5 `schedulable_work` | — |
 | S6 `referee.review` | done (`src/referee`) |
 | S7 `record_answer` | — |
-| S8 `stars.award` | stub |
+| S8 `stars.award` | stub in `src/progress/stars.py` (WP09), already called by assets |
 | S9 `weak_topics` | — |
 | S10 `replan` | stub |
 | S11 butler catalogue | — |
@@ -83,3 +80,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 15:00 | Khôi (Claude Code) | (same runner, continues) | WP01 done; WP02 started | `f85d5eb` | full suite green before and after WP01 (~1340 passed, 5 skipped); ruff clean | WP02 checklist | local SQLite made by init_db: delete data/studymate.db or `alembic stamp bebb83125cdf` + `alembic upgrade head` (3 columns became nullable); `alembic heads` needs PYTHONPATH=. ; the schema is `MasteryState` (TopicMastery name was taken) |
 | 2026-12-11 15:05 | Khôi (Claude Code) | next runner | WP02 done; WP03 checklist written, not started | `f4dc53e` | full suite green after WP02 (~1360 passed, 5 skipped); ruff clean | WP03 checklist, first item: read courses/library routers | LLM_PROVIDER now defaults to anthropic,gemini: without keys every AI call fails and features use their algorithm path; put ANTHROPIC_API_KEY in .env for real AI (it also drives the hard tier). No-AI: `src/ai/mode.py`. Lazy jobs register with `@jobs.register` and run from GET /notifications |
 | 2026-12-11 15:20 | Khôi (Claude Code) | (same runner, continues) | WP03 done; WP04 started | `c611fe9` | full suite green after WP03; ruff clean | WP04 checklist | Books reuse NOT_FOUND / VALIDATION_ERROR only (a frozen test requires every error code to be in docs/api.md); seam stubs: `src/progress/stars.py` (S8), `src/books/measure.py` (S4) |
+| 2026-12-11 15:35 | Khôi (Claude Code) | next runner | WP04 done; WP05 checklist written, not started | `262037b` | full suite green after WP04; ruff clean | WP05 checklist, first item: read src/library/parsing.py | create_asset accepts enum or plain string for created_by / changed_by; asset measure stays empty until WP06 (card shows 0 min); stars.award is called on create/grow but gives nothing until WP09; open question about the timetable import is still in Questions |
