@@ -8,7 +8,7 @@
 |---|---|
 | **Baton** | free — waiting for the first runner |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP00 — repo checkpoint (this commit) — 2026-12-11 |
+| **Last checkpoint** | WP00 — repo checkpoint `ef85d64` — 2026-12-11 |
 | **WP in progress** | WP01 Schema v2 (not started) |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | yes (target: WP01–03 done by 2026-12-11 20:00) |
@@ -27,7 +27,7 @@ WP01 — Schema v2 (plan section 4, WP01)
 ## Work packages
 | WP | What | Status | Commit | Notes |
 |---|---|---|---|---|
-| 00 | Repo checkpoint: vault, plan, beacon, instructions, ADR 0020 | done | (this commit) | |
+| 00 | Repo checkpoint: vault, plan, beacon, instructions, ADR 0020 | done | `ef85d64` | |
 | 01 | Schema v2 | todo | | |
 | 02 | AI referee + No-AI + Claude default + lazy jobs | todo | | |
 | 03 | Books + Courses | todo | | |
@@ -74,4 +74,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 ## Hand-off log (newest last)
 | When | From | To | WP + checklist position | Last commit | Tests | Exact next step | Traps |
 |---|---|---|---|---|---|---|---|
-| 2026-12-11 | Khôi (Claude Code, planning session) | next runner | WP00 done; WP01 not started | (this commit) | not run on `v2` yet | WP01 checklist, first item: run the baseline | old Khoa branches (`m4/exm-20-bkt-elo`, `m4/schema-flashcards`, `m4/exm-14-fsrs`, `m4/cht-01-offline-extract`) are not on GitHub; the frontend is frozen, do not run its build |
+| 2026-12-11 | Khôi (Claude Code, planning session) | next runner | WP00 done; WP01 not started | `ef85d64` | not run on `v2` yet | WP01 checklist, first item: run the baseline | old Khoa branches (`m4/exm-20-bkt-elo`, `m4/schema-flashcards`, `m4/exm-14-fsrs`, `m4/cht-01-offline-extract`) are not on GitHub; the frontend is frozen, do not run its build |
