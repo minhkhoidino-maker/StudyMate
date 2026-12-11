@@ -8,21 +8,19 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP13 done — `ef5bfda` — 2026-12-11 21:45 |
-| **WP in progress** | WP14 Lecture module |
+| **Last checkpoint** | WP14 done — `7723a6f` — 2026-12-11 21:55 |
+| **WP in progress** | WP15 Quiz game (FSRS) |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–13 done by 21:45 (target 13–17 by 16:00 tomorrow) |
+| **On the timeline?** | ahead: WP01–14 done by 21:55 (target 13–17 by 16:00 tomorrow) |
 
 ## WP in progress: checklist
-WP14 — Lecture module (plan section 4, WP14). Specs: `04 Algorithms/A12`, `03 Features/Lecture.md`. Draft written: `src/lecture/pattern.py` (pure: order, units, lessons, gaps, confidence).
-- [ ] Schema v2.13: `LectureCreate`, `LectureUpdate`, `LectureView` (units with lessons, gaps), `LessonUpdate`, `ExplainRequest`, `GuidedHintRequest`, `GuidedHint` (no table change: gaps are computed when the lecture is read)
-- [ ] `src/lecture/service.py`: build from 1–10 Books of one Course (order with A02 prerequisite arrows, units from A02 groups, lessons, reuse an asset of another Book of the Course for a concept gap, AI writes only the remaining gaps as new `lecture` assets, checked by key-term overlap); lesson done by the student, unit done when all lessons are; rebuild when a Book changes (lazy job) keeping done lessons unless their assets changed, `changes` + `changed` lessons
-- [ ] Unit quiz and cram drill = exams from the unit's assets / the Course's weak + lecture assets (`exams.from_books.create`), graded by A16, stars by A15
-- [ ] Guided solving: hint → partial step → full solution; AI writes the hint, `protocol_checks.leaks` refuses a hint that gives the answer, rule hints without AI
-- [ ] Explain a spot: AI note with `highlight` in the asset's AI column (no content change)
-- [ ] Lessons into S5: a lecture with `schedule` on and a chosen Book replaces its Books' work item, in lecture order, done lessons left out
-- [ ] The old chat lesson mode stays until WP20 (removals); its frozen tests are not touched now
-- [ ] Routes `/lectures…`, tests, docs, changelog, LOGBOOK, commit, WP14 → done, WP15 → doing with its checklist
+WP15 — Quiz game "Luyện liên tục" (plan section 4, WP15). Specs: `04 Algorithms/A14`, `03 Features/Quiz game.md`. Drafts written, not wired: `src/practice/fsrs.py` (FSRS-4.5, written new), `picker.py` (A14 score + pick), `quiz.py` (sessions).
+- [ ] Schema v2.14: `QuizStart`, `QuizQuestion` (no answer), `QuizAnswer`, `QuizFeedback`, `QuizSessionView`, `QuizCourseResult`, `QuizSummary`, `QuizRecord`; error code `QUIZ_NOT_READY` 409 (and `ALREADY_ANSWERED` if not there yet)
+- [ ] Routes `/quiz…`: start (one Book / all Books / survival), session with next question, answer, leave (summary card), start the next prepared session (30 s minimum after the last one), records per Course
+- [ ] Pool: questions of the chosen assets the rules can grade; the rules write more (question bank, no exam) when fewer than 15; shorter session when the Book is small
+- [ ] Each answer: A16 rules grade → S7 `record_answer` (mastery, luck, stars) → FSRS card; "3 wrong answers and it stops"; minutes → A22 `quiz_game` with 10-min idle cut
+- [ ] Due cards → one short review mission per chosen Book (`SessionKind.review`, key `cards:{book}`) in the planner
+- [ ] Tests (FSRS intervals grow, wrong → 10 min, picker skips recent / mixes Courses, session flow, survival stop, 30 s gate, records per Course, review missions), docs, changelog, LOGBOOK, commit, WP15 → done, WP16 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -41,8 +39,8 @@ WP14 — Lecture module (plan section 4, WP14). Specs: `04 Algorithms/A12`, `03 
 | 11 | Planner part 2 | done | `d6bd528` | rule breaking in `scheduler.py` (`_break_rules`, `deadline_risks`), new pure `lesson_hours.py`, `order.py`, `load.py`; described in `docs/planner.md`; report `eval/v2/reports/A05.md`: heavy load 91.2 % of the deadlines against 79.5 % before. Left: needs-review flag and timer starts (→ WP12); AI check only tested with the stub |
 | 12 | A06 task link + A22 study time + A18 progress | done | `6233743` | `src/books/task_link.py`, `src/progress/study_time.py`, `daily.py`, `src/planner/timetable.py` (`POST /timetable`, not under /free-slots: a frozen test counts those rows). First plan = lazy job `planner.first_plan` (D21). Left: Quiz game minutes (WP15), A06 benchmark set (WP21), nightly re-measure with the new time factor |
 | 13 | A02 organize + A19 retrieval | done | `ef5bfda` | `src/books/organize.py`, `src/retrieval/assets.py`; `GET /assets/search`; chat merges asset passages. Left: A02 benchmark (hand-labelled Books, WP21); AI check is shadow only |
-| 14 | Lecture module | doing | | |
-| 15 | Quiz game (FSRS) | todo | | Khoa: push `m4/schema-flashcards`, `m4/exm-14-fsrs` first if they exist |
+| 14 | Lecture module | done | `7723a6f` | `src/lecture/` (pattern, service, router), `/lectures`, `/lessons/{id}`, `/units/{id}/quiz`. Old chat lesson mode NOT moved: it goes with the WP20 removals (its frozen tests untouched). Left: "next" arrows on the whiteboard, AI refining assets on copies, AI order check |
+| 15 | Quiz game (FSRS) | doing | | written new (Questions table: no reuse of the old branches) |
 | 16 | Butler | todo | | |
 | 17 | Sharing | todo | | |
 | 18 | Live co-editing (soft lock + CRDT) | todo | | |
@@ -100,3 +98,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 21:10 | Khoa (Claude Code) | **Khôi** (Claude Code) | WP12 not started; checklist ready | `b48aa3f` | green at `d6bd528` (1714 passed, 5 skipped) | Khôi's AI: WP12 checklist, first item | lead answered the open questions (D19–D22); D21 adds a checklist item |
 | 2026-12-11 21:45 | Khôi (Claude Code) | (same runner, continues) | WP12 done; WP13 started | `6233743` | Full pytest with the stub: 1753 passed, 5 skipped; ruff clean; migration up / down / up | WP13 checklist, first item | old local database: `alembic upgrade head` (v2.11). The first plan is made by the lazy job at the next GET /notifications, not inside POST /tasks. Asset search lives in `src/retrieval/assets.py` (draft) |
 | 2026-12-11 21:50 | Khôi (Claude Code) | (same runner, continues) | WP13 done; WP14 started | `ef5bfda` | Full pytest with the stub: 1769 passed, 5 skipped; ruff clean | WP14 checklist, first item | every asset save now re-indexes its passages (`_save_version` → `index_asset`); a new asset gets suggested arrows; `board.undo` is stored in the Book's JSON and never returned |
+| 2026-12-11 21:55 | Khôi (Claude Code) | (same runner, continues) | WP14 done; WP15 started | `7723a6f` | Full pytest with the stub: 1783 passed, 5 skipped; ruff clean | WP15 checklist, first item | `schedulable_work` now ends with `lecture.service.as_work` (a scheduled lecture replaces its Books' work item); the lecture rebuild is a lazy job |
