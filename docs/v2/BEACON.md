@@ -8,18 +8,19 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP17 done — `416f362` — 2026-12-11 23:45 |
-| **WP in progress** | WP18 Live co-editing (not started) |
+| **Last checkpoint** | WP18 done — `116bfcf` — 2026-12-12 00:05 |
+| **WP in progress** | WP19 OCR (not started) |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–17 done by 23:45 (target 13–17 by 16:00 tomorrow) |
+| **On the timeline?** | ahead: WP01–18 done by 00:05 on 12-12 (target 18–21 by 21:00) |
 
 ## WP in progress: checklist
-WP18 — Live co-editing (plan section 4, WP18). Spec: `02 Core objects/Book.md` "Live co-editing", D13 (both steps, nothing waits). Nothing written yet.
-- [ ] New dependencies (AGENTS §2): `pycrdt` / `pycrdt-websocket` for step 2; write the reason in the LOGBOOK row; check they install on Python 3.12–3.13 and on Windows before building on them
-- [ ] Step 1 — WebSocket `/api/v1/books/{id}/live` (cookie auth, S2 role check: viewers receive, editors / owner send): soft lock per asset (lock, heartbeat, release, lock expires), every asset change pushed to the other members at once
-- [ ] Step 2 — CRDT merge for Text box assets with `pycrdt` (Yjs-compatible updates); the merged text saves a normal asset version (measure, stars to the creator only); test with a Python client (the Yjs client comes with the new UI)
-- [ ] No background workers (ADR 0005): connection state in memory per process; say so in the docs and limitations
-- [ ] Tests (two clients editing, lock refused to the second, lock expiry, viewer cannot send, outsider refused, CRDT merge of two concurrent edits), docs, changelog, LOGBOOK, commit, WP18 → done, WP19 → doing with its checklist
+WP19 — OCR (plan section 4, WP19). Spec: `04 Algorithms/A03 OCR and image understanding.md`, D12 (PaddleOCR + VietOCR, size does not matter), D11 (present it openly as small offline ML). Nothing written yet; wheels checked: paddlepaddle 3.3.1, paddleocr 3.8.0, vietocr 0.3.13, torch 2.15.0, rapidocr 3.10.1, onnxruntime 1.32.0 exist for Python 3.13 on Windows.
+- [ ] Install and keep them **optional**: `requirements-ocr.txt` (not in `requirements.txt`), imported lazily; without them A03 uses RapidOCR, then the AI fallback; tests run without any of them (stub / fakes)
+- [ ] A03 in `src/books/ocr.py`: PP-OCR detection + recognition, VietOCR for Vietnamese lines, PP-Structure layout (tables, figures); OpenCV boxes / arrows for diagrams; reading order; confidence per line
+- [ ] Give-up rule: below the confidence floor → AI fallback with today's `read_handwriting.md` / `read_diagram.md` prompts through the referee (D12); no AI → keep the OCR text, marked low confidence
+- [ ] Wire it into File → Book (images, scanned PDF pages) and image assets (`ocr_text`, `read_by`)
+- [ ] Benchmark on a few photos (Vietnamese + English, print + handwriting): character error rate, time; report `eval/v2/reports/A03.md`
+- [ ] Tests, docs, LOGBOOK (new dependencies and why), commit, WP19 → done, WP20 → doing with its checklist (removals: show the list to the human first)
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -42,8 +43,8 @@ WP18 — Live co-editing (plan section 4, WP18). Spec: `02 Core objects/Book.md`
 | 15 | Quiz game (FSRS) | done | `cd94260` | `src/practice/{fsrs,picker,quiz,quiz_router}.py`, `/quiz…`; due cards → review missions `cards:{book}`. Left: per-question timer is only a flag (the UI times it); quiz answers feed readiness through mastery only; AI help in making sessions not used (rules only) |
 | 16 | Butler | done | `cbceddc` | `src/butler/` (catalogue S11, service, router), `/butler…`; graded work allowed (policy rewrite); frozen + eval changes per D14 / D23 listed in LOGBOOK row 201. Old chat cards (CHT-02) stay until WP20; CHT-10/11/12 removal moved to WP20. Left: AI-written plan descriptions (template now), suggestion on/off switch |
 | 17 | Sharing | done | `416f362` | `src/books/sharing.py`; S2 with roles; `/books/{id}/members`, `/my-schedule`; hand-over on leave / account deletion. Left: invite accept / decline step (members are added at once), member avatars on the card |
-| 18 | Live co-editing (soft lock + CRDT) | doing | | |
-| 19 | OCR (PaddleOCR + VietOCR) | todo | | |
+| 18 | Live co-editing (soft lock + CRDT) | done | `116bfcf` | `src/books/live.py`, `live_router.py`: `WS /books/{id}/live`; new dependency pycrdt only. Left: state per process (one server); the Yjs client is the new UI's |
+| 19 | OCR (PaddleOCR + VietOCR) | doing | | |
 | 20 | A23 notifications + removals | todo | | show the removal list to the human first |
 | 21 | Benchmarks, reports, final PR | todo | | |
 
@@ -101,3 +102,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 22:05 | Khôi (Claude Code) | next runner | WP15 done; WP16 checklist written, not started | `cd94260` | Full pytest with the stub: 1793 passed, 5 skipped; ruff clean | WP16 checklist, first item: read `src/chat/`, `src/orchestrator/`, `src/planner/chat_actions.py` | WP16 touches many frozen chat tests: change only those ADR 0020 lists. New since WP12: lazy jobs `planner.first_plan`, `a06_retry`, `a18_*`, `a02_ai_check`, `a19_index`, `lecture.rebuild`, `quiz.prepare` |
 | 2026-12-11 23:30 | Khôi (Claude Code) | (same runner, continues) | WP16 done; WP17 started | `cbceddc` | Full pytest with the stub: 1809 passed, 5 skipped; ruff clean | WP17 checklist, first item | graded work is no longer declined anywhere (only live-exam cheating); `src/books/sharing.py` is an uncommitted draft whose two error codes break the frozen error-code test until documented |
 | 2026-12-11 23:45 | Khôi (Claude Code) | next runner | WP17 done; WP18 checklist written, not started | `416f362` | Full pytest with the stub: 1817 passed, 5 skipped; ruff clean | WP18 checklist, first item: try installing `pycrdt` | to see a member's Books use `sharing.visible_book_ids(user)`; `get_book_for(..., need)` is the only role check |
+| 2026-12-12 00:05 | Khôi (Claude Code) | next runner | WP18 done; WP19 checklist written, not started | `116bfcf` | Full pytest with the stub: 1822 passed, 5 skipped; ruff clean | WP19 checklist, first item | run `pip install -r requirements.txt` (pycrdt is new); `tests/conftest.py` resets the live rooms; a REST edit of a locked asset is 409 ASSET_LOCKED |
