@@ -3,6 +3,19 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.5, 2026-12-11 (Khoa, M4, with Claude Code): asset measurement (WP06). Not reviewed yet
+
+Additive, no table change (`assets.measure` is JSON).
+
+| Change | Why |
+|---|---|
+| `AssetMeasure.effort_notes` | Why an asset earns fewer stars: copy, paste, machine, gibberish, repeated, off_topic (A21) |
+| `AssetCreate.editing_seconds`, `AssetUpdate.editing_seconds` (optional) | The editor tells how long the student worked, for the "big paste in seconds" check (A21) |
+| `MeasureProposal` | AI's version of a measurement, logged in shadow mode (A17) |
+
+The personal time factor (A01) and the rating bias (A10) are worked out from stored rows when
+needed, so they have no column.
+
 ## v2.4, 2026-12-11 (Khoa, M4, with Claude Code): File → Book (WP05). Not reviewed yet
 
 Additive, no table change.

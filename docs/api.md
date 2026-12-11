@@ -146,6 +146,11 @@ Spec: `docs/v2/02 Core objects/Asset.md`. An asset is reached through its Book: 
 the student cannot reach, a missing one and one in the trash all answer `404 NOT_FOUND`. Every
 change of title or content saves a version (kept 30 days, the latest always kept).
 
+`Asset.measure` (WP06) is filled when an asset is made and again after every content change, not
+on a rename: length, difficulty, complexity, `completion_minutes`, levels 1–5, `confidence` (A01),
+the levels blended with `user_rating` (A10; a new rating blends at once) and `effort_factor` with
+`effort_notes` (A21). The editor may send `editing_seconds` with a create or an update.
+
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
 | GET | /books/{id}/assets?trash=false | → list[Asset], oldest first; `trash=true` lists the Book's trashed assets | AST (WP04) | ✅ |
