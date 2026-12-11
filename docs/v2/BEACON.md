@@ -8,20 +8,22 @@
 |---|---|
 | **Baton** | **Khoa** (Claude Code, Opus 5.5), working since 2026-12-11 17:00. Khôi may take over: agree in chat first, then change this line |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP09 done — `af3ab8d` — 2026-12-11 17:57 |
-| **WP in progress** | WP10 planner part 1 (not started) |
+| **Last checkpoint** | WP10 done — `43c0dce` — 2026-12-11 19:15 (local, not pushed) |
+| **WP in progress** | WP11 planner part 2 (not started) |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–09 done by 17:57 |
+| **On the timeline?** | ahead: WP01–10 done by 19:15 |
 
 ## WP in progress: checklist
-WP10 — Planner part 1 (plan section 4, WP10). Specs: `docs/v2/04 Algorithms/` A05 and the Schedule note. Keep drag and drop, resize, lock and the free-time grid working; keep the 10 scheduler invariants green. Nothing is written yet.
-- [ ] Seam S5: work comes from chosen Books / assets, minutes left from S4
-- [ ] R20–R26: not the same subject back to back, `SAME_COURSE_AFFINITY` removed
-- [ ] R34 spare room 20 %; R6 / R7 rest days and "Study today"; R13 non-stop limit; R14 shorter sessions for hard material
-- [ ] Remove plan preview / accept and `next_suggestion` (DSH-03); the frozen tests this touches: only those ADR 0020 lists, each named in the LOGBOOK row
-- [ ] Seam S10 `replan(..., start="tomorrow")`, automatic, says what moved (R44, R56)
-- [ ] Tests, benchmark + report, `docs/api.md`, `docs/planner.md`, changelog
-- [ ] Commit, WP10 → done, WP11 → doing with its checklist
+WP11 — Planner part 2 (plan section 4, WP11). Specs: A05 sections "Deadline check and rule breaking", "Priority changes and the user's order" part B, "Tasks on lesson hours"; rules R28–R33, R36, R39, R40, R48–R57. Part 1 is in `docs/planner.md`. Nothing is written yet.
+- [ ] Deadline risk = minutes left ÷ usable minutes (`_Attempt.usable_until`), per task / Book, stored with the plan
+- [ ] 8 levels, least harmful first, only for the item in danger and the days before its deadline; caps 8 h/day, breaks ≥ 5 min, non-stop ≤ 150 min. The spare room (level 0) and the exam buffer day (level 1) are already opened in `plan_work`
+- [ ] Say which rules were broken: `StudySession.rules_broken`, `StudyPlan.rules_broken` (fields exist, always empty now); warning at once when it is still impossible (R53, R54)
+- [ ] R36: the student refuses one broken rule
+- [ ] R28–R30 lesson-hour exams; R33 in-between targets; R39 weak-topic missions (S9); R40 weekly re-estimate
+- [ ] R57 order learning (pairwise); milestone load factor × 0.85 / × 1.10 (D16)
+- [ ] R47: the referee (A17) checks a plan with broken rules
+- [ ] Tests; run `python -m eval.v2.a05_planner` again: v2 must beat the old planner at the heavy load (today 71.7 % against 79.5 % of the deadlines)
+- [ ] Docs, changelog, LOGBOOK, commit, WP11 → done, WP12 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -36,8 +38,8 @@ WP10 — Planner part 1 (plan section 4, WP10). Specs: `docs/v2/04 Algorithms/` 
 | 07 | Answer pipeline: A16 + A21 part 2 + A08 | done | `6c5b59b` | `src/practice/` (luck, mastery, answers, comparison), `src/progress/mastery.py`; report `eval/v2/reports/A08.md`. Left: `best_streak` still there (→ WP20, see Questions), AI check of A08 not built |
 | 08 | A07 questions + exams from Books + A09 | done | `c27f9a5` | `src/exams/` generator, templates, difficulty, from_books; report `eval/v2/reports/A07.md`. `fallback.py` is now A07's cloze step. Left: AI's own opinion of the exam level (shadow) not built |
 | 09 | A15 stars + A04 milestones | done | `af3ab8d` | `src/progress/` star_rules, milestones, stars; report `eval/v2/reports/A15.md`. `ASSET_K` is 10, not 1: A01 minutes are reading time. Farming with pasted notes and ticked missions still beats a normal student (not a focused one). Coins stay until WP20 |
-| 10 | Planner part 1 | doing | | |
-| 11 | Planner part 2 | todo | | |
+| 10 | Planner part 1 | done | `43c0dce` | `src/planner/work.py` (what is planned, what moved), `scheduler.py` (where), `service.replan`; report `eval/v2/reports/A05.md`: the rules hold, but fewer deadlines are met until WP11 breaks rules. Left on purpose: `next_suggestion`, `/plans/{id}/accept`, the chat's plan card (see Questions) |
+| 11 | Planner part 2 | doing | | |
 | 12 | A06 task link + A22 study time + A18 progress | todo | | + timetable import that creates Courses (lead, 2026-12-11) |
 | 13 | A02 organize + A19 retrieval | todo | | |
 | 14 | Lecture module | todo | | |
@@ -58,12 +60,12 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | S2 `get_book_for` | done, owner-only (roles in WP17) |
 | S3 `create_asset` | done (`src/books/assets.py`) |
 | S4 `measure` | done (`src/books/measure.py`, with the student's data: `measuring.measure_asset`) |
-| S5 `schedulable_work` | — |
+| S5 `schedulable_work` | done (`src/books/service.py`); lessons come in WP14 |
 | S6 `referee.review` | done (`src/referee`) |
 | S7 `record_answer` | done (`src/practice/answers.py`); exams and comparisons use it, pass `commit=False` inside a bigger change |
-| S8 `stars.award` | stub in `src/progress/stars.py` (WP09), already called by assets |
+| S8 `stars.award` | done (`src/progress/stars.py`) |
 | S9 `weak_topics` | done (`src/progress/mastery.py`); the old name-based weak topics stay for the dashboard and the weak-topic exam until WP11/WP12 |
-| S10 `replan` | stub |
+| S10 `replan` | done (`src/planner/service.py`): `replan(db, user, PlanReason.x, start="tomorrow")` after your commit; None when there is no plan yet. After a change to a Book call `books.service.follow_plan` |
 | S11 butler catalogue | — |
 
 ## Questions asked and answers (newest last)
@@ -75,6 +77,9 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 | Khoa | Reuse the code of the old m2/m4 branches (BKT, flash cards, FSRS …) in v2? | No: v2 code is written new from the vault, to avoid conflicts. The "push old branches first" notes of WP07 / WP15 no longer apply |
 | 2026-12-11 | Khoa's AI (WP06) | A21 says an asset that does not fit its Book's topic earns no stars. A new topic in a Book looks the same, so it would punish real work. Built as a note only (`off_topic`), stars stay. OK? | open — ask the lead |
 | 2026-12-11 | Khoa's AI (WP07) | The plan removes `best_streak` in WP07, but the frozen result page still shows it and would print an empty number. Remove it with the other removals in WP20 instead? | waiting for Khôi; kept until WP20 for now |
+| 2026-12-11 | Khoa's AI (WP10) | The plan removes `next_suggestion` (`GET /dashboard/next`) and the accept route now, but two frozen tests that ADR 0020 does **not** list use them (`test_frozen_archived_courses.py`, `test_frozen_chat_action_cards.py`). May they change, or do both go in WP20? | waiting for Khôi; both kept, accept only returns the plan or adds a chat draft |
+| 2026-12-11 | Khoa's AI (WP10) | R44 says "all replans are automatic". Should the **first** plan also appear on its own when the student adds a first task? Built: no, the first plan is made by the button; then everything is automatic | open — ask the lead |
+| 2026-12-11 | Khoa's AI (WP10) | With the decided numbers (20 % spare room, replans from tomorrow) fewer deadlines are met than with the old planner: 94.6 % against 96.9 % at a normal load, 71.7 % against 79.5 % at a heavy one (simulated students). WP11 should win this back. If it does not, lower the spare room or let a missed mission use today? | open — decide after WP11 |
 
 ## Hand-off log (newest last)
 | When | From | To | WP + checklist position | Last commit | Tests | Exact next step | Traps |
@@ -90,3 +95,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 17:20 | Khoa (Claude Code) | (same runner, continues) | WP07 done; WP08 started | `6c5b59b` | Full pytest with the stub: 1518 passed, 5 skipped | WP08 checklist | a question without a source asset is logged but changes no mastery; `sure` still works next to the new `certainty`; the frozen weak-topics test was not changed |
 | 2026-12-11 17:35 | Khoa (Claude Code) | (same runner, continues) | WP08 done; WP09 started | `c27f9a5` | Full pytest with the stub: 1539 passed, 5 skipped; ruff clean | WP09 checklist | exams from Library files keep the old AI-first way; `Source.file_id` can be null now (asset sources) |
 | 2026-12-11 17:57 | Khoa (Claude Code) | Khoa, new chat (Claude Code) | WP09 done; WP10 not started | `af3ab8d` | Full pytest with the stub: 1552 passed, 5 skipped; ruff clean; migration up / down / up on a temporary SQLite file | WP10 checklist | WP07–09 are committed locally, **not pushed**: each push needs Khoa's word. Full pytest takes 12 minutes, run it in the background. Run `python -m ruff check .` before `git commit`, not chained with a second commit |
+| 2026-12-11 19:15 | Khoa (Claude Code) | next runner | WP10 done; WP11 checklist written, not started | `43c0dce` | Full pytest with the stub: 1600 passed, 5 skipped; ruff clean; migration up / down / up on a temporary SQLite file | WP11 checklist, first item: read `_Attempt` and `plan_work` in `src/planner/scheduler.py` | WP10 is committed locally, **not pushed** (WP01–09 are on GitHub): each push needs Khoa's word. A replan commits: call it after your own commit. `POST /plans/generate` saves at once, the frozen frontend still shows its preview and then calls accept, which is harmless. Chat cannot name Book missions yet (WP16). `unlink` and `asset_ids` of a task are still not handled (WP12) |
