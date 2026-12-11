@@ -33,7 +33,9 @@ def test_foreign_origin_cannot_sign_in_or_sign_up(client: TestClient):
     """Login CSRF: the attacker must not be able to sign the victim in as the attacker."""
     body = {"email": "x@example.com", "password": "secret123"}
     assert client.post(f"{API}/auth/signin", json=body, headers=EVIL).status_code == 403
-    assert client.post(f"{API}/auth/guest", headers=EVIL).status_code == 403
+    signup = {"name": "Gu", "email": "gu@example.com", "password": "secret123",
+              "confirm_password": "secret123"}  # fmt: skip
+    assert client.post(f"{API}/auth/signup", json=signup, headers=EVIL).status_code == 403
 
 
 def test_foreign_origin_cannot_upload(signed_in: TestClient):

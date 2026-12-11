@@ -107,16 +107,6 @@ def signin(
     return user
 
 
-@router.post("/auth/guest", response_model=UserPublic, status_code=201)
-def guest(request: Request, response: Response, db: Session = Depends(get_db)) -> UserRow:
-    """Start a new guest account with sample data, kept for REMEMBER_ME_DAYS (ACC-11)."""
-    client = request.client.host if request.client else "unknown"
-    ratelimit.check(f"guest:{client}", get_settings().GUEST_PER_HOUR, 3600)
-    user = service.create_guest(db)
-    _begin_session(db, request, response, user, remember_me=True)
-    return user
-
-
 @router.post("/auth/signout", status_code=204)
 def signout(
     request: Request,
@@ -240,14 +230,6 @@ def test_ai_key(
 def delete_ai_key(user: UserRow = Depends(writable_user), db: Session = Depends(get_db)) -> None:
     """Forget the student's own AI key (IDEA-005)."""
     ai_key.delete_key(db, user)
-
-
-@router.post("/auth/demo", response_model=UserPublic)
-def demo(request: Request, response: Response, db: Session = Depends(get_db)) -> UserRow:
-    """Sign in as the read-only demo student (ACC-08)."""
-    user = account.demo_user(db)
-    _begin_session(db, request, response, user, remember_me=False)
-    return user
 
 
 @router.post("/auth/password/forgot", status_code=202, dependencies=[Depends(limit_reset)])

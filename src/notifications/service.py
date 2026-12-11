@@ -208,7 +208,7 @@ def refresh(db: Session, user: UserRow, now: datetime | None = None) -> None:
                     f"/schedule?task={task.id}",
                     f"deadline:{task.id}:{label}",
                 )
-            if left <= timedelta(days=7) and task.id not in judged:
+            if task.id not in judged:  # v2 WP20: however far the deadline is (A23)
                 hours_left = max(task.est_hours - task.hours_done, 0)
                 free = scheduler.free_hours_before(local, task.deadline, slots, prefs=study_prefs)
                 if scheduler.risk_level(hours_left, free) == RiskLevel.red:
@@ -291,6 +291,7 @@ def mark_read(db: Session, user: UserRow, notification_id: int) -> None:
 
         raise AppError("NOT_FOUND", "Notification not found", 404)
     row.read = True
+    row.opened_at = row.opened_at or utcnow()  # A23: opened → its hour worked
     db.commit()
 
 

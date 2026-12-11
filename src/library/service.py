@@ -1,4 +1,5 @@
-"""Library logic: folders, upload, processing, viewer, summary, quota (LIB-01..09)."""
+"""File engine: upload, processing, viewer, summary, quota (LIB-01..09). v2 (D25): the Library
+page features (folders, Library search) are gone; this engine stays under exams and chat."""
 
 import re
 from collections import Counter
@@ -29,7 +30,6 @@ from src.models.schemas import (
     FileCheatSheetUpdate,
     FileStatus,
     FileSummary,
-    FolderCreate,
     FormulaItem,
     OcrResult,
     PagedItem,
@@ -43,7 +43,6 @@ from src.models.tables import (
     AttemptRow,
     ChunkRow,
     CourseRow,
-    FolderRow,
     QuestionRow,
     SafetyEventRow,
     StoredFileRow,
@@ -63,59 +62,11 @@ COMMON_WORDS = set(
 )
 
 
-# --- Folders (LIB-04) ---
-
-
-def _owned_folder(db: Session, user: UserRow, folder_id: int) -> FolderRow:
-    folder = db.get(FolderRow, folder_id)
-    if folder is None or folder.user_id != user.id:
-        raise AppError("NOT_FOUND", "Folder not found", 404)
-    return folder
-
-
 def _check_course(db: Session, user: UserRow, course_id: int | None) -> None:
     if course_id is not None:
         course = db.get(CourseRow, course_id)
         if course is None or course.user_id != user.id:
             raise AppError("NOT_FOUND", "Course not found", 404)
-
-
-def list_folders(db: Session, user: UserRow) -> list[FolderRow]:
-    """List the user's folders by name (LIB-04)."""
-    query = select(FolderRow).where(FolderRow.user_id == user.id)
-    return list(db.scalars(query.order_by(FolderRow.name, FolderRow.id)))
-
-
-def create_folder(db: Session, user: UserRow, body: FolderCreate) -> FolderRow:
-    """Create a folder, optionally tied to a course (LIB-04)."""
-    _check_course(db, user, body.course_id)
-    folder = FolderRow(user_id=user.id, name=body.name.strip(), course_id=body.course_id)
-    db.add(folder)
-    db.commit()
-    return folder
-
-
-def update_folder(db: Session, user: UserRow, folder_id: int, body: FolderCreate) -> FolderRow:
-    """Rename a folder or change its course (LIB-04)."""
-    folder = _owned_folder(db, user, folder_id)
-    _check_course(db, user, body.course_id)
-    folder.name, folder.course_id = body.name.strip(), body.course_id
-    db.commit()
-    return folder
-
-
-def delete_folder(db: Session, user: UserRow, folder_id: int, files: str) -> None:
-    """Delete a folder; its files move to the root or are deleted (LIB-04)."""
-    if files not in ("move_to_root", "delete"):
-        raise AppError("VALIDATION_ERROR", "files must be move_to_root or delete", 422)
-    folder = _owned_folder(db, user, folder_id)
-    for row in db.scalars(select(StoredFileRow).where(StoredFileRow.folder_id == folder.id)):
-        if files == "delete":
-            _delete_file_row(db, row)
-        else:
-            row.folder_id = None
-    db.delete(folder)
-    db.commit()
 
 
 # --- Files (LIB-01, LIB-02, LIB-04, LIB-07) ---
@@ -140,14 +91,11 @@ def owned_file(db: Session, user: UserRow, file_id: int) -> StoredFileRow:
 def list_files(
     db: Session,
     user: UserRow,
-    folder_id: int | None = None,
     course_id: int | None = None,
     tag: str | None = None,
 ) -> list[StoredFileRow]:
     """List own files, pushing overdue review files (> 7 days unopened) to the top (LIB-04)."""
     query = select(StoredFileRow).where(StoredFileRow.user_id == user.id)
-    if folder_id is not None:
-        query = query.where(StoredFileRow.folder_id == folder_id)
     if course_id is not None:
         query = query.where(StoredFileRow.course_id == course_id)
     rows = list(db.scalars(query.order_by(StoredFileRow.uploaded_at.desc(), StoredFileRow.id)))
@@ -187,22 +135,17 @@ def save_upload(
     user: UserRow,
     name: str,
     data: bytes,
-    folder_id: int | None,
     course_id: int | None,
 ) -> StoredFileRow:
     """Check type, size and quota, store the bytes, create a processing row (LIB-01, LIB-09)."""
     file_type = file_type_of(name)
     data = checked_bytes(file_type, data)
     check_quota(db, user, len(data))
-    if folder_id is not None:
-        folder = _owned_folder(db, user, folder_id)
-        course_id = course_id or folder.course_id
     _check_course(db, user, course_id)
 
     path = write_bytes(user.id, file_type, data)
     row = StoredFileRow(
         user_id=user.id,
-        folder_id=folder_id,
         course_id=course_id,
         name=Path(name).name[:255],
         file_type=file_type,
@@ -492,12 +435,8 @@ def update_file(db: Session, user: UserRow, file_id: int, body: StoredFileUpdate
     """Rename, move or tag a file (LIB-04, LIB-07)."""
     row = owned_file(db, user, file_id)
     changes = body.model_dump(exclude_unset=True)
-    if changes.get("folder_id") is not None:
-        _owned_folder(db, user, changes["folder_id"])
     if changes.get("name"):
         row.name = changes["name"].strip()
-    if "folder_id" in changes:
-        row.folder_id = changes["folder_id"]
     if changes.get("tags") is not None:
         row.tags = _normalize_tags(changes["tags"])
     db.commit()

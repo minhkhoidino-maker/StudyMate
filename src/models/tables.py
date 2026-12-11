@@ -242,24 +242,11 @@ class OrderPairRow(Base):  # v2.10: R57, one mission done before another that wa
 # --- Library and exams ---
 
 
-class FolderRow(Base):
-    __tablename__ = "folders"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    course_id: Mapped[int | None] = mapped_column(
-        ForeignKey("courses.id", ondelete="SET NULL"), index=True, nullable=True
-    )
-    name: Mapped[str] = mapped_column(String(80))
-
-
 class StoredFileRow(Base):
     __tablename__ = "files"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True
-    )
-    folder_id: Mapped[int | None] = mapped_column(
-        ForeignKey("folders.id", ondelete="SET NULL"), index=True, nullable=True
     )
     course_id: Mapped[int | None] = mapped_column(
         ForeignKey("courses.id", ondelete="SET NULL"), index=True, nullable=True
@@ -398,7 +385,6 @@ class AttemptRow(Base):
     answers: Mapped[list] = mapped_column(JSON, default=list)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
     questions: Mapped[list] = mapped_column(JSON, default=list)  # copy asked in this attempt
-    reward: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v1.6: PRG-06
 
 
 # --- Chat, notifications, observability ---
@@ -546,42 +532,6 @@ class SafetyEventRow(Base):
     detail: Mapped[str] = mapped_column(String(500))
     ref: Mapped[str | None] = mapped_column(String(60), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-
-
-# --- Coins, shop and the penguin mascot (v1.6: PRG-06, PRG-07, PRG-08) ---
-
-
-class WalletRow(Base):
-    __tablename__ = "wallets"
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
-    )
-    coins: Mapped[int] = mapped_column(Integer, default=0)
-    answer_streak: Mapped[int] = mapped_column(Integer, default=0)
-    best_answer_streak: Mapped[int] = mapped_column(Integer, default=0)
-    equipped: Mapped[list] = mapped_column(JSON, default=list)
-
-
-class CoinEventRow(Base):
-    __tablename__ = "coin_events"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    amount: Mapped[int] = mapped_column(Integer)
-    reason: Mapped[str] = mapped_column(String(20))
-    attempt_id: Mapped[int | None] = mapped_column(
-        ForeignKey("attempts.id", ondelete="SET NULL"), nullable=True
-    )
-    item_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-
-
-class OwnedItemRow(Base):
-    __tablename__ = "owned_items"
-    __table_args__ = (UniqueConstraint("user_id", "item_id"),)
-    id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    item_id: Mapped[str] = mapped_column(String(40))
-    quantity: Mapped[int] = mapped_column(Integer, default=0)
 
 
 # --- v2.0: StudyMate v2 (ADR 0020) ---

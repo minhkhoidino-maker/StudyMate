@@ -15,17 +15,13 @@ from src.models.schemas import (
     FileCheatSheet,
     FileCheatSheetUpdate,
     FileSummary,
-    Folder,
-    FolderCreate,
     PageText,
-    SearchHit,
     Source,
     StorageUsage,
     StoredFile,
     StoredFileUpdate,
 )
-from src.models.tables import FolderRow, StoredFileRow, UserRow
-from src.retrieval.search import search
+from src.models.tables import StoredFileRow, UserRow
 
 INLINE_FILE_TYPES = ("pdf", *IMAGE_FILE_TYPES)  # shown in the viewer, never HTML or Office files
 
@@ -35,49 +31,10 @@ router = APIRouter(
 )
 
 
-@router.get("/folders", response_model=list[Folder])
-def get_folders(
-    user: UserRow = Depends(current_user), db: Session = Depends(get_db)
-) -> list[FolderRow]:
-    """List folders (LIB-04)."""
-    return service.list_folders(db, user)
-
-
-@router.post("/folders", response_model=Folder, status_code=201)
-def create_folder(
-    body: FolderCreate, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
-) -> FolderRow:
-    """Create a folder (LIB-04)."""
-    return service.create_folder(db, user, body)
-
-
-@router.patch("/folders/{folder_id}", response_model=Folder)
-def update_folder(
-    folder_id: int,
-    body: FolderCreate,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> FolderRow:
-    """Rename a folder (LIB-04)."""
-    return service.update_folder(db, user, folder_id, body)
-
-
-@router.delete("/folders/{folder_id}", status_code=204)
-def delete_folder(
-    folder_id: int,
-    files: str = "move_to_root",
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> None:
-    """Delete a folder; files move to the root or are deleted (LIB-04)."""
-    service.delete_folder(db, user, folder_id, files)
-
-
 @router.post("/files", response_model=StoredFile, status_code=202)
 async def upload_file(
     background: BackgroundTasks,
     file: UploadFile = File(...),
-    folder_id: int | None = Form(None),
     course_id: int | None = Form(None),
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
@@ -85,21 +42,20 @@ async def upload_file(
     """Upload a file; it is processed in the background (LIB-01, LIB-02)."""
     service.file_type_of(file.filename or "")
     data = await file.read(max_upload_bytes() + 1)  # never read more than one byte past the limit
-    row = service.save_upload(db, user, file.filename or "", data, folder_id, course_id)
+    row = service.save_upload(db, user, file.filename or "", data, course_id)
     background.add_task(service.process_file, row.id)
     return row
 
 
 @router.get("/files", response_model=list[StoredFile])
 def list_files(
-    folder_id: int | None = None,
     course_id: int | None = None,
     tag: str | None = None,
     user: UserRow = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> list[StoredFileRow]:
     """List own files, with files needing review prioritized at the top (LIB-04)."""
-    return service.list_files(db, user, folder_id, course_id, tag)
+    return service.list_files(db, user, course_id, tag)
 
 
 @router.get("/files/{file_id}", response_model=StoredFile)
@@ -125,7 +81,7 @@ def update_file(
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
 ) -> StoredFileRow:
-    """Rename, move or tag a file (LIB-04, LIB-07)."""
+    """Rename or tag a file (LIB-04, LIB-07; folders went in v2, D25)."""
     return service.update_file(db, user, file_id, body)
 
 
@@ -208,20 +164,6 @@ def update_cheat_sheet(
 ) -> FileCheatSheet:
     """Manually add or remove formulas and definitions in a file's cheat sheet (LIB-08)."""
     return service.update_file_cheat_sheet(db, user, file_id, body)
-
-
-@router.get("/search", response_model=list[SearchHit])
-def search_files(
-    q: str = Query(min_length=1, max_length=500),
-    course_id: int | None = None,
-    file_type: str | None = None,
-    tag: str | None = None,
-    limit: int = Query(10, ge=1, le=50),
-    user: UserRow = Depends(current_user),
-    db: Session = Depends(get_db),
-) -> list[SearchHit]:
-    """Ranked passages from the user's files (LIB-06)."""
-    return search(db, user.id, q, limit, course_id=course_id, file_type=file_type, tag=tag)
 
 
 @router.get("/storage", response_model=StorageUsage)

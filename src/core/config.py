@@ -25,8 +25,6 @@ class Settings(BaseSettings):
     AUTH_PER_MINUTE: int = 30  # R7: sign-in, sign-up and reset requests per IP address per minute
     MAX_FAILED_LOGINS: int = 5
     LOCKOUT_MINUTES: int = 5
-    GUEST_ENABLED: bool = True  # ACC-11: one-click guest accounts (turn off for a public deploy)
-    GUEST_PER_HOUR: int = 10  # R7: new guest accounts per IP address per hour (0 = no limit)
     CHAT_PER_MINUTE: int = 20  # R7: chat requests per user per minute, protects the AI quota
     # R7: saving, re-testing or switching a student's own AI key calls the provider; per user
     AI_KEY_CHECKS_PER_HOUR: int = 10

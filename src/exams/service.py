@@ -43,7 +43,6 @@ from src.models.schemas import (
     EssayGrade,
     ExamCreate,
     ExamStatus,
-    FiftyFifty,
     FileStatus,
     GeneratedQuestion,
     GeneratedQuestionBatch,
@@ -81,7 +80,6 @@ from src.models.tables import (
     UserRow,
 )
 from src.orchestrator.protocols import render_card
-from src.progress import rewards, shop
 from src.retrieval.crossref import find_question_references
 from src.retrieval.search import _fold, search
 from src.safeguards import protocol_checks as proto_checks
@@ -1067,8 +1065,6 @@ def _close(db: Session, attempt: AttemptRow) -> None:
     _mark_seen(db, list(graded))
     _log_answers(db, attempt, counted)
     _award_stars(db, attempt, len(counted))
-    reward = shop.reward_attempt(db, attempt.user_id, attempt.id, counted)
-    attempt.reward = reward.model_dump(mode="json")
 
 
 def check_answer(db: Session, user: UserRow, attempt_id: int, body: AnswerSubmit) -> AnswerFeedback:
@@ -1144,40 +1140,6 @@ def read_answer_photo(
         ) from exc
 
 
-def fifty_fifty(db: Session, user: UserRow, attempt_id: int, question_id: int) -> FiftyFifty:
-    """Use a 50/50 hint: grey out two wrong options of a multiple-choice question (PRG-07).
-
-    Practice and three-lives only. Asking again for the same question costs nothing.
-    """
-    attempt = _open_attempt(db, user, attempt_id)
-    if attempt.mode == AttemptMode.exam.value:
-        raise AppError("NO_HINTS", "Hints are not allowed in the real exam", 409)
-    question = next((q for q in _asked_questions(db, attempt) if q.id == question_id), None)
-    if question is None:
-        raise AppError("NOT_FOUND", "Question not found", 404)
-    if question.type != QuestionType.multiple_choice:
-        raise AppError("VALIDATION_ERROR", "50/50 is for multiple-choice questions", 422)
-    answers = _answers(attempt)
-    given = answers.get(question_id) or Answer(question_id=question_id)
-    if given.correct is not None:
-        raise _locked()
-    if not given.hidden_options:
-        if shop.owned_count(db, user.id, rewards.FIFTY) == 0:
-            raise AppError("NO_ITEM", "Buy a 50/50 hint in the shop first", 409)
-        wrong = [o for o in question.options if o != question.correct_answer]
-        hidden = random.Random(attempt.id * 100_003 + question_id).sample(wrong, 2)
-        answers[question_id] = given.model_copy(update={"hidden_options": hidden})
-        _store(attempt, answers)
-        shop.use_item(db, user.id, rewards.FIFTY)
-        db.commit()
-        given = answers[question_id]
-    return FiftyFifty(
-        question_id=question_id,
-        hidden=given.hidden_options,
-        left=shop.owned_count(db, user.id, rewards.FIFTY),
-    )
-
-
 def submit_attempt(db: Session, user: UserRow, attempt_id: int) -> AttemptResult:
     """Grade every question and store the score (EXM-08, EXM-09)."""
     attempt = owned_attempt(db, user, attempt_id)
@@ -1206,7 +1168,7 @@ def _earlier(db: Session, attempt: AttemptRow) -> list[AttemptRow]:
 
 def attempt_result(db: Session, user: UserRow, attempt_id: int) -> AttemptResult:
     """Score, per-topic results, answers with explanations, earlier scores, the sure/guess
-    matrix and the streak (EXM-08, EXM-10, EXM-19, EXM-23)."""
+    matrix and the lives left (EXM-08, EXM-10, EXM-19, EXM-23; the streak went in v2, D20)."""
     attempt = owned_attempt(db, user, attempt_id)
     if attempt.submitted_at is None:
         raise AppError("ATTEMPT_NOT_SUBMITTED", "Submit the attempt to see results", 409)
@@ -1217,11 +1179,6 @@ def attempt_result(db: Session, user: UserRow, attempt_id: int) -> AttemptResult
     counted_ids = {a.question_id for a in counted}
     earlier = _earlier(db, attempt)
     survival = attempt.mode == AttemptMode.survival.value
-    record = 0
-    if survival:
-        for old in earlier:
-            streak = grading.best_streak(_in_order(_asked_questions(db, old), _answers(old)))
-            record = max(record, streak)
     return AttemptResult(
         attempt=AttemptPublic.model_validate(attempt),
         questions=questions,
@@ -1229,8 +1186,6 @@ def attempt_result(db: Session, user: UserRow, attempt_id: int) -> AttemptResult
         time_taken_s=int((attempt.submitted_at - attempt.started_at).total_seconds()),
         previous_scores=[old.score for old in earlier if old.score is not None],
         certainty=grading.certainty_matrix(ordered),
-        best_streak=grading.best_streak(ordered),
-        record_streak=record,
         lives_left=grading.lives_left(ordered, LIVES) if survival else None,
     )
 

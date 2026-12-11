@@ -5,7 +5,7 @@ import pytest
 from src.exams import mastery
 from src.exams.checks import best_sentence, reword_problem
 from src.exams.fallback import build_questions
-from src.exams.grading import best_streak, certainty_matrix, counted, lives_left
+from src.exams.grading import certainty_matrix, counted, lives_left
 from src.models.schemas import Answer, QuestionType
 
 MC = QuestionType.multiple_choice
@@ -110,10 +110,8 @@ def test_certainty_matrix_counts_each_cell_and_skips_reported():
     assert len(counted(answers)) == 6
 
 
-def test_best_streak_and_lives():
+def test_lives():  # v2 (D20): the best streak is gone, the lives stay
     run = [answer(1), answer(1), answer(0), answer(1), answer(1), answer(1), answer(0.5)]
-    assert best_streak(run) == 3
-    assert best_streak([]) == 0
     assert lives_left(run, 3) == 2  # half credit costs no life
     assert lives_left([answer(0)] * 5, 3) == 0
     assert lives_left([answer(0), answer(0, reported=True)], 3) == 2  # reported: no life lost

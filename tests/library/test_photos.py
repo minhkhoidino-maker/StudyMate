@@ -6,6 +6,7 @@ from src.ai.stub import StubClient
 from src.db import SessionLocal
 from src.models.schemas import OcrResult
 from src.models.tables import StoredFileRow
+from tests.library.search_helper import search_as  # v2: GET /search removed (D25)
 
 API = "/api/v1"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -29,7 +30,7 @@ def test_photo_is_read_indexed_and_searchable(signed_in: TestClient) -> None:
     assert f["ocr_confidence"] == 0.92
     page = signed_in.get(f"{API}/files/{f['id']}/pages/1").json()
     assert "trường hợp cơ sở" in page["text"]
-    hits = signed_in.get(f"{API}/search", params={"q": "base case"}).json()
+    hits = search_as("an@example.com", "base case")
     assert hits[0]["file_id"] == f["id"]
 
 

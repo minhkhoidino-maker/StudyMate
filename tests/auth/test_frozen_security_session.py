@@ -55,15 +55,6 @@ def test_sign_in_issues_a_new_token_and_drops_the_presented_one(signed_in: TestC
     assert stale.get(f"{API}/auth/me").status_code == 401
 
 
-def test_guest_and_demo_sign_in_also_replace_the_presented_token(signed_in: TestClient):
-    old = signed_in.cookies.get("sm_session")
-    assert signed_in.post(f"{API}/auth/guest").status_code == 201
-    assert signed_in.cookies.get("sm_session") != old
-    stale = TestClient(signed_in.app)
-    stale.cookies.set("sm_session", old)
-    assert stale.get(f"{API}/auth/me").status_code == 401
-
-
 def test_a_token_the_server_never_issued_is_not_accepted(client: TestClient):
     client.cookies.set("sm_session", new_session_token())
     assert client.get(f"{API}/auth/me").status_code == 401
@@ -181,14 +172,20 @@ def test_cookie_flags_on_plain_http_in_dev(client: TestClient):
     assert "max-age" not in line  # a browser-session cookie unless "remember me" was ticked
 
 
+# ADR 0020 / D24: guest accounts were removed; sign-up is the public route that sets the cookie
+_SIGNUP = {"name": "Gu", "email": "gu@example.com", "password": "secret123",
+           "confirm_password": "secret123"}  # fmt: skip
+
+
 def test_cookie_is_secure_when_the_request_is_https(client: TestClient):
-    res = client.post(f"{API}/auth/guest", headers={"X-Forwarded-Proto": "https"})
+    res = client.post(f"{API}/auth/signup", json=_SIGNUP, headers={"X-Forwarded-Proto": "https"})
     assert "secure" in _cookie_line(res).split("; ")
 
 
 def test_cookie_is_secure_in_production(client: TestClient, monkeypatch):
     monkeypatch.setattr(get_settings(), "APP_ENV", "prod")
-    res = client.post(f"{API}/auth/guest", headers={"Origin": get_settings().FRONTEND_ORIGIN})
+    origin = {"Origin": get_settings().FRONTEND_ORIGIN}
+    res = client.post(f"{API}/auth/signup", json=_SIGNUP, headers=origin)
     assert "secure" in _cookie_line(res).split("; ")
 
 
@@ -198,6 +195,6 @@ def test_samesite_none_needs_secure_and_is_only_used_when_configured(
     """A deployment with the API on another site sets COOKIE_SAMESITE=none; the origin check is
     what then stands in for SameSite, and the cookie is always Secure."""
     monkeypatch.setattr(get_settings(), "COOKIE_SAMESITE", "none")
-    res = client.post(f"{API}/auth/guest")
+    res = client.post(f"{API}/auth/signup", json=_SIGNUP)
     line = _cookie_line(res)
     assert "samesite=none" in line and "secure" in line.split("; ")

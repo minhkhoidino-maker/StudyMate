@@ -21,7 +21,7 @@ def test_security_headers_on_api_responses(client: TestClient):
 def test_security_headers_also_on_errors(client: TestClient):
     for res in (
         client.get(f"{API}/auth/me"),
-        client.post(f"{API}/auth/guest", headers={"Origin": "http://evil.example"}),
+        client.post(f"{API}/auth/signin", json={}, headers={"Origin": "http://evil.example"}),
     ):
         assert res.status_code in (401, 403)
         assert res.headers["x-content-type-options"] == "nosniff"

@@ -20,8 +20,6 @@ from src.models.schemas import (
     Exam,
     ExamCreate,
     FeltLevel,
-    FiftyFifty,
-    FiftyFiftyRequest,
     OcrResult,
     Question,
     QuestionCreate,
@@ -282,17 +280,6 @@ async def read_answer_photo(
     return service.read_answer_photo(
         db, user, attempt_id, question_id, data, file.content_type or ""
     )
-
-
-@router.post("/attempts/{attempt_id}/fifty-fifty", response_model=FiftyFifty)
-def use_fifty_fifty(
-    attempt_id: int,
-    body: FiftyFiftyRequest,
-    user: UserRow = Depends(current_user),
-    db: Session = Depends(get_db),
-) -> FiftyFifty:
-    """Use a 50/50 hint on a multiple-choice question in practice (PRG-07)."""
-    return service.fifty_fifty(db, user, attempt_id, body.question_id)
 
 
 @router.post("/attempts/{attempt_id}/submit", response_model=AttemptResult)

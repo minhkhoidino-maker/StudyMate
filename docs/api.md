@@ -36,9 +36,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | ACCOUNT_LOCKED | 423 | 5 failed sign-ins, locked 5 min |
 | EMAIL_TAKEN | 409 | Sign-up with existing email |
 | NOT_FOUND | 404 | Missing or not yours |
-| DEMO_READ_ONLY | 403 | Write attempt on demo account |
 | CSRF_REJECTED | 403 | A POST/PUT/PATCH/DELETE whose `Origin` (else `Referer`) is neither `FRONTEND_ORIGIN` nor the API's own host, or that a browser marks `Sec-Fetch-Site: cross-site`; in production also one that carries the session cookie but no `Origin`/`Referer` (ACC-02, R7) |
-| GUEST_DISABLED | 403 | Guest sign-in while `GUEST_ENABLED=false` |
 | AI_KEY_INVALID | 400 | The student's own AI key was refused or its test call failed (`message` = the service's short reason; IDEA-005) |
 | AI_KEY_MODEL_UNKNOWN | 400 | The chosen model is not in the key's model list (IDEA-005) |
 | AI_KEY_NO_MODEL | 400 | The key's model list has no chat model (IDEA-005) |
@@ -74,10 +72,6 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | NO_SOURCE | 409 | AI re-check of a question whose source passage is gone (EXM-17) |
 | NO_WEAK_TOPICS | 409 | Weak-topic exam with no weak topic in the answer history (EXM-20) |
 | NO_HINTS | 409 | A 50/50 hint asked in a real exam (PRG-07) |
-| NO_ITEM | 409 | A 50/50 hint asked with no hint owned (PRG-07) |
-| NOT_ON_SALE | 409 | Buying a seasonal shop item out of its season (PRG-07) |
-| ALREADY_OWNED | 409 | Buying a skin already owned, or a boost already held at its maximum (PRG-07) |
-| NOT_ENOUGH_COINS | 409 | Buying an item that costs more than the wallet holds (`details.missing`) (PRG-07) |
 | RATE_LIMITED | 429 | Too many guest sign-ups from one address (`GUEST_PER_HOUR`) or chat messages per minute (`CHAT_PER_MINUTE`), or AI key saves / tests / model switches per user per hour (`AI_KEY_CHECKS_PER_HOUR`); `details.retry_after_s` |
 | LLM_UNAVAILABLE | 503 | AI timeout/quota/network after retry (UI shows fallback message) |
 | LLM_BAD_OUTPUT | 502 | AI output invalid after retry |
@@ -94,13 +88,11 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 |---|---|---|---|---|
 | POST | /auth/signup *public* | UserCreate → UserPublic 201 + cookie | ACC-01 | ✅ |
 | POST | /auth/signin *public* | LoginRequest → UserPublic + cookie | ACC-02, ACC-04 | ✅ |
-| POST | /auth/guest *public* | – → UserPublic 201 + 7-day cookie; new writable account with sample courses, tasks, free slots | ACC-11 | ✅ |
 | POST | /auth/signout | – → 204, cookie cleared | ACC-03 | ✅ |
 | GET | /auth/me | – → UserPublic (v2: + `ai_enabled`) | ACC-02 | ✅ |
 | PATCH | /auth/me | UserUpdate → UserPublic. `name`, `language`, `theme`, `onboarding_done`, `save_chat_history` may be left out but not sent as `null` (`422 VALIDATION_ERROR`). `learner_level` (primary / middle / high / university) sent here is the student's own choice: the server sets `learner_level_source` to `student`, so a later inferred guess never overwrites it; `null` clears both. **v2:** `ai_enabled: false` is the No-AI switch (ADR 0020, D10): every AI call of that student's requests is refused and each feature uses its algorithm path; `null` → `422` | ACC-07, SET-03, ACC-12, v2 WP02 | ✅ |
 | POST | /auth/password/forgot *public* | PasswordForgot → 202 (always the same answer; link written to the server log, no mail server in the MVP) | ACC-05 | ✅ |
 | POST | /auth/password/reset *public* | PasswordReset → 204 (single use, 30 min; signs out every session) | ACC-05 | ✅ |
-| POST | /auth/demo *public* | – → UserPublic + cookie (read-only demo student; 404 "not available right now" until `python -m src.seed --demo`, the command is written to the server log, not shown to visitors) | ACC-08 | ✅ |
 | POST | /auth/email | EmailChange → UserPublic (needs the password) | ACC-07 | ✅ |
 | GET | /account/export | → application/zip (data.json + original files) | ACC-10 | ✅ |
 | POST | /account/delete | AccountDelete `{"confirm": "DELETE"}` → 204, cookie cleared; removes files, chunks, index rows, logs | ACC-10 | ✅ |
@@ -299,10 +291,6 @@ session start no replan.
 
 | Method | Path | Body → Response | UC | Status |
 |---|---|---|---|---|
-| GET | /folders | → list[Folder] | LIB-04 | ✅ |
-| POST | /folders | FolderCreate → Folder 201 | LIB-04 | ✅ |
-| PATCH | /folders/{id} | FolderCreate → Folder | LIB-04 | ✅ |
-| DELETE | /folders/{id}?files=move_to_root\|delete | → 204 | LIB-04 | ✅ |
 | POST | /files | multipart `file`, `folder_id?`, `course_id?` → StoredFile 202 (status=processing). Photos (png/jpg/jpeg/webp) are read by the AI; `ocr_confidence` is set, failure without AI = `failed` + Retry. Code files (py, js, ts, ..., sh; LIB-14) are chunked at line ends (`Chunk.line_start`/`line_end`); txt/md/code text is stored as UTF-8 (a BOM is dropped, legacy cp1258 Vietnamese is converted) | LIB-01, LIB-02, LIB-13 | ✅ |
 | GET | /files?folder_id=&course_id=&tag= | → list[StoredFile] (files needing review > 7 days unopened first) | LIB-04 | ✅ |
 | GET | /files/{id} | → StoredFile | LIB-05 | ✅ |
@@ -315,7 +303,6 @@ session start no replan.
 | GET | /files/{id}/summary | → FileSummary (generated once, cached) | LIB-08 | ✅ |
 | GET | /files/{id}/cheat-sheet | → FileCheatSheet (extracted LaTeX formulas & definitions) | LIB-08 | ✅ |
 | PATCH | /files/{id}/cheat-sheet | FileCheatSheetUpdate → FileCheatSheet (add/remove formulas & terms) | LIB-08 | ✅ |
-| GET | /search?q=&course_id=&file_type=&tag=&limit=10 | → list[SearchHit] | LIB-06 | ✅ |
 | GET | /storage | → StorageUsage | LIB-09 | ✅ |
 | GET | /chunks/{id} | → Source (file, page, snippet; 404 "Source no longer available") | EXM-10, CHT-03 | ✅ |
 
@@ -348,7 +335,6 @@ session start no replan.
 | PUT | /attempts/{id}/answers | AnswerSubmit → AttemptPublic (autosave one answer and its `sure` mark; v2: `certainty` sure / not_sure / dont_know wins over `sure`, `time_ms` = time taken; "dont_know" is graded as wrong; `ANSWER_LOCKED` once checked) | EXM-06, EXM-07, EXM-19 | ✅ |
 | POST | /attempts/{id}/check | AnswerSubmit → AnswerFeedback (practice and survival: grades and locks one answer, returns the full question; the question becomes verified; survival closes itself at the third wrong answer) | EXM-16, EXM-23 | ✅ |
 | POST | /attempts/{id}/photo | multipart `question_id`, `file` (PNG/JPG/WEBP ≤ 8 MB) → OcrResult (an essay answer read from a photo, for the student to check; nothing saved; `UNSUPPORTED_FILE` 415, `FILE_TOO_LARGE` 413, `AI_UNAVAILABLE` 503) | EXM-25 | ✅ |
-| POST | /attempts/{id}/fifty-fifty | FiftyFiftyRequest → FiftyFifty (greys out 2 wrong options of a multiple-choice question; uses one owned hint, asking again for the same question is free; `NO_ITEM`, `NO_HINTS` in the real exam) | PRG-07 | ✅ |
 | POST | /attempts/{id}/submit | – → AttemptResult (grades what is not graded yet; `attempt.reward` = coins paid) | EXM-08, PRG-06 | ✅ |
 | POST | /attempts/{id}/retry | – → Exam 201 (missed questions, shuffled) | EXM-11 | ✅ |
 | POST | /attempts/{id}/mistakes | WrongAnswersAsset → Asset 201: the wrong answers as a quiz or flash-card asset, in the Book most of them come from or `book_id`; nothing wrong → `409 EXAM_EMPTY` | WP08 | ✅ |
@@ -391,6 +377,8 @@ module endpoint** with the card's payload. One write path per object.
 
 `warnings` holds out-of-range or guessed values to show on the card (EXM-15: never silently changed).
 
+**Removed in v2 WP20 (D24, D25):** coins, wallet, shop and boosts (`/progress/wallet`, `/progress/shop…`, `/attempts/{id}/fifty-fifty`), `best_streak` / `record_streak` of attempt results, guest and demo sign-in (`/auth/guest`, `/auth/demo`), Library folders (`/folders…`) and Library search (`GET /search`; asset search is `GET /assets/search`). The file engine (`/files…`) stays under exams and chat.
+
 ## Notifications (owner: member 5)
 
 | Method | Path | Body → Response | UC | Status |
@@ -415,10 +403,6 @@ module endpoint** with the card's payload. One write path per object.
 | GET | /study-time?start=YYYY-MM-DD&end=YYYY-MM-DD | → list[StudyTimeDay] (1–62 days, else 422): `minutes` with overlaps counted once (timer, missions done = planned length / partial = told minutes or half, exams start → submit capped at 3 h), `measured_minutes`, `confidence`, `by_course` (0 = no Course) | A22 (v2 WP12) | ✅ |
 | GET | /progress/courses | → list[CourseProgress] | PRG-03 | ✅ |
 | GET | /progress/readiness | → list[CourseReadiness] (per course with exams: `percent` = mean level over the course's question topics, a topic without answers counts 0; null before the first answer; `weakest` = up to 3 answered topics; exams without a course form the last row) | PRG-05 | ✅ |
-| GET | /progress/wallet | → Wallet (coins, answer streak, owned items, `equipped` skins, last 10 coin events) | PRG-06, PRG-08 | ✅ |
-| GET | /progress/shop | → Shop (catalogue as it is today: seasonal items carry `available_from/until` and `on_sale`) | PRG-07, PRG-08 | ✅ |
-| POST | /progress/shop/buy | PurchaseCreate → Wallet (`NOT_ENOUGH_COINS` with `details.missing`, `ALREADY_OWNED`, `NOT_ON_SALE`) | PRG-07 | ✅ |
-| PUT | /progress/wallet/equipped | EquipUpdate → Wallet (owned skins, one per slot; else 422) | PRG-08 | ✅ |
 
 ## System
 

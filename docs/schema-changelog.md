@@ -3,6 +3,18 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.19, 2026-12-12 (Khôi, lead, with Claude Code): removals part 1 + A23 (WP20, D24, D25)
+
+Migration `a9c4e7d2b318` drops the tables `wallets`, `coin_events`, `owned_items`, `folders`, and the columns `attempts.reward`, `files.folder_id`.
+
+| Change | Why |
+|---|---|
+| Removed `CoinReason`, `ItemKind`, `SkinSlot`, `ShopItem`, `OwnedItem`, `CoinEvent`, `Wallet`, `Shop`, `PurchaseCreate`, `EquipUpdate`, `AttemptReward`, `FiftyFifty`, `FiftyFiftyRequest`, `Attempt.reward` | Coins, shop, boosts and the 50/50 hint are gone; stars replace them (D24 item 1) |
+| Removed `AttemptResult.best_streak`, `record_streak` | D20 / D24 item 2 |
+| Removed `FolderCreate`, `Folder`, `StoredFile.folder_id`, `StoredFileUpdate.folder_id` | Library folders are gone (D25) |
+| `Answer.hidden_options` kept, never set | stored exam answers may still hold it |
+| `NotificationType.review_due` | Quiz game cards due, sent at the A23 hour |
+
 ## v2.18, 2026-12-12 (Khôi, lead, with Claude Code): reading pictures (WP19)
 
 No table change: an asset's content is JSON.

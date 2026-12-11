@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from tests.library.search_helper import search_as  # v2: GET /search removed (D25)
+
 API = "/api/v1"
 TEXT = "Recursion is when a function calls itself. A base case stops the recursion.\n" * 20
 
@@ -44,11 +46,10 @@ def test_upload_empty_txt(signed_in: TestClient):
 
 def test_search_base_case(signed_in: TestClient):
     _upload(signed_in)
-    res = signed_in.get(f"{API}/search?q=base case")
-    assert res.status_code == 200
-    assert res.json()[0]["file_name"] == "notes.txt"
-    assert res.json()[0]["page"] == 1
-    assert res.json()[0]["score"] > 0
+    hits = search_as("an@example.com", "base case")  # v2: GET /search removed (D25)
+    assert hits[0]["file_name"] == "notes.txt"
+    assert hits[0]["page"] == 1
+    assert hits[0]["score"] > 0
 
 
 def test_get_pages(signed_in: TestClient):
@@ -68,41 +69,6 @@ def test_get_summary(signed_in: TestClient):
     assert len(res.json()["key_terms"]) <= 10
     for item in res.json()["bullets"] + res.json()["key_terms"]:
         assert item["page"] == 1
-
-
-def test_folders(signed_in: TestClient):
-    res = signed_in.post(f"{API}/folders", json={"name": "Week 1"})
-    assert res.status_code == 201
-    folder_id = res.json()["id"]
-    file = _upload(signed_in)
-    res = signed_in.patch(
-        f"{API}/files/{file['id']}", json={"folder_id": folder_id, "tags": ["Midterm"]}
-    )
-    assert res.status_code == 200
-    assert res.json()["tags"] == ["midterm"]
-    res = signed_in.get(f"{API}/files?folder_id={folder_id}")
-    assert res.status_code == 200
-    assert len(res.json()) == 1
-    res = signed_in.get(f"{API}/search?q=recursion&tag=midterm")
-    assert res.status_code == 200
-    assert len(res.json()) >= 1
-
-
-def test_delete_folder(signed_in: TestClient):
-    res = signed_in.post(f"{API}/folders", json={"name": "Week 1"})
-    assert res.status_code == 201
-    folder_id = res.json()["id"]
-    file = _upload(signed_in)
-    res = signed_in.patch(f"{API}/files/{file['id']}", json={"folder_id": folder_id})
-    assert res.status_code == 200
-    res = signed_in.delete(f"{API}/folders/{folder_id}?files=delete")
-    assert res.status_code == 204
-    res = signed_in.get(f"{API}/files")
-    assert res.status_code == 200
-    assert len(res.json()) == 0
-    res = signed_in.get(f"{API}/search?q=recursion")
-    assert res.status_code == 200
-    assert len(res.json()) == 0
 
 
 def test_delete_file(signed_in: TestClient):
@@ -137,9 +103,7 @@ def test_other_user_cannot_read_file(signed_in: TestClient):
     file = _upload(signed_in)
     res = other.get(f"{API}/files/{file['id']}")
     assert res.status_code == 404
-    res = other.get(f"{API}/search", params={"q": "recursion"})
-    assert res.status_code == 200
-    assert res.json() == []
+    assert search_as("b@example.com", "recursion") == []
 
 
 def test_auto_tag_and_cheat_sheet_on_upload(signed_in: TestClient):

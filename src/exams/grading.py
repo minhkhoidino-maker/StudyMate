@@ -198,15 +198,6 @@ def certainty_matrix(answers: list[Answer]) -> CertaintyMatrix:
     return matrix
 
 
-def best_streak(answers: list[Answer]) -> int:
-    """Longest run of fully right answers, in the order the questions were asked (EXM-23)."""
-    best = run = 0
-    for answer in answers:
-        run = run + 1 if answer.credit == 1 else 0
-        best = max(best, run)
-    return best
-
-
 def lives_left(answers: list[Answer], lives: int) -> int:
     """Lives remaining in a three-lives attempt: each answer with no credit costs one;
     an answer whose question was reported costs none (EXM-17, EXM-23)."""

@@ -91,12 +91,6 @@ def test_delete_account(signed_in):
     assert client.post(f"{API}/auth/signin", json=login).status_code == 401
 
 
-def test_demo_not_seeded(client):
-    res = client.post(f"{API}/auth/demo")
-    assert res.status_code == 404
-    assert "seed" not in res.json()["error"]["message"]  # no developer command for visitors
-
-
 def test_notifications(signed_in):
     client = signed_in
     client.post(f"{API}/courses", json={"code": "OOP", "name": "Objects"})

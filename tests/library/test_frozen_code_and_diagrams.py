@@ -14,6 +14,7 @@ from src.ai.stub import StubClient
 from src.db import SessionLocal
 from src.models.schemas import OcrResult
 from src.models.tables import ChunkRow
+from tests.library.search_helper import search_as  # v2: GET /search removed (D25)
 
 API = "/api/v1"
 WAIT_CODE = pytest.mark.xfail(strict=True, reason="LIB-14 code chunking not built yet (Phase 2)")
@@ -87,7 +88,7 @@ def test_code_identifiers_are_searchable(signed_in: TestClient):
     """A code file is indexed: searching a function name finds it (LIB-06, LIB-14)."""
     source = b"def receive(sock):\n    data, addr = sock.recvfrom(1024)\n    return data\n"
     file = _upload(signed_in, "demo.py", source, "text/plain")
-    hits = signed_in.get(f"{API}/search", params={"q": "recvfrom"}).json()
+    hits = search_as("an@example.com", "recvfrom")
     assert hits and hits[0]["file_id"] == file["id"]
 
 
@@ -134,7 +135,7 @@ def test_a_picture_inside_slides_becomes_a_figure_chunk(signed_in: TestClient):
     figures = [c for c in _chunks(file["id"]) if c.kind == "figure"]
     assert figures and figures[0].page == 1
     assert "client → server" in figures[0].text
-    hits = signed_in.get(f"{API}/search", params={"q": "ack server client"}).json()
+    hits = search_as("an@example.com", "ack server client")
     assert any(h["file_id"] == file["id"] for h in hits)
 
 

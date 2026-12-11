@@ -4,6 +4,17 @@ from fastapi.testclient import TestClient
 
 from src.main import app
 
+
+def _local_tomorrow() -> str:
+    """Tomorrow in APP_TIMEZONE: in UTC it was today between 00:00 and 07:00 in Vietnam, so the
+    test failed at night (fixed in v2 WP20, lead's OK D24)."""
+    from zoneinfo import ZoneInfo
+
+    from src.core.config import get_settings
+
+    zone = ZoneInfo(get_settings().APP_TIMEZONE)
+    return (datetime.now(zone) + timedelta(days=1)).strftime("%Y-%m-%d")
+
 API = "/api/v1"
 
 
@@ -210,7 +221,7 @@ def test_create_and_delete_session(signed_in: TestClient) -> None:
         },
     )
     task_id = task_res.json()["id"]
-    tomorrow = (datetime.now(UTC) + timedelta(days=1)).strftime("%Y-%m-%d")
+    tomorrow = _local_tomorrow()
 
     # Create session manually
     create_res = signed_in.post(
@@ -287,7 +298,7 @@ def test_swap_sessions_on_drag(signed_in: TestClient) -> None:
             "deadline": _soon(3),
         },
     ).json()
-    tomorrow = (datetime.now(UTC) + timedelta(days=1)).strftime("%Y-%m-%d")
+    tomorrow = _local_tomorrow()
 
     # Session A: 14:00 - 15:00
     res_a = signed_in.post(
@@ -541,7 +552,7 @@ def test_free_slot_course_and_label_crud(signed_in: TestClient) -> None:
     assert bad_course.json()["error"]["code"] == "NOT_FOUND"
 
     # One-off exception with course_id & label
-    tomorrow = (datetime.now(UTC) + timedelta(days=1)).strftime("%Y-%m-%d")
+    tomorrow = _local_tomorrow()
     exc = signed_in.post(
         f"{API}/free-slots",
         json={

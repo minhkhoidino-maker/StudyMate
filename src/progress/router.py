@@ -11,10 +11,7 @@ from src.models.schemas import (
     CourseProgress,
     CourseReadiness,
     DailyProgress,
-    EquipUpdate,
     HabitProfile,
-    PurchaseCreate,
-    Shop,
     StarProgress,
     StudyTimeCreate,
     StudyTimeDay,
@@ -22,12 +19,11 @@ from src.models.schemas import (
     TimerStart,
     TopicMastery,
     TopicState,
-    Wallet,
     WeeklyProgress,
     WeekProgress,
 )
 from src.models.tables import StudyTimeEventRow, UserRow
-from src.progress import daily, mastery, service, shop, stars, study_time
+from src.progress import daily, mastery, service, stars, study_time
 
 router = APIRouter(tags=["progress"])
 
@@ -86,38 +82,6 @@ def get_readiness(
 ) -> list[CourseReadiness]:
     """How ready the student is for each course's exam (PRG-05)."""
     return service.course_readiness(db, user)
-
-
-@router.get("/progress/wallet", response_model=Wallet)
-def get_wallet(user: UserRow = Depends(current_user), db: Session = Depends(get_db)) -> Wallet:
-    """Coins, answer streak, owned items and the penguin's outfit (PRG-06, PRG-08)."""
-    result = shop.wallet(db, user)
-    db.commit()  # the first visit creates the empty wallet
-    return result
-
-
-@router.get("/progress/shop", response_model=Shop)
-def get_shop(user: UserRow = Depends(current_user), db: Session = Depends(get_db)) -> Shop:
-    """The shop as it is today, with seasonal items and the wallet (PRG-07, PRG-08)."""
-    result = shop.shop(db, user)
-    db.commit()
-    return result
-
-
-@router.post("/progress/shop/buy", response_model=Wallet)
-def buy_item(
-    body: PurchaseCreate, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
-) -> Wallet:
-    """Spend coins on a boost or a skin (PRG-07)."""
-    return shop.buy(db, user, body.item_id)
-
-
-@router.put("/progress/wallet/equipped", response_model=Wallet)
-def put_equipped(
-    body: EquipUpdate, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
-) -> Wallet:
-    """Choose what the penguin wears: owned skins, one per slot (PRG-08)."""
-    return shop.set_equipped(db, user, body.equipped)
 
 
 @router.get("/progress/daily", response_model=DailyProgress)

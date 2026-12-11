@@ -168,7 +168,7 @@ def test_three_lives_ends_at_third_wrong_answer(signed_in: TestClient):
     assert res.json()["attempt"]["submitted_at"] is not None  # closed itself
     result = signed_in.get(f"{API}/attempts/{aid}/result").json()
     assert result["lives_left"] == 0
-    assert result["best_streak"] == 0
+    assert "best_streak" not in result  # v2 (D20): removed
     assert len(result["questions"]) == 3  # questions never reached are not shown or counted
     assert len(result["attempt"]["answers"]) == 3
     # a question that was never reached stays unverified
@@ -177,7 +177,7 @@ def test_three_lives_ends_at_third_wrong_answer(signed_in: TestClient):
     assert all((q["status"] == "verified") == (q["id"] in reached) for q in review.values())
 
 
-def test_three_lives_streak_and_record(signed_in: TestClient):
+def test_three_lives_ends_and_counts_lives(signed_in: TestClient):  # v2: no streak (D20)
     exam = make_exam(signed_in)
     key = answer_key(exam["id"])
 
@@ -191,9 +191,7 @@ def test_three_lives_streak_and_record(signed_in: TestClient):
         return signed_in.get(f"{API}/attempts/{aid}/result").json()
 
     first = play(right=2)
-    assert first["best_streak"] == 2 and first["record_streak"] == 0
-    second = play(right=1)
-    assert second["best_streak"] == 1 and second["record_streak"] == 2
+    assert "record_streak" not in first
     full = play(right=len(key))
-    assert full["best_streak"] == len(key) and full["lives_left"] == 3
+    assert full["lives_left"] == 3
     assert full["attempt"]["score"] == 100

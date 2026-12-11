@@ -206,6 +206,7 @@ class NotificationType(str, Enum):  # v1.1 (was a plain str), NTF-01..04
     file_ready = "file_ready"
     weekly_report = "weekly_report"
     low_day = "low_day"  # v2.11: A18 / D16, one 20:00 reminder on a low day
+    review_due = "review_due"  # v2.19: Quiz game cards are due, sent at the A23 hour
 
 
 class ActionType(str, Enum):  # v1.1: typed action cards in chat
@@ -782,20 +783,9 @@ class LessonHour(Schema):  # v2.10: R28, an exam on a lesson hour; drawn on top 
 # ---------------------------------------------------------------------------
 
 
-class FolderCreate(Schema):  # v1.1: LIB-04
-    name: str = Field(min_length=1, max_length=80)
-    course_id: int | None = None
-
-
-class Folder(FolderCreate):
-    id: int
-    user_id: int
-
-
 class StoredFile(Schema):
     id: int
     user_id: int | None  # v1.15: always the owner; None only on old shared-library rows (ADR 0015)
-    folder_id: int | None
     course_id: int | None = None  # v1.1: chunk metadata "course" (R3)
     name: str = Field(min_length=1, max_length=255)
     file_type: str  # one of BOOK_FILE_TYPES (the Library itself takes ALLOWED_FILE_TYPES)
@@ -823,7 +813,6 @@ class StoredFile(Schema):
 
 class StoredFileUpdate(Schema):  # v1.1: LIB-04, LIB-07
     name: str | None = Field(None, min_length=1, max_length=255)
-    folder_id: int | None = None
     tags: list[str] | None = None
 
 
@@ -1008,7 +997,7 @@ class Answer(Schema):
     reported: bool = False  # v1.5: EXM-17 the question was reported; left out of the score
     graded_by: GradedBy | None = None  # v1.6: EXM-09 rules, the AI, or the no-AI fallback
     rubric_scores: list["RubricScore"] = []  # v1.6: EXM-24 essay: one score per criterion
-    hidden_options: list[str] = []  # v1.6: PRG-07 options a 50/50 hint greyed out
+    hidden_options: list[str] = []  # v1.6: PRG-07 50/50 hint; v2.19 never set (shop removed)
     certainty: Certainty | None = None  # v2.6: A21 Sure / Not sure / Don't know (`sure` follows)
     time_ms: int | None = Field(None, ge=0)  # v2.6: A21 how long the student took
 
@@ -1038,7 +1027,6 @@ class AttemptPublic(Schema):  # v1.5: what the API returns; never holds the answ
     submitted_at: datetime | None = None
     answers: list[Answer] = []
     score: float | None = Field(None, ge=0, le=100)  # percent of the questions that count
-    reward: "AttemptReward | None" = None  # v1.6: PRG-06 coins earned when it was submitted
 
 
 class Attempt(AttemptPublic):
@@ -1422,8 +1410,6 @@ class AttemptResult(Schema):  # GET /attempts/{id}/result (EXM-08, EXM-10)
     time_taken_s: int
     previous_scores: list[float] = []  # earlier attempts of the same exam and mode, oldest first
     certainty: CertaintyMatrix = CertaintyMatrix()  # v1.5: EXM-19
-    best_streak: int = 0  # v1.5: EXM-23 longest run of fully right answers in this attempt
-    record_streak: int = 0  # v1.5: EXM-23 best streak of earlier three-lives attempts on this exam
     lives_left: int | None = None  # v1.5: EXM-23, three-lives attempts only
 
 
@@ -1677,92 +1663,6 @@ class EssayGrade(Schema):  # v1.6: LLM output when grading an essay by its rubri
     scores: list[RubricScore]
     reason: str = Field(max_length=400)  # overall feedback, in the student's language
     confidence: float = Field(ge=0, le=1)
-
-
-class CoinReason(str, Enum):  # v1.6: PRG-06, PRG-07
-    attempt_done = "attempt_done"  # finished an attempt
-    streak_bonus = "streak_bonus"  # the answer streak reached a multiple of 10
-    purchase = "purchase"  # bought a shop item (negative amount)
-
-
-class ItemKind(str, Enum):  # v1.6: PRG-07, PRG-08
-    boost = "boost"  # used up: streak shield, double coins, 50/50 hint
-    skin = "skin"  # kept: something the penguin wears
-
-
-class SkinSlot(str, Enum):  # v1.6: PRG-08 the penguin wears one item per slot
-    head = "head"
-    face = "face"
-    neck = "neck"
-    body = "body"
-
-
-class ShopItem(Schema):  # v1.6: one entry of the fixed catalogue (PRG-07, PRG-08)
-    id: str
-    kind: ItemKind
-    price: int = Field(ge=0)
-    slot: SkinSlot | None = None  # skins only
-    season: str | None = None  # e.g. "christmas": only on sale inside its window
-    available_from: date | None = None  # this year's window; None = always on sale
-    available_until: date | None = None
-    on_sale: bool = True  # can be bought today
-    max_owned: int = 1  # boosts stack up to this many
-
-
-class OwnedItem(Schema):  # v1.6: PRG-07, PRG-08
-    item_id: str
-    quantity: int = Field(ge=0)
-
-
-class CoinEvent(Schema):  # v1.6: one line of the coin history (PRG-06)
-    id: int
-    amount: int  # negative for purchases
-    reason: CoinReason
-    attempt_id: int | None = None
-    item_id: str | None = None
-    created_at: datetime
-
-
-class Wallet(Schema):  # v1.6: GET /progress/wallet (PRG-06, PRG-07, PRG-08)
-    coins: int = 0
-    answer_streak: int = 0  # fully right answers in a row, across attempts
-    best_answer_streak: int = 0
-    owned: list[OwnedItem] = []
-    equipped: list[str] = []  # skin ids the penguin wears, at most one per slot
-    recent: list[CoinEvent] = []  # newest first
-
-
-class Shop(Schema):  # v1.6: GET /progress/shop (PRG-07, PRG-08)
-    items: list[ShopItem]
-    wallet: Wallet
-
-
-class PurchaseCreate(Schema):  # v1.6: body of POST /progress/shop/buy (PRG-07)
-    item_id: str = Field(min_length=1, max_length=40)
-
-
-class EquipUpdate(Schema):  # v1.6: body of PUT /progress/wallet/equipped (PRG-08)
-    equipped: list[str] = Field(default=[], max_length=4)  # one per SkinSlot
-
-
-class AttemptReward(Schema):  # v1.6: coins from one submitted attempt (PRG-06)
-    base: int = 0  # for finishing
-    right_answers: int = 0  # one coin per fully right answer
-    streak_bonus: int = 0  # every 10 in a row
-    doubled: bool = False  # a "double coins" boost was used
-    shield_used: int = 0  # wrong answers that a streak shield absorbed
-    total: int = 0
-    streak_after: int = 0  # the answer streak once this attempt is counted
-
-
-class FiftyFifty(Schema):  # v1.6: POST /attempts/{id}/fifty-fifty (PRG-07)
-    question_id: int
-    hidden: list[str]  # two wrong options to grey out
-    left: int  # 50/50 hints still owned
-
-
-class FiftyFiftyRequest(Schema):  # v1.6: body of POST /attempts/{id}/fifty-fifty (PRG-07)
-    question_id: int
 
 
 # v1.6: the models above name later classes ("RubricCriterion", "AttemptReward")

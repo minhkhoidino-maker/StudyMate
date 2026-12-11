@@ -12,7 +12,10 @@ from src.models.schemas import (
     NotificationPreferencesUpdate,
 )
 from src.models.tables import NotificationPreferencesRow, NotificationRow, UserRow
-from src.notifications import service
+from src.notifications import (
+    service,
+    timing,  # noqa: F401  registers the A23 job
+)
 
 router = APIRouter(tags=["notifications"])
 

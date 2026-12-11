@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from fastapi import Cookie, Depends, Request
+from fastapi import Cookie, Depends
 from sqlalchemy.orm import Session
 
 from src.ai.mode import mark_user
@@ -46,8 +46,7 @@ def current_user(
     return user
 
 
-def writable_user(request: Request, user: UserRow = Depends(current_user)) -> UserRow:
-    """Like current_user, but blocks writes from the read-only demo account (ACC-08)."""
-    if user.is_demo and request.method not in ("GET", "HEAD", "OPTIONS"):
-        raise AppError("DEMO_READ_ONLY", "The demo account is read-only", 403)
+def writable_user(user: UserRow = Depends(current_user)) -> UserRow:
+    """The signed-in user, for routes that write. The read-only demo account that this used to
+    block was removed in v2 (ADR 0020, D24); the name stays so the routers need no change."""
     return user

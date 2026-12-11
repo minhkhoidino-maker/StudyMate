@@ -1,19 +1,17 @@
-"""Account logic: sign-up, sign-in with lockout, sign-out, guest accounts (ACC-01..04, ACC-11)."""
+"""Account logic: sign-up, sign-in with lockout, sign-out (ACC-01..04). Guest accounts were
+removed in v2 (ADR 0020, D24)."""
 
-import secrets
 from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from src.auth.guest_seed import seed_guest_data
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.core.security import (
     hash_password,
     hash_token,
     new_session_token,
-    new_token,
     verify_password,
 )
 from src.db import utcnow
@@ -28,7 +26,6 @@ from src.planner.scheduler import DEFAULT_STUDY_END, DEFAULT_STUDY_START
 
 GENERIC_LOGIN_ERROR = "Email or password is incorrect"
 _DUMMY_HASH = hash_password("studymate-no-such-user")
-GUEST_EMAIL_DOMAIN = "guest.example.com"  # reserved domain: never a real inbox
 
 
 def new_preferences(user_id: int) -> StudyPreferencesRow:
@@ -49,25 +46,6 @@ def create_user(db: Session, body: UserCreate) -> UserRow:
     db.flush()
     db.add(new_preferences(user.id))
     db.add(NotificationPreferencesRow(user_id=user.id))
-    db.commit()
-    return user
-
-
-def create_guest(db: Session) -> UserRow:
-    """Create a throwaway account with sample data; nobody knows its password (ACC-11)."""
-    if not get_settings().GUEST_ENABLED:
-        raise AppError("GUEST_DISABLED", "Guest accounts are turned off", 403)
-    user = UserRow(
-        name="Guest",
-        email=f"guest-{secrets.token_hex(6)}@{GUEST_EMAIL_DOMAIN}",
-        password_hash=hash_password(new_token()),
-        onboarding_done=True,
-    )
-    db.add(user)
-    db.flush()
-    db.add(new_preferences(user.id))
-    db.add(NotificationPreferencesRow(user_id=user.id))
-    seed_guest_data(db, user)
     db.commit()
     return user
 

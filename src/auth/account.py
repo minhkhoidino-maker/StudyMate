@@ -55,7 +55,6 @@ from src.models.tables import (
 
 log = logging.getLogger("studymate.mail")
 RESET_MINUTES = 30  # ACC-05: link valid 30 min, single use
-DEMO_EMAIL = "demo@demo.example.com"
 
 
 # --- Password reset (ACC-05) ---
@@ -67,7 +66,7 @@ def request_reset(db: Session, email: str) -> None:
     There is no mail server in the MVP: the link is written to the server log ("dev mailer").
     """
     user = db.scalar(select(UserRow).where(func.lower(UserRow.email) == email.lower()))
-    if user is None or user.is_demo:
+    if user is None:
         return
     token = new_token()
     db.add(
@@ -112,21 +111,6 @@ def change_email(db: Session, user: UserRow, body: EmailChange) -> UserRow:
         raise AppError("EMAIL_TAKEN", "This email is already registered", 409)
     user.email = email
     db.commit()
-    return user
-
-
-# --- Demo account (ACC-08) ---
-
-
-def demo_user(db: Session) -> UserRow:
-    """The read-only demo student created by `python -m src.seed --demo` (ACC-08)."""
-    user = db.scalar(select(UserRow).where(UserRow.is_demo.is_(True)))
-    if user is None:
-        # The command is for the team, in the server log; visitors get a plain message.
-        logging.getLogger("studymate").warning(
-            "Demo requested but not set up: python -m src.seed --demo"
-        )
-        raise AppError("NOT_FOUND", "The demo is not available right now", 404)
     return user
 
 
@@ -203,8 +187,6 @@ def delete_account(db: Session, user: UserRow, confirm: str) -> None:
     """Delete the user, their files on disk, index entries and logs (ACC-10, R7)."""
     if confirm != "DELETE":
         raise AppError("VALIDATION_ERROR", 'Type "DELETE" to confirm', 422)
-    if user.is_demo:
-        raise AppError("DEMO_READ_ONLY", "The demo account is read-only", 403)
     from src.books.sharing import before_account_delete
 
     before_account_delete(db, user)  # WP17: shared Books pass to their longest-standing editor
