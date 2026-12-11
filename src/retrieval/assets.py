@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
+from src.books.sharing import visible_book_ids
 from src.core import jobs
 from src.db import _is_sqlite
 from src.models.schemas import LinkKind, SearchHit
@@ -168,7 +169,8 @@ def search_assets(
     if not terms:
         return []
     scope = (
-        "b.user_id = :user_id AND b.deleted_at IS NULL AND a.deleted_at IS NULL"
+        "(b.user_id = :user_id OR b.id IN (SELECT book_id FROM book_members"
+        " WHERE user_id = :user_id)) AND b.deleted_at IS NULL AND a.deleted_at IS NULL"
         " AND c.asset_id IS NOT NULL"
     )
     params: dict = {"user_id": user_id, "k": top_k * CANDIDATE_FACTOR * 2}
@@ -259,7 +261,7 @@ def _first(db: Session, user: UserRow, asset_id: int) -> list[SearchHit]:
         .join(BookRow, BookRow.id == AssetRow.book_id)
         .where(
             ChunkRow.asset_id == asset_id,
-            BookRow.user_id == user.id,
+            BookRow.id.in_(visible_book_ids(user)),
             AssetRow.deleted_at.is_(None),
         )
         .order_by(ChunkRow.chunk_index)

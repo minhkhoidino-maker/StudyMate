@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from src.ai.llm import LLMError, get_llm, load_prompt
 from src.ai.mode import ai_available
 from src.books import organize
+from src.books.sharing import allowed
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import utcnow
@@ -201,6 +202,16 @@ def _owned(db: Session, user: UserRow, lecture_id: int) -> LectureRow:
     return row
 
 
+def _visible(db: Session, user: UserRow, lecture_id: int) -> LectureRow:
+    """Its maker's, or a shared lecture of Books the user may view (Lecture "Shared Books")."""
+    row = db.get(LectureRow, lecture_id)
+    if row is not None and row.user_id != user.id and row.scope == "shared":
+        books = [db.get(BookRow, b) for b in row.book_ids]
+        if books and all(b is not None and allowed(db, user, b, "view") for b in books):
+            return row
+    return _owned(db, user, lecture_id)
+
+
 def create(db: Session, user: UserRow, body: LectureCreate) -> LectureView:
     """Make a lecture from 1–10 Books of one Course (Lecture, A12). Commits."""
     from src.books.service import get_book_for
@@ -367,7 +378,7 @@ def _follow(db: Session, user: UserRow, row: LectureRow) -> None:
 
 def view(db: Session, user: UserRow, lecture_id: int) -> LectureView:
     """A lecture with its units, lessons, the gaps still open and the assets it wrote."""
-    row = _owned(db, user, lecture_id)
+    row = _visible(db, user, lecture_id)
     units = db.scalars(
         select(LectureUnitRow)
         .where(LectureUnitRow.lecture_id == row.id)
@@ -404,10 +415,19 @@ def view(db: Session, user: UserRow, lecture_id: int) -> LectureView:
 
 def list_lectures(db: Session, user: UserRow, book_id: int | None = None) -> list[LectureRow]:
     """The student's lectures, newest first; `book_id` = the lectures that use that Book."""
-    rows = db.scalars(
-        select(LectureRow).where(LectureRow.user_id == user.id).order_by(LectureRow.id.desc())
-    ).all()
-    return [row for row in rows if book_id is None or book_id in row.book_ids]
+    rows = db.scalars(select(LectureRow).order_by(LectureRow.id.desc())).all()
+    mine = []
+    for row in rows:
+        if row.user_id != user.id:
+            if row.scope != "shared":
+                continue
+            try:
+                _visible(db, user, row.id)
+            except AppError:
+                continue
+        if book_id is None or book_id in row.book_ids:
+            mine.append(row)
+    return mine
 
 
 def update(db: Session, user: UserRow, lecture_id: int, body: LectureUpdate) -> LectureView:
@@ -558,7 +578,7 @@ def _question(db: Session, user: UserRow, question_id: int) -> QuestionRow:
     exam = db.get(ExamRow, question.exam_id) if question and question.exam_id else None
     book = db.get(BookRow, question.book_id) if question and question.book_id else None
     mine = (exam is not None and exam.user_id == user.id) or (
-        book is not None and book.user_id == user.id
+        book is not None and allowed(db, user, book, "view")
     )
     if question is None or not mine:
         raise AppError("NOT_FOUND", "Question not found", 404)

@@ -205,6 +205,9 @@ def delete_account(db: Session, user: UserRow, confirm: str) -> None:
         raise AppError("VALIDATION_ERROR", 'Type "DELETE" to confirm', 422)
     if user.is_demo:
         raise AppError("DEMO_READ_ONLY", "The demo account is read-only", 403)
+    from src.books.sharing import before_account_delete
+
+    before_account_delete(db, user)  # WP17: shared Books pass to their longest-standing editor
     # files, the text read from photos and FTS rows are not covered by foreign-key cascades
     delete_user_files(db, user.id)
     # the red-team log keeps user_id SET NULL; the lead decided it goes with the account (BUG-07)

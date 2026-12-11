@@ -9,7 +9,7 @@ Book stays in the trash for 30 days. Every route reaches a Book only through `ge
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from src.books.files import book_file_paths, unlink_all
@@ -89,10 +89,15 @@ def get_book_for(
     include_deleted: bool = False,
 ) -> BookRow:
     """The Book if `user` may `need` it, else 404 — not found and "someone else's" look the
-    same (AGENTS.md 5.2). Seam S2: owner-only until sharing (WP17) adds editor/viewer roles.
-    A Book in the trash is reachable only with `include_deleted` (restore)."""
+    same (AGENTS.md 5.2). Seam S2 with roles (WP17): view = any member, edit = the owner and
+    editors, owner = the owner. A Book in the trash is reachable only with `include_deleted`
+    (restore), and only by its owner."""
+    from src.books import sharing
+
     book = db.get(BookRow, book_id)
-    if book is None or book.user_id != user.id:
+    if book is None or not sharing.allowed(db, user, book, need):
+        raise AppError("NOT_FOUND", "Book not found", 404)
+    if book.deleted_at is not None and book.user_id != user.id:
         raise AppError("NOT_FOUND", "Book not found", 404)
     if book.deleted_at is not None and not include_deleted:
         raise AppError("NOT_FOUND", "Book not found", 404)
@@ -179,8 +184,13 @@ def list_books(
 ) -> list[BookRow]:
     """The student's Books. Trashed Books only with `include_deleted` (the trash view); Books
     of archived Courses only with `include_archived` (the archive), like their tasks (BOOK)."""
+    from src.books.sharing import visible_book_ids
+
     query = select(BookRow).join(CourseRow, CourseRow.id == BookRow.course_id)
-    query = query.where(BookRow.user_id == user.id)
+    if include_deleted:  # the trash is the owner's
+        query = query.where(BookRow.user_id == user.id)
+    else:  # their own Books and the ones shared with them (WP17)
+        query = query.where(BookRow.id.in_(visible_book_ids(user)))
     if course_id is not None:
         query = query.where(BookRow.course_id == course_id)
     if include_deleted:
@@ -268,12 +278,21 @@ def schedulable_work(db: Session, user: UserRow) -> list[WorkItem]:
         .join(CourseRow, CourseRow.id == BookRow.course_id)
         .join(AssetRow, AssetRow.book_id == BookRow.id)
         .where(
-            BookRow.user_id == user.id,
             BookRow.deleted_at.is_(None),
             BookRow.status != BookStatus.done.value,
             CourseRow.archived.is_(False),
             AssetRow.deleted_at.is_(None),
-            or_(BookRow.schedule.is_(True), AssetRow.schedule.is_(True)),
+            or_(
+                and_(
+                    BookRow.user_id == user.id,
+                    or_(BookRow.schedule.is_(True), AssetRow.schedule.is_(True)),
+                ),
+                BookRow.id.in_(  # a shared Book its member chose to schedule (WP17)
+                    select(BookMemberRow.book_id).where(
+                        BookMemberRow.user_id == user.id, BookMemberRow.schedule.is_(True)
+                    )
+                ),
+            ),
         )
         .order_by(BookRow.id, AssetRow.created_at, AssetRow.id)
     ).all()

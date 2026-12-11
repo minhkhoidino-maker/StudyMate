@@ -2804,6 +2804,14 @@ class BookMemberCreate(Schema):  # v2.0: invite a classmate (WP17)
     role: Literal["editor", "viewer"] = "viewer"
 
 
+class BookMemberUpdate(Schema):  # v2.16: the owner changes a member's role (WP17)
+    role: Literal["editor", "viewer"]
+
+
+class MemberSchedule(Schema):  # v2.16: a member chooses whether to schedule a shared Book (WP17)
+    schedule: bool
+
+
 class BookMember(Schema):  # v2.0: a classmate in a shared Book (the owner is Book.user_id)
     id: int
     book_id: int

@@ -3,6 +3,15 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.16, 2026-12-11 (Khôi, lead, with Claude Code): sharing (WP17)
+
+No table change: `book_members` came in v2.0.
+
+| Change | Why |
+|---|---|
+| `BookMemberUpdate` | The owner changes a member's role (editor / viewer) |
+| `MemberSchedule` | Each member chooses whether to schedule a shared Book |
+
 ## v2.15, 2026-12-11 (Khôi, lead, with Claude Code): the butler (WP16)
 
 No table change: `butler_actions` came in v2.0; the new enum values are stored as strings.

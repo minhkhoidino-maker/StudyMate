@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMError, get_llm, load_prompt
 from src.ai.mode import ai_available
+from src.books.sharing import allowed, visible_book_ids
 from src.butler import catalogue
 from src.core.errors import AppError
 from src.db import utcnow
@@ -147,7 +148,7 @@ def _from_draft(draft) -> Proposed:
 def _page_book(db: Session, user: UserRow, page: str | None) -> BookRow | None:
     if page and (m := re.fullmatch(r"book:(\d+)", page)):
         book = db.get(BookRow, int(m[1]))
-        if book is not None and book.user_id == user.id and book.deleted_at is None:
+        if book is not None and book.deleted_at is None and allowed(db, user, book, "view"):
             return book
     return None
 
@@ -155,7 +156,7 @@ def _page_book(db: Session, user: UserRow, page: str | None) -> BookRow | None:
 def _named_books(db: Session, user: UserRow, text: str) -> list[BookRow]:
     folded = _fold(text)
     books = db.scalars(
-        select(BookRow).where(BookRow.user_id == user.id, BookRow.deleted_at.is_(None))
+        select(BookRow).where(BookRow.id.in_(visible_book_ids(user)), BookRow.deleted_at.is_(None))
     ).all()
     return [b for b in books if len(b.name) >= 3 and _fold(b.name) in folded]
 

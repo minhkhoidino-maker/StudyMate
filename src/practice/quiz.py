@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from src.books.sharing import visible_book_ids
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import utcnow
@@ -75,7 +76,7 @@ def _assets(db: Session, user: UserRow, mode: QuizMode, book_id: int | None) -> 
         .join(BookRow, BookRow.id == AssetRow.book_id)
         .join(CourseRow, CourseRow.id == BookRow.course_id)
         .where(
-            BookRow.user_id == user.id,
+            BookRow.id.in_(visible_book_ids(user)),  # shared Books too (WP17)
             BookRow.deleted_at.is_(None),
             AssetRow.deleted_at.is_(None),
             CourseRow.archived.is_(False),
@@ -141,7 +142,8 @@ def _candidates(
         for c in db.scalars(select(ReviewCardRow).where(ReviewCardRow.user_id == user.id))
     }
     books = {
-        b.id: b.course_id for b in db.scalars(select(BookRow).where(BookRow.user_id == user.id))
+        b.id: b.course_id
+        for b in db.scalars(select(BookRow).where(BookRow.id.in_(visible_book_ids(user))))
     }
     found = []
     for row in rows:
