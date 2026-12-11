@@ -1,0 +1,89 @@
+{"method": "old", "text": "___ là một chương trình đang được thực thi cùng với tài nguyên của nó.", "answer": "Tiến trình", "options": "Bế tắc|miền găng|tài nguyên|Tiến trình", "good": true, "why": ""}
+{"method": "old", "text": "Luồng là đơn vị tài nguyên nhỏ nhất bên trong một tiến trình.", "answer": "false", "options": "true|false", "good": true, "why": ""}
+{"method": "old", "text": "Các luồng trong cùng một tiến trình ___ bộ nhớ, còn hai tiến trình khác nhau có không gian địa chỉ riêng.", "answer": "dùng chung", "options": "", "good": true, "why": ""}
+{"method": "old", "text": "___ là việc lưu trạng thái của tiến trình đang chạy và nạp trạng thái của tiến trình kế tiếp.", "answer": "Chuyển ngữ cảnh", "options": "biến đếm dùng|bộ xử lý|Chuyển ngữ cảnh|trình khác nhau", "good": false, "why": "options are cut-off words"}
+{"method": "old", "text": "Chuyển ngữ cảnh tốn thời gian vì bộ xử lý không làm việc có ích trong lúc đó.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "old", "text": "Bế tắc là tình trạng hai hay nhiều tiến trình chờ nhau mãi mãi vì mỗi bên giữ ___ mà bên kia cần.", "answer": "tài nguyên", "options": "", "good": true, "why": ""}
+{"method": "old", "text": "___ chỉ xảy ra khi có đủ bốn điều kiện: loại trừ tương hỗ, giữ và chờ, không thu hồi, chờ vòng tròn.", "answer": "Bế tắc", "options": "Bế tắc|miền găng|tài nguyên|Tiến trình", "good": true, "why": ""}
+{"method": "old", "text": "Đoạn mã truy cập tài nguyên dùng chung được gọi là Tiến trình.", "answer": "false", "options": "true|false", "good": true, "why": ""}
+{"method": "old", "text": "Bộ lập lịch chọn tiến trình nào được dùng ___ lý.", "answer": "bộ xử", "options": "", "good": false, "why": "cut-off term"}
+{"method": "old", "text": "Giải thuật Round Robin chia cho mỗi tiến trình một lượng ___ bằng nhau gọi là quantum.", "answer": "thời gian", "options": "miền găng|tài nguyên|thời gian|Tiến trình", "good": true, "why": ""}
+{"method": "old", "text": "___ là đơn vị cấu trúc và chức năng cơ bản của mọi cơ thể sống.", "answer": "Tế bào", "options": "Khuếch tán|năng lượng|quang hợp|Tế bào", "good": true, "why": ""}
+{"method": "old", "text": "Ti thể là bào quan tạo ra phần lớn quang hợp ATP cho tế bào.", "answer": "false", "options": "true|false", "good": true, "why": ""}
+{"method": "old", "text": "Lục lạp là bào quan thực hiện ___ ở tế bào thực vật.", "answer": "quang hợp", "options": "", "good": true, "why": ""}
+{"method": "old", "text": "Quang hợp là ___ dùng năng lượng ánh sáng để biến nước và khí cacbonic thành đường và khí ôxi.", "answer": "quá trình", "options": "năng lượng|quá trình|quang hợp|Tế bào", "good": false, "why": "asks nothing"}
+{"method": "old", "text": "Hô hấp tế bào là quá trình phân giải đường để giải phóng năng lượng.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "old", "text": "Quang hợp xảy ra ở ___, còn hô hấp tế bào xảy ra chủ yếu ở ti thể.", "answer": "lục lạp", "options": "", "good": true, "why": ""}
+{"method": "old", "text": "Nguyên phân tạo ra hai tế bào con có bộ ___ giống hệt tế bào mẹ.", "answer": "nhiễm sắc thể", "options": "giải phóng năng|Hô hấp tế|nhiễm sắc thể|trình dùng năng", "good": false, "why": "options are cut-off words"}
+{"method": "old", "text": "Giảm phân tạo ra bốn tế bào con có số năng lượng thể giảm đi một nửa.", "answer": "false", "options": "true|false", "good": false, "why": "cut-off term"}
+{"method": "old", "text": "___ là sự di chuyển của các phân tử từ nơi có nồng độ cao đến nơi có nồng độ thấp.", "answer": "Khuếch tán", "options": "", "good": true, "why": ""}
+{"method": "old", "text": "A ___ is a set of rules that two machines follow when they exchange messages.", "answer": "protocol", "options": "address|network|packet|protocol", "good": true, "why": ""}
+{"method": "old", "text": "The transport IP address data between two programs, while the network layer delivers packets between two machines.", "answer": "false", "options": "true|false", "good": false, "why": "not a sentence"}
+{"method": "old", "text": "TCP is a connection-oriented protocol that resends lost segments and ___ them in order.", "answer": "keeps", "options": "", "good": false, "why": "blanks a verb"}
+{"method": "old", "text": "Video calls often use UDP because a late ___ is worse than a lost packet.", "answer": "packet", "options": "address|network|packet|protocol", "good": false, "why": "answer is in the sentence"}
+{"method": "old", "text": "A router is a device that forwards packets between networks by reading the destination address.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "old", "text": "A switch is a device that forwards frames inside one local ___.", "answer": "network", "options": "", "good": true, "why": ""}
+{"method": "old", "text": "The ___ keeps a routing table and chooses the next hop for every packet.", "answer": "router", "options": "address|network|packet|router", "good": true, "why": ""}
+{"method": "old", "text": "DNS is the system that turns a domain name into an layer delivers.", "answer": "false", "options": "true|false", "good": false, "why": "not a sentence"}
+{"method": "old", "text": "A subnet mask tells which part of an IP address ___ the network.", "answer": "names", "options": "", "good": false, "why": "blanks a verb"}
+{"method": "old", "text": "Latency is the time a packet needs to reach its ___.", "answer": "destination", "options": "address|destination|network|packet", "good": true, "why": ""}
+{"method": "old", "text": "Congestion control makes TCP slow down when routers start to drop packets.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "old", "text": "Demand is the quantity of a good that buyers want at each ___.", "answer": "price", "options": "causes|equilibrium|price|quantity", "good": true, "why": ""}
+{"method": "old", "text": "Supply is the equilibrium of a good that sellers offer at each price.", "answer": "false", "options": "true|false", "good": true, "why": ""}
+{"method": "old", "text": "The ___ is the price at which quantity demanded equals quantity supplied.", "answer": "equilibrium price", "options": "", "good": true, "why": ""}
+{"method": "old", "text": "Elasticity measures how strongly quantity reacts to a ___ in price.", "answer": "change", "options": "change|equilibrium|price|quantity", "good": false, "why": "asks nothing"}
+{"method": "old", "text": "Demand is elastic when a small change in price causes a large change in quantity demanded.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "old", "text": "Salt has inelastic ___ because it has no close substitute.", "answer": "demand", "options": "", "good": true, "why": ""}
+{"method": "old", "text": "A ___ is a legal maximum price for a good.", "answer": "price ceiling", "options": "Elasticity measures|negative externality|price ceiling|quantity demanded", "good": false, "why": "options are cut-off words"}
+{"method": "old", "text": "A price ceiling below the quantity price causes a shortage.", "answer": "false", "options": "true|false", "good": false, "why": "not a sentence"}
+{"method": "old", "text": "A ___ is a legal minimum price, and a price floor above the equilibrium price causes a surplus.", "answer": "price floor", "options": "", "good": true, "why": ""}
+{"method": "old", "text": "A monopoly is a ___ with a single seller that can set the price.", "answer": "market", "options": "equilibrium|market|price|quantity", "good": true, "why": ""}
+{"method": "old", "text": "An externality is a cost or benefit that falls on people outside the trade.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "___ là một chương trình đang được thực thi cùng với tài nguyên của nó.", "answer": "tiến trình", "options": "bế tắc|dùng chung|miền găng|tiến trình", "good": true, "why": ""}
+{"method": "A07", "text": "Mutex là đơn vị thực thi nhỏ nhất bên trong một tiến trình.", "answer": "false", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "___ là tình trạng hai hay nhiều tiến trình chờ nhau mãi mãi vì mỗi bên giữ tài nguyên mà bên kia cần.", "answer": "Bế tắc", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "Đoạn mã truy cập tài nguyên dùng chung được gọi là ___.", "answer": "miền găng", "options": "miền găng|mutex|semaphore|tiến trình", "good": true, "why": ""}
+{"method": "A07", "text": "Chuyển ngữ cảnh là việc lưu trạng thái của tiến trình đang chạy và nạp trạng thái của tiến trình kế tiếp.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "Giải thuật Round Robin chia cho mỗi tiến trình một lượng thời gian bằng nhau gọi là ___.", "answer": "quantum", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "___ là biến đếm dùng để điều khiển số tiến trình được vào miền găng cùng lúc.", "answer": "semaphore", "options": "luồng|mutex|quantum|semaphore", "good": true, "why": ""}
+{"method": "A07", "text": "Mutex là khóa chỉ cho một luồng vào miền găng tại một thời điểm.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "___ chỉ xảy ra khi có đủ bốn điều kiện: loại trừ tương hỗ, giữ và chờ, không thu hồi, chờ vòng tròn.", "answer": "Bế tắc", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "Bộ lập lịch chọn tiến trình nào được dùng ___.", "answer": "bộ xử lý", "options": "bế tắc|bộ xử lý|chuyển ngữ cảnh|dùng chung", "good": true, "why": ""}
+{"method": "A07", "text": "Chuyển ngữ cảnh tốn thời gian vì tiến trình không làm việc có ích trong lúc đó.", "answer": "false", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "Các luồng trong cùng một tiến trình ___ bộ nhớ, còn hai tiến trình khác nhau có không gian địa chỉ riêng.", "answer": "dùng chung", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "___ là đơn vị cấu trúc và chức năng cơ bản của mọi cơ thể sống.", "answer": "tế bào", "options": "lục lạp|quang hợp|tế bào|ti thể", "good": true, "why": ""}
+{"method": "A07", "text": "Lục lạp là quá trình dùng năng lượng ánh sáng để biến nước và khí cacbonic thành đường và khí ôxi.", "answer": "false", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "___ là bào quan thực hiện quang hợp ở tế bào thực vật.", "answer": "Lục lạp", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "___ là bào quan tạo ra phần lớn năng lượng ATP cho tế bào.", "answer": "ti thể", "options": "khuếch tán|lục lạp|quang hợp|ti thể", "good": true, "why": ""}
+{"method": "A07", "text": "Hô hấp tế bào là quá trình phân giải đường để giải phóng năng lượng.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "___ là sự di chuyển của các phân tử từ nơi có nồng độ cao đến nơi có nồng độ thấp.", "answer": "Khuếch tán", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "___ là lớp kép lipid bao quanh tế bào và kiểm soát các chất đi vào, đi ra.", "answer": "màng tế bào", "options": "lục lạp|màng tế bào|nhiễm sắc thể|quang hợp", "good": true, "why": ""}
+{"method": "A07", "text": "Ribôxôm là nơi tổng hợp prôtêin theo thông tin của mARN.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "___ là sự khuếch tán của nước qua màng bán thấm.", "answer": "Thẩm thấu", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "Giảm phân tạo ra bốn tế bào con có số ___ giảm đi một nửa.", "answer": "nhiễm sắc thể", "options": "khuếch tán|màng tế bào|nhiễm sắc thể|quang hợp", "good": true, "why": ""}
+{"method": "A07", "text": "Nguyên phân tạo ra hai tế bào con có bộ nhiễm sắc thể giống hệt tế bào mẹ.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "Quang hợp xảy ra ở ___, còn hô hấp tế bào xảy ra chủ yếu ở ti thể.", "answer": "lục lạp", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "A ___ is a device that forwards packets between networks by reading the destination address.", "answer": "router", "options": "packet|router|switch|UDP", "good": true, "why": ""}
+{"method": "A07", "text": "A protocol is a set of rules that two machines follow when they exchange messages.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "An ___ is a number that identifies a machine on a network.", "answer": "IP address", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "___ is a connection-oriented protocol that resends lost segments and keeps them in order.", "answer": "TCP", "options": "bandwidth|packets|TCP|UDP", "good": true, "why": ""}
+{"method": "A07", "text": "UDP is a connectionless protocol that sends datagrams without waiting for an answer.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "A ___ is a device that forwards frames inside one local network.", "answer": "switch", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "___ is the amount of data a link can carry per second.", "answer": "bandwidth", "options": "bandwidth|latency|packet|TCP", "good": true, "why": ""}
+{"method": "A07", "text": "Video calls often use UDP because a late packet is worse than a lost packet.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "___ is the system that turns a domain name into an IP address.", "answer": "DNS", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "___ is the time a packet needs to reach its destination.", "answer": "latency", "options": "bandwidth|latency|names|packets", "good": true, "why": ""}
+{"method": "A07", "text": "Congestion control makes TCP slow down when routers start to drop router.", "answer": "false", "options": "true|false", "good": false, "why": "not a sentence"}
+{"method": "A07", "text": "A subnet mask tells which part of an IP address ___ the network.", "answer": "names", "options": "", "good": false, "why": "blanks a verb"}
+{"method": "A07", "text": "___ is the quantity of a good that buyers want at each price.", "answer": "demand", "options": "change|demand|externality|supply", "good": true, "why": ""}
+{"method": "A07", "text": "The equilibrium price is the price at which quantity demanded equals quantity supplied.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "A ___ is a legal maximum price for a good.", "answer": "price ceiling", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "An ___ is a cost or benefit that falls on people outside the trade.", "answer": "externality", "options": "change|demand|externality|pollution", "good": true, "why": ""}
+{"method": "A07", "text": "A price floor is a legal minimum price, and a price floor above the equilibrium price causes a surplus.", "answer": "true", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "A ___ is a market with a single seller that can set the price.", "answer": "monopoly", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "___ is a negative externality, so the market produces too much of it without a tax.", "answer": "pollution", "options": "change|demand|monopoly|pollution", "good": true, "why": ""}
+{"method": "A07", "text": "Demand is the quantity of a good that sellers offer at each price.", "answer": "false", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "___ is the cost of producing one more unit.", "answer": "Marginal cost", "options": "", "good": true, "why": ""}
+{"method": "A07", "text": "___ is the value of the best alternative you give up when you choose.", "answer": "opportunity cost", "options": "demand|monopoly|opportunity cost|price floor", "good": true, "why": ""}
+{"method": "A07", "text": "A price ceiling below the opportunity cost causes a shortage.", "answer": "false", "options": "true|false", "good": true, "why": ""}
+{"method": "A07", "text": "Demand is elastic when a small change in ___ a large change in quantity demanded.", "answer": "price causes", "options": "", "good": false, "why": "cut-off term"}

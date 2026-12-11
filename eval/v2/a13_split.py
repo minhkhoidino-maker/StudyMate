@@ -37,7 +37,7 @@ DOCUMENTS = [
     "docs/planner.md",
     "docs/frontend-design.md",
 ]
-FORMATS = Path(__file__).parent / "data" / "a13_formats.jsonl"
+FORMATS = Path(__file__).parent / "cases" / "a13_formats.jsonl"
 LINES_PER_PAGE, LINE_CHARS, FIXED_WORDS, TOLERANCE = 45, 90, 500, 3
 
 

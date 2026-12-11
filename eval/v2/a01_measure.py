@@ -11,7 +11,7 @@ from pathlib import Path
 from src.books.effort import effort_factor
 from src.books.measure import DIFFICULTY_CUTS, difficulty_of, features, level_of
 
-DATA = Path(__file__).parent / "data"
+DATA = Path(__file__).parent / "cases"
 
 
 def _load(name: str) -> list[dict]:

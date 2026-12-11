@@ -1,0 +1,26 @@
+{"want": "quiz", "text": "Câu 1: Thủ đô của Pháp là gì?\nĐáp án: Paris\nCâu 2: Thủ đô của Ý là gì?\nĐáp án: Rome"}
+{"want": "quiz", "text": "Question 1. What does CPU stand for?\nA. Central Processing Unit\nB. Core Power Unit\nAnswer: A\n\nQuestion 2. What is RAM?\nA. Long-term storage\nB. Working memory\nAnswer: B"}
+{"want": "quiz", "text": "Bài 1. Tính 12 x 4\nLời giải: 48\nBài 2. Tính 81 : 9\nLời giải: 9\nBài 3. Tính 7 + 8\nLời giải: 15"}
+{"want": "quiz", "text": "1. What is photosynthesis?\nAnswer: How plants turn light into sugar.\n2. Where does it happen?\nAnswer: In the chloroplasts."}
+{"want": "quiz", "text": "Hỏi: Nước sôi ở bao nhiêu độ C?\nĐáp: 100 độ ở mực nước biển.\nHỏi: Nước đóng băng ở bao nhiêu độ?\nĐáp: 0 độ."}
+{"want": "quiz", "text": "Q: What is a stack?\nA: A last-in first-out list.\nQ: What is a queue?\nA: A first-in first-out list."}
+{"want": "flashcard", "text": "- **Osmosis**: water moving through a membrane\n- **Diffusion**: particles spreading out evenly\n- **Enzyme**: a protein that speeds up reactions"}
+{"want": "flashcard", "text": "Biến: nơi lưu một giá trị\nHàm: một khối lệnh có tên\nMảng: dãy các phần tử cùng kiểu\nVòng lặp: lặp lại một khối lệnh"}
+{"want": "flashcard", "text": "abandon – từ bỏ một thứ gì\nbenefit – lợi ích nhận được từ việc\ncandidate – người ứng cử một vị trí"}
+{"want": "flashcard", "text": "apple - quả táo\npear - quả lê\norange - quả cam\nbanana - quả chuối"}
+{"want": "flashcard", "text": "| Term | Meaning |\n|---|---|\n| HTTP | protocol of the web |\n| DNS | turns names into addresses |"}
+{"want": "flashcard", "text": "| Thuật ngữ | Ví dụ | Định nghĩa |\n|---|---|---|\n| Danh từ | bàn | từ chỉ sự vật |\n| Động từ | chạy | từ chỉ hành động |"}
+{"want": "comparison", "text": "| Tiêu chí | Nguyên phân | Giảm phân |\n|---|---|---|\n| Số tế bào con | 2 | 4 |\n| Bộ nhiễm sắc thể | 2n | n |"}
+{"want": "comparison", "text": "| Feature | Array | Linked list |\n|---|---|---|\n| Access | O(1) | O(n) |\n| Insert at head | O(n) | O(1) |"}
+{"want": "comparison", "text": "| | Python | C++ |\n|---|---|---|\n| Typing | dynamic | static |\n| Speed | slower | faster |"}
+{"want": "comparison", "text": "| Đại lượng | Chuyển động đều | Chuyển động nhanh dần |\n|---|---|---|\n| Vận tốc | không đổi | tăng đều |\n| Gia tốc | bằng 0 | khác 0 |"}
+{"want": "links", "text": "- https://docs.python.org/3/\n- https://git-scm.com/doc\n- https://developer.mozilla.org"}
+{"want": "links", "text": "- [Khan Academy](https://www.khanacademy.org) bài giảng toán\n- [3Blue1Brown](https://www.3blue1brown.com) video"}
+{"want": "text", "text": "Đệ quy là cách một hàm tự gọi lại chính nó. Mỗi lần gọi, bài toán nhỏ hơn cho đến trường hợp cơ sở."}
+{"want": "text", "text": "Câu 1: Nêu khái niệm đệ quy.\nCâu 2: Viết hàm tính giai thừa.\nCâu 3: So sánh đệ quy và vòng lặp."}
+{"want": "text", "text": "Thời gian: 90 phút\nMôn: Toán lớp 10\nNgày thi: thứ hai tuần sau\nPhòng: hội trường lớn tầng hai"}
+{"want": "text", "text": "Bước 1: đọc kỹ đề bài\nBước 2: gạch chân từ khóa\nBước 3: lập dàn ý\nBước 4: viết bài"}
+{"want": "text", "text": "| Tháng | Doanh thu | Chi phí |\n|---|---|---|\n| 1 | 120 | 80 |\n| 2 | 150 | 95 |"}
+{"want": "text", "text": "| Giờ | Thứ hai | Thứ ba |\n|---|---|---|\n| 7:30 | Toán | Văn |\n| 9:30 | Lý | Hóa |"}
+{"want": "text", "text": "Romeo: But soft, what light is this\nJuliet: Who goes there at night\nNurse: My lady, your mother calls\nRomeo: I must be gone now"}
+{"want": "text", "text": "Xem thêm ở https://example.com/a và so sánh với https://example.com/b trước khi làm bài tập về nhà."}
