@@ -43,6 +43,7 @@ class UserRow(Base):
     save_chat_history: Mapped[bool] = mapped_column(Boolean, default=True)  # v1.2: SET-05
     learner_level: Mapped[str | None] = mapped_column(String(20), nullable=True)  # v1.17: ACC-12
     learner_level_source: Mapped[str | None] = mapped_column(String(20), nullable=True)  # v1.17
+    ai_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # v2.0: No-AI switch
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -87,6 +88,9 @@ class StudyPreferencesRow(Base):
     )
     aquarium_scene: Mapped[str] = mapped_column(String(20), default="lively")  # v1.17: SET-07
     chat_backdrop: Mapped[bool] = mapped_column(Boolean, default=True)  # v1.18: SET-07
+    rest_weekdays: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R6
+    rest_dates: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R6, ISO dates
+    spare_share: Mapped[float] = mapped_column(Float, default=0.2)  # v2.0: R34
 
 
 class UserAiKeyRow(Base):  # v1.11: the student's own AI key, encrypted (IDEA-005)
@@ -128,6 +132,7 @@ class CourseRow(Base):
     credits: Mapped[int] = mapped_column(Integer, default=3)
     color: Mapped[str] = mapped_column(String(7), default="#4C6FFF")
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    unsorted: Mapped[bool] = mapped_column(Boolean, default=False)  # v2.0
 
 
 class FreeSlotRow(Base):
@@ -159,6 +164,13 @@ class TaskRow(Base):
     status: Mapped[str] = mapped_column(String(20), default="todo")
     optional: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    description: Mapped[str] = mapped_column(Text, default="")  # v2.0
+    book_id: Mapped[int | None] = mapped_column(  # v2.0: A06
+        ForeignKey("books.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    asset_ids: Mapped[list] = mapped_column(JSON, default=list)  # v2.0
+    link_status: Mapped[str | None] = mapped_column(String(10), nullable=True)  # v2.0
+    link_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)  # v2.0
 
 
 class StudyPlanRow(Base):
@@ -168,6 +180,8 @@ class StudyPlanRow(Base):
     version: Mapped[int]
     accepted: Mapped[bool] = mapped_column(Boolean, default=False)
     shortfalls: Mapped[dict] = mapped_column(JSON, default=dict)
+    changes: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R44
+    rules_broken: Mapped[list] = mapped_column(JSON, default=list)  # v2.0: R53
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -177,7 +191,20 @@ class StudySessionRow(Base):
     plan_id: Mapped[int] = mapped_column(
         ForeignKey("study_plans.id", ondelete="CASCADE"), index=True
     )
-    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    task_id: Mapped[int | None] = mapped_column(  # v2.0: None for non-task missions
+        ForeignKey("tasks.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String(20), default="task")  # v2.0
+    book_id: Mapped[int | None] = mapped_column(  # v2.0
+        ForeignKey("books.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    asset_id: Mapped[int | None] = mapped_column(  # v2.0
+        ForeignKey("assets.id", ondelete="CASCADE"), nullable=True
+    )
+    lesson_id: Mapped[int | None] = mapped_column(  # v2.0
+        ForeignKey("lecture_lessons.id", ondelete="CASCADE"), nullable=True
+    )
+    rules_broken: Mapped[list] = mapped_column(JSON, default=list)  # v2.0
     on_date: Mapped[date]
     start: Mapped[time]
     end: Mapped[time]
@@ -231,6 +258,9 @@ class StoredFileRow(Base):
         UTCDateTime, nullable=True, default=utcnow
     )
     uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    book_id: Mapped[int | None] = mapped_column(  # v2.0: original file of a Book
+        ForeignKey("books.id", ondelete="CASCADE"), nullable=True, index=True
+    )
 
     @property
     def needs_review(self) -> bool:
@@ -247,7 +277,12 @@ class ChunkRow(Base):
     # v1.18: ids of deleted chunks are never given out again (src/db.py upgrades old databases)
     __table_args__ = {"sqlite_autoincrement": True}
     id: Mapped[int] = mapped_column(primary_key=True)
-    file_id: Mapped[int] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
+    file_id: Mapped[int | None] = mapped_column(  # v2.0: None for asset chunks
+        ForeignKey("files.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    asset_id: Mapped[int | None] = mapped_column(  # v2.0: A19
+        ForeignKey("assets.id", ondelete="CASCADE"), index=True, nullable=True
+    )
     page: Mapped[int]
     chunk_index: Mapped[int]
     text: Mapped[str] = mapped_column(Text)
@@ -271,12 +306,27 @@ class ExamRow(Base):
     settings: Mapped[dict] = mapped_column(JSON, default=dict)
     topic: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    source_book_ids: Mapped[list] = mapped_column(JSON, default=list)  # v2.0
+    source_asset_ids: Mapped[list] = mapped_column(JSON, default=list)  # v2.0
+    level: Mapped[int | None] = mapped_column(Integer, nullable=True)  # v2.0: A09
+    star_value: Mapped[float | None] = mapped_column(Float, nullable=True)  # v2.0: A09
+    felt_level: Mapped[int | None] = mapped_column(Integer, nullable=True)  # v2.0
 
 
 class QuestionRow(Base):
     __tablename__ = "questions"
     id: Mapped[int] = mapped_column(primary_key=True)
-    exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id", ondelete="CASCADE"), index=True)
+    exam_id: Mapped[int | None] = mapped_column(  # v2.0: None for question-bank questions
+        ForeignKey("exams.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    asset_id: Mapped[int | None] = mapped_column(  # v2.0: source asset = topic
+        ForeignKey("assets.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    book_id: Mapped[int | None] = mapped_column(  # v2.0
+        ForeignKey("books.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    difficulty_elo: Mapped[float | None] = mapped_column(Float, nullable=True)  # v2.0
+    gen_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)  # v2.0
     position: Mapped[int]
     type: Mapped[str]
     text: Mapped[str] = mapped_column(Text)
@@ -423,6 +473,7 @@ class NotificationRow(Base):
     read: Mapped[bool] = mapped_column(Boolean, default=False)
     dedupe_key: Mapped[str] = mapped_column(String(120), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    opened_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # v2.0: A23
     __table_args__ = (UniqueConstraint("user_id", "dedupe_key"),)
 
 
@@ -507,3 +558,316 @@ class OwnedItemRow(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     item_id: Mapped[str] = mapped_column(String(40))
     quantity: Mapped[int] = mapped_column(Integer, default=0)
+
+
+# --- v2.0: StudyMate v2 (ADR 0020) ---
+
+
+class BookRow(Base):
+    __tablename__ = "books"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    deadline: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    stars_total: Mapped[float] = mapped_column(Float, default=0)
+    source: Mapped[str] = mapped_column(String(20), default="manual")
+    schedule: Mapped[bool] = mapped_column(Boolean, default=False)
+    protected_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_lecture_schedule: Mapped[bool] = mapped_column(Boolean, default=True)
+    board: Mapped[dict] = mapped_column(JSON, default=dict)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
+
+
+class BookMemberRow(Base):
+    __tablename__ = "book_members"
+    __table_args__ = (UniqueConstraint("book_id", "user_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    book_id: Mapped[int] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(10))
+    schedule: Mapped[bool] = mapped_column(Boolean, default=False)
+    joined_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class AssetRow(Base):
+    __tablename__ = "assets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    book_id: Mapped[int] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    format: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(200))
+    content: Mapped[dict] = mapped_column(JSON)
+    created_by: Mapped[str] = mapped_column(String(20), default="user")
+    protected: Mapped[bool] = mapped_column(Boolean, default=False)
+    source: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    ai_notes: Mapped[list] = mapped_column(JSON, default=list)
+    measure: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    user_rating: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    schedule: Mapped[bool] = mapped_column(Boolean, default=False)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_studied_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
+
+
+class AssetVersionRow(Base):
+    __tablename__ = "asset_versions"
+    __table_args__ = (UniqueConstraint("asset_id", "version"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(200))
+    content: Mapped[dict] = mapped_column(JSON)
+    changed_by: Mapped[str] = mapped_column(String(20), default="user")
+    changed_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class AssetLinkRow(Base):
+    __tablename__ = "asset_links"
+    __table_args__ = (UniqueConstraint("from_asset_id", "to_asset_id", "kind"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    book_id: Mapped[int] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), index=True)
+    from_asset_id: Mapped[int] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), index=True
+    )
+    to_asset_id: Mapped[int] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), index=True
+    )
+    label: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    kind: Mapped[str] = mapped_column(String(20), default="related")
+    by: Mapped[str] = mapped_column(String(20), default="user")
+    confidence: Mapped[float] = mapped_column(Float, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class StarEventRow(Base):  # never deleted: stars are effort (Decisions 2026-12-10)
+    __tablename__ = "star_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    action: Mapped[str] = mapped_column(String(20))
+    amount: Mapped[float] = mapped_column(Float)
+    book_id: Mapped[int | None] = mapped_column(
+        ForeignKey("books.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    course_id: Mapped[int | None] = mapped_column(
+        ForeignKey("courses.id", ondelete="SET NULL"), nullable=True
+    )
+    asset_id: Mapped[int | None] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+    )
+    attempt_id: Mapped[int | None] = mapped_column(
+        ForeignKey("attempts.id", ondelete="SET NULL"), nullable=True
+    )
+    ref: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class AnswerLogRow(Base):
+    __tablename__ = "answer_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(20))
+    question_id: Mapped[int | None] = mapped_column(
+        ForeignKey("questions.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    asset_id: Mapped[int | None] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    book_id: Mapped[int | None] = mapped_column(
+        ForeignKey("books.id", ondelete="SET NULL"), nullable=True
+    )
+    course_id: Mapped[int | None] = mapped_column(
+        ForeignKey("courses.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    attempt_id: Mapped[int | None] = mapped_column(
+        ForeignKey("attempts.id", ondelete="SET NULL"), nullable=True
+    )
+    quiz_session_id: Mapped[int | None] = mapped_column(
+        ForeignKey("quiz_sessions.id", ondelete="SET NULL"), nullable=True
+    )
+    lesson_id: Mapped[int | None] = mapped_column(
+        ForeignKey("lecture_lessons.id", ondelete="SET NULL"), nullable=True
+    )
+    answer: Mapped[str] = mapped_column(Text, default="")
+    credit: Mapped[float] = mapped_column(Float)
+    grade_confidence: Mapped[float] = mapped_column(Float, default=1)
+    certainty: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    time_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    credit_weight: Mapped[float] = mapped_column(Float, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class MasteryStateRow(Base):  # the vault's "TopicMastery" table; topic = source asset (D17)
+    __tablename__ = "mastery_states"
+    __table_args__ = (UniqueConstraint("user_id", "asset_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"), index=True)
+    book_id: Mapped[int | None] = mapped_column(
+        ForeignKey("books.id", ondelete="SET NULL"), nullable=True
+    )
+    course_id: Mapped[int | None] = mapped_column(
+        ForeignKey("courses.id", ondelete="SET NULL"), nullable=True
+    )
+    p_mastered: Mapped[float] = mapped_column(Float, default=0.3)
+    ability: Mapped[float] = mapped_column(Float, default=0)
+    answers: Mapped[int] = mapped_column(Integer, default=0)
+    correct: Mapped[float] = mapped_column(Float, default=0)
+    weak: Mapped[bool] = mapped_column(Boolean, default=False)
+    weak_since: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class RefereeLogRow(Base):
+    __tablename__ = "referee_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    algorithm: Mapped[str] = mapped_column(String(10), index=True)
+    input_hash: Mapped[str] = mapped_column(String(64))
+    algo_result: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    algo_confidence: Mapped[float] = mapped_column(Float)
+    ai_result: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    algo_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ai_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    outcome: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(String(500), default="")
+    provider: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class ButlerActionRow(Base):
+    __tablename__ = "butler_actions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    conversation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    plan_id: Mapped[str] = mapped_column(String(40), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    action: Mapped[str] = mapped_column(String(60))
+    args: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(20), default="planned")
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    undo: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_ids: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    applied_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    undone_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class StudyTimeEventRow(Base):
+    __tablename__ = "study_time_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(20))
+    ref_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    book_id: Mapped[int | None] = mapped_column(
+        ForeignKey("books.id", ondelete="SET NULL"), nullable=True
+    )
+    course_id: Mapped[int | None] = mapped_column(
+        ForeignKey("courses.id", ondelete="SET NULL"), nullable=True
+    )
+    on_date: Mapped[date] = mapped_column(Date, index=True)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    ended_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    minutes: Mapped[float] = mapped_column(Float)
+
+
+class LectureRow(Base):
+    __tablename__ = "lectures"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
+    book_ids: Mapped[list] = mapped_column(JSON, default=list)
+    title: Mapped[str] = mapped_column(String(200))
+    scope: Mapped[str] = mapped_column(String(10), default="personal")
+    schedule: Mapped[bool] = mapped_column(Boolean, default=True)
+    confidence: Mapped[float] = mapped_column(Float, default=0)
+    changes: Mapped[list] = mapped_column(JSON, default=list)
+    built_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class LectureUnitRow(Base):
+    __tablename__ = "lecture_units"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lecture_id: Mapped[int] = mapped_column(
+        ForeignKey("lectures.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(200))
+    asset_ids: Mapped[list] = mapped_column(JSON, default=list)
+    quiz_question_ids: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class LectureLessonRow(Base):
+    __tablename__ = "lecture_lessons"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lecture_id: Mapped[int] = mapped_column(
+        ForeignKey("lectures.id", ondelete="CASCADE"), index=True
+    )
+    unit_id: Mapped[int] = mapped_column(
+        ForeignKey("lecture_units.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(200))
+    asset_ids: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(10), default="todo")
+    changed: Mapped[bool] = mapped_column(Boolean, default=False)
+    done_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class QuizSessionRow(Base):
+    __tablename__ = "quiz_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    mode: Mapped[str] = mapped_column(String(20), default="all_books")
+    book_id: Mapped[int | None] = mapped_column(
+        ForeignKey("books.id", ondelete="SET NULL"), nullable=True
+    )
+    number: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(20), default="preparing")
+    question_ids: Mapped[list] = mapped_column(JSON, default=list)
+    answered: Mapped[int] = mapped_column(Integer, default=0)
+    correct: Mapped[float] = mapped_column(Float, default=0)
+    wrong_streak_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    timer: Mapped[bool] = mapped_column(Boolean, default=False)
+    prepared_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ReviewCardRow(Base):
+    __tablename__ = "review_cards"
+    __table_args__ = (UniqueConstraint("user_id", "question_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id", ondelete="CASCADE"))
+    asset_id: Mapped[int | None] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+    )
+    state: Mapped[str] = mapped_column(String(12), default="new")
+    stability: Mapped[float] = mapped_column(Float, default=0)
+    difficulty: Mapped[float] = mapped_column(Float, default=0)
+    reps: Mapped[int] = mapped_column(Integer, default=0)
+    lapses: Mapped[int] = mapped_column(Integer, default=0)
+    due_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
+    last_review_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

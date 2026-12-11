@@ -297,6 +297,7 @@ class User(Schema):
     save_chat_history: bool = True  # v1.2: SET-05 privacy toggle
     learner_level: LearnerLevel | None = None  # v1.17: ACC-12, None = not known yet
     learner_level_source: LevelSource | None = None  # v1.17: ACC-12
+    ai_enabled: bool = True  # v2.0: the No-AI switch (ADR 0020, D10)
     created_at: datetime
 
 
@@ -314,6 +315,7 @@ class UserPublic(Schema):  # v1.1: what the API returns instead of User
     save_chat_history: bool = True  # v1.2: SET-05
     learner_level: LearnerLevel | None = None  # v1.17: ACC-12
     learner_level_source: LevelSource | None = None  # v1.17: ACC-12
+    ai_enabled: bool = True  # v2.0
     created_at: datetime
 
 
@@ -341,10 +343,11 @@ class UserUpdate(Schema):  # v1.1: ACC-07, SET-03
     save_chat_history: bool | None = None  # v1.2: SET-05
     # v1.17: ACC-12 the student's own choice (the server then sets learner_level_source=student)
     learner_level: LearnerLevel | None = None
+    ai_enabled: bool | None = None  # v2.0: the No-AI switch on the account page
 
-    _no_null = field_validator("name", "language", "theme", "onboarding_done", "save_chat_history")(
-        _not_null
-    )  # v1.17: BUG-03
+    _no_null = field_validator(
+        "name", "language", "theme", "onboarding_done", "save_chat_history", "ai_enabled"
+    )(_not_null)  # v1.17: BUG-03
 
 
 class LoginRequest(Schema):  # v1.1: ACC-02
@@ -390,6 +393,14 @@ class StudyPreferences(Schema):
     daily_rest_intervals: list[RestInterval] = Field(default_factory=_default_rest_intervals)
     aquarium_scene: AquariumScene = AquariumScene.lively  # v1.17: SET-07
     chat_backdrop: bool = True  # v1.18: SET-07 aquarium scene behind the chat, on or off
+    rest_weekdays: list[int] = []  # v2.0: R6 weekly rest days, 0 = Monday
+    rest_dates: list[date] = []  # v2.0: R6 specific rest dates (holidays)
+    spare_share: float = Field(0.2, ge=0, le=0.5)  # v2.0: R34 spare room kept free
+
+    @field_validator("rest_weekdays", "rest_dates", mode="before")
+    @classmethod
+    def rest_default(cls, value: Any) -> Any:
+        return value or []  # a column added to an existing local database is NULL
 
 
 class AiKeyProvider(str, Enum):  # v1.11: the student's own AI key (IDEA-005)
@@ -443,6 +454,9 @@ class StudyPreferencesUpdate(Schema):  # v1.1: SET-02
     daily_rest_intervals: list[RestInterval] | None = None
     aquarium_scene: AquariumScene | None = None  # v1.17: SET-07
     chat_backdrop: bool | None = None  # v1.18: SET-07
+    rest_weekdays: list[Annotated[int, Field(ge=0, le=6)]] | None = None  # v2.0: R6
+    rest_dates: list[date] | None = None  # v2.0: R6
+    spare_share: float | None = Field(None, ge=0, le=0.5)  # v2.0: R34
 
     _no_null = field_validator(
         "session_minutes",
@@ -487,6 +501,7 @@ class Course(Schema):
     credits: int = Field(ge=1, le=10)
     color: str = Field("#4C6FFF", pattern=HEX_COLOR)
     archived: bool = False
+    unsorted: bool = False  # v2.0: the default Course for Books that fit no Course
 
 
 class CourseCreate(Schema):  # v1.1: SET-01, ACC-06
@@ -565,6 +580,8 @@ class TaskCreate(Schema):  # v1.1: SCH-02, DSH-05
     est_hours: float | None = Field(None, ge=0.5, le=100)  # None = use default by type
     priority: Priority = Priority.normal
     optional: bool = False
+    description: str = Field("", max_length=2000)  # v2.0: what to learn / do (A06 reads it)
+    book_id: int | None = None  # v2.0: a link the student sets by hand (never changed by A06)
 
     @field_validator("deadline")
     @classmethod
@@ -584,6 +601,10 @@ class TaskUpdate(Schema):  # v1.1: SCH-08
     priority: Priority | None = None
     status: TaskStatus | None = None
     optional: bool | None = None
+    description: str | None = Field(None, max_length=2000)  # v2.0
+    book_id: int | None = None  # v2.0: link by hand
+    asset_ids: list[int] | None = None  # v2.0: link by hand
+    unlink: bool | None = None  # v2.0: remove the link (marks it unlinked by the student)
 
     @field_validator("deadline")
     @classmethod
@@ -607,12 +628,27 @@ class Task(Schema):
     status: TaskStatus = TaskStatus.todo
     optional: bool = False  # v1.1: SCH-05 "mark a task optional"; planner fills it last
     created_at: datetime  # v1.1
+    description: str = ""  # v2.0
+    book_id: int | None = None  # v2.0: A06 task ↔ Book link
+    asset_ids: list[int] = []  # v2.0
+    link_status: "TaskLinkStatus | None" = None  # v2.0
+    link_confidence: float | None = Field(None, ge=0, le=1)  # v2.0
+
+    @field_validator("asset_ids", mode="before")
+    @classmethod
+    def asset_ids_default(cls, value: Any) -> Any:
+        return value or []
 
 
 class StudySession(Schema):
     id: int
     plan_id: int
-    task_id: int
+    task_id: int | None = None  # v2.0: None for Book / asset / lesson / review missions
+    kind: "SessionKind" = "task"  # v2.0
+    book_id: int | None = None  # v2.0
+    asset_id: int | None = None  # v2.0
+    lesson_id: int | None = None  # v2.0
+    rules_broken: list[str] = []  # v2.0: R53 rules broken to save a deadline
     on_date: date
     start: time
     end: time
@@ -654,6 +690,8 @@ class StudyPlan(Schema):
     accepted: bool = False  # v1.1: SCH-04 preview (False) vs accepted plan (True)
     sessions: list[StudySession]
     shortfalls: dict[int, float] = {}  # task_id -> hours that could not fit (SCH-05)
+    changes: list["PlanChange"] = []  # v2.0: R44 what an automatic replan moved
+    rules_broken: list[str] = []  # v2.0: R53 rules broken in this plan, with the reason
 
 
 # ---------------------------------------------------------------------------
@@ -688,6 +726,7 @@ class StoredFile(Schema):
     license: str | None = None  # v1.15 (ADR 0015), kept so no column is dropped
     tags: list[str] = []
     last_opened_at: datetime | None = None  # v1.15: last POST /files/{id}/open (LIB-05)
+    book_id: int | None = None  # v2.0: the Book this original file belongs to
     needs_review: bool = False  # v1.15: ready and > 7 days since opened/uploaded, computed
     uploaded_at: datetime
 
@@ -707,7 +746,8 @@ class StoredFileUpdate(Schema):  # v1.1: LIB-04, LIB-07
 
 class Chunk(Schema):
     id: int
-    file_id: int
+    file_id: int | None = None  # v2.0: None for chunks of an asset
+    asset_id: int | None = None  # v2.0: A19 searches assets
     page: int = Field(ge=1)  # 1-based page (slide number for pptx, 1 for txt/md)
     chunk_index: int = Field(ge=0)  # v1.1: order of the chunk inside the file
     text: str
@@ -741,11 +781,16 @@ class ExamSettings(Schema):
     types: list[QuestionType] = Field(default=[QuestionType.multiple_choice], min_length=1)
     difficulty: Difficulty = Difficulty.mixed
     time_limit_min: int | None = Field(None, ge=5, le=180)  # None = untimed
+    target_level: int | None = Field(None, ge=1, le=5)  # v2.0: the student's target level
 
 
 class Question(Schema):
     id: int
-    exam_id: int
+    exam_id: int | None = None  # v2.0: None for question-bank questions (Quiz game)
+    asset_id: int | None = None  # v2.0: the source asset = the topic (D17)
+    book_id: int | None = None  # v2.0
+    difficulty_elo: float | None = None  # v2.0: A08 / A09 learned difficulty
+    gen_confidence: float | None = Field(None, ge=0, le=1)  # v2.0: A07 confidence
     position: int = Field(ge=0)  # v1.1: order inside the exam
     type: QuestionType
     text: str = Field(min_length=1)
@@ -809,6 +854,16 @@ class Exam(Schema):
     created_at: datetime
     question_count: int = 0  # v1.5: questions that can be asked (rejected ones left out)
     verified_count: int = 0  # v1.5: of those, how many the real exam may use (EXM-18)
+    source_book_ids: list[int] = []  # v2.0: exam from Books
+    source_asset_ids: list[int] = []  # v2.0: exam from selected assets
+    level: int | None = Field(None, ge=1, le=5)  # v2.0: A09 exam level
+    star_value: float | None = Field(None, ge=0)  # v2.0: A09
+    felt_level: int | None = Field(None, ge=1, le=5)  # v2.0: rated after finishing
+
+    @field_validator("source_book_ids", "source_asset_ids", mode="before")
+    @classmethod
+    def sources_default(cls, value: Any) -> Any:
+        return value or []
 
 
 class Answer(Schema):
@@ -1017,6 +1072,7 @@ class Notification(Schema):
     read: bool = False
     dedupe_key: str = ""  # v1.1: NTF-02 "deadline_alert:task:5:3d" sent at most once
     created_at: datetime
+    opened_at: datetime | None = None  # v2.0: A23 learns which hours get opened
 
 
 # ---------------------------------------------------------------------------
@@ -2153,4 +2209,670 @@ class QuizResult(Schema):  # v1.17: graded by code
 
 # v1.17: these name classes defined above ("ChoiceAnswer", "MessagePart")
 for _model in (Request, ChatSend, Response, ChatStreamEvent, Message):
+    _model.model_rebuild()
+
+
+# ===========================================================================
+# v2.0 — StudyMate v2 (ADR 0020): Books, assets, stars, answers, referee, butler, lecture, quiz
+# Field lists follow docs/v2 (vault): 02 Core objects/Book.md, Asset.md, 01 Four questions/
+# Q3 Progress.md (database list) and Decisions 2026-12-11 D17 (added tables, topic = asset).
+# ===========================================================================
+
+
+class BookStatus(str, Enum):  # v2.0: Book card status; "late" = deadline passed, not done
+    active = "active"
+    done = "done"
+    late = "late"
+
+
+class BookSource(str, Enum):  # v2.0: how the Book was made
+    manual = "manual"
+    file = "file"
+    image = "image"
+    web_course = "web_course"
+
+
+class BookRole(str, Enum):  # v2.0: sharing roles (WP17)
+    owner = "owner"
+    editor = "editor"
+    viewer = "viewer"
+
+
+class AssetFormat(str, Enum):  # v2.0: the asset formats of docs/v2/02 Core objects/Asset.md
+    text = "text"
+    quiz = "quiz"
+    comparison = "comparison"
+    flashcard = "flashcard"
+    image = "image"
+    video = "video"
+    links = "links"
+
+
+class AssetOrigin(str, Enum):  # v2.0: who or what created the asset (`created_by`)
+    user = "user"
+    file = "file"
+    exam = "exam"
+    quiz_game = "quiz_game"
+    lecture = "lecture"
+    ai_chat = "ai_chat"
+    schedule = "schedule"
+    web_link = "web_link"
+    import_ = "import"
+
+
+class ChangedBy(str, Enum):  # v2.0: who made an asset version / link
+    user = "user"
+    algorithm = "algorithm"
+    ai = "ai"
+    butler = "butler"
+
+
+class LinkKind(str, Enum):  # v2.0: an arrow between two assets; prerequisite feeds A08 / A12
+    related = "related"
+    prerequisite = "prerequisite"
+
+
+class StarAction(str, Enum):  # v2.0: A15 earning actions
+    asset_created = "asset_created"
+    asset_grown = "asset_grown"
+    answer_correct = "answer_correct"
+    exam_finished = "exam_finished"
+    lesson_done = "lesson_done"
+    unit_done = "unit_done"
+    mission_done = "mission_done"
+    weak_cleared = "weak_cleared"
+
+
+class AnswerSource(str, Enum):  # v2.0: where a graded answer came from (AnswerLog)
+    exam = "exam"
+    quiz_game = "quiz_game"
+    unit_quiz = "unit_quiz"
+    cram_drill = "cram_drill"
+    comparison = "comparison"
+    chat_quiz = "chat_quiz"
+
+
+class Certainty(str, Enum):  # v2.0: A21 Sure / Not sure / Don't know
+    sure = "sure"
+    not_sure = "not_sure"
+    dont_know = "dont_know"
+
+
+class AnswerFlag(str, Enum):  # v2.0: A21 part 2 flags on one answer
+    rapid_guess = "rapid_guess"
+    maybe_luck = "maybe_luck"
+    dont_know = "dont_know"
+
+
+class RefereeOutcome(str, Enum):  # v2.0: A17 what happened to one algorithm result
+    skipped = "skipped"  # confidence high enough, or AI unavailable / No-AI on
+    confirmed = "confirmed"  # AI gave the same result
+    kept_algorithm = "kept_algorithm"
+    used_ai = "used_ai"
+    shadow = "shadow"  # AI's result stored, scored later against real data
+    timeout = "timeout"
+
+
+class ButlerActionStatus(str, Enum):  # v2.0: A20 one action of a butler plan
+    planned = "planned"
+    applied = "applied"
+    undone = "undone"
+    failed = "failed"
+    stopped = "stopped"
+
+
+class StudyTimeSource(str, Enum):  # v2.0: A22 where study minutes came from
+    focus_timer = "focus_timer"
+    mission = "mission"
+    exam = "exam"
+    quiz_game = "quiz_game"
+    lecture = "lecture"
+
+
+class SessionKind(str, Enum):  # v2.0: what a planned study session (mission) is for
+    task = "task"
+    book = "book"
+    asset = "asset"
+    lesson = "lesson"
+    review = "review"  # spaced-repetition review mission (A14)
+    weak_review = "weak_review"  # weak-topic review (A08, R39)
+    cram = "cram"  # cram drill before an exam (Lecture module)
+
+
+class TaskLinkStatus(str, Enum):  # v2.0: A06 task ↔ Book link
+    auto = "auto"  # found by the algorithm (or AI through the referee)
+    user = "user"  # set by the student; the algorithm never changes it
+    unlinked = "unlinked"  # nothing found yet; retried later
+
+
+class LectureScope(str, Enum):  # v2.0: a lecture from a shared Book is personal or shared
+    personal = "personal"
+    shared = "shared"
+
+
+class LectureLessonStatus(str, Enum):  # v2.0: done when the student marks it
+    todo = "todo"
+    done = "done"
+
+
+class QuizMode(str, Enum):  # v2.0: Quiz game "Luyện liên tục"
+    one_book = "one_book"
+    all_books = "all_books"
+    survival = "survival"  # "3 wrong answers and it stops"
+
+
+class QuizSessionStatus(str, Enum):  # v2.0
+    preparing = "preparing"
+    ready = "ready"
+    active = "active"
+    finished = "finished"
+
+
+class CardState(str, Enum):  # v2.0: FSRS card state (A14)
+    new = "new"
+    learning = "learning"
+    review = "review"
+    relearning = "relearning"
+
+
+# --- Plan output added to the v1 planner shapes ---
+
+
+class PlanChange(Schema):  # v2.0: R44 "tell the user what moved" after an automatic replan
+    session_id: int | None = None
+    title: str
+    change: Literal["added", "moved", "removed", "resized"]
+    from_date: date | None = None
+    to_date: date | None = None
+    reason: str = ""
+
+
+# --- Assets: per-format content (every format has `format` so the JSON says what it is) ---
+
+
+class TextContent(Schema):
+    format: Literal["text"] = "text"
+    markdown: str = Field("", max_length=200_000)  # Markdown + KaTeX math + code blocks
+
+
+class QuizAssetItem(Schema):  # v2.0 (v1.17 QuizItem is the chat unit-quiz item)
+    question: str = Field(min_length=1, max_length=5000)
+    answer: str = Field("", max_length=5000)
+    answer_hidden: bool = True
+
+
+class QuizContent(Schema):
+    format: Literal["quiz"] = "quiz"
+    items: list[QuizAssetItem] = Field(default_factory=list, max_length=500)
+
+
+class ComparisonPanel(Schema):
+    title: str = Field("", max_length=200)
+    image_file_id: int | None = None
+    details: list[str] = Field(default_factory=list, max_length=100)
+
+
+class ComparisonContent(Schema):
+    format: Literal["comparison"] = "comparison"
+    panels: list[ComparisonPanel] = Field(min_length=2, max_length=4)
+    reference_panel: int | None = Field(None, ge=0, le=3)  # A16 grades the others against it
+
+    @model_validator(mode="after")
+    def reference_exists(self) -> "ComparisonContent":
+        if self.reference_panel is not None and self.reference_panel >= len(self.panels):
+            raise ValueError("reference_panel must point to one of the panels")
+        return self
+
+
+class FlashCard(Schema):
+    front: str = Field(min_length=1, max_length=1000)  # word / name / event (top third)
+    back: str = Field("", max_length=5000)  # explanation (the answer)
+
+
+class FlashcardContent(Schema):  # a data asset: questions are made from it, never self-marked
+    format: Literal["flashcard"] = "flashcard"
+    cards: list[FlashCard] = Field(default_factory=list, max_length=2000)
+
+
+class ImageContent(Schema):
+    format: Literal["image"] = "image"
+    file_id: int | None = None
+    ocr_text: str = Field("", max_length=100_000)
+    diagram_lines: list[str] = Field(default_factory=list, max_length=500)
+    image_type: str | None = Field(None, max_length=40)  # printed, handwriting, table, diagram …
+    read_by: Literal["ocr", "ai"] | None = None
+
+
+class VideoContent(Schema):
+    format: Literal["video"] = "video"
+    file_id: int | None = None
+    url: str | None = Field(None, max_length=2000)
+    duration_s: int | None = Field(None, ge=0)
+
+    @model_validator(mode="after")
+    def file_or_url(self) -> "VideoContent":
+        if self.file_id is None and not self.url:
+            raise ValueError("a video needs an uploaded file or a link")
+        return self
+
+
+class LinkItem(Schema):
+    url: str = Field(min_length=1, max_length=2000)
+    title: str = Field("", max_length=300)
+
+
+class LinksContent(Schema):
+    format: Literal["links"] = "links"
+    links: list[LinkItem] = Field(default_factory=list, max_length=200)
+
+
+AssetContent = Annotated[
+    TextContent
+    | QuizContent
+    | ComparisonContent
+    | FlashcardContent
+    | ImageContent
+    | VideoContent
+    | LinksContent,
+    Field(discriminator="format"),
+]
+
+
+class AssetMeasure(Schema):  # v2.0: A01 (+ A10 blend): length → difficulty → complexity → time
+    length_words: int = Field(0, ge=0)
+    difficulty: float = Field(0, ge=0, le=1)
+    complexity: float = Field(0, ge=0, le=1)
+    completion_minutes: float = Field(0, ge=0)
+    difficulty_level: int = Field(3, ge=1, le=5)
+    length_level: int = Field(3, ge=1, le=5)
+    blended_difficulty_level: float | None = Field(None, ge=1, le=5)  # A10
+    blended_length_level: float | None = Field(None, ge=1, le=5)  # A10
+    effort_factor: float = Field(1, ge=0, le=1)  # A21 part 1: is the asset real work
+    confidence: float = Field(0, ge=0, le=1)
+    measured_at: datetime | None = None
+
+
+class UserRating(Schema):  # v2.0: the student's own 5-level rating (Measurements note)
+    hard: int | None = Field(None, ge=1, le=5)
+    long: int | None = Field(None, ge=1, le=5)
+
+
+class AssetSourceRef(Schema):  # v2.0: where an asset's content came from, for citations
+    file_id: int | None = None
+    pages: list[int] = []
+    url: str | None = Field(None, max_length=2000)
+    exam_id: int | None = None
+    attempt_id: int | None = None
+    question_id: int | None = None
+    session_id: int | None = None  # "Session note" from a mission
+
+
+class AiNote(Schema):  # v2.0: one note in the asset's right-edge AI column
+    id: str = Field(min_length=1, max_length=40)
+    text: str = Field(min_length=1, max_length=20_000)
+    highlight: str | None = Field(None, max_length=2000)  # the spot it explains (Lecture)
+    created_at: datetime
+    accepted: bool = False  # "accept" moves it into the content as a new version
+
+
+class BoardPosition(Schema):
+    x: float = 0
+    y: float = 0
+    w: float | None = None
+    h: float | None = None
+
+
+class BoardCluster(Schema):
+    id: str = Field(min_length=1, max_length=40)
+    label: str = Field("", max_length=120)
+    asset_ids: list[int] = []
+
+
+class BoardState(Schema):  # v2.0: whiteboard layout of a Book (A02)
+    positions: dict[int, BoardPosition] = {}
+    clusters: list[BoardCluster] = []
+
+
+# --- Books ---
+
+
+class BookCreate(Schema):  # v2.0: BOOK
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field("", max_length=2000)
+    course_id: int | None = None  # None → the "Unsorted" Course
+    deadline: datetime | None = None
+    schedule: bool = False  # "Add to schedule?" asked at creation (R21b)
+    protected_default: bool = False  # Book setting: new assets start as "AI may not edit"
+    auto_lecture_schedule: bool = True  # Book setting: lectures scheduled automatically (R21c)
+
+    @field_validator("deadline")
+    @classmethod
+    def deadline_has_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("deadline must include a timezone")
+        return value
+
+
+class BookUpdate(Schema):  # v2.0
+    name: str | None = Field(None, min_length=1, max_length=120)
+    description: str | None = Field(None, max_length=2000)
+    course_id: int | None = None
+    deadline: datetime | None = None
+    schedule: bool | None = None
+    protected_default: bool | None = None
+    auto_lecture_schedule: bool | None = None
+    board: BoardState | None = None
+
+    _no_null = field_validator("name", "schedule", "protected_default", "auto_lecture_schedule")(
+        _not_null
+    )
+
+
+class Book(Schema):  # v2.0: a study place for one subject, made of assets on a whiteboard
+    id: int
+    user_id: int  # the owner
+    course_id: int
+    name: str
+    description: str = ""
+    created_at: datetime  # shown on the card
+    deadline: datetime | None = None
+    status: BookStatus = BookStatus.active
+    finished_at: datetime | None = None  # when the flag closed it (done button or deadline)
+    stars_total: float = 0  # filled by the flag (A15)
+    source: BookSource = BookSource.manual
+    schedule: bool = False
+    protected_default: bool = False
+    auto_lecture_schedule: bool = True
+    board: BoardState = BoardState()
+    deleted_at: datetime | None = None  # in the trash for 30 days
+
+    @field_validator("board", mode="before")
+    @classmethod
+    def board_default(cls, value: Any) -> Any:
+        return value or {}
+
+
+class BookMemberCreate(Schema):  # v2.0: invite a classmate (WP17)
+    email: EmailStr
+    role: Literal["editor", "viewer"] = "viewer"
+
+
+class BookMember(Schema):  # v2.0: a classmate in a shared Book (the owner is Book.user_id)
+    id: int
+    book_id: int
+    user_id: int
+    role: BookRole
+    schedule: bool = False  # each member chooses whether to schedule it
+    joined_at: datetime
+
+
+# --- Assets ---
+
+
+class AssetCreate(Schema):  # v2.0: AST
+    title: str = Field(min_length=1, max_length=200)
+    content: AssetContent
+    protected: bool | None = None  # None → the Book's protected_default
+    schedule: bool = False  # schedule this one asset on its own (R21b)
+    user_rating: UserRating | None = None
+
+
+class AssetUpdate(Schema):  # v2.0
+    title: str | None = Field(None, min_length=1, max_length=200)
+    content: AssetContent | None = None
+    protected: bool | None = None
+    schedule: bool | None = None
+    user_rating: UserRating | None = None
+    done: bool | None = None  # "% of assets studied" on the Book card
+
+    _no_null = field_validator("title", "protected", "schedule", "done")(_not_null)
+
+
+class Asset(Schema):  # v2.0: one piece of the student's knowledge in one format
+    id: int
+    book_id: int
+    user_id: int  # the creator (stars for creating it go only to them)
+    format: AssetFormat
+    title: str
+    content: AssetContent
+    created_by: AssetOrigin = AssetOrigin.user
+    protected: bool = False  # "don't touch": AI refines a copy instead
+    source: AssetSourceRef | None = None
+    ai_notes: list[AiNote] = []
+    measure: AssetMeasure | None = None
+    user_rating: UserRating | None = None
+    schedule: bool = False
+    done: bool = False
+    needs_review: bool = False  # A18 feedback loop (D16)
+    last_studied_at: datetime | None = None
+    version: int = Field(1, ge=1)
+    created_at: datetime
+    updated_at: datetime
+    deleted_at: datetime | None = None
+
+    @field_validator("ai_notes", mode="before")
+    @classmethod
+    def notes_default(cls, value: Any) -> Any:
+        return value or []
+
+    @model_validator(mode="after")
+    def format_matches_content(self) -> "Asset":
+        if self.content.format != self.format.value:
+            raise ValueError("content.format must match the asset format")
+        return self
+
+
+class AssetVersion(Schema):  # v2.0: every change saves a version, kept 30 days
+    id: int
+    asset_id: int
+    version: int = Field(ge=1)
+    title: str
+    content: AssetContent
+    changed_by: ChangedBy = ChangedBy.user
+    changed_by_user_id: int | None = None  # in a shared Book: who made the change
+    created_at: datetime
+
+
+class AssetLinkCreate(Schema):  # v2.0: an arrow drawn by the student
+    from_asset_id: int
+    to_asset_id: int
+    label: str | None = Field(None, max_length=60)  # "causes", "example of" …
+    kind: LinkKind = LinkKind.related
+
+    @model_validator(mode="after")
+    def not_self(self) -> "AssetLinkCreate":
+        if self.from_asset_id == self.to_asset_id:
+            raise ValueError("an arrow needs two different assets")
+        return self
+
+
+class AssetLink(AssetLinkCreate):  # v2.0
+    id: int
+    book_id: int
+    by: ChangedBy = ChangedBy.user
+    confidence: float = Field(1, ge=0, le=1)  # 1 for the student's own arrows
+    created_at: datetime
+
+
+# --- Stars, answers, mastery ---
+
+
+class StarEvent(Schema):  # v2.0: one reward (A15); never deleted (stars are effort)
+    id: int
+    user_id: int
+    action: StarAction
+    amount: float = Field(ge=0)
+    book_id: int | None = None
+    course_id: int | None = None
+    asset_id: int | None = None
+    attempt_id: int | None = None
+    ref: str | None = Field(None, max_length=80)  # e.g. "lesson:12", "topic:34"
+    created_at: datetime
+
+
+class AnswerLogCreate(Schema):  # v2.0: what record_answer (seam S7) receives
+    source: AnswerSource
+    question_id: int | None = None
+    asset_id: int | None = None  # the topic (D17)
+    book_id: int | None = None
+    course_id: int | None = None
+    attempt_id: int | None = None
+    quiz_session_id: int | None = None
+    lesson_id: int | None = None
+    answer: str = Field("", max_length=20_000)
+    credit: float = Field(ge=0, le=1)  # A16
+    grade_confidence: float = Field(1, ge=0, le=1)
+    certainty: Certainty | None = None
+    time_ms: int | None = Field(None, ge=0)
+
+
+class AnswerLog(AnswerLogCreate):  # v2.0: one graded answer, from any source
+    id: int
+    user_id: int
+    flags: list[AnswerFlag] = []  # A21 part 2
+    credit_weight: float = Field(1, ge=0, le=1)  # how much it counts for mastery and stars
+    created_at: datetime
+
+
+class MasteryState(Schema):  # v2.0: "TopicMastery" table of the vault (name taken by v1.2)
+    id: int
+    user_id: int
+    asset_id: int  # topic = the source asset (D17), grouped up to Book and Course
+    book_id: int | None = None
+    course_id: int | None = None
+    p_mastered: float = Field(0.3, ge=0, le=1)  # BKT
+    ability: float = 0  # Elo ability on this topic
+    answers: int = Field(0, ge=0)
+    correct: float = Field(0, ge=0)
+    weak: bool = False
+    weak_since: datetime | None = None
+    last_seen_at: datetime | None = None
+    updated_at: datetime
+
+
+# --- AI referee, butler, study time ---
+
+
+class RefereeLog(Schema):  # v2.0: A17, hidden from the student; feeds the win-rate table
+    id: int
+    user_id: int | None = None
+    algorithm: str = Field(min_length=1, max_length=10)  # "A01" …
+    input_hash: str = Field(max_length=64)
+    algo_result: Any = None
+    algo_confidence: float = Field(ge=0, le=1)
+    ai_result: Any = None
+    algo_score: float | None = None
+    ai_score: float | None = None
+    metrics: dict[str, Any] = {}
+    outcome: RefereeOutcome
+    reason: str = Field("", max_length=500)
+    provider: str | None = Field(None, max_length=60)
+    duration_ms: int | None = Field(None, ge=0)
+    created_at: datetime
+
+
+class ButlerAction(Schema):  # v2.0: A20 one action of a confirmed plan; the undo log
+    id: int
+    user_id: int
+    conversation_id: int | None = None
+    plan_id: str = Field(min_length=1, max_length=40)  # groups the actions of one plan
+    position: int = Field(0, ge=0)
+    action: str = Field(min_length=1, max_length=60)  # a catalogue name, e.g. "session.move"
+    args: dict[str, Any] = {}
+    status: ButlerActionStatus = ButlerActionStatus.planned
+    result: dict[str, Any] = {}
+    undo: dict[str, Any] = {}  # what is needed to undo it
+    created_ids: dict[str, list[int]] = {}  # what it created (Undo may delete only these)
+    created_at: datetime
+    applied_at: datetime | None = None
+    undone_at: datetime | None = None
+
+
+class StudyTimeEvent(Schema):  # v2.0: A22 minutes studied, never counted twice
+    id: int
+    user_id: int
+    source: StudyTimeSource
+    ref_id: int | None = None  # session / attempt / quiz session / lesson id
+    book_id: int | None = None
+    course_id: int | None = None
+    on_date: date  # local day in APP_TIMEZONE
+    started_at: datetime
+    ended_at: datetime
+    minutes: float = Field(ge=0, le=180)
+
+
+# --- Lecture module ---
+
+
+class Lecture(Schema):  # v2.0: a teaching path over one or several Books of one Course
+    id: int
+    user_id: int
+    course_id: int
+    book_ids: list[int] = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=200)
+    scope: LectureScope = LectureScope.personal
+    schedule: bool = True  # the switch on the lecture page (R21c)
+    confidence: float = Field(0, ge=0, le=1)  # A12
+    changes: list[str] = []  # what changed at the last rebuild (shown highlighted)
+    built_at: datetime | None = None
+    created_at: datetime
+
+
+class LectureUnit(Schema):  # v2.0: a cluster of related assets; done when all lessons are done
+    id: int
+    lecture_id: int
+    position: int = Field(ge=0)
+    title: str
+    asset_ids: list[int] = []
+    quiz_question_ids: list[int] = []  # the unit quiz (practice, never blocks the unit)
+
+
+class LectureLesson(Schema):  # v2.0: one sitting: one or a few assets
+    id: int
+    lecture_id: int
+    unit_id: int
+    position: int = Field(ge=0)
+    title: str
+    asset_ids: list[int] = []
+    status: LectureLessonStatus = LectureLessonStatus.todo
+    changed: bool = False  # its assets changed at the last rebuild
+    done_at: datetime | None = None
+
+
+# --- Quiz game "Luyện liên tục" ---
+
+
+class QuizSession(Schema):  # v2.0: one session of up to 15 questions; finished = a quiz record
+    id: int
+    user_id: int
+    mode: QuizMode = QuizMode.all_books
+    book_id: int | None = None  # one_book mode
+    number: int = Field(1, ge=1)  # 1st, 2nd … session of this sitting
+    status: QuizSessionStatus = QuizSessionStatus.preparing
+    question_ids: list[int] = Field(default_factory=list, max_length=15)
+    answered: int = Field(0, ge=0)
+    correct: float = Field(0, ge=0)
+    wrong_streak_limit: int | None = None  # 3 in survival mode
+    timer: bool = False
+    prepared_at: datetime | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    created_at: datetime
+
+
+class ReviewCard(Schema):  # v2.0: FSRS state of one question for one student (A14)
+    id: int
+    user_id: int
+    question_id: int
+    asset_id: int | None = None
+    state: CardState = CardState.new
+    stability: float = Field(0, ge=0)
+    difficulty: float = Field(0, ge=0, le=10)
+    reps: int = Field(0, ge=0)
+    lapses: int = Field(0, ge=0)
+    due_at: datetime | None = None
+    last_review_at: datetime | None = None
+
+
+for _model in (StudyPlan, StudySession, Task):  # v2.0: they name enums defined above
     _model.model_rebuild()

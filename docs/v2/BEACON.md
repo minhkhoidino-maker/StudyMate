@@ -16,9 +16,9 @@
 ## WP in progress: checklist
 WP01 — Schema v2 (plan section 4, WP01)
 - [ ] Baseline: run `pytest -q` and `ruff check .` on `v2` before any change; write the numbers in the hand-off log
-- [ ] Pydantic shapes in `src/models/schemas.py`: Book, BookMember, Asset (+ per-format content models), AssetVersion, AssetLink, StarEvent, AnswerLog, TopicMastery (key = user + source asset), RefereeLog, ButlerAction, StudyTimeEvent, Lecture, LectureUnit, LectureLesson, QuizSession, ReviewCard; `Question.asset_id`; `StoredFile.book_id`; account `ai_mode`
-- [ ] Matching `*Row` classes in `src/models/tables.py`
-- [ ] One Alembic migration on the current head; `alembic upgrade head` on an empty SQLite DB works
+- [x] Pydantic shapes in `src/models/schemas.py`: Book, BookMember, Asset (+ per-format content models), AssetVersion, AssetLink, StarEvent, AnswerLog, TopicMastery (key = user + source asset), RefereeLog, ButlerAction, StudyTimeEvent, Lecture, LectureUnit, LectureLesson, QuizSession, ReviewCard; `Question.asset_id`; `StoredFile.book_id`; account `ai_mode`
+- [x] Matching `*Row` classes in `src/models/tables.py`
+- [x] One Alembic migration on the current head; `alembic upgrade head` on an empty SQLite DB works
 - [ ] `docs/schema-changelog.md`: v2.0 entry
 - [ ] Round-trip tests in `tests/models/` (create → read → `model_validate`) for every new table
 - [ ] `pytest -q` green (except tests the ADR 0020 list allows to change), `ruff check .` clean
