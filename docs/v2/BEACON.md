@@ -8,20 +8,20 @@
 |---|---|
 | **Baton** | **Khoa** (Claude Code, Opus 5.5), working since 2026-12-11 17:00. Khôi may take over: agree in chat first, then change this line |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP07 done — `6c5b59b` — 2026-12-11 17:20 |
-| **WP in progress** | WP08 questions + exams from Books |
+| **Last checkpoint** | WP08 done — `c27f9a5` — 2026-12-11 17:35 |
+| **WP in progress** | WP09 stars + milestones |
 | **Deadline** | 2026-12-12 22:00 |
-| **On the timeline?** | ahead: WP01–07 done by 17:20; the plan's target was WP04–07 by 2026-12-12 02:00 |
+| **On the timeline?** | ahead: WP01–08 done by 17:35; the plan's target was WP04–07 by 2026-12-12 02:00 |
 
 ## WP in progress: checklist
-WP08 — Exams from Books: A07 + A09 (plan section 4, WP08). Specs: `docs/v2/04 Algorithms/` A07, A09 and `03 Features/Exam module.md`. Exams from Library files keep their own path until the Library goes.
-- [ ] A07 (pure) `src/exams/generator.py`: own quiz items / cards / panels, definitions, cloze, calculation templates, wrong options by PMI, over-generate + rank
-- [ ] A09 (pure) `src/exams/difficulty.py`: question → exam level → `star_value`, contradiction block, first Elo of a new question
-- [ ] `src/exams/from_books.py`: sources = Books, whole Course, assets; personalized (weak assets ×2, old mistakes); AI polish through the referee
-- [ ] `POST /exams` takes the new sources; felt level; mistakes of an attempt → quiz / flash-card asset (S3)
-- [ ] Source, why, re-check and "new question" work for questions without a file
-- [ ] Tests, benchmark `eval/v2/reports/A07.md`, `docs/api.md`, changelog
-- [ ] Commit, push, WP08 → done, WP09 → doing with its checklist
+WP09 — Stars + milestones: A15 + A04 (plan section 4, WP09). Specs: `docs/v2/04 Algorithms/` A15, A04 and `02 Core objects/Star.md`. Coins and the shop (`src/progress/rewards.py`, `shop.py`) stay until WP20.
+- [ ] A15 (pure) `src/progress/star_rules.py`: assets, answers, exams, missions, weak cleared, daily caps
+- [ ] A04 (pure) `src/progress/milestones.py`: thresholds 25 / 60 / 90 %, blend, labels, streak with rest days
+- [ ] Seam S8 `stars.award` writes StarEvent; call it from assets, answers, exams, missions, weak cleared; same question within a day gives nothing
+- [ ] Thresholds stored per student (Alembic migration), monthly job; `GET /progress/stars`
+- [ ] Persona simulator `eval/v2/a15_personas.py`, report `eval/v2/reports/A15.md`
+- [ ] Tests, `docs/api.md`, changelog
+- [ ] Commit, push, WP09 → done, WP10 → doing with its checklist
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -34,8 +34,8 @@ WP08 — Exams from Books: A07 + A09 (plan section 4, WP08). Specs: `docs/v2/04 
 | 05 | File → Book + web course → Book | done | `cedd22f` | `src/books/` structure (read) → convert (cut) → upload (save); report `eval/v2/reports/A13.md` |
 | 06 | A01 measure + A10 blend + A21 part 1 | done | `b0eccf3` | pure: `measure.py`, `blend.py`, `effort.py`; database: `measuring.py`; report `eval/v2/reports/A01.md` |
 | 07 | Answer pipeline: A16 + A21 part 2 + A08 | done | `6c5b59b` | `src/practice/` (luck, mastery, answers, comparison), `src/progress/mastery.py`; report `eval/v2/reports/A08.md`. Left: `best_streak` still there (→ WP20, see Questions), AI check of A08 not built |
-| 08 | A07 questions + exams from Books + A09 | doing | | |
-| 09 | A15 stars + A04 milestones | todo | | |
+| 08 | A07 questions + exams from Books + A09 | done | `c27f9a5` | `src/exams/` generator, templates, difficulty, from_books; report `eval/v2/reports/A07.md`. `fallback.py` is now A07's cloze step. Left: AI's own opinion of the exam level (shadow) not built |
+| 09 | A15 stars + A04 milestones | doing | | |
 | 10 | Planner part 1 | todo | | |
 | 11 | Planner part 2 | todo | | |
 | 12 | A06 task link + A22 study time + A18 progress | todo | | + timetable import that creates Courses (lead, 2026-12-11) |
@@ -88,3 +88,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-11 16:25 | Khoa (Claude Code) | next runner (Khoa after the limit resets, or Khôi) | WP05 done; WP06 checklist written, not started | `cedd22f` | full suite green after WP05 (1461 passed, 5 skipped, 11 min); ruff clean | WP06 checklist, first item: read `src/books/measure.py` and its caller | run `pip install -r requirements.txt` (openpyxl is new); the parser now lives in `src/books/parsing.py`; the chat card still saves the web course to the Library until the new UI calls `POST /books/from-course`; uploads convert inside the request (about 10 s for a 21-page PDF full of pictures) |
 | 2026-12-11 16:50 | Khoa (Claude Code) | next runner (Khoa after 17:00, or Khôi) | WP06 done; WP07 checklist written, not started | `b0eccf3` | full suite green after WP06 (1496 passed, 5 skipped, 11 min); ruff clean | WP07 checklist, first item: read `src/exams/grading.py` and `mastery.py` | `stars.award` now gets `effort_factor` (WP09 must multiply by it); confidence of A01 stays at 0.5 or less until WP12 gives real study time: pass it to `measure(time_factor=, timed=)` there; the editor should send `editing_seconds` |
 | 2026-12-11 17:20 | Khoa (Claude Code) | (same runner, continues) | WP07 done; WP08 started | `6c5b59b` | Full pytest with the stub: 1518 passed, 5 skipped | WP08 checklist | a question without a source asset is logged but changes no mastery; `sure` still works next to the new `certainty`; the frozen weak-topics test was not changed |
+| 2026-12-11 17:35 | Khoa (Claude Code) | (same runner, continues) | WP08 done; WP09 started | `c27f9a5` | Full pytest with the stub: 1539 passed, 5 skipped; ruff clean | WP09 checklist | exams from Library files keep the old AI-first way; `Source.file_id` can be null now (asset sources) |
