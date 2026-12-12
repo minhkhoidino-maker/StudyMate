@@ -339,3 +339,13 @@ def test_an_empty_course_or_someone_elses_course_is_refused(signed_in: TestClien
     body = {"title": "x", "markdown": COURSE, "course_id": course}
     assert other_client(signed_in).post(url, json=body).status_code == 404
     assert count(BookRow) == 0
+
+
+def test_large_upload_is_compacted_to_avoid_spam(signed_in: TestClient) -> None:
+    filler = " ".join(["study"] * 180)
+    many_sections = "\n\n".join(f"# Section {i}\n\n{filler} marker_{i}" for i in range(1, 9))
+    body = made(signed_in, "big_notes.md", many_sections)
+    assert 1 <= len(body["assets"]) <= 4
+    combined = "\n".join(a["content"]["markdown"] for a in body["assets"])
+    for i in range(1, 9):
+        assert f"marker_{i}" in combined
