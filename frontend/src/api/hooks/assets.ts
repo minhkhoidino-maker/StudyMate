@@ -229,7 +229,7 @@ export function useCreateLecture() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Model<'LectureCreate'>) =>
-      api<Model<'Lecture'>>('/lectures', { method: 'POST', body }),
+      api<Model<'LectureView'>>('/lectures', { method: 'POST', body }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['lectures'] }),
   })
 }

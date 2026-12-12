@@ -222,7 +222,7 @@ export default function BookPage() {
     createLecture.mutate(
       { book_ids: [bookId], title: b.name, scope: 'personal' },
       {
-        onSuccess: (l) => navigate(`/lecture/${l.id}`),
+        onSuccess: (l) => navigate(`/lecture/${l.lecture.id}`),
         onError: (e) => toast(errorText(t, e)),
       },
     )
