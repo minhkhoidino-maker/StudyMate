@@ -5067,7 +5067,7 @@
       if (!wasDone) { const bonus = Math.max(5, (book.assets || []).length * 3); book.starsTotal = (book.starsTotal || 0) + bonus; SM.awardStars(bonus, 'Completed Book: ' + book.title); }
       SM.rerender();
     });
-    container.querySelector('[data-action="download-source"]')?.addEventListener('click', () => (window.SMApi && window.SMApi.live) ? window.SMApi.notSupported() : SM.notify('Downloading ' + (book.sourceFile || 'Source_Notes.pdf') + '...', 'info'));
+    container.querySelector('[data-action="download-source"]')?.addEventListener('click', () => (window.SMApi && window.SMApi.live) ? window.SMApi.downloadSource(book.id) : SM.notify('Downloading ' + (book.sourceFile || 'Source_Notes.pdf') + '...', 'info'));
     container.querySelector('[data-action="open-share"]')?.addEventListener('click', () => { localState.shareOpen = true; SM.rerender(); });
     container.querySelector('[data-action="open-trash"]')?.addEventListener('click', () => { localState.trashOpen = !localState.trashOpen; SM.rerender(); });
     container.querySelector('[data-action="toggle-create-menu"]')?.addEventListener('click', (e) => { e.stopPropagation(); localState.createMenuOpen = !localState.createMenuOpen; localState.fabMenuOpen = false; SM.rerender(); });
@@ -7081,7 +7081,7 @@
       }
       if (act === 'confirm-import') {
         ui.importModalOpen = false;
-        if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); render(container, SM); return; }
+        if (window.SMApi && window.SMApi.live) { render(container, SM); window.SMApi.importTimetable(); return; }
         SM.state.courses = SM.state.courses || [];
         const newCourses = [
           { id: 'la', name: 'Linear Algebra', code: 'MATH204', color: '#7C4A2D', priority: 'medium' },

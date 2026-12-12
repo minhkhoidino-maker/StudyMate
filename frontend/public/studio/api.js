@@ -454,13 +454,22 @@
 
   api.reloadBooks = async function () {
     if (api.live && !syncing) await api.sync(); // keep unsaved whiteboard edits
-    const [cards, trash] = await Promise.all([
+    const [cards, trash, files] = await Promise.all([
       api.get('/books/cards'),
       ok(api.get('/books?trash=true'), []),
+      ok(api.get('/files'), []),
     ]);
+    // the newest kept file of each Book is its "source file" (whiteboard button)
+    const fileOf = new Map();
+    files.forEach((f) => {
+      if (f.book_id && (!fileOf.has(f.book_id) || f.id > fileOf.get(f.book_id).id)) fileOf.set(f.book_id, f);
+    });
     const old = new Map((SM().state.books || []).map((b) => [b.id, b]));
     const books = cards.map(mapBook);
     books.forEach((b) => {
+      const file = fileOf.get(api.num(b.id));
+      b._fileId = file ? file.id : null;
+      b.sourceFile = file ? file.name : tr('No source file', 'Không có tệp gốc');
       const was = old.get(b.id);
       if (was) {
         b.deck = was.deck;
@@ -1542,7 +1551,17 @@
         qs.submitted = true;
         qs.score = score;
         qs.total = questions.length;
-        toast(tr('Quiz graded: ', 'Đã chấm Quiz: ') + score + '/' + questions.length, false);
+        const hidden = (unit._all || []).length - questions.length;
+        const saved = Number((result.attempt && result.attempt.score) || 0);
+        const pct = Math.round(saved > 1 ? saved : saved * 100);
+        toast(
+          tr('Quiz graded: ', 'Đã chấm Quiz: ') + score + '/' + questions.length +
+            (hidden > 0
+              ? tr(' · saved score ' + pct + '% (includes ' + hidden + ' fill-in question(s) not shown here)',
+                   ' · điểm lưu ' + pct + '% (tính cả ' + hidden + ' câu điền từ không hiện ở đây)')
+              : ''),
+          false
+        );
         await Promise.all([api.reloadStars(), api.reloadProgress(), api.reloadQuizRecords()]);
       })()
     );
@@ -2011,6 +2030,47 @@
     }
   }
 
+  /** Whiteboard "download source file": the Book's kept upload (LIB-*). */
+  api.downloadSource = function (bookId) {
+    const book = (SM().state.books || []).find((b) => b.id === sid(bookId));
+    if (!book || !book._fileId) {
+      toast(tr('This Book was not made from a file', 'Sổ này không tạo từ tệp nào'), false);
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = '/api/v1/files/' + book._fileId + '/download';
+    a.download = book.sourceFile || '';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  /** Schedule "Import timetable": pick a CSV (weekday, start, end, course, room) and send it to
+   * POST /timetable, which makes the class slots and any missing Courses (D18). */
+  api.importTimetable = function () {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.csv,text/csv,text/plain';
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      api.run(
+        (async () => {
+          const res = await api.post('/timetable', { rows: [], csv: await file.text() });
+          await Promise.all([api.reloadCourses(), api.reloadMissions()]);
+          toast(
+            tr('Timetable imported: ', 'Đã nhập thời khoá biểu: ') + (res.slots || []).length +
+              tr(' class slots, ', ' tiết học, ') + (res.created_courses || []).length + tr(' new Courses', ' môn mới') +
+              ((res.skipped || []).length ? tr(', skipped ', ', bỏ qua ') + res.skipped.length : ''),
+            false
+          );
+          rerender();
+        })()
+      );
+    });
+    input.click();
+  };
+
   /** The "Add material / Book" dialog (A13). Returns the new Book's title, or null. */
   api.ingest = async function (form, pos, courseId) {
     const course = api.num(courseId);
@@ -2045,6 +2105,26 @@
       });
       bookId = book.id;
       await api.post('/books/' + bookId + '/assets', { title: 'Video', content: { format: 'video', url } });
+    } else if (form.tab === 'ai' && (form.aiTopic || '').trim()) {
+      // "No file (AI course)": the Butler writes the course from the web (CHT-16), then it is saved as a Book
+      const topic = form.aiTopic.trim();
+      const chapters = Number(form.aiChapters) || 4;
+      toast(tr('Writing the course… this can take a minute', 'Đang soạn giáo trình… có thể mất một phút'), false);
+      const reply = await api.post('/butler', {
+        text: tr('Write a course on ' + topic + ' with ' + chapters + ' chapters', 'Soạn giáo trình môn ' + topic + ' gồm ' + chapters + ' chương'),
+        conversation_id: null,
+        page: 'library',
+      });
+      const card = reply.response && reply.response.action;
+      if (!card || card.type !== 'course_save' || !card.payload || !card.payload.markdown) {
+        toast(tr('Could not write a course now: ', 'Chưa soạn được giáo trình: ') + String(reply.text || '').slice(0, 140), false);
+        return null;
+      }
+      const made = await api.post('/books/from-course', { title: card.payload.title || topic, markdown: card.payload.markdown, course_id: course });
+      bookId = made.book.id;
+      const patch = { schedule: !!form.scheduled };
+      if (form.deadline) patch.deadline = iso(form.deadline);
+      await api.patch('/books/' + bookId, patch);
     } else {
       api.notSupported();
       return null;
@@ -2229,6 +2309,21 @@
     await api.reloadAll();
     await api.reloadButlerActions();
     api.live = true;
+    // leaving the Lecture page closes an open Quiz game session, so its answers are kept (WP15)
+    const navigate = SM().navigate.bind(SM());
+    SM().navigate = function (route) {
+      const from = SM().state.activeRoute;
+      const out = navigate.apply(null, arguments);
+      if (from === 'lecture' && SM().state.activeRoute !== 'lecture' && api._quiz && api._quiz.sessionId) {
+        api.quizLeave().catch(() => null);
+      }
+      return out;
+    };
+    window.addEventListener('pagehide', () => {
+      if (api._quiz && api._quiz.sessionId) {
+        fetch('/api/v1/quiz/sessions/' + api._quiz.sessionId + '/leave', { method: 'POST', credentials: 'same-origin', keepalive: true });
+      }
+    });
     ['input', 'change', 'click', 'mouseup', 'touchend', 'keyup'].forEach((ev) =>
       document.addEventListener(ev, api.syncSoon, true)
     );
