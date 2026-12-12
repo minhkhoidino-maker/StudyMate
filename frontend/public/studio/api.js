@@ -1,0 +1,1056 @@
+/* StudyMate v9 studio ↔ backend (ADR 0022).
+ *
+ * The v9 file keeps its own look and logic and reads everything from `window.SM.state`. This file
+ * fills that state from the API (`SMApi.boot`, `SMApi.reload*`) and saves what the student changes
+ * (`SMApi.save.*`). Ids from the API become strings ("12"), because v9 compares ids with `===`
+ * against values read from `data-*` attributes. The Unsorted Course keeps v9's id "c_unsorted".
+ */
+(function () {
+  'use strict';
+
+  const BASE = '/api/v1';
+  const SHELF_KEY = 'sm.v9.shelf'; // the API has no shelf position: kept per device (as in ADR 0021)
+  const api = (window.SMApi = { live: false, user: null, ids: { unsorted: null } });
+
+  // --- HTTP ---------------------------------------------------------------------------------
+
+  async function req(method, path, body, opts = {}) {
+    const init = { method, credentials: 'same-origin', headers: {} };
+    if (body instanceof FormData) init.body = body;
+    else if (body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+    const res = await fetch(BASE + path, init);
+    if (res.status === 401 && !opts.quiet401) {
+      showSignIn();
+      throw new Error('signed out');
+    }
+    if (res.status === 204) return null;
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const msg = (data && data.error && data.error.message) || res.statusText;
+      const err = new Error(msg);
+      err.status = res.status;
+      err.code = data && data.error && data.error.code;
+      throw err;
+    }
+    return data;
+  }
+  api.req = req;
+  api.get = (p) => req('GET', p);
+  api.post = (p, b) => req('POST', p, b === undefined ? {} : b);
+  api.patch = (p, b) => req('PATCH', p, b);
+  api.put = (p, b) => req('PUT', p, b);
+  api.del = (p) => req('DELETE', p);
+
+  /** Run a save; on failure tell the student and reload the truth from the server. */
+  api.run = function (promise, reload) {
+    return Promise.resolve(promise)
+      .then((value) => {
+        if (reload) return Promise.resolve(reload()).then(() => value);
+        return value;
+      })
+      .catch((err) => {
+        if (err && err.message === 'signed out') return null;
+        toast((err && err.message) || 'Error', false);
+        return Promise.resolve(reload ? reload() : null).then(() => null);
+      });
+  };
+
+  function SM() {
+    return window.SM;
+  }
+  function tr(en, vi) {
+    const sm = SM();
+    return sm && sm.state && sm.state.lang === 'vi' ? vi : en;
+  }
+  function toast(text, star) {
+    const sm = SM();
+    if (sm && sm._showToast) sm._showToast(text, !!star);
+  }
+  api.toast = toast;
+  api.notSupported = function () {
+    toast(tr('Not supported yet', 'Chưa hỗ trợ'), false);
+  };
+  function rerender() {
+    const sm = SM();
+    if (sm && sm.rerender) sm.rerender();
+  }
+
+  // --- Ids ----------------------------------------------------------------------------------
+
+  const sid = (id) => (id === null || id === undefined ? null : String(id));
+  api.num = function (id) {
+    if (id === 'c_unsorted') return api.ids.unsorted;
+    const n = Number(id);
+    return Number.isFinite(n) ? n : null;
+  };
+  api.isReal = (id) => api.num(id) !== null;
+  const courseSid = (id) => (id === api.ids.unsorted ? 'c_unsorted' : sid(id));
+  const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
+  function daysUntil(iso) {
+    if (!iso) return null;
+    return Math.ceil((new Date(iso) - new Date()) / 86400000);
+  }
+
+  // --- Mapping API → v9 ---------------------------------------------------------------------
+
+  function mapCourse(c, readiness, exams) {
+    return {
+      id: courseSid(c.id),
+      code: c.unsorted ? 'UNSORTED' : c.code,
+      name: c.unsorted ? 'Unsorted' : c.name,
+      color: c.color,
+      credits: c.unsorted ? 0 : c.credits,
+      archived: c.archived,
+      readiness: readiness[c.id] != null ? Math.round(readiness[c.id]) : 0,
+      nextExamDays: exams[c.id] != null ? exams[c.id] : null,
+    };
+  }
+
+  function contentIn(fmt, c) {
+    c = c || {};
+    switch (fmt) {
+      case 'text':
+        return { markdown: c.markdown || '' };
+      case 'quiz':
+        return {
+          items: (c.items || []).map((it) => ({ question: it.question, answer: it.answer || '' })),
+        };
+      case 'comparison':
+        return {
+          referencePanel: c.reference_panel == null ? 0 : c.reference_panel,
+          referenceIndex: c.reference_panel == null ? 0 : c.reference_panel,
+          panels: (c.panels || []).map((p) => ({
+            title: p.title || '',
+            imageLabel: '',
+            diagram: '',
+            details: (p.details || []).join('\n'),
+            _fileId: p.image_file_id || null,
+          })),
+        };
+      case 'flashcard': {
+        const cards = c.cards || [];
+        const first = cards[0] || { front: '', back: '' };
+        return { front: first.front, back: first.back, _cards: cards };
+      }
+      case 'image':
+        return {
+          imageType: c.image_type || 'photo',
+          readBy: c.read_by || 'ocr',
+          ocrConfidence: c.read_confidence == null ? null : c.read_confidence,
+          ocrText: c.ocr_text || '',
+          diagramLines: c.diagram_lines || [],
+          _fileId: c.file_id || null,
+        };
+      case 'video':
+        return {
+          sourceType: c.file_id ? 'upload' : 'url',
+          fileName: '',
+          notes: '',
+          url: c.url || '',
+          durationMin: c.duration_s ? Math.round(c.duration_s / 60) : 0,
+          caption: '',
+          _fileId: c.file_id || null,
+        };
+      case 'links': {
+        const links = (c.links || []).map((l, i) => ({ id: 'lnk' + i, title: l.title, url: l.url }));
+        return { links, items: links };
+      }
+      default:
+        return c;
+    }
+  }
+
+  /** v9 content → the API's AssetContent. */
+  api.contentOut = function (fmt, c, src) {
+    c = c || {};
+    src = src || {};
+    switch (fmt) {
+      case 'text':
+        return { format: 'text', markdown: typeof c === 'string' ? c : c.markdown || '' };
+      case 'quiz': {
+        const items = c.items
+          ? c.items
+          : [{ question: c.question, answer: c.answer }].concat((src.items || []).slice(1));
+        return {
+          format: 'quiz',
+          items: items
+            .filter((it) => (it.question || '').trim())
+            .map((it) => ({ question: it.question, answer: it.answer || '' })),
+        };
+      }
+      case 'comparison': {
+        const panels = (c.panels || []).map((p) => ({
+          title: p.title || '',
+          image_file_id: p._fileId || null,
+          details: String(p.details || '')
+            .split('\n')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        }));
+        while (panels.length < 2) panels.push({ title: '', details: [] });
+        const ref = c.referenceIndex ?? c.referencePanel ?? null;
+        return { format: 'comparison', panels: panels.slice(0, 4), reference_panel: ref };
+      }
+      case 'flashcard': {
+        const cards = (c._cards || src.cards || []).slice();
+        const first = { front: c.term ?? c.front ?? ' ', back: c.explanation ?? c.back ?? '' };
+        if (cards.length) cards[0] = first;
+        else cards.push(first);
+        return { format: 'flashcard', cards: cards.filter((x) => String(x.front).trim()) };
+      }
+      case 'image':
+        return {
+          format: 'image',
+          file_id: c._fileId || src.file_id || null,
+          ocr_text: c.ocrText || '',
+          diagram_lines: c.diagramLines || [],
+          image_type: c.imageType || null,
+        };
+      case 'video':
+        return {
+          format: 'video',
+          file_id: c._fileId || src.file_id || null,
+          url: c.url || null,
+          duration_s: c.durationMin ? Math.round(c.durationMin * 60) : null,
+        };
+      case 'links':
+        return {
+          format: 'links',
+          links: (c.items || c.links || []).filter((l) => l.url).map((l) => ({ url: l.url, title: l.title || '' })),
+        };
+      default:
+        return { format: 'text', markdown: '' };
+    }
+  };
+
+  function mapAsset(a, positions, index) {
+    const m = a.measure || {};
+    const r = a.user_rating || {};
+    const pos = positions[a.id] || positions[String(a.id)];
+    return {
+      id: sid(a.id),
+      format: a.format,
+      title: a.title,
+      x: pos ? pos.x : 40 + (index % 3) * 270,
+      y: pos ? pos.y : 40 + Math.floor(index / 3) * 190,
+      protected: a.protected,
+      scheduled: a.schedule,
+      done: a.done,
+      measuredMin: Math.round(m.completion_minutes || 0),
+      measuredLevel: m.difficulty_level || 3,
+      userHard: r.hard || m.difficulty_level || 3,
+      userLong: r.long || m.length_level || 3,
+      content: contentIn(a.format, a.content),
+      aiNotes: (a.ai_notes || [])
+        .filter((n) => !n.accepted)
+        .map((n) => ({ id: n.id, source: 'StudyMate', text: n.text })),
+      versions: [{ id: 'v' + a.version, by: a.created_by === 'user' ? 'You' : a.created_by, time: day(a.updated_at), summary: 'v' + a.version }],
+      _version: a.version,
+      _src: a.content,
+    };
+  }
+
+  function mapArrow(l) {
+    return {
+      id: sid(l.id),
+      from: sid(l.from_asset_id),
+      to: sid(l.to_asset_id),
+      label: l.label || l.kind,
+      byAi: l.by !== 'user',
+    };
+  }
+
+  function shelf() {
+    try {
+      return JSON.parse(localStorage.getItem(SHELF_KEY) || '{}');
+    } catch (e) {
+      return {};
+    }
+  }
+  api.saveShelf = function () {
+    const out = {};
+    (SM().state.books || []).forEach((b) => {
+      if (api.isReal(b.id)) out[b.id] = [b.deck || 0, b.bay, b.slot];
+    });
+    try {
+      localStorage.setItem(SHELF_KEY, JSON.stringify(out));
+    } catch (e) {
+      /* private mode */
+    }
+  };
+
+  function mapBook(card) {
+    const b = card.book;
+    return {
+      id: sid(b.id),
+      courseId: courseSid(b.course_id),
+      code: card.course_code,
+      title: b.name,
+      desc: b.description || '',
+      createdAt: day(b.created_at),
+      deadline: day(b.deadline),
+      status: b.status,
+      scheduled: card.scheduled,
+      starsTotal: Math.round(card.stars),
+      estMinutes: Math.round(card.minutes_left),
+      theme: b.id % 6,
+      sourceFile: '',
+      sharedMembers: [{ name: tr('You', 'Bạn'), role: 'Owner', online: true }].concat(
+        Array.from({ length: Math.max(0, card.members_count - 1) }, (_, i) => ({
+          name: tr('Member ', 'Thành viên ') + (i + 1),
+          role: 'Editor',
+          online: false,
+        }))
+      ),
+      shared: card.members_count > 1,
+      assets: [],
+      arrows: [],
+      _board: b.board || { positions: {}, clusters: [] },
+      _loaded: false,
+    };
+  }
+
+  function placeBooks(books) {
+    const saved = shelf();
+    const taken = new Set();
+    books.forEach((b) => {
+      const p = saved[b.id];
+      if (p && !taken.has(p.join(':'))) {
+        [b.deck, b.bay, b.slot] = p;
+        taken.add(p.join(':'));
+      }
+    });
+    let n = 0;
+    books.forEach((b) => {
+      if (b.bay !== undefined) return;
+      while (taken.has([Math.floor(n / 25), Math.floor((n % 25) / 5), n % 5].join(':'))) n++;
+      b.deck = Math.floor(n / 25);
+      b.bay = Math.floor((n % 25) / 5);
+      b.slot = n % 5;
+      taken.add([b.deck, b.bay, b.slot].join(':'));
+    });
+  }
+
+  function hoursLeft(t) {
+    return Math.max(0, Math.round((t.est_hours - t.hours_done) * 10) / 10);
+  }
+
+  function mapTask(t) {
+    return {
+      id: sid(t.id),
+      courseId: courseSid(t.course_id),
+      title: t.title,
+      desc: t.description || '',
+      type: t.type,
+      priority: t.priority === 'normal' ? 'normal' : t.priority,
+      deadline: String(t.deadline).slice(0, 16).replace('T', ' '),
+      hoursLeft: hoursLeft(t),
+      linkedBookId: sid(t.book_id),
+      userLinked: t.link_status === 'user',
+      unlinked: t.link_status === 'unlinked',
+      done: t.status === 'done',
+    };
+  }
+
+  const KIND = { task: 'task', book: 'book', review: 'review', lecture: 'lecture', cards: 'review', lesson: 'lecture' };
+
+  function mapMission(s, tasks, books) {
+    const task = tasks.find((t) => t.id === s.task_id);
+    const book = books.find((b) => b.id === sid(s.book_id || (task && task.book_id)));
+    const start = String(s.start).slice(0, 5);
+    const end = String(s.end).slice(0, 5);
+    const [sh, sm] = start.split(':').map(Number);
+    const [eh, em] = end.split(':').map(Number);
+    const title = (book ? book.title : '') + (task ? (book ? ' — ' : '') + task.title : '');
+    return {
+      id: sid(s.id),
+      time: start + '–' + end,
+      durationMin: eh * 60 + em - (sh * 60 + sm),
+      title: title || tr('Study session', 'Phiên học'),
+      courseId: task ? courseSid(task.course_id) : book ? book.courseId : null,
+      bookId: book ? book.id : null,
+      taskId: sid(s.task_id),
+      kind: KIND[s.kind] || 'task',
+      reason: s.reason || '',
+      status: s.status === 'done' ? 'done' : s.status === 'missed' ? 'missed' : 'pending',
+      locked: s.locked,
+      date: s.on_date,
+      _api: s,
+    };
+  }
+
+  const NOTE_ROUTE = { reminder: 'schedule', deadline: 'schedule', replan: 'schedule', lecture: 'lecture', exam: 'exam' };
+
+  function ago(iso) {
+    const min = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (min < 60) return min + 'm ago';
+    if (min < 1440) return Math.round(min / 60) + 'h ago';
+    return Math.round(min / 1440) + 'd ago';
+  }
+
+  function mapNotification(n) {
+    const route = NOTE_ROUTE[n.type] || (n.link && n.link.split('/')[1]) || 'schedule';
+    return {
+      id: sid(n.id),
+      kind: n.type,
+      category: n.type,
+      title: n.text.split('. ')[0],
+      titleVi: n.text.split('. ')[0],
+      text: n.text,
+      textVi: n.text,
+      details: n.text,
+      detailsVi: n.text,
+      actionRoute: route,
+      actionLabel: route,
+      actionLabelVi: route,
+      time: ago(n.created_at),
+      unread: !n.read,
+      read: n.read,
+    };
+  }
+
+  function mapTopic(t, books) {
+    return {
+      id: 'w' + t.asset_id,
+      topic: t.title,
+      courseId: courseSid(t.course_id),
+      bookId: sid(t.book_id),
+      assetId: sid(t.asset_id),
+      mastery: Math.round(t.mastery * 100),
+      answersCount: t.answers,
+    };
+  }
+
+  // --- Loading ------------------------------------------------------------------------------
+
+  const ok = (p, fallback) => p.catch(() => fallback);
+
+  api.reloadCourses = async function () {
+    const [courses, readiness, tasks] = await Promise.all([
+      api.get('/courses?include_archived=true'),
+      ok(api.get('/progress/readiness'), []),
+      ok(api.get('/tasks'), []),
+    ]);
+    const unsorted = courses.find((c) => c.unsorted);
+    api.ids.unsorted = unsorted ? unsorted.id : null;
+    const ready = {};
+    readiness.forEach((r) => (ready[r.course_id] = r.percent));
+    const exams = {};
+    tasks
+      .filter((t) => t.type === 'exam' && t.status !== 'done')
+      .forEach((t) => {
+        const d = daysUntil(t.deadline);
+        if (d !== null && d >= 0 && (exams[t.course_id] == null || d < exams[t.course_id])) exams[t.course_id] = d;
+      });
+    SM().state.courses = courses.map((c) => mapCourse(c, ready, exams));
+    SM().state.tasks = tasks.map(mapTask);
+    api._tasks = tasks;
+  };
+
+  api.reloadBooks = async function () {
+    if (api.live && !syncing) await api.sync(); // keep unsaved whiteboard edits
+    const [cards, trash] = await Promise.all([
+      api.get('/books/cards'),
+      ok(api.get('/books?trash=true'), []),
+    ]);
+    const old = new Map((SM().state.books || []).map((b) => [b.id, b]));
+    const books = cards.map(mapBook);
+    books.forEach((b) => {
+      const was = old.get(b.id);
+      if (was) {
+        b.deck = was.deck;
+        b.bay = was.bay;
+        b.slot = was.slot;
+        if (was._loaded) {
+          b.assets = was.assets;
+          b.arrows = was.arrows;
+          b._loaded = true;
+        }
+      }
+    });
+    placeBooks(books);
+    SM().state.books = books;
+    books.forEach((b) => remember(b));
+    SM().state.trashedBooks = (trash || [])
+      .filter((b) => b.deleted_at)
+      .map((b) => ({
+        id: sid(b.id),
+        code: '',
+        title: b.name,
+        deletedDaysAgo: Math.max(0, Math.round((Date.now() - new Date(b.deleted_at)) / 86400000)),
+        assetsCount: 0,
+      }));
+    api.saveShelf();
+    await Promise.all(books.map((b) => api.loadBook(b.id)));
+  };
+
+  /** Assets and arrows of one Book. */
+  api.loadBook = async function (bookId) {
+    const book = (SM().state.books || []).find((b) => b.id === sid(bookId));
+    if (!book || !api.isReal(book.id)) return;
+    const [assets, links] = await Promise.all([
+      api.get('/books/' + book.id + '/assets'),
+      ok(api.get('/books/' + book.id + '/links'), []),
+    ]);
+    const positions = (book._board && book._board.positions) || {};
+    book.assets = assets.map((a, i) => mapAsset(a, positions, i));
+    book.arrows = links.map(mapArrow);
+    book._loaded = true;
+    remember(book);
+  };
+
+  // --- Saving the whiteboard: compare with what the server has, send only the changes --------
+  // v9 edits its objects in place. Instead of patching every handler, `sync` runs shortly after
+  // any input, click or drag and sends what differs from the last saved snapshot (ADR 0022).
+
+  const snaps = { books: new Map(), assets: new Map(), arrows: new Map(), deleted: new Set() };
+
+  function assetBody(a) {
+    return {
+      title: (a.title || '').trim() || 'Untitled',
+      content: api.contentOut(a.format, a.content, a._src),
+      protected: !!a.protected,
+      schedule: a.scheduled !== false,
+      user_rating: { hard: Number(a.userHard) || 3, long: Number(a.userLong) || 3 },
+    };
+  }
+  function bookBody(b) {
+    return {
+      name: b.title,
+      description: b.desc || '',
+      deadline: b.deadline ? day(b.deadline) : null,
+      schedule: !!b.scheduled,
+      course_id: api.num(b.courseId),
+    };
+  }
+  function positionsOf(b) {
+    const out = {};
+    (b.assets || []).forEach((a) => {
+      if (api.isReal(a.id)) out[a.id] = { x: Math.round(a.x || 0), y: Math.round(a.y || 0) };
+    });
+    return out;
+  }
+  function remember(b) {
+    snaps.books.set(b.id, { body: JSON.stringify(bookBody(b)), pos: JSON.stringify(positionsOf(b)), assets: new Set(), arrows: new Set() });
+    const s = snaps.books.get(b.id);
+    (b.assets || []).forEach((a) => {
+      s.assets.add(a.id);
+      snaps.assets.set(a.id, JSON.stringify(assetBody(a)));
+    });
+    (b.arrows || []).forEach((r) => {
+      s.arrows.add(r.id);
+      snaps.arrows.set(r.id, JSON.stringify([r.from, r.to, r.label || '']));
+    });
+  }
+
+  async function syncBook(b) {
+    const s = snaps.books.get(b.id);
+    if (!s) return;
+    const ids = new Map(); // local id → server id, for new assets
+    // Book fields (title, description, deadline, schedule, Course)
+    const body = bookBody(b);
+    const was = JSON.parse(s.body);
+    const patch = {};
+    Object.keys(body).forEach((k) => {
+      if (JSON.stringify(body[k]) !== JSON.stringify(was[k])) patch[k] = k === 'deadline' && body[k] ? iso(body[k]) : body[k];
+    });
+    if (Object.keys(patch).length) {
+      s.body = JSON.stringify(body);
+      await api.patch('/books/' + b.id, patch);
+    }
+    if (!b._loaded) return;
+    const live = new Set((b.assets || []).map((a) => a.id));
+    // Deleted assets (they go to the 30-day trash on the server)
+    for (const id of Array.from(s.assets)) {
+      if (!live.has(id)) {
+        s.assets.delete(id);
+        snaps.deleted.add(id);
+        await api.del('/assets/' + id);
+      }
+    }
+    for (const a of b.assets || []) {
+      if (!api.isReal(a.id)) {
+        // A new or copied asset
+        const made = await api.post('/books/' + b.id + '/assets', assetBody(a));
+        const old = a.id;
+        a.id = sid(made.id);
+        a._src = made.content;
+        a._version = made.version;
+        ids.set(old, a.id);
+        if (SM().state.activeAssetId === old) SM().state.activeAssetId = a.id;
+        s.assets.add(a.id);
+        snaps.assets.set(a.id, JSON.stringify(assetBody(a)));
+        continue;
+      }
+      if (!s.assets.has(a.id)) {
+        // Back from the trash
+        s.assets.add(a.id);
+        if (snaps.deleted.has(a.id)) {
+          snaps.deleted.delete(a.id);
+          await api.post('/assets/' + a.id + '/restore');
+        }
+      }
+      const now = JSON.stringify(assetBody(a));
+      if (now !== snaps.assets.get(a.id)) {
+        const before = snaps.assets.get(a.id) ? JSON.parse(snaps.assets.get(a.id)) : {};
+        const next = JSON.parse(now);
+        const p = {};
+        Object.keys(next).forEach((k) => {
+          if (JSON.stringify(next[k]) !== JSON.stringify(before[k])) p[k] = next[k];
+        });
+        snaps.assets.set(a.id, now);
+        const saved = await api.patch('/assets/' + a.id, p);
+        a._src = saved.content;
+        a._version = saved.version;
+      }
+    }
+    // Arrows
+    (b.arrows || []).forEach((r) => {
+      if (ids.has(r.from)) r.from = ids.get(r.from);
+      if (ids.has(r.to)) r.to = ids.get(r.to);
+    });
+    const arrowIds = new Set((b.arrows || []).map((r) => r.id));
+    for (const id of Array.from(s.arrows)) {
+      if (!arrowIds.has(id)) {
+        s.arrows.delete(id);
+        await api.del('/links/' + id).catch(() => null);
+      }
+    }
+    for (const r of b.arrows || []) {
+      const key = JSON.stringify([r.from, r.to, r.label || '']);
+      if (api.isReal(r.id) && snaps.arrows.get(r.id) === key) continue;
+      if (!api.isReal(r.from) || !api.isReal(r.to) || r.from === r.to) continue;
+      if (api.isReal(r.id)) await api.del('/links/' + r.id).catch(() => null); // a new label: replace it
+      s.arrows.delete(r.id);
+      const made = await api.post('/books/' + b.id + '/links', {
+        from_asset_id: api.num(r.from),
+        to_asset_id: api.num(r.to),
+        label: (r.label || '').slice(0, 60) || null,
+        kind: /prereq|trước/i.test(r.label || '') ? 'prerequisite' : 'related',
+      });
+      r.id = sid(made.id);
+      r.byAi = false;
+      s.arrows.add(r.id);
+      snaps.arrows.set(r.id, key);
+    }
+    // Where the cards sit on the board
+    const pos = positionsOf(b);
+    if (JSON.stringify(pos) !== s.pos) {
+      s.pos = JSON.stringify(pos);
+      const board = Object.assign({ clusters: [] }, b._board || {});
+      board.positions = Object.assign({}, board.positions || {});
+      Object.keys(pos).forEach((id) => {
+        board.positions[id] = Object.assign({}, board.positions[id] || {}, pos[id]);
+      });
+      Object.keys(board.positions).forEach((id) => {
+        if (!pos[id]) delete board.positions[id];
+      });
+      b._board = board;
+      await api.patch('/books/' + b.id, { board });
+    }
+  }
+
+  let syncing = null;
+  let again = false;
+  api.sync = async function () {
+    if (!api.live) return;
+    if (syncing) {
+      again = true;
+      return syncing;
+    }
+    syncing = (async () => {
+      const st = SM().state;
+      api.saveShelf();
+      let restored = false;
+      for (const b of st.books || []) {
+        if (!api.isReal(b.id)) continue;
+        if (!snaps.books.has(b.id)) {
+          // A Book brought back from the trash
+          await api.post('/books/' + b.id + '/restore').catch(() => null);
+          restored = true;
+          continue;
+        }
+        await syncBook(b);
+      }
+      if (restored) {
+        await api.reloadBooks();
+        rerender();
+      }
+    })()
+      .catch((e) => {
+        toast(e.message || tr('Could not save', 'Không lưu được'), false);
+        return api.loadBook(SM().state.activeBookId).then(rerender);
+      })
+      .finally(() => {
+        syncing = null;
+        if (again) {
+          again = false;
+          api.later('sync', api.sync, 300);
+        }
+      });
+    return syncing;
+  };
+  /** "Invite" in the share panel: the server needs the classmate's email (WP17). */
+  api.invite = function (book, who) {
+    if (!/@/.test(who)) {
+      toast(tr("Type your classmate's email", 'Hãy nhập email của bạn học'), false);
+      return;
+    }
+    api.run(api.post('/books/' + book.id + '/members', { email: who, role: 'editor' }), () =>
+      api.refresh(api.reloadBooks)
+    );
+  };
+
+  /** The AI column's "accept": the server moves the note into the Text box (Text only). */
+  api.acceptNote = async function (book, asset, noteId) {
+    await api.sync();
+    await api.run(api.post('/assets/' + asset.id + '/ai-notes/' + noteId + '/accept'));
+    await api.loadBook(book.id);
+    rerender();
+  };
+
+  api.syncSoon = () => api.later('sync', api.sync, 700);
+
+  api.reloadMissions = async function () {
+    const today = new Date();
+    const iso = (d) => d.toISOString().slice(0, 10);
+    const end = new Date(today.getTime() + 6 * 86400000);
+    const [sessions, tasks] = await Promise.all([
+      ok(api.get('/sessions?start=' + iso(today) + '&end=' + iso(end)), []),
+      api._tasks ? Promise.resolve(api._tasks) : ok(api.get('/tasks'), []),
+    ]);
+    const books = SM().state.books || [];
+    const all = sessions.map((s) => mapMission(s, tasks, books));
+    api._sessions = sessions;
+    SM().state.allMissions = all;
+    SM().state.missions = all.filter((m) => m.date === iso(today));
+  };
+
+  api.reloadStars = async function () {
+    const st = SM().state;
+    const before = st.starsToday;
+    const stars = await ok(api.get('/progress/stars'), null);
+    if (!stars) return;
+    st.starsToday = Math.round(stars.today.stars);
+    st.streakDays = stars.streak;
+    st.starProgress = stars;
+    if (api.live && before != null && st.starsToday > before) {
+      toast('+' + (st.starsToday - before) + ' ★', true);
+    }
+    if (SM()._updateHeaderBadges) SM()._updateHeaderBadges();
+  };
+
+  api.reloadProgress = async function () {
+    const st = SM().state;
+    const [daily, weekly, topics] = await Promise.all([
+      ok(api.get('/progress/daily'), null),
+      ok(api.get('/progress/weekly'), null),
+      ok(api.get('/progress/mastery'), []),
+    ]);
+    if (daily) {
+      st.hoursToday = Math.round((daily.minutes / 60) * 10) / 10;
+      st.daily = daily;
+    }
+    if (weekly) {
+      st.weeklyHoursDone = Math.round((weekly.minutes / 60) * 10) / 10;
+      const planned = (st.allMissions || []).reduce((sum, m) => sum + m.durationMin, 0) / 60;
+      const target = Number((api.user && api.user.weekly_target_hours) || 0);
+      st.weeklyHoursPlanned = Math.round(Math.max(st.weeklyHoursDone, target || planned) * 10) / 10;
+      st.weekly = weekly;
+    }
+    const books = st.books || [];
+    st.weakTopics = topics.filter((t) => t.weak).map((t) => mapTopic(t, books));
+    st.strongTopics = topics.filter((t) => t.strong).map((t) => mapTopic(t, books));
+  };
+
+  api.reloadNotifications = async function () {
+    const list = await ok(api.get('/notifications'), []);
+    SM().state.notifications = list.map(mapNotification);
+    if (SM()._updateHeaderBadges) SM()._updateHeaderBadges();
+  };
+
+  api.reloadQuizRecords = async function () {
+    const list = await ok(api.get('/quiz/records'), []);
+    const courses = SM().state.courses || [];
+    SM().state.quizRecords = list.map((r) => {
+      const course = courses.find((c) => c.id === courseSid(r.course_id));
+      return {
+        id: 'qr' + r.session_id,
+        courseId: courseSid(r.course_id),
+        bookTitle: course ? course.name : tr('Quiz game', 'Quiz game'),
+        score: Math.round(r.score),
+        count: r.answered,
+        date: day(r.finished_at),
+        stars: 0,
+      };
+    });
+  };
+
+  /** Everything the pages show. */
+  api.reloadAll = async function () {
+    await api.reloadCourses();
+    await api.reloadBooks();
+    await api.reloadMissions();
+    await Promise.all([
+      api.reloadStars(),
+      api.reloadProgress(),
+      api.reloadNotifications(),
+      api.reloadQuizRecords(),
+    ]);
+  };
+
+  /** Reload, then draw again. */
+  api.refresh = async function (...parts) {
+    const fns = parts.length ? parts : [api.reloadAll];
+    for (const fn of fns) await fn();
+    rerender();
+  };
+
+  // --- Saving: Books, Courses, tasks -------------------------------------------------------
+
+  const iso = (d) => (d ? new Date(d + (String(d).length <= 10 ? 'T23:59:00' : '')).toISOString() : null);
+
+  function placeNew(bookId, pos) {
+    const book = (SM().state.books || []).find((b) => b.id === sid(bookId));
+    if (book && pos) {
+      book.deck = pos.deck;
+      book.bay = pos.bay;
+      book.slot = pos.slot;
+      api.saveShelf();
+    }
+  }
+
+  /** The "Add material / Book" dialog (A13). Returns the new Book's title, or null. */
+  api.ingest = async function (form, pos, courseId) {
+    const course = api.num(courseId);
+    let bookId = null;
+    if (form.tab === 'file') {
+      if (!form._file) {
+        toast(tr('Choose a file first', 'Hãy chọn tệp trước'), false);
+        return null;
+      }
+      const body = new FormData();
+      body.append('file', form._file);
+      const mode = { new_book: 'new_book', new_asset: 'into_book', merge_asset: 'merge_asset' }[form.fileMode] || 'new_book';
+      body.append('mode', mode);
+      if (mode !== 'new_book' && form.targetBookId) body.append('book_id', api.num(form.targetBookId));
+      if (mode === 'merge_asset' && form.targetAssetId) body.append('asset_id', api.num(form.targetAssetId));
+      if (course) body.append('course_id', course);
+      const made = await req('POST', '/books/upload', body);
+      bookId = made.book.id;
+      if (mode === 'new_book') {
+        const patch = { schedule: !!form.scheduled };
+        if ((form.bookTitle || '').trim()) patch.name = form.bookTitle.trim();
+        if (form.deadline) patch.deadline = iso(form.deadline);
+        await api.patch('/books/' + bookId, patch);
+      }
+    } else if (form.tab === 'special' && form.specialType === 'video' && (form.videoUrl || '').trim()) {
+      const url = form.videoUrl.trim();
+      const book = await api.post('/books', {
+        name: url.replace(/^https?:\/\//, '').slice(0, 60),
+        course_id: course,
+        schedule: !!form.scheduled,
+        deadline: form.deadline ? iso(form.deadline) : null,
+      });
+      bookId = book.id;
+      await api.post('/books/' + bookId + '/assets', { title: 'Video', content: { format: 'video', url } });
+    } else {
+      api.notSupported();
+      return null;
+    }
+    await api.reloadBooks();
+    if (form.tab !== 'file' || form.fileMode === 'new_book') placeNew(bookId, pos);
+    await api.reloadStars();
+    const book = (SM().state.books || []).find((b) => b.id === sid(bookId));
+    return book ? book.title : null;
+  };
+
+  const timers = {};
+  /** Run `fn` once the student stops changing something for a moment (sliders, colour pickers). */
+  api.later = function (key, fn, ms = 600) {
+    clearTimeout(timers[key]);
+    timers[key] = setTimeout(fn, ms);
+  };
+
+  api.save = {
+    bookDone: (bookId) => api.run(api.post('/books/' + api.num(bookId) + '/done'), () => api.refresh(api.reloadBooks, api.reloadStars)),
+    book: (bookId, patch) => api.run(api.patch('/books/' + api.num(bookId), patch), () => api.refresh(api.reloadBooks)),
+    trashBook: (bookId) => api.run(api.del('/books/' + api.num(bookId)), () => api.refresh(api.reloadBooks)),
+    restoreBook: (bookId) => api.run(api.post('/books/' + api.num(bookId) + '/restore'), () => api.refresh(api.reloadBooks)),
+    course: (c) =>
+      api.run(
+        api.post('/courses', { code: c.code, name: c.name, credits: Math.max(1, Number(c.credits) || 3), color: c.color }),
+        () => api.refresh(api.reloadCourses)
+      ),
+    /** The one-Course form of "Import timetable": the Course, and its next exam as a task. */
+    newCourse: async (c) => {
+      const made = await api.run(
+        api.post('/courses', { code: c.code, name: c.name, credits: Math.min(10, Math.max(1, Number(c.credits) || 3)), color: c.color })
+      );
+      if (!made) return null;
+      if (c.nextExamDays) {
+        const when = new Date(Date.now() + Number(c.nextExamDays) * 86400000);
+        await api.run(api.post('/tasks', { course_id: made.id, title: tr('Exam ', 'Thi ') + c.code, type: 'exam', deadline: when.toISOString() }));
+      }
+      await api.refresh(api.reloadCourses, api.reloadMissions);
+      return sid(made.id);
+    },
+    courseUpdate: (courseId, patch) => api.run(api.patch('/courses/' + api.num(courseId), patch), () => api.refresh(api.reloadCourses)),
+    task: (t) =>
+      api.run(
+        api.post('/tasks', {
+          course_id: api.num(t.courseId),
+          title: t.title,
+          type: ['assignment', 'exam', 'lab', 'project', 'reading', 'other'].includes(t.type) ? t.type : 'assignment',
+          deadline: iso(t.deadline),
+          priority: t.priority === 'high' ? 'high' : 'normal',
+          description: t.desc || '',
+          book_id: t.linkedBookId ? api.num(t.linkedBookId) : null,
+          est_hours: t.estHours ? Math.min(100, Math.max(0.5, Number(t.estHours))) : null,
+        }),
+        () => api.refresh(api.reloadCourses, api.reloadMissions)
+      ),
+    taskUpdate: (taskId, patch) =>
+      api.run(api.patch('/tasks/' + api.num(taskId), patch), () => api.refresh(api.reloadCourses, api.reloadMissions, api.reloadStars)),
+    taskDelete: (taskId) => api.run(api.del('/tasks/' + api.num(taskId)), () => api.refresh(api.reloadCourses, api.reloadMissions)),
+  };
+
+  // --- Signing in ---------------------------------------------------------------------------
+
+  function clearDemo() {
+    const st = SM().state;
+    Object.assign(st, {
+      books: [],
+      trashedBooks: [],
+      courses: [],
+      tasks: [],
+      missions: [],
+      lectures: [],
+      quizRecords: [],
+      weakTopics: [],
+      strongTopics: [],
+      notifications: [],
+      starsToday: 0,
+      streakDays: 0,
+      hoursToday: 0,
+      weeklyHoursDone: 0,
+      weeklyHoursPlanned: 0,
+      activeBookId: null,
+      activeCourseId: null,
+      manualWingCount: 1,
+    });
+  }
+
+  function applyUser(user) {
+    api.user = user;
+    const st = SM().state;
+    st.lang = user.language === 'en' ? 'en' : 'vi';
+    st.noAiMode = user.ai_enabled === false;
+    st.user = { name: user.name, email: user.email };
+  }
+
+  let signInEl = null;
+  function showSignIn() {
+    if (signInEl) return;
+    const vi = !SM() || SM().state.lang !== 'en';
+    const t = (en, v) => (vi ? v : en);
+    signInEl = document.createElement('div');
+    signInEl.className = 'sm-ac-modal-backdrop';
+    signInEl.style.zIndex = '9999';
+    signInEl.innerHTML = `
+      <form class="sm-ac-modal" data-mode="signin" novalidate>
+        <h3 class="serif-display">StudyMate</h3>
+        <p class="sm-ac-muted" data-role="hint">${t('Sign in to your study studio.', 'Đăng nhập vào góc học tập của bạn.')}</p>
+        <label class="sm-ac-field" data-only="signup" style="display:none"><span>${t('Name', 'Tên')}</span>
+          <input class="sm-ac-del-inp" name="name" autocomplete="name" /></label>
+        <label class="sm-ac-field"><span>Email</span>
+          <input class="sm-ac-del-inp" name="email" type="email" autocomplete="email" required /></label>
+        <label class="sm-ac-field"><span>${t('Password', 'Mật khẩu')}</span>
+          <input class="sm-ac-del-inp" name="password" type="password" autocomplete="current-password" required /></label>
+        <label class="sm-ac-field" data-only="signup" style="display:none"><span>${t('Confirm password', 'Nhập lại mật khẩu')}</span>
+          <input class="sm-ac-del-inp" name="confirm" type="password" autocomplete="new-password" /></label>
+        <p class="sm-ac-muted" data-role="error" role="alert" style="color:#B3261E"></p>
+        <div class="sm-ac-modal-foot">
+          <button type="button" class="sm-ac-btn-secondary" data-role="switch">${t('Create an account', 'Tạo tài khoản')}</button>
+          <button type="submit" class="sm-ac-btn-primary" data-role="go">${t('Sign in', 'Đăng nhập')}</button>
+        </div>
+      </form>`;
+    document.body.appendChild(signInEl);
+    const form = signInEl.querySelector('form');
+    const err = form.querySelector('[data-role="error"]');
+    form.querySelector('[data-role="switch"]').addEventListener('click', () => {
+      const up = form.dataset.mode === 'signin';
+      form.dataset.mode = up ? 'signup' : 'signin';
+      form.querySelectorAll('[data-only="signup"]').forEach((el) => (el.style.display = up ? '' : 'none'));
+      form.querySelector('[data-role="switch"]').textContent = up ? t('I have an account', 'Tôi đã có tài khoản') : t('Create an account', 'Tạo tài khoản');
+      form.querySelector('[data-role="go"]').textContent = up ? t('Create account', 'Tạo tài khoản') : t('Sign in', 'Đăng nhập');
+      err.textContent = '';
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      const f = form.elements;
+      try {
+        const user =
+          form.dataset.mode === 'signin'
+            ? await req('POST', '/auth/signin', { email: f.email.value, password: f.password.value, remember_me: true }, { quiet401: true })
+            : await req('POST', '/auth/signup', { name: f.name.value, email: f.email.value, password: f.password.value, confirm_password: f.confirm.value }, { quiet401: true });
+        signInEl.remove();
+        signInEl = null;
+        await start(user);
+      } catch (ex) {
+        err.textContent = ex.status === 401 ? t('Wrong email or password.', 'Sai email hoặc mật khẩu.') : ex.message;
+      }
+    });
+    setTimeout(() => form.elements.email.focus(), 50);
+  }
+
+  api.signOut = async function () {
+    await req('POST', '/auth/signout').catch(() => null);
+    location.reload();
+  };
+
+  async function start(user) {
+    clearDemo();
+    applyUser(user);
+    await api.reloadAll();
+    api.live = true;
+    ['input', 'change', 'click', 'mouseup', 'touchend', 'keyup'].forEach((ev) =>
+      document.addEventListener(ev, api.syncSoon, true)
+    );
+    const render = SM().rerender.bind(SM());
+    SM().rerender = function () {
+      const out = render.apply(null, arguments);
+      api.syncSoon();
+      return out;
+    };
+    SM().state.activeBookId = (SM().state.books[0] || {}).id || null;
+    SM().state.activeCourseId = (SM().state.courses.find((c) => c.id !== 'c_unsorted') || {}).id || null;
+    rerender();
+    if (SM().triggerShelfEntrance) SM().triggerShelfEntrance();
+    // The lazy jobs and the bell run from GET /notifications (D8): ask about once a minute.
+    setInterval(() => api.reloadNotifications().then(rerenderIfIdle), 60000);
+  }
+
+  function rerenderIfIdle() {
+    const a = document.activeElement;
+    if (!a || !/INPUT|TEXTAREA|SELECT/.test(a.tagName)) {
+      if (SM()._updateHeaderBadges) SM()._updateHeaderBadges();
+    }
+  }
+
+  /** Called by the v9 bootstrap instead of its first render. */
+  api.boot = async function () {
+    try {
+      const user = await req('GET', '/auth/me', undefined, { quiet401: true });
+      await start(user);
+    } catch (e) {
+      clearDemo();
+      rerender();
+      showSignIn();
+    }
+  };
+})();

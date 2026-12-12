@@ -910,6 +910,7 @@
     <div id="smToastHost"></div>
   </div>
 
+  <script src="/studio/api.js"></script>
   <script>
     // =========================================================================
     // 1. GLOBAL REGISTRY & SEEDED STATE (window.SM & window.SM_MODULES)
@@ -1438,6 +1439,7 @@
       },
 
       awardStars(delta, label = "") {
+        if (window.SMApi && window.SMApi.live) { window.SMApi.reloadStars(); return; } // the server gives stars (A15)
         if (!delta || delta <= 0) return;
         this.state.starsToday += Math.round(delta);
         this._showToast(`+${Math.round(delta)} ★ ${label ? "• " + label : ""}`, true);
@@ -1492,7 +1494,7 @@
           examCourse
             ? this.t(`<strong>${examCourse.name}</strong> exam in ${examCourse.nextExamDays}d · ${examCourse.readiness || 0}% ready`, `<strong>${examCourse.name}</strong> thi sau ${examCourse.nextExamDays} ngày · Sẵn sàng ${examCourse.readiness || 0}%`)
             : this.t("Stay on pace with your weekly study plan", "Giữ vững nhịp độ học tập tuần này"),
-          this.t(`Today: <strong>${st.starsToday || 0} ★</strong> · ${st.streakDays || 12}-day streak · ${st.hoursToday || 0}h studied`, `Hôm nay: <strong>${st.starsToday || 0} ★</strong> · Chuỗi ${st.streakDays || 12} ngày · Đã học ${st.hoursToday || 0}h`),
+          this.t(`Today: <strong>${st.starsToday || 0} ★</strong> · ${st.streakDays ?? 12}-day streak · ${st.hoursToday || 0}h studied`, `Hôm nay: <strong>${st.starsToday || 0} ★</strong> · Chuỗi ${st.streakDays ?? 12} ngày · Đã học ${st.hoursToday || 0}h`),
           this.t("Database Sys due soon — tomorrow's study sessions adjusted automatically", "Database Sys sắp đến hạn — lịch học từ ngày mai đã được tự động điều chỉnh"),
           this.t("Scroll or drag this bar to scrub · Drag any book on the 3D shelf to reorganize", "Cuộn hoặc kéo thanh này để xem lại · Kéo sách trên kệ 3D để sắp xếp vị trí")
         ];
@@ -1705,6 +1707,7 @@
       },
 
       applyLibraryPreset(targetCount) {
+        if (window.SMApi && window.SMApi.live) { this.rerender(); return; } // demo Books only in the prototype
         const count = Number(targetCount) || 31;
         const baseIds = new Set(INITIAL_BOOKS.map(b => b.id));
         const keptBase = (this.state.books || []).filter(b => baseIds.has(b.id));
@@ -3477,12 +3480,14 @@
       });
       overlay.querySelector('[data-action="toggle-schedule"]').addEventListener('click', function () {
         book.scheduled = !book.scheduled;
+        if (window.SMApi && window.SMApi.live) window.SMApi.save.book(book.id, { schedule: book.scheduled });
         safeNotify(SM, book.scheduled ? tr(SM, 'Added "' + book.title + '" to Schedule.', 'Đã thêm "' + book.title + '" vào Lịch học.') : tr(SM, 'Removed "' + book.title + '" from Schedule.', 'Đã bỏ "' + book.title + '" khỏi Lịch học.'), 'schedule');
         safeRerender(SM); renderSpreadContent();
       });
       overlay.querySelector('[data-action="mark-done"]').addEventListener('click', function () {
         const wasLate = book.status === 'late', alreadyDone = book.status === 'done';
         book.status = 'done';
+        if (window.SMApi && window.SMApi.live && !alreadyDone) window.SMApi.save.bookDone(book.id);
         const bonus = Math.max(10, Number(book.starsTotal) || 25);
         if (!alreadyDone) {
           book.starsTotal = bonus;
@@ -3725,7 +3730,7 @@
         radio.addEventListener('change', function () { formState.fileMode = radio.value; renderModal(); });
       });
       const fileInput = overlay.querySelector('[data-bind="fileInput"]');
-      if (fileInput) fileInput.addEventListener('change', function () { if (fileInput.files && fileInput.files[0]) { formState.fileName = fileInput.files[0].name; renderModal(); } });
+      if (fileInput) fileInput.addEventListener('change', function () { if (fileInput.files && fileInput.files[0]) { formState.fileName = fileInput.files[0].name; formState._file = fileInput.files[0]; renderModal(); } });
       ['bookTitle', 'deadline', 'targetBookId', 'targetAssetId', 'courseId', 'aiTopic', 'aiChapters', 'specialName', 'excelMap', 'videoUrl'].forEach(function (key) {
         const el = overlay.querySelector('[data-bind="' + key + '"]');
         if (!el) return;
@@ -3747,6 +3752,18 @@
         const todayStr = new Date().toISOString().slice(0, 10);
         const course = getCourse(SM, formState.courseId || 'c_unsorted');
         let createdBookTitle = null;
+        if (window.SMApi && window.SMApi.live) {
+          // Wired (ADR 0022): the server reads the file and makes the Book (A13)
+          const submitBtn = overlay.querySelector('#sm-ingest-form [type="submit"]');
+          if (submitBtn) submitBtn.disabled = true;
+          window.SMApi.run(window.SMApi.ingest(formState, pos, course.id)).then(function (title) {
+            if (!title) { if (submitBtn) submitBtn.disabled = false; return; }
+            safeNotify(SM, tr(SM, 'Created "' + title + '".', 'Đã tạo "' + title + '".'), 'success');
+            close();
+            safeRerender(SM);
+          });
+          return;
+        }
         if (formState.tab === 'file') {
           if (formState.fileMode === 'new_book') {
             const cleanTitle = (formState.bookTitle || '').trim() || (formState.fileName || 'Study Material').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
@@ -3840,7 +3857,7 @@
     const tier = getTierInfo(st.starsToday, SM);
 
     const wkDone = Number(st.weeklyHoursDone) || 0;
-    const wkPlan = Math.max(1, Number(st.weeklyHoursPlanned) || 18);
+    const wkPlan = Math.max(1, Number(st.weeklyHoursPlanned ?? 18));
     const wkPct = Math.min(100, Math.round((wkDone / wkPlan) * 100));
     const radius = 23, circ = 2 * Math.PI * radius, dashOffset = circ * (1 - wkPct / 100);
 
@@ -3872,7 +3889,7 @@
             <div class="sm-dash-dock">
               <div class="sm-dash-card is-clickable" data-dash-action="open-progress" role="button" tabindex="0">
                 <div class="sm-dash-card-head"><span class="sm-dash-card-title">${tr(SM, 'Daily Progress', 'Tiến độ ngày')}</span><span class="sm-dash-pill ${tier.tone === 'sage' ? 'sage' : ''}">${esc(tier.label)}</span></div>
-                <div class="sm-dash-stars-row"><span class="sm-dash-big-num">${ICONS.star} ${Number(st.starsToday) || 0}</span><span class="sm-dash-pill amber">${ICONS.flame} ${Number(st.streakDays) || 12}d</span></div>
+                <div class="sm-dash-stars-row"><span class="sm-dash-big-num">${ICONS.star} ${Number(st.starsToday) || 0}</span><span class="sm-dash-pill amber">${ICONS.flame} ${Number(st.streakDays ?? 12)}d</span></div>
                 <div class="sm-dash-meta-row"><span>${tr(SM, 'Missions', 'Nhiệm vụ')}: <strong>${doneMissions} ${tr(SM, 'done', 'xong')}</strong> · ${leftMissions} ${tr(SM, 'left', 'còn')}</span><span style="color:#C4581A;font-weight:600;">→</span></div>
               </div>
               <div class="sm-dash-card">
@@ -4143,6 +4160,7 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       const newCourse = { id: uid('c'), code: (form.elements.code.value || 'NEW').trim().toUpperCase(), name: (form.elements.name.value || 'New Course').trim(), color: form.elements.color.value || '#E86F24', credits: Math.max(0, Number(form.elements.credits.value) || 3), archived: false, readiness: 20, nextExamDays: Math.max(1, Number(form.elements.nextExamDays.value) || 14) };
+      if (window.SMApi && window.SMApi.live) { window.SMApi.save.newCourse(newCourse).then(function (id) { if (id) { SM.state.activeCourseId = id; safeRerender(SM); } }); }
       SM.state.courses.push(newCourse); SM.state.activeCourseId = newCourse.id; uiState.activeCourseTab = 'books';
       safeNotify(SM, tr(SM, 'Imported timetable & created "' + newCourse.code + ' · ' + newCourse.name + '".', 'Đã nhập thời khóa biểu & tạo môn "' + newCourse.name + '".'), 'success');
       close(); safeRerender(SM);
@@ -4368,6 +4386,7 @@
       btn.addEventListener('click', function () {
         const task = allTasks.find(function (t) { return t.id === btn.getAttribute('data-toggle-task'); });
         if (!task) return; task.done = !task.done;
+        if (window.SMApi && window.SMApi.live) window.SMApi.save.taskUpdate(task.id, { status: task.done ? 'done' : 'todo' });
         if (task.done && typeof SM.awardStars === 'function') SM.awardStars(10, tr(SM, 'Completed task: ' + task.title, 'Hoàn thành bài tập: ' + task.title));
         safeRerender(SM);
       });
@@ -4377,6 +4396,7 @@
         const task = allTasks.find(function (t) { return t.id === sel.getAttribute('data-relink-task'); });
         if (!task) return; const val = sel.value || null;
         task.linkedBookId = val; task.userLinked = true; task.unlinked = !val;
+        if (window.SMApi && window.SMApi.live) window.SMApi.save.taskUpdate(task.id, val ? { book_id: window.SMApi.num(val) } : { unlink: true });
         safeNotify(SM, val ? tr(SM, 'Task manually linked & locked.', 'Đã khóa liên kết bài tập thủ công.') : tr(SM, 'Task marked Unlinked & locked.', 'Đã gỡ liên kết bài tập.'), 'info');
         safeRerender(SM);
       });
@@ -4389,6 +4409,7 @@
       newTaskForm.addEventListener('submit', function (e) {
         e.preventDefault();
         const linkedId = newTaskForm.elements.linkedBookId.value || null;
+        if (window.SMApi && window.SMApi.live) window.SMApi.save.task({ courseId: activeCourse.id, title: (newTaskForm.elements.title.value || 'New Task').trim(), type: 'assignment', deadline: newTaskForm.elements.deadline.value || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), linkedBookId: linkedId, estHours: Math.max(0.5, Number(newTaskForm.elements.hoursLeft.value) || 2) });
         SM.state.tasks.unshift({ id: uid('t'), courseId: activeCourse.id, title: (newTaskForm.elements.title.value || 'New Task').trim(), desc: '', type: 'assignment', priority: 'medium', deadline: newTaskForm.elements.deadline.value || '2026-12-20', hoursLeft: Math.max(0.5, Number(newTaskForm.elements.hoursLeft.value) || 2), linkedBookId: linkedId, userLinked: Boolean(linkedId), unlinked: !linkedId, done: false });
         uiState.showNewTaskForm = false; safeNotify(SM, tr(SM, 'Added new task to ' + activeCourse.name + '.', 'Đã thêm bài tập vào ' + activeCourse.name + '.'), 'success'); safeRerender(SM);
       });
@@ -4416,12 +4437,13 @@
     if (archToggle && !isUnsorted) {
       archToggle.addEventListener('click', function () {
         course.archived = !course.archived;
+        if (window.SMApi && window.SMApi.live) window.SMApi.save.courseUpdate(course.id, { archived: course.archived });
         if (course.archived && Array.isArray(SM.state.books)) SM.state.books.forEach(function (b) { if (b.courseId === course.id) b.scheduled = false; });
         safeRerender(SM); renderCourseSettings(drawerEl, SM);
       });
     }
-    drawerEl.querySelectorAll('[data-cset-color]').forEach(function (btn) { btn.addEventListener('click', function () { course.color = btn.getAttribute('data-cset-color'); safeRerender(SM); renderCourseSettings(drawerEl, SM); }); });
-    drawerEl.querySelector('[data-cset-color-input]')?.addEventListener('input', function (e) { course.color = e.target.value; safeRerender(SM); });
+    drawerEl.querySelectorAll('[data-cset-color]').forEach(function (btn) { btn.addEventListener('click', function () { course.color = btn.getAttribute('data-cset-color'); if (window.SMApi && window.SMApi.live) window.SMApi.save.courseUpdate(course.id, { color: course.color }); safeRerender(SM); renderCourseSettings(drawerEl, SM); }); });
+    drawerEl.querySelector('[data-cset-color-input]')?.addEventListener('input', function (e) { course.color = e.target.value; if (window.SMApi && window.SMApi.live) window.SMApi.later('color' + course.id, function () { window.SMApi.save.courseUpdate(course.id, { color: course.color }); }); safeRerender(SM); });
     drawerEl.querySelectorAll('[data-cset-cred]').forEach(function (btn) { btn.addEventListener('click', function () { course.credits = Math.max(0, Math.min(12, (Number(course.credits) || 0) + (Number(btn.getAttribute('data-cset-cred')) || 0))); safeRerender(SM); renderCourseSettings(drawerEl, SM); }); });
   }
 
@@ -4628,7 +4650,7 @@
     if (!book) return;
     if (!Array.isArray(book.assets)) book.assets = [];
     if (!Array.isArray(book.arrows)) book.arrows = [];
-    if (!Array.isArray(book.sharedMembers) || !book.sharedMembers.length) {
+    if (!(window.SMApi && window.SMApi.live) && (!Array.isArray(book.sharedMembers) || !book.sharedMembers.length)) {
       book.sharedMembers = [{ name: 'You', role: 'Owner', online: true }, { name: 'Minh', role: 'Editor', online: true }, { name: 'Lan', role: 'Viewer', online: true }];
     }
     book.assets.forEach((a, i) => {
@@ -5045,7 +5067,7 @@
       if (!wasDone) { const bonus = Math.max(5, (book.assets || []).length * 3); book.starsTotal = (book.starsTotal || 0) + bonus; SM.awardStars(bonus, 'Completed Book: ' + book.title); }
       SM.rerender();
     });
-    container.querySelector('[data-action="download-source"]')?.addEventListener('click', () => SM.notify('Downloading ' + (book.sourceFile || 'Source_Notes.pdf') + '...', 'info'));
+    container.querySelector('[data-action="download-source"]')?.addEventListener('click', () => (window.SMApi && window.SMApi.live) ? window.SMApi.notSupported() : SM.notify('Downloading ' + (book.sourceFile || 'Source_Notes.pdf') + '...', 'info'));
     container.querySelector('[data-action="open-share"]')?.addEventListener('click', () => { localState.shareOpen = true; SM.rerender(); });
     container.querySelector('[data-action="open-trash"]')?.addEventListener('click', () => { localState.trashOpen = !localState.trashOpen; SM.rerender(); });
     container.querySelector('[data-action="toggle-create-menu"]')?.addEventListener('click', (e) => { e.stopPropagation(); localState.createMenuOpen = !localState.createMenuOpen; localState.fabMenuOpen = false; SM.rerender(); });
@@ -5064,6 +5086,7 @@
     });
     container.querySelector('[data-action="refine-ai"]')?.addEventListener('click', () => {
       if (SM.state && SM.state.noAiMode) return;
+      if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; }
       const target = book.assets.find((a) => a.id === localState.selectedAssetId) || book.assets[0]; if (!target) return;
       if (target.protected) {
         const copy = JSON.parse(JSON.stringify(target)); copy.id = uid('ast'); copy.title = target.title + ' (Refined Copy)'; copy.protected = false; copy.x = target.x + 42; copy.y = target.y + 42;
@@ -5146,7 +5169,7 @@
     if (localState.shareOpen) {
       container.querySelector('[data-action="close-share"]')?.addEventListener('click', () => { localState.shareOpen = false; SM.rerender(); });
       container.querySelectorAll('[data-member-role]').forEach((sel) => sel.addEventListener('change', () => { const idx = Number(sel.getAttribute('data-member-role')); if (book.sharedMembers[idx]) book.sharedMembers[idx].role = sel.value; }));
-      container.querySelector('[data-action="invite-member"]')?.addEventListener('click', () => { const name = container.querySelector('#smWbInviteName')?.value.trim(); if (!name) return; book.sharedMembers.push({ name, role: 'Editor', online: false }); SM.rerender(); });
+      container.querySelector('[data-action="invite-member"]')?.addEventListener('click', () => { const name = container.querySelector('#smWbInviteName')?.value.trim(); if (!name) return; if (window.SMApi && window.SMApi.live) { window.SMApi.invite(book, name); return; } book.sharedMembers.push({ name, role: 'Editor', online: false }); SM.rerender(); });
     }
     if (localState.trashOpen) {
       container.querySelector('[data-action="close-trash"]')?.addEventListener('click', () => { localState.trashOpen = false; SM.rerender(); });
@@ -5209,10 +5232,12 @@
     }));
     container.querySelector('[data-action="ai-add-note"]')?.addEventListener('click', () => {
       if (SM.state && SM.state.noAiMode) return;
+      if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; }
       asset.aiNotes.unshift({ id: uid('ain'), source: 'Lecture Highlight', text: 'Key exam check: state boundary conditions clearly.' }); SM.rerender();
     });
     container.querySelectorAll('[data-accept-note]').forEach((btn) => btn.addEventListener('click', () => {
       const idx = (asset.aiNotes || []).findIndex((n) => n.id === btn.getAttribute('data-accept-note')); if (idx < 0) return;
+      if (window.SMApi && window.SMApi.live) { window.SMApi.acceptNote(book, asset, asset.aiNotes[idx].id); return; }
       const [note] = asset.aiNotes.splice(idx, 1), content = normalizeAssetContent(asset);
       if (asset.format === 'text') asset.content = (typeof content === 'string' ? content : '') + '\n\n> **AI Note:** ' + note.text;
       SM.notify('Merged AI note into content.', 'success'); SM.rerender();
@@ -19692,11 +19717,8 @@
         window.SM_MODULES.butler_settings.mountGlobals(appShell, window.SM);
       }
 
-      // Initial render + 3D Shelf kinetic entrance
-      window.SM.rerender();
-      if (window.SM.triggerShelfEntrance) {
-        window.SM.triggerShelfEntrance();
-      }
+      // Initial render + 3D Shelf kinetic entrance: after signing in and loading the student's data
+      window.SMApi.boot();
     })();
   </script>
 </body>
