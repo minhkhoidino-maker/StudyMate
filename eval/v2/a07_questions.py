@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from src.exams import checks, fallback, generator
 from src.models.schemas import QuestionType
 
-DATA = Path(__file__).parent / "data"
+DATA = Path(__file__).parent / "cases"
 TYPES = [QuestionType.multiple_choice, QuestionType.true_false, QuestionType.fill_blank]
 COUNT = 12
 
