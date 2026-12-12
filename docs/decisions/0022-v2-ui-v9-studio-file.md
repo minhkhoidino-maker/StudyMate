@@ -31,9 +31,10 @@ Porting v9 to React again would change the UI and would not fit the deadline (20
    timetable import are off when signed in.
 5. **What v9 shows but the API does not do yet** keeps its UI and shows "Chưa hỗ trợ" /
    "Not supported yet". Every case is in `docs/v2/07 Build/UI v9 not wired.md`.
-6. **The React v7 UI stays at `/v7.html` until v9's Lecture page is wired**, then it is
-   deleted (it stays in git history). Deleting it earlier would drop the only working Lecture
-   UI, which the "Removed features" rule does not allow.
+6. **The React v7 UI stayed at `/v7.html` until v9's Lecture page was wired**, so no working
+   feature was dropped ("Removed features" rule). The Lecture page was wired on 2026-12-12
+   (UI16) and v7 was deleted the same day (UI17: `v7.html`, `frontend/src/`, the TypeScript,
+   oxlint and prettier configs and the React-only npm scripts). It stays in git history.
 
 ## Outside AGENTS.md (accepted here)
 
