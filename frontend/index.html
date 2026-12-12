@@ -4580,6 +4580,8 @@
     viewMode: 'whiteboard',
     prevViewMode: 'whiteboard',
     prevStudioAssetId: null,
+    studioMode: 'view',
+    obsActiveBlock: null,
     pendingFlipMap: null,
     pendingEditorPop: false,
     linkMode: false,
@@ -4743,6 +4745,21 @@
     .sm-wb-graph-node { cursor: pointer; transition: opacity 0.15s; }
     .sm-wb-graph-node:hover circle { stroke-width: 3; }
     .sm-wb-popover-backdrop { position: absolute; inset: 0; background: rgba(73, 37, 16, 0.25); display: flex; align-items: center; justify-content: center; z-index: 50; }
+    .sm-wb-mode-toggle { display: inline-flex; align-items: center; background: #EDE2D5; border: 1px solid #DBC2A8; border-radius: 9px; padding: 2px; gap: 2px; }
+    .sm-wb-mode-btn { display: inline-flex; align-items: center; gap: 5px; border: none; background: transparent; color: #6B4226; font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 7px; cursor: pointer; transition: background 0.14s, color 0.14s; }
+    .sm-wb-mode-btn.is-active { background: #FFFBF6; color: #C4581A; box-shadow: 0 2px 6px rgba(73, 37, 16, 0.12); }
+    .sm-wb-studio-title-view { margin: 0; font-size: 15px; font-weight: 700; color: #492510; padding: 4px 6px; border-radius: 7px; cursor: default; }
+    .sm-wb-studio-title-view:hover { background: rgba(232, 111, 36, 0.08); }
+    .sm-wb-view-sheet { background: #FFFBF6; border: 1px solid #E5D3BE; border-radius: 12px; padding: 18px 22px; min-height: 290px; font-size: 14px; line-height: 1.7; color: #492510; }
+    .sm-wb-view-hint { font-size: 11.5px; color: #825D42; }
+    .sm-wb-obs-editor { background: #FFFBF6; border: 1.5px solid #DBC2A8; border-radius: 12px; padding: 16px 20px; min-height: 300px; cursor: text; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.65; color: #492510; }
+    .sm-wb-obs-line { min-height: 24px; padding: 2px 6px; border-radius: 6px; transition: background 0.1s; word-break: break-word; }
+    .sm-wb-obs-line:hover { background: rgba(232, 111, 36, 0.06); }
+    .sm-wb-obs-line h2, .sm-wb-obs-line h3, .sm-wb-obs-line h4 { margin: 2px 0 !important; }
+    .sm-wb-obs-input { width: 100%; border: 1px solid #ECC49B; background: #FFF5E8; color: #492510; border-radius: 6px; padding: 4px 8px; font-family: Consolas, monospace; font-size: 13px; line-height: 1.55; outline: none; resize: none; overflow: hidden; box-sizing: border-box; display: block; }
+    .sm-wb-obs-input:focus { border-color: #E86F24; box-shadow: 0 0 0 2px rgba(232, 111, 36, 0.16); }
+    .sm-wb-link-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-decoration: none; background: #FFFBF6; border: 1px solid #DBC2A8; border-radius: 10px; padding: 11px 14px; transition: border-color 0.14s, background 0.14s; }
+    .sm-wb-link-card:hover { border-color: #E86F24; background: #FFF5E8; }
     .sm-wb-modal-card { background: #FAF3EA; border: 1.5px solid #DBC2A8; border-radius: 14px; padding: 16px 18px; width: 420px; max-width: 92%; max-height: 86%; overflow-y: auto; box-shadow: 0 18px 42px rgba(73, 37, 16, 0.24); }
     .sm-wb-modal-title { font-size: 16px; font-weight: 700; color: #492510; margin: 0 0 10px 0; display: flex; align-items: center; justify-content: space-between; }
     .sm-wb-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 340px; max-width: 92%; background: #FAF3EA; border-left: 1.5px solid #DBC2A8; box-shadow: -10px 0 30px rgba(73, 37, 16, 0.16); z-index: 48; display: flex; flex-direction: column; }
@@ -4989,24 +5006,83 @@
     return `<div class="sm-wb-graph-wrap"><svg viewBox="0 0 960 540" style="width:100%;height:100%;display:block;">${edgesSvg}${nodesSvg}</svg><div class="sm-wb-graph-legend"><strong>${esc(tr(SM, 'Graph View', 'Chế độ đồ thị'))}</strong> • ${esc(tr(SM, 'Node size = connections. Hover to isolate links. Click any node to open Asset Studio.', 'Kích thước nút = số liên kết. Di chuột để làm nổi bật. Nhấn để mở Tài nguyên.'))}</div></div>`;
   }
 
+  function splitMarkdownBlocks(md) {
+    const rawLines = String(md || '').split('\n');
+    const blocks = [];
+    let i = 0;
+    while (i < rawLines.length) {
+      const line = rawLines[i];
+      if (line.trim().startsWith('```')) {
+        const buf = [line];
+        i++;
+        while (i < rawLines.length) {
+          buf.push(rawLines[i]);
+          if (rawLines[i].trim().startsWith('```')) { i++; break; }
+          i++;
+        }
+        blocks.push({ text: buf.join('\n'), multi: true });
+      } else if (line.trim().startsWith('$$') && (line.trim() === '$$' || !line.trim().endsWith('$$'))) {
+        const buf = [line];
+        i++;
+        while (i < rawLines.length) {
+          buf.push(rawLines[i]);
+          if (rawLines[i].trim().endsWith('$$')) { i++; break; }
+          i++;
+        }
+        blocks.push({ text: buf.join('\n'), multi: true });
+      } else {
+        blocks.push({ text: line, multi: false });
+        i++;
+      }
+    }
+    return blocks.length ? blocks : [{ text: '', multi: false }];
+  }
+
+  function renderObsidianBlockHtml(block) {
+    if (!block || !block.text.trim()) return '<div style="min-height:20px;">&nbsp;</div>';
+    return renderMarkdownPreview(block.text);
+  }
+
   function renderFormatEditor(asset, SM) {
     const fmt = asset.format || 'text', content = normalizeAssetContent(asset);
     asset.content = content;
+    const isEdit = localState.studioMode === 'edit';
+
     if (fmt === 'text') {
       const alert = localState.textAntiFarmAlert[asset.id];
+      const blocks = splitMarkdownBlocks(content);
+      if (!isEdit) {
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+            <span class="sm-wb-view-hint">${esc(tr(SM, 'Reading view', 'Chế độ xem'))}</span>
+          </div>
+          <div class="sm-wb-view-sheet">
+            ${blocks.map((b, idx) => `<div class="sm-wb-obs-line" data-view-line-idx="${idx}">${renderObsidianBlockHtml(b)}</div>`).join('')}
+          </div>`;
+      }
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
-          <div style="font-size:12px;color:#6B4226;">${esc(tr(SM, 'Markdown + KaTeX math ($...$) + syntax code blocks', 'Markdown + công thức KaTeX ($...$) + khối mã'))}</div>
+          <div style="font-size:12px;color:#6B4226;">${esc(tr(SM, 'Live Preview (Obsidian): click any line to edit Markdown, other lines stay formatted', 'Chỉnh sửa trực tiếp kiểu Obsidian: bấm vào dòng nào hiện Markdown dòng đó'))} • <strong id="smWbObsCharCount">${(content || '').length}</strong> chars</div>
           <button class="sm-wb-btn primary" data-action="save-remeasure"><span class="sm-wb-icon">${ICONS.check}</span>${esc(tr(SM, 'Save & Re-measure (A01 + A21)', 'Lưu & Đo lại (A01 + A21)'))}</button>
         </div>
         ${alert ? `<div class="sm-wb-pill ${alert.type === 'warn' ? 'rust' : 'sage'}" style="margin-bottom:10px;border-radius:8px;padding:6px 10px;white-space:normal;">${esc(alert.msg)}</div>` : ''}
-        <div class="sm-wb-split-2">
-          <div class="sm-wb-panel"><div class="sm-wb-panel-label"><span>Markdown Source</span><span>${(content || '').length} chars</span></div><textarea class="sm-wb-textarea" data-field="text-markdown" style="flex:1;min-height:250px;resize:vertical;font-family:Consolas,monospace;font-size:12px;line-height:1.5;">${esc(content)}</textarea></div>
-          <div class="sm-wb-panel" style="background:#FFFBF6;"><div class="sm-wb-panel-label"><span>Live Preview</span><span>KaTeX + Code</span></div><div id="smWbTextPreview" style="font-size:13px;line-height:1.55;color:#492510;overflow-y:auto;">${renderMarkdownPreview(content)}</div></div>
-        </div>`;
+        <div class="sm-wb-obs-editor" id="smWbObsEditor"></div>`;
     }
     if (fmt === 'quiz') {
       const revealed = localState.quizRevealByAsset[asset.id] !== false;
+      if (!isEdit) {
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;">
+            <span class="sm-wb-view-hint">${esc(tr(SM, 'Q&A Reading view', 'Chế độ xem Q&A'))}</span>
+            <button class="sm-wb-btn ${revealed ? '' : 'primary'}" data-action="toggle-quiz-reveal"><span class="sm-wb-icon">${revealed ? ICONS.eyeOff : ICONS.eye}</span>${esc(revealed ? tr(SM, 'Hide Answer', 'Ẩn đáp án') : tr(SM, 'Reveal Answer', 'Hiện đáp án'))}</button>
+          </div>
+          <div class="sm-wb-split-2">
+            <div class="sm-wb-panel" style="background:#FFFBF6;"><div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Question', 'Câu hỏi'))}</span></div><div style="font-size:14px;line-height:1.65;color:#492510;min-height:200px;">${renderMarkdownPreview(content.question || '')}</div></div>
+            <div class="sm-wb-panel" style="${revealed ? 'background:#FFFBF6;' : 'background:#F2E7D9;'}"><div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Answer', 'Đáp án'))}</span></div>
+              ${revealed ? `<div style="font-size:14px;line-height:1.65;color:#492510;min-height:200px;">${renderMarkdownPreview(content.answer || '')}</div>` : `<div style="flex:1;min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#825D42;text-align:center;"><span class="sm-wb-icon" style="width:28px;height:28px;">${ICONS.eyeOff}</span><div style="font-weight:700;">${esc(tr(SM, 'Answer hidden for recall practice', 'Đáp án đang ẩn để ôn tập'))}</div><button class="sm-wb-btn primary" data-action="toggle-quiz-reveal">${esc(tr(SM, 'Reveal Answer', 'Hiện đáp án'))}</button></div>`}
+            </div>
+          </div>`;
+      }
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
           <span class="sm-wb-pill amber">2-Panel Active Recall Q&A</span>
@@ -5021,6 +5097,19 @@
     }
     if (fmt === 'comparison') {
       const panels = content.panels || [], refIdx = typeof content.referenceIndex === 'number' ? content.referenceIndex : 0, grades = localState.comparisonGradesByAsset[asset.id] || {};
+      if (!isEdit) {
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <span class="sm-wb-view-hint">${esc(tr(SM, 'Comparison view', 'Chế độ xem So sánh'))}</span>
+            <button class="sm-wb-btn primary" data-action="comp-grade"><span class="sm-wb-icon">${ICONS.sparkle}</span>${esc(tr(SM, 'Grade Panels vs Reference (A16)', 'Chấm điểm so với chuẩn (A16)'))}</button>
+          </div>
+          <div class="sm-wb-compare-grid" style="grid-template-columns:repeat(${panels.length}, minmax(0, 1fr));">
+            ${panels.map((p, idx) => {
+              const isRef = idx === refIdx, gr = grades[idx];
+              return `<div class="sm-wb-panel" style="background:#FFFBF6;${isRef ? 'border-color:#2E7D4F;box-shadow:0 0 0 2px rgba(46,125,79,0.14);' : ''}">${isRef ? `<span class="sm-wb-pill sage" style="align-self:flex-start;font-size:10.5px;">${esc(tr(SM, 'Reference', 'Chuẩn'))}</span>` : ''}<h4 style="margin:2px 0;font-size:14.5px;color:#492510;">${esc(p.title || '')}</h4>${(p.diagram || p.imageLabel) ? `<div style="font-size:11.5px;color:#825D42;background:#F3EADF;border-radius:6px;padding:4px 8px;text-align:center;">${esc(p.diagram || p.imageLabel)}</div>` : ''}<div style="font-size:13px;line-height:1.6;color:#492510;margin-top:4px;">${renderMarkdownPreview(p.details || '')}</div>${gr ? `<div style="background:${gr.score >= 70 ? '#EBF7EE' : '#FEF3C7'};border:1px solid ${gr.score >= 70 ? '#A7D7B8' : '#F2C97D'};border-radius:8px;padding:7px 8px;font-size:11px;margin-top:auto;"><div style="font-weight:700;color:#492510;">Coverage: ${gr.score}% (${gr.matched}/${gr.total})</div><div style="color:#6B4226;margin-top:2px;">${esc(gr.aiNote)}</div></div>` : ''}</div>`;
+            }).join('')}
+          </div>`;
+      }
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:8px;"><span class="sm-wb-pill sage">${panels.length} / 4 Panels</span>${panels.length < 4 ? `<button class="sm-wb-btn" data-action="comp-add-panel"><span class="sm-wb-icon">${ICONS.plus}</span> Add Panel</button>` : ''}</div>
@@ -5034,10 +5123,26 @@
         </div>`;
     }
     if (fmt === 'flashcard') {
+      if (!isEdit) {
+        return `
+          <div style="margin-bottom:10px;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Flashcard view', 'Chế độ xem Thẻ ghi nhớ'))}</span></div>
+          <div class="sm-wb-flashcard-box">
+            <div class="sm-wb-flash-top"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>${esc(tr(SM, 'Term / Front', 'Thuật ngữ / Mặt trước'))}</span></div><div style="font-size:18px;font-weight:700;color:#492510;">${esc(content.term || '')}</div></div>
+            <div class="sm-wb-flash-bottom"><div class="sm-wb-panel-label" style="margin-bottom:8px;"><span>${esc(tr(SM, 'Explanation / Back', 'Giải thích / Mặt sau'))}</span></div><div style="font-size:14px;line-height:1.65;color:#492510;">${renderMarkdownPreview(content.explanation || '')}</div></div>
+          </div>`;
+      }
       return `<div class="sm-wb-flashcard-box"><div style="display:flex;align-items:center;justify-content:center;"><span class="sm-wb-pill" style="background:#FFF1E2;border-color:#E86F24;color:#C4581A;">✦ Data Asset — feeds Exam & Quiz Game questions</span></div><div class="sm-wb-flash-top"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>Top 1/3 • Term / Definition</span><span>Front Prompt</span></div><input class="sm-wb-input" data-field="flash-term" value="${esc(content.term || '')}" style="font-size:16px;font-weight:700;"/></div><div class="sm-wb-flash-bottom"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>Bottom 2/3 • Explanation / Answer</span><span>Back Reference</span></div><textarea class="sm-wb-textarea" data-field="flash-expl" style="min-height:185px;font-size:13px;line-height:1.55;">${esc(content.explanation || '')}</textarea></div></div>`;
     }
     if (fmt === 'image') {
       const lowConf = !!localState.ocrLowConfidenceSim[asset.id], conf = lowConf ? 44 : Math.round(content.ocrConfidence > 1 ? content.ocrConfidence : (content.ocrConfidence || 0.93) * 100);
+      if (!isEdit) {
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Image view', 'Chế độ xem Hình ảnh'))}</span><span class="sm-wb-pill ${conf >= 70 ? 'sage' : 'rust'}">OCR • ${conf}%</span></div>
+          <div class="sm-wb-split-2">
+            <div class="sm-wb-panel" style="align-items:center;justify-content:center;background:#F2E7D9;"><div class="sm-wb-panel-label" style="width:100%;"><span>${esc(content.caption || 'Figure')}</span></div><svg viewBox="0 0 320 190" style="width:100%;max-width:340px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;padding:6px;${lowConf ? 'filter:blur(1.4px);opacity:0.75;' : ''}"><rect x="14" y="34" width="76" height="42" rx="8" fill="#FFF1E2" stroke="#E86F24" stroke-width="1.6"/><text x="52" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#492510">Input A</text><rect x="122" y="34" width="84" height="42" rx="8" fill="#EBF7EE" stroke="#2E7D4F" stroke-width="1.6"/><text x="164" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D4F">Transform B</text><rect x="236" y="34" width="70" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="271" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">Output C</text></svg></div>
+            <div class="sm-wb-panel" style="background:#FFFBF6;"><div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Extracted OCR Text', 'Văn bản trích xuất'))}</span></div><div style="font-size:13.5px;line-height:1.65;color:#492510;">${renderMarkdownPreview(content.ocrText || '')}</div><div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;">${(content.diagramLines || []).map((line) => `<div style="background:#FFF1E2;border:1px solid #ECC49B;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:600;color:#492510;">${esc(line)}</div>`).join('')}</div></div>
+          </div>`;
+      }
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-pill ${conf >= 70 ? 'sage' : 'rust'}">A03 Local OCR • ${conf}% confidence</span><div style="display:flex;gap:6px;"><button class="sm-wb-btn" data-action="ocr-run">Re-run A03 Local OCR</button><button class="sm-wb-btn ghost" data-action="ocr-toggle-sim">${lowConf ? 'Restore Clear Scan' : 'Simulate Blurry Scan'}</button></div></div>
         <div class="sm-wb-split-2">
@@ -5047,12 +5152,34 @@
     }
     if (fmt === 'video') {
       const isUrl = content.sourceType !== 'upload';
+      const srcVal = isUrl ? (content.url || '') : (content.fileName || '');
+      if (!isEdit) {
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Video view', 'Chế độ xem Video'))}</span><span class="sm-wb-pill rust">${esc(tr(SM, 'Duration', 'Thời lượng'))}: ${content.durationMin || asset.measuredMin} min</span></div>
+          <div class="sm-wb-view-sheet">
+            <div style="margin-bottom:14px;">
+              <div style="font-size:11.5px;font-weight:700;color:#825D42;text-transform:uppercase;margin-bottom:4px;">${esc(isUrl ? tr(SM, 'Video Link', 'Đường dẫn Video') : tr(SM, 'Local Video File', 'Tệp Video'))}</div>
+              ${isUrl && srcVal ? `<a href="${esc(srcVal)}" target="_blank" rel="noopener noreferrer" style="color:#C4581A;font-weight:600;word-break:break-all;">${esc(srcVal)} ↗</a>` : `<div style="font-weight:600;color:#492510;">${esc(srcVal || '—')}</div>`}
+            </div>
+            <div>
+              <div style="font-size:11.5px;font-weight:700;color:#825D42;text-transform:uppercase;margin-bottom:6px;">${esc(tr(SM, 'Notes', 'Ghi chú'))}</div>
+              <div>${content.notes ? renderMarkdownPreview(content.notes) : `<span style="color:#825D42;">${esc(tr(SM, 'No notes yet.', 'Chưa có ghi chú.'))}</span>`}</div>
+            </div>
+          </div>`;
+      }
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><div style="display:flex;gap:6px;"><button class="sm-wb-btn ${isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="url">Video URL</button><button class="sm-wb-btn ${!isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="upload">Uploaded File</button></div><span class="sm-wb-pill rust">Duration: ${content.durationMin || asset.measuredMin} min</span></div>
-        <div class="sm-wb-panel" style="margin-bottom:10px;"><div style="display:grid;grid-template-columns:1fr 140px;gap:10px;"><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>${isUrl ? 'Stream URL' : 'Local Video Clip'}</span></div><input class="sm-wb-input" data-field="vid-source" value="${esc(isUrl ? (content.url || '') : (content.fileName || ''))}"/></div><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>Duration (min)</span></div><input class="sm-wb-input" type="number" min="1" max="240" data-field="vid-duration" value="${esc(content.durationMin || asset.measuredMin || 15)}"/></div></div><textarea class="sm-wb-textarea" data-field="vid-notes" style="min-height:68px;">${esc(content.notes || '')}</textarea></div>`;
+        <div class="sm-wb-panel" style="margin-bottom:10px;"><div style="display:grid;grid-template-columns:1fr 140px;gap:10px;"><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>${isUrl ? 'Stream URL' : 'Local Video Clip'}</span></div><input class="sm-wb-input" data-field="vid-source" value="${esc(srcVal)}"/></div><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>Duration (min)</span></div><input class="sm-wb-input" type="number" min="1" max="240" data-field="vid-duration" value="${esc(content.durationMin || asset.measuredMin || 15)}"/></div></div><textarea class="sm-wb-textarea" data-field="vid-notes" style="min-height:68px;">${esc(content.notes || '')}</textarea></div>`;
     }
     if (fmt === 'links') {
       const items = content.items || [];
+      if (!isEdit) {
+        return `
+          <div style="margin-bottom:10px;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Links view • Click a link to open', 'Chế độ xem Liên kết • Nhấn vào liên kết để mở'))}</span></div>
+          <div style="display:flex;flex-direction:column;gap:8px;min-height:220px;">
+            ${items.length ? items.map((item) => `<a class="sm-wb-link-card" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer"><div style="min-width:0;"><div style="font-weight:700;color:#492510;">${esc(item.title)}</div><div style="font-size:12px;color:#C4581A;word-break:break-all;">${esc(item.url)}</div></div><span style="color:#825D42;font-size:13px;">↗</span></a>`).join('') : `<div class="sm-wb-view-sheet" style="display:flex;align-items:center;justify-content:center;color:#825D42;">${esc(tr(SM, 'No links yet.', 'Chưa có liên kết nào.'))}</div>`}
+          </div>`;
+      }
       return `
         <div class="sm-wb-panel" style="margin-bottom:10px;"><div class="sm-wb-panel-label"><span>Add @ link Reference</span></div><div style="display:grid;grid-template-columns:1fr 1.2fr auto;gap:8px;"><input class="sm-wb-input" id="smWbNewLinkTitle" placeholder="Reference title..."/><input class="sm-wb-input" id="smWbNewLinkUrl" placeholder="https://..."/><button class="sm-wb-btn primary" data-action="link-add"><span class="sm-wb-icon">${ICONS.plus}</span> Add Link</button></div></div>
         <div style="display:flex;flex-direction:column;gap:8px;">${items.map((item) => `<div class="sm-wb-list-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><div style="min-width:0;"><div style="font-weight:700;color:#492510;">${esc(item.title)}</div><div style="font-size:11.5px;color:#C4581A;word-break:break-all;">${esc(item.url)}</div></div><button class="sm-wb-btn ghost" data-link-del="${esc(item.id)}">✕</button></div>`).join('')}</div>`;
@@ -5078,6 +5205,7 @@
     const totalTrash = ((SM.state && SM.state.trashedBooks) || []).length + (localState.trashedAssetsByBook[book.id] || []).length;
     const activeAsset = SM.state.activeAssetId ? book.assets.find((a) => a.id === SM.state.activeAssetId) : null;
     const studioJustOpened = !!(activeAsset && localState.prevStudioAssetId !== activeAsset.id);
+    if (studioJustOpened) { localState.studioMode = 'view'; localState.obsActiveBlock = null; }
     localState.prevStudioAssetId = activeAsset ? activeAsset.id : null;
 
     const avatarColors = ['#C4581A', '#2E7D4F', '#6B4226', '#B45309'];
@@ -5216,6 +5344,7 @@
 
   function renderAssetStudioMarkup(book, asset, SM, studioJustOpened) {
     const meta = FORMAT_META[asset.format] || FORMAT_META.text, noAi = !!(SM.state && SM.state.noAiMode);
+    const isEdit = localState.studioMode === 'edit';
     const otherBooks = ((SM.state && SM.state.books) || []).filter((b) => b.id !== book.id);
     const ratingButtons = (field, current) => [1, 2, 3, 4, 5].map((n) => `<button class="sm-wb-rate-btn ${Number(current) === n ? 'on' : ''}" data-rate-field="${field}" data-rate-val="${n}">${n}</button>`).join('');
     return `
@@ -5224,10 +5353,16 @@
           <div class="sm-wb-studio-top">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="sm-wb-fmt-badge" style="color:${meta.color};background:${meta.bg};border-color:${meta.border};padding:4px 8px;"><span class="sm-wb-icon" style="width:13px;height:13px;">${meta.icon}</span>${esc(meta.label)}</span>
-              <input class="sm-wb-studio-title-input" id="smWbAssetTitle" value="${esc(asset.title)}"/>
+              ${isEdit
+                ? `<input class="sm-wb-studio-title-input" id="smWbAssetTitle" value="${esc(asset.title)}"/>`
+                : `<h3 class="sm-wb-studio-title-view">${esc(asset.title)}</h3>`}
               <span class="sm-wb-pill neutral">~${asset.measuredMin || 15} min • Level ${asset.measuredLevel || 3} (A01)</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:relative;">
+              <div class="sm-wb-mode-toggle">
+                <button type="button" class="sm-wb-mode-btn ${!isEdit ? 'is-active' : ''}" data-studio-mode="view"><span class="sm-wb-icon" style="width:13px;height:13px;">${ICONS.eye}</span>${esc(tr(SM, 'View', 'Xem'))}</button>
+                <button type="button" class="sm-wb-mode-btn ${isEdit ? 'is-active' : ''}" data-studio-mode="edit">✎ ${esc(tr(SM, 'Edit', 'Chỉnh sửa'))}</button>
+              </div>
               <button class="sm-wb-btn ${asset.protected ? 'amber' : ''}" data-action="toggle-asset-protected" style="${asset.protected ? 'background:#FEF3C7;border-color:#B45309;color:#B45309;' : ''}"><span class="sm-wb-icon">${asset.protected ? ICONS.lock : ICONS.unlock}</span>${asset.protected ? 'Protected' : 'Protect'}</button>
               <button class="sm-wb-btn ${asset.scheduled ? 'sage' : ''}" data-action="toggle-asset-schedule"><span class="sm-wb-icon">${ICONS.calendar}</span>${asset.scheduled ? 'Scheduled Alone' : 'Schedule Asset Alone'}</button>
               <button class="sm-wb-btn" data-action="toggle-versions"><span class="sm-wb-icon">${ICONS.history}</span>Versions (${(asset.versions || []).length})</button>
@@ -5550,7 +5685,11 @@
         };
         const onUp = () => {
           window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); nodeEl.classList.remove('dragging');
-          if (!moved) { localState.selectedAssetId = id; SM.rerender(); }
+          if (!moved) {
+            localState.selectedAssetId = id;
+            container.querySelectorAll('.sm-wb-node.selected').forEach((n) => n.classList.remove('selected'));
+            nodeEl.classList.add('selected');
+          }
           else container.querySelectorAll('[data-edit-arrow]').forEach((el) => el.addEventListener('click', (ev) => { ev.stopPropagation(); localState.editingArrowId = el.getAttribute('data-edit-arrow'); SM.rerender(); }));
         };
         window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
@@ -5613,8 +5752,142 @@
     });
   }
 
+  function mountObsidianEditor(editorEl, asset) {
+    let blocks = splitMarkdownBlocks(typeof asset.content === 'string' ? asset.content : '');
+    let activeIdx = typeof localState.obsActiveBlock === 'number' && localState.obsActiveBlock < blocks.length ? localState.obsActiveBlock : null;
+
+    const syncAsset = () => {
+      const joined = blocks.map((b) => b.text).join('\n');
+      asset.content = joined;
+      const cnt = document.getElementById('smWbObsCharCount');
+      if (cnt) cnt.textContent = String(joined.length);
+    };
+
+    const autoResize = (ta) => {
+      ta.style.height = 'auto';
+      ta.style.height = Math.max(30, ta.scrollHeight) + 'px';
+    };
+
+    const draw = (cursorPos) => {
+      editorEl.innerHTML = '';
+      blocks.forEach((b, idx) => {
+        if (idx === activeIdx) {
+          const ta = document.createElement('textarea');
+          ta.className = 'sm-wb-obs-input';
+          ta.rows = Math.max(1, b.text.split('\n').length);
+          ta.value = b.text;
+          ta.addEventListener('input', () => {
+            blocks[idx].text = ta.value;
+            blocks[idx].multi = ta.value.includes('\n');
+            autoResize(ta);
+            syncAsset();
+          });
+          ta.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              activeIdx = null;
+              localState.obsActiveBlock = null;
+              blocks = splitMarkdownBlocks(asset.content);
+              draw();
+              return;
+            }
+            if (e.key === 'Enter' && !e.shiftKey && !blocks[idx].multi) {
+              e.preventDefault();
+              const start = ta.selectionStart, end = ta.selectionEnd;
+              const before = ta.value.slice(0, start), after = ta.value.slice(end);
+              blocks[idx] = { text: before, multi: false };
+              blocks.splice(idx + 1, 0, { text: after, multi: false });
+              activeIdx = idx + 1;
+              localState.obsActiveBlock = activeIdx;
+              syncAsset();
+              draw(0);
+              return;
+            }
+            if (e.key === 'Backspace' && ta.selectionStart === 0 && ta.selectionEnd === 0 && idx > 0 && !blocks[idx].multi && !blocks[idx - 1].multi) {
+              e.preventDefault();
+              const prevLen = blocks[idx - 1].text.length;
+              blocks[idx - 1].text += blocks[idx].text;
+              blocks.splice(idx, 1);
+              activeIdx = idx - 1;
+              localState.obsActiveBlock = activeIdx;
+              syncAsset();
+              draw(prevLen);
+              return;
+            }
+            if (e.key === 'ArrowUp' && idx > 0) {
+              const firstNl = ta.value.indexOf('\n');
+              if (firstNl === -1 || ta.selectionStart <= firstNl) {
+                e.preventDefault();
+                activeIdx = idx - 1;
+                localState.obsActiveBlock = activeIdx;
+                draw(blocks[activeIdx].text.length);
+              }
+              return;
+            }
+            if (e.key === 'ArrowDown' && idx < blocks.length - 1) {
+              const lastNl = ta.value.lastIndexOf('\n');
+              if (lastNl === -1 || ta.selectionStart > lastNl) {
+                e.preventDefault();
+                activeIdx = idx + 1;
+                localState.obsActiveBlock = activeIdx;
+                draw(0);
+              }
+            }
+          });
+          ta.addEventListener('blur', () => {
+            setTimeout(() => {
+              if (!editorEl.contains(document.activeElement)) {
+                activeIdx = null;
+                localState.obsActiveBlock = null;
+                blocks = splitMarkdownBlocks(asset.content);
+                draw();
+              }
+            }, 0);
+          });
+          editorEl.appendChild(ta);
+          autoResize(ta);
+          ta.focus();
+          const pos = typeof cursorPos === 'number' ? Math.max(0, Math.min(ta.value.length, cursorPos)) : ta.value.length;
+          ta.setSelectionRange(pos, pos);
+        } else {
+          const lineEl = document.createElement('div');
+          lineEl.className = 'sm-wb-obs-line';
+          lineEl.innerHTML = renderObsidianBlockHtml(b);
+          lineEl.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            activeIdx = idx;
+            localState.obsActiveBlock = idx;
+            draw(blocks[idx].text.length);
+          });
+          editorEl.appendChild(lineEl);
+        }
+      });
+    };
+
+    editorEl.addEventListener('mousedown', (e) => {
+      if (e.target === editorEl) {
+        e.preventDefault();
+        if (blocks.length && blocks[blocks.length - 1].text.trim() !== '') {
+          blocks.push({ text: '', multi: false });
+          syncAsset();
+        }
+        activeIdx = blocks.length - 1;
+        localState.obsActiveBlock = activeIdx;
+        draw(0);
+      }
+    });
+
+    draw(typeof localState.obsActiveBlock === 'number' ? undefined : null);
+  }
+
   function bindStudioEvents(container, book, asset, SM) {
-    container.querySelector('[data-action="close-studio"]')?.addEventListener('click', () => { SM.state.activeAssetId = null; localState.versionDrawerOpen = false; localState.copyPopoverOpen = false; SM.rerender(); });
+    container.querySelector('[data-action="close-studio"]')?.addEventListener('click', () => { SM.state.activeAssetId = null; localState.studioMode = 'view'; localState.obsActiveBlock = null; localState.versionDrawerOpen = false; localState.copyPopoverOpen = false; SM.rerender(); });
+    container.querySelectorAll('[data-studio-mode]').forEach((btn) => btn.addEventListener('click', () => {
+      const next = btn.getAttribute('data-studio-mode');
+      if (localState.studioMode !== next) { localState.studioMode = next; localState.obsActiveBlock = null; SM.rerender(); }
+    }));
+    const obsEl = container.querySelector('#smWbObsEditor');
+    if (obsEl) mountObsidianEditor(obsEl, asset);
     container.querySelector('#smWbAssetTitle')?.addEventListener('input', (e) => { asset.title = e.target.value; });
     container.querySelector('[data-action="toggle-asset-protected"]')?.addEventListener('click', () => { asset.protected = !asset.protected; SM.rerender(); });
     container.querySelector('[data-action="toggle-asset-schedule"]')?.addEventListener('click', () => { asset.scheduled = !asset.scheduled; SM.rerender(); });
