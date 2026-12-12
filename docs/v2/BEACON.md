@@ -9,12 +9,12 @@
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
 | **Last checkpoint** | WP21 done — 2026-12-12 08:00 |
-| **WP in progress** | none — final PR open |
+| **WP in progress** | none — next: connect Quan's new frontend to `v2` |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | ahead: WP01–19 done by 00:30 on 12-12 (target 18–21 by 21:00) |
 
 ## WP in progress: checklist
-All work packages are done. Final PR `v2` → `main` opened 2026-12-12 for the lead's review (never merged by an AI).
+All work packages are done. Final PR #117 (`v2` → `main`) was opened and then **closed by the lead (2026-12-12 08:00), not merged**: `v2` stays as the branch the new frontend (Quan) will be connected to; the PR is reopened after that.
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
