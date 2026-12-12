@@ -4212,12 +4212,13 @@
             </div>
             <div class="sm-book-card-foot">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="sm-dash-pill">${ICONS.star} ${Number(b.starsTotal) || 0}</span>${b.scheduled ? `<span class="sm-dash-pill sage">${ICONS.calendar} ${tr(SM, 'Scheduled', 'Đã xếp lịch')}</span>` : ''}</div>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <select class="sm-dash-btn-sm" data-book-course="${esc(b.id)}" aria-label="${esc(tr(SM, 'Move this Book to a course', 'Chuyển Sổ sang môn khác'))}" title="${esc(tr(SM, 'Move to another course', 'Chuyển sang môn khác'))}" style="max-width:150px;cursor:pointer;">
+              <button type="button" class="sm-dash-btn-sm" data-open-spread="${esc(b.id)}">${tr(SM, 'Details', 'Chi tiết')}</button>
+            </div>
+            <div style="margin-top:10px;display:flex;align-items:center;gap:8px;">
+              <span style="font-size:12px;color:#825D42;white-space:nowrap;">${tr(SM, 'Course', 'Môn')}:</span>
+              <select class="sm-dash-btn-sm" data-book-course="${esc(b.id)}" aria-label="${esc(tr(SM, 'Move this Book to a course', 'Chuyển Sổ sang môn khác'))}" title="${esc(tr(SM, 'Move to another course', 'Chuyển sang môn khác'))}" style="width:100%;cursor:pointer;text-align:left;">
                   ${(SM.state.courses || []).filter(function (c) { return !c.archived || c.id === b.courseId; }).map(function (c) { return `<option value="${esc(c.id)}" ${c.id === (b.courseId || 'c_unsorted') ? 'selected' : ''}>${esc(c.id === 'c_unsorted' ? tr(SM, 'No course', 'Chưa xếp môn') : (c.code ? c.code + ' · ' : '') + (c.name || ''))}</option>`; }).join('')}
                 </select>
-                <button type="button" class="sm-dash-btn-sm" data-open-spread="${esc(b.id)}">${tr(SM, 'Details', 'Chi tiết')}</button>
-              </div>
             </div>
           </div>`;
       }).join('');
