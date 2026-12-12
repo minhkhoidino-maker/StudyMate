@@ -5,12 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "oxlint src",
-    "format": "prettier --write src",
-    "test": "vitest run",
-    "preview": "vite preview",
-    "gen:types": "cd .. && python -m src.export_openapi --out docs/openapi.json && cd frontend && npx --yes openapi-typescript@7.13.0 ../docs/openapi.json -o src/api/schema.d.ts"
+    "build": "vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.104.5",

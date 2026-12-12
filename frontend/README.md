@@ -1,28 +1,17 @@
 # StudyMate frontend
 
-React + TypeScript + Vite + Tailwind CSS v4. Rules: [../AGENTS.md](../AGENTS.md) section 7 and
-[../docs/frontend-design.md](../docs/frontend-design.md).
+The UI is the design team's v9 studio file, used as it is ([ADR 0022](../docs/decisions/0022-v2-ui-v9-studio-file.md)):
+
+- `index.html`: the v9 file (all pages, styles and demo data in one file). Its markup and look
+  are not changed; only small hooks behind `window.SMApi.live` call the adapter.
+- `public/studio/api.js`: the adapter (`window.SMApi`). Sign-in, loading the API data into
+  `SM.state`, and saving what the student changes.
+- What is not wired yet: [docs/v2/07 Build/UI v9 not wired.md](../docs/v2/07%20Build/UI%20v9%20not%20wired.md).
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173 (proxies /api to http://localhost:8000)
-npm run build      # type-check + production build
-npm run lint       # oxlint
-npm run format     # prettier
-npm run gen:types  # regenerate src/api/schema.d.ts from the backend
+npm run build      # production build into dist/
 ```
 
-The v2 UI follows the design team's prototype (ADR 0021). Run the backend on port 8000 first;
-the dev server proxies `/api` (and the Book live socket) to it.
-
-```
-src/app/            Shell (header, ticker, bell, nav rail, butler, settings drawer), routes, theme
-src/pages/dashboard 3D shelf (shelfEngine.ts, canvas) + widgets
-src/pages/books/    whiteboard, asset studio, live co-editing (useLive, useTextMerge)
-src/styles/modules/ each page's stylesheet ported from the prototype, colours as tokens
-src/api/            client.ts (only place that calls fetch), hooks/<area>.ts, schema.d.ts (generated)
-src/components/ui/  shared components (member 5)
-src/pages/<area>/   one folder per area, <Name>Page.tsx default export
-src/i18n/           en.json + vi.json (add every key to both)
-src/styles/         tokens.css: the only place with raw colors
-```
+Run the backend on port 8000 first. Signed out, the file runs its own demo data.

@@ -11,9 +11,10 @@ them. CSC10014 Computational Thinking project, HCMUS 2026 (track A: Intelligent 
 > rebuilt around Books and assets, with algorithms first and AI as a checked helper: the
 > description is [docs/v2/](docs/v2/), the work log is [docs/v2/BEACON.md](docs/v2/BEACON.md), the
 > API is [docs/api.md](docs/api.md) and [docs/openapi.json](docs/openapi.json) (for the new UI),
-> benchmarks are in [eval/v2/](eval/v2/README.md). The old React frontend is frozen until the new
-> UI arrives and still calls some routes v2 removed (guest, demo, shop, Library folders, plan
-> preview). Local OCR is optional: `pip install -r requirements-ocr.txt`, then
+> benchmarks are in [eval/v2/](eval/v2/README.md). The UI is the design team's v9 studio file
+> (`frontend/index.html`), wired to the API by `frontend/public/studio/api.js`
+> ([ADR 0022](docs/decisions/0022-v2-ui-v9-studio-file.md)); the old React frontend was removed.
+> Local OCR is optional: `pip install -r requirements-ocr.txt`, then
 > `pip install --no-deps vietocr==0.3.13`.
 
 ## Run it locally
@@ -319,8 +320,8 @@ false positives). Results go to `eval/results/`; see docs/evaluation.md.
 | Backend tests | `pytest` |
 | Backend lint / format | `ruff check .` · `ruff format .` |
 | Routing benchmark (optional, see above) | `python -m eval.run_eval --label <name>` |
-| Frontend build / lint / format | `cd frontend && npm run build && npm run lint && npm run format` |
-| Regenerate frontend API types after a backend change | `cd frontend && npm run gen:types` |
+| Frontend build | `cd frontend && npm run build` (check `public/studio/api.js` with `node --check`) |
+| Regenerate the API description after a backend change | `python -m src.export_openapi --out docs/openapi.json` |
 | Reset local database (after a schema change) | stop the backend, delete `data/studymate.db` |
 
 For the end-to-end visual suite (`frontend/e2e/visual.mjs`, lead and frontend team), the backend
