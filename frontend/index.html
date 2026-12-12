@@ -414,7 +414,7 @@
       color: #B94E14;
     }
 
-    /* Dashboard Glassy Continuous Scrolling Ticker */
+    /* Dashboard Glassy Continuous Scrolling Ticker (Integrated Notification Bar) */
     .dash-glass-ticker {
       position: relative;
       flex: 0 1 440px;
@@ -434,17 +434,26 @@
       padding: 0 12px;
       gap: 9px;
       overflow: hidden;
-      cursor: grab;
+      cursor: pointer;
       user-select: none;
       touch-action: pan-y;
-      transition: background 180ms ease, border-color 180ms ease;
+      transition: background 180ms ease, border-color 180ms ease, opacity 180ms ease, box-shadow 180ms ease;
     }
     .dash-glass-ticker:hover {
-      background: rgba(255, 251, 246, 0.74);
-      border-color: rgba(232, 135, 59, 0.45);
+      background: rgba(255, 251, 246, 0.82);
+      border-color: rgba(232, 135, 59, 0.55);
+      box-shadow: 0 6px 22px rgba(232, 111, 36, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
     }
-    .dash-glass-ticker:active {
+    .dash-glass-ticker:focus-visible {
+      outline: 2px solid #E86F24;
+      outline-offset: 2px;
+    }
+    .dash-glass-ticker.is-dragging {
       cursor: grabbing;
+    }
+    #appShell.has-active-toast #dashboardTicker {
+      opacity: 0;
+      pointer-events: none;
     }
     .dash-ticker-dot {
       width: 7px;
@@ -629,13 +638,14 @@
       transform: translateY(-1px) scale(1.04);
     }
 
-    /* Toast container */
+    /* Toast container — positioned strictly inside the 52px top-mid header band so it never hides content below */
     #smToastHost {
       position: absolute;
-      top: 58px;
+      top: 9px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 95;
+      max-width: min(460px, calc(100% - 270px));
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -643,23 +653,32 @@
       pointer-events: none;
     }
     .sm-toast {
-      background: rgba(73, 37, 16, 0.92);
+      background: rgba(73, 37, 16, 0.94);
       color: #FFFBF6;
-      border: 1px solid rgba(242, 184, 128, 0.45);
-      padding: 7px 14px;
+      border: 1px solid rgba(242, 184, 128, 0.48);
+      min-height: 34px;
+      max-width: 100%;
+      padding: 6px 14px;
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       box-shadow: 0 8px 24px rgba(73, 37, 16, 0.25);
       animation: smToastIn 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
       pointer-events: auto;
+      cursor: pointer;
     }
     .sm-toast.star {
       background: linear-gradient(135deg, #E8762B 0%, #B84F16 100%);
       border-color: #FFD7A8;
     }
     @keyframes smToastIn {
-      from { opacity: 0; transform: translateY(-12px) scale(0.9); }
+      from { opacity: 0; transform: translateY(-10px) scale(0.94); }
       to   { opacity: 1; transform: translateY(0) scale(1); }
     }
 
@@ -807,8 +826,8 @@
         <span class="brand-wordmark" id="brandWordmark">StudyMate</span>
       </button>
 
-      <!-- Dashboard Glassy Continuous Interactive Ticker -->
-      <div class="dash-glass-ticker" id="dashboardTicker" aria-label="Studio live stream">
+      <!-- Integrated Top-Mid Notification & Studio Live Ticker Bar -->
+      <div class="dash-glass-ticker" id="dashboardTicker" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="smNotifModal" aria-label="Notifications and studio live stream" title="Click to open notifications · Drag or scroll to scrub">
         <span class="dash-ticker-dot" aria-hidden="true"></span>
         <div class="dash-ticker-viewport">
           <div class="dash-ticker-track" id="dashboardTickerTrack">
@@ -816,15 +835,10 @@
             <div class="dash-ticker-seq" id="dashboardTickerSeqB" aria-hidden="true"></div>
           </div>
         </div>
+        <span class="bell-badge" id="notifBellCount" style="display:none;flex-shrink:0;">0</span>
       </div>
 
       <div class="header-actions flex items-center gap-2 justify-end">
-        <button id="notifBellBtn" class="ctrl-pill btn" title="Notifications & Notification Settings">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-          </svg>
-          <span class="bell-badge" id="notifBellCount">3</span>
-        </button>
         <button id="pageSettingsBtn" class="ctrl-pill btn" title="Open Settings">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -1448,16 +1462,30 @@
 
       _showToast(msg, isStar) {
         const host = document.getElementById("smToastHost");
+        const shell = document.getElementById("appShell");
         if (!host) return;
+        host.innerHTML = "";
         const el = document.createElement("div");
         el.className = "sm-toast" + (isStar ? " star" : "");
         el.textContent = msg;
-        host.appendChild(el);
-        setTimeout(() => {
+        el.title = this.t("Click to dismiss", "Nhấn để đóng");
+        if (shell) shell.classList.add("has-active-toast");
+        let dismissed = false;
+        const dismiss = () => {
+          if (dismissed) return;
+          dismissed = true;
           el.style.opacity = "0";
-          el.style.transition = "opacity 220ms ease";
-          setTimeout(() => el.remove(), 240);
-        }, 2600);
+          el.style.transition = "opacity 200ms ease";
+          setTimeout(() => {
+            el.remove();
+            if (shell && host.children.length === 0) {
+              shell.classList.remove("has-active-toast");
+            }
+          }, 210);
+        };
+        el.addEventListener("click", dismiss);
+        host.appendChild(el);
+        setTimeout(dismiss, 2600);
       },
 
       getEffectiveShellHeight() {
@@ -1482,22 +1510,27 @@
         const seqB = document.getElementById("dashboardTickerSeqB");
         if (!seqA || !seqB) return;
         const st = this.state;
+        const escTxt = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const unreadNotifs = (st.notifications || []).filter(n => n.unread !== undefined ? n.unread : !n.read);
+        const notifItems = unreadNotifs.slice(0, 2).map(n => {
+          const ttl = this.t(n.title || n.text || "", n.titleVi || n.textVi || n.title || n.text || "");
+          return this.t(`<strong>Notice:</strong> ${escTxt(ttl)}`, `<strong>Thông báo:</strong> ${escTxt(ttl)}`);
+        });
         const nextMission = (st.missions || []).find(m => m.status !== "done" && !m.done) || (st.missions || [])[0];
         const activeCourses = (st.courses || []).filter(c => !c.archived && c.id !== "c_unsorted");
         const examCourse = activeCourses
           .filter(c => c.nextExamDays != null && Number(c.nextExamDays) >= 0)
           .sort((a, b) => Number(a.nextExamDays) - Number(b.nextExamDays))[0];
-        const items = [
+        const items = notifItems.concat([
           nextMission
-            ? this.t(`Next up: <strong>${nextMission.title}</strong> (${nextMission.time})`, `Tiếp theo: <strong>${nextMission.title}</strong> (${nextMission.time})`)
+            ? this.t(`Next up: <strong>${escTxt(nextMission.title)}</strong> (${escTxt(nextMission.time)})`, `Tiếp theo: <strong>${escTxt(nextMission.title)}</strong> (${escTxt(nextMission.time)})`)
             : this.t("All missions for today are complete", "Bạn đã hoàn thành mọi nhiệm vụ hôm nay"),
           examCourse
-            ? this.t(`<strong>${examCourse.name}</strong> exam in ${examCourse.nextExamDays}d · ${examCourse.readiness || 0}% ready`, `<strong>${examCourse.name}</strong> thi sau ${examCourse.nextExamDays} ngày · Sẵn sàng ${examCourse.readiness || 0}%`)
+            ? this.t(`<strong>${escTxt(examCourse.name)}</strong> exam in ${examCourse.nextExamDays}d · ${examCourse.readiness || 0}% ready`, `<strong>${escTxt(examCourse.name)}</strong> thi sau ${examCourse.nextExamDays} ngày · Sẵn sàng ${examCourse.readiness || 0}%`)
             : this.t("Stay on pace with your weekly study plan", "Giữ vững nhịp độ học tập tuần này"),
           this.t(`Today: <strong>${st.starsToday || 0} ★</strong> · ${st.streakDays ?? 12}-day streak · ${st.hoursToday || 0}h studied`, `Hôm nay: <strong>${st.starsToday || 0} ★</strong> · Chuỗi ${st.streakDays ?? 12} ngày · Đã học ${st.hoursToday || 0}h`),
-          this.t("Database Sys due soon — tomorrow's study sessions adjusted automatically", "Database Sys sắp đến hạn — lịch học từ ngày mai đã được tự động điều chỉnh"),
-          this.t("Scroll or drag this bar to scrub · Drag any book on the 3D shelf to reorganize", "Cuộn hoặc kéo thanh này để xem lại · Kéo sách trên kệ 3D để sắp xếp vị trí")
-        ];
+          this.t("Click this bar to open notifications · Drag or scroll to scrub", "Nhấn thanh này để mở thông báo · Kéo hoặc cuộn để xem lại")
+        ]);
         const html = items.map(it => `<span>${it}</span><span class="dash-ticker-sep">✦</span>`).join("");
         if (seqA.dataset.lastHtml !== html) {
           seqA.innerHTML = html;
@@ -1512,6 +1545,14 @@
         if (bc) {
           bc.textContent = String(unread);
           bc.style.display = unread > 0 ? "inline-flex" : "none";
+        }
+        const tickerEl = document.getElementById("dashboardTicker");
+        if (tickerEl) {
+          tickerEl.title = this.t("Click to open notifications · Drag or scroll to scrub", "Nhấn để mở thông báo · Kéo hoặc cuộn để tua");
+          tickerEl.setAttribute("aria-label", this.t(
+            unread > 0 ? `Notifications (${unread} unread) and studio live stream` : "Notifications and studio live stream",
+            unread > 0 ? `Thông báo (${unread} chưa đọc) và dòng tin trực tiếp` : "Thông báo và dòng tin trực tiếp"
+          ));
         }
         const isDash = this.state.activeRoute === "dashboard";
         const bw = document.getElementById("brandWordmark");
@@ -1534,9 +1575,7 @@
           shell.classList.toggle("golden-mood", !!this.state.goldenMood);
         }
         this.syncViewportHeight();
-        if (isDash) {
-          this._refreshTickerText();
-        }
+        this._refreshTickerText();
       },
 
       _transTimer: null,
@@ -1751,7 +1790,7 @@
         document.getElementById("studioCanvas").style.display = isDash ? "block" : "none";
         document.getElementById("dashboardHudHost").style.display = isDash ? "block" : "none";
         const dtEl = document.getElementById("dashboardTicker");
-        if (dtEl) dtEl.style.display = isDash ? "flex" : "none";
+        if (dtEl) dtEl.style.display = "flex";
         document.getElementById("bayChips").style.display = isDash ? "flex" : "none";
 
         const stage = document.getElementById("moduleStage");
@@ -2640,14 +2679,19 @@
       const tickerEl = document.getElementById("dashboardTicker");
       const tickerTrackEl = document.getElementById("dashboardTickerTrack");
       const tickerSeqA = document.getElementById("dashboardTickerSeqA");
-      const tickerState = { offset: 0, vel: 0, hovered: false, dragging: false, lastX: 0, lastTs: performance.now() };
+      const tickerState = { offset: 0, vel: 0, hovered: false, dragging: false, moved: false, startX: 0, startY: 0, lastX: 0, lastTs: performance.now() };
 
       let lastWheelWingTs = 0;
       if (tickerEl) {
+        const openNotifFromTicker = () => {
+          if (window.SM_MODULES.butler_settings && window.SM_MODULES.butler_settings.toggleNotifications) {
+            window.SM_MODULES.butler_settings.toggleNotifications(window.SM);
+          }
+        };
         tickerEl.addEventListener("mouseenter", () => { tickerState.hovered = true; });
         tickerEl.addEventListener("mouseleave", () => { tickerState.hovered = false; });
         const onTickerWheel = (e) => {
-          if (window.SM.state.activeRoute !== "dashboard") return;
+          if (e.currentTarget === canvas && window.SM.state.activeRoute !== "dashboard") return;
           if (e.currentTarget === canvas && window.SM.getWingCount() > 1 && Math.abs(e.deltaX) > Math.abs(e.deltaY) + 12) {
             e.preventDefault();
             const now = performance.now();
@@ -2672,42 +2716,70 @@
         tickerEl.addEventListener("pointerdown", (e) => {
           if (e.button !== 0) return;
           tickerState.dragging = true;
+          tickerState.moved = false;
+          tickerState.startX = e.clientX;
+          tickerState.startY = e.clientY;
           tickerState.lastX = e.clientX;
           tickerState.vel = 0;
           if (tickerEl.setPointerCapture) tickerEl.setPointerCapture(e.pointerId);
         });
         tickerEl.addEventListener("pointermove", (e) => {
           if (!tickerState.dragging) return;
+          if (!tickerState.moved && Math.hypot(e.clientX - tickerState.startX, e.clientY - tickerState.startY) > 5) {
+            tickerState.moved = true;
+            tickerEl.classList.add("is-dragging");
+          }
+          if (!tickerState.moved) return;
           const dx = e.clientX - tickerState.lastX;
           tickerState.lastX = e.clientX;
           tickerState.offset -= dx;
           tickerState.vel = Math.max(-22, Math.min(22, -dx * 0.45));
         });
-        const stopTickerDrag = () => { tickerState.dragging = false; };
-        tickerEl.addEventListener("pointerup", stopTickerDrag);
-        tickerEl.addEventListener("pointercancel", stopTickerDrag);
+        tickerEl.addEventListener("pointerup", (e) => {
+          if (!tickerState.dragging) return;
+          const wasClick = !tickerState.moved;
+          tickerState.dragging = false;
+          tickerState.moved = false;
+          tickerEl.classList.remove("is-dragging");
+          if (wasClick) {
+            e.stopPropagation();
+            openNotifFromTicker();
+          }
+        });
+        tickerEl.addEventListener("pointercancel", () => {
+          tickerState.dragging = false;
+          tickerState.moved = false;
+          tickerEl.classList.remove("is-dragging");
+        });
+        tickerEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openNotifFromTicker();
+          }
+        });
       }
 
       function renderFrame(nowTs) {
         const dt = Math.min(0.05, Math.max(0.004, ((nowTs || performance.now()) - tickerState.lastTs) / 1000));
         tickerState.lastTs = nowTs || performance.now();
 
+        if (tickerTrackEl && tickerSeqA) {
+          const seqW = tickerSeqA.offsetWidth || 0;
+          if (!tickerState.dragging) {
+            const baseSpeed = tickerState.hovered ? 9 : 25;
+            tickerState.offset += baseSpeed * dt + tickerState.vel;
+            tickerState.vel *= 0.92;
+            if (Math.abs(tickerState.vel) < 0.02) tickerState.vel = 0;
+          }
+          if (seqW > 0) {
+            tickerState.offset = ((tickerState.offset % seqW) + seqW) % seqW;
+            tickerTrackEl.style.transform = `translate3d(${(-tickerState.offset).toFixed(2)}px, 0, 0)`;
+          }
+        }
+
         if (window.SM.state.activeRoute === "dashboard") {
           const bounds = getStageBounds();
           if (bayChipsEl) bayChipsEl.style.left = Math.round(bounds.centerX) + "px";
-          if (tickerTrackEl && tickerSeqA) {
-            const seqW = tickerSeqA.offsetWidth || 0;
-            if (!tickerState.dragging) {
-              const baseSpeed = tickerState.hovered ? 9 : 25;
-              tickerState.offset += baseSpeed * dt + tickerState.vel;
-              tickerState.vel *= 0.92;
-              if (Math.abs(tickerState.vel) < 0.02) tickerState.vel = 0;
-            }
-            if (seqW > 0) {
-              tickerState.offset = ((tickerState.offset % seqW) + seqW) % seqW;
-              tickerTrackEl.style.transform = `translate3d(${(-tickerState.offset).toFixed(2)}px, 0, 0)`;
-            }
-          }
 
           const activeDeck = getActiveDeck();
           const wingCount = window.SM.getWingCount();
@@ -8632,6 +8704,26 @@
       color: #825D42;
       padding-top: 2px;
     }
+    .lm-mq-tab-wrap {
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .lm-mq-tab-wrap .lm-mq-card {
+      padding: 18px 20px;
+      gap: 13px;
+    }
+    .lm-mq-tab-wrap .lm-mq-q {
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .lm-mq-tab-wrap .lm-mq-opt {
+      padding: 10px 13px;
+      font-size: 13px;
+    }
     .lm-ai-empty {
       background: #FAF3EA;
       border: 1px dashed #DBC2A8;
@@ -9063,7 +9155,7 @@
     selectedLectureId: null,
     selectedUnitId: null,
     selectedLessonId: null,
-    mode: 'lesson', // 'lesson' | 'quiz' | 'cram' | 'guided'
+    mode: 'lesson', // 'lesson' | 'quiz' | 'quiz_game' | 'cram' | 'guided'
     collapsedUnits: {},
     activeParagraphId: null,
     showCreateModal: false,
@@ -9077,8 +9169,8 @@
     cramState: {},   // { [lectureId]: { examTarget: '', idx: 0, answers: {}, certainty: {}, revealed: {}, finished: false } }
     guidedState: {}, // { [lectureId]: { step: 0, outcome: null, scratchpad: '' } }
     celebratedUnits: {},
-    rightPanelOpen: true,
-    rightTab: 'quiz_game', // 'quiz_game' | 'notes'
+    rightPanelOpen: false,
+    rightTab: 'notes', // 'notes'
     miniQuiz: {
       pool: 'lecture', // 'lecture' | 'all' | <bookId>
       idx: 0,
@@ -9831,6 +9923,21 @@
     `;
   }
 
+  function renderQuizGameTab(SM, lecture) {
+    return `
+      <div class="lm-panel-scroll">
+        <div class="lm-mq-tab-wrap">
+          <div class="lm-panel-head">
+            <div>
+              <h2 class="lm-serif lm-panel-title">${esc(t(SM, 'Quiz Game', 'Đố vui'))}</h2>
+            </div>
+          </div>
+          ${renderMiniQuiz(SM, lecture)}
+        </div>
+      </div>
+    `;
+  }
+
   function renderCompanionPanel(SM, lecture, lesson) {
     var notes = lesson ? normalizeNotes(lesson) : [];
     var notesHtml = notes.length === 0
@@ -9859,18 +9966,15 @@
 
     return `
       <aside class="lm-ai-col">
-        <div class="lm-ai-col-head">
-          <div class="lm-seg" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
-            <button type="button" class="lm-seg-btn ${ui.rightTab === 'quiz_game' ? 'active' : ''}" data-action="switch-right-tab" data-tab="quiz_game">
-              ${esc(t(SM, 'Quiz Game', 'Đố vui'))}
-            </button>
-            <button type="button" class="lm-seg-btn ${ui.rightTab === 'notes' ? 'active' : ''}" data-action="switch-right-tab" data-tab="notes">
-              ${esc(t(SM, 'Notes', 'Ghi chú'))} (${notes.length})
-            </button>
-          </div>
+        <div class="lm-ai-col-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#492510;">
+            <span style="color:#C4581A;display:inline-flex;">${ICONS.spark}</span>
+            ${esc(t(SM, 'AI Notes', 'Ghi chú AI'))} (${notes.length})
+          </span>
+          <button type="button" class="lm-link-btn" data-action="toggle-right-panel" style="color:#825D42;font-size:12px;" title="${esc(t(SM, 'Close Notes', 'Đóng Ghi chú'))}">✕</button>
         </div>
         <div class="lm-ai-col-body">
-          ${ui.rightTab === 'quiz_game' ? renderMiniQuiz(SM, lecture) : notesHtml}
+          ${notesHtml}
         </div>
       </aside>
     `;
@@ -10314,9 +10418,9 @@
     if (SM && SM.state && SM.state.lectureOpenQuizGame) {
       var req = SM.state.lectureOpenQuizGame;
       delete SM.state.lectureOpenQuizGame;
-      ui.rightPanelOpen = true;
-      ui.rightTab = 'quiz_game';
-      if (req.bookId) {
+      ui.mode = 'quiz_game';
+      if (req.bookId && ui.miniQuiz.pool !== req.bookId) {
+        if (window.SMApi && window.SMApi.live) window.SMApi.mqReset();
         ui.miniQuiz.pool = req.bookId;
         ui.miniQuiz.idx = 0;
         ui.miniQuiz.selectedOpt = null;
@@ -10349,6 +10453,8 @@
     var stageBodyHtml = '';
     if (ui.mode === 'quiz') {
       stageBodyHtml = renderUnitQuiz(SM, lecture, unit);
+    } else if (ui.mode === 'quiz_game') {
+      stageBodyHtml = renderQuizGameTab(SM, lecture);
     } else if (ui.mode === 'cram') {
       stageBodyHtml = renderCramDrill(SM, lecture);
     } else if (ui.mode === 'guided') {
@@ -10356,6 +10462,9 @@
     } else {
       stageBodyHtml = renderLessonReader(SM, lecture, unit, lesson);
     }
+
+    var notesCount = lesson ? normalizeNotes(lesson).length : 0;
+    var showNotesPanel = ui.mode === 'lesson' && ui.rightPanelOpen;
 
     container.innerHTML = `
       <div class="lm-root">
@@ -10365,6 +10474,9 @@
             <div class="lm-seg" role="tablist">
               <button type="button" class="lm-seg-btn ${(ui.mode === 'lesson' || ui.mode === 'quiz') ? 'active' : ''}" data-action="back-to-lesson">
                 ${esc(t(SM, 'Lesson', 'Bài học'))}
+              </button>
+              <button type="button" class="lm-seg-btn ${ui.mode === 'quiz_game' ? 'active' : ''}" data-action="open-quiz-game">
+                ${esc(t(SM, 'Quiz Game', 'Đố vui'))}
               </button>
               <button type="button" class="lm-seg-btn ${ui.mode === 'guided' ? 'active' : ''}" data-action="open-guided">
                 ${esc(t(SM, 'Guided', 'Dẫn dắt'))}
@@ -10377,9 +10489,11 @@
               <button type="button" class="${lecture.shared ? 'lm-badge-terra' : 'lm-badge-sage'}" style="cursor:pointer;" data-action="toggle-scope-pill" title="${esc(t(SM, 'Toggle Personal / Shared', 'Đổi Cá nhân / Dùng chung'))}">
                 ${esc(lecture.shared ? t(SM, 'Shared', 'Dùng chung') : t(SM, 'Personal', 'Cá nhân'))}
               </button>
-              <button type="button" class="lm-btn-ghost" style="padding:4px 9px;font-size:11px;" data-action="toggle-right-panel">
-                ${ui.rightPanelOpen ? esc(t(SM, 'Hide Quiz & Notes', 'Ẩn Đố vui')) : esc(t(SM, 'Quiz Game & Notes', 'Mở Đố vui'))}
-              </button>
+              ${ui.mode === 'lesson' ? `
+                <button type="button" class="lm-btn-ghost" style="padding:4px 9px;font-size:11px;" data-action="toggle-right-panel">
+                  ${ui.rightPanelOpen ? esc(t(SM, 'Hide Notes', 'Ẩn Ghi chú')) : esc(t(SM, 'Notes (' + notesCount + ')', 'Ghi chú (' + notesCount + ')'))}
+                </button>
+              ` : ''}
             </div>
           </div>
           ${lecture.rebuiltNotice ? `
@@ -10390,7 +10504,7 @@
           ` : ''}
           <div class="lm-stage-body">
             <div class="lm-stage-main">${stageBodyHtml}</div>
-            ${ui.rightPanelOpen ? renderCompanionPanel(SM, lecture, lesson) : ''}
+            ${showNotesPanel ? renderCompanionPanel(SM, lecture, lesson) : ''}
           </div>
         </section>
         ${renderCreateModal(SM)}
@@ -10398,8 +10512,7 @@
     `;
 
     if (SM && SM.motion) {
-      var modeOrder = { lesson: 0, quiz: 0.5, guided: 1, cram: 2 };
-      var rightOrder = { quiz_game: 0, notes: 1 };
+      var modeOrder = { lesson: 0, quiz: 0.5, quiz_game: 1, guided: 2, cram: 3 };
       var stageMain = container.querySelector('.lm-stage-main');
       var curLessonId = lesson ? lesson.id : null;
       var curMqIdx = ui.miniQuiz ? ui.miniQuiz.idx : null;
@@ -10416,16 +10529,10 @@
         }
       }
 
-      if (ui.rightPanelOpen && !_lmMotion.rightOpen) {
+      if (showNotesPanel && !_lmMotion.rightOpen) {
         var aiCol = container.querySelector('.lm-ai-col');
         if (aiCol) SM.motion.animatePane(aiCol, 'right');
-      } else if (ui.rightPanelOpen && _lmMotion.rightTab && _lmMotion.rightTab !== ui.rightTab) {
-        var aiBody = container.querySelector('.lm-ai-col-body');
-        if (aiBody) {
-          var rDir = (rightOrder[ui.rightTab] || 0) >= (rightOrder[_lmMotion.rightTab] || 0) ? 'right' : 'left';
-          SM.motion.animatePane(aiBody, rDir);
-        }
-      } else if (ui.rightPanelOpen && ui.rightTab === 'quiz_game' && _lmMotion.miniQuizIdx !== null && curMqIdx !== null && _lmMotion.miniQuizIdx !== curMqIdx) {
+      } else if (ui.mode === 'quiz_game' && _lmMotion.miniQuizIdx !== null && curMqIdx !== null && _lmMotion.miniQuizIdx !== curMqIdx) {
         var mqCard = container.querySelector('.lm-mq-card');
         if (mqCard) SM.motion.animatePane(mqCard, 'right');
       }
@@ -10433,7 +10540,7 @@
       _lmMotion.mode = ui.mode;
       _lmMotion.lessonId = curLessonId;
       _lmMotion.rightTab = ui.rightTab;
-      _lmMotion.rightOpen = !!ui.rightPanelOpen;
+      _lmMotion.rightOpen = !!showNotesPanel;
       _lmMotion.miniQuizIdx = curMqIdx;
     }
 
@@ -10788,6 +10895,12 @@
 
       if (action === 'back-to-lesson') {
         ui.mode = 'lesson';
+        render(container, SM);
+        return;
+      }
+
+      if (action === 'open-quiz-game') {
+        ui.mode = 'quiz_game';
         render(container, SM);
         return;
       }
@@ -16109,7 +16222,12 @@
     butlerTab: 'chat', // 'chat' | 'history'
     attachOpen: false,
     notifOpen: false,
+    _prevNotifOpen: false,
+    selectedNotifId: null,
+    notifPrefsOpen: false,
     drawerOpen: false,
+    _prevDrawerOpen: false,
+    lastFocusedEl: null,
     lastNonChatRoute: 'dashboard',
     activeExecution: null, // { chatId, msgId, timer, stopped }
     fullSearch: '',
@@ -17115,25 +17233,48 @@
         </button>
       </div>
 
-      <!-- 2. Notification Bell Popover (with Unified Notification Settings) -->
-      <div class="sm-ntf-popover" data-role="notif-popover" hidden></div>
+      <!-- 2. Centered Notification Modal (Master-Detail + Preferences) -->
+      <div class="sm-ntf-backdrop" data-role="notif-backdrop" hidden>
+        <div class="sm-ntf-modal" id="smNotifModal" data-role="notif-popover" role="dialog" aria-modal="true" aria-label="Notifications" tabindex="-1"></div>
+      </div>
 
-      <!-- 3. Right-Side Frosted Glass Slide-Over Page Settings Drawer -->
-      <div class="sm-drawer-backdrop" data-role="drawer-backdrop" hidden></div>
-      <aside class="sm-drawer" data-role="settings-drawer" aria-hidden="true">
-        <div class="sm-drawer-head">
-          <div class="sm-drawer-title-wrap">
-            <span class="sm-drawer-icon">${ICONS.settings}</span>
-            <h3 class="serif-display sm-drawer-title" data-role="drawer-title">Settings</h3>
+      <!-- 3. Centered Medium-Sized Page Settings Modal -->
+      <div class="sm-drawer-backdrop" data-role="drawer-backdrop" hidden>
+        <aside class="sm-drawer" data-role="settings-drawer" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1" aria-hidden="true">
+          <div class="sm-drawer-head">
+            <div class="sm-drawer-title-wrap">
+              <span class="sm-drawer-icon">${ICONS.settings}</span>
+              <h3 class="serif-display sm-drawer-title" data-role="drawer-title">Settings</h3>
+            </div>
+            <button type="button" class="sm-bt-icon-btn" data-role="drawer-close" title="Close (Esc)">${ICONS.close}</button>
           </div>
-          <button type="button" class="sm-bt-icon-btn" data-role="drawer-close" title="Close">${ICONS.close}</button>
-        </div>
-        <div class="sm-drawer-body" data-role="drawer-body"></div>
-      </aside>
+          <div class="sm-drawer-body" data-role="drawer-body"></div>
+        </aside>
+      </div>
     `;
 
     shellEl.appendChild(root);
     runtime.rootEl = root;
+
+    const restoreModalFocus = () => {
+      const prev = runtime.lastFocusedEl;
+      runtime.lastFocusedEl = null;
+      if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
+        setTimeout(() => prev.focus(), 0);
+      }
+    };
+
+    const closeNotifModal = () => {
+      runtime.notifOpen = false;
+      updateNotificationsDOM(runtime.SM);
+      restoreModalFocus();
+    };
+
+    const closeSettingsModal = () => {
+      runtime.drawerOpen = false;
+      updateDrawerDOM(runtime.SM);
+      restoreModalFocus();
+    };
 
     // Bind persistent events on root
     const pill = root.querySelector('[data-role="butler-pill"]');
@@ -17144,6 +17285,7 @@
     const panel = root.querySelector('[data-role="butler-panel"]');
     const drawerClose = root.querySelector('[data-role="drawer-close"]');
     const drawerBackdrop = root.querySelector('[data-role="drawer-backdrop"]');
+    const notifBackdrop = root.querySelector('[data-role="notif-backdrop"]');
 
     pill.addEventListener('click', () => {
       runtime.butlerOpen = !runtime.butlerOpen;
@@ -17181,77 +17323,134 @@
       handleButlerDelegatedClick(e, runtime.SM, panel);
     });
 
-    drawerClose.addEventListener('click', () => {
-      runtime.drawerOpen = false;
-      updateDrawerDOM(runtime.SM);
-    });
-    drawerBackdrop.addEventListener('click', () => {
-      runtime.drawerOpen = false;
-      updateDrawerDOM(runtime.SM);
-    });
+    // Lock background interaction while Settings or Notification modals are open
+    const blockBehind = (backdropEl, closeFn) => {
+      backdropEl.addEventListener('click', (e) => {
+        if (e.target === backdropEl) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeFn();
+        }
+      });
+      backdropEl.addEventListener('pointerdown', (e) => {
+        if (e.target === backdropEl) e.stopPropagation();
+      });
+      backdropEl.addEventListener('wheel', (e) => {
+        if (e.target === backdropEl) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, { passive: false });
+    };
 
-    // Notification popover delegated events
+    drawerClose.addEventListener('click', closeSettingsModal);
+    blockBehind(drawerBackdrop, closeSettingsModal);
+    blockBehind(notifBackdrop, closeNotifModal);
+
+    // Notification modal delegated events
     const notifPop = root.querySelector('[data-role="notif-popover"]');
+    const markRead = (nid) => {
+      if (window.SMApi && typeof window.SMApi.markNotificationRead === 'function') {
+        window.SMApi.markNotificationRead(nid);
+      } else {
+        const st = ensureState(runtime.SM);
+        const n = st.notifications.find(x => x.id === nid);
+        if (n) { n.read = true; n.unread = false; }
+        if (runtime.SM && typeof runtime.SM._updateHeaderBadges === 'function') runtime.SM._updateHeaderBadges();
+      }
+    };
+    const markUnread = (nid) => {
+      if (window.SMApi && typeof window.SMApi.markNotificationUnread === 'function') {
+        window.SMApi.markNotificationUnread(nid);
+      } else {
+        const st = ensureState(runtime.SM);
+        const n = st.notifications.find(x => x.id === nid);
+        if (n) { n.read = false; n.unread = true; }
+        if (runtime.SM && typeof runtime.SM._updateHeaderBadges === 'function') runtime.SM._updateHeaderBadges();
+      }
+    };
+    const deleteNotif = (nid) => {
+      const st = ensureState(runtime.SM);
+      const idx = st.notifications.findIndex(x => x.id === nid);
+      if (window.SMApi && typeof window.SMApi.deleteNotification === 'function') {
+        window.SMApi.deleteNotification(nid);
+      } else {
+        st.notifications = st.notifications.filter(x => x.id !== nid);
+        if (runtime.SM && typeof runtime.SM._updateHeaderBadges === 'function') runtime.SM._updateHeaderBadges();
+      }
+      if (runtime.selectedNotifId === nid) {
+        const next = st.notifications[idx] || st.notifications[idx - 1] || st.notifications[0] || null;
+        runtime.selectedNotifId = next ? next.id : null;
+      }
+    };
+
     notifPop.addEventListener('click', (e) => {
       const st = ensureState(runtime.SM);
       const routeBtn = e.target.closest('[data-ntf-route]');
       if (routeBtn) {
         e.stopPropagation();
         const route = routeBtn.getAttribute('data-ntf-route');
-        const parentItem = routeBtn.closest('[data-ntf-id]');
-        if (parentItem) {
-          const nid = parentItem.getAttribute('data-ntf-id');
-          const n = st.notifications.find(x => x.id === nid);
-          if (n) { n.read = true; n.unread = false; }
-        }
-        runtime.notifOpen = false;
-        updateNotificationsDOM(runtime.SM);
-        if (runtime.SM && typeof runtime.SM._updateHeaderBadges === 'function') {
-          runtime.SM._updateHeaderBadges();
-        }
+        const nid = routeBtn.getAttribute('data-ntf-route-id') || runtime.selectedNotifId;
+        if (nid) markRead(nid);
+        closeNotifModal();
         if (route && runtime.SM && typeof runtime.SM.navigate === 'function') {
           runtime.SM.navigate(route);
         }
         return;
       }
-      const detailBtn = e.target.closest('[data-ntf-toggle-detail]');
-      if (detailBtn) {
+      const actBtn = e.target.closest('[data-ntf-action]');
+      if (actBtn) {
         e.stopPropagation();
-        const nid = detailBtn.getAttribute('data-ntf-toggle-detail');
-        const n = st.notifications.find(x => x.id === nid);
-        if (n) {
-          n.expanded = !n.expanded;
+        const act = actBtn.getAttribute('data-ntf-action');
+        if (act === 'close') {
+          closeNotifModal();
+          return;
+        }
+        if (act === 'mark-all') {
+          if (window.SMApi && typeof window.SMApi.markAllNotificationsRead === 'function') {
+            window.SMApi.markAllNotificationsRead();
+          } else {
+            st.notifications.forEach(n => { n.read = true; n.unread = false; });
+            if (runtime.SM && typeof runtime.SM._updateHeaderBadges === 'function') runtime.SM._updateHeaderBadges();
+          }
           updateNotificationsDOM(runtime.SM);
+          return;
         }
-        return;
-      }
-      const markAll = e.target.closest('[data-ntf-action="mark-all"]');
-      if (markAll) {
-        st.notifications.forEach(n => { n.read = true; n.unread = false; });
-        updateNotificationsDOM(runtime.SM);
-        if (runtime.SM && typeof runtime.SM._updateHeaderBadges === 'function') {
-          runtime.SM._updateHeaderBadges();
+        if (act === 'toggle-prefs') {
+          runtime.notifPrefsOpen = !runtime.notifPrefsOpen;
+          updateNotificationsDOM(runtime.SM);
+          return;
         }
-        return;
-      }
-      const closeNtf = e.target.closest('[data-ntf-action="close"]');
-      if (closeNtf) {
-        runtime.notifOpen = false;
-        updateNotificationsDOM(runtime.SM);
-        return;
+        if (act === 'toggle-read') {
+          const nid = actBtn.getAttribute('data-ntf-target') || runtime.selectedNotifId;
+          const n = st.notifications.find(x => x.id === nid);
+          if (n) {
+            const currentlyRead = n.read === true || n.unread === false;
+            if (currentlyRead) markUnread(nid);
+            else markRead(nid);
+            updateNotificationsDOM(runtime.SM);
+          }
+          return;
+        }
+        if (act === 'delete') {
+          const nid = actBtn.getAttribute('data-ntf-target') || runtime.selectedNotifId;
+          if (nid) {
+            deleteNotif(nid);
+            updateNotificationsDOM(runtime.SM);
+          }
+          return;
+        }
       }
       const item = e.target.closest('[data-ntf-id]');
       if (item) {
         const id = item.getAttribute('data-ntf-id');
+        runtime.selectedNotifId = id;
+        runtime.notifPrefsOpen = false;
         const n = st.notifications.find(x => x.id === id);
-        if (n && (n.unread !== false || !n.read)) {
-          n.read = true;
-          n.unread = false;
-          updateNotificationsDOM(runtime.SM);
-          if (runtime.SM && typeof runtime.SM._updateHeaderBadges === 'function') {
-            runtime.SM._updateHeaderBadges();
-          }
+        if (n && (n.unread !== false && !n.read)) {
+          markRead(id);
         }
+        updateNotificationsDOM(runtime.SM);
       }
     });
 
@@ -17266,22 +17465,50 @@
         if (chk.checked) st.butlerPrefs.proactiveDismissed = false;
         updateFloatingButlerDOM(runtime.SM);
       }
+      if (window.SMApi && typeof window.SMApi.updateNotificationPrefs === 'function') {
+        window.SMApi.updateNotificationPrefs(st.notifSettings);
+      }
     });
 
-    // Escape key closes drawer or notification popover
+    // Escape key closes modal + Tab focus trap keeps keyboard strictly inside open modal
     if (!window.__smBsKeyBound) {
       window.__smBsKeyBound = true;
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && runtime.SM) {
-          if (runtime.drawerOpen) {
-            runtime.drawerOpen = false;
-            updateDrawerDOM(runtime.SM);
-          } else if (runtime.notifOpen) {
-            runtime.notifOpen = false;
-            updateNotificationsDOM(runtime.SM);
+        if (!runtime.SM || (!runtime.drawerOpen && !runtime.notifOpen)) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (runtime.drawerOpen) closeSettingsModal();
+          else if (runtime.notifOpen) closeNotifModal();
+          return;
+        }
+        if (e.key === 'Tab' && runtime.rootEl) {
+          const dialog = runtime.drawerOpen
+            ? runtime.rootEl.querySelector('[data-role="settings-drawer"]')
+            : runtime.rootEl.querySelector('[data-role="notif-popover"]');
+          if (!dialog) return;
+          const focusables = Array.from(dialog.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+            .filter(el => el.offsetParent !== null);
+          if (!focusables.length) {
+            e.preventDefault();
+            dialog.focus();
+            return;
+          }
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey) {
+            if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else {
+            if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+              e.preventDefault();
+              first.focus();
+            }
           }
         }
-      });
+      }, true);
     }
   }
 
@@ -17387,23 +17614,139 @@
   function updateNotificationsDOM(SM) {
     if (!runtime.rootEl) return;
     const st = ensureState(SM);
+    const backdrop = runtime.rootEl.querySelector('[data-role="notif-backdrop"]');
     const pop = runtime.rootEl.querySelector('[data-role="notif-popover"]');
+    if (!backdrop || !pop) return;
+
     const wasNotifOpen = !!runtime._prevNotifOpen;
-    pop.hidden = !runtime.notifOpen;
+    backdrop.hidden = !runtime.notifOpen;
     runtime._prevNotifOpen = !!runtime.notifOpen;
-    if (!runtime.notifOpen) return;
-    if (!wasNotifOpen && SM && SM.motion) {
-      SM.motion.animatePane(pop, 'spring');
+    if (!runtime.notifOpen) {
+      pop.classList.remove('is-animating');
+      return;
+    }
+
+    const prevSidebar = pop.querySelector('.sm-ntf-sidebar');
+    const prevScrollTop = prevSidebar ? prevSidebar.scrollTop : 0;
+
+    if (!wasNotifOpen) {
+      runtime.lastFocusedEl = document.activeElement;
+      runtime.notifPrefsOpen = false;
+      pop.classList.remove('is-animating');
+      void pop.offsetWidth;
+      pop.classList.add('is-animating');
     }
 
     const isRead = (n) => n.read === true || n.unread === false;
     const unread = st.notifications.filter(n => !isRead(n)).length;
     const catClass = (cat) => {
-      if (cat === 'deadline') return 'is-rust';
-      if (cat === 'replan') return 'is-terra';
-      if (cat === 'rebuild' || cat === 'lecture') return 'is-sage';
+      if (cat === 'deadline' || cat === 'deadline_alert' || cat === 'deadline_risk') return 'is-rust';
+      if (cat === 'replan' || cat === 'plan_changed') return 'is-terra';
+      if (cat === 'rebuild' || cat === 'lecture' || cat === 'review_due' || cat === 'file_ready') return 'is-sage';
       return 'is-amber';
     };
+
+    if (!st.notifications.some(n => n.id === runtime.selectedNotifId)) {
+      runtime.selectedNotifId = st.notifications[0] ? st.notifications[0].id : null;
+    }
+    const selected = st.notifications.find(n => n.id === runtime.selectedNotifId) || null;
+
+    const sidebarItemsHtml = st.notifications.length === 0
+      ? `<div class="sm-bt-empty">${esc(t(SM, 'All caught up!', 'Không có thông báo mới!'))}</div>`
+      : st.notifications.map(n => {
+          const readCls = isRead(n) ? 'is-read' : 'is-unread';
+          const selCls = selected && selected.id === n.id && !runtime.notifPrefsOpen ? 'is-selected' : '';
+          const titleText = n.title ? t(SM, n.title, n.titleVi) : t(SM, n.text, n.textVi);
+          const bodyText = t(SM, n.text, n.textVi);
+          return `
+            <button type="button" class="sm-ntf-list-item ${readCls} ${selCls}" data-ntf-id="${esc(n.id)}">
+              <span class="sm-ntf-dot ${catClass(n.category || n.kind)}"></span>
+              <span class="sm-ntf-list-main">
+                <span class="sm-ntf-list-title">${esc(titleText)}</span>
+                <span class="sm-ntf-list-preview">${esc(bodyText)}</span>
+                <span class="sm-ntf-list-meta">
+                  <span>${esc(n.time || t(SM, 'Just now', 'Vừa xong'))}</span>
+                  ${!isRead(n) ? `<span class="sm-ntf-unread-dot" title="${esc(t(SM, 'Unread', 'Chưa đọc'))}"></span>` : ''}
+                </span>
+              </span>
+            </button>`;
+        }).join('');
+
+    let detailHtml = '';
+    if (runtime.notifPrefsOpen) {
+      detailHtml = `
+        <div class="sm-ntf-prefs-pane">
+          <div class="sm-ntf-detail-top">
+            <h4 class="serif-display sm-ntf-detail-title">${esc(t(SM, 'Notification Preferences', 'Cài đặt thông báo'))}</h4>
+            <button type="button" class="sm-ntf-fn-btn" data-ntf-action="toggle-prefs">${esc(t(SM, '← Back to messages', '← Quay lại tin nhắn'))}</button>
+          </div>
+          <div class="sm-ntf-prefs-list">
+            <label class="sm-toggle-row">
+              <span>${esc(t(SM, 'Deadline Rule Warnings', 'Cảnh báo quy tắc hạn nộp'))}</span>
+              <input type="checkbox" class="sm-switch" data-ntf-setting="deadlineWarnings" ${st.notifSettings.deadlineWarnings ? 'checked' : ''} />
+            </label>
+            <label class="sm-toggle-row">
+              <span>${esc(t(SM, 'Auto-Replan Moves', 'Thông báo tự động xếp lại lịch'))}</span>
+              <input type="checkbox" class="sm-switch" data-ntf-setting="autoReplan" ${st.notifSettings.autoReplan ? 'checked' : ''} />
+            </label>
+            <label class="sm-toggle-row">
+              <span>${esc(t(SM, 'Lecture Rebuilds', 'Cập nhật dựng lại bài giảng'))}</span>
+              <input type="checkbox" class="sm-switch" data-ntf-setting="lectureRebuilds" ${st.notifSettings.lectureRebuilds ? 'checked' : ''} />
+            </label>
+            <label class="sm-toggle-row">
+              <span>${esc(t(SM, 'Butler Suggestions', 'Gợi ý chủ động từ Butler'))}</span>
+              <input type="checkbox" class="sm-switch" data-ntf-setting="butlerSuggestions" ${st.notifSettings.butlerSuggestions ? 'checked' : ''} />
+            </label>
+          </div>
+        </div>`;
+    } else if (!selected) {
+      detailHtml = `
+        <div class="sm-ntf-empty-detail">
+          <span class="sm-ntf-empty-ico">${ICONS.bell}</span>
+          <div class="sm-ntf-empty-title">${esc(t(SM, 'No notification selected', 'Chưa chọn thông báo'))}</div>
+          <div class="sm-ntf-empty-sub">${esc(t(SM, 'Pick a message from the left list to read its full content.', 'Chọn một thông báo ở danh sách bên trái để xem nội dung chi tiết.'))}</div>
+        </div>`;
+    } else {
+      const selRead = isRead(selected);
+      const tagText = selected.tag ? t(SM, selected.tag, selected.tagVi) : (selected.category || selected.kind || '');
+      const titleText = selected.title ? t(SM, selected.title, selected.titleVi) : t(SM, 'Notification', 'Thông báo');
+      const bodyText = t(SM, selected.text, selected.textVi);
+      const detailText = selected.details ? t(SM, selected.details, selected.detailsVi) : '';
+      const actLabel = selected.actionRoute ? t(SM, selected.actionLabel || 'Open', selected.actionLabelVi || 'Mở') : '';
+      detailHtml = `
+        <div class="sm-ntf-detail-head">
+          <div class="sm-ntf-detail-badges">
+            <span class="sm-ntf-dot ${catClass(selected.category || selected.kind)}" style="margin-top:0;"></span>
+            ${tagText ? `<span class="sm-ntf-tag" style="margin-bottom:0;">${esc(tagText)}</span>` : ''}
+            <span class="sm-ntf-status-pill ${selRead ? 'is-read' : 'is-unread'}">
+              ${esc(selRead ? t(SM, 'Read', 'Đã đọc') : t(SM, 'Unread', 'Chưa đọc'))}
+            </span>
+          </div>
+          <span class="sm-ntf-item-time" style="margin-top:0;">${esc(selected.time || t(SM, 'Just now', 'Vừa xong'))}</span>
+        </div>
+
+        <h4 class="serif-display sm-ntf-detail-title">${esc(titleText)}</h4>
+
+        <div class="sm-ntf-detail-actions">
+          <button type="button" class="sm-ntf-fn-btn" data-ntf-action="toggle-read" data-ntf-target="${esc(selected.id)}">
+            ${ICONS.check}
+            <span>${esc(selRead ? t(SM, 'Mark unread', 'Đánh dấu chưa đọc') : t(SM, 'Mark read', 'Đánh dấu đã đọc'))}</span>
+          </button>
+          <button type="button" class="sm-ntf-fn-btn is-danger" data-ntf-action="delete" data-ntf-target="${esc(selected.id)}">
+            ${ICONS.trash}
+            <span>${esc(t(SM, 'Delete', 'Xóa'))}</span>
+          </button>
+          ${selected.actionRoute ? `
+            <button type="button" class="sm-ntf-fn-btn is-primary" data-ntf-route="${esc(selected.actionRoute)}" data-ntf-route-id="${esc(selected.id)}">
+              <span>${esc(actLabel)} →</span>
+            </button>
+          ` : ''}
+        </div>
+
+        <div class="sm-ntf-detail-body">${esc(bodyText)}</div>
+        ${detailText && detailText !== bodyText ? `<div class="sm-ntf-details">${esc(detailText)}</div>` : ''}
+      `;
+    }
 
     pop.innerHTML = `
       <div class="sm-ntf-head">
@@ -17413,61 +17756,28 @@
           ${unread > 0 ? `<span class="sm-bt-badge sm-bt-badge-warm">${unread} ${esc(t(SM, 'new', 'mới'))}</span>` : ''}
         </div>
         <div class="sm-ntf-head-right">
-          <button type="button" class="sm-ntf-link" data-ntf-action="mark-all">${esc(t(SM, 'Mark all read', 'Đánh dấu đã đọc'))}</button>
-          <button type="button" class="sm-bt-icon-btn" data-ntf-action="close">${ICONS.close}</button>
+          ${unread > 0 ? `<button type="button" class="sm-ntf-link" data-ntf-action="mark-all">${esc(t(SM, 'Mark all read', 'Đánh dấu đã đọc'))}</button>` : ''}
+          <button type="button" class="sm-ntf-fn-btn ${runtime.notifPrefsOpen ? 'is-active' : ''}" data-ntf-action="toggle-prefs" title="${esc(t(SM, 'Notification Preferences', 'Cài đặt thông báo'))}">
+            ${ICONS.settings}
+            <span>${esc(t(SM, 'Preferences', 'Tùy chọn'))}</span>
+          </button>
+          <button type="button" class="sm-bt-icon-btn" data-ntf-action="close" title="${esc(t(SM, 'Close (Esc)', 'Đóng (Esc)'))}">${ICONS.close}</button>
         </div>
       </div>
 
-      <div class="sm-ntf-list">
-        ${st.notifications.length === 0
-          ? `<div class="sm-bt-empty">${esc(t(SM, 'All caught up!', 'Không có thông báo mới!'))}</div>`
-          : st.notifications.slice(0, 8).map(n => {
-              const readCls = isRead(n) ? 'is-read' : '';
-              const tagText = n.tag ? t(SM, n.tag, n.tagVi) : '';
-              const titleText = n.title ? t(SM, n.title, n.titleVi) : '';
-              const bodyText = t(SM, n.text, n.textVi);
-              const detailText = n.details ? t(SM, n.details, n.detailsVi) : '';
-              const actLabel = n.actionRoute ? t(SM, n.actionLabel || 'Open', n.actionLabelVi || 'Mở') : '';
-              return `
-            <div class="sm-ntf-item ${readCls}" data-ntf-id="${esc(n.id)}">
-              <span class="sm-ntf-dot ${catClass(n.category || n.kind)}"></span>
-              <div class="sm-ntf-item-body">
-                ${tagText ? `<span class="sm-ntf-tag">${esc(tagText)}</span>` : ''}
-                ${titleText ? `<div class="sm-ntf-item-title">${esc(titleText)}</div>` : ''}
-                <div class="sm-ntf-item-text">${esc(bodyText)}</div>
-                ${detailText && n.expanded ? `<div class="sm-ntf-details">${esc(detailText)}</div>` : ''}
-                ${(n.actionRoute || detailText) ? `
-                  <div class="sm-ntf-actions">
-                    ${n.actionRoute ? `<button type="button" class="sm-ntf-act-btn" data-ntf-route="${esc(n.actionRoute)}">${esc(actLabel)} →</button>` : ''}
-                    ${detailText ? `<button type="button" class="sm-ntf-detail-btn" data-ntf-toggle-detail="${esc(n.id)}">${esc(n.expanded ? t(SM, 'Hide details', 'Thu gọn') : t(SM, 'Details', 'Chi tiết'))}</button>` : ''}
-                  </div>
-                ` : ''}
-                <div class="sm-ntf-item-time">${esc(n.time || 'Just now')}</div>
-              </div>
-            </div>`;
-            }).join('')}
-      </div>
-
-      <div class="sm-ntf-settings">
-        <div class="sm-ntf-settings-head">${esc(t(SM, 'Notification Settings', 'Cài đặt thông báo'))}</div>
-        <label class="sm-toggle-row">
-          <span>Deadline Rule Warnings</span>
-          <input type="checkbox" class="sm-switch" data-ntf-setting="deadlineWarnings" ${st.notifSettings.deadlineWarnings ? 'checked' : ''} />
-        </label>
-        <label class="sm-toggle-row">
-          <span>Auto-Replan Moves</span>
-          <input type="checkbox" class="sm-switch" data-ntf-setting="autoReplan" ${st.notifSettings.autoReplan ? 'checked' : ''} />
-        </label>
-        <label class="sm-toggle-row">
-          <span>Lecture Rebuilds</span>
-          <input type="checkbox" class="sm-switch" data-ntf-setting="lectureRebuilds" ${st.notifSettings.lectureRebuilds ? 'checked' : ''} />
-        </label>
-        <label class="sm-toggle-row">
-          <span>Butler Suggestions</span>
-          <input type="checkbox" class="sm-switch" data-ntf-setting="butlerSuggestions" ${st.notifSettings.butlerSuggestions ? 'checked' : ''} />
-        </label>
+      <div class="sm-ntf-split">
+        <div class="sm-ntf-sidebar" role="listbox" aria-label="${esc(t(SM, 'Notification messages', 'Danh sách thông báo'))}">
+          ${sidebarItemsHtml}
+        </div>
+        <div class="sm-ntf-detail">
+          ${detailHtml}
+        </div>
       </div>
     `;
+
+    const nextSidebar = pop.querySelector('.sm-ntf-sidebar');
+    if (nextSidebar && prevScrollTop > 0) nextSidebar.scrollTop = prevScrollTop;
+    if (!wasNotifOpen) setTimeout(() => pop.focus(), 0);
   }
 
   function updateDrawerDOM(SM) {
@@ -17478,13 +17788,28 @@
     const titleEl = runtime.rootEl.querySelector('[data-role="drawer-title"]');
     const bodyEl = runtime.rootEl.querySelector('[data-role="drawer-body"]');
 
+    const wasDrawerOpen = !!runtime._prevDrawerOpen;
     drawer.classList.toggle('is-open', runtime.drawerOpen);
     drawer.setAttribute('aria-hidden', runtime.drawerOpen ? 'false' : 'true');
     backdrop.hidden = !runtime.drawerOpen;
-    if (!runtime.drawerOpen) return;
+    runtime._prevDrawerOpen = !!runtime.drawerOpen;
+    if (!runtime.drawerOpen) {
+      drawer.classList.remove('is-animating');
+      return;
+    }
+
+    const prevScrollTop = wasDrawerOpen ? bodyEl.scrollTop : 0;
+    if (!wasDrawerOpen) {
+      runtime.lastFocusedEl = document.activeElement;
+      drawer.classList.remove('is-animating');
+      void drawer.offsetWidth;
+      drawer.classList.add('is-animating');
+    }
 
     const route = st.activeRoute || 'dashboard';
-    titleEl.textContent = `Settings — ${getRouteLabel(SM)}`;
+    titleEl.textContent = `${t(SM, 'Settings', 'Cài đặt')} — ${getRouteLabel(SM)}`;
+    bodyEl.onclick = null;
+    bodyEl.onchange = null;
     bodyEl.innerHTML = '';
 
     // Delegate to active module's renderSettings(bodyEl, SM)
@@ -17578,6 +17903,9 @@
       }
       bodyEl.appendChild(globalSec);
     }
+
+    if (prevScrollTop > 0) bodyEl.scrollTop = prevScrollTop;
+    if (!wasDrawerOpen) setTimeout(() => drawer.focus(), 0);
   }
 
   /* --------------------------------------------------------------------------
@@ -18204,7 +18532,7 @@
       position: absolute;
       inset: 0;
       pointer-events: none;
-      z-index: 60;
+      z-index: 80;
       font-family: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
       color: #492510;
       font-size: 12.5px;
@@ -18893,39 +19221,67 @@
     }
     .sm-bt-send-btn:hover { background: #D15B16; }
 
-    /* 2. Notification Bell Popover */
-    .sm-ntf-popover {
+    @keyframes smBackdropIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes smModalPopIn {
+      0%   { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.91); }
+      68%  { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.012); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+
+    /* 2. Centered Medium-Sized Notification Modal (Master-Detail) */
+    .sm-ntf-backdrop,
+    .sm-drawer-backdrop {
       pointer-events: auto;
       position: absolute;
-      top: 56px;
-      right: 16px;
-      width: 340px;
-      max-width: calc(100% - 32px);
-      max-height: calc(100% - 76px);
+      inset: 0;
+      z-index: 85;
+      background: rgba(54, 28, 12, 0.36);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overscroll-behavior: contain;
+      animation: smBackdropIn 180ms ease both;
+    }
+    .sm-ntf-backdrop[hidden],
+    .sm-drawer-backdrop[hidden] { display: none !important; }
+
+    .sm-ntf-modal {
+      pointer-events: auto;
+      width: min(760px, calc(100% - 36px));
+      height: min(520px, calc(100% - 48px));
       display: flex;
       flex-direction: column;
-      background: rgba(255, 251, 246, 0.95);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(255, 251, 246, 0.98);
       border: 1px solid #DBC2A8;
-      border-radius: 14px;
-      box-shadow: 0 18px 40px rgba(73, 37, 16, 0.18);
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(54, 28, 12, 0.28);
       overflow: hidden;
-      z-index: 65;
+      outline: none;
     }
-    .sm-ntf-popover[hidden] { display: none !important; }
+    .sm-ntf-modal.is-animating,
+    .sm-drawer.is-animating {
+      animation: smModalPopIn 280ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+    }
     .sm-ntf-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
+      gap: 10px;
+      padding: 12px 16px;
       background: #FAF3EA;
       border-bottom: 1px solid #DBC2A8;
+      flex-shrink: 0;
     }
-    .sm-ntf-title-row { display: flex; align-items: center; gap: 7px; }
+    .sm-ntf-title-row { display: flex; align-items: center; gap: 8px; }
     .sm-ntf-bell { color: #C4581A; display: inline-flex; }
-    .sm-ntf-title { font-size: 14px; font-weight: 700; }
-    .sm-ntf-head-right { display: flex; align-items: center; gap: 6px; }
+    .sm-ntf-title { font-size: 15px; font-weight: 700; color: #492510; }
+    .sm-ntf-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .sm-ntf-link {
       border: none;
       background: transparent;
@@ -18936,26 +19292,207 @@
     }
     .sm-ntf-link:hover { text-decoration: underline; }
 
-    .sm-ntf-list {
+    .sm-ntf-split {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+    .sm-ntf-sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: #FAF3EA;
+      border-right: 1px solid #DBC2A8;
       overflow-y: auto;
-      max-height: 290px;
-      padding: 6px;
+      padding: 8px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
-    .sm-ntf-item {
+    .sm-ntf-list-item {
+      width: 100%;
+      text-align: left;
       display: flex;
-      gap: 9px;
-      padding: 8px 9px;
-      border-radius: 9px;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
       background: #FFFBF6;
-      border: 1px solid #EDE2D5;
       cursor: pointer;
+      color: #492510;
+      transition: background 140ms ease, border-color 140ms ease;
     }
-    .sm-ntf-item:hover { background: #FFF1E2; }
-    .sm-ntf-item.is-read { opacity: 0.72; background: transparent; }
-    .sm-ntf-item-body { flex: 1; min-width: 0; }
+    .sm-ntf-list-item:hover { background: #FFF1E2; border-color: #ECC49B; }
+    .sm-ntf-list-item.is-read { opacity: 0.78; background: transparent; }
+    .sm-ntf-list-item.is-selected {
+      opacity: 1;
+      background: #FFF1E2;
+      border-color: #E86F24;
+      box-shadow: inset 3px 0 0 #E86F24;
+    }
+    .sm-ntf-list-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .sm-ntf-list-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #492510;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sm-ntf-list-item.is-read .sm-ntf-list-title { font-weight: 600; color: #6B4226; }
+    .sm-ntf-list-preview {
+      font-size: 11px;
+      color: #825D42;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .sm-ntf-list-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #825D42;
+      margin-top: 2px;
+    }
+    .sm-ntf-unread-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #E86F24;
+      flex-shrink: 0;
+    }
+
+    .sm-ntf-detail {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      padding: 18px 20px;
+      background: #FFFBF6;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sm-ntf-detail-head,
+    .sm-ntf-detail-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .sm-ntf-detail-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .sm-ntf-status-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid #DBC2A8;
+      background: #F3EADF;
+      color: #6B4226;
+    }
+    .sm-ntf-status-pill.is-unread {
+      background: #FFF1E2;
+      border-color: #ECC49B;
+      color: #C4581A;
+    }
+    .sm-ntf-detail-title {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.3;
+      color: #492510;
+    }
+    .sm-ntf-detail-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #EDE2D5;
+    }
+    .sm-ntf-fn-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid #DBC2A8;
+      background: #FAF3EA;
+      color: #6B4226;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .sm-ntf-fn-btn:hover,
+    .sm-ntf-fn-btn.is-active {
+      background: #FFF1E2;
+      border-color: #E86F24;
+      color: #C4581A;
+    }
+    .sm-ntf-fn-btn.is-primary {
+      background: #FFF1E2;
+      border-color: #ECC49B;
+      color: #C4581A;
+    }
+    .sm-ntf-fn-btn.is-primary:hover {
+      background: #E86F24;
+      border-color: #C4581A;
+      color: #FFFBF6;
+    }
+    .sm-ntf-fn-btn.is-danger:hover {
+      background: #FEE2E2;
+      border-color: #F3B3B3;
+      color: #B91C1C;
+    }
+    .sm-ntf-detail-body {
+      font-size: 13px;
+      color: #492510;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .sm-ntf-prefs-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .sm-ntf-prefs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #FAF3EA;
+      border: 1px solid #DBC2A8;
+    }
+    .sm-ntf-empty-detail {
+      margin: auto;
+      text-align: center;
+      max-width: 280px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: #825D42;
+    }
+    .sm-ntf-empty-ico { color: #C4581A; opacity: 0.75; }
+    .sm-ntf-empty-title { font-size: 14px; font-weight: 700; color: #492510; }
+    .sm-ntf-empty-sub { font-size: 12px; line-height: 1.45; }
+
     .sm-ntf-dot {
       width: 8px;
       height: 8px;
@@ -18980,64 +19517,17 @@
       border-radius: 999px;
       margin-bottom: 3px;
     }
-    .sm-ntf-item-title { font-weight: 700; font-size: 11.5px; color: #492510; }
-    .sm-ntf-item-text { font-size: 11.5px; color: #6B4226; line-height: 1.35; margin-top: 1px; }
     .sm-ntf-details {
-      margin-top: 6px;
-      padding: 6px 8px;
-      border-radius: 7px;
+      margin-top: 4px;
+      padding: 10px 12px;
+      border-radius: 9px;
       background: #F3EADF;
       border: 1px solid #E2CEB9;
-      font-size: 11px;
+      font-size: 12px;
       color: #5A351C;
-      line-height: 1.4;
+      line-height: 1.5;
     }
-    .sm-ntf-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 6px;
-      flex-wrap: wrap;
-    }
-    .sm-ntf-act-btn {
-      border: 1px solid #ECC49B;
-      background: #FFF1E2;
-      color: #C4581A;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-    .sm-ntf-act-btn:hover { background: #FDE5CC; border-color: #E86F24; }
-    .sm-ntf-detail-btn {
-      border: 1px solid rgba(176, 134, 98, 0.36);
-      background: #FAF3EA;
-      color: #6B4226;
-      font-size: 10.5px;
-      font-weight: 600;
-      padding: 3px 7px;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-    .sm-ntf-detail-btn:hover { background: #FFF1E2; color: #492510; }
     .sm-ntf-item-time { font-size: 10.5px; color: #825D42; margin-top: 3px; }
-
-    .sm-ntf-settings {
-      padding: 10px 12px 12px;
-      background: #F3EADF;
-      border-top: 1px solid #DBC2A8;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-    .sm-ntf-settings-head {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: #825D42;
-    }
 
     /* Toggle Switch */
     .sm-toggle-row {
@@ -19079,51 +19569,37 @@
     .sm-switch-lg::after { width: 19px; height: 19px; }
     .sm-switch-lg:checked::after { transform: translateX(19px); }
 
-    /* 3. Right-Side Frosted Glass Slide-Over Page Settings Drawer */
-    .sm-drawer-backdrop {
-      pointer-events: auto;
-      position: absolute;
-      inset: 0;
-      background: rgba(73, 37, 16, 0.18);
-      z-index: 66;
-    }
-    .sm-drawer-backdrop[hidden] { display: none !important; }
-
+    /* 3. Centered Medium-Sized Page Settings Modal */
     .sm-drawer {
       pointer-events: auto;
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: 340px;
-      max-width: 90%;
-      background: rgba(255, 251, 246, 0.92);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-left: 1px solid #DBC2A8;
-      box-shadow: -14px 0 36px rgba(73, 37, 16, 0.16);
+      width: min(640px, calc(100% - 36px));
+      max-height: min(560px, calc(100% - 48px));
+      background: rgba(255, 251, 246, 0.98);
+      border: 1px solid #DBC2A8;
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(54, 28, 12, 0.28);
       display: flex;
       flex-direction: column;
-      transform: translateX(100%);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-      z-index: 67;
+      overflow: hidden;
+      outline: none;
     }
-    .sm-drawer.is-open { transform: translateX(0); }
     .sm-drawer-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 13px 15px;
+      padding: 13px 16px;
       background: #FAF3EA;
       border-bottom: 1px solid #DBC2A8;
+      flex-shrink: 0;
     }
     .sm-drawer-title-wrap { display: flex; align-items: center; gap: 8px; }
     .sm-drawer-icon { color: #C4581A; display: inline-flex; }
     .sm-drawer-title { margin: 0; font-size: 15px; color: #492510; }
     .sm-drawer-body {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      padding: 14px 15px;
+      padding: 16px 18px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -19139,6 +19615,22 @@
     }
     .sm-drawer-sec-title { font-weight: 700; font-size: 12.5px; color: #492510; }
     .sm-drawer-hint { margin: 0; font-size: 11.5px; color: #825D42; }
+
+    @media (max-width: 640px) {
+      .sm-ntf-split { flex-direction: column; }
+      .sm-ntf-sidebar {
+        width: 100%;
+        max-height: 175px;
+        border-right: none;
+        border-bottom: 1px solid #DBC2A8;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sm-ntf-backdrop, .sm-drawer-backdrop,
+      .sm-ntf-modal.is-animating, .sm-drawer.is-animating {
+        animation: none !important;
+      }
+    }
   `;
 
   const CHAT_FULL_CSS = `
@@ -19911,15 +20403,7 @@
         btn.addEventListener("click", () => window.SM.navigate(btn.dataset.route));
       });
 
-      // Notification Bell (holds unified Notification Settings)
-      document.getElementById("notifBellBtn").addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (window.SM_MODULES.butler_settings && window.SM_MODULES.butler_settings.toggleNotifications) {
-          window.SM_MODULES.butler_settings.toggleNotifications(window.SM);
-        }
-      });
-
-      // Settings Button (opens right-side slide-over drawer)
+      // Settings Button (opens centered Settings modal)
       document.getElementById("pageSettingsBtn").addEventListener("click", (e) => {
         e.stopPropagation();
         window.SM.openPageSettings();
