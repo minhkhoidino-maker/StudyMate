@@ -15775,7 +15775,7 @@
       };
     }
 
-    if (!Array.isArray(st.notifications) || st.notifications.length === 0) {
+    if (!(window.SMApi && window.SMApi.live) && (!Array.isArray(st.notifications) || st.notifications.length === 0)) {
       st.notifications = [
         {
           id: 'ntf_1',
@@ -16368,6 +16368,7 @@
     const st = ensureState(SM);
     const act = st.butlerActions.find(a => a.id === actionId);
     if (!act || act.undone) return;
+    if (window.SMApi && window.SMApi.live) { window.SMApi.run(window.SMApi.undoPlan(act.id)).then(() => { safeNotify(SM, `Undid "${act.title}".`, 'butler'); refreshButlerViews(); }); return; }
 
     const ops = (act.undoData && act.undoData.ops) || [];
     let sharedRevertNote = act.sharedBook;
@@ -16421,6 +16422,12 @@
     chat.updatedAt = 'Just now';
     if (chat.title === 'New Chat' || chat.title === 'Untitled Chat') {
       chat.title = text.slice(0, 34) + (text.length > 34 ? '…' : '');
+    }
+    if (window.SMApi && window.SMApi.live) {
+      // The server answers, plans and runs (A20); confirmation is in the student's own words
+      refreshButlerViews();
+      window.SMApi.run(window.SMApi.butler(chat, text, SM.state.activeRoute, refreshButlerViews));
+      return;
     }
 
     // Check if responding to a pending plan (Step 2)
@@ -17997,6 +18004,11 @@
         const inp = container.querySelector('[data-role="ac-key-inp"]');
         ai.customKey = inp ? inp.value.trim() : '';
         ai.customKeySaved = !!ai.customKey;
+        if (window.SMApi && window.SMApi.live) {
+          const key = ai.customKey;
+          ai.customKey = '';
+          window.SMApi.run(window.SMApi.saveKey(key)).then((saved) => { ai.customKeySaved = !!saved; renderAccountPage(container, SM); });
+        }
         safeNotify(SM, ai.customKey ? 'Custom Claude API key saved locally.' : 'Cleared custom API key — using StudyMate Managed Claude.', 'butler');
         renderAccountPage(container, SM);
       } else if (act === 'export-preview') {
@@ -18010,12 +18022,18 @@
           butlerActions: st.butlerActions
         };
         runtime.exportPreview = JSON.stringify(payload, null, 2);
+        if (window.SMApi && window.SMApi.live) {
+          window.SMApi.run(window.SMApi.exportData()).then((json) => { if (json) { runtime.exportPreview = json; renderAccountPage(container, SM); } });
+          return;
+        }
         renderAccountPage(container, SM);
       } else if (act === 'copy-export' && runtime.exportPreview) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(runtime.exportPreview).catch(() => {});
         }
         safeNotify(SM, 'Copied StudyMate JSON archive to clipboard.', 'butler');
+      } else if (act === 'download-export' && runtime.exportPreview && (window.SMApi && window.SMApi.live)) {
+        window.SMApi.downloadExport();
       } else if (act === 'download-export' && runtime.exportPreview) {
         const blob = new Blob([runtime.exportPreview], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -18036,6 +18054,7 @@
         runtime.deleteConfirmText = '';
         renderAccountPage(container, SM);
       } else if (act === 'confirm-delete') {
+        if ((window.SMApi && window.SMApi.live) && runtime.deleteConfirmText === 'DELETE') { window.SMApi.run(window.SMApi.deleteAccount()); return; }
         runtime.deleteModalOpen = false;
         runtime.deleteConfirmText = '';
         safeNotify(SM, 'Prototype preview: Account deletion request verified and safely simulated.', 'deadline');

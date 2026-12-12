@@ -680,6 +680,7 @@
         rerender();
       }
       await syncSchedule();
+      await syncAccount();
     })()
       .catch((e) => {
         toast(e.message || tr('Could not save', 'Không lưu được'), false);
@@ -798,6 +799,89 @@
     api.calEvents = events;
     calSnap.clear();
     events.forEach((e) => calSnap.set(e.id, JSON.stringify([e.day, e.start, e.dur])));
+  };
+
+  /** Language and the AI switch (Account, Butler drawer) and read notifications. */
+  async function syncAccount() {
+    const st = SM().state;
+    const now = JSON.stringify([st.lang, st.noAiMode]);
+    if (prefSnap !== null && now !== prefSnap) {
+      prefSnap = now;
+      api.user = await api.patch('/auth/me', { language: st.lang === 'en' ? 'en' : 'vi', ai_enabled: !st.noAiMode });
+    }
+    const unreadBefore = api._unread || new Set();
+    const read = (st.notifications || []).filter((n) => unreadBefore.has(n.id) && (n.read === true || n.unread === false));
+    if (read.length && read.length === unreadBefore.size && unreadBefore.size > 1) {
+      await api.post('/notifications/read-all');
+    } else {
+      for (const n of read) await api.post('/notifications/' + n.id + '/read').catch(() => null);
+    }
+    read.forEach((n) => unreadBefore.delete(n.id));
+  }
+
+  /** "Save key" in Account → AI: the student's own key (IDEA-005); empty removes it. */
+  api.saveKey = async function (key) {
+    if (!key) {
+      await api.del('/settings/ai-key').catch(() => null);
+      return false;
+    }
+    const provider = /^sk-ant-/.test(key) ? 'anthropic' : /^sk-or-/.test(key) ? 'openrouter' : /^AIza/.test(key) ? 'gemini' : /^gsk_/.test(key) ? 'groq' : /^sk-/.test(key) ? 'openai' : 'anthropic';
+    await api.put('/settings/ai-key', { provider, api_key: key });
+    return true;
+  };
+
+  /** "Export": the server's zip of everything the student owns (R7). */
+  api.downloadExport = function () {
+    const a = document.createElement('a');
+    a.href = '/api/v1/account/export';
+    a.download = 'studymate-export.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+  api.exportData = async function () {
+    api.downloadExport();
+    return tr(
+      'studymate-export.zip is downloading: your Books, assets, files, tasks, plans, exams and chats.',
+      'Đang tải studymate-export.zip: Sổ, tài nguyên, tệp, bài tập, lịch, đề thi và trò chuyện của bạn.'
+    );
+  };
+
+  api.deleteAccount = async function () {
+    await api.post('/account/delete', { confirm: 'DELETE' });
+    location.reload();
+  };
+
+  /** Butler action history → POST /butler/plans/{id}/undo. */
+  api.undoPlan = async function (planId) {
+    await api.post('/butler/plans/' + planId + '/undo');
+    await api.reloadAll();
+    await api.reloadButlerActions();
+    rerender();
+  };
+
+  api.reloadButlerActions = async function () {
+    const list = await ok(api.get('/butler/actions'), []);
+    const plans = new Map();
+    list.forEach((a) => {
+      if (!plans.has(a.plan_id)) plans.set(a.plan_id, []);
+      plans.get(a.plan_id).push(a);
+    });
+    SM().state.butlerActions = Array.from(plans.entries())
+      .filter(([, acts]) => acts.some((a) => a.status === 'applied' || a.status === 'undone'))
+      .map(([planId, acts]) => {
+        const labels = acts.map((a) => (a.result && a.result.label) || a.action);
+        return {
+          id: planId,
+          chatId: 'chat_main',
+          title: labels.length === 1 ? labels[0] : labels.length + tr(' edits applied (', ' thay đổi (') + labels[0] + ')',
+          stepsDone: labels,
+          timestamp: day(acts[0].created_at),
+          undone: acts.every((a) => a.status === 'undone'),
+          sharedBook: false,
+          undoData: { kind: 'server' },
+        };
+      });
   };
 
   /** Mission buttons and calendar drags → PATCH /sessions (the server replans and gives stars). */
@@ -1246,9 +1330,72 @@
     return out;
   };
 
+  // --- Butler (A20, ADR 0020): the server answers, plans and runs; v9 shows it ---------------
+
+  function butlerMsg(chat, m) {
+    chat.messages.push(Object.assign({ id: 'm_' + Date.now() + Math.random().toString(36).slice(2, 6), role: 'butler', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), rating: null }, m));
+  }
+
+  function cites(response) {
+    const books = SM().state.books || [];
+    const seen = new Set();
+    return ((response && response.sources) || [])
+      .map((s) => {
+        const book = books.find((b) => b.id === sid(s.book_id));
+        const asset = book ? (book.assets || []).find((a) => a.id === sid(s.asset_id)) : null;
+        return { bookId: book ? book.id : null, bookTitle: book ? book.title : s.file_name || '', assetTitle: asset ? asset.title : s.page ? 'p. ' + s.page : '' };
+      })
+      .filter((c) => {
+        const k = c.bookId + c.assetTitle;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return c.bookTitle;
+      });
+  }
+
+  /** One Butler turn. `refresh` redraws the chat panes. */
+  api.butler = async function (chat, text, page, refresh) {
+    const reply = await api.post('/butler', { text, conversation_id: chat._convId || null, page: page || null });
+    if (reply.conversation_id) chat._convId = reply.conversation_id;
+    await showReply(chat, reply, refresh);
+  };
+
+  async function showReply(chat, reply, refresh) {
+    if (reply.kind === 'plan') {
+      const plan = {
+        id: reply.plan_id,
+        sourceText: reply.text,
+        noAiRule: !!SM().state.noAiMode,
+        steps: (reply.actions || []).map((a) => ({ type: a.action, label: (a.result && a.result.label) || a.args.label || a.action })),
+      };
+      chat.pendingPlan = plan;
+      butlerMsg(chat, { kind: 'plan', plan, text: reply.text });
+    } else if (reply.kind === 'running') {
+      chat.pendingPlan = null;
+      butlerMsg(chat, { text: reply.text });
+      refresh();
+      let step = reply;
+      for (let i = 0; i < 20 && step.kind === 'running'; i++) {
+        step = await api.post('/butler/plans/' + reply.plan_id + '/step');
+      }
+      butlerMsg(chat, { text: step.text });
+      await api.reloadAll();
+      await api.reloadButlerActions();
+      rerender();
+    } else if (reply.kind === 'answer') {
+      const c = cites(reply.response);
+      butlerMsg(chat, { kind: 'study', fromBooks: c.length > 0, text: reply.text, citations: c, learnNudge: false });
+    } else {
+      if (reply.kind === 'cancelled') chat.pendingPlan = null;
+      butlerMsg(chat, { kind: reply.kind === 'off' ? 'forbidden' : undefined, text: reply.text });
+    }
+    refresh();
+  }
+
   api.reloadNotifications = async function () {
     const list = await ok(api.get('/notifications'), []);
     SM().state.notifications = list.map(mapNotification);
+    api._unread = new Set(SM().state.notifications.filter((n) => n.unread).map((n) => n.id));
     if (SM()._updateHeaderBadges) SM()._updateHeaderBadges();
   };
 
@@ -1421,6 +1568,11 @@
       activeBookId: null,
       activeCourseId: null,
       manualWingCount: 1,
+      butlerChats: [
+        { id: 'chat_main', title: 'New Chat', pinned: false, updatedAt: '', attachments: [], pendingPlan: null, messages: [] },
+      ],
+      activeChatId: 'chat_main',
+      butlerActions: [],
     });
   }
 
@@ -1430,7 +1582,24 @@
     st.lang = user.language === 'en' ? 'en' : 'vi';
     st.noAiMode = user.ai_enabled === false;
     st.user = { name: user.name, email: user.email };
+    st.accountProfile = {
+      name: user.name,
+      email: user.email,
+      program: user.study_goal || '',
+      year: user.school_year ? tr('Year ', 'Năm ') + user.school_year : '',
+      weeklyTargetHours: user.weekly_target_hours || 0,
+      studyStyle: user.learner_level || '',
+    };
+    st.aiConfig = {
+      provider: 'StudyMate',
+      model: '',
+      customKey: '',
+      customKeySaved: false,
+      usageLog: [],
+    };
+    prefSnap = JSON.stringify([st.lang, st.noAiMode]);
   }
+  let prefSnap = null;
 
   let signInEl = null;
   function showSignIn() {
@@ -1497,6 +1666,7 @@
     clearDemo();
     applyUser(user);
     await api.reloadAll();
+    await api.reloadButlerActions();
     api.live = true;
     ['input', 'change', 'click', 'mouseup', 'touchend', 'keyup'].forEach((ev) =>
       document.addEventListener(ev, api.syncSoon, true)
