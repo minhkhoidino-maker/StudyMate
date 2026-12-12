@@ -14,6 +14,7 @@ Migration `a9c4e7d2b318` drops the tables `wallets`, `coin_events`, `owned_items
 | Removed `FolderCreate`, `Folder`, `StoredFile.folder_id`, `StoredFileUpdate.folder_id` | Library folders are gone (D25) |
 | `Answer.hidden_options` kept, never set | stored exam answers may still hold it |
 | `NotificationType.review_due` | Quiz game cards due, sent at the A23 hour |
+| Removed `LessonAnswer` and table `lesson_answers` (migration `b7d3f1a9c642`) | The chat's unit quiz moved to the Lecture module (D24 item 6, D26); `lesson_states` stays for guided solving |
 | Removed `StudySuggestion`; added `ButlerPlanRefresh`, `ButlerTaskRef` | `GET /dashboard/next` is gone (D24 item 3); the butler's `plan.refresh` and `task.delete` replace the chat's plan preview and delete card (item 8) |
 | Removed `ExplainLevel`, `ChatSend.explain_level`, `Request.explain_level`, `Response.decided_by`, `Response.ai_calls`, `AiCallTrace` | CHT-10 and CHT-11 are gone (D24 item 7) |
 

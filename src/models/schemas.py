@@ -1987,20 +1987,6 @@ class LessonState(Schema):  # v1.17: the plan and progress of one lesson, cram o
         return self
 
 
-class LessonAnswer(Schema):  # v1.17: a graded unit-quiz answer; counts toward mastery (PRG-02/05)
-    id: int
-    user_id: int
-    lesson_id: int
-    topic: str = Field(min_length=1, max_length=120)
-    item_type: QuestionType
-    correct: bool
-    credit: float = Field(ge=0, le=1)
-    answered_at: datetime
-
-
-# --- Message parts (CHT-17): typed blocks of an answer, docs/agents/agent1/message-parts.md -----
-
-
 class TermStatus(str, Enum):  # v1.17
     new = "new"  # bold in the text
     recall = "recall"  # italic in the text

@@ -20,7 +20,6 @@ from src.models.schemas import (
 from src.models.tables import (
     CourseRow,
     ExamRow,
-    LessonAnswerRow,
     QuestionRow,
     StudySessionRow,
     TaskRow,
@@ -93,16 +92,6 @@ def topic_mastery(db: Session, user: UserRow) -> list[TopicMastery]:
     for _, topic, credit, _, _ in answer_events(db, user, cutoff):
         correct[topic] += credit
         total[topic] += 1
-    # Count graded unit-quiz answers toward topic mastery.
-    lesson_answers = db.scalars(
-        select(LessonAnswerRow).where(
-            LessonAnswerRow.user_id == user.id,
-            LessonAnswerRow.answered_at >= cutoff,
-        )
-    )
-    for row in lesson_answers:
-        correct[row.topic] += row.credit
-        total[row.topic] += 1
     return [
         TopicMastery(
             topic=topic,

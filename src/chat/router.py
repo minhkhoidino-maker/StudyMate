@@ -19,8 +19,6 @@ from src.models.schemas import (
     Feedback,
     LessonView,
     Message,
-    QuizResult,
-    QuizSubmit,
     Response,
 )
 from src.models.tables import (
@@ -172,14 +170,3 @@ def get_conversation_lesson(
     """Return the active/latest lesson tree of a conversation, or 404 (CHT-17)."""
     service.get_owned_conversation(db, user, conversation_id)
     return teaching.lesson_view(db, user, conversation_id)
-
-
-@router.post("/chat/lessons/{lesson_id}/quiz", response_model=QuizResult)
-def submit_lesson_quiz(
-    lesson_id: int,
-    body: QuizSubmit,
-    user: UserRow = Depends(current_user),
-    db: Session = Depends(get_db),
-) -> QuizResult:
-    """Grade a unit quiz deterministically by code and record LessonAnswer rows (CHT-17)."""
-    return teaching.grade_unit_quiz(db, user, lesson_id, body)

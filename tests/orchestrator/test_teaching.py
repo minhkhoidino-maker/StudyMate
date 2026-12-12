@@ -115,36 +115,6 @@ def test_the_ai_guesses_the_level_on_the_third_message_only(signed_in) -> None:
 # --- file_lesson (CHT-17) -----------------------------------------------------------------------
 
 
-def test_a_file_lesson_runs_from_the_diagnostic_to_the_end(signed_in) -> None:
-    file_id = _upload(signed_in)
-    StubClient.register(UnitPlan, _plan_fixture)
-    start = _chat(signed_in, "dạy mình con trỏ trong file này", attached_file_ids=[file_id])
-    assert start["parts"][0]["purpose"] == "diagnostic" and start["sources"]
-    conv = start["conversation_id"]
-    assert _lesson().status == "active" and _lesson().unit_plan is None
-
-    first = _chat(
-        signed_in,
-        "Chưa học gì",
-        conversation_id=conv,
-        choice={"part_id": "diagnostic", "value": "novice"},
-    )
-    assert _kinds(first)[:3] == ["unit_progress", "term_block", "text"]
-    assert "protocol:file_lesson" in first["checks_passed"]
-    assert first["parts"][1]["terms"][0]["term"] == "con trỏ"
-    assert "10" in first["text"]  # "khoảng 10 phút"
-    row = _lesson()
-    assert row.focus == "novice" and row.unit_plan["units"][0]["sub_units"][0]["title"]
-
-    _chat(signed_in, "nó lưu địa chỉ", conversation_id=conv)
-    _chat(signed_in, "dùng dấu sao", conversation_id=conv)
-    done = _chat(signed_in, "ok tiếp đi", conversation_id=conv)
-    assert "lesson_done" in done["checks_passed"] and _lesson().status == "done"
-
-    messages = signed_in.get(f"{API}/conversations/{conv}/messages").json()
-    assert any(m["parts"] for m in messages if m["role"] == "assistant")  # parts are stored
-
-
 def test_the_server_only_answers_never_reach_the_browser(signed_in) -> None:
     file_id = _upload(signed_in)
     StubClient.register(UnitPlan, _plan_fixture)
@@ -157,31 +127,6 @@ def test_the_server_only_answers_never_reach_the_browser(signed_in) -> None:
     )
     serialized = str(body["parts"])
     assert "expected_answer" not in serialized and "Dùng toán tử * để lấy" not in serialized
-
-
-def test_without_a_plan_the_student_is_told_the_ai_is_unavailable(signed_in) -> None:
-    """2026-11-28: no fake plan from stored terms; the lesson waits and offers to try again."""
-    file_id = _upload(signed_in)
-    start = _chat(signed_in, "dạy mình con trỏ trong file này", attached_file_ids=[file_id])
-    body = _chat(
-        signed_in,
-        "Chưa học gì",
-        conversation_id=start["conversation_id"],
-        choice={"part_id": "diagnostic", "value": "novice"},
-    )
-    assert "lesson_unit:unavailable" in body["checks_passed"]
-    assert "AI" in body["text"] and body["quick_replies"] == ["Thử lại"]
-    assert _lesson().status == "active" and _lesson().unit_plan is None
-    StubClient.register(UnitPlan, _plan_fixture)
-    again = _chat(signed_in, "Thử lại", conversation_id=start["conversation_id"])
-    assert "unit_progress" in _kinds(again) and _lesson().unit_plan is not None
-
-
-def test_leaving_a_lesson(signed_in) -> None:
-    file_id = _upload(signed_in)
-    start = _chat(signed_in, "dạy mình con trỏ trong file này", attached_file_ids=[file_id])
-    left = _chat(signed_in, "thôi", conversation_id=start["conversation_id"])
-    assert _lesson().status == "left" and left["text"]
 
 
 # --- cram_review --------------------------------------------------------------------------------
@@ -197,19 +142,6 @@ def _cram_fixture(system: str, user: str) -> CramPlan:
         "chunk_ids": [chunk],
     }
     return CramPlan.model_validate({"points": [point, {**point, "title": "Giải tham chiếu"}]})
-
-
-def test_a_near_deadline_review_is_a_practice_first_drill(signed_in) -> None:
-    file_id = _upload(signed_in)
-    StubClient.register(CramPlan, _cram_fixture)
-    ask = _chat(signed_in, "mai thi rồi, ôn giúp mình phần này", attached_file_ids=[file_id])
-    assert "protocol:cram_review" in ask["checks_passed"]
-    progress = ask["parts"][0]
-    assert progress["mode"] == "cram" and progress["unit_count"] == 2
-    conv = ask["conversation_id"]
-    _chat(signed_in, "lưu địa chỉ", conversation_id=conv)
-    last = _chat(signed_in, "dùng dấu sao", conversation_id=conv)
-    assert _lesson().status == "done" and ("Ngủ" in last["text"] or "10 phút" in last["text"])
 
 
 # --- guided_solve and "answer or learn?" (CHT-18) ------------------------------------------------

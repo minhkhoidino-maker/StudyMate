@@ -50,6 +50,8 @@ date: 2026-12-11
 | D22 | Rule breaking makes days of up to 8 h without asking first ([[Scheduling algorithm]] R11 / R52) | **OK as the spec says**: the student is told what was broken and can refuse it |
 | D23 | Graded work is allowed, but the frozen `test_frozen_private_chat.py` expects it declined (not in ADR 0020's list) | **Allowed to change**: that case now expects a `graded_work` event (kind and rule only, never the text); cheating while an exam is running stays declined |
 | D24 | WP20 removal list (backend): 1 coins / wallet / shop / boosts / skins, 2 answer-streak bonus + `best_streak`, 3 `GET /dashboard/next` + plan accept, 4 guest + demo accounts, 5 the Library (Library-only files dropped, not migrated; the `files` table stays for Books), 6 chat lesson mode (→ Lecture), 7 CHT-10/11/12, 8 old chat confirm cards + plan preview | **Approved all 1–8** (2026-12-12 00:40); frozen tests only per ADR 0020 and D20; also fix Phong's `test_create_and_delete_session` to use local time |
+| D25 | The Library: remove it all (7 frozen tests outside ADR 0020 break) or only its features? | **Only its features** (folders, Library search); the file engine stays under exams and chat; no student file is deleted |
+| D26 | Chat lesson mode: `test_frozen_chatfix_attachments.py` (not in ADR 0020) expects a chat lesson from an attached file | **Allowed to change**: chat file lessons, cram drills and unit quiz go (Lecture has them); guided solving and the Lesson view stay for "answer or learn?" |
 
 ## Still open
 - The visual style, UI library, how page settings open and what replaces the mascot — waiting for the UI/UX team ([[Open questions]]).

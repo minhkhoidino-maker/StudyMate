@@ -70,13 +70,6 @@ def test_s03_near_stated_deadline_single_question(signed_in: TestClient, recorde
     assert any(c["type"] == "task_confirm" for c in cards(res))
 
 
-def test_s03_near_stated_deadline_review_request_uses_cram(signed_in: TestClient, recorder):
-    """S03 (review words): "ôn giúp mình đạo hàm, mai thi": cram_review."""
-    chat(signed_in, "ôn giúp mình đạo hàm, mai thi")
-    assert used(recorder, "cram_review")
-    assert not used(recorder, "general_question")
-
-
 # --- A. Type 2: about a file ----------------------------------------------------------------------
 
 
@@ -86,47 +79,6 @@ def test_s04_one_question_about_a_file_keeps_answer_with_sources(signed_in: Test
     res = chat(signed_in, "trong slide tuần 4, đa hình là gì?")
     assert used_prompt(recorder, "answer_with_sources")
     assert res["sources"]
-
-
-def test_s05_lesson_on_a_file_starts_with_the_diagnostic_chip(signed_in: TestClient, recorder):
-    """S05: "dạy mình chương 3 trong file này" + file: file_lesson; the first turn is the code
-    diagnostic chip (no AI); the choice then builds the plan from the file's passages."""
-    file_id = upload(signed_in, "oop.txt", LECTURE)
-    res = chat(signed_in, "dạy mình chương 3 trong file này", attached_file_ids=[file_id])
-    chips = choices(res, "diagnostic")
-    assert chips and {o["value"] for o in chips[0]["options"]} >= {"novice", "review", "overview"}
-    assert not used(recorder, "file_lesson")  # the diagnostic needs no AI
-    register_plans()
-    chat(
-        signed_in,
-        "Chưa học gì",
-        conversation_id=res["conversation_id"],
-        attached_file_ids=[file_id],
-        choice={"part_id": chips[0]["id"], "value": "novice"},
-    )
-    plan_calls = [c for c in recorder if c[0] == "json:UnitPlan"]
-    assert plan_calls and used(recorder, "file_lesson")
-    assert '<source id="' in plan_calls[0][2] and 'file="oop.txt"' in plan_calls[0][2]
-
-
-def test_s06_far_test_on_the_files_course_still_teaches(signed_in: TestClient, recorder):
-    """S06: the file's course has a test in 6 days: still file_lesson (diagnostic first)."""
-    oop = course(signed_in, "CSC10003", "OOP")
-    task(signed_in, oop, "Kiểm tra OOP", hours=6 * 24, type_="quiz")
-    file_id = upload(signed_in, "oop.txt", LECTURE, course_id=oop)
-    res = chat(signed_in, "dạy mình chương 3 trong file này", attached_file_ids=[file_id])
-    assert choices(res, "diagnostic")
-    assert not used(recorder, "cram_review")
-
-
-def test_s07_near_test_with_a_file_uses_cram(signed_in: TestClient, recorder):
-    """S07: "mai kiểm tra rồi, học nhanh file này giúp mình": cram_review, no diagnostic."""
-    file_id = upload(signed_in, "oop.txt", LECTURE)
-    res = chat(
-        signed_in, "mai kiểm tra rồi, học nhanh file này giúp mình", attached_file_ids=[file_id]
-    )
-    assert used(recorder, "cram_review")
-    assert not choices(res, "diagnostic")
 
 
 # --- A. Type 3: solve a problem -------------------------------------------------------------------
@@ -341,37 +293,10 @@ def test_s25_code_and_picture_files_reach_the_plan_with_their_kinds(
     assert 'kind="image' in plan_user or 'kind="figure"' in plan_user
 
 
-def test_s26_stressed_two_hours_before_a_test_cram_with_mood(signed_in: TestClient, recorder):
-    """S26: stressed + test in 2 hours + review words: cram_review told the mood; no revisit."""
-    task(signed_in, course(signed_in), "Thi giữa kỳ OOP", hours=2, type_="exam", est_hours=3)
-    res = chat(signed_in, "2 tiếng nữa thi giữa kỳ OOP mà chưa học gì, hoảng quá, ôn giúp mình")
-    cram = [c for c in recorder if used([c], "cram_review")]
-    assert cram and any("Student mood: stressed" in c[2] for c in cram)
-    assert parts(res, "revisit_offer") == []
-
-
-def test_s27_guided_mode_with_a_file_teaches_the_file(signed_in: TestClient, recorder):
-    """S27: the guided toggle with a file in scope: file_lesson (diagnostic first)."""
-    file_id = upload(signed_in, "oop.txt", LECTURE)
-    res = chat(signed_in, "giải thích phần này", attached_file_ids=[file_id], guided=True)
-    assert choices(res, "diagnostic")
-
-
 def test_s27_guided_mode_without_files_keeps_the_guided_tutor(signed_in: TestClient, recorder):
     """S27 (kept): the guided toggle without files: guided_tutor.md."""
     chat(signed_in, "giải thích đệ quy cho mình", guided=True)
     assert used_prompt(recorder, "guided_tutor")
-
-
-def test_s28_lesson_without_files_says_so_and_offers_files(signed_in: TestClient, recorder):
-    """S28: a lesson asked, nothing in the student's files matches: no fake citations, no plan
-    call, and a pick_file chip listing the student's ready files (plus upload / no-file chips)."""
-    upload(signed_in, "unrelated.txt", "Nấu phở cần xương bò, quế, hồi và hành nướng. " * 20)
-    res = chat(signed_in, "dạy mình chương 3 về đa hình trong tài liệu của mình")
-    assert res["sources"] == []
-    assert not used(recorder, "file_lesson")
-    picks = choices(res, "pick_file")
-    assert picks and any("unrelated.txt" in o["label"] for o in picks[0]["options"])
 
 
 def test_s29_flagged_passage_is_marked_for_the_model(signed_in: TestClient, recorder):

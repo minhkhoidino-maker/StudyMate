@@ -448,20 +448,6 @@ class LessonStateRow(Base):  # v1.17: CHT-17 one lesson, cram or solve session o
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
 
-class LessonAnswerRow(Base):  # v1.17: graded unit-quiz answers; count toward PRG-02 / PRG-05
-    __tablename__ = "lesson_answers"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    lesson_id: Mapped[int] = mapped_column(
-        ForeignKey("lesson_states.id", ondelete="CASCADE"), index=True
-    )
-    topic: Mapped[str] = mapped_column(String(120))
-    item_type: Mapped[str] = mapped_column(String(20))
-    correct: Mapped[bool] = mapped_column(Boolean)
-    credit: Mapped[float] = mapped_column(Float)
-    answered_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-
-
 class FeedbackRow(Base):
     __tablename__ = "feedback"
     id: Mapped[int] = mapped_column(primary_key=True)

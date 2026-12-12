@@ -353,7 +353,6 @@ session start no replan.
 | POST | /messages/{id}/feedback | Feedback → 204 (upsert). The body's `message_id` must equal the path id: a different one is `422 VALIDATION_ERROR` (`details` = `[{field: "message_id", msg}]`); a missing message is `404 NOT_FOUND` | CHT-09 | ✅ |
 | GET | /chat/conversations/{id}/side | → list[Conversation]: the side chats of that main conversation, newest first (404 when the conversation is missing or not the user's) | CHT-19 | ✅ |
 | GET | /chat/conversations/{id}/lesson | → LessonView (the plan tree, time estimates, learned terms; 404 when no lesson; server-only fields omitted) | CHT-17 | ✅ |
-| POST | /chat/lessons/{id}/quiz | QuizSubmit → QuizResult (deterministic grading by code; reveals answers/explanations/sources only here and counts toward topic mastery) | CHT-17 | ✅ |
 
 ### Action cards (`Response.action`)
 
@@ -375,7 +374,7 @@ module endpoint** with the card's payload. One write path per object.
 
 `warnings` holds out-of-range or guessed values to show on the card (EXM-15: never silently changed).
 
-**Removed in v2 WP20 (D24, D25):** the plan accept route (`POST /plans/{id}/accept`) and "What should I study now?" (`GET /dashboard/next`); the chat's schedule confirm cards (task, session, plan preview) — schedule commands in the chat now go to the butler, which describes the plan and acts after the student's own-words yes (only the one-study-session card of S22 stays); coins, wallet, shop and boosts (`/progress/wallet`, `/progress/shop…`, `/attempts/{id}/fifty-fifty`), `best_streak` / `record_streak` of attempt results, guest and demo sign-in (`/auth/guest`, `/auth/demo`), Library folders (`/folders…`) and Library search (`GET /search`; asset search is `GET /assets/search`). The file engine (`/files…`) stays under exams and chat.
+**Removed in v2 WP20 (D24, D25, D26):** the chat's file lessons, cram drills and unit quiz (`POST /chat/lessons/{id}/quiz`; the Lecture module has them); `GET /chat/conversations/{id}/lesson` stays for the guided-solving tree of "answer or learn?"; the plan accept route (`POST /plans/{id}/accept`) and "What should I study now?" (`GET /dashboard/next`); the chat's schedule confirm cards (task, session, plan preview) — schedule commands in the chat now go to the butler, which describes the plan and acts after the student's own-words yes (only the one-study-session card of S22 stays); coins, wallet, shop and boosts (`/progress/wallet`, `/progress/shop…`, `/attempts/{id}/fifty-fifty`), `best_streak` / `record_streak` of attempt results, guest and demo sign-in (`/auth/guest`, `/auth/demo`), Library folders (`/folders…`) and Library search (`GET /search`; asset search is `GET /assets/search`). The file engine (`/files…`) stays under exams and chat.
 
 ## Notifications (owner: member 5)
 

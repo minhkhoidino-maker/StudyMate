@@ -13,7 +13,6 @@ from tests.orchestrator.protocol_helpers import (
     LECTURE,
     chat,
     choices,
-    parts,
     register_plans,
     upload,
 )
@@ -27,23 +26,24 @@ def _set_status(file_id: int, status: str) -> None:
 
 
 def test_lesson_from_an_attached_file_uses_its_passages(signed_in: TestClient, recorder):
-    """ "dạy mình …" with the file attached and no guided flag: the diagnostic cites the file and
-    the file's text is in the prompt."""
+    """ "dạy mình …" with the file attached: the answer cites the file and the file's text is in
+    the prompt. Changed by ADR 0020 / D26: chat file lessons moved to the Lecture module, so no
+    diagnostic chips any more."""
     register_plans()
     file_id = upload(signed_in, "oop.txt", LECTURE)
     res = chat(signed_in, "dạy mình chương 3 trong file này", attached_file_ids=[file_id])
-    assert choices(res, "diagnostic")
+    assert not choices(res, "diagnostic")
     assert {s["file_id"] for s in res["sources"]} == {file_id}
     assert any("Đa hình" in user for _, _, user in recorder)
 
 
 def test_english_teach_me_starts_without_the_flag(signed_in: TestClient, recorder):
-    """ "teach me about this file" is enough: the lesson starts by itself."""
+    """ "teach me about this file" is enough: it is answered from the file. Changed by ADR 0020 /
+    D26: the lesson itself is the Lecture module's now."""
     register_plans()
     file_id = upload(signed_in, "oop.txt", LECTURE)
     res = chat(signed_in, "teach me about this file", attached_file_ids=[file_id])
     assert res["sources"] and res["sources"][0]["file_id"] == file_id
-    assert parts(res, "choices")
 
 
 def test_message_waits_for_a_file_that_is_still_processing(
