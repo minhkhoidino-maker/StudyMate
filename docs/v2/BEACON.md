@@ -8,13 +8,27 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP21 done — 2026-12-12 08:00 |
-| **WP in progress** | none — next: connect Quan's new frontend to `v2` |
+| **Last checkpoint** | v2 frontend UI01–UI07 done — 2026-12-12 |
+| **WP in progress** | none — the lead reviews the new frontend; then reopen the final PR |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | ahead: WP01–19 done by 00:30 on 12-12 (target 18–21 by 21:00) |
 
 ## WP in progress: checklist
-All work packages are done. Final PR #117 (`v2` → `main`) was opened and then **closed by the lead (2026-12-12 08:00), not merged**: `v2` stays as the branch the new frontend (Quan) will be connected to; the PR is reopened after that.
+All backend work packages are done. Final PR #117 (`v2` → `main`) was opened and then **closed by the lead (2026-12-12 08:00), not merged**, to connect the new frontend first.
+
+**Frontend (2026-12-12, ADR 0021):** built from the design team's prototype `studymate_ui_prototype.html`; where it differs from the agreed decisions the app follows the decisions (`docs/v2/07 Build/UI prototype conflicts.md`, 22 rows).
+
+| UI | What | Commit |
+|---|---|---|
+| UI01 | tokens (light + warm dark), shell, ticker, bell, settings drawer, butler panel, Dashboard 3D shelf + widgets, Book spread, Add material | `70db83e` |
+| UI02 | Courses (tabs, settings, timetable CSV) and Book whiteboard + asset studio (7 formats) | `e13f080` |
+| UI03 | Schedule: Today, Calendar, focus timer, rest day, rescue, .ics, settings | `c83ddf9` |
+| UI04 | Lecture module + Quiz game | `4dadda0` |
+| UI05 | Exams: build, take, results, history | `20c0d9c` |
+| UI06 | Progress, Account, full-page chat | `669d568` |
+| UI07 | live merge of Text boxes (yjs ↔ pycrdt); star value from the server | `d37f95b` |
+
+Not done yet (in the conflicts file): handwritten photo answers in exams (EXM-25), butler attachments, Lecture notes. Run: backend on :8000, then `npm --prefix frontend run dev`.
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -100,3 +114,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-12 00:30 | Khôi (Claude Code) | next runner | WP19 done; WP20 waits for the lead's OK on the removal list | `f7a7bf1` | Full pytest at 00:24: 1833 passed, 5 skipped, 1 failed = Phong's `test_create_and_delete_session`, which fails 00:00–07:00 Vietnam time on any code ("tomorrow" in UTC) | WP20 checklist, first item: ask Khôi to approve the removal list | OCR engines are optional: `pip install -r requirements-ocr.txt` then `pip install --no-deps vietocr==0.3.13`; tests never load them (`ocr.use_engines({})` in conftest) |
 | 2026-12-12 07:55 | Khôi (Claude Code) | (same runner, continues) | WP20 done; WP21 started | (this commit) | Full pytest with the stub: 1749 passed, 5 skipped; ruff clean | WP21 checklist, first item | run `alembic upgrade head` (two migrations drop tables); the old React frontend calls routes that are gone |
 | 2026-12-12 08:00 | Khôi (Claude Code) | lead (review) | WP21 done; all WPs done | (this commit) | Full pytest with the stub: 1749 passed, 5 skipped; ruff clean | the lead reviews the final PR | the old React frontend calls removed routes until the new UI; run `alembic upgrade head` |
+| 2026-12-12 | Khôi (Claude Code) | lead (review) | v2 frontend UI01–UI07 from the design prototype | UI07 `d37f95b` | `npm run build` passes; every page checked in the browser against a local backend (stub AI) | the lead reviews the UI; reopen PR #117 | old v1 pages removed (git history); `alembic upgrade head` still needed on old databases |
