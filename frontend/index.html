@@ -12672,6 +12672,19 @@
     const startBtn = container.querySelector('#sm-exam-start-btn');
     if (startBtn) {
       startBtn.addEventListener('click', () => {
+        if (window.SMApi && window.SMApi.live) {
+          if (checkDifficultyContradiction(examState.difficulty, examState.targetStars).blocked) return;
+          startBtn.disabled = true;
+          window.SMApi.run(window.SMApi.startExam(examState)).then((made) => {
+            startBtn.disabled = false;
+            if (!made) return;
+            examState.activeExam = made;
+            examState.currentQIdx = 0;
+            examState.subTab = 'active';
+            rerenderSelf();
+          });
+          return;
+        }
         startNewExam(SM);
         rerenderSelf();
       });
@@ -12746,6 +12759,20 @@
       const submitBtn = container.querySelector('#sm-exam-submit');
       if (submitBtn) {
         submitBtn.addEventListener('click', () => {
+          if (window.SMApi && window.SMApi.live) {
+            submitBtn.disabled = true;
+            window.SMApi.run(window.SMApi.gradeExam(examState.activeExam, examState.settings)).then((res) => {
+              submitBtn.disabled = false;
+              if (!res) return;
+              SM.notify(t(SM, 'Exam graded (Rules-First A16): ' + res.scorePct + '% • +' + res.starsEarned + ' ★', 'Đã chấm bài (A16): ' + res.scorePct + '% • +' + res.starsEarned + ' ★'), 'exam');
+              examState.latestResult = res;
+              examState.history.unshift(res);
+              examState.activeExam = null;
+              examState.subTab = 'results';
+              rerenderSelf();
+            });
+            return;
+          }
           gradeActiveExam(SM);
           rerenderSelf();
         });
@@ -12757,6 +12784,7 @@
       btn.addEventListener('click', () => {
         if (examState.latestResult) {
           examState.latestResult.feltDifficulty = parseInt(btn.getAttribute('data-felt'), 10);
+          if (window.SMApi && window.SMApi.live) window.SMApi.feltLevel(examState.latestResult);
           if (SM && typeof SM.notify === 'function') {
             SM.notify(t(SM, 'Saved Felt Difficulty (' + examState.latestResult.feltDifficulty + '★) for A10 calibration.', 'Đã lưu cảm nhận độ khó (' + examState.latestResult.feltDifficulty + '★).'), 'exam');
           }
@@ -12820,6 +12848,7 @@
         if (item) {
           item.disputed = true;
           item.disputeReason = reasonEl ? reasonEl.value : 'Disputed';
+          if (window.SMApi && window.SMApi.live) window.SMApi.reportQuestion(examState.latestResult, item, item.disputeReason);
         }
         examState.modal = null;
         if (SM && typeof SM.notify === 'function') {
