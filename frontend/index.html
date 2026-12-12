@@ -15446,7 +15446,7 @@
                 <p class="sm-prog-card-sub">${esc(tr(SM, 'Measured mastery gain per active course', 'Mức tăng độ thành thạo theo từng môn học'))}</p>
               </div>
             </div>
-            <span class="sm-prog-pill tone-sage">+${esc(avgGain || 24)}% ${esc(tr(SM, 'avg gain', 'tăng TB'))}</span>
+            <span class="sm-prog-pill tone-sage">+${esc((window.SMApi && window.SMApi.live) ? (avgGain || 0) : (avgGain || 24))}% ${esc(tr(SM, 'avg gain', 'tăng TB'))}</span>
           </div>
 
           ${data.courseGains.map((c) => {
