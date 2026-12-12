@@ -6371,6 +6371,7 @@
   }
 
   function getAllCalEvents() {
+    if (window.SMApi && window.SMApi.live) return window.SMApi.calEvents.concat(ui.importedClasses);
     return BASE_CAL_EVENTS.concat(ui.importedClasses);
   }
 
@@ -6412,6 +6413,7 @@
   }
 
   function triggerPullForwardIfAllDone(SM) {
+    if (window.SMApi && window.SMApi.live) return; // the server pulls tomorrow's work forward (R37)
     const missions = (SM.state && SM.state.missions) || [];
     const hasPending = missions.some((m) => m.status === 'pending');
     if (!hasPending && ui.pulledForwardCount < TOMORROW_QUEUE.length) {
@@ -6492,6 +6494,7 @@
   }
 
   function renderReplanBanner(SM) {
+    if ((window.SMApi && window.SMApi.live) && !window.SMApi.replanNotice(ui)) return '';
     const msg = t(SM, ui.replanNotice.en, ui.replanNotice.vi);
     const chipsHtml = ui.showRescueDetails
       ? `<div class="sm-sch-banner-chips">
@@ -6517,6 +6520,24 @@
   }
 
   function renderExamCard(SM) {
+    const liveExam = (window.SMApi && window.SMApi.live) ? window.SMApi.examToday() : null;
+    if ((window.SMApi && window.SMApi.live) && !liveExam) return '';
+    if (liveExam) return `
+      <div class="sm-sch-exam-card">
+        <div class="sm-sch-exam-left">
+          <div class="sm-sch-exam-icon">${ICONS.exam}</div>
+          <div>
+            <div class="sm-sch-exam-meta">
+              ${esc(liveExam.time)} • ${esc(t(SM, 'Exam', 'Thi'))}
+            </div>
+            <div class="sm-sch-exam-title">${esc(liveExam.title)}</div>
+          </div>
+        </div>
+        <button class="sm-sch-btn amber" data-act="exam-practice">
+          ${ICONS.spark} ${esc(t(SM, 'Quick Weak-Topic Practice', 'Ôn nhanh phần yếu'))}
+        </button>
+      </div>
+    `;
     return `
       <div class="sm-sch-exam-card">
         <div class="sm-sch-exam-left">
@@ -7027,6 +7048,7 @@
       }
       if (act === 'study-today') {
         SM.state.isRestDay = false;
+        if (window.SMApi && window.SMApi.live) { window.SMApi.studyToday(); return; }
         const missions = SM.state.missions || [];
         if (!missions.some((m) => m.status === 'pending') && ui.pulledForwardCount < TOMORROW_QUEUE.length) {
           const next = Object.assign({}, TOMORROW_QUEUE[ui.pulledForwardCount]);
@@ -7059,6 +7081,7 @@
       }
       if (act === 'confirm-import') {
         ui.importModalOpen = false;
+        if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); render(container, SM); return; }
         SM.state.courses = SM.state.courses || [];
         const newCourses = [
           { id: 'la', name: 'Linear Algebra', code: 'MATH204', color: '#7C4A2D', priority: 'medium' },
@@ -7090,7 +7113,7 @@
 
       // Exam CTA
       if (act === 'exam-practice') {
-        SM.navigate('quiz', { courseId: 'calc', mode: 'weak-topics' });
+        SM.navigate('quiz', { courseId: (window.SMApi && window.SMApi.live) ? (window.SMApi.examToday() || {}).courseId : 'calc', mode: 'weak-topics' });
         return;
       }
 

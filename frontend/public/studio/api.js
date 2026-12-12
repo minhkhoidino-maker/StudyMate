@@ -679,10 +679,11 @@
         await api.reloadBooks();
         rerender();
       }
+      await syncSchedule();
     })()
       .catch((e) => {
         toast(e.message || tr('Could not save', 'Không lưu được'), false);
-        return api.loadBook(SM().state.activeBookId).then(rerender);
+        return Promise.all([api.loadBook(SM().state.activeBookId), api.reloadMissions()]).then(rerender);
       })
       .finally(() => {
         syncing = null;
@@ -714,20 +715,137 @@
 
   api.syncSoon = () => api.later('sync', api.sync, 700);
 
+  const localDay = (d) =>
+    d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const hours = (hhmm) => {
+    const [h, m] = String(hhmm).split(':').map(Number);
+    return h + (m || 0) / 60;
+  };
+  const hhmm = (h) => {
+    const min = Math.round(h * 60);
+    return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+  };
+  function monday() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d;
+  }
+  const CAL_KIND = { task: 'task', book: 'book', asset: 'book', lesson: 'book', review: 'review', weak_review: 'review', cram: 'review' };
+
+  /** The calendar's blocks for this week (Mon = 0): study sessions and exams. v9 moves them in place. */
+  api.calEvents = [];
+  const calSnap = new Map();
+  const missionSnap = new Map();
+
   api.reloadMissions = async function () {
     const today = new Date();
-    const iso = (d) => d.toISOString().slice(0, 10);
-    const end = new Date(today.getTime() + 6 * 86400000);
+    const mon = monday();
+    const sun = new Date(mon.getTime() + 6 * 86400000);
+    const end = new Date(Math.max(sun.getTime(), today.getTime() + 6 * 86400000));
     const [sessions, tasks] = await Promise.all([
-      ok(api.get('/sessions?start=' + iso(today) + '&end=' + iso(end)), []),
+      ok(api.get('/sessions?start=' + localDay(mon) + '&end=' + localDay(end)), []),
       api._tasks ? Promise.resolve(api._tasks) : ok(api.get('/tasks'), []),
     ]);
     const books = SM().state.books || [];
     const all = sessions.map((s) => mapMission(s, tasks, books));
     api._sessions = sessions;
     SM().state.allMissions = all;
-    SM().state.missions = all.filter((m) => m.date === iso(today));
+    SM().state.missions = all.filter((m) => m.date === localDay(today));
+    missionSnap.clear();
+    all.forEach((m) => missionSnap.set(m.id, m.status));
+
+    const dayOf = (dateStr) => Math.round((new Date(dateStr + 'T00:00:00') - mon) / 86400000);
+    const events = [];
+    sessions.forEach((s) => {
+      const day = dayOf(s.on_date);
+      if (day < 0 || day > 6) return;
+      const m = all.find((x) => x.id === sid(s.id));
+      const start = hours(s.start);
+      events.push({
+        id: 'ses-' + s.id,
+        _sid: s.id,
+        day,
+        start,
+        dur: Math.max(0.25, hours(s.end) - start),
+        kind: CAL_KIND[s.kind] || 'task',
+        courseId: m ? m.courseId : null,
+        title: m ? m.title : tr('Study session', 'Phiên học'),
+        room: '',
+        score: s.score == null ? 80 : Math.round(s.score <= 1 ? s.score * 100 : s.score),
+        rules: [s.reason || tr('Planned by StudyMate', 'StudyMate xếp')].concat(s.locked ? [tr('Locked', 'Đã khóa')] : []),
+      });
+    });
+    tasks
+      .filter((t) => t.type === 'exam' && t.status !== 'done')
+      .forEach((t) => {
+        const at = new Date(t.deadline);
+        const day = Math.floor((at - mon) / 86400000);
+        if (day < 0 || day > 6) return;
+        events.push({
+          id: 'exm-' + t.id,
+          day,
+          start: at.getHours() + at.getMinutes() / 60,
+          dur: 1.5,
+          kind: 'exam',
+          courseId: courseSid(t.course_id),
+          title: t.title,
+          room: '',
+          score: 100,
+          rules: [tr('Exam date', 'Ngày thi')],
+        });
+      });
+    api.calEvents = events;
+    calSnap.clear();
+    events.forEach((e) => calSnap.set(e.id, JSON.stringify([e.day, e.start, e.dur])));
   };
+
+  /** Mission buttons and calendar drags → PATCH /sessions (the server replans and gives stars). */
+  async function syncSchedule() {
+    let changed = false;
+    for (const m of SM().state.allMissions || []) {
+      const was = missionSnap.get(m.id);
+      if (was === undefined || was === m.status || !api.isReal(m.id)) continue;
+      missionSnap.set(m.id, m.status);
+      await api.patch('/sessions/' + m.id, { status: m.status === 'pending' ? 'planned' : m.status });
+      changed = true;
+    }
+    const mon = monday();
+    for (const e of api.calEvents) {
+      const key = JSON.stringify([e.day, e.start, e.dur]);
+      if (!e._sid || calSnap.get(e.id) === key) continue;
+      calSnap.set(e.id, key);
+      const on = new Date(mon.getTime() + e.day * 86400000);
+      await api.patch('/sessions/' + e._sid, { on_date: localDay(on), start: hhmm(e.start), end: hhmm(e.start + e.dur) });
+      changed = true;
+    }
+    if (changed) {
+      await api.reloadMissions();
+      await Promise.all([api.reloadStars(), api.reloadProgress()]);
+      rerender();
+    }
+  }
+
+  /** Today's exam for the schedule's exam card, if there is one. */
+  api.examToday = function () {
+    const day = (new Date().getDay() + 6) % 7;
+    const e = api.calEvents.find((x) => x.kind === 'exam' && x.day === day);
+    return e ? { time: hhmm(e.start) + '–' + hhmm(e.start + e.dur), title: e.title, courseId: e.courseId } : null;
+  };
+
+  /** The replan banner: v9's own notice after a button press, else the newest replan note. */
+  api.replanNotice = function (ui) {
+    if (api._seedNotice === undefined) api._seedNotice = ui.replanNotice;
+    if (ui.replanNotice !== api._seedNotice) return ui.replanNotice;
+    const n = (SM().state.notifications || []).find((x) => x.kind === 'replan' && x.unread);
+    if (!n) return null;
+    ui.replanNotice = { en: n.text, vi: n.text };
+    return ui.replanNotice;
+  };
+
+  /** "Study today" on a rest day: the server pulls tomorrow's sessions in (R7). */
+  api.studyToday = () =>
+    api.run(api.post('/plans/study-today', {}), () => api.refresh(api.reloadMissions, api.reloadProgress));
 
   api.reloadStars = async function () {
     const st = SM().state;
