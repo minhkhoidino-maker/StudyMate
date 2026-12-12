@@ -134,7 +134,9 @@ html.sm-auto-fit .app-shell {
   cursor: pointer;
   color: var(--sm-ink);
   flex-shrink: 0;
-  transition: all 160ms ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease;
 }
 .brand-home-btn:hover {
   background: color-mix(in srgb, var(--sm-surface-2) 96%, transparent);
@@ -169,7 +171,9 @@ html.sm-auto-fit .app-shell {
   border: 1px solid color-mix(in srgb, var(--sm-ink-3) 36%, transparent);
   color: var(--sm-ink-2);
   backdrop-filter: blur(8px);
-  transition: all 160ms ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -222,7 +226,9 @@ html.sm-auto-fit .app-shell {
   font-weight: 600;
   cursor: pointer;
   opacity: 0.86;
-  transition: all 180ms ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: ease;
 }
 .nav-toggle-btn:hover {
   opacity: 1;
@@ -274,7 +280,9 @@ html.sm-auto-fit .app-shell {
   font-weight: 500;
   cursor: pointer;
   opacity: 0.84;
-  transition: all 170ms ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 170ms;
+  transition-timing-function: ease;
 }
 .mod-btn:hover {
   opacity: 1;
@@ -421,7 +429,9 @@ html.sm-auto-fit .app-shell {
   color: var(--sm-ink-3);
   backdrop-filter: blur(8px);
   cursor: pointer;
-  transition: all 160ms ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease;
 }
 .bay-chip:hover {
   background: color-mix(in srgb, var(--sm-surface-2) 96%, transparent);
@@ -631,7 +641,9 @@ html.sm-auto-fit .app-shell {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 160ms ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease;
 }
 .sm-pill-btn:hover:not(:disabled) {
   border-color: var(--sm-accent);
@@ -703,7 +715,6 @@ html.sm-auto-fit .app-shell {
 }
 .sm-auth-field input:focus {
   border-color: var(--sm-accent);
-  outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--sm-accent) 22%, transparent);
 }
 

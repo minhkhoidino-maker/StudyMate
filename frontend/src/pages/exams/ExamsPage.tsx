@@ -1,7 +1,7 @@
 import { Check, FileText, Flag, HelpCircle, Sparkles, Star } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams, Link } from 'react-router'
 
 import type { Model } from '../../api/client'
 import { useAssets } from '../../api/hooks/assets'
@@ -24,6 +24,7 @@ import {
 import { usePageSettings, useShell } from '../../app/shellContext'
 import { Loading } from '../../components/ui/States'
 import { errorText } from '../../lib/apiError'
+import { fmtDateTime } from '../../lib/time'
 import '../../styles/modules/exam.css'
 
 type Tab = 'build' | 'active' | 'history'
@@ -485,9 +486,9 @@ function ActiveTab({ attemptId }: { attemptId: number | null }) {
       <div className="sm-exam-card p-8 text-center">
         <h3 className="sm-exam-h3 serif-display">{t('exams.noActive')}</h3>
         <p className="sm-exam-muted mb-3.5">{t('exams.noActiveHint')}</p>
-        <button type="button" className="sm-exam-btn" onClick={() => navigate('/exams')}>
+        <Link className="sm-exam-btn" to="/exams">
           {t('exams.goBuild')}
-        </button>
+        </Link>
       </div>
     )
   }
@@ -656,7 +657,6 @@ function ActiveTab({ attemptId }: { attemptId: number | null }) {
 
 function HistoryTab({ attemptId }: { attemptId: number | null }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const attempts = useAttempts()
   const exams = useExams()
   const submitted = (attempts.data ?? []).filter((a) => a.submitted_at).sort((a, b) => b.id - a.id)
@@ -669,9 +669,9 @@ function HistoryTab({ attemptId }: { attemptId: number | null }) {
       <div className="sm-exam-card p-8 text-center">
         <h3 className="sm-exam-h3 serif-display">{t('exams.noResults')}</h3>
         <p className="sm-exam-muted mb-3.5">{t('exams.noResultsHint')}</p>
-        <button type="button" className="sm-exam-btn" onClick={() => navigate('/exams')}>
+        <Link className="sm-exam-btn" to="/exams">
           {t('exams.goBuild')}
-        </button>
+        </Link>
       </div>
     )
   }
@@ -692,25 +692,22 @@ function HistoryTab({ attemptId }: { attemptId: number | null }) {
           <h3 className="sm-exam-h3 serif-display">{t('exams.history')}</h3>
           <div className="flex flex-col gap-1.5">
             {submitted.map((a) => (
-              <button
+              <Link
                 key={a.id}
-                type="button"
                 className="sm-exam-checkrow w-full text-left"
                 aria-current={a.id === current}
-                onClick={() => navigate(`/exams/history?attempt=${a.id}`)}
+                to={`/exams/history?attempt=${a.id}`}
               >
                 <span>
                   <strong>
                     {exams.data?.find((e) => e.id === a.exam_id)?.title ?? t('exams.exam')}
                   </strong>{' '}
-                  <span className="sm-exam-muted">
-                    • {new Date(a.submitted_at!).toLocaleString()}
-                  </span>
+                  <span className="sm-exam-muted">• {fmtDateTime(a.submitted_at!)}</span>
                 </span>
                 <span className={`sm-exam-pill ${(a.score ?? 0) >= 70 ? 'sage' : 'amber'}`}>
                   {Math.round(a.score ?? 0)}%
                 </span>
-              </button>
+              </Link>
             ))}
           </div>
         </div>
@@ -750,9 +747,8 @@ function ResultView({
             </span>
             <h2 className="sm-exam-h2 serif-display">{exam?.title ?? t('exams.exam')}</h2>
             <span className="sm-exam-muted">
-              {result.attempt.submitted_at &&
-                new Date(result.attempt.submitted_at).toLocaleString()}{' '}
-              • {t('exams.timeTaken', { m: Math.round(result.time_taken_s / 60) })}
+              {result.attempt.submitted_at && fmtDateTime(result.attempt.submitted_at)} •{' '}
+              {t('exams.timeTaken', { m: Math.round(result.time_taken_s / 60) })}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -823,13 +819,9 @@ function ResultView({
             </div>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              className="sm-exam-btn secondary"
-              onClick={() => navigate('/schedule')}
-            >
+            <Link className="sm-exam-btn secondary" to="/schedule">
               {t('dashboard.openSchedule')}
-            </button>
+            </Link>
           </div>
         </div>
       )}

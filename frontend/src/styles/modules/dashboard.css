@@ -178,7 +178,9 @@
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 6px 18px rgb(var(--sm-shadow-rgb) / 0.08);
-  transition: all 0.16s ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 0.16s;
+  transition-timing-function: ease;
 }
 .sm-dash-hud-toggle:hover {
   border-color: var(--sm-accent);
@@ -799,7 +801,9 @@
   padding: 8px 10px;
   border-radius: 9px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 0.15s;
+  transition-timing-function: ease;
 }
 .sm-ingest-tab.is-active {
   background: var(--sm-surface);
@@ -827,7 +831,6 @@
   font-size: 12.5px;
   color: var(--sm-ink);
   font-family: inherit;
-  outline: none;
   transition: border-color 0.15s ease;
 }
 .sm-input:focus,

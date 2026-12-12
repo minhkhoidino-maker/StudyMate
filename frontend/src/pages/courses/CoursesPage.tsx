@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, Link } from 'react-router'
 
 import { api, type Model } from '../../api/client'
 import {
@@ -29,7 +29,7 @@ import { BookSpread } from '../../components/BookSpread'
 import { IngestModal } from '../../components/IngestModal'
 import { Empty, ErrorState, Loading } from '../../components/ui/States'
 import { errorText } from '../../lib/apiError'
-import { duration, hhmm } from '../../lib/time'
+import { duration, fmtDate, fmtDateTime, hhmm } from '../../lib/time'
 import '../../styles/modules/courses.css'
 import '../../styles/modules/dashboard.css'
 import { TimetableModal } from './TimetableModal'
@@ -535,8 +535,7 @@ function TasksTab({ course, tasks, cards }: { course: Course; tasks: Task[]; car
                         {t('courses.hoursEffort', { h: task.est_hours })}
                       </span>
                       <span className="sm-dash-pill">
-                        <CalendarDays size={11} aria-hidden />{' '}
-                        {new Date(task.deadline).toLocaleDateString()}
+                        <CalendarDays size={11} aria-hidden /> {fmtDate(task.deadline)}
                       </span>
                       <span className={`sm-dash-pill ${task.priority === 'high' ? 'rust' : ''}`}>
                         {t(`priority.${task.priority}`)}
@@ -599,7 +598,6 @@ function TasksTab({ course, tasks, cards }: { course: Course; tasks: Task[]; car
 
 function ExamsTab({ course, ready }: { course: Course; ready: number | null }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const records = useQuery({
     queryKey: ['quiz', 'records', course.id],
     queryFn: () => api<Model<'QuizRecord'>[]>(`/quiz/records?course_id=${course.id}`),
@@ -616,18 +614,12 @@ function ExamsTab({ course, ready }: { course: Course; ready: number | null }) {
           <div>
             <div className="sm-dash-card-title">{t('courses.upcomingExam')}</div>
             <div className="mt-0.5 text-[19px] font-bold">
-              {nextExam
-                ? `${nextExam.title} · ${new Date(nextExam.deadline).toLocaleDateString()}`
-                : t('courses.noExam')}
+              {nextExam ? `${nextExam.title} · ${fmtDate(nextExam.deadline)}` : t('courses.noExam')}
             </div>
           </div>
-          <button
-            type="button"
-            className="sm-btn-primary px-3.5 py-2 text-xs"
-            onClick={() => navigate(`/exams?course=${course.id}`)}
-          >
+          <Link className="sm-btn-primary px-3.5 py-2 text-xs" to={`/exams?course=${course.id}`}>
             <Sparkles size={12} aria-hidden /> {t('courses.buildExam')}
-          </button>
+          </Link>
         </div>
         <div className="sm-dash-readiness-label mb-1">
           <span>{t('dashboard.readiness')}</span>
@@ -650,9 +642,7 @@ function ExamsTab({ course, ready }: { course: Course; ready: number | null }) {
               <div>
                 <div className="text-[13px] font-bold">{t(`quiz.mode.${r.mode}`)}</div>
                 <div className="sm-set-sub">
-                  {r.finished_at
-                    ? new Date(r.finished_at).toLocaleString()
-                    : t('courses.unfinished')}
+                  {r.finished_at ? fmtDateTime(r.finished_at) : t('courses.unfinished')}
                 </div>
               </div>
               <span className="sm-dash-pill sage">
@@ -668,7 +658,6 @@ function ExamsTab({ course, ready }: { course: Course; ready: number | null }) {
 
 function ScheduleTab({ course, tasks }: { course: Course; tasks: Task[] }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const today = useToday()
   const cards = useBookCards(course.id)
   const taskIds = new Set(tasks.map((x) => x.id))
@@ -680,13 +669,9 @@ function ScheduleTab({ course, tasks }: { course: Course; tasks: Task[] }) {
     <div className="sm-crs-panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="sm-dash-card-title">{t('courses.missionsToday')}</div>
-        <button
-          type="button"
-          className="sm-btn-secondary px-3 py-1.5 text-xs"
-          onClick={() => navigate('/schedule')}
-        >
+        <Link className="sm-btn-secondary px-3 py-1.5 text-xs" to="/schedule">
           <CalendarDays size={12} aria-hidden /> {t('courses.fullSchedule')} →
-        </button>
+        </Link>
       </div>
       {sessions.length === 0 ? (
         <div className="sm-set-sub mt-3">{t('courses.noMissions')}</div>

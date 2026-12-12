@@ -140,7 +140,6 @@
   background: var(--sm-surface);
   color: var(--sm-ink);
   font-size: 12.5px;
-  outline: none;
 }
 .sm-ac-field input:focus {
   border-color: var(--sm-accent);

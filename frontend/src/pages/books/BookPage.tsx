@@ -14,9 +14,16 @@ import {
   Undo2,
   Wand2,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as RKeyboardEvent,
+  type PointerEvent as RPointerEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, Link } from 'react-router'
 
 import { useMe } from '../../api/hooks/auth'
 import {
@@ -180,6 +187,28 @@ export default function BookPage() {
     setDrag(null)
   }
 
+  function nodeKey(e: RKeyboardEvent<HTMLDivElement>, id: number) {
+    if (e.target !== e.currentTarget) return
+    if (linkMode && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault()
+      clickNode(id)
+      return
+    }
+    const step = e.shiftKey ? 64 : 16
+    const d: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }
+    if (!canEdit || linkMode || !d[e.key]) return
+    e.preventDefault()
+    const p = pos[id]
+    const next = { x: Math.max(0, p.x + d[e.key][0]), y: Math.max(0, p.y + d[e.key][1]) }
+    setLocal((l) => ({ ...l, [id]: next }))
+    savePositions({ [id]: next })
+  }
+
   function clickNode(id: number) {
     if (!linkMode) return
     if (linkFrom === null) setLinkFrom(id)
@@ -258,9 +287,9 @@ export default function BookPage() {
     <div className="sm-wb-root">
       <div className="sm-wb-topbar">
         <div className="sm-wb-top-left">
-          <button type="button" className="sm-wb-btn" onClick={() => navigate('/')}>
+          <Link className="sm-wb-btn" to="/">
             <ArrowLeft size={14} aria-hidden /> {t('board.back')}
-          </button>
+          </Link>
           <h1 className="sm-wb-title">{b.name}</h1>
           <span className="sm-wb-pill">{card.data?.course_code ?? '—'}</span>
           <span className={`sm-wb-pill ${status}`}>{t(`book.status.${b.status}`)}</span>
@@ -537,6 +566,11 @@ export default function BookPage() {
                     style={{ left: p.x, top: p.y, touchAction: 'none' }}
                     onPointerDown={(e) => onPointerDown(e, a.id)}
                     onClick={() => clickNode(a.id)}
+                    // Keyboard: Enter picks the card while linking; arrow keys move it.
+                    tabIndex={0}
+                    role="group"
+                    aria-label={t('board.cardKeys', { title: a.title })}
+                    onKeyDown={(e) => nodeKey(e, a.id)}
                   >
                     <div className="sm-wb-node-head">
                       <span
@@ -587,13 +621,12 @@ export default function BookPage() {
                       </div>
                     )}
                     <div className="sm-wb-node-foot">
-                      <button
-                        type="button"
-                        className="sm-wb-node-open"
-                        onClick={() => navigate(`/books/${bookId}/assets/${a.id}`)}
+                      <Link
+                        className="sm-wb-node-open inline-block"
+                        to={`/books/${bookId}/assets/${a.id}`}
                       >
                         {t('board.openAsset')}
-                      </button>
+                      </Link>
                       {canEdit && (
                         <button
                           type="button"

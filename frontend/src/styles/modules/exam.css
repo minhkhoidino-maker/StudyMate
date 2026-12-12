@@ -35,7 +35,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.15s ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 0.15s;
+  transition-timing-function: ease;
 }
 .sm-exam-tab:hover {
   background: var(--sm-surface-3);
@@ -137,7 +139,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  transition: all 0.15s ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 0.15s;
+  transition-timing-function: ease;
 }
 .sm-exam-pill:hover {
   border-color: var(--sm-accent-strong);
@@ -203,7 +207,6 @@
 .sm-exam-select:focus,
 .sm-exam-input:focus,
 .sm-exam-textarea:focus {
-  outline: none;
   border-color: var(--sm-accent);
   background: var(--sm-surface);
 }
@@ -332,7 +335,9 @@
   background: var(--sm-surface-2);
   cursor: pointer;
   margin-bottom: 7px;
-  transition: all 0.14s ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 0.14s;
+  transition-timing-function: ease;
 }
 .sm-exam-opt:hover {
   border-color: var(--sm-accent);
@@ -409,7 +414,6 @@
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  outline: none;
   cursor: pointer;
   touch-action: pan-y;
 }

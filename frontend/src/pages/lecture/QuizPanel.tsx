@@ -14,6 +14,7 @@ import {
 } from '../../api/hooks/lecture'
 import { useShell } from '../../app/shellContext'
 import { errorText } from '../../lib/apiError'
+import { fmtTime } from '../../lib/time'
 import '../../styles/modules/quiz.css'
 
 const MODE_KEY = 'studymate.quiz.mode'
@@ -204,7 +205,7 @@ export function QuizPanel({ bookId }: { bookId?: number }) {
           {preparing ? t('quiz.preparing') : t('quiz.ready')}
           {v.ready_at && (
             <div className="text-[11px] text-muted">
-              {t('quiz.readyAt', { time: new Date(v.ready_at).toLocaleTimeString() })}
+              {t('quiz.readyAt', { time: fmtTime(v.ready_at) })}
             </div>
           )}
         </div>

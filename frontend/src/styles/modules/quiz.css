@@ -69,7 +69,9 @@
   background: var(--sm-surface-2);
   cursor: pointer;
   margin-bottom: 8px;
-  transition: all 0.15s ease;
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: 0.15s;
+  transition-timing-function: ease;
 }
 .sm-quiz-opt:hover:not(.locked) {
   border-color: var(--sm-accent);

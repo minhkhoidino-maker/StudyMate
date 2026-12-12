@@ -15,14 +15,14 @@ import {
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useNavigate, Link } from 'react-router'
 
 import { api, type Model } from '../../api/client'
 import { useDaily, useWeekly } from '../../api/hooks/dashboard'
 import { useWeek } from '../../api/hooks/planner'
 import { usePageSettings } from '../../app/shellContext'
 import { Empty, ErrorState, Loading } from '../../components/ui/States'
-import { isoDate } from '../../lib/time'
+import { fmtTime, isoDate } from '../../lib/time'
 import '../../styles/modules/progress.css'
 
 type Tab = 'daily' | 'weekly' | 'topics' | 'evidence'
@@ -467,13 +467,9 @@ function TopicList({ items }: { items: Model<'TopicState'>[] }) {
           <div className="sm-prog-topic-meta">{t('progress.answers', { count: x.answers })}</div>
           <div className="sm-prog-topic-actions">
             {x.book_id && (
-              <button
-                type="button"
-                className="sm-prog-btn"
-                onClick={() => navigate(`/books/${x.book_id}/assets/${x.asset_id}`)}
-              >
+              <Link className="sm-prog-btn" to={`/books/${x.book_id}/assets/${x.asset_id}`}>
                 {t('progress.openAsset')}
-              </button>
+              </Link>
             )}
             {x.weak && (
               <button
@@ -555,12 +551,7 @@ function Evidence() {
               {t(`progress.source.${e.source}`, { defaultValue: e.source })}
             </span>
             <span className="sm-prog-ledger-sub">
-              {e.on_date} ·{' '}
-              {new Date(e.started_at).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-              –{new Date(e.ended_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {e.on_date} · {fmtTime(e.started_at)}–{fmtTime(e.ended_at)}
             </span>
           </div>
           <span className="sm-prog-pill tone-terracotta">

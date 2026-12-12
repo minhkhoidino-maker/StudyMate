@@ -520,7 +520,8 @@
     "openAsset": "Mở tài nguyên",
     "trashAsset": "Bỏ “{{title}}” vào thùng rác",
     "trashed": "Đã bỏ “{{title}}” vào thùng rác (30 ngày).",
-    "quickCreate": "Tạo nhanh tài nguyên"
+    "quickCreate": "Tạo nhanh tài nguyên",
+    "cardKeys": "{{title}}: phím mũi tên để dời thẻ (giữ Shift để dời xa hơn); Enter để chọn thẻ khi đang nối."
   },
   "studio": {
     "title": "Tên tài nguyên",
@@ -714,7 +715,10 @@
       "examBufferHint": "Chỉ ôn nhẹ vào những ngày này.",
       "spare": "Thời gian dự phòng",
       "spareHint": "Thời gian để dành để bắt kịp; cứu deadline có thể dùng."
-    }
+    },
+    "moveDate": "Dời sang ngày",
+    "moveStart": "Giờ bắt đầu",
+    "moveHere": "Dời nhiệm vụ"
   },
   "rule": {
     "spare_room": "Dùng thời gian dự phòng",

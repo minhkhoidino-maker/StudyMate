@@ -1,7 +1,7 @@
 import { AlertTriangle, Flame, LayoutGrid, Plus, Star } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { Link } from 'react-router'
 
 import { useBookCards } from '../../api/hooks/books'
 import { useDaily, useReadiness, useToday } from '../../api/hooks/dashboard'
@@ -30,7 +30,6 @@ const HUD_KEY = 'studymate.dashboard.hud'
  */
 export default function DashboardPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const [sort, setSort] = useState(() => localStorage.getItem(SORT_KEY) ?? 'deadline')
   const [hudOpen, setHudOpen] = useState(() => localStorage.getItem(HUD_KEY) !== '0')
   const cards = useBookCards(undefined, sort)
@@ -215,13 +214,9 @@ export default function DashboardPage() {
                   </span>
                 </div>
                 <div className="sm-dash-banner-actions">
-                  <button
-                    type="button"
-                    className="sm-dash-btn-sm"
-                    onClick={() => navigate('/schedule')}
-                  >
+                  <Link className="sm-dash-btn-sm" to="/schedule">
                     {t('dashboard.openSchedule')}
-                  </button>
+                  </Link>
                 </div>
               </div>
             ) : (
@@ -239,13 +234,9 @@ export default function DashboardPage() {
             </div>
           )}
           {hidden > 0 && (
-            <button
-              type="button"
-              className="sm-dash-btn-sm pointer-events-auto self-center"
-              onClick={() => navigate('/courses')}
-            >
+            <Link className="sm-dash-btn-sm pointer-events-auto self-center" to="/courses">
               {t('dashboard.moreOnCourses', { count: hidden })}
-            </button>
+            </Link>
           )}
         </div>
 
@@ -261,11 +252,7 @@ export default function DashboardPage() {
           </button>
           {hudOpen && (
             <div className="sm-dash-dock">
-              <button
-                type="button"
-                className="sm-dash-card is-clickable text-left"
-                onClick={() => navigate('/progress')}
-              >
+              <Link className="sm-dash-card is-clickable block text-left" to="/progress">
                 <div className="sm-dash-card-head">
                   <span className="sm-dash-card-title">{t('dashboard.daily')}</span>
                   {d && (
@@ -295,7 +282,7 @@ export default function DashboardPage() {
                     →
                   </span>
                 </div>
-              </button>
+              </Link>
 
               <div className="sm-dash-card">
                 <div className="sm-dash-card-head">
@@ -388,10 +375,9 @@ export default function DashboardPage() {
                   )}
                 </div>
                 {nextExam && (
-                  <button
-                    type="button"
+                  <Link
                     className="sm-dash-exam-cta"
-                    onClick={() => navigate(`/exams?course=${nextExam.task.course_id}`)}
+                    to={`/exams?course=${nextExam.task.course_id}`}
                   >
                     <span>
                       {t('dashboard.mockExam', {
@@ -400,7 +386,7 @@ export default function DashboardPage() {
                       })}
                     </span>
                     <span aria-hidden>→</span>
-                  </button>
+                  </Link>
                 )}
               </div>
 

@@ -19,9 +19,9 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useNavigate, Link } from 'react-router'
 
 import { api, type Model } from '../../api/client'
 import { useBookCards } from '../../api/hooks/books'
@@ -319,13 +319,9 @@ function TodayTab({ rest }: { rest: boolean }) {
                 <div className="sm-sch-exam-title">{h.title}</div>
               </div>
             </div>
-            <button
-              type="button"
-              className="sm-sch-btn amber"
-              onClick={() => navigate(`/exams?course=${h.course_id}&weak=1`)}
-            >
+            <Link className="sm-sch-btn amber" to={`/exams?course=${h.course_id}&weak=1`}>
               <Sparkles size={13} aria-hidden /> {t('schedule.quickPractice')}
-            </button>
+            </Link>
           </div>
         ))}
 
@@ -521,14 +517,13 @@ function TodayTab({ rest }: { rest: boolean }) {
                     >
                       <Check size={12} aria-hidden />
                     </button>
-                    <button
-                      type="button"
+                    <Link
                       className="sm-sch-btn sm"
                       aria-label={t('common.open')}
-                      onClick={() => navigate(`/courses/${dl.course_id}`)}
+                      to={`/courses/${dl.course_id}`}
                     >
                       <ExternalLink size={12} aria-hidden />
-                    </button>
+                    </Link>
                   </div>
                 </div>
               )
@@ -964,6 +959,7 @@ function CalendarTab() {
               </span>
             </div>
             {sel.reason && <div className="sm-sch-sub">{sel.reason}</div>}
+            {!sel.locked && sel.status === 'planned' && <MoveForm key={sel.id} session={sel} />}
             <div className="mt-1 flex flex-wrap gap-1">
               {sel.rules_broken.map((r) => (
                 <span key={r} className="sm-sch-chip amber">
@@ -996,5 +992,57 @@ function CalendarTab() {
         <div className="sm-sch-sub mt-2.5">{t('schedule.calHint')}</div>
       )}
     </>
+  )
+}
+
+/** Move a mission without dragging: a date and a start time (keyboard alternative to drag). */
+function MoveForm({ session }: { session: Model<'StudySession'> }) {
+  const { t } = useTranslation()
+  const { toast } = useShell()
+  const update = useUpdateSession()
+  const [date, setDate] = useState(session.on_date)
+  const [start, setStart] = useState(hhmm(session.start))
+  const len = minutesBetween(session.start, session.end)
+  function move(e: FormEvent) {
+    e.preventDefault()
+    const [h, m] = start.split(':').map(Number)
+    const endMin = h * 60 + m + len
+    const end = `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`
+    update.mutate(
+      { id: session.id, on_date: date, start, end },
+      { onSuccess: () => toast(t('schedule.moved')), onError: (err) => toast(errorText(t, err)) },
+    )
+  }
+  return (
+    <form className="mt-1.5 flex flex-wrap items-end gap-1.5" onSubmit={move}>
+      <label className="sm-sch-sub flex flex-col gap-0.5">
+        {t('schedule.moveDate')}
+        <input
+          type="date"
+          name="on_date"
+          autoComplete="off"
+          className="sm-sch-select"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          required
+        />
+      </label>
+      <label className="sm-sch-sub flex flex-col gap-0.5">
+        {t('schedule.moveStart')}
+        <input
+          type="time"
+          name="start"
+          step={900}
+          autoComplete="off"
+          className="sm-sch-select"
+          value={start}
+          onChange={(e) => setStart(e.target.value)}
+          required
+        />
+      </label>
+      <button type="submit" className="sm-sch-btn sm" disabled={update.isPending}>
+        {update.isPending ? t('studio.saving') : t('schedule.moveHere')}
+      </button>
+    </form>
   )
 }

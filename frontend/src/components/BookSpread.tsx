@@ -1,7 +1,7 @@
 import { CalendarDays, Clock, Flag, Layers, Presentation, Star, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { Link } from 'react-router'
 
 import { useBookDone, useUpdateBook, type BookCard } from '../api/hooks/books'
 import { useShell } from '../app/shellContext'
@@ -16,7 +16,6 @@ import '../styles/modules/dashboard.css'
  */
 export function BookSpread({ card, onClose }: { card: BookCard; onClose: () => void }) {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
   const { toast } = useShell()
   const update = useUpdateBook()
   const done = useBookDone()
@@ -191,20 +190,12 @@ export function BookSpread({ card, onClose }: { card: BookCard; onClose: () => v
               </div>
             </div>
             <div className="sm-spread-btn-stack">
-              <button
-                type="button"
-                className="sm-btn-primary"
-                onClick={() => navigate(`/books/${book.id}`)}
-              >
+              <Link className="sm-btn-primary" to={`/books/${book.id}`}>
                 {t('book.enterWhiteboard')} →
-              </button>
-              <button
-                type="button"
-                className="sm-btn-secondary"
-                onClick={() => navigate(`/lecture?book=${book.id}`)}
-              >
+              </Link>
+              <Link className="sm-btn-secondary" to={`/lecture?book=${book.id}`}>
                 <Presentation size={12} aria-hidden /> {t('book.createLecture')}
-              </button>
+              </Link>
             </div>
           </div>
 

@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+
 /** "13:30:00" → "13:30". */
 export function hhmm(time: string): string {
   return time.slice(0, 5)
@@ -31,4 +33,25 @@ export function daysUntil(date: string): number {
   today.setHours(0, 0, 0, 0)
   d.setHours(0, 0, 0, 0)
   return Math.round((d.getTime() - today.getTime()) / 86_400_000)
+}
+
+type When = string | number | Date
+
+/** Date and time in the app's language, not the browser's (Intl, guidelines pass). */
+export function fmtDateTime(v: When): string {
+  return new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(v),
+  )
+}
+
+/** Date in the app's language. */
+export function fmtDate(v: When): string {
+  return new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(v))
+}
+
+/** "14:05" style time in the app's language. */
+export function fmtTime(v: When = new Date()): string {
+  return new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(
+    new Date(v),
+  )
 }

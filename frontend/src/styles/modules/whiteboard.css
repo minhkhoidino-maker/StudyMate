@@ -705,7 +705,6 @@
   min-width: 180px;
 }
 .sm-wb-studio-title-input:focus {
-  outline: none;
   background: var(--sm-surface);
   border-color: var(--sm-accent);
 }
@@ -808,7 +807,6 @@
 .sm-wb-input:focus,
 .sm-wb-textarea:focus,
 .sm-wb-select:focus {
-  outline: none;
   border-color: var(--sm-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--sm-accent) 14%, transparent);
 }

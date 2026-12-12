@@ -545,7 +545,8 @@
     "openAsset": "Open asset",
     "trashAsset": "Move “{{title}}” to the trash",
     "trashed": "“{{title}}” moved to the trash (30 days).",
-    "quickCreate": "Quick create asset"
+    "quickCreate": "Quick create asset",
+    "cardKeys": "{{title}}: arrow keys move the card (Shift for bigger steps); Enter picks it while linking."
   },
   "studio": {
     "title": "Asset title",
@@ -744,7 +745,10 @@
       "examBufferHint": "Light review only on these days.",
       "spare": "Spare room",
       "spareHint": "Free time kept back for catching up; deadline rescue may use it."
-    }
+    },
+    "moveDate": "Move to day",
+    "moveStart": "Start time",
+    "moveHere": "Move mission"
   },
   "rule": {
     "spare_room": "Used spare room",

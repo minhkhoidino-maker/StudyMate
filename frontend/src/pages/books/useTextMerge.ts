@@ -22,7 +22,12 @@ function fromB64(text: string): Uint8Array {
  * Yjs updates sent over the Book's socket; other members' updates are merged and shown. The
  * server (pycrdt) keeps the merged text and saves it as a normal asset version.
  */
-export function useTextMerge(live: Live, assetId: number, enabled: boolean, onRemote: (text: string) => void) {
+export function useTextMerge(
+  live: Live,
+  assetId: number,
+  enabled: boolean,
+  onRemote: (text: string) => void,
+) {
   const doc = useRef<Y.Doc | null>(null)
   const remote = useRef(onRemote)
   remote.current = onRemote
@@ -33,7 +38,8 @@ export function useTextMerge(live: Live, assetId: number, enabled: boolean, onRe
     doc.current = d
     const text = d.getText(TEXT_KEY)
     const onUpdate = (update: Uint8Array, origin: unknown) => {
-      if (origin !== 'remote') live.send({ type: 'crdt_update', asset_id: assetId, update: toB64(update) })
+      if (origin !== 'remote')
+        live.send({ type: 'crdt_update', asset_id: assetId, update: toB64(update) })
     }
     d.on('update', onUpdate)
     const off = live.onCrdt((m) => {

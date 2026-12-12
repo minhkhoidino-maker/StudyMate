@@ -28,6 +28,7 @@ import {
 } from '../../api/hooks/butler'
 import { errorText } from '../../lib/apiError'
 import { butlerPage, pageName } from '../../app/pages'
+import { fmtDateTime, fmtTime } from '../../lib/time'
 
 type NewMsg =
   { role: 'user'; text: string } | { role: 'butler'; reply: ButlerReply; failed?: boolean }
@@ -44,7 +45,7 @@ export function planSteps(text: string): string[] {
 }
 
 function now() {
-  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return fmtTime()
 }
 
 /**
@@ -603,7 +604,7 @@ function History_({
                   ))}
                 </ul>
                 <div className="sm-bt-history-foot">
-                  <span>{new Date(ordered[0].created_at).toLocaleString()}</span>
+                  <span>{fmtDateTime(ordered[0].created_at)}</span>
                 </div>
               </div>
             )

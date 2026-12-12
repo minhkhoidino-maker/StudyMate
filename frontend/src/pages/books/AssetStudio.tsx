@@ -41,6 +41,7 @@ import { errorText } from '../../lib/apiError'
 import { FORMATS } from './formats'
 import type { Live } from './useLive'
 import { useTextMerge } from './useTextMerge'
+import { fmtDateTime } from '../../lib/time'
 
 type Content = Asset['content']
 
@@ -989,9 +990,7 @@ function VersionDrawer({
                   <span className="sm-wb-pill neutral text-[10.5px]">
                     v{v.version} · {t(`changedBy.${v.changed_by}`)}
                   </span>
-                  <span className="text-[10.5px] text-muted">
-                    {new Date(v.created_at).toLocaleString()}
-                  </span>
+                  <span className="text-[10.5px] text-muted">{fmtDateTime(v.created_at)}</span>
                 </div>
                 <div className="mb-1.5 text-xs text-ink">{v.title}</div>
                 {v.version !== asset.version && (

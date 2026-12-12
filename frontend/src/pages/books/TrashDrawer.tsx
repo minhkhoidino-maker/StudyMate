@@ -5,6 +5,7 @@ import { useAssets, useRestoreAsset } from '../../api/hooks/assets'
 import { useShell } from '../../app/shellContext'
 import { Loading } from '../../components/ui/States'
 import { errorText } from '../../lib/apiError'
+import { fmtDateTime } from '../../lib/time'
 
 /** The Book's trash: assets deleted in the last 30 days, each with Restore. */
 export function TrashDrawer({ bookId, onClose }: { bookId: number; onClose: () => void }) {
@@ -35,7 +36,7 @@ export function TrashDrawer({ bookId, onClose }: { bookId: number; onClose: () =
             <div key={a.id} className="sm-wb-list-card">
               <div className="mb-1 text-xs font-bold text-ink">{a.title}</div>
               <div className="mb-1.5 text-[10.5px] text-muted">
-                {a.deleted_at ? new Date(a.deleted_at).toLocaleString() : ''}
+                {a.deleted_at ? fmtDateTime(a.deleted_at) : ''}
               </div>
               <button
                 type="button"

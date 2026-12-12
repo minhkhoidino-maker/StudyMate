@@ -13,6 +13,7 @@ import { errorText } from '../../lib/apiError'
 import '../../styles/modules/butler.css'
 import '../../styles/modules/chat.css'
 import { MarkdownView } from '../books/AssetStudio'
+import { fmtDate } from '../../lib/time'
 
 type Conversation = Model<'Conversation'>
 type Message = Model<'Message'>
@@ -121,9 +122,7 @@ export default function ChatPage() {
                     {c.pinned && <Pin size={10} className="sm-cf-pin-mark" aria-hidden />}{' '}
                     {c.title || t('chat.untitled')}
                   </span>
-                  <span className="sm-cf-thread-meta">
-                    {new Date(c.created_at).toLocaleDateString()}
-                  </span>
+                  <span className="sm-cf-thread-meta">{fmtDate(c.created_at)}</span>
                 </button>
                 <span className="sm-cf-thread-acts">
                   <button

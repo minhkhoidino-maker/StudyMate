@@ -69,7 +69,6 @@
   background: var(--sm-surface);
   color: var(--sm-ink);
   font-size: 12px;
-  outline: none;
 }
 .sm-cf-thread-list {
   flex: 1;
