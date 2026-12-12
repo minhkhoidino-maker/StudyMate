@@ -2042,6 +2042,52 @@
     });
   }
 
+  /** First visit of an empty account: what to do first, in v9's own dialog style. Shown once per
+   * browser session until the student has a Course or a Book. */
+  api.welcome = function (force) {
+    const st = SM().state;
+    const courses = (st.courses || []).filter((c) => c.id !== 'c_unsorted');
+    const empty = !courses.length && !(st.books || []).length;
+    const key = 'sm.v9.welcome.' + ((st.accountProfile && st.accountProfile.email) || '');
+    if (!force && (!empty || sessionStorage.getItem(key))) return;
+    sessionStorage.setItem(key, '1');
+    document.getElementById('sm-welcome-modal')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'sm-welcome-modal';
+    overlay.className = 'sm-modal-backdrop';
+    const step = (n, title, text, btn, act) =>
+      '<div class="sm-set-card" style="display:flex;gap:12px;align-items:flex-start;">' +
+      '<div class="sm-dash-big-num" style="font-size:22px;min-width:26px;">' + n + '</div>' +
+      '<div style="flex:1;"><div class="sm-set-title">' + title + '</div><div style="margin:4px 0 8px;font-size:12.5px;line-height:1.5;color:#6B4226;">' + text + '</div>' +
+      (btn ? '<button type="button" class="sm-btn-secondary" data-welcome="' + act + '">' + btn + '</button>' : '') + '</div></div>';
+    overlay.innerHTML =
+      '<div class="sm-ingest-modal sm-panel-spring" role="dialog" aria-modal="true" aria-labelledby="smWelcomeTitle">' +
+      '<div class="sm-ingest-header"><div><h2 class="sm-ingest-title" id="smWelcomeTitle">' + tr('Welcome to <em>StudyMate</em>', 'Chào mừng đến <em>StudyMate</em>') + '</h2>' +
+      '<div class="sm-set-sub">' + tr('Three steps and the app plans your studying for you.', 'Làm 3 bước, app sẽ tự lên lịch học cho bạn.') + '</div></div>' +
+      '<button type="button" class="sm-dash-icon-btn" data-welcome="close" aria-label="' + tr('Close', 'Đóng') + '">✕</button></div>' +
+      '<div class="sm-set-group" style="display:flex;flex-direction:column;gap:10px;">' +
+      step(1, tr('Add your courses', 'Thêm môn học'), tr('Name, code, credits and the next exam date of each course you take.', 'Tên môn, mã môn, số tín chỉ và ngày thi tới của từng môn bạn học.'), tr('Add a course', 'Thêm môn học'), 'course') +
+      step(2, tr('Add your study material', 'Thêm tài liệu'), tr('Upload notes or slides (PDF, Word, PowerPoint, text). Each file becomes a Book on your shelf, split into parts you can study.', 'Tải lên ghi chú hoặc slide (PDF, Word, PowerPoint, văn bản). Mỗi tệp thành một Sổ trên kệ, chia sẵn thành từng phần để học.'), tr('Add material', 'Thêm tài liệu'), 'ingest') +
+      step(3, tr('Study what the app plans', 'Học theo lịch app xếp'), tr('Open Schedule to see today\'s missions. Practise in Exams and Lecture, track yourself in Progress, and ask the Butler (bottom right) anything about your files.', 'Mở Lịch học để xem nhiệm vụ hôm nay. Luyện tập ở Kiểm tra và Bài giảng, xem tiến bộ ở Tiến độ, và hỏi Butler (góc dưới phải) bất cứ điều gì về tài liệu của bạn.'), '', '') +
+      '</div></div>';
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-welcome]');
+      if (e.target === overlay || (act && act.dataset.welcome === 'close')) return close();
+      if (!act) return;
+      close();
+      if (act.dataset.welcome === 'course') {
+        SM().navigate('courses');
+        setTimeout(() => document.querySelector('[data-crs-add-first], [data-crs-import-tt]')?.click(), 150);
+      } else if (act.dataset.welcome === 'ingest') {
+        const dash = window.SM_MODULES && window.SM_MODULES.dashboard;
+        if (dash && dash.openIngestModal) dash.openIngestModal(null, null, SM());
+      }
+    });
+    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } });
+    document.body.appendChild(overlay);
+  };
+
   /** Whiteboard "download source file": the Book's kept upload (LIB-*). */
   api.downloadSource = function (bookId) {
     const book = (SM().state.books || []).find((b) => b.id === sid(bookId));
@@ -2362,6 +2408,7 @@
     ['input', 'change', 'click', 'mouseup', 'touchend', 'keyup'].forEach((ev) =>
       document.addEventListener(ev, api.syncSoon, true)
     );
+    setTimeout(api.welcome, 700);
     const render = SM().rerender.bind(SM());
     SM().rerender = function () {
       const out = render.apply(null, arguments);
