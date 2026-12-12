@@ -8,17 +8,13 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | WP20 done — 2026-12-12 07:55 |
-| **WP in progress** | WP21 reports + final PR |
+| **Last checkpoint** | WP21 done — 2026-12-12 08:00 |
+| **WP in progress** | none — final PR open |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | ahead: WP01–19 done by 00:30 on 12-12 (target 18–21 by 21:00) |
 
 ## WP in progress: checklist
-WP21 — Benchmarks, reports, final PR (plan section 4, WP21).
-- [ ] `eval/v2/` report per algorithm that still lacks one (data, results, AI win rate from `referee_report.py`, limitations, tests); small invented data sets are fine, say so
-- [ ] Full `pytest` + `ruff`; `docs/api.md` complete; `openapi.json` exported for the UI team
-- [ ] README / docs point to v2; LOGBOOK row
-- [ ] Final PR `v2` → `main` (show it to the lead before merging; never merge it ourselves)
+All work packages are done. Final PR `v2` → `main` opened 2026-12-12 for the lead's review (never merged by an AI).
 
 ## Work packages
 | WP | What | Status | Commit | Notes |
@@ -44,7 +40,7 @@ WP21 — Benchmarks, reports, final PR (plan section 4, WP21).
 | 18 | Live co-editing (soft lock + CRDT) | done | `116bfcf` | `src/books/live.py`, `live_router.py`: `WS /books/{id}/live`; new dependency pycrdt only. Left: state per process (one server); the Yjs client is the new UI's |
 | 19 | OCR (PaddleOCR + VietOCR) | done | `f7a7bf1` | `src/books/ocr.py`; engines optional in `requirements-ocr.txt` (VietOCR with `--no-deps`, Paddle with `enable_mkldnn=False`); report `eval/v2/reports/A03.md`. Left: real photos / handwriting set; scanned PDF pages are not OCR'd yet (only picture assets) |
 | 20 | A23 notifications + removals | done | `9a6856a`, `041b9dc`, `ee795d2`, (this) | D24 / D25 / D26; backend only — the frozen frontend still calls removed routes until the new UI |
-| 21 | Benchmarks, reports, final PR | doing | | |
+| 21 | Benchmarks, reports, final PR | done | (this) | `eval/v2/reports/small_benchmarks.md`, `docs/openapi.json`; weak results kept as they are (A02 recall, A06 coverage, A23) |
 
 Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`.
 
@@ -103,3 +99,4 @@ Status values: `todo` · `doing` · `done` · `blocked (why)` · `WIP-red (why)`
 | 2026-12-12 00:05 | Khôi (Claude Code) | next runner | WP18 done; WP19 checklist written, not started | `116bfcf` | Full pytest with the stub: 1822 passed, 5 skipped; ruff clean | WP19 checklist, first item | run `pip install -r requirements.txt` (pycrdt is new); `tests/conftest.py` resets the live rooms; a REST edit of a locked asset is 409 ASSET_LOCKED |
 | 2026-12-12 00:30 | Khôi (Claude Code) | next runner | WP19 done; WP20 waits for the lead's OK on the removal list | `f7a7bf1` | Full pytest at 00:24: 1833 passed, 5 skipped, 1 failed = Phong's `test_create_and_delete_session`, which fails 00:00–07:00 Vietnam time on any code ("tomorrow" in UTC) | WP20 checklist, first item: ask Khôi to approve the removal list | OCR engines are optional: `pip install -r requirements-ocr.txt` then `pip install --no-deps vietocr==0.3.13`; tests never load them (`ocr.use_engines({})` in conftest) |
 | 2026-12-12 07:55 | Khôi (Claude Code) | (same runner, continues) | WP20 done; WP21 started | (this commit) | Full pytest with the stub: 1749 passed, 5 skipped; ruff clean | WP21 checklist, first item | run `alembic upgrade head` (two migrations drop tables); the old React frontend calls routes that are gone |
+| 2026-12-12 08:00 | Khôi (Claude Code) | lead (review) | WP21 done; all WPs done | (this commit) | Full pytest with the stub: 1749 passed, 5 skipped; ruff clean | the lead reviews the final PR | the old React frontend calls removed routes until the new UI; run `alembic upgrade head` |

@@ -7,6 +7,15 @@ them. CSC10014 Computational Thinking project, HCMUS 2026 (track A: Intelligent 
 > **Working on this repo (human or AI)? Read [AGENTS.md](AGENTS.md) first.** It is the contract:
 > stack, folder rules, schemas, API, AI, frontend and logbook rules.
 
+> **StudyMate v2 (2026-12-12, [ADR 0020](docs/decisions/0020-studymate-v2.md)).** The backend was
+> rebuilt around Books and assets, with algorithms first and AI as a checked helper: the
+> description is [docs/v2/](docs/v2/), the work log is [docs/v2/BEACON.md](docs/v2/BEACON.md), the
+> API is [docs/api.md](docs/api.md) and [docs/openapi.json](docs/openapi.json) (for the new UI),
+> benchmarks are in [eval/v2/](eval/v2/README.md). The old React frontend is frozen until the new
+> UI arrives and still calls some routes v2 removed (guest, demo, shop, Library folders, plan
+> preview). Local OCR is optional: `pip install -r requirements-ocr.txt`, then
+> `pip install --no-deps vietocr==0.3.13`.
+
 ## Run it locally
 
 No database server, Docker or cloud account is needed. Everything runs on your computer.
@@ -93,8 +102,8 @@ cd frontend
 npm run dev                          # the app: http://localhost:5173
 ```
 
-Open **http://localhost:5173**. Create an account, or press **Continue as guest** to get a private
-test account with sample courses, deadlines and free time (kept 7 days). Stop a server with Ctrl+C.
+Open **http://localhost:5173** and create an account (v2 removed guest and demo accounts). Stop a
+server with Ctrl+C.
 
 ### After you pull teammates' changes
 
@@ -293,15 +302,10 @@ The two result files side by side are the "before/after" comparison for the repo
 file and write both numbers in [LOGBOOK.md](LOGBOOK.md). Details:
 [docs/evaluation.md](docs/evaluation.md).
 
-## Sample data: guest and demo (optional)
+## Test accounts (optional)
 
-- **Continue as guest** (sign-in page): a private test account with sample courses, tasks and
-  free time, kept for 7 days. Nothing to install.
-- **Demo student** (read-only, ACC-08): `python -m src.seed --demo`, then "Try the demo". Run it
-  again any time to reset the demo.
-- **Old shared course library**: LIB-11 was dropped ([ADR 0015](docs/decisions/0015-drop-shared-library.md)).
-  A database that was seeded with `--shared` keeps those files hidden; delete them once, after a
-  backup of `data/studymate.db`, with `python -m src.seed --drop-shared`.
+Guest and demo accounts were removed in v2 (D24); create an account to try the app.
+
 - **Password reset** without a mail server: the reset link is printed in the backend terminal.
 
 Two more benchmarks work the same way: `python -m eval.run_retrieval` (finding the right page in
