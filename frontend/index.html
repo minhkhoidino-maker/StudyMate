@@ -9636,7 +9636,7 @@
     var settings = ensureSettings(SM);
     var mq = ui.miniQuiz;
     var books = getBooks(SM);
-    var bank = buildMiniQuizBank(SM, lecture);
+    var bank = (window.SMApi && window.SMApi.live) ? window.SMApi.mqBank(ui.miniQuiz, lecture) : buildMiniQuizBank(SM, lecture);
     var total = bank.length;
     var q = bank[Math.min(mq.idx, total - 1)];
     var pct = Math.round(((mq.idx + (mq.revealed ? 1 : 0)) / total) * 100);
@@ -10388,7 +10388,13 @@
       }
 
       if (action === 'confirm-create-lecture') {
-        if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; } // Lecture page: not wired yet (docs/v2/07 Build/UI v9 not wired.md)
+        if (window.SMApi && window.SMApi.live && ui.createDraft.bookIds.length) { // the server builds the lecture (A12)
+          window.SMApi.createLecture(ui.createDraft).then(function (lec) {
+            if (lec) { ui.selectedLectureId = lec.id; ui.selectedUnitId = null; ui.selectedLessonId = null; ui.mode = 'lesson'; ui.showCreateModal = false; }
+            render(container, SM);
+          });
+          return;
+        }
         var draft = ui.createDraft;
         if (!draft.bookIds.length) {
           if (typeof SM.notify === 'function') {
@@ -10488,6 +10494,7 @@
       if (!lecture) return;
 
       if (action === 'toggle-scope-pill') {
+        if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; } // the API sets the scope only at creation
         lecture.shared = !lecture.shared;
         render(container, SM);
         return;
@@ -10517,6 +10524,7 @@
       if (action === 'mq-cert') {
         if (ui.miniQuiz.revealed) return;
         var mCert = target.getAttribute('data-cert');
+        if (window.SMApi && window.SMApi.live && mCert === 'idk') { window.SMApi.mqCheck(ui.miniQuiz, 'idk').then(function () { render(container, SM); }); return; }
         ui.miniQuiz.certainty = mCert;
         if (mCert === 'idk') {
           var bankSkip = buildMiniQuizBank(SM, lecture);
@@ -10533,6 +10541,7 @@
 
       if (action === 'mq-check') {
         if (ui.miniQuiz.revealed || ui.miniQuiz.selectedOpt === null) return;
+        if (window.SMApi && window.SMApi.live) { window.SMApi.mqCheck(ui.miniQuiz, ui.miniQuiz.certainty).then(function () { render(container, SM); }); return; }
         var bankChk = buildMiniQuizBank(SM, lecture);
         var qChk = bankChk[Math.min(ui.miniQuiz.idx, bankChk.length - 1)];
         ui.miniQuiz.revealed = true;
@@ -10551,6 +10560,7 @@
       }
 
       if (action === 'mq-next') {
+        if (window.SMApi && window.SMApi.live) { window.SMApi.mqNext(ui.miniQuiz).then(function () { render(container, SM); }); return; }
         var bankNext = buildMiniQuizBank(SM, lecture);
         if (ui.miniQuiz.idx + 1 >= bankNext.length) {
           ui.miniQuiz.finished = true;
@@ -10565,6 +10575,7 @@
       }
 
       if (action === 'mq-save') {
+        if (window.SMApi && window.SMApi.live) { window.SMApi.mqSave(ui.miniQuiz).then(function () { render(container, SM); }); return; }
         var ans = ui.miniQuiz.answered;
         var right = ans.filter(function (a) { return a.correct; }).length;
         if (SM && SM.state) {
@@ -10591,6 +10602,7 @@
       }
 
       if (action === 'mq-reset') {
+        if (window.SMApi && window.SMApi.live) window.SMApi.mqReset();
         ui.miniQuiz.idx = 0;
         ui.miniQuiz.selectedOpt = null;
         ui.miniQuiz.certainty = 'sure';
@@ -10604,6 +10616,7 @@
       }
 
       if (action === 'set-scope') {
+        if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; }
         lecture.shared = target.getAttribute('data-scope') === 'shared';
         if (typeof SM.notify === 'function') {
           SM.notify(
@@ -10618,6 +10631,7 @@
       }
 
       if (action === 'toggle-schedule') {
+        if (window.SMApi && window.SMApi.live) window.SMApi.lectureSchedule(lecture, !lecture.scheduled);
         lecture.scheduled = !lecture.scheduled;
         if (typeof SM.notify === 'function') {
           SM.notify(
@@ -10632,6 +10646,7 @@
       }
 
       if (action === 'ack-rebuild') {
+        if (window.SMApi && window.SMApi.live) window.SMApi.ackRebuild(lecture);
         lecture.rebuiltNotice = null;
         if (typeof SM.notify === 'function') {
           SM.notify(t(SM, 'Rebuild diff acknowledged.', 'Đã xác nhận cập nhật bài giảng.'), 'info');
@@ -10659,18 +10674,21 @@
       if (action === 'open-quiz') {
         ui.selectedUnitId = target.getAttribute('data-unit-id');
         ui.mode = 'quiz';
+        if (window.SMApi && window.SMApi.live) window.SMApi.unitQuiz(lecture, ui.selectedUnitId).then(function () { render(container, SM); });
         render(container, SM);
         return;
       }
 
       if (action === 'open-cram') {
         ui.mode = 'cram';
+        if (window.SMApi && window.SMApi.live) window.SMApi.cramDrill(lecture).then(function () { render(container, SM); });
         render(container, SM);
         return;
       }
 
       if (action === 'open-guided') {
         ui.mode = 'guided';
+        if (window.SMApi && window.SMApi.live) window.SMApi.guidedProblem(lecture, unit).then(function () { render(container, SM); });
         render(container, SM);
         return;
       }
@@ -10697,6 +10715,13 @@
         var paras = (Array.isArray(lesson.paragraphs) ? lesson.paragraphs : []).map(normalizeParagraph);
         var para = paras.find(function (p) { return p.id === pid; });
         if (!para) return;
+        if (window.SMApi && window.SMApi.live && !SM.state.noAiMode) { // the AI writes the note in the asset's AI column
+          window.SMApi.explainPara(lesson, para).then(function (note) {
+            if (note) { ui.activeParagraphId = pid; ui.rightPanelOpen = true; ui.rightTab = 'notes'; }
+            render(container, SM);
+          });
+          return;
+        }
 
         if (!Array.isArray(lesson.highlightedIds)) lesson.highlightedIds = [];
         if (lesson.highlightedIds.indexOf(pid) < 0) {
@@ -10743,6 +10768,7 @@
       }
 
       if (action === 'mark-lesson-done' && lesson && unit) {
+        if (window.SMApi && window.SMApi.live) window.SMApi.lessonDone(lesson, true);
         var wasUnitComplete = isUnitComplete(unit);
         lesson.done = true;
         var stars = Math.max(3, Math.round((lesson.estMin || 15) / 3));
@@ -10763,6 +10789,7 @@
       }
 
       if (action === 'toggle-lesson-done' && lesson) {
+        if (window.SMApi && window.SMApi.live) window.SMApi.lessonDone(lesson, !lesson.done);
         lesson.done = !lesson.done;
         render(container, SM);
         return;
@@ -10795,6 +10822,7 @@
       if (action === 'quiz-submit' && unit) {
         var suid = target.getAttribute('data-unit-id');
         var qs = ui.quizState[suid] || { answers: {}, certainty: {}, submitted: false, score: 0, total: 0 };
+        if (window.SMApi && window.SMApi.live) { ui.quizState[suid] = qs; window.SMApi.unitQuizSubmit(unit, qs).then(function () { render(container, SM); }); return; }
         var questions = Array.isArray(unit.quiz) ? unit.quiz : [];
         var score = 0;
         var weakLogged = 0;
@@ -10833,6 +10861,7 @@
       if (action === 'quiz-retake') {
         var ruid = target.getAttribute('data-unit-id');
         ui.quizState[ruid] = { answers: {}, certainty: {}, submitted: false, score: 0, total: 0 };
+        if (window.SMApi && window.SMApi.live) window.SMApi.unitQuiz(lecture, ruid, true).then(function () { render(container, SM); });
         render(container, SM);
         return;
       }
@@ -10844,6 +10873,7 @@
         var cs = ui.cramState[lecture.id];
         if (!cs) return;
         cs.certainty[ccIdx] = cCert;
+        if (window.SMApi && window.SMApi.live && cCert === 'idk') { window.SMApi.cramCheck(lecture, cs, ccIdx, null, 'idk').then(function () { render(container, SM); }); return; }
         if (cCert === 'idk') {
           cs.revealed[ccIdx] = true;
           var cramQs = (Array.isArray(lecture.cramQuestions) && lecture.cramQuestions.length)
@@ -10860,6 +10890,10 @@
         var cpIdx = parseInt(target.getAttribute('data-q-idx'), 10);
         var cs2 = ui.cramState[lecture.id];
         if (!cs2) return;
+        if (window.SMApi && window.SMApi.live) { // graded now by the server (practice attempt)
+          window.SMApi.cramCheck(lecture, cs2, cpIdx, action === 'cram-pick' ? parseInt(target.getAttribute('data-opt-idx'), 10) : null, action === 'cram-pick' ? (cs2.certainty[cpIdx] || 'sure') : 'idk').then(function () { render(container, SM); });
+          return;
+        }
         var cramList = (Array.isArray(lecture.cramQuestions) && lecture.cramQuestions.length)
           ? lecture.cramQuestions
           : buildFallbackCramQuestions(SM, lecture);
@@ -10886,6 +10920,7 @@
         var totalCram = ((Array.isArray(lecture.cramQuestions) && lecture.cramQuestions.length)
           ? lecture.cramQuestions
           : buildFallbackCramQuestions(SM, lecture)).length;
+        if (window.SMApi && window.SMApi.live && cs3.idx >= totalCram - 1) window.SMApi.cramFinish(lecture);
         if (cs3.idx < totalCram - 1) {
           cs3.idx += 1;
         } else {
@@ -10898,11 +10933,13 @@
       if (action === 'cram-restart') {
         var prevTarget = ui.cramState[lecture.id] ? ui.cramState[lecture.id].examTarget : '';
         ui.cramState[lecture.id] = { examTarget: prevTarget, idx: 0, answers: {}, certainty: {}, revealed: {}, finished: false };
+        if (window.SMApi && window.SMApi.live) window.SMApi.cramDrill(lecture, true).then(function () { render(container, SM); });
         render(container, SM);
         return;
       }
 
       if (action === 'schedule-cram') {
+        if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; } // the planner adds cram sessions by itself
         var cs4 = ui.cramState[lecture.id];
         var examName = cs4 ? cs4.examTarget : t(SM, 'Upcoming Exam', 'Kỳ thi sắp tới');
         if (typeof SM.notify === 'function') {
@@ -10919,6 +10956,7 @@
         var reqStep = parseInt(target.getAttribute('data-step'), 10);
         if (!ui.guidedState[lecture.id]) ui.guidedState[lecture.id] = { step: 0, outcome: null, scratchpad: '' };
         ui.guidedState[lecture.id].step = Math.max(ui.guidedState[lecture.id].step, reqStep);
+        if (window.SMApi && window.SMApi.live) window.SMApi.guidedStep(lecture, reqStep).then(function () { render(container, SM); });
         render(container, SM);
         return;
       }
@@ -10966,6 +11004,7 @@
       if (!action) return;
 
       if (action === 'mq-pool') {
+        if (window.SMApi && window.SMApi.live) window.SMApi.mqReset();
         ui.miniQuiz.pool = target.value;
         ui.miniQuiz.idx = 0;
         ui.miniQuiz.selectedOpt = null;

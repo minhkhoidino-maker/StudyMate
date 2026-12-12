@@ -250,6 +250,7 @@
       versions: [{ id: 'v' + a.version, by: a.created_by === 'user' ? 'You' : a.created_by, time: day(a.updated_at), summary: 'v' + a.version }],
       _version: a.version,
       _src: a.content,
+      _notes: a.ai_notes || [],
     };
   }
 
@@ -448,6 +449,7 @@
     SM().state.courses = courses.map((c) => mapCourse(c, ready, exams));
     SM().state.tasks = tasks.map(mapTask);
     api._tasks = tasks;
+    courseExams();
   };
 
   api.reloadBooks = async function () {
@@ -1219,6 +1221,564 @@
     };
   };
 
+  // --- Lecture page (A12, A14, A15): lectures, lessons, unit quiz, cram, guided, quiz game ---
+  // v9 keeps a lecture as { units: [{ lessons: [{ paragraphs, aiNotes, done }], quiz }] }. The API
+  // has lessons that point at assets, so a lesson's paragraphs are read from those assets.
+
+  const ACK_KEY = 'sm.v9.lectureAck'; // "Dismiss" on a rebuild notice: kept per device
+  const LQ_CERT = { sure: 'sure', unsure: 'not_sure', idk: 'dont_know' };
+
+  function acks() {
+    try {
+      return JSON.parse(localStorage.getItem(ACK_KEY) || '{}');
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function assetById(id) {
+    for (const b of SM().state.books || []) {
+      const a = (b.assets || []).find((x) => x.id === sid(id));
+      if (a) return { asset: a, book: b };
+    }
+    return null;
+  }
+
+  /** The text blocks of one asset; `_sel` is the part the server finds in the asset (explain). */
+  function assetParagraphs(a) {
+    const c = a._src || {};
+    const out = [];
+    const add = (text, sel) => {
+      text = String(text || '').trim();
+      if (text) out.push({ text, sel: String(sel || text).trim() });
+    };
+    switch (a.format) {
+      case 'text':
+        String(c.markdown || '')
+          .split(/\n\s*\n/)
+          .forEach((block) => {
+            const plain = block.replace(/^\s*(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s*)/gm, '').trim();
+            add(plain, plain.split('\n')[0]);
+          });
+        break;
+      case 'quiz':
+        (c.items || []).forEach((it) => add(it.question + (it.answer ? ' → ' + it.answer : ''), it.question));
+        break;
+      case 'flashcard':
+        (c.cards || []).forEach((x) => add(x.front + ' — ' + x.back));
+        break;
+      case 'comparison':
+        (c.panels || []).forEach((p) => add([p.title].concat(p.details || []).filter(Boolean).join(' · '), p.title || (p.details || [])[0]));
+        break;
+      case 'image':
+        add(c.ocr_text);
+        (c.diagram_lines || []).forEach((l) => add(l));
+        break;
+      case 'video':
+        add(c.url);
+        break;
+      case 'links':
+        (c.links || []).forEach((l) => add(((l.title || '') + ' ' + (l.url || '')).trim()));
+        break;
+      default:
+        break;
+    }
+    if (!out.length) add(a.title);
+    return out;
+  }
+
+  function mapLesson(ls, view) {
+    const found = (ls.asset_ids || []).map(assetById).filter(Boolean);
+    const written = new Set((view.written_asset_ids || []).map(sid));
+    const paragraphs = [];
+    const notes = [];
+    const highlighted = [];
+    found.forEach(({ asset }) => {
+      assetParagraphs(asset).forEach((p, i) => {
+        paragraphs.push({ id: 'p-' + asset.id + '-' + i, text: p.text, updated: !!ls.changed, _assetId: asset.id, _sel: p.sel });
+      });
+      (asset._notes || [])
+        .filter((n) => n.highlight && !n.accepted)
+        .forEach((n) => {
+          const fold = (s) => String(s).toLowerCase().split(/\s+/).join(' ');
+          const para = paragraphs.find((p) => p._assetId === asset.id && (fold(p.text).includes(fold(n.highlight)) || fold(n.highlight).includes(fold(p._sel))));
+          if (para && !highlighted.includes(para.id)) highlighted.push(para.id);
+          notes.push({ id: n.id, paragraphId: para ? para.id : null, quote: n.highlight.length > 78 ? n.highlight.slice(0, 75) + '…' : n.highlight, text: n.text, isBookFallback: false });
+        });
+    });
+    const minutes = found.reduce((s, x) => s + (x.asset.measuredMin || 0), 0);
+    return {
+      id: sid(ls.id),
+      title: ls.title,
+      done: ls.status === 'done',
+      assetType: found.some((x) => written.has(x.asset.id)) ? 'ai_gap' : 'reused',
+      sourceBookId: found[0] ? found[0].book.id : null,
+      estMin: minutes > 0 ? Math.max(1, Math.round(minutes)) : 15,
+      paragraphs,
+      highlightedIds: highlighted,
+      aiNotes: notes,
+      _assetIds: (ls.asset_ids || []).slice(),
+    };
+  }
+
+  function mapLecture(view) {
+    const l = view.lecture;
+    const ackAt = acks()[l.id];
+    const changes = l.changes || [];
+    const lec = {
+      id: sid(l.id),
+      courseId: courseSid(l.course_id),
+      bookIds: (l.book_ids || []).map(sid),
+      title: l.title,
+      shared: l.scope === 'shared',
+      scheduled: !!l.schedule,
+      rebuiltNotice:
+        changes.length && ackAt !== (l.built_at || '')
+          ? tr('Lecture rebuilt: ', 'Bài giảng đã dựng lại: ') + changes.join(' · ')
+          : null,
+      units: (view.units || []).map((u) => ({
+        id: sid(u.unit.id),
+        title: u.unit.title,
+        lessons: u.lessons.map((ls) => mapLesson(ls, view)),
+        quiz: [],
+        _quizLoaded: false,
+        _attemptId: null,
+        _needsPractice: u.needs_practice,
+      })),
+      cramQuestions: [],
+      _cramAttemptId: null,
+      guidedProblem: null,
+      _builtAt: l.built_at || '',
+    };
+    return lec;
+  }
+
+  /** Refill the objects v9 already holds (a quiz being made keeps writing into them). */
+  function refill(obj, fresh, keep) {
+    Object.keys(obj).forEach((k) => delete obj[k]);
+    return Object.assign(obj, fresh, keep);
+  }
+
+  function mergeLecture(old, fresh) {
+    if (!old) return fresh;
+    const units = fresh.units.map((u) => {
+      const was = (old.units || []).find((x) => x.id === u.id);
+      if (!was) return u;
+      return refill(was, u, { quiz: was.quiz, _all: was._all, _quizLoaded: was._quizLoaded, _attemptId: was._attemptId, _quizBusy: was._quizBusy });
+    });
+    const keepCram = old._cramAttemptId || old._cramBusy;
+    return refill(old, fresh, {
+      units,
+      cramQuestions: keepCram ? old.cramQuestions : [],
+      _cramAttemptId: old._cramAttemptId || null,
+      _cramBusy: old._cramBusy,
+      guidedProblem: old.guidedProblem || null,
+    });
+  }
+
+  /** Upcoming exams of each Course, for the cram drill's exam picker. */
+  function courseExams() {
+    const tasks = (api._tasks || []).filter((t) => t.type === 'exam' && t.status !== 'done');
+    (SM().state.courses || []).forEach((c) => {
+      c.exams = tasks
+        .filter((t) => courseSid(t.course_id) === c.id)
+        .map((t) => {
+          const d = daysUntil(t.deadline);
+          return t.title + (d !== null && d >= 0 ? tr(' (in ' + d + ' days)', ' (còn ' + d + ' ngày)') : '');
+        });
+    });
+  }
+
+  api.reloadLectures = async function () {
+    const list = await ok(api.get('/lectures'), []);
+    const views = await Promise.all(list.map((l) => ok(api.get('/lectures/' + l.id), null)));
+    const old = new Map((SM().state.lectures || []).map((l) => [l.id, l]));
+    SM().state.lectures = views.filter(Boolean).map((v) => mergeLecture(old.get(sid(v.lecture.id)), mapLecture(v)));
+    courseExams();
+  };
+
+  async function reloadLecture(lectureId) {
+    const view = await api.get('/lectures/' + api.num(lectureId));
+    const list = SM().state.lectures || (SM().state.lectures = []);
+    const i = list.findIndex((l) => l.id === sid(view.lecture.id));
+    const lec = mergeLecture(i >= 0 ? list[i] : null, mapLecture(view));
+    if (i >= 0) list[i] = lec;
+    else list.unshift(lec);
+    return lec;
+  }
+
+  /** "Create Lecture": the server orders the Books' assets into units and lessons (A12). */
+  api.createLecture = async function (draft) {
+    const body = {
+      book_ids: draft.bookIds.map(api.num).filter((x) => x !== null),
+      title: (draft.title || '').trim() || null,
+      scope: draft.shared ? 'shared' : 'personal',
+    };
+    return api.run(
+      (async () => {
+        const view = await api.post('/lectures', body);
+        // a lecture may write gap assets into the Books: read them before showing the lessons
+        await Promise.all((view.lecture.book_ids || []).map((id) => api.loadBook(id)));
+        const lec = await reloadLecture(view.lecture.id);
+        toast(tr('Created lecture "', 'Đã tạo bài giảng "') + lec.title + '"', false);
+        api.reloadMissions().catch(() => null);
+        return lec;
+      })()
+    );
+  };
+
+  /** "Mark Done" / "Undo" on a lesson (stars for the lesson and the finished unit, A15). */
+  api.lessonDone = function (lesson, done) {
+    if (!api.isReal(lesson.id)) return Promise.resolve(null);
+    return api.run(api.patch('/lessons/' + api.num(lesson.id), { status: done ? 'done' : 'todo' }), async () => {
+      await api.reloadStars();
+      await api.reloadMissions().catch(() => null);
+      rerender();
+    });
+  };
+
+  api.lectureSchedule = (lecture, on) =>
+    api.run(api.patch('/lectures/' + api.num(lecture.id), { schedule: !!on }), () => api.refresh(api.reloadMissions));
+
+  api.ackRebuild = function (lecture) {
+    const all = acks();
+    all[api.num(lecture.id)] = lecture._builtAt || '';
+    try {
+      localStorage.setItem(ACK_KEY, JSON.stringify(all));
+    } catch (e) {
+      /* private mode */
+    }
+  };
+
+  /** "Explain this spot": the AI writes a note in the asset's AI column (Lecture step 8). */
+  api.explainPara = function (lesson, para) {
+    const full = (lesson.paragraphs || []).find((p) => p.id === para.id) || {};
+    if (!full._assetId) return Promise.resolve(null);
+    return api.run(
+      (async () => {
+        const asset = await api.post('/lectures/explain', { asset_id: api.num(full._assetId), selection: String(full._sel || full.text).slice(0, 2000), question: '' });
+        const note = (asset.ai_notes || []).filter((n) => n.highlight).slice(-1)[0];
+        if (!note) return null;
+        const found = assetById(full._assetId);
+        if (found) found.asset._notes = asset.ai_notes;
+        if (!Array.isArray(lesson.highlightedIds)) lesson.highlightedIds = [];
+        if (!lesson.highlightedIds.includes(para.id)) lesson.highlightedIds.push(para.id);
+        if (!Array.isArray(lesson.aiNotes)) lesson.aiNotes = [];
+        const quote = full.text.length > 78 ? full.text.slice(0, 75) + '…' : full.text;
+        lesson.aiNotes.unshift({ id: note.id, paragraphId: para.id, quote, text: note.text, isBookFallback: false });
+        return note;
+      })()
+    );
+  };
+
+  // Unit quiz and cram drill are practice exams on the server (A07, A08).
+  function lectureQuestion(q) {
+    const values = q.options || [];
+    const tf = q.type === 'true_false';
+    return {
+      q: q.text,
+      options: tf ? values.map((v) => (/^t/i.test(v) ? tr('True', 'Đúng') : tr('False', 'Sai'))) : values,
+      answer: -1, // unknown until the server grades it
+      topic: q.topic || '',
+      explanation: '',
+      _qid: q.id,
+      _values: values,
+    };
+  }
+
+  async function practiceExam(exam) {
+    if (exam.status !== 'published') await api.post('/exams/' + exam.id + '/publish').catch(() => null);
+    const attempt = await api.post('/exams/' + exam.id + '/attempts', {});
+    const questions = await api.get('/attempts/' + attempt.id + '/questions');
+    // v9's unit quiz and cram drill only have choice buttons: fill-in questions are left out there
+    const all = questions.map(lectureQuestion);
+    return { attemptId: attempt.id, all, questions: all.filter((q) => q.options.length) };
+  }
+
+  function revealFrom(item, question) {
+    item.answer = (item._values || []).findIndex((v) => String(v).toLowerCase() === String(question.correct_answer || '').toLowerCase());
+    item.explanation = question.explanation || '';
+  }
+
+  /** "Unit Quiz": made by the server from the unit's assets; it never blocks the unit. */
+  api.unitQuiz = function (lecture, unitId, again) {
+    const unit = (lecture.units || []).find((u) => u.id === sid(unitId));
+    if (!unit || !api.isReal(unit.id) || unit._quizBusy || (unit._quizLoaded && !again)) return Promise.resolve(null);
+    unit._quizBusy = true;
+    return api
+      .run(
+        (async () => {
+          const made = await practiceExam(await api.post('/units/' + api.num(unit.id) + '/quiz'));
+          unit.quiz = made.questions;
+          unit._all = made.all;
+          unit._attemptId = made.attemptId;
+          unit._quizLoaded = true;
+          if (!made.questions.length) toast(tr('No questions could be made from this unit', 'Không tạo được câu hỏi từ Unit này'), false);
+        })()
+      )
+      .finally(() => (unit._quizBusy = false));
+  };
+
+  /** "Grade Quiz": every answer goes to the server, which grades by rules. */
+  api.unitQuizSubmit = function (unit, qs) {
+    if (!unit || !unit._attemptId || qs.submitted) return Promise.resolve(null);
+    return api.run(
+      (async () => {
+        const questions = unit.quiz || [];
+        for (let i = 0; i < questions.length; i++) {
+          const q = questions[i];
+          const cert = qs.certainty[i] || (typeof qs.answers[i] === 'number' ? 'sure' : 'idk');
+          const answer = cert === 'idk' || typeof qs.answers[i] !== 'number' ? '' : q._values[qs.answers[i]] || '';
+          await api.put('/attempts/' + unit._attemptId + '/answers', { question_id: q._qid, answer, certainty: LQ_CERT[cert] || null });
+        }
+        const result = await api.post('/attempts/' + unit._attemptId + '/submit');
+        const full = new Map((result.questions || []).map((q) => [q.id, q]));
+        const credit = new Map(((result.attempt && result.attempt.answers) || []).map((a) => [a.question_id, Number(a.credit || 0)]));
+        let score = 0;
+        questions.forEach((q, i) => {
+          if (full.get(q._qid)) revealFrom(q, full.get(q._qid));
+          if (qs.certainty[i] !== 'idk' && (credit.get(q._qid) || 0) >= 0.999) score += 1;
+        });
+        qs.submitted = true;
+        qs.score = score;
+        qs.total = questions.length;
+        toast(tr('Quiz graded: ', 'Đã chấm Quiz: ') + score + '/' + questions.length, false);
+        await Promise.all([api.reloadStars(), api.reloadProgress(), api.reloadQuizRecords()]);
+      })()
+    );
+  };
+
+  /** "Cram": a fast practice exam before the Course's next exam (weak assets first). */
+  api.cramDrill = function (lecture, again) {
+    if (!api.isReal(lecture.id) || lecture._cramBusy || (lecture._cramAttemptId && !again)) return Promise.resolve(null);
+    lecture._cramBusy = true;
+    lecture.cramQuestions = [{ q: tr('Preparing questions…', 'Đang chuẩn bị câu hỏi…'), options: [], answer: -1 }];
+    return api
+      .run(
+        (async () => {
+          const made = await practiceExam(await api.post('/lectures/' + api.num(lecture.id) + '/cram'));
+          lecture.cramQuestions = made.questions.length
+            ? made.questions
+            : [{ q: tr('No questions could be made from this lecture', 'Không tạo được câu hỏi từ bài giảng này'), options: [], answer: -1 }];
+          lecture._cramAttemptId = made.attemptId;
+        })()
+      )
+      .then((v) => {
+        if (!lecture._cramAttemptId) lecture.cramQuestions = [{ q: tr('No questions yet', 'Chưa có câu hỏi'), options: [], answer: -1 }];
+        return v;
+      })
+      .finally(() => (lecture._cramBusy = false));
+  };
+
+  /** One cram answer, graded now (practice mode): right / wrong and the correct answer. */
+  api.cramCheck = function (lecture, cs, idx, optIdx, cert) {
+    const q = (lecture.cramQuestions || [])[idx];
+    if (!q || !q._qid || !lecture._cramAttemptId || cs.revealed[idx]) return Promise.resolve(null);
+    if (optIdx !== null && optIdx !== undefined) cs.answers[idx] = optIdx;
+    const skip = cert === 'idk' || typeof cs.answers[idx] !== 'number';
+    return api.run(
+      (async () => {
+        const fb = await api.post('/attempts/' + lecture._cramAttemptId + '/check', {
+          question_id: q._qid,
+          answer: skip ? '' : q._values[cs.answers[idx]] || '',
+          certainty: LQ_CERT[skip ? 'idk' : cert || 'sure'],
+        });
+        revealFrom(q, fb.question);
+        cs.revealed[idx] = true;
+        await api.reloadStars();
+      })()
+    );
+  };
+
+  /** The last cram question: close the attempt so the result is kept. */
+  api.cramFinish = function (lecture) {
+    if (!lecture._cramAttemptId) return Promise.resolve(null);
+    const id = lecture._cramAttemptId;
+    return api.run(api.post('/attempts/' + id + '/submit'), () => Promise.all([api.reloadProgress(), api.reloadQuizRecords()]));
+  };
+
+  /** "Guided": a question of a unit quiz (the open unit first), solved in three steps by the
+   *  server (hint, partial step, full solution). */
+  api.guidedProblem = async function (lecture, unit) {
+    if ((lecture.guidedProblem && lecture.guidedProblem._qid) || lecture._guidedBusy) return null;
+    const units = (lecture.units || []).slice();
+    if (unit) units.sort((a, b) => (a.id === unit.id ? -1 : b.id === unit.id ? 1 : 0));
+    lecture._guidedBusy = true;
+    lecture.guidedProblem = { title: lecture.title, statement: tr('Preparing a problem…', 'Đang chuẩn bị bài tập…'), hint: '', partialStep: '', fullSolution: '' };
+    try {
+      for (const u of units) {
+        await api.unitQuiz(lecture, u.id);
+        const q = (u._all || [])[0];
+        if (q) {
+          const opts = q.options.length ? '  ' + q.options.map((o, i) => 'ABCDE'[i] + '. ' + o).join('   ') : '';
+          lecture.guidedProblem = { title: u.title, statement: q.q + opts, hint: '', partialStep: '', fullSolution: '', _qid: q._qid };
+          return q;
+        }
+      }
+      lecture.guidedProblem = { title: lecture.title, statement: tr('No problem could be made from this lecture yet.', 'Chưa tạo được bài tập từ bài giảng này.'), hint: '', partialStep: '', fullSolution: '' };
+      return null;
+    } finally {
+      lecture._guidedBusy = false;
+    }
+  };
+
+  const GUIDED_FIELD = { 1: 'hint', 2: 'partialStep', 3: 'fullSolution' };
+  api.guidedStep = function (lecture, step) {
+    const gp = lecture.guidedProblem;
+    if (!gp || !gp._qid) return Promise.resolve(null);
+    const wanted = [1, 2, 3].filter((s) => s <= step && !gp[GUIDED_FIELD[s]]);
+    return api.run(
+      Promise.all(
+        wanted.map((s) =>
+          api.post('/lectures/guided-hint', { question_id: gp._qid, step: s }).then((h) => (gp[GUIDED_FIELD[s]] = h.text))
+        )
+      )
+    );
+  };
+
+  // The quiz game in the right panel ("Luyện liên tục", A14): one question at a time.
+  const lq = { key: null, sessionId: null, total: 1, items: [], loading: false, error: '', finished: false, busy: false, shownAt: 0 };
+
+  function lqWait(text) {
+    return { q: text || tr('Preparing questions…', 'Đang chuẩn bị câu hỏi…'), options: [], answer: -1, source: '', num: 1 };
+  }
+
+  function lqItem(q) {
+    const it = quizItem(q);
+    return {
+      q: it.prompt,
+      options: it.options,
+      answer: -1,
+      source: [it.bookName, it.assetTitle].filter(Boolean).join(' · '),
+      courseId: it.courseId,
+      bookId: it.bookId,
+      num: q.number,
+      _qid: q.id,
+      _values: it._values,
+    };
+  }
+
+  function lqPool(pool, lecture) {
+    if (pool === 'all') return { mode: 'all_books', book_id: null };
+    if (pool === 'lecture') {
+      const ids = (lecture && lecture.bookIds) || [];
+      return ids.length === 1 ? { mode: 'one_book', book_id: api.num(ids[0]) } : { mode: 'all_books', book_id: null };
+    }
+    return { mode: 'one_book', book_id: api.num(pool) };
+  }
+
+  function lqFill(mq, view) {
+    lq.sessionId = view.session.id;
+    lq.finished = view.session.status === 'finished';
+    const q = view.question;
+    if (!q) {
+      if (!lq.items.length) lq.error = tr('No questions right now', 'Chưa có câu hỏi lúc này');
+      return;
+    }
+    lq.total = q.total;
+    while (lq.items.length < q.total) lq.items.push(lqWait());
+    lq.items.length = q.total;
+    lq.items[q.number - 1] = lqItem(q);
+    lq.shownAt = Date.now();
+    mq.idx = q.number - 1;
+    mq.selectedOpt = null;
+    mq.certainty = 'sure';
+    mq.revealed = false;
+  }
+
+  /** The 15 questions the panel draws; started on the server the first time it is drawn. */
+  api.mqBank = function (mq, lecture) {
+    const pool = lqPool(mq.pool, lecture);
+    const key = pool.mode + ':' + pool.book_id;
+    if (lq.key !== key) {
+      Object.assign(lq, { key, sessionId: null, total: 1, items: [], loading: true, error: '', finished: false });
+      api
+        .post('/quiz', { mode: pool.mode, book_id: pool.book_id, timer: false })
+        .then((view) => {
+          if (lq.key !== key) return;
+          lqFill(mq, view);
+        })
+        .catch((err) => {
+          if (lq.key === key) lq.error = (err && err.message) || 'Error';
+        })
+        .finally(() => {
+          if (lq.key !== key) return;
+          lq.loading = false;
+          rerender();
+        });
+    }
+    if (!lq.items.length) return [lqWait(lq.error || null)];
+    return lq.items;
+  };
+
+  /** "Check" or "Skip": the server grades the answer and gives the stars. */
+  api.mqCheck = function (mq, cert) {
+    const item = lq.items[mq.idx];
+    if (!item || !item._qid || !lq.sessionId || mq.revealed || lq.busy) return Promise.resolve(null);
+    const skip = cert === 'idk';
+    const before = SM().state.starsToday || 0;
+    lq.busy = true;
+    return api
+      .run(
+        (async () => {
+          const fb = await api.post('/quiz/sessions/' + lq.sessionId + '/answer', {
+            question_id: item._qid,
+            answer: skip || mq.selectedOpt === null ? '' : item._values[mq.selectedOpt] || '',
+            certainty: LQ_CERT[cert] || null,
+            time_ms: Math.max(0, Date.now() - lq.shownAt),
+          });
+          item.answer = (item._values || []).findIndex((v) => String(v).toLowerCase() === String(fb.correct_answer).toLowerCase());
+          if (fb.explanation) item.source = [item.source, fb.explanation].filter(Boolean).join(' — ');
+          const right = !skip && fb.correct;
+          mq.certainty = cert;
+          mq.revealed = true;
+          mq.combo = right ? mq.combo + 1 : 0;
+          mq.answered.push({ courseId: item.courseId, correct: right });
+          lq.finished = fb.finished;
+          await api.reloadStars();
+          mq.stars += Math.max(0, (SM().state.starsToday || 0) - before);
+        })()
+      )
+      .finally(() => (lq.busy = false));
+  };
+
+  /** "Next": the next question of this session, or the end card. */
+  api.mqNext = function (mq) {
+    if (lq.finished || mq.idx + 1 >= lq.total) {
+      mq.finished = true;
+      return Promise.resolve(null);
+    }
+    return api.run(api.get('/quiz/sessions/' + lq.sessionId).then((view) => lqFill(mq, view)));
+  };
+
+  function lqLeave() {
+    const id = lq.sessionId;
+    lq.key = null;
+    lq.sessionId = null;
+    lq.items = [];
+    if (!id) return Promise.resolve(null);
+    return api.post('/quiz/sessions/' + id + '/leave');
+  }
+
+  /** "Save": leave the session; the server keeps the record under its Course (S7). */
+  api.mqSave = function (mq) {
+    return api.run(
+      (async () => {
+        const sum = await lqLeave();
+        await Promise.all([api.reloadQuizRecords(), api.reloadProgress(), api.reloadCourses(), api.reloadStars()]);
+        const answered = sum ? sum.session.answered : 0;
+        const right = sum ? Math.round(sum.session.correct) : 0;
+        toast(tr('Saved Quiz progress (', 'Đã lưu kết quả Đố vui (') + right + '/' + Math.max(1, answered) + ')', false);
+        Object.assign(mq, { idx: 0, selectedOpt: null, certainty: 'sure', revealed: false, combo: 0, stars: 0, answered: [], finished: false });
+      })()
+    );
+  };
+
+  /** "Reset", "Play again" or another pool: leave this session; the next draw starts a new one. */
+  api.mqReset = function () {
+    lqLeave().catch(() => null);
+  };
+
   /** "Study today" on a rest day: the server pulls tomorrow's sessions in (R7). */
   api.studyToday = () =>
     api.run(api.post('/plans/study-today', {}), () => api.refresh(api.reloadMissions, api.reloadProgress));
@@ -1422,6 +1982,7 @@
     await api.reloadBooks();
     await api.reloadMissions();
     await Promise.all([
+      api.reloadLectures(),
       api.reloadStars(),
       api.reloadProgress(),
       api.reloadNotifications(),
