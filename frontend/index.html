@@ -13976,7 +13976,7 @@
         })
       : defaultCourseGains;
 
-    return {
+    const derived = {
       starsToday,
       streakDays,
       hoursToday,
@@ -13989,6 +13989,7 @@
       flaggedBooks,
       courseGains
     };
+    return (window.SMApi && window.SMApi.live) ? window.SMApi.progressData(derived) : derived;
   }
 
   // CSS scoped with .sm-prog-*
@@ -14816,6 +14817,11 @@
       { d: tr(SM, 'Sat', 'T7'), state: ms.streakMet ? 'hit today' : 'today' },
       { d: tr(SM, 'Sun', 'CN'), state: 'rest' }
     ];
+    if (data._live && data.weekDays.length === 7) {
+      data.weekDays.forEach((day, i) => {
+        streakDaysArr[i].state = day.today ? (day.hit ? 'hit today' : 'today') : day.rest ? 'rest' : day.hit ? 'hit' : '';
+      });
+    }
 
     const firstTask = data.doneLeftList[0];
     const remainingTasks = data.doneLeftList.slice(1);
@@ -15016,10 +15022,10 @@
                 <h4 class="sm-prog-card-title">${esc(tr(SM, 'Questions Answered', 'Câu hỏi đã trả lời'))}</h4>
               </div>
             </div>
-            <span class="sm-prog-pill tone-sage">82% ${esc(tr(SM, 'accuracy', 'chính xác'))}</span>
+            <span class="sm-prog-pill tone-sage">${data._live ? data.accuracyPct : 82}% ${esc(tr(SM, 'accuracy', 'chính xác'))}</span>
           </div>
           <div>
-            <span class="sm-prog-big-num">28</span>
+            <span class="sm-prog-big-num">${data._live ? data.questionsToday : 28}</span>
             <span class="sm-prog-big-unit">${esc(tr(SM, 'questions', 'câu hỏi'))}</span>
           </div>
           <button type="button" class="sm-prog-detail-btn" data-toggle="questions">
@@ -15072,7 +15078,7 @@
             <span class="sm-prog-pill tone-sage">${ICONS.shieldCheck} ${esc(tr(SM, 'Verified', 'Đã xác minh'))}</span>
           </div>
           <div>
-            <span class="sm-prog-big-num">3</span>
+            <span class="sm-prog-big-num">${data._live ? data.assetsToday : 3}</span>
             <span class="sm-prog-big-unit">${esc(tr(SM, 'verified assets', 'tài liệu đã xác minh'))}</span>
           </div>
           <button type="button" class="sm-prog-detail-btn" data-toggle="assets">
@@ -15166,11 +15172,14 @@
       { key: 'Sat', label: tr(SM, 'Sat', 'T7'), stars: data.starsToday, rest: false, today: true },
       { key: 'Sun', label: tr(SM, 'Sun', 'CN'), stars: 0, rest: true }
     ];
+    if (data._live && data.weekDays.length === 7) {
+      data.weekDays.forEach((day, i) => Object.assign(days[i], { stars: day.stars, rest: day.rest, today: day.today }));
+    }
 
     const maxStars = Math.max(120, ...days.map((d) => d.stars));
     const thresholdBottomPct = Math.round((26 / maxStars) * 100);
     const weeklyTotal = days.reduce((s, d) => s + d.stars, 0);
-    const planKeptPct = 86;
+    const planKeptPct = data._live ? data.planKeptPct : 86;
 
     return `
       <!-- 7-Day Vertical Star Bar Chart -->
@@ -15232,7 +15241,7 @@
               <span class="sm-prog-big-num">${esc(weeklyTotal)}</span>
               <span class="sm-prog-big-unit">${esc(tr(SM, 'Stars this week', 'Sao tuần này'))}</span>
             </div>
-            <span class="sm-prog-pill tone-terracotta">${esc(tr(SM, 'Milestone: Good', 'Mốc: Tốt'))}</span>
+            <span class="sm-prog-pill tone-terracotta">${esc(data._live ? data.weekLabel : tr(SM, 'Milestone: Good', 'Mốc: Tốt'))}</span>
           </div>
 
           <div class="sm-prog-detail-box">
@@ -15246,7 +15255,7 @@
             </div>
             <div class="sm-prog-stat-row">
               <span style="font-weight:600;color:#6B4226;">${esc(tr(SM, 'Rest Days Taken', 'Ngày nghỉ đã dùng'))}</span>
-              <span class="sm-prog-pill tone-muted">${esc(tr(SM, '1 (Sun · Neutral)', '1 (CN · Trung lập)'))}</span>
+              <span class="sm-prog-pill tone-muted">${esc(data._live ? String(data.restDays) : tr(SM, '1 (Sun · Neutral)', '1 (CN · Trung lập)'))}</span>
             </div>
           </div>
         </section>

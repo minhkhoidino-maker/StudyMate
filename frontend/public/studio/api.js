@@ -1164,6 +1164,8 @@
       st.hoursToday = Math.round((daily.minutes / 60) * 10) / 10;
       st.daily = daily;
     }
+    const topicAcc = await ok(api.get('/progress/topics'), []);
+    st.topicAccuracy = topicAcc;
     if (weekly) {
       st.weeklyHoursDone = Math.round((weekly.minutes / 60) * 10) / 10;
       const planned = (st.allMissions || []).reduce((sum, m) => sum + m.durationMin, 0) / 60;
@@ -1174,6 +1176,74 @@
     const books = st.books || [];
     st.weakTopics = topics.filter((t) => t.weak).map((t) => mapTopic(t, books));
     st.strongTopics = topics.filter((t) => t.strong).map((t) => mapTopic(t, books));
+  };
+
+  /** The Progress page's numbers from the server (A04, A15, A22); v9's layout stays. */
+  api.progressData = function (base) {
+    const st = SM().state;
+    const daily = st.daily || {};
+    const weekly = st.weekly || {};
+    const sp = st.starProgress || { days: [] };
+    const books = st.books || [];
+    const out = Object.assign({}, base, { _live: true });
+    out.starEvents = [
+      {
+        source: tr('Today', 'Hôm nay'),
+        detail:
+          (daily.questions || 0) + tr(' questions · ', ' câu hỏi · ') +
+          (daily.assets_made || 0) + tr(' assets · ', ' tài liệu · ') +
+          (daily.tests_done || 0) + tr(' tests', ' bài thi'),
+        time: tr('So far', 'Đến giờ'),
+        stars: st.starsToday || 0,
+      },
+    ];
+    out.doneLeftList = (daily.done || []).concat(daily.left || []).map((x, i) => ({
+      id: x.kind + '-' + (x.id || i),
+      title: x.title,
+      done: !!x.done,
+      tag: x.kind === 'mission' ? tr('Mission', 'Nhiệm vụ') : tr('Task', 'Bài tập'),
+    }));
+    out.weakTopics = (st.weakTopics || []).map((w) => ({
+      id: w.id,
+      name: w.topic,
+      course: ((st.courses || []).find((c) => c.id === w.courseId) || {}).code || '',
+      mastery: w.mastery,
+      severity: w.mastery < 42 ? 'critical' : 'focus',
+      answers: w.answersCount,
+      bookId: w.bookId,
+    }));
+    out.strongTopics = (st.strongTopics || []).map((s) => ({
+      id: s.id,
+      name: s.topic,
+      course: ((st.courses || []).find((c) => c.id === s.courseId) || {}).code || '',
+      mastery: s.mastery,
+      answers: s.answersCount,
+    }));
+    out.flaggedBooks = (weekly.flagged_book_ids || [])
+      .map((id) => books.find((b) => b.id === sid(id)))
+      .filter(Boolean)
+      .map((b) => ({ id: b.id, title: b.title, stars: b.starsTotal || 0, late: b.status === 'late' }));
+    out.courseGains = (st.courses || [])
+      .filter((c) => c.id !== 'c_unsorted' && !c.archived)
+      .slice(0, 4)
+      .map((c) => ({ code: c.code, name: c.name, before: c.readiness || 0, after: c.readiness || 0 }));
+    const acc = st.topicAccuracy || [];
+    const total = acc.reduce((s, t) => s + t.total, 0);
+    out.questionsToday = daily.questions || 0;
+    out.accuracyPct = total ? Math.round((acc.reduce((s, t) => s + t.correct, 0) / total) * 100) : 0;
+    out.assetsToday = daily.assets_made || 0;
+    const todayIso = localDay(new Date());
+    out.weekDays = (sp.days || []).map((d) => ({
+      stars: Math.round(d.stars),
+      rest: d.rest_day,
+      today: d.on_date === todayIso,
+      hit: d.label !== 'low',
+    }));
+    out.planKeptPct = weekly.keep_rate == null ? 0 : Math.round(weekly.keep_rate * 100);
+    out.restDays = (sp.days || []).filter((d) => d.rest_day).length;
+    const LABEL = { low: tr('Not Focused', 'Chưa tập trung'), normal: tr('Normal', 'Bình thường'), good: tr('Good', 'Tốt'), excellent: tr('Excellent', 'Xuất sắc') };
+    out.weekLabel = tr('Milestone: ', 'Mốc: ') + (LABEL[sp.week_label] || LABEL.low);
+    return out;
   };
 
   api.reloadNotifications = async function () {
