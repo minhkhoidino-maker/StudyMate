@@ -4212,7 +4212,12 @@
             </div>
             <div class="sm-book-card-foot">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="sm-dash-pill">${ICONS.star} ${Number(b.starsTotal) || 0}</span>${b.scheduled ? `<span class="sm-dash-pill sage">${ICONS.calendar} ${tr(SM, 'Scheduled', 'Đã xếp lịch')}</span>` : ''}</div>
-              <button type="button" class="sm-dash-btn-sm" data-open-spread="${esc(b.id)}">${tr(SM, 'Details', 'Chi tiết')}</button>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <select class="sm-dash-btn-sm" data-book-course="${esc(b.id)}" aria-label="${esc(tr(SM, 'Move this Book to a course', 'Chuyển Sổ sang môn khác'))}" title="${esc(tr(SM, 'Move to another course', 'Chuyển sang môn khác'))}" style="max-width:150px;cursor:pointer;">
+                  ${(SM.state.courses || []).filter(function (c) { return !c.archived || c.id === b.courseId; }).map(function (c) { return `<option value="${esc(c.id)}" ${c.id === (b.courseId || 'c_unsorted') ? 'selected' : ''}>${esc(c.id === 'c_unsorted' ? tr(SM, 'No course', 'Chưa xếp môn') : (c.code ? c.code + ' · ' : '') + (c.name || ''))}</option>`; }).join('')}
+                </select>
+                <button type="button" class="sm-dash-btn-sm" data-open-spread="${esc(b.id)}">${tr(SM, 'Details', 'Chi tiết')}</button>
+              </div>
             </div>
           </div>`;
       }).join('');
@@ -4409,7 +4414,17 @@
       btn.addEventListener('click', function () { openIngestModal(null, null, SM, { courseId: activeCourse ? activeCourse.id : 'c_unsorted' }); });
     });
     container.querySelectorAll('[data-open-wb]').forEach(function (card) {
-      card.addEventListener('click', function (e) { if (e.target.closest('[data-open-spread]')) return; if (typeof SM.openWhiteboard === 'function') SM.openWhiteboard(card.getAttribute('data-open-wb')); });
+      card.addEventListener('click', function (e) { if (e.target.closest('[data-open-spread]') || e.target.closest('[data-book-course]')) return; if (typeof SM.openWhiteboard === 'function') SM.openWhiteboard(card.getAttribute('data-open-wb')); });
+    });
+    container.querySelectorAll('[data-book-course]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        const book = (SM.state.books || []).find(function (x) { return x.id === sel.getAttribute('data-book-course'); });
+        if (!book) return;
+        book.courseId = sel.value || 'c_unsorted';
+        const target = (SM.state.courses || []).find(function (c) { return c.id === book.courseId; });
+        safeNotify(SM, tr(SM, 'Moved "' + book.title + '" to ' + (target ? target.name : 'Unsorted') + '.', 'Đã chuyển "' + book.title + '" sang ' + (target ? target.name : 'Chưa xếp môn') + '.'), 'success');
+        safeRerender(SM);
+      });
     });
     container.querySelectorAll('[data-open-spread]').forEach(function (btn) {
       btn.addEventListener('click', function (e) { e.stopPropagation(); const bk = allBooks.find(function (b) { return b.id === btn.getAttribute('data-open-spread'); }); if (bk) openBookSpread(bk, SM); });
