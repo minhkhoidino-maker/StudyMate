@@ -1,174 +1,99 @@
 /*
- * StudyMate design tokens. The ONLY place raw colors, radii and motion values live.
- * Components use them through Tailwind classes (bg-surface, text-muted, ...), see index.css.
- * Changing a token needs the lead's review (AGENTS.md section 7, docs/frontend-design.md).
+ * StudyMate v2 design tokens: the warm "studio bookshelf" palette of the design team's prototype
+ * (studymate_ui_prototype.html v7, lead's decision 2026-12-12, ADR 0021). Light values are the
+ * prototype's own colours; the dark set is ours (AGENTS.md: both themes must work).
+ * Components use these through Tailwind classes (bg-surface, text-ink, border-line …) or var().
  */
-
-:root {
-  /* Ground, surfaces, ink. Surfaces are separated by tone steps, not lines or shadows. */
-  /* 2026-11-27 "Penguin exhibit": cold, white-lit grounds (glacier frame, snow-white sheet,
-     ice blocks). Warm colors belong to the penguin, coins and rewards only.
-     Contrast ratios: docs/agents/agent2/palette.md (computed by contrast.py there). */
-  --color-frame: #dbe7f0; /* sidebar + top bar ground: glacier in shade */
-  --color-surface: #ffffff; /* the page sheet: snow under even top light */
-  --color-surface-2: #ebf2f7; /* raised blocks on the sheet, active nav pill, inputs: ice */
-  --color-surface-3: #dde8f0; /* hover on surface-2: ice in shade */
-  --color-ink: #0b1d2e; /* deep-water navy */
-  --color-muted: #475b6e; /* wet slate rock */
-  --color-line: #cbd9e4; /* form fields and real tables only */
-
-  /* One accent: the primary action and the current selection. Pool blue; not violet or indigo. */
-  --color-accent: #0a5b96;
-  --color-accent-hover: #084878;
-  --color-accent-ink: #ffffff;
-  --color-accent-soft: #dcebf6;
-
-  /* Status (deadline risk DSH-02, file badges, results) */
-  --color-ok: #17764a;
-  --color-ok-soft: #dff1e7;
-  --color-warn: #9a5800;
-  --color-warn-soft: #fbebd3;
-  --color-danger: #bd3128;
-  --color-danger-soft: #fbe3e0;
-
-  --color-focus: #0a5b96;
-
-  /* Each main section's icon has its own color (glyph only, never a tinted square).
-     At least 3:1 against frame, surface, surface-2 and surface-3 in both themes. */
-  --color-icon-dashboard: #0a7189;
-  --color-icon-chat: #1f5fc4;
-  --color-icon-schedule: #19804c;
-  --color-icon-exams: #b95600;
-  --color-icon-library: #b8336f;
-  --color-icon-progress: #cc3b2b;
-  --color-icon-shop: #9a6a00;
-
-  /* Playful extras for coins, streaks, rewards and the penguin mascot (IDEA-003).
-     Use them for fun moments only; actions still use the accent. */
-  --color-sun: #f2a516; /* coins: a FILL only, never a lone glyph on white (2.07:1) */
-  --color-sun-ink: #573600; /* coin numbers, coin glyph stroke */
-  --color-sun-soft: #fff1cc;
-  --color-sun-on: #573600; /* text on a sun fill */
-  --color-coral: #b5372a; /* streak fire (also used as text, also on coral-soft and sea-soft) */
-  --color-coral-soft: #fde4df;
-  --color-mint: #13906f; /* boosts */
-  --color-mint-soft: #d9f2ea;
-  --color-sea: #1565b0; /* the mascot's world, links in the mascot card */
-  --color-sea-soft: #dbeaf7;
-  --color-mascot-body: #1e2838; /* the penguin */
-  --color-mascot-belly: #ffffff;
-  --color-mascot-beak: #f39a1d;
-  --color-mascot-ink: #141a24;
-  --color-mascot-blush: #f4a3ad;
-  --color-mascot-rim: #ffffff; /* outline that keeps the penguin visible on deep scene water */
-  /* mascot outfits (same in both themes) */
-  --color-snow: #ffffff;
-  --color-berry: #d9413b;
-  --color-pine: #2f9e5b;
-  --color-gold: #e7b23a;
-
-  /* The aquarium scene (tank window band, chat backdrop, auth/landing). Decorative only:
-     never behind text unless the text sits on its own surface (see frontend-design.md). */
-  --color-scene-sky: #f4f8fb;
-  --color-scene-ice: #e6f0f7;
-  --color-scene-rock: #9aabb9;
-  --color-scene-water: #7fb6dc;
-  --color-scene-deep: #2f6f9f;
-  --color-scene-caustic: #ffffff;
-
-  /* Shape */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-sheet: 22px;
-
-  /* Motion (emil-design-eng). UI motion under 300ms, exits faster than entries, never ease-in.
-     Only the decorative layer (scenes, the penguin) and rare celebrations are longer. */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --dur-press: 120ms;
-  --dur-fast: 160ms;
-  --dur-page: 200ms;
-  --dur-panel: 240ms;
-  --dur-exit: 170ms;
-  --dur-fade: 120ms; /* the only motion left under reduced motion: opacity fades */
-  --stagger: 40ms;
-  --dur-celebrate: 600ms;
-  --dur-scene: 1800ms;
-
+:root,
+[data-theme='light'] {
   color-scheme: light;
+  --sm-canvas: #ede2d5; /* app background behind every page */
+  --sm-canvas-2: #efe0cd;
+  --sm-surface: #fffbf6; /* cards */
+  --sm-surface-2: #faf3ea; /* card insets, inputs */
+  --sm-surface-3: #f2e7d9; /* wells, tracks */
+  --sm-glass: rgb(255 250 244 / 0.72); /* floating pills over the canvas */
+  --sm-glass-strong: rgb(255 245 232 / 0.96);
+  --sm-ink: #492510; /* main text */
+  --sm-ink-2: #6b4226; /* secondary text */
+  --sm-ink-3: #825d42; /* muted text, icons */
+  --sm-line: #dbc2a8; /* borders */
+  --sm-line-soft: #e5d2be;
+  --sm-accent: #e86f24; /* orange: primary buttons, active marks */
+  --sm-accent-strong: #c4581a; /* orange text on light, button bottoms */
+  --sm-accent-soft: #fff1e2; /* orange tint backgrounds */
+  --sm-accent-line: #ecc49b;
+  --sm-on-accent: #fffbf6;
+  --sm-ok: #2e7d4f;
+  --sm-ok-soft: #ebf7ee;
+  --sm-warn: #b45309;
+  --sm-warn-soft: #fef3c7;
+  --sm-bad: #b91c1c;
+  --sm-bad-soft: #fee2e2;
+  --sm-star: #e86f24;
+  --sm-shadow: 0 6px 20px rgb(73 37 16 / 0.08);
+  --sm-shadow-lg: 0 14px 40px rgb(73 37 16 / 0.18);
+  --sm-shadow-rgb: 73 37 16; /* tinted shadows: rgb(var(--sm-shadow-rgb) / a) */
+  --sm-wood-1: #8b5a33; /* shelf wood, Dashboard canvas */
+  --sm-wood-2: #6b4226;
+  --sm-wood-3: #4a2c17;
 }
 
-:root[data-theme='dark'] {
-  /* "Night aquarium": deep-water navy, ice-cyan accent, aurora in the scenes */
-  --color-frame: #040c15;
-  --color-surface: #0c1c2b;
-  --color-surface-2: #122536;
-  --color-surface-3: #1a3146;
-  --color-ink: #e4eef7;
-  --color-muted: #94abbf;
-  --color-line: #24394d;
-
-  --color-accent: #5cc2ec;
-  --color-accent-hover: #86d4f3;
-  --color-accent-ink: #04121e;
-  --color-accent-soft: #0e3148;
-
-  --color-ok: #5ccb8f;
-  --color-ok-soft: #123326;
-  --color-warn: #f0b257;
-  --color-warn-soft: #3a2a10;
-  --color-danger: #f5847b;
-  --color-danger-soft: #3e1b19;
-
-  --color-focus: #86d4f3;
-
-  --color-icon-dashboard: #4fd0df;
-  --color-icon-chat: #7fb4ff;
-  --color-icon-schedule: #5ccb8f;
-  --color-icon-exams: #f0a95a;
-  --color-icon-library: #f08fbd;
-  --color-icon-progress: #ff8b7e;
-  --color-icon-shop: #ffc848;
-
-  --color-sun: #ffc848;
-  --color-sun-ink: #ffe2a0;
-  --color-sun-soft: #38290a;
-  --color-sun-on: #2a1c00;
-  --color-coral: #ff8b7e;
-  --color-coral-soft: #3e1f1b;
-  --color-mint: #4fd6b0;
-  --color-mint-soft: #10352c;
-  --color-sea: #7fb4ff;
-  --color-sea-soft: #132c45;
-  --color-mascot-body: #5b6e8a; /* lighter than the dark ground */
-  --color-mascot-belly: #edf2f7;
-  --color-mascot-beak: #ffbb55;
-  --color-mascot-ink: #10151d;
-  --color-mascot-blush: #e88f9a;
-  --color-mascot-rim: #9fd9f2; /* moonlight rim */
-
-  --color-scene-sky: #0a1726;
-  --color-scene-ice: #1a3047;
-  --color-scene-rock: #31465b;
-  --color-scene-water: #0f3a5c;
-  --color-scene-deep: #061a2c;
-  --color-scene-caustic: #4fd0df; /* aurora cyan */
-
+[data-theme='dark'] {
   color-scheme: dark;
+  --sm-canvas: #1c140f;
+  --sm-canvas-2: #22170f;
+  --sm-surface: #2a1f17;
+  --sm-surface-2: #33261c;
+  --sm-surface-3: #3d2e22;
+  --sm-glass: rgb(42 31 23 / 0.8);
+  --sm-glass-strong: rgb(51 38 28 / 0.97);
+  --sm-ink: #f6e8d8;
+  --sm-ink-2: #e0c6aa;
+  --sm-ink-3: #b8997c;
+  --sm-line: #5b4432;
+  --sm-line-soft: #4a3728;
+  --sm-accent: #f0843a;
+  --sm-accent-strong: #f6a15c;
+  --sm-accent-soft: #3f2615;
+  --sm-accent-line: #7a4a26;
+  --sm-on-accent: #1c140f;
+  --sm-ok: #74c995;
+  --sm-ok-soft: #1d3326;
+  --sm-warn: #f2b84b;
+  --sm-warn-soft: #3a2d12;
+  --sm-bad: #f28b82;
+  --sm-bad-soft: #3e1d1b;
+  --sm-star: #f6a15c;
+  --sm-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  --sm-shadow-lg: 0 14px 40px rgb(0 0 0 / 0.5);
+  --sm-shadow-rgb: 0 0 0;
+  --sm-wood-1: #6e4426;
+  --sm-wood-2: #55331c;
+  --sm-wood-3: #3a2312;
 }
 
-/* Reduced motion: no movement; short opacity fades stay so changes are not jarring.
-   Components that move use the --motion-* switches below (index.css). */
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --dur-press: 0ms;
-    --dur-fast: var(--dur-fade);
-    --dur-page: var(--dur-fade);
-    --dur-panel: var(--dur-fade);
-    --dur-exit: var(--dur-fade);
-    --stagger: 0ms;
-    --dur-celebrate: 0ms;
-    --dur-scene: 0ms;
-  }
+@theme inline {
+  --font-sans: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --color-canvas: var(--sm-canvas);
+  --color-surface: var(--sm-surface);
+  --color-surface-2: var(--sm-surface-2);
+  --color-surface-3: var(--sm-surface-3);
+  --color-glass: var(--sm-glass);
+  --color-ink: var(--sm-ink);
+  --color-ink-2: var(--sm-ink-2);
+  --color-muted: var(--sm-ink-3);
+  --color-line: var(--sm-line);
+  --color-line-soft: var(--sm-line-soft);
+  --color-accent: var(--sm-accent);
+  --color-accent-strong: var(--sm-accent-strong);
+  --color-accent-soft: var(--sm-accent-soft);
+  --color-accent-line: var(--sm-accent-line);
+  --color-on-accent: var(--sm-on-accent);
+  --color-ok: var(--sm-ok);
+  --color-ok-soft: var(--sm-ok-soft);
+  --color-warn: var(--sm-warn);
+  --color-warn-soft: var(--sm-warn-soft);
+  --color-bad: var(--sm-bad);
+  --color-bad-soft: var(--sm-bad-soft);
 }

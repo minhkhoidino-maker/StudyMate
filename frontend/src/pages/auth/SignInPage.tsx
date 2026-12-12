@@ -1,91 +1,114 @@
+import { BookOpen } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 
-import { useGuest, useSignIn } from '../../api/hooks/auth'
-import { EntranceScene } from '../../components/aquarium/TankWindow'
-import { Button } from '../../components/ui/Button'
-import { Field } from '../../components/ui/Field'
+import { useMe, useSignIn } from '../../api/hooks/auth'
+import { setLanguage } from '../../i18n'
 import { errorText } from '../../lib/apiError'
 
-/** Sign in (ACC-02, ACC-04). The server's message is shown as-is: one generic text on failure. */
-export default function SignInPage() {
+/** The studio's front door: wordmark, a short promise, and the form. */
+export function AuthFrame({ title, children }: { title: string; children: React.ReactNode }) {
+  const { t, i18n } = useTranslation()
+  return (
+    <div className="sm-auth">
+      <div className="sm-auth-card">
+        <div className="mb-5 flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <span className="brand-icon" aria-hidden>
+              <BookOpen size={14} />
+            </span>
+            <span className="brand-wordmark">StudyMate</span>
+          </span>
+          <button
+            type="button"
+            className="sm-pill-btn"
+            onClick={() => setLanguage(i18n.language === 'vi' ? 'en' : 'vi')}
+            aria-label={t('auth.switchLanguage')}
+          >
+            {i18n.language === 'vi' ? 'EN' : 'VI'}
+          </button>
+        </div>
+        <h1 className="serif-display text-xl text-ink">{title}</h1>
+        <p className="mt-1 mb-5 text-sm text-muted">{t('auth.tagline')}</p>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** Sign in (ACC-02). */
+export function SignInPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const me = useMe()
   const signIn = useSignIn()
-  const guest = useGuest()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [rememberMe, setRememberMe] = useState(false)
+  const [remember, setRemember] = useState(true)
+  const from = (location.state as { from?: string } | null)?.from ?? '/'
 
-  async function onSubmit(e: FormEvent) {
+  if (me.data) return <Navigate to={from} replace />
+
+  function onSubmit(e: FormEvent) {
     e.preventDefault()
-    const user = await signIn.mutateAsync({ email, password, remember_me: rememberMe })
-    navigate(user.onboarding_done ? '/dashboard' : '/onboarding', { replace: true })
-  }
-
-  async function onGuest() {
-    await guest.mutateAsync()
-    navigate('/dashboard', { replace: true })
+    signIn.mutate(
+      { email, password, remember_me: remember },
+      { onSuccess: () => navigate(from, { replace: true }) },
+    )
   }
 
   return (
-    <main className="relative grid min-h-full place-items-center overflow-hidden bg-frame px-4 py-12">
-      <EntranceScene />
-      <form
-        onSubmit={onSubmit}
-        className="flex w-full max-w-sm flex-col gap-5 relative rounded-sheet bg-surface p-8"
-      >
-        <h1 className="text-2xl font-semibold tracking-tight">{t('auth.signInTitle')}</h1>
-        <Field
-          label={t('auth.email')}
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <Field
-          label={t('auth.password')}
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          error={signIn.isError ? errorText(t, signIn.error) : undefined}
-        />
-        <label className="flex items-center gap-2 text-sm">
+    <AuthFrame title={t('auth.signInTitle')}>
+      <form className="flex flex-col gap-3" onSubmit={onSubmit} noValidate>
+        <label className="sm-auth-field">
+          {t('auth.email')}
+          <input
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <label className="sm-auth-field">
+          {t('auth.password')}
+          <input
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        <label className="flex items-center gap-2 text-xs text-ink-2">
           <input
             type="checkbox"
-            checked={rememberMe}
-            onChange={(e) => setRememberMe(e.target.checked)}
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
           />
-          {t('auth.rememberMe')}
+          {t('auth.remember')}
         </label>
-        <Link to="/forgot-password" className="-mt-2 text-sm text-accent">
-          {t('auth.forgot')}
-        </Link>
-        <Button type="submit" disabled={signIn.isPending}>
-          {t('auth.submitSignIn')}
-        </Button>
-        <p className="text-sm text-muted">
+        {signIn.isError && (
+          <p role="alert" className="text-xs font-semibold text-bad">
+            {errorText(t, signIn.error)}
+          </p>
+        )}
+        <button
+          type="submit"
+          className="sm-pill-btn is-primary justify-center py-2.5"
+          disabled={signIn.isPending || !email || !password}
+        >
+          {signIn.isPending ? t('common.loading') : t('auth.signIn')}
+        </button>
+        <p className="text-center text-xs text-muted">
           {t('auth.noAccount')}{' '}
-          <Link to="/signup" className="font-medium text-accent">
-            {t('auth.submitSignUp')}
+          <Link className="font-semibold text-accent-strong underline" to="/signup">
+            {t('auth.signUp')}
           </Link>
         </p>
-        <div className="flex flex-col gap-1 border-t border-line pt-4">
-          <Button type="button" variant="secondary" onClick={onGuest} disabled={guest.isPending}>
-            {t('auth.tryGuest')}
-          </Button>
-          <p className="text-xs text-muted">{t('auth.guestHint')}</p>
-          {guest.isError && (
-            <p role="alert" className="text-sm text-danger">
-              {errorText(t, guest.error)}
-            </p>
-          )}
-        </div>
       </form>
-    </main>
+    </AuthFrame>
   )
 }

@@ -1,73 +1,78 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 
 import { useMe } from '../api/hooks/auth'
-import { ErrorState, Loading } from '../components/ui/States'
-import { ForgotPasswordPage, ResetPasswordPage } from '../pages/auth/PasswordPages'
-import SignInPage from '../pages/auth/SignInPage'
-import SignUpPage from '../pages/auth/SignUpPage'
-import ChatPage from '../pages/chat/ChatPage'
-import CourseDetailPage from '../pages/courses/CourseDetailPage'
-import CoursesPage from '../pages/courses/CoursesPage'
-import DashboardPage from '../pages/dashboard/DashboardPage'
-import ExamResultPage from '../pages/exams/ExamResultPage'
-import ExamReviewPage from '../pages/exams/ExamReviewPage'
-import ExamsPage from '../pages/exams/ExamsPage'
-import TakeExamPage from '../pages/exams/TakeExamPage'
-import LandingPage from '../pages/landing/LandingPage'
-import LibraryPage from '../pages/library/LibraryPage'
-import OnboardingPage from '../pages/onboarding/OnboardingPage'
-import ProgressPage from '../pages/progress/ProgressPage'
-import SchedulePage from '../pages/schedule/SchedulePage'
-import SettingsPage from '../pages/settings/SettingsPage'
-import ShopPage from '../pages/shop/ShopPage'
-import { AppShell } from './AppShell'
+import { Loading } from '../components/ui/States'
+import { setLanguage } from '../i18n'
+import { SignInPage } from '../pages/auth/SignInPage'
+import { SignUpPage } from '../pages/auth/SignUpPage'
+import { Shell } from './Shell'
+import { applyTheme } from './theme'
 
-/** Private pages: signed-out users go to sign-in (ACC-03: back button can't reopen them). */
-function RequireAuth() {
-  const { data: user, isLoading, isError, refetch } = useMe()
-  if (isLoading) return <Loading />
-  if (isError) return <ErrorState onRetry={() => void refetch()} />
-  if (!user) return <Navigate to="/signin" replace />
-  return <Outlet />
+const DashboardPage = lazy(() => import('../pages/dashboard/DashboardPage'))
+const CoursesPage = lazy(() => import('../pages/courses/CoursesPage'))
+const BookPage = lazy(() => import('../pages/books/BookPage'))
+const SchedulePage = lazy(() => import('../pages/schedule/SchedulePage'))
+const LecturePage = lazy(() => import('../pages/lecture/LecturePage'))
+const ExamsPage = lazy(() => import('../pages/exams/ExamsPage'))
+const ProgressPage = lazy(() => import('../pages/progress/ProgressPage'))
+const AccountPage = lazy(() => import('../pages/account/AccountPage'))
+const ChatPage = lazy(() => import('../pages/chat/ChatPage'))
+
+/** Pages behind sign-in: sends a signed-out visitor to /signin and back afterwards (ACC-02). */
+function RequireAuth({ children }: { children: ReactNode }) {
+  const me = useMe()
+  const location = useLocation()
+  if (me.isPending) return <Loading full />
+  if (!me.data) return <Navigate to="/signin" replace state={{ from: location.pathname }} />
+  return <>{children}</>
 }
 
-/** Public pages: signed-in users skip straight to the app. */
-function PublicOnly() {
-  const { data: user, isLoading } = useMe()
-  if (isLoading) return <Loading />
-  if (user) return <Navigate to={user.onboarding_done ? '/dashboard' : '/onboarding'} replace />
-  return <Outlet />
+/** Follows the account's language and theme once signed in (SET-03). */
+function useAccountLook() {
+  const me = useMe()
+  const language = me.data?.language
+  const theme = me.data?.theme
+  useEffect(() => {
+    if (language) setLanguage(language)
+  }, [language])
+  useEffect(() => {
+    if (theme) applyTheme(theme)
+  }, [theme])
 }
 
 export function App() {
+  useAccountLook()
   return (
     <Routes>
-      <Route element={<PublicOnly />}>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/signin" element={<SignInPage />} />
-        <Route path="/signup" element={<SignUpPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/signin" element={<SignInPage />} />
+      <Route path="/signup" element={<SignUpPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <Shell />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Lazy page={<DashboardPage />} />} />
+        <Route path="courses" element={<Lazy page={<CoursesPage />} />} />
+        <Route path="courses/:courseId" element={<Lazy page={<CoursesPage />} />} />
+        <Route path="books/:bookId" element={<Lazy page={<BookPage />} />} />
+        <Route path="books/:bookId/assets/:assetId" element={<Lazy page={<BookPage />} />} />
+        <Route path="schedule" element={<Lazy page={<SchedulePage />} />} />
+        <Route path="lecture" element={<Lazy page={<LecturePage />} />} />
+        <Route path="lecture/:lectureId" element={<Lazy page={<LecturePage />} />} />
+        <Route path="exams" element={<Lazy page={<ExamsPage />} />} />
+        <Route path="exams/:tab" element={<Lazy page={<ExamsPage />} />} />
+        <Route path="progress" element={<Lazy page={<ProgressPage />} />} />
+        <Route path="account" element={<Lazy page={<AccountPage />} />} />
+        <Route path="chat" element={<Lazy page={<ChatPage />} />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
-      <Route element={<RequireAuth />}>
-        <Route path="/onboarding" element={<OnboardingPage />} />
-        <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/chat" element={<ChatPage />} />
-          <Route path="/courses" element={<CoursesPage />} />
-          <Route path="/courses/:courseId" element={<CourseDetailPage />} />
-          <Route path="/schedule" element={<SchedulePage />} />
-          <Route path="/exams" element={<ExamsPage />} />
-          <Route path="/exams/:examId" element={<ExamReviewPage />} />
-          <Route path="/exams/take/:attemptId" element={<TakeExamPage />} />
-          <Route path="/exams/result/:attemptId" element={<ExamResultPage />} />
-          <Route path="/library" element={<LibraryPage />} />
-          <Route path="/progress" element={<ProgressPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/shop" element={<ShopPage />} />
-        </Route>
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
+}
+
+function Lazy({ page }: { page: ReactNode }) {
+  return <Suspense fallback={<Loading />}>{page}</Suspense>
 }

@@ -145,11 +145,7 @@ export function shortDate(d: Date | string, lang: string): string {
 }
 
 /** Localized date + time for deadlines. */
-export function dateTime(
-  iso: string,
-  lang: string,
-  format: TimeFormat = getTimeFormat(),
-): string {
+export function dateTime(iso: string, lang: string, format: TimeFormat = getTimeFormat()): string {
   return new Date(iso).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', {
     weekday: 'short',
     day: 'numeric',

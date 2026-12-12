@@ -1,86 +1,74 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 
-import { useSignUp } from '../../api/hooks/auth'
-import { EntranceScene } from '../../components/aquarium/TankWindow'
-import { Button } from '../../components/ui/Button'
-import { Field } from '../../components/ui/Field'
+import { useMe, useSignUp } from '../../api/hooks/auth'
 import { errorText } from '../../lib/apiError'
+import { AuthFrame } from './SignInPage'
 
-/** Create account (ACC-01), then onboarding (ACC-06). */
-export default function SignUpPage() {
+/** Create an account (ACC-01). */
+export function SignUpPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const me = useMe()
   const signUp = useSignUp()
+  const navigate = useNavigate()
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm_password: '' })
+
+  if (me.data) return <Navigate to="/" replace />
+
   const mismatch = form.confirm_password !== '' && form.password !== form.confirm_password
 
-  function update(key: keyof typeof form) {
-    return (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
-  }
-
-  async function onSubmit(e: FormEvent) {
+  function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (mismatch) return
-    await signUp.mutateAsync(form)
-    navigate('/onboarding', { replace: true })
+    signUp.mutate(form, { onSuccess: () => navigate('/', { replace: true }) })
   }
 
+  const field = (key: keyof typeof form, label: string, type: string, auto: string) => (
+    <label className="sm-auth-field">
+      {label}
+      <input
+        type={type}
+        autoComplete={auto}
+        required
+        value={form[key]}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+      />
+    </label>
+  )
+
   return (
-    <main className="relative grid min-h-full place-items-center overflow-hidden bg-frame px-4 py-12">
-      <EntranceScene />
-      <form
-        onSubmit={onSubmit}
-        className="flex w-full max-w-sm flex-col gap-5 relative rounded-sheet bg-surface p-8"
-      >
-        <h1 className="text-2xl font-semibold tracking-tight">{t('auth.signUpTitle')}</h1>
-        <Field
-          label={t('auth.name')}
-          autoComplete="name"
-          required
-          maxLength={80}
-          value={form.name}
-          onChange={update('name')}
-        />
-        <Field
-          label={t('auth.email')}
-          type="email"
-          autoComplete="email"
-          required
-          value={form.email}
-          onChange={update('email')}
-          error={signUp.isError ? errorText(t, signUp.error) : undefined}
-        />
-        <Field
-          label={t('auth.password')}
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          hint={t('auth.passwordHint')}
-          value={form.password}
-          onChange={update('password')}
-        />
-        <Field
-          label={t('auth.confirmPassword')}
-          type="password"
-          autoComplete="new-password"
-          required
-          value={form.confirm_password}
-          onChange={update('confirm_password')}
-          error={mismatch ? t('auth.mismatch') : undefined}
-        />
-        <Button type="submit" disabled={signUp.isPending || mismatch}>
-          {t('auth.submitSignUp')}
-        </Button>
-        <p className="text-sm text-muted">
+    <AuthFrame title={t('auth.signUpTitle')}>
+      <form className="flex flex-col gap-3" onSubmit={onSubmit} noValidate>
+        {field('name', t('auth.name'), 'text', 'name')}
+        {field('email', t('auth.email'), 'email', 'email')}
+        {field('password', t('auth.password'), 'password', 'new-password')}
+        {field('confirm_password', t('auth.confirmPassword'), 'password', 'new-password')}
+        <p className="text-xs text-muted">{t('auth.passwordRule')}</p>
+        {mismatch && (
+          <p role="alert" className="text-xs font-semibold text-bad">
+            {t('auth.mismatch')}
+          </p>
+        )}
+        {signUp.isError && (
+          <p role="alert" className="text-xs font-semibold text-bad">
+            {errorText(t, signUp.error)}
+          </p>
+        )}
+        <button
+          type="submit"
+          className="sm-pill-btn is-primary justify-center py-2.5"
+          disabled={signUp.isPending || mismatch || Object.values(form).some((v) => !v)}
+        >
+          {signUp.isPending ? t('common.loading') : t('auth.signUp')}
+        </button>
+        <p className="text-center text-xs text-muted">
           {t('auth.haveAccount')}{' '}
-          <Link to="/signin" className="font-medium text-accent">
-            {t('auth.submitSignIn')}
+          <Link className="font-semibold text-accent-strong underline" to="/signin">
+            {t('auth.signIn')}
           </Link>
         </p>
       </form>
-    </main>
+    </AuthFrame>
   )
 }

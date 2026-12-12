@@ -8,20 +8,14 @@ import { meKey } from './api/hooks/auth'
 import { App } from './app/App'
 import { applyTheme } from './app/theme'
 import './i18n'
-import { isSessionLost } from './lib/apiError'
 import './index.css'
+import { isSessionLost } from './lib/apiError'
 
 applyTheme('system')
 
-const isUnauthorized = isSessionLost
-
-/**
- * ACC-03: a 401 while signed in means the session is gone (signed out, expired, or signed out in
- * another tab). Drop every cached private page and mark the user signed out, so RequireAuth
- * sends them to sign-in instead of leaving the old data on screen.
- */
+/** A 401 while signed in means the session is gone: drop every cached private page (ACC-03). */
 function onError(error: unknown) {
-  if (isUnauthorized(error) && queryClient.getQueryData(meKey)) {
+  if (isSessionLost(error) && queryClient.getQueryData(meKey)) {
     queryClient.clear()
     queryClient.setQueryData(meKey, null)
   }
@@ -32,15 +26,13 @@ const queryClient = new QueryClient({
   mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
-      retry: (failures, error) => !isUnauthorized(error) && failures < 1,
+      retry: (failures, error) => !isSessionLost(error) && failures < 1,
       refetchOnWindowFocus: false,
     },
   },
 })
 
-// ACC-03: Back can restore a whole page from the browser's back-forward cache, with the data it
-// showed before a sign-out. Reset every query then, so the session is checked again before
-// anything private is shown.
+// Back can restore a page from the back-forward cache after a sign-out: check the session again.
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) void queryClient.resetQueries()
 })
@@ -49,7 +41,6 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        {/* Reduced motion for every Motion component: no transforms, opacity stays (frontend-design) */}
         <MotionConfig reducedMotion="user">
           <App />
         </MotionConfig>

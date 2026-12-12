@@ -1,57 +1,53 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, type Model } from '../client'
 
 export type Notification = Model<'Notification'>
-export type NotificationPreferences = Model<'NotificationPreferences'>
+export type NotificationPrefs = Model<'NotificationPreferences'>
 
-/** Get notifications (NTF-03). */
+const key = ['notifications'] as const
+const prefsKey = ['notification-preferences'] as const
+
+/** The bell's list; reading it also runs the lazy jobs (reminders, A23 timing) (NTF-01). */
 export function useNotifications() {
   return useQuery({
-    queryKey: ['notifications'],
+    queryKey: key,
     queryFn: () => api<Notification[]>('/notifications'),
     refetchInterval: 60_000,
   })
 }
 
-/** Mark a notification as read (NTF-03). */
-export function useMarkRead() {
+/** Mark one notification read (NTF-02). */
+export function useReadNotification() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => api<void>(`/notifications/${id}/read`, { method: 'POST' }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['notifications'] })
-    },
+    mutationFn: (id: number) => api<Notification>(`/notifications/${id}/read`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   })
 }
 
-/** Mark all notifications as read (NTF-03). */
-export function useMarkAllRead() {
+/** Mark every notification read (NTF-02). */
+export function useReadAllNotifications() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => api<void>('/notifications/read-all', { method: 'POST' }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['notifications'] })
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   })
 }
 
-/** Get notification preferences (SET-04). */
+/** Notification settings, kept in one place: the bell's pop-up (Q4 decision 2026-12-10). */
 export function useNotificationPrefs() {
   return useQuery({
-    queryKey: ['notification-prefs'],
-    queryFn: () => api<NotificationPreferences>('/settings/notification-preferences'),
+    queryKey: prefsKey,
+    queryFn: () => api<NotificationPrefs>('/settings/notification-preferences'),
   })
 }
 
-/** Update notification preferences (SET-04). */
 export function useUpdateNotificationPrefs() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Model<'NotificationPreferencesUpdate'>) =>
-      api<NotificationPreferences>('/settings/notification-preferences', { method: 'PATCH', body }),
-    onSuccess: (data) => {
-      qc.setQueryData(['notification-prefs'], data)
-    },
+      api<NotificationPrefs>('/settings/notification-preferences', { method: 'PATCH', body }),
+    onSuccess: (data) => qc.setQueryData(prefsKey, data),
   })
 }
