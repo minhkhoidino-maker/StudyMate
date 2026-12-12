@@ -546,7 +546,10 @@ function FormatEditor({
               onClick={() =>
                 onChange({
                   ...content,
-                  items: [...(content.items ?? []), { question: '', answer: '', answer_hidden: true }],
+                  items: [
+                    ...(content.items ?? []),
+                    { question: '', answer: '', answer_hidden: true },
+                  ],
                 })
               }
             >

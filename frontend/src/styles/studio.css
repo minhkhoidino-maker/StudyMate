@@ -815,3 +815,12 @@ html.sm-auto-fit .app-shell {
   border: 1px solid var(--sm-line);
   padding: 4px 8px;
 }
+
+@media (max-width: 640px) {
+  .header-actions .ctrl-pill > span:not(.bell-badge) {
+    display: none;
+  }
+  .room-header {
+    padding: 8px 10px;
+  }
+}

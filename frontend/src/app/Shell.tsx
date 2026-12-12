@@ -21,6 +21,7 @@ import { ButlerPanel } from '../components/butler/ButlerPanel'
 import { NotificationPopover } from '../components/NotificationPopover'
 import { Ticker } from '../components/Ticker'
 import '../styles/modules/butler.css'
+import '../styles/modules/dashboard.css'
 import { NAV, pageName } from './pages'
 import { ShellContext, type ShellApi, type Toast } from './shellContext'
 
