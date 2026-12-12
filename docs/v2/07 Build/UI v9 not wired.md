@@ -12,7 +12,6 @@ Checked in the browser on 2026-12-12 with a test account on `data/preview-v9.db`
 |---|---|---|
 | Lecture | Personal / Shared pill on an existing lecture | `LectureUpdate` has no `scope`: the scope is chosen only when the lecture is made |
 | Lecture | Cram: "Schedule Cram Session" | No call for it; the planner adds cram sessions by itself before an exam |
-| Add material | Special file: image (OCR), code, Excel | v9's form has only a file-name text box, no file picker, so there is nothing to send. Video link, "Has a file" and "No file (AI course)" work |
 | Whiteboard | Refine by AI, AI add note | The server has no "refine a copy" or "add a note" call yet |
 
 ## Local only (works in the browser, not saved)
@@ -66,6 +65,10 @@ Checked in the browser on 2026-12-12 with a test account on `data/preview-v9.db`
 Added on 2026-12-12 evening (UI19): Schedule "Import timetable" (pick a CSV: weekday, start, end,
 course, room → `POST /timetable`; tried: 2 slots and 1 new Course), whiteboard source-file button
 (shows and downloads the Book's kept file; tried), AI course tab (see Not checked).
+Special file (UI22): Image, Code and Excel open the browser's file picker when "Create" is
+pressed (v9's form only names the file). Image and code go to `/books/upload`; Excel takes a
+.csv and makes a flashcard asset with `/assets/import-csv` (a header row becomes a card). Tried
+with a .png, a .py and a .csv.
 
 Sign-in / sign-up · Dashboard shelf, widgets, ticker numbers · Add material from a file (new
 Book, into a Book, merge) and from a video link · Courses: create (timetable form), archive,

@@ -2030,6 +2030,18 @@
     }
   }
 
+  /** The browser's file picker; resolves to the chosen File, or null when cancelled. */
+  function pickFile(accept) {
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = accept || '';
+      input.addEventListener('change', () => resolve((input.files && input.files[0]) || null));
+      input.addEventListener('cancel', () => resolve(null));
+      input.click();
+    });
+  }
+
   /** Whiteboard "download source file": the Book's kept upload (LIB-*). */
   api.downloadSource = function (bookId) {
     const book = (SM().state.books || []).find((b) => b.id === sid(bookId));
@@ -2105,6 +2117,29 @@
       });
       bookId = book.id;
       await api.post('/books/' + bookId + '/assets', { title: 'Video', content: { format: 'video', url } });
+    } else if (form.tab === 'special' && ['image', 'code', 'excel'].indexOf(form.specialType) >= 0) {
+      // v9's form only names the file: the browser's own file picker chooses it (no UI change)
+      const accept = { image: 'image/*', code: '.py,.cpp,.c,.h,.hpp,.java,.js,.ts,.cs,.go,.rs,.sql,.txt,.md', excel: '.csv,text/csv' }[form.specialType];
+      const file = await pickFile(accept);
+      if (!file) return null;
+      if (form.specialType === 'excel') {
+        const book = await api.post('/books', {
+          name: file.name.replace(/\.[^.]+$/, '').slice(0, 120),
+          course_id: course,
+          schedule: !!form.scheduled,
+          deadline: form.deadline ? iso(form.deadline) : null,
+        });
+        bookId = book.id;
+        await api.post('/books/' + bookId + '/assets/import-csv', { title: file.name, text: await file.text() });
+      } else {
+        const body = new FormData();
+        body.append('file', file);
+        body.append('mode', 'new_book');
+        if (course) body.append('course_id', course);
+        const made = await req('POST', '/books/upload', body);
+        bookId = made.book.id;
+        await api.patch('/books/' + bookId, { schedule: !!form.scheduled, deadline: form.deadline ? iso(form.deadline) : null });
+      }
     } else if (form.tab === 'ai' && (form.aiTopic || '').trim()) {
       // "No file (AI course)": the Butler writes the course from the web (CHT-16), then it is saved as a Book
       const topic = form.aiTopic.trim();
