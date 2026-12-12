@@ -8,8 +8,8 @@
 |---|---|
 | **Baton** | **Khôi** (Claude Code, Opus 5.5), from 2026-12-11 21:10, agreed with Khoa. Khoa takes it back only after agreeing in chat |
 | **Branch** | `v2` (from `main` `e98fbb3`) |
-| **Last checkpoint** | v2 frontend UI01–UI07 done — 2026-12-12 |
-| **WP in progress** | none — the lead reviews the new frontend; then reopen the final PR |
+| **Last checkpoint** | v9 studio file wired to the API (UI09–UI14, ADR 0022) — 2026-12-12 |
+| **WP in progress** | Khoa: v9 UI wiring (ADR 0022). Left: Lecture page + its Quiz game, then delete the React v7 UI (`/v7.html`) |
 | **Deadline** | 2026-12-12 22:00 |
 | **On the timeline?** | ahead: WP01–19 done by 00:30 on 12-12 (target 18–21 by 21:00) |
 
@@ -29,6 +29,19 @@ All backend work packages are done. Final PR #117 (`v2` → `main`) was opened a
 | UI07 | live merge of Text boxes (yjs ↔ pycrdt); star value from the server | `d37f95b` |
 
 Not done yet (in the conflicts file): handwritten photo answers in exams (EXM-25), butler attachments, Lecture notes. Run: backend on :8000, then `npm --prefix frontend run dev`.
+
+**v9 studio file (2026-12-12, ADR 0022, Khoa; Khôi agreed):** the design team's `studymate_studio_v9.html` is now `frontend/index.html`, unchanged except data hooks; `frontend/public/studio/api.js` (`window.SMApi`) loads and saves. The React port above moved to `/v7.html` and stays until v9's Lecture page is wired. What is not wired: `docs/v2/07 Build/UI v9 not wired.md`.
+
+| UI | What | Commit |
+|---|---|---|
+| UI09 | v9 file as the app entry, unchanged; React UI → `v7.html` | `d079077` |
+| UI10 | sign-in, Dashboard, Courses, Book, Whiteboard (auto-save by snapshot) | `84ecb65` |
+| UI11 | Schedule: week calendar from sessions, drags, mission buttons | `7faeaab` |
+| UI12 | Exams: build on the server, take, grade, stars, mistakes | `0a2a2d9` |
+| UI13 | Progress: real numbers in the daily and weekly tabs | `064f87b` |
+| UI14 | Butler, bell, Account | `6349eff` |
+
+Next: wire v9's Lecture page (create from Books, units, lessons, unit quiz, Quiz game panel; quiz helpers already in `api.js`), then delete `frontend/v7.html` + `frontend/src/` and fix `package.json` scripts.
 
 ## Work packages
 | WP | What | Status | Commit | Notes |

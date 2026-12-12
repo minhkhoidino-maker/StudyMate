@@ -10388,6 +10388,7 @@
       }
 
       if (action === 'confirm-create-lecture') {
+        if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; } // Lecture page: not wired yet (docs/v2/07 Build/UI v9 not wired.md)
         var draft = ui.createDraft;
         if (!draft.bookIds.length) {
           if (typeof SM.notify === 'function') {
