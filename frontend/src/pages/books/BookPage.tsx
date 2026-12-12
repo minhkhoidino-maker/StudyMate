@@ -642,6 +642,7 @@ export default function BookPage() {
           bookId={bookId}
           assetId={openAssetId}
           canEdit={canEdit}
+          shared={(card.data?.members_count ?? 1) > 1}
           live={live}
           onClose={() => navigate(`/books/${bookId}`)}
         />

@@ -223,7 +223,6 @@ function BuildTab({
       sources.source_asset_ids.length > 0 ||
       (sources.whole_course && sources.course_id !== null)) &&
     types.length > 0
-  const starValue = Math.round(count * (0.6 + level * 0.28))
 
   async function go() {
     try {
@@ -442,7 +441,7 @@ function BuildTab({
         <div className="sm-exam-inset mt-3 flex items-center justify-between">
           <span className="sm-exam-muted">{t('exams.starValue')}</span>
           <span className="sm-exam-starval">
-            <Star size={12} aria-hidden /> {t('exams.worth', { n: starValue })}
+            <Star size={12} aria-hidden /> {t('exams.worthLater')}
           </span>
         </div>
         <button

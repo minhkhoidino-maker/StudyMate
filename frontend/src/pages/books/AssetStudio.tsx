@@ -40,6 +40,7 @@ import { Loading } from '../../components/ui/States'
 import { errorText } from '../../lib/apiError'
 import { FORMATS } from './formats'
 import type { Live } from './useLive'
+import { useTextMerge } from './useTextMerge'
 
 type Content = Asset['content']
 
@@ -52,12 +53,14 @@ export function AssetStudio({
   bookId,
   assetId,
   canEdit,
+  shared,
   live,
   onClose,
 }: {
   bookId: number
   assetId: number
   canEdit: boolean
+  shared: boolean
   live: Live
   onClose: () => void
 }) {
@@ -75,8 +78,15 @@ export function AssetStudio({
   const opened = useRef(Date.now())
   const ref = useRef<HTMLDivElement>(null)
   const a = asset.data
+  // Text boxes of a shared Book merge live (WP18 step 2); every other asset is soft-locked.
+  const merging = shared && canEdit && a?.format === 'text'
+  const merge = useTextMerge(live, assetId, merging, (markdown) =>
+    setContent({ format: 'text', markdown }),
+  )
   const holder =
-    live.locks[assetId] && live.locks[assetId] !== me.data?.id ? live.locks[assetId] : null
+    !merging && live.locks[assetId] && live.locks[assetId] !== me.data?.id
+      ? live.locks[assetId]
+      : null
   const editable = canEdit && !holder
 
   useEffect(() => {
@@ -88,7 +98,7 @@ export function AssetStudio({
 
   // Soft lock while the studio is open; renewed by heartbeats (WP18 step 1).
   useEffect(() => {
-    if (!canEdit) return
+    if (!canEdit || merging) return
     live.send({ type: 'lock', asset_id: assetId })
     const beat = window.setInterval(
       () => live.send({ type: 'heartbeat', asset_id: assetId }),
@@ -99,7 +109,7 @@ export function AssetStudio({
       live.send({ type: 'unlock', asset_id: assetId })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assetId, canEdit])
+  }, [assetId, canEdit, merging])
 
   useEffect(() => {
     ref.current?.focus()
@@ -302,7 +312,10 @@ export function AssetStudio({
               asset={a}
               content={content}
               editable={editable}
-              onChange={change}
+              onChange={(c) => {
+                change(c)
+                if (merging && c.format === 'text') merge.edit(c.markdown)
+              }}
               bookId={bookId}
             />
           </div>

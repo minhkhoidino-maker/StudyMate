@@ -861,7 +861,7 @@
     },
     "target": "Target level (1★–5★)",
     "starValue": "Exam star value",
-    "worth": "Worth about {{n}} ★",
+    "worthLater": "Set when the exam is built (A09)",
     "generating": "Writing questions…",
     "start": "Start exam",
     "weakStart": "Practice my weak topics",

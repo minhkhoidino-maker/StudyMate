@@ -828,7 +828,7 @@
     },
     "target": "Mức mục tiêu (1★–5★)",
     "starValue": "Giá trị sao của đề",
-    "worth": "Khoảng {{n}} ★",
+    "worthLater": "Được tính khi tạo đề (A09)",
     "generating": "Đang soạn câu hỏi…",
     "start": "Bắt đầu làm bài",
     "weakStart": "Luyện phần còn yếu",
