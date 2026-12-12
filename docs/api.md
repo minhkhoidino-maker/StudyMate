@@ -43,6 +43,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | AI_KEY_SECRET_NOT_SET | 409 | The server still uses the default `SECRET_KEY`, so a key is not stored (it could not be kept secret); not raised when `APP_ENV=test` (IDEA-005, R7) |
 | NO_COURSE | 409 | Planning/task creation with no course (ACC-06) |
 | COURSE_CODE_TAKEN | 409 | Adding a course, renaming its code or unarchiving it while another active course has the same code, ignoring case and spaces (SET-01); `details.course_id` = the other course |
+| COURSE_UNSORTED | 409 | DELETE /courses/{id} on the Unsorted course: it holds the Books of deleted courses and cannot be deleted (SET-01) |
 | SLOT_CONFLICT | 409 | Weekly free slot overlaps a class slot (SCH-03) |
 | INVALID_TOKEN | 400 | Password reset link unknown, used or expired (ACC-05) |
 | PLAN_REPLACED | 409 | "Add to schedule" on a chat draft that a newer plan, or an automatic replan, replaced (only the newest draft is kept) (SCH-04, BUG-22, R44) |
@@ -114,6 +115,7 @@ http://localhost:8000/docs. Frontend types are generated from it (`npm run gen:t
 | GET | /courses?include_archived=false | → list[Course] | SET-01 | ✅ |
 | POST | /courses | CourseCreate → Course 201 (`COURSE_CODE_TAKEN` if an active course has this code) | SET-01, ACC-06 | ✅ |
 | PATCH | /courses/{id} | CourseUpdate → Course (`COURSE_CODE_TAKEN` when a new code or unarchiving clashes with an active course; `code`, `name`, `credits`, `color`, `archived` sent as `null` → `422 VALIDATION_ERROR`) | SET-01 | ✅ |
+| DELETE | /courses/{id} | → 204. Its Books and lectures move to the Unsorted course; its tasks (with their planned sessions) and class slots are deleted; the plan is fitted again (`COURSE_UNSORTED` 409 for the Unsorted course) | SET-01 | ✅ |
 
 v2: `Course.unsorted` marks the student's "Unsorted" Course (code `UNS`), created the first time a
 Book is made without a Course. It works like any other Course.

@@ -87,9 +87,10 @@ def default_hours(task_type: TaskType) -> float:
 
 
 def with_default_free(slots: list[FreeSlot], user_id: int) -> list[FreeSlot]:
-    """Add the default week (every day 06:00–23:59 free) when no weekly slot was ever saved
-    (SCH-03, ACC-06). Saving the grid replaces it: every weekly cell is then stored."""
-    if any(s.weekday is not None for s in slots):
+    """Add the default week (every day 06:00–23:59 free) until a weekly free slot is saved
+    (SCH-03, ACC-06). Classes and busy times alone keep it: they are cut out of it, so adding one
+    class does not empty the whole week (v2-UI28)."""
+    if any(s.weekday is not None and s.kind == SlotKind.free for s in slots):
         return slots
     default = [
         FreeSlot(

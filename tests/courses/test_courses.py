@@ -34,3 +34,50 @@ def test_renaming_to_a_taken_code_is_refused(signed_in: TestClient) -> None:
     res = signed_in.patch(f"{API}/courses/{other['id']}", json={"code": "oop"})
     assert res.status_code == 409
     assert signed_in.patch(f"{API}/courses/{other['id']}", json={"name": "Data"}).status_code == 200
+
+
+def test_delete_course_keeps_books_and_drops_tasks(signed_in: TestClient) -> None:
+    course = _add(signed_in, "DEL1")
+    book = signed_in.post(f"{API}/books", json={"name": "Notes", "course_id": course["id"]})
+    assert book.status_code == 201
+    task = signed_in.post(
+        f"{API}/tasks",
+        json={
+            "course_id": course["id"],
+            "title": "Quiz",
+            "type": "exam",
+            "deadline": "2030-01-10T09:00:00Z",
+            "est_hours": 2,
+        },
+    )
+    assert task.status_code == 201
+    slot = signed_in.post(
+        f"{API}/free-slots",
+        json={
+            "kind": "class",
+            "weekday": 1,
+            "start": "08:00",
+            "end": "09:30",
+            "course_id": course["id"],
+        },
+    )
+    assert slot.status_code == 201
+
+    assert signed_in.delete(f"{API}/courses/{course['id']}").status_code == 204
+
+    courses = signed_in.get(f"{API}/courses?include_archived=true").json()
+    assert course["id"] not in [c["id"] for c in courses]
+    unsorted = next(c for c in courses if c["unsorted"])
+    moved = signed_in.get(f"{API}/books/{book.json()['id']}").json()
+    assert moved["course_id"] == unsorted["id"]
+    assert signed_in.get(f"{API}/tasks").json() == []
+    assert slot.json()["id"] not in [s["id"] for s in signed_in.get(f"{API}/free-slots").json()]
+
+
+def test_unsorted_and_other_users_courses_cannot_be_deleted(signed_in: TestClient) -> None:
+    signed_in.post(f"{API}/books", json={"name": "Loose"})
+    unsorted = next(c for c in signed_in.get(f"{API}/courses").json() if c["unsorted"])
+    res = signed_in.delete(f"{API}/courses/{unsorted['id']}")
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "COURSE_UNSORTED"
+    assert signed_in.delete(f"{API}/courses/99999").status_code == 404

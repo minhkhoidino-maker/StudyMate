@@ -1,15 +1,24 @@
 """Course API routes. Owner: member 5. Contract: docs/api.md."""
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from src.auth.deps import current_user, writable_user
+from src.books.service import unsorted_course
 from src.core.errors import AppError
 from src.db import get_db
-from src.models.schemas import Course, CourseCreate, CourseUpdate, PlanReason
-from src.models.tables import CourseRow, UserRow
-from src.planner.service import replan
+from src.models.schemas import Course, CourseCreate, CourseUpdate, PlanReason, SlotKind
+from src.models.tables import (
+    BookRow,
+    CourseRow,
+    FreeSlotRow,
+    LectureRow,
+    StudySessionRow,
+    TaskRow,
+    UserRow,
+)
+from src.planner.service import drop_planned, replan
 
 router = APIRouter(tags=["courses"])
 
@@ -82,3 +91,32 @@ def update_course(
     if course.archived != was_archived:
         replan(db, user, PlanReason.course_changed)
     return course
+
+
+@router.delete("/courses/{course_id}", status_code=204)
+def delete_course(
+    course_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> None:
+    """Delete a course; its Books and lectures move to Unsorted, its tasks and classes go (SET-01).
+
+    Study material is never lost with a course: only its deadlines and class times are deleted."""
+    course = get_owned_course(db, user, course_id)
+    if course.unsorted:
+        raise AppError("COURSE_UNSORTED", "The Unsorted course cannot be deleted", 409)
+    keep = unsorted_course(db, user)
+    db.execute(update(BookRow).where(BookRow.course_id == course.id).values(course_id=keep.id))
+    db.execute(
+        update(LectureRow).where(LectureRow.course_id == course.id).values(course_id=keep.id)
+    )
+    task_ids = list(db.scalars(select(TaskRow.id).where(TaskRow.course_id == course.id)))
+    if task_ids:
+        drop_planned(db, StudySessionRow.task_id.in_(task_ids))
+        db.execute(delete(TaskRow).where(TaskRow.id.in_(task_ids)))
+    db.execute(
+        delete(FreeSlotRow).where(
+            FreeSlotRow.course_id == course.id, FreeSlotRow.kind == SlotKind.class_time.value
+        )
+    )
+    db.delete(course)
+    db.commit()
+    replan(db, user, PlanReason.course_changed)

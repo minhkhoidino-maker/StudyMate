@@ -18,7 +18,7 @@ Checked in the browser on 2026-12-12 with a test account on `data/preview-v9.db`
 
 | Page | What |
 |---|---|
-| Schedule | Rest-day toggle, focus timer, calendar view choice |
+| Schedule | Focus timer, calendar view choice (rest days are saved since v2-UI28) |
 | Schedule | Moving an exam block on the calendar (an exam is a task deadline, not a session) |
 | Butler | Learner level and Answer/Learn switch, message thumbs up/down, attachments |
 | Account | Mood and window height |
@@ -75,8 +75,10 @@ Book, into a Book, merge) and from a video link · Courses: create (timetable fo
 colour, tasks (add, done, link) · Book spread: schedule on/off, mark done · Whiteboard: create,
 edit (all 7 formats), rate, protect, schedule, drag, arrows, trash and restore, copy to another
 Book, restore a trashed Book, accept an AI note, invite by email · Schedule: Today missions
-(done, partial, missed, undo), week calendar from real sessions and exams, drag to move,
-"study today" · Exams: build from Books / Course / assets, take, submit, server grading, stars,
+(done, partial, missed, undo), week calendar from real sessions, exams, classes and busy
+times, drag to move, "study today", rest days and planner settings, "+ Create" (class, busy
+time, study session), "Make plan", delete a slot or session · Courses: delete a course, delete
+a Book from its card (Undo) · browser Back between pages · Exams: build from Books / Course / assets, take, submit, server grading, stars,
 mistake flashcards, felt level, report a question · Progress: stars, streak days, hours,
 questions, accuracy, assets, done/left, weak and strong topics, flagged Books, plan-kept rate ·
 Butler: answers with sources · Bell: read, mark all read · Account: language, AI switch, own AI
