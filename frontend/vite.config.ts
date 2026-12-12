@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:8000' },
+    proxy: { '/api': { target: 'http://localhost:8000', ws: true } },
   },
   // vitest's default "forks" and "threads" pools failed to start any suite on Node 26 (Windows,
   // 2026-11-21: "Cannot read properties of undefined (reading 'config')"); vmThreads works.
