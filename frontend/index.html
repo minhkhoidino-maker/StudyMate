@@ -14863,7 +14863,7 @@
       });
     }
 
-    const firstTask = data.doneLeftList[0];
+    const firstTask = data.doneLeftList[0] || { title: tr(SM, 'No missions today yet', 'Hôm nay chưa có nhiệm vụ'), done: false }; // empty account (ADR 0022)
     const remainingTasks = data.doneLeftList.slice(1);
     const doneCount = data.doneLeftList.filter((t) => t.done).length;
     const leftCount = data.doneLeftList.length - doneCount;
