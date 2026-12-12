@@ -43,7 +43,7 @@ Not done yet (in the conflicts file): handwritten photo answers in exams (EXM-25
 | UI16 | Lecture: create from Books, lessons from assets, mark done, explain, unit quiz, cram, guided, Quiz game panel | `dca88ce` |
 | UI17 | React v7 UI deleted (`v7.html`, `frontend/src/`, TS/oxlint/prettier configs, React-only scripts) | `a3b3124` |
 
-Left: the rows of `docs/v2/07 Build/UI v9 not wired.md` (AI course, image/code/Excel import, refine by AI, lecture scope switch, schedule cram, sample text on Progress / Whiteboard / Exams, no sign-out button). `package.json` still lists the React packages (unused; removing them changes `package-lock.json`). AGENTS.md §7 still describes the React frontend: the lead's file. Run: backend on :8000, then `npm --prefix frontend run dev`.
+UI19 (`8fbd1c1`): timetable import, AI course tab, source-file download, quiz session closed on leaving the Lecture page, saved score shown when fill-ins are hidden. UI20: `frontend/package.json` now has only `vite` (React, Tailwind plugin, test and lint packages removed). Left: the rows of `docs/v2/07 Build/UI v9 not wired.md` (image/code/Excel import: no file picker in v9; refine by AI and AI add note: no API; lecture scope switch; schedule cram; Progress ledgers and Exams sample text; no sign-out button). AGENTS.md §2 and §7 still describe the React frontend: the lead's file. Run: backend on :8000, then `npm --prefix frontend run dev`.
 
 ## Work packages
 | WP | What | Status | Commit | Notes |

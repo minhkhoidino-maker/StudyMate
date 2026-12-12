@@ -12,10 +12,8 @@ Checked in the browser on 2026-12-12 with a test account on `data/preview-v9.db`
 |---|---|---|
 | Lecture | Personal / Shared pill on an existing lecture | `LectureUpdate` has no `scope`: the scope is chosen only when the lecture is made |
 | Lecture | Cram: "Schedule Cram Session" | No call for it; the planner adds cram sessions by itself before an exam |
-| Add material | "No file (AI course)" tab; Special file: image (OCR), code, Excel | Needs `/books/from-course`, image upload to an Image asset, `/books/{id}/assets/import-csv`. Video link and "Has a file" work |
+| Add material | Special file: image (OCR), code, Excel | v9's form has only a file-name text box, no file picker, so there is nothing to send. Video link, "Has a file" and "No file (AI course)" work |
 | Whiteboard | Refine by AI, AI add note | The server has no "refine a copy" or "add a note" call yet |
-| Whiteboard | Download source file | Needs the Book's kept file id on the card |
-| Schedule | Import timetable (demo modal) | Needs a paste/CSV step to `POST /timetable` |
 
 ## Local only (works in the browser, not saved)
 
@@ -34,18 +32,19 @@ Checked in the browser on 2026-12-12 with a test account on `data/preview-v9.db`
 | Page | What |
 |---|---|
 | Progress | The "Show detailed" boxes under Questions / Assets / Hours, the study-habit line, the course gains (before = after = readiness) |
-| Whiteboard | "Minh (Editor) editing…" presence badge, "Source_Notes.pdf" button label, version list (only the current version) |
+| Whiteboard | "Minh (Editor) editing…" presence badge, version list (only the current version) |
 | Exams | Source passage in "Open source excerpt"; history lists only this visit's exams |
 
 ## Limits of the Lecture wiring
 
 - v9's unit quiz, cram drill and quiz game only have choice buttons. Fill-in questions are left
-  out of the unit quiz and cram drill (the server still counts them, so its score can be lower
-  than the one shown), and in the quiz game a fill-in question can only be skipped.
+  out of the unit quiz and cram drill. The server still counts them, so after "Grade Quiz" the
+  toast shows both: the choice score and the saved score with how many fill-ins were left out.
+  In the quiz game a fill-in question can only be skipped.
 - "This lecture" in the quiz game plays one Book when the lecture has one Book, else all Books
   (the quiz game has no "these Books" mode).
-- Opening the Lecture page starts a quiz game session on the server; leaving the page without
-  "Save" leaves it open (records come only from saved or finished sessions).
+- Opening the Lecture page starts a quiz game session on the server. Going to another page or
+  closing the tab closes it (`/quiz/sessions/{id}/leave`), so its answers are kept.
 - Opening Guided makes the unit quiz of the open unit (it is the source of the problem).
 
 ## Missing in v9
@@ -57,9 +56,16 @@ Checked in the browser on 2026-12-12 with a test account on `data/preview-v9.db`
 
 - Butler plans: confirm in own words → step-by-step run → undo. Written against `/butler`,
   `/butler/plans/{id}/step|undo` and `/butler/actions`, but the stub AI cannot make plans.
+- "No file (AI course)": asks the Butler for a web course, then saves its `course_save` card with
+  `/books/from-course`. Needs the real AI and web search; with the stub it shows "could not write
+  a course now".
 - Shared Books with two accounts, live co-editing (the v9 file has no Yjs client).
 
 ## Wired (signed in)
+
+Added on 2026-12-12 evening (UI19): Schedule "Import timetable" (pick a CSV: weekday, start, end,
+course, room → `POST /timetable`; tried: 2 slots and 1 new Course), whiteboard source-file button
+(shows and downloads the Book's kept file; tried), AI course tab (see Not checked).
 
 Sign-in / sign-up · Dashboard shelf, widgets, ticker numbers · Add material from a file (new
 Book, into a Book, merge) and from a video link · Courses: create (timetable form), archive,
