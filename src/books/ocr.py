@@ -456,7 +456,7 @@ def read_asset(db, user, asset_id: int):
             unreadable=not text.strip() and bool(found["reasons"]),
         )
     body = AssetUpdate(content=ImageContent.model_validate(content))
-    return update_asset(db, user, asset.id, body, changed_by=ChangedBy.algorithm, live_save=True)
+    return update_asset(db, user, asset.id, body, changed_by=ChangedBy.algorithm)
 
 
 def _register_job() -> None:

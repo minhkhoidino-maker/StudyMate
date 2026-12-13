@@ -27,7 +27,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from src.ai import llm as llm_module  # noqa: E402
 from src.ai.stub import StubClient  # noqa: E402
-from src.books import live, ocr  # noqa: E402
+from src.books import ocr  # noqa: E402
 from src.core import jobs, ratelimit  # noqa: E402
 from src.db import Base, engine, init_db  # noqa: E402
 from src.main import app  # noqa: E402
@@ -43,7 +43,6 @@ def fresh_db():
     StubClient.clear()
     ratelimit.reset()
     jobs.reset()
-    live.reset()  # v2 WP18: live rooms are kept in memory
     ocr.use_engines({})  # v2 WP19: never load the OCR models in tests (fakes are injected)
     llm_module.reset_hard_budget()
     yield

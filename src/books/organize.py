@@ -49,6 +49,16 @@ MAX_ASSETS = 300
 MAX_TEXT = 8000
 _WORD = re.compile(r"\w+")
 _EXAMPLE = re.compile(r"^\s*(?:vi du|example|e\.g\.|vd)\b")
+# Lines that look like "X: …" but define nothing: "Ví dụ:", "Nguyên lý 1:", "Syntax:" (folded)
+GENERIC_TERMS = {
+    "vi du", "nguyen ly", "luu y", "chu y", "ghi chu", "bai tap", "dap an", "loi giai", "cau hoi",
+    "dinh nghia", "khai niem", "tom tat", "ket luan", "muc tieu", "noi dung", "phan loai",
+    "dac diem", "gia dinh", "y nghia", "vai tro", "cong thuc", "cach lam", "buoc", "nhan xet",
+    "example", "examples", "note", "notes", "practice", "exercise", "exercises", "answer",
+    "question", "solution", "definition", "concept", "concepts", "summary", "conclusion",
+    "syntax", "usage", "classification", "rule", "rules", "step", "steps", "goal", "goals",
+}  # fmt: skip
+MIN_TERM_CHARS = 4  # a one-word term this short ("ai", "con") is no defined term
 _DEFINES = re.compile(
     r"(?:^|\n|[.!?]\s)\s*(?:\*\*)?([^\n.:*]{2,40}?)(?:\*\*)?\s*"
     r"(?:\s(?:la|is|are|means|nghia la)\s|:\s)"
@@ -100,9 +110,28 @@ def key_terms(text: str, k: int = KEY_TERMS) -> list[str]:
 
 def defined_terms(text: str) -> set[str]:
     """Terms the text defines: "X là …", "X is …", "**X**: …" (folded)."""
-    return {
+    found = {
         " ".join(_words(m[1])) for m in _DEFINES.finditer(_fold(text)) if 0 < len(_words(m[1])) <= 4
     }
+    return {
+        term
+        for term in found
+        if term not in GENERIC_TERMS and (" " in term or len(term) >= MIN_TERM_CHARS)
+    }
+
+
+def _bare(item: Item) -> bool:
+    """An asset that says nothing but its title (a picture without text)."""
+    return not Counter(_words(item[2])) - Counter(_words(item[1]))
+
+
+def _is_parent(parent: Item, child: Item, picture: bool = False) -> bool:
+    """`child` sat under `parent`'s heading, and they are not two parts of one section: a text
+    named like its parent ("X (2)", "X — tiếp") goes on from it; a picture ("X (p. 3)") is in it."""
+    title, named = _fold(parent[1]), _fold(child[1])
+    if title == named or (not picture and named.startswith(title)):
+        return False
+    return title in [_fold(h) for h in child[3]]
 
 
 def _vectors(items: list[Item]) -> dict[int, dict[str, float]]:
@@ -150,12 +179,15 @@ def suggest_arrows(
     items: list[Item], sims: dict[tuple[int, int], float], taken: set[frozenset[int]]
 ) -> list[Edge]:
     """Arrows between similar assets (≥ EDGE_MIN, at most MAX_EDGES_PER_ASSET each), with a
-    rule-based label: prerequisite when a term defined in A is used in B, "example of" when B is
-    an example, "part of" when B sat under A's heading; else related, earlier → later. Pairs the
-    student already joined (`taken`) are skipped (A02 step 3)."""
+    rule-based label: prerequisite when a term defined in the earlier asset is used in the later
+    one, "example of" when B is an example, "part of" when B sat under A's heading (two parts of
+    one section are not); else related, earlier → later. An asset that is only a title (a picture)
+    gets at most one arrow, "part of" from the text it sat under. Pairs the student already
+    joined (`taken`) are skipped (A02 step 3)."""
     by_id = {item[0]: item for item in items}
     defined = {item[0]: defined_terms(item[2]) for item in items}
     texts = {item[0]: " ".join(_words(f"{item[1]} {item[2]}")) for item in items}
+    bare = {item[0]: _bare(item) for item in items}
     count: Counter[int] = Counter()
     edges = []
     for (a, b), score in sorted(sims.items(), key=lambda kv: (-kv[1], kv[0])):
@@ -165,18 +197,24 @@ def suggest_arrows(
             continue
         one, two = sorted((by_id[a], by_id[b]), key=lambda i: (i[4], i[0]))
         kind, label = LinkKind.related, None
+        if bare[one[0]] or bare[two[0]]:
+            parent, child = (two, one) if bare[one[0]] else (one, two)
+            if bare[parent[0]] or not _is_parent(parent, child, True) or count[child[0]]:
+                continue
+            edges.append((parent[0], child[0], kind, "part of", score))
+            count[a] += 1
+            count[b] += 1
+            continue
         uses = lambda x, y: any(  # noqa: E731
             re.search(rf"(?<!\w){re.escape(t)}(?!\w)", texts[y[0]]) for t in defined[x[0]]
         )
         if uses(one, two):
             kind = LinkKind.prerequisite
-        elif uses(two, one):
-            one, two, kind = two, one, LinkKind.prerequisite
         elif _EXAMPLE.match(_fold(two[1])) or _EXAMPLE.match(_fold(two[2][:60])):
             label = "example of"
         elif _EXAMPLE.match(_fold(one[1])):
             one, two, label = two, one, "example of"
-        elif _fold(one[1]) in [_fold(h) for h in two[3]]:
+        elif _is_parent(one, two):
             label = "part of"
         edges.append((one[0], two[0], kind, label, score))
         count[a] += 1
@@ -186,8 +224,10 @@ def suggest_arrows(
 
 def clusters(items: list[Item], sims: dict[tuple[int, int], float]) -> list[list[int]]:
     """Groups of strongly connected assets: connected components above CLUSTER_MIN (A02 step 4).
-    Assets alone stay out of every group."""
+    Assets alone, and assets that are only a title (pictures alike by name only), stay out of
+    every group."""
     parent = {item[0]: item[0] for item in items}
+    bare = {item[0] for item in items if _bare(item)}
 
     def root(x: int) -> int:
         while parent[x] != x:
@@ -196,7 +236,7 @@ def clusters(items: list[Item], sims: dict[tuple[int, int], float]) -> list[list
         return x
 
     for (a, b), score in sims.items():
-        if score >= CLUSTER_MIN:
+        if score >= CLUSTER_MIN and a not in bare and b not in bare:
             parent[root(a)] = root(b)
     groups: dict[int, list[int]] = {}
     for item in items:

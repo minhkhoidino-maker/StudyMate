@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMError, get_llm, load_prompt
 from src.ai.mode import ai_available
-from src.books.sharing import allowed, visible_book_ids
+from src.books.access import allowed, visible_book_ids
 from src.butler import catalogue
 from src.core.errors import AppError
 from src.db import utcnow

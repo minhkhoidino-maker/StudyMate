@@ -367,3 +367,19 @@ def test_large_upload_is_compacted_to_avoid_spam(signed_in: TestClient) -> None:
     combined = "\n".join(a["content"]["markdown"] for a in body["assets"])
     for i in range(1, 9):
         assert f"marker_{i}" in combined
+
+
+def test_pictures_do_not_squeeze_a_decks_text_into_one_card() -> None:
+    from src.books.upload import MAX_CONCISE_ASSETS, _compact_pieces
+    from src.models.schemas import AssetPiece, ImageContent, TextContent
+
+    text = [
+        AssetPiece(title=f"Part {n}", content=TextContent(markdown=f"text {n}"))
+        for n in range(MAX_CONCISE_ASSETS)
+    ]
+    pictures = [
+        AssetPiece(title=f"Part 1 (p. {n})", content=ImageContent(), image=n) for n in range(12)
+    ]
+    kept = _compact_pieces([*text, *pictures])
+    assert [p.title for p in kept if p.content.format == "text"] == [p.title for p in text]
+    assert len(kept) == len(text) + len(pictures)

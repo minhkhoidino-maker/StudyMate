@@ -9,7 +9,6 @@ from src.books import (
     files,
     organize,
     service,
-    sharing,
     task_link,  # noqa: F401  registers the A06 retry job
 )
 from src.books import upload as upload_service
@@ -21,14 +20,10 @@ from src.models.schemas import (
     BookCard,
     BookCreate,
     BookGraph,
-    BookMember,
-    BookMemberCreate,
-    BookMemberUpdate,
     BookStatus,
     BookUpdate,
     BookUpload,
     CourseBookCreate,
-    MemberSchedule,
     OrganizeResult,
     UploadMode,
 )
@@ -201,57 +196,3 @@ def book_graph(
 ) -> BookGraph:
     """The Book's graph view: assets with positions, groups, key terms, and arrows (A02, WP13)."""
     return organize.graph(db, user, book_id)
-
-
-@router.get("/books/{book_id}/members", response_model=list[BookMember])
-def list_members(
-    book_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
-) -> list[BookMember]:
-    """The owner first, then the members, oldest first (sharing, WP17)."""
-    return sharing.members(db, user, book_id)
-
-
-@router.post("/books/{book_id}/members", response_model=BookMember, status_code=201)
-def invite_member(
-    book_id: int,
-    body: BookMemberCreate,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> BookMember:
-    """The owner shares the Book with a classmate by email (sharing, WP17)."""
-    return sharing.invite(db, user, book_id, body)
-
-
-@router.patch("/books/{book_id}/members/{member_user_id}", response_model=BookMember)
-def set_member_role(
-    book_id: int,
-    member_user_id: int,
-    body: BookMemberUpdate,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> BookMember:
-    """The owner makes a member an editor or a viewer (sharing, WP17)."""
-    return sharing.set_role(db, user, book_id, member_user_id, body.role)
-
-
-@router.delete("/books/{book_id}/members/{member_user_id}", status_code=204)
-def remove_member(
-    book_id: int,
-    member_user_id: int,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> None:
-    """The owner removes a member, or a member leaves; the owner leaving hands the Book to the
-    longest-standing editor (sharing, WP17)."""
-    sharing.remove(db, user, book_id, member_user_id)
-
-
-@router.put("/books/{book_id}/my-schedule", response_model=BookMember)
-def set_my_schedule(
-    book_id: int,
-    body: MemberSchedule,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> BookMember:
-    """Each member chooses whether to schedule a shared Book for themself (sharing, WP17)."""
-    return sharing.set_my_schedule(db, user, book_id, body.schedule)
