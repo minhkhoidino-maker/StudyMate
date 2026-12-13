@@ -508,7 +508,7 @@ def organize(db: Session, user: UserRow, book_id: int) -> OrganizeResult:
         )
         for n, group in enumerate(groups, start=1)
     ]
-    new_board = BoardState(positions=positions, clusters=found)
+    new_board = BoardState(positions=positions, clusters=found, shelf=board.shelf)
     book.board = new_board.model_dump(mode="json") | {
         "undo": previous | {"added_link_ids": [row.id for row in added]}
     }
@@ -548,7 +548,12 @@ def undo(db: Session, user: UserRow, book_id: int) -> BoardState:
     for link in saved.get("links", []):
         if {link["from_asset_id"], link["to_asset_id"]} <= alive:
             db.add(AssetLinkRow(book_id=book.id, by=ChangedBy.algorithm.value, **link))
-    board = BoardState(positions=saved.get("positions", {}), clusters=saved.get("clusters", []))
+    existing_shelf = (book.board or {}).get("shelf")
+    board = BoardState(
+        positions=saved.get("positions", {}),
+        clusters=saved.get("clusters", []),
+        shelf=existing_shelf,
+    )
     book.board = board.model_dump(mode="json")
     db.commit()
     return board

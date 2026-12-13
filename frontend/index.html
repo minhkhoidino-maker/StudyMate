@@ -28,6 +28,44 @@
     button, input, select, textarea {
       font-family: var(--sm-font);
     }
+
+    /* Warm Architectural Scrollbars — unified across all modules, drawers & modals */
+    *::-webkit-scrollbar {
+      width: 9px;
+      height: 9px;
+    }
+    *::-webkit-scrollbar-track {
+      background: transparent;
+      border-radius: 999px;
+      margin: 4px;
+    }
+    *::-webkit-scrollbar-thumb {
+      background-color: rgba(139, 94, 60, 0.28);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+      transition: background-color 180ms ease;
+    }
+    *::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(139, 94, 60, 0.52);
+    }
+    *::-webkit-scrollbar-thumb:active {
+      background-color: var(--sm-c1, #E86F24);
+    }
+    *::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    *::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(139, 94, 60, 0.36) transparent;
+      }
+    }
     .serif-display {
       font-family: var(--sm-font);
       font-weight: 700;
@@ -232,6 +270,7 @@
       font-size: 11.5px;
       font-weight: 600;
       padding: 6px 11px;
+      line-height: 1.2;
       border-radius: 999px;
       background: rgba(255, 250, 244, 0.78);
       border: 1px solid rgba(176, 134, 98, 0.36);
@@ -240,9 +279,11 @@
       transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       white-space: nowrap;
     }
+    #pageSettingsBtn { min-width: 92px; }
     .ctrl-pill.btn { cursor: pointer; }
     .ctrl-pill.btn:hover {
       background: rgba(255, 245, 232, 0.98);
@@ -537,6 +578,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      padding: 2px 3px;
       max-width: 390px;
       overflow-x: auto;
       scrollbar-width: none;
@@ -594,8 +636,7 @@
       background: linear-gradient(135deg, #E8762B 0%, #C65517 100%);
       border-color: rgba(255, 212, 168, 0.55);
       color: #FFFBF6;
-      box-shadow: 0 4px 12px rgba(232, 111, 36, 0.38);
-      transform: scale(1.03);
+      box-shadow: 0 2px 8px rgba(232, 111, 36, 0.36);
     }
     .wing-pill-count {
       font-size: 10px;
@@ -608,6 +649,10 @@
     .wing-pill.active .wing-pill-count {
       background: rgba(54, 24, 8, 0.26);
       color: #FFF7EC;
+    }
+    .wing-pill-count.full {
+      background: rgba(254, 243, 199, 0.22);
+      color: #FDE68A;
     }
     @keyframes smWingBarReveal {
       0%   { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.92); }
@@ -1134,7 +1179,7 @@
         goldenMood: false,
         parallaxEnabled: true,
         shellHeight: "auto",
-        hudOpen: true,
+        hudOpen: false,
         isRestDay: false,
         starsToday: 42,
         streakDays: 12,
@@ -1716,7 +1761,7 @@
         const activeDeck = Math.max(0, Math.min(wingCount - 1, Number(this.state.activeDeck) || 0));
         this.state.activeDeck = activeDeck;
 
-        const shouldShow = wingCount > 1 || (this.state.books || []).length > 25;
+        const shouldShow = wingCount > 1 || (this.state.books || []).length >= 25;
         const wasHidden = switcher.hidden;
         switcher.hidden = !shouldShow;
         if (!shouldShow) return;
@@ -1726,12 +1771,15 @@
         }
 
         const wingWord = this.t("Wing", "Khu");
+        const fullWord = this.t("Full", "Đầy");
         track.innerHTML = Array.from({ length: wingCount }, (_, d) => {
           const cnt = this.getWingBookCount(d);
           const isAct = d === activeDeck;
-          return `<button type="button" class="wing-pill ${isAct ? "active" : ""}" data-wing-idx="${d}" title="${wingWord} ${this.romanWing(d)} (${cnt}/25)">
+          const isFull = cnt >= 25;
+          const countLabel = isFull ? `${cnt}/25 · ${fullWord}` : `${cnt}/25`;
+          return `<button type="button" class="wing-pill ${isAct ? "active" : ""}" data-wing-idx="${d}" title="${wingWord} ${this.romanWing(d)} (${countLabel})">
             <span>${wingWord} ${this.romanWing(d)}</span>
-            <span class="wing-pill-count">${cnt}/25</span>
+            <span class="wing-pill-count ${isFull ? "full" : ""}">${countLabel}</span>
           </button>`;
         }).join("");
 
@@ -1740,6 +1788,10 @@
             this.setActiveWing(Number(btn.dataset.wingIdx));
           });
         });
+        const actBtn = track.querySelector(".wing-pill.active");
+        if (actBtn && typeof actBtn.scrollIntoView === "function") {
+          actBtn.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+        }
 
         if (prevBtn) prevBtn.disabled = activeDeck <= 0;
         if (nextBtn) nextBtn.disabled = activeDeck >= wingCount - 1;
@@ -1972,7 +2024,7 @@
 
       function getStageBounds() {
         const navCollapsed = appShell.classList.contains("nav-collapsed");
-        const hudOpen = window.SM.state.hudOpen !== false;
+        const hudOpen = window.SM.state.hudOpen === true;
         if (viewW < 720) {
           return { left: 48, right: viewW - 16, centerX: (48 + viewW - 16) * 0.5, width: Math.max(240, viewW - 64) };
         }
@@ -2942,10 +2994,10 @@
         const tag = document.activeElement && document.activeElement.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         if (document.querySelector(".sm-modal-backdrop")) return;
-        if (e.key === "ArrowLeft" && getActiveDeck() > 0) {
+        if ((e.key === "ArrowLeft" || e.key === "[") && getActiveDeck() > 0) {
           e.preventDefault();
           window.SM.setActiveWing(getActiveDeck() - 1);
-        } else if (e.key === "ArrowRight" && getActiveDeck() < window.SM.getWingCount() - 1) {
+        } else if ((e.key === "ArrowRight" || e.key === "]") && getActiveDeck() < window.SM.getWingCount() - 1) {
           e.preventDefault();
           window.SM.setActiveWing(getActiveDeck() + 1);
         }
@@ -3037,6 +3089,7 @@
               targetAnim[tb][ts].drop = 28;
               fromAnim[fb][fs].drop = 22;
               window.SM.syncWingSwitcherDOM();
+              if (window.SMApi && window.SMApi.persistShelf) window.SMApi.persistShelf([bk, occ]);
               window.SM.notify(
                 window.SM.t(`Swapped "${bk.title}" ↔ "${occ.title}".`, `Đã đổi vị trí "${bk.title}" ↔ "${occ.title}".`),
                 "shelf"
@@ -3047,6 +3100,7 @@
               bk.slot = ts;
               targetAnim[tb][ts].drop = 30;
               window.SM.syncWingSwitcherDOM();
+              if (window.SMApi && window.SMApi.persistShelf) window.SMApi.persistShelf([bk]);
               window.SM.notify(
                 window.SM.t(`Moved "${bk.title}" to ${wingLabel}Bay 0${tb + 1} · Slot ${ts + 1}.`, `Đã chuyển "${bk.title}" sang ${wingLabelVi}Ngăn 0${tb + 1} · Vị trí ${ts + 1}.`),
                 "shelf"
@@ -3113,7 +3167,7 @@
     showArchived: false,
     showNewTaskForm: false,
     prevShowNewTaskForm: false,
-    prevHudOpen: true
+    prevHudOpen: false
   };
 
   const COURSE_TAB_ORDER = { books: 0, tasks: 1, exams: 2, schedule: 3 };
@@ -3258,9 +3312,10 @@
       overflow-y: auto; padding-bottom: 6px; pointer-events: auto;
     }
     .sm-dash-hud-toggle {
-      pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px;
-      border-radius: 999px; border: 1px solid rgba(176, 134, 98, 0.42); background: rgba(255, 251, 246, 0.9);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #492510; font-size: 12px;
+      pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 6px 11px; min-width: 92px; line-height: 1.2; white-space: nowrap;
+      border-radius: 999px; border: 1px solid rgba(176, 134, 98, 0.36); background: rgba(255, 250, 244, 0.78);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #6B4226; font-size: 11.5px;
       font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px rgba(73, 37, 16, 0.08); transition: all 0.16s ease;
     }
     .sm-dash-hud-toggle:hover { border-color: #E86F24; background: #FFF1E2; color: #C4581A; }
@@ -3898,6 +3953,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             safeNotify(SM, added ? tr(SM, 'Added to "' + title + '".', 'Đã thêm vào "' + title + '".') : tr(SM, 'Created "' + title + '".', 'Đã tạo "' + title + '".'), 'success');
             close();
             safeRerender(SM);
+            if ((formState.tab !== 'file' || formState.fileMode === 'new_book') && typeof SM.setActiveWing === 'function') {
+              if (pos.isNewDeck) {
+                SM.setActiveWing(pos.deck, { celebrateExpansion: true, newSlot: pos });
+                const wRoman = typeof SM.romanWing === 'function' ? SM.romanWing(pos.deck) : (pos.deck + 1);
+                safeNotify(SM, tr(SM, 'Wing ' + wRoman + ' opened — previous shelf is full (25/25).', 'Đã mở Khu ' + wRoman + ' — kệ trước đã đầy (25/25).'), 'star');
+              } else if (pos.deck !== (Number(SM.state.activeDeck) || 0)) {
+                SM.setActiveWing(pos.deck, { newSlot: pos });
+              }
+            }
           });
           return;
         }
@@ -3993,7 +4057,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   function renderDashboard(container, SM) {
     if (!container || !SM || !SM.state) return;
     const st = SM.state;
-    const hudOpen = st.hudOpen !== false;
+    const hudOpen = st.hudOpen === true;
     const hudJustOpened = !uiState.prevHudOpen && hudOpen;
     uiState.prevHudOpen = hudOpen;
 
@@ -4029,7 +4093,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       <div class="sm-dash-overlay ${hudOpen ? '' : 'hud-closed'}">
         <div class="sm-dash-dock-wrap">
           <button type="button" class="sm-dash-hud-toggle ${hudOpen ? 'is-open' : ''}" data-dash-action="toggle-hud">
-            ${ICONS.hud}<span>${tr(SM, 'HUD Widgets', 'Tiện ích HUD')}</span>
+            ${ICONS.hud}<span>${tr(SM, 'Widgets', 'Tiện ích')}</span>
           </button>
           ${hudOpen ? `
             <div class="sm-dash-dock">
@@ -4068,7 +4132,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       SM.motion.stagger(container, '.sm-dash-card, .sm-dash-primary-cta');
     }
 
-    container.querySelector('[data-dash-action="toggle-hud"]')?.addEventListener('click', function () { SM.state.hudOpen = !(SM.state.hudOpen !== false); safeRerender(SM); });
+    container.querySelector('[data-dash-action="toggle-hud"]')?.addEventListener('click', function () { SM.state.hudOpen = !(SM.state.hudOpen === true); safeRerender(SM); });
     container.querySelector('[data-dash-action="open-progress"]')?.addEventListener('click', function () { if (typeof SM.navigate === 'function') SM.navigate('progress'); });
     const openExam = container.querySelector('[data-dash-action="open-exam"]');
     if (openExam) openExam.addEventListener('click', function () { if (typeof SM.navigate === 'function') SM.navigate('exam', { courseId: openExam.getAttribute('data-course-id') || undefined }); });
@@ -4084,18 +4148,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
     drawerEl.innerHTML = `
       <div class="sm-set-group">
-        <div class="sm-set-card">
-          <div class="sm-set-row" style="margin-bottom:4px;">
-            <div class="sm-set-title">${tr(SM, '3D Gallery Shelf Presets (Concept A)', 'Mẫu Kệ Thư Viện 3D (Concept A)')}</div>
-            <strong style="font-size:11px;color:#C4581A;">${(st.books || []).length} ${tr(SM, 'books', 'sổ')}</strong>
-          </div>
-          <div class="sm-set-seg" style="grid-template-columns:1fr 1fr;gap:5px;">
-            <button type="button" class="${(st.books || []).length <= 17 ? 'is-active' : ''}" data-set-preset="17">${tr(SM, '17 Books · 1 Wing', '17 Sổ · 1 Khu')}</button>
-            <button type="button" class="${(st.books || []).length === 25 ? 'is-active' : ''}" data-set-preset="25">${tr(SM, '25 Books · Test 25→26', '25 Sổ · Thử 25→26')}</button>
-            <button type="button" class="${(st.books || []).length === 31 ? 'is-active' : ''}" data-set-preset="31">${tr(SM, '31 Books · 2 Wings', '31 Sổ · 2 Khu')}</button>
-            <button type="button" class="${(st.books || []).length >= 50 ? 'is-active' : ''}" data-set-preset="54">${tr(SM, '54 Books · 3 Wings', '54 Sổ · 3 Khu')}</button>
-          </div>
-        </div>
         <div class="sm-set-card">
           <div class="sm-set-title">${tr(SM, 'Language', 'Ngôn ngữ')}</div>
           <div class="sm-set-seg">
@@ -4131,7 +4183,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </div>
         </div>
         <div class="sm-set-card">
-          <div class="sm-set-row"><div class="sm-set-title">${tr(SM, 'Default HUD Expanded', 'Mở sẵn Tiện ích HUD')}</div><button type="button" class="sm-switch ${st.hudOpen !== false ? 'is-on' : ''}" data-set-toggle="hudOpen"></button></div>
+          <div class="sm-set-row"><div class="sm-set-title">${tr(SM, 'Default HUD Expanded', 'Mở sẵn Tiện ích HUD')}</div><button type="button" class="sm-switch ${st.hudOpen === true ? 'is-on' : ''}" data-set-toggle="hudOpen"></button></div>
         </div>
         <div class="sm-set-card">
           <div class="sm-set-row"><div class="sm-set-title">${tr(SM, 'Auto-assign to "Unsorted"', 'Tự gán vào "Chưa phân loại"')}</div><button type="button" class="sm-switch ${st.autoAssignUnsorted ? 'is-on' : ''}" data-set-toggle="autoAssignUnsorted"></button></div>
@@ -4139,13 +4191,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       </div>
     `;
 
-    drawerEl.querySelectorAll('[data-set-preset]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const n = Number(btn.getAttribute('data-set-preset')) || 31;
-        if (typeof SM.applyLibraryPreset === 'function') SM.applyLibraryPreset(n);
-        renderDashboardSettings(drawerEl, SM);
-      });
-    });
     drawerEl.querySelectorAll('[data-set-lang]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         st.lang = btn.getAttribute('data-set-lang') === 'vi' ? 'vi' : 'en';
@@ -6331,10 +6376,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     { id: 'cal-ses-8', day: 4, start: 9.0, dur: 1.0, kind: 'task', courseId: 'ct', title: 'Recursion Proof Worksheet', score: 86, rules: ['R44 Auto-replanned Tomorrow+', 'R25 Subject Diversity'] },
     { id: 'cal-ses-9', day: 5, start: 9.5, dur: 1.5, kind: 'book', courseId: 'db', title: 'Transaction Isolation Ch. 9', score: 82, rules: ['R25 Subject Diversity', 'Weekend Cap 4h'] },
 
-    // Spare Room (sơ cua) 20% dashed reserve slots
-    { id: 'cal-spr-1', day: 1, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room (sơ cua) · 20%', score: 60, rules: ['20% Overflow Buffer', 'Auto-tapped on Deadline Rescue'] },
-    { id: 'cal-spr-2', day: 3, start: 19.5, dur: 1.5, kind: 'spare', courseId: null, title: 'Spare Room (sơ cua) · 20%', score: 60, rules: ['20% Overflow Buffer', 'Protects R44 Tomorrow Plan'] },
-    { id: 'cal-spr-3', day: 4, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room (sơ cua) · 20%', score: 60, rules: ['20% Overflow Buffer'] }
+    // Spare Room 20% dashed reserve slots
+    { id: 'cal-spr-1', day: 1, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room · 20%', score: 60, rules: ['20% Overflow Buffer', 'Auto-tapped on Deadline Rescue'] },
+    { id: 'cal-spr-2', day: 3, start: 19.5, dur: 1.5, kind: 'spare', courseId: null, title: 'Spare Room · 20%', score: 60, rules: ['20% Overflow Buffer', 'Protects Tomorrow Plan'] },
+    { id: 'cal-spr-3', day: 4, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room · 20%', score: 60, rules: ['20% Overflow Buffer'] }
   ];
 
   // ── Inline SVG Icons ────────────────────────────────────────────────────────
@@ -7638,7 +7683,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         <div class="sm-sch-nudge">
           <div class="sm-sch-nudge-title">${ICONS.arrowUp} ${esc(t(SM, 'Priority Suggestion', 'Gợi ý ưu tiên'))}</div>
           <p style="margin:0 0 10px 0;color:#492510;font-size:12.5px;">
-            ${esc(t(SM, 'You usually start Comp. Thinking first — raise its priority to High?', 'Bạn thường bắt đầu bằng Comp. Thinking — nâng ưu tiên lên Cao?'))}
+            ${esc(t(SM, 'You usually start "Comp. Thinking" first — raise its priority to High?', 'Bạn thường bắt đầu bằng "Comp. Thinking" — nâng ưu tiên lên Cao?'))}
           </p>
           <div style="display:flex;gap:8px;">
             <button class="sm-sch-btn sm primary" data-act="nudge-apply">${esc(t(SM, 'Apply', 'Áp dụng'))}</button>
@@ -7648,7 +7693,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       `
       : ui.nudgeStatus === 'applied'
         ? `<div class="sm-sch-card" style="background:#EBF7EE;border-color:#A7D9B8;color:#2E7D4F;font-weight:600;">
-            ${ICONS.check} ${esc(t(SM, 'R57 Applied: Comp. Thinking raised to High priority from tomorrow onward.', 'Đã áp dụng R57: Nâng ưu tiên Comp. Thinking lên Cao từ ngày mai.'))}
+            ${ICONS.check} ${esc(t(SM, 'Applied: "Comp. Thinking" raised to High priority from tomorrow onward.', 'Đã áp dụng: Nâng ưu tiên "Comp. Thinking" lên Cao từ ngày mai.'))}
           </div>`
         : '';
 
@@ -7929,7 +7974,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#EDE2D5;border:1px solid #BFA084;"></span>${esc(t(SM, 'Class', 'Lớp học'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FEF3C7;border:1.5px solid #B45309;"></span>${esc(t(SM, 'Exam on Class', 'Thi trong tiết'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FFFBF6;border:1px solid #E86F24;"></span>${esc(t(SM, 'Study Session', 'Phiên học'))}</span>
-          <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FFF1E2;border:1.5px dashed #C4581A;"></span>${esc(t(SM, 'Spare Room (sơ cua)', 'Spare Room (sơ cua)'))}</span>
+          <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FFF1E2;border:1.5px dashed #C4581A;"></span>${esc(t(SM, 'Spare Room', 'Khung giờ dự phòng'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#F2E7D9;border:1px dotted #C6A98D;"></span>${esc(t(SM, '2h Buffer', 'Đệm 2h'))}</span>
         </div>
       </div>
@@ -8785,7 +8830,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
         <div class="sm-sch-set-group">
           <div class="sm-sch-set-label">
-            <span>${esc(t(SM, 'Spare Room (sơ cua) Reserve', 'Quỹ dự phòng Spare Room (sơ cua)'))}</span>
+            <span>${esc(t(SM, 'Spare Room Reserve', 'Quỹ giờ dự phòng'))}</span>
             <strong>${s.spareRoomPct}%</strong>
           </div>
           <input class="sm-sch-range" type="range" min="10" max="30" step="5" value="${s.spareRoomPct}" data-set="spareRoomPct" />
@@ -12908,7 +12953,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       SM.awardStars(starsEarned, ex.title);
     }
     if (SM && typeof SM.notify === 'function') {
-      SM.notify(t(SM, 'Exam graded (Rules-First A16): ' + scorePct + '% • +' + starsEarned + ' ★', 'Đã chấm bài (A16): ' + scorePct + '% • +' + starsEarned + ' ★'), 'exam');
+      SM.notify(t(SM, 'Exam graded: ' + scorePct + '% • +' + starsEarned + ' ★', 'Đã chấm bài: ' + scorePct + '% • +' + starsEarned + ' ★'), 'exam');
     }
 
     const resultObj = {
@@ -13558,7 +13603,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       inputHtml = `
         <textarea class="sm-exam-textarea" id="sm-exam-text-ans" rows="4" placeholder="${esc(t(SM, 'Write your structured response addressing the rubric criteria...', 'Viết câu trả lời có cấu trúc theo tiêu chí chấm điểm...'))}">${esc(ans.value || '')}</textarea>
         <div class="sm-exam-inset" style="margin-top:8px;">
-          <strong style="font-size:11.5px;color:#6B4226;">${esc(t(SM, 'Scoring Rubric (Rules-First A16):', 'Tiêu chí chấm điểm (A16):'))}</strong>
+          <strong style="font-size:11.5px;color:#6B4226;">${esc(t(SM, 'Scoring Rubric:', 'Tiêu chí chấm điểm:'))}</strong>
           <ul style="margin:5px 0 0 16px;padding:0;font-size:11.5px;color:#6B4226;">
             ${q.rubric.map(r => `<li>${esc(r.label)} (${r.weight}%)</li>`).join('')}
           </ul>
@@ -13610,13 +13655,13 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <span class="sm-exam-pill active">${esc(q.type)}</span>
             <span class="sm-exam-pill">${esc(q.difficulty)}</span>
-            ${q.isWeakTopic ? `<span class="sm-exam-pill amber">${esc(t(SM, 'A08 Weak Topic Focus', 'A08 Trọng tâm điểm yếu'))}</span>` : ''}
+            ${q.isWeakTopic ? `<span class="sm-exam-pill amber">${esc(t(SM, 'Weak Topic Focus', 'Trọng tâm điểm yếu'))}</span>` : ''}
           </div>
           <div style="font-size:14px;font-weight:600;color:#492510;margin-bottom:12px;">${esc(q.prompt)}</div>
           ${inputHtml}
 
           <div class="sm-exam-certainty">
-            <span class="sm-exam-label" style="margin:0;margin-right:4px;">${esc(t(SM, 'Certainty (A21 Mandatory):', 'Độ chắc chắn (A21 bắt buộc):'))}</span>
+            <span class="sm-exam-label" style="margin:0;margin-right:4px;">${esc(t(SM, 'Certainty:', 'Độ chắc chắn:'))}</span>
             ${[
               ['sure', t(SM, 'Sure', 'Chắc chắn'), 'sage'],
               ['not-sure', t(SM, 'Not sure', 'Không chắc'), 'amber'],
@@ -13644,7 +13689,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               </button>
             ` : ''}
             <button type="button" class="sm-exam-btn sage" id="sm-exam-submit" ${!canSubmit ? 'disabled aria-describedby="sm-exam-submit-why"' : ''}>
-              ${ICONS.check} ${esc(t(SM, 'Submit & Grade (Rules First A16)', 'Nộp Bài & Chấm Quy Tắc (A16)'))}
+              ${ICONS.check} ${esc(t(SM, 'Submit & Grade', 'Nộp Bài & Chấm Điểm'))}
             </button>
           </div>
         </div>
@@ -13672,7 +13717,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       <div class="sm-exam-card">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;">
           <div>
-            <span class="sm-exam-pill sage" style="margin-bottom:6px;">${ICONS.check} ${esc(t(SM, 'Rules-First Graded (A16)', 'Đã chấm theo quy tắc (A16)'))}</span>
+            <span class="sm-exam-pill sage" style="margin-bottom:6px;">${ICONS.check} ${esc(t(SM, 'Graded', 'Đã chấm điểm'))}</span>
             <h2 class="sm-exam-h2 serif-display">${esc(res.title)}</h2>
             <span class="sm-exam-muted">${esc(res.scopeLabel)} • ${esc(res.completedAt)}</span>
           </div>
@@ -13691,7 +13736,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         <div class="sm-exam-inset" style="margin-top:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
             <div>
-              <strong>${esc(t(SM, 'Post-Exam Felt Difficulty (A10 Blend)', 'Cảm Nhận Độ Khó Sau Bài Thi (Hòa Trộn A10)'))}</strong>
+              <strong>${esc(t(SM, 'Post-Exam Felt Difficulty', 'Cảm Nhận Độ Khó Sau Bài Thi'))}</strong>
               <div class="sm-exam-muted">
                 ${blendedDiff
                   ? esc(t(SM, 'Calibrated: System ' + res.targetStars + '★ + Felt ' + res.feltDifficulty + '★ → Blended ' + blendedDiff + '★', 'Đã hiệu chỉnh: Hệ thống ' + res.targetStars + '★ + Cảm nhận ' + res.feltDifficulty + '★ → ' + blendedDiff + '★'))
@@ -14097,7 +14142,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             window.SMApi.run(window.SMApi.gradeExam(examState.activeExam, examState.settings)).then((res) => {
               submitBtn.disabled = false;
               if (!res) return;
-              SM.notify(t(SM, 'Exam graded (Rules-First A16): ' + res.scorePct + '% • +' + res.starsEarned + ' ★', 'Đã chấm bài (A16): ' + res.scorePct + '% • +' + res.starsEarned + ' ★'), 'exam');
+              SM.notify(t(SM, 'Exam graded: ' + res.scorePct + '% • +' + res.starsEarned + ' ★', 'Đã chấm bài: ' + res.scorePct + '% • +' + res.starsEarned + ' ★'), 'exam');
               examState.latestResult = res;
               examState.history.unshift(res);
               examState.activeExam = null;
@@ -14119,7 +14164,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           examState.latestResult.feltDifficulty = parseInt(btn.getAttribute('data-felt'), 10);
           if (window.SMApi && window.SMApi.live) window.SMApi.feltLevel(examState.latestResult);
           if (SM && typeof SM.notify === 'function') {
-            SM.notify(t(SM, 'Saved Felt Difficulty (' + examState.latestResult.feltDifficulty + '★) for A10 calibration.', 'Đã lưu cảm nhận độ khó (' + examState.latestResult.feltDifficulty + '★).'), 'exam');
+            SM.notify(t(SM, 'Saved Felt Difficulty (' + examState.latestResult.feltDifficulty + '★).', 'Đã lưu cảm nhận độ khó (' + examState.latestResult.feltDifficulty + '★).'), 'exam');
           }
           rerenderSelf();
         }
@@ -14218,7 +14263,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         </div>
 
         <label class="sm-exam-setting-row" style="cursor:pointer;">
-          <span>${esc(t(SM, 'Require Certainty Selection (A21)', 'Bắt buộc chọn độ chắc chắn (A21)'))}</span>
+          <span>${esc(t(SM, 'Require Certainty Selection', 'Bắt buộc chọn độ chắc chắn'))}</span>
           <input type="checkbox" id="sm-set-exm-cert" style="accent-color:#E86F24;" ${examState.settings.requireCertainty ? 'checked' : ''} />
         </label>
 
@@ -14751,7 +14796,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               </div>
               ${showLuckNotice ? `
                 <div style="margin:5px 0;padding:6px 9px;border-radius:8px;background:#FEF3C7;color:#B45309;font-size:11.5px;font-weight:600;">
-                  ${ICONS.alert} ${esc(t(SM, "A21 Luck / Rapid-Guess Notice: Answered 'Not sure' — queued for light reinforcement.", "Lưu ý A21: Bạn chọn 'Không chắc' — hệ thống sẽ nhắc ôn nhẹ để chắc kiến thức."))}
+                  ${ICONS.alert} ${esc(t(SM, "Luck / Rapid-Guess Notice: Answered 'Not sure' — queued for light reinforcement.", "Lưu ý: Bạn chọn 'Không chắc' — hệ thống sẽ nhắc ôn nhẹ để chắc kiến thức."))}
                 </div>
               ` : ''}
               ${quizState.settings.showSourceImmediately || quizState.showSourceModal ? `

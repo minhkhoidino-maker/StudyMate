@@ -304,6 +304,22 @@
     }
   };
 
+  /** Persist multi-wing (deck, bay, slot) placements to backend PATCH /books/shelf. */
+  api.persistShelf = function (booksList) {
+    api.saveShelf();
+    if (!api.live) return Promise.resolve(null);
+    const list = (booksList && booksList.length ? booksList : (SM().state.books || []))
+      .filter((b) => b && api.isReal(b.id) && b.bay !== undefined && b.slot !== undefined)
+      .map((b) => ({
+        book_id: api.num(b.id),
+        deck: Math.max(0, Math.min(11, Number(b.deck) || 0)),
+        bay: Math.max(0, Math.min(4, Number(b.bay) || 0)),
+        slot: Math.max(0, Math.min(4, Number(b.slot) || 0)),
+      }));
+    if (!list.length) return Promise.resolve(null);
+    return api.patch('/books/shelf', { placements: list }).catch(() => null);
+  };
+
   function mapBook(card) {
     const b = card.book;
     return {
@@ -329,8 +345,8 @@
     };
   }
 
-  function placeBooks(books) {
-    const saved = shelf();
+  function placeBooks(books, serverShelf) {
+    const saved = Object.assign({}, shelf(), serverShelf || {});
     const taken = new Set();
     books.forEach((b) => {
       const p = saved[b.id];
@@ -552,11 +568,18 @@
 
   api.reloadBooks = async function () {
     if (api.live && !syncing) await api.sync(); // keep unsaved whiteboard edits
-    const [cards, trash, files] = await Promise.all([
+    const [cards, trash, files, shelfLayout] = await Promise.all([
       api.get('/books/cards'),
       ok(api.get('/books?trash=true'), []),
       ok(api.get('/files'), []),
+      ok(api.get('/books/shelf'), null),
     ]);
+    const serverShelf = {};
+    if (shelfLayout && Array.isArray(shelfLayout.placements)) {
+      shelfLayout.placements.forEach((p) => {
+        serverShelf[sid(p.book_id)] = [Number(p.deck) || 0, Number(p.bay) || 0, Number(p.slot) || 0];
+      });
+    }
     // the newest kept file of each Book is its "source file" (whiteboard button)
     const fileOf = new Map();
     files.forEach((f) => {
@@ -570,9 +593,11 @@
       b.sourceFile = file ? file.name : tr('No source file', 'Không có tệp gốc');
       const was = old.get(b.id);
       if (was) {
-        b.deck = was.deck;
-        b.bay = was.bay;
-        b.slot = was.slot;
+        if (!serverShelf[b.id]) {
+          b.deck = was.deck;
+          b.bay = was.bay;
+          b.slot = was.slot;
+        }
         if (was._loaded) {
           b.assets = was.assets;
           b.arrows = was.arrows;
@@ -580,8 +605,9 @@
         }
       }
     });
-    placeBooks(books);
+    placeBooks(books, serverShelf);
     SM().state.books = books;
+    if (typeof SM().syncWingSwitcherDOM === 'function') SM().syncWingSwitcherDOM();
     books.forEach((b) => remember(b));
     SM().state.trashedBooks = (trash || [])
       .filter((b) => b.deleted_at)
@@ -2497,7 +2523,7 @@
       book.deck = pos.deck;
       book.bay = pos.bay;
       book.slot = pos.slot;
-      api.saveShelf();
+      api.persistShelf([book]);
     }
   }
 
