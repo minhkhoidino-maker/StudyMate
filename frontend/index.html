@@ -3041,7 +3041,7 @@
   };
 
   const COURSE_TAB_ORDER = { books: 0, tasks: 1, exams: 2, schedule: 3 };
-  const INGEST_TAB_ORDER = { file: 0, ai: 1, special: 2 };
+  const INGEST_TAB_ORDER = { no_file: 0, file: 1 };
 
   function esc(val) {
     return String(val == null ? '' : val)
@@ -3314,7 +3314,7 @@
     .sm-ingest-title { font-size: 21px; margin: 0; color: #492510; }
     .sm-ingest-title em { color: #E86F24; font-style: italic; }
     .sm-ingest-tabs {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #F2E7D9; padding: 5px;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; background: #F2E7D9; padding: 5px;
       border-radius: 12px; margin-bottom: 16px; border: 1px solid rgba(176, 134, 98, 0.24);
     }
     .sm-ingest-tab {
@@ -3530,12 +3530,13 @@
     const defaultCourseId = (opts && opts.courseId) || 'c_unsorted';
 
     const formState = {
-      tab: 'file', prevTab: 'file', fileName: 'Lecture_Notes_Ch04.pdf', fileMode: 'new_book',
+      tab: 'no_file', prevTab: 'no_file', useAi: false,
+      fileKind: 'doc', fileName: '', fileMode: 'new_book',
       bookTitle: '', deadline: '2026-12-20',
       targetBookId: books[0] ? books[0].id : '',
       targetAssetId: (books[0] && books[0].assets && books[0].assets[0]) ? books[0].assets[0].id : '',
-      courseId: defaultCourseId, scheduled: true, aiTopic: '', aiChapters: 4,
-      specialType: 'image', prevSpecialType: 'image', specialName: 'whiteboard_diagram.png', excelMap: 'flashcards', videoUrl: ''
+      courseId: defaultCourseId, scheduled: true, aiTopic: '', aiChapters: 3,
+      specialName: '', excelMap: 'flashcards', videoUrl: ''
     };
     let isInitialOpen = true;
 
@@ -3569,90 +3570,105 @@
       }).join('');
 
       let tabBody = '';
-      if (formState.tab === 'file') {
-        tabBody = `
-          <div class="sm-dropzone">
-            <div style="color:#C4581A; margin-bottom:5px;">${ICONS.upload}</div>
-            <div style="font-size:12.5px; font-weight:700; margin-bottom:4px;">${esc(formState.fileName || tr(SM, 'Choose a document', 'Chọn tài liệu'))}</div>
-            <div style="font-size:11px; color:#825D42; margin-bottom:8px;">.pdf, .docx, .pptx, .md, .txt</div>
-            <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap;">
-              <label class="sm-dash-btn-sm" style="cursor:pointer;">${tr(SM, 'Browse File', 'Chọn tệp')}<input type="file" accept=".pdf,.docx,.pptx,.md,.txt" data-bind="fileInput" style="display:none;" /></label>
-              <button type="button" class="sm-seg-pill" data-sample-file="Database_Transactions.pdf">Sample .pdf</button>
-              <button type="button" class="sm-seg-pill" data-sample-file="Midterm_Slides.pptx">Sample .pptx</button>
-              <button type="button" class="sm-seg-pill" data-sample-file="Summary_Notes.md">Sample .md</button>
-            </div>
-          </div>
-          <div class="sm-label">${tr(SM, 'How should StudyMate ingest this file?', 'Cách nhập tài liệu vào StudyMate?')}</div>
-          <div class="sm-radio-stack">
-            <label class="sm-radio-card ${formState.fileMode === 'new_book' ? 'is-selected' : ''}">
-              <input type="radio" name="smFileMode" value="new_book" ${formState.fileMode === 'new_book' ? 'checked' : ''} />
-              <div><strong>${tr(SM, 'Create New Book (auto-split into assets)', 'Tạo Sổ mới (tự tách thành tài nguyên)')}</strong><div class="sm-set-sub">${tr(SM, 'Splits sections into structured whiteboard assets with Description Paper.', 'Tự động tách chương thành các tài nguyên bảng trắng.')}</div></div>
-            </label>
-            <label class="sm-radio-card ${formState.fileMode === 'new_asset' ? 'is-selected' : ''}">
-              <input type="radio" name="smFileMode" value="new_asset" ${formState.fileMode === 'new_asset' ? 'checked' : ''} />
-              <div><strong>${tr(SM, 'New Asset(s) in Existing Book', 'Thêm Tài nguyên mới vào Sổ có sẵn')}</strong><div class="sm-set-sub">${tr(SM, 'Appends new asset cards onto an existing Book canvas.', 'Thêm thẻ tài nguyên mới vào sổ đã chọn.')}</div></div>
-            </label>
-            <label class="sm-radio-card ${formState.fileMode === 'merge_asset' ? 'is-selected' : ''}">
-              <input type="radio" name="smFileMode" value="merge_asset" ${formState.fileMode === 'merge_asset' ? 'checked' : ''} />
-              <div><strong>${tr(SM, 'Append/Merge into Existing Asset', 'Gộp vào Tài nguyên đã có')}</strong><div class="sm-set-sub">${tr(SM, 'Merges extracted notes into a specific asset inside a Book.', 'Gộp nội dung trích xuất vào một tài nguyên cụ thể.')}</div></div>
-            </label>
-          </div>
-          ${formState.fileMode === 'new_book' ? `
-            <div class="sm-row-2 sm-field">
-              <div><label class="sm-label">${tr(SM, 'Book Title', 'Tên Sổ')}</label><input class="sm-input" type="text" data-bind="bookTitle" value="${esc(formState.bookTitle)}" placeholder="${esc((formState.fileName || 'New Study Book').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '))}" /></div>
-              <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>
-            </div>
-          ` : `
-            <div class="sm-field"><label class="sm-label">${tr(SM, 'Target Book', 'Sổ đích')}</label><select class="sm-select" data-bind="targetBookId">${bookOptions}</select></div>
-            ${formState.fileMode === 'merge_asset' ? `<div class="sm-field"><label class="sm-label">${tr(SM, 'Target Asset to Append/Merge', 'Tài nguyên đích để gộp')}</label><select class="sm-select" data-bind="targetAssetId">${assetOptions || '<option value="">(No assets yet)</option>'}</select></div>` : ''}
-          `}
-        `;
-      } else if (formState.tab === 'ai') {
+      if (formState.tab === 'no_file') {
         const noAi = Boolean(SM.state.noAiMode);
         tabBody = `
-          ${noAi ? `<div class="sm-alert-box"><strong>${tr(SM, 'No-AI Mode is currently active', 'Chế độ Không dùng AI đang bật')}</strong><br/>${tr(SM, 'AI Web Course / Giáo trình generation is disabled while No-AI Mode is enabled.', 'Tính năng tạo Giáo trình AI bị khóa khi bật Chế độ Không dùng AI.')}</div>`
-            : `<div class="sm-preview-box"><strong>${ICONS.sparkles} ${tr(SM, 'AI Web Course / Giáo trình Builder', 'Tạo Giáo trình Web bằng AI')}</strong><div class="sm-set-sub">${tr(SM, 'Enter any syllabus or topic. StudyMate generates a new Book with 1 structured Asset per chapter.', 'Nhập chủ đề bất kỳ để tạo Sổ mới với 1 tài nguyên cho mỗi chương.')}</div></div>`}
-          <div class="sm-field"><label class="sm-label">${tr(SM, 'Course Topic or Syllabus Prompt', 'Chủ đề hoặc Giáo trình')}</label><input class="sm-input" type="text" data-bind="aiTopic" value="${esc(formState.aiTopic)}" ${noAi ? 'disabled' : ''} placeholder="${tr(SM, 'e.g. Calculus II: Taylor Series & Improper Integrals', 'VD: Giải tích II: Chuỗi Taylor & Tích phân suy rộng')}" /></div>
-          <div class="sm-row-2 sm-field">
-            <div><label class="sm-label">${tr(SM, 'Chapters (1 Asset / chapter)', 'Số chương (1 tài nguyên / chương)')}</label>
-              <select class="sm-select" data-bind="aiChapters" ${noAi ? 'disabled' : ''}>
-                <option value="3" ${Number(formState.aiChapters) === 3 ? 'selected' : ''}>3 ${tr(SM, 'Chapters', 'Chương')}</option>
-                <option value="4" ${Number(formState.aiChapters) === 4 ? 'selected' : ''}>4 ${tr(SM, 'Chapters', 'Chương')}</option>
-                <option value="5" ${Number(formState.aiChapters) === 5 ? 'selected' : ''}>5 ${tr(SM, 'Chapters', 'Chương')}</option>
-                <option value="6" ${Number(formState.aiChapters) === 6 ? 'selected' : ''}>6 ${tr(SM, 'Chapters', 'Chương')}</option>
-              </select>
-            </div>
-            <div><label class="sm-label">${tr(SM, 'Target Deadline', 'Hạn hoàn thành')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" ${noAi ? 'disabled' : ''} /></div>
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:12px;">
+            <div class="sm-set-sub" style="margin:0;">${formState.useAi
+              ? tr(SM, 'AI will draft a concise Book outline from your topic.', 'AI sẽ phác thảo nhanh nội dung Sổ từ chủ đề bạn nhập.')
+              : tr(SM, 'Create an empty Book and add notes or assets whenever you want.', 'Tạo Sổ trống và tự thêm ghi chú bất cứ lúc nào.')}</div>
+            <button type="button" class="sm-seg-pill ${formState.useAi ? 'is-active' : ''}" data-action="toggle-use-ai" style="flex-shrink:0; display:inline-flex; align-items:center; gap:5px;">
+              ${ICONS.sparkles} ${tr(SM, 'Use AI', 'Dùng AI')}
+            </button>
           </div>
+          <div class="sm-row-2 sm-field">
+            <div><label class="sm-label">${tr(SM, 'Book Title', 'Tên Sổ')}</label><input class="sm-input" type="text" data-bind="bookTitle" value="${esc(formState.bookTitle)}" placeholder="${tr(SM, 'e.g. Calculus II Notes', 'VD: Ghi chú Giải tích II')}" /></div>
+            <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>
+          </div>
+          ${formState.useAi ? (noAi
+            ? `<div class="sm-alert-box"><strong>${tr(SM, 'No-AI Mode is currently active', 'Chế độ Không dùng AI đang bật')}</strong><br/>${tr(SM, 'Turn off Use AI to create an empty Book, or disable No-AI Mode in Settings.', 'Tắt nút Dùng AI để tạo Sổ trống, hoặc tắt Chế độ Không dùng AI trong Cài đặt.')}</div>`
+            : `<div class="sm-field"><label class="sm-label">${tr(SM, 'Topic / Syllabus (AI)', 'Chủ đề / Giáo trình (AI)')}</label><input class="sm-input" type="text" data-bind="aiTopic" value="${esc(formState.aiTopic)}" placeholder="${tr(SM, 'e.g. Binary Trees & Graph Traversal', 'VD: Cây nhị phân & Duyệt đồ thị')}" /></div>
+               <div class="sm-field"><label class="sm-label">${tr(SM, 'Chapters (concise)', 'Số chương (gọn nhẹ)')}</label>
+                 <select class="sm-select" data-bind="aiChapters">
+                   <option value="2" ${Number(formState.aiChapters) === 2 ? 'selected' : ''}>2 ${tr(SM, 'Chapters', 'Chương')}</option>
+                   <option value="3" ${Number(formState.aiChapters) === 3 ? 'selected' : ''}>3 ${tr(SM, 'Chapters', 'Chương')}</option>
+                   <option value="4" ${Number(formState.aiChapters) === 4 ? 'selected' : ''}>4 ${tr(SM, 'Chapters', 'Chương')}</option>
+                   <option value="5" ${Number(formState.aiChapters) === 5 ? 'selected' : ''}>5 ${tr(SM, 'Chapters', 'Chương')}</option>
+                 </select>
+               </div>`) : ''}
         `;
       } else {
+        const fk = formState.fileKind || 'doc';
         tabBody = `
-          <div class="sm-seg-pills">
-            <button type="button" class="sm-seg-pill ${formState.specialType === 'image' ? 'is-active' : ''}" data-special="image">${tr(SM, 'Image (OCR)', 'Ảnh (OCR)')}</button>
-            <button type="button" class="sm-seg-pill ${formState.specialType === 'code' ? 'is-active' : ''}" data-special="code">${tr(SM, 'Code File', 'Tệp Mã nguồn')}</button>
-            <button type="button" class="sm-seg-pill ${formState.specialType === 'excel' ? 'is-active' : ''}" data-special="excel">${tr(SM, 'Excel .xlsx', 'Excel .xlsx')}</button>
-            <button type="button" class="sm-seg-pill ${formState.specialType === 'video' ? 'is-active' : ''}" data-special="video">${tr(SM, 'Video / URL', 'Video / URL')}</button>
+          <div class="sm-seg-pills" style="margin-bottom:10px;">
+            <button type="button" class="sm-seg-pill ${fk === 'doc' ? 'is-active' : ''}" data-file-kind="doc">${tr(SM, 'Document', 'Tài liệu')}</button>
+            <button type="button" class="sm-seg-pill ${fk === 'image' ? 'is-active' : ''}" data-file-kind="image">${tr(SM, 'Image (OCR)', 'Ảnh (OCR)')}</button>
+            <button type="button" class="sm-seg-pill ${fk === 'code' ? 'is-active' : ''}" data-file-kind="code">${tr(SM, 'Code', 'Mã nguồn')}</button>
+            <button type="button" class="sm-seg-pill ${fk === 'excel' ? 'is-active' : ''}" data-file-kind="excel">${tr(SM, 'Excel / CSV', 'Excel / CSV')}</button>
+            <button type="button" class="sm-seg-pill ${fk === 'video' ? 'is-active' : ''}" data-file-kind="video">${tr(SM, 'Video / URL', 'Video / URL')}</button>
           </div>
           <div data-special-body>
-          ${formState.specialType === 'image' ? `
+          ${fk === 'doc' ? `
+            <div class="sm-dropzone">
+              <div style="color:#C4581A; margin-bottom:5px;">${ICONS.upload}</div>
+              <div style="font-size:12.5px; font-weight:700; margin-bottom:4px;">${esc(formState.fileName || tr(SM, 'Choose a document', 'Chọn tài liệu'))}</div>
+              <div style="font-size:11px; color:#825D42; margin-bottom:8px;">.pdf, .docx, .pptx, .md, .txt</div>
+              <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap;">
+                <label class="sm-dash-btn-sm" style="cursor:pointer;">${tr(SM, 'Browse File', 'Chọn tệp')}<input type="file" accept=".pdf,.docx,.pptx,.md,.txt" data-bind="fileInput" style="display:none;" /></label>
+                <button type="button" class="sm-seg-pill" data-sample-file="Database_Transactions.pdf">Sample .pdf</button>
+                <button type="button" class="sm-seg-pill" data-sample-file="Midterm_Slides.pptx">Sample .pptx</button>
+                <button type="button" class="sm-seg-pill" data-sample-file="Summary_Notes.md">Sample .md</button>
+              </div>
+            </div>
+            <div class="sm-label">${tr(SM, 'How should StudyMate import this file?', 'Cách nhập tài liệu vào StudyMate?')}</div>
+            <div class="sm-radio-stack">
+              <label class="sm-radio-card ${formState.fileMode === 'new_book' ? 'is-selected' : ''}">
+                <input type="radio" name="smFileMode" value="new_book" ${formState.fileMode === 'new_book' ? 'checked' : ''} />
+                <div><strong>${tr(SM, 'Create New Book (concise)', 'Tạo Sổ mới (gọn nhẹ)')}</strong><div class="sm-set-sub">${tr(SM, 'Imports key sections without spamming extra cards.', 'Nhập nội dung chính gọn gàng, không tách quá nhiều thẻ.')}</div></div>
+              </label>
+              <label class="sm-radio-card ${formState.fileMode === 'new_asset' ? 'is-selected' : ''}">
+                <input type="radio" name="smFileMode" value="new_asset" ${formState.fileMode === 'new_asset' ? 'checked' : ''} />
+                <div><strong>${tr(SM, 'New Asset(s) in Existing Book', 'Thêm Tài nguyên mới vào Sổ có sẵn')}</strong><div class="sm-set-sub">${tr(SM, 'Appends new asset cards onto an existing Book canvas.', 'Thêm thẻ tài nguyên mới vào sổ đã chọn.')}</div></div>
+              </label>
+              <label class="sm-radio-card ${formState.fileMode === 'merge_asset' ? 'is-selected' : ''}">
+                <input type="radio" name="smFileMode" value="merge_asset" ${formState.fileMode === 'merge_asset' ? 'checked' : ''} />
+                <div><strong>${tr(SM, 'Append/Merge into Existing Asset', 'Gộp vào Tài nguyên đã có')}</strong><div class="sm-set-sub">${tr(SM, 'Merges extracted notes into a specific asset inside a Book.', 'Gộp nội dung trích xuất vào một tài nguyên cụ thể.')}</div></div>
+              </label>
+            </div>
+            ${formState.fileMode === 'new_book' ? `
+              <div class="sm-row-2 sm-field">
+                <div><label class="sm-label">${tr(SM, 'Book Title', 'Tên Sổ')}</label><input class="sm-input" type="text" data-bind="bookTitle" value="${esc(formState.bookTitle)}" placeholder="${esc((formState.fileName || 'New Study Book').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '))}" /></div>
+                <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>
+              </div>
+            ` : `
+              <div class="sm-field"><label class="sm-label">${tr(SM, 'Target Book', 'Sổ đích')}</label><select class="sm-select" data-bind="targetBookId">${bookOptions}</select></div>
+              ${formState.fileMode === 'merge_asset' ? `<div class="sm-field"><label class="sm-label">${tr(SM, 'Target Asset to Append/Merge', 'Tài nguyên đích để gộp')}</label><select class="sm-select" data-bind="targetAssetId">${assetOptions || '<option value="">(No assets yet)</option>'}</select></div>` : ''}
+            `}
+          ` : ''}
+          ${fk === 'image' ? `
             <div class="sm-preview-box">
-              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-                <strong>${tr(SM, 'Local OCR + shape extraction first (A03)', 'OCR cục bộ + tách hình khối trước (A03)')}</strong>
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+                <strong>${tr(SM, 'Local OCR + shape extraction (A03)', 'OCR cục bộ + tách hình khối (A03)')}</strong>
                 <span class="sm-dash-pill sage">${tr(SM, 'Local-First', 'Cục bộ trước')}</span>
               </div>
-              <div class="sm-set-sub" style="margin-bottom:8px;">${tr(SM, 'Detects text blocks, equations, and geometric arrows locally before creating editable whiteboard shapes.', 'Nhận diện văn bản, công thức và mũi tên hình học cục bộ trước khi tạo đối tượng bảng trắng.')}</div>
-              <div style="background:#FAF3EA; border:1px dashed #C49A74; border-radius:8px; padding:8px 10px; font-size:11.5px; color:#6B4226;">[A03 Preview] 3 text regions · 2 flowchart boxes · 1 directed arrow extracted locally</div>
+              <div class="sm-set-sub">${tr(SM, 'Detects text blocks, equations, and arrows locally into whiteboard shapes.', 'Nhận diện văn bản, công thức và mũi tên cục bộ thành đối tượng bảng trắng.')}</div>
             </div>
-            <div class="sm-field"><label class="sm-label">${tr(SM, 'Image File Name', 'Tên tệp ảnh')}</label><input class="sm-input" type="text" data-bind="specialName" value="${esc(formState.specialName)}" placeholder="lecture_board_photo.png" /></div>
-          ` : ''}
-          ${formState.specialType === 'code' ? `
-            <div class="sm-preview-box"><strong>${tr(SM, 'Code Structure Parser', 'Phân tích cấu trúc mã nguồn')}</strong><div class="sm-set-sub">${tr(SM, 'Splits classes, functions, and complexity notes into inspectable code assets (.py, .js, .ts, .cpp, .sql).', 'Tách lớp, hàm và ghi chú độ phức tạp thành các tài nguyên mã nguồn.')}</div></div>
-            <div class="sm-field"><label class="sm-label">${tr(SM, 'Code File', 'Tệp mã nguồn')}</label><input class="sm-input" type="text" data-bind="specialName" value="${esc(formState.specialName.endsWith('.png') ? 'btree_index.py' : formState.specialName)}" placeholder="btree_index.py" /></div>
-          ` : ''}
-          ${formState.specialType === 'excel' ? `
-            <div class="sm-preview-box"><strong>${tr(SM, 'Excel .xlsx Auto-map → Flash cards / Quiz / Table', 'Excel .xlsx Tự ánh xạ → Flashcards / Quiz / Bảng')}</strong><div class="sm-set-sub">${tr(SM, 'Maps spreadsheet columns directly into study decks without manual copy-paste.', 'Ánh xạ trực tiếp các cột bảng tính thành bộ thẻ học hoặc bảng.')}</div></div>
             <div class="sm-row-2 sm-field">
-              <div><label class="sm-label">${tr(SM, 'Spreadsheet File', 'Tệp bảng tính')}</label><input class="sm-input" type="text" data-bind="specialName" value="${esc(formState.specialName.endsWith('.xlsx') ? formState.specialName : 'vocab_terms.xlsx')}" /></div>
+              <div><label class="sm-label">${tr(SM, 'Book Title / Image Name', 'Tên Sổ / Tệp ảnh')}</label><input class="sm-input" type="text" data-bind="specialName" value="${esc(formState.specialName)}" placeholder="lecture_board_photo.png" /></div>
+              <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>
+            </div>
+          ` : ''}
+          ${fk === 'code' ? `
+            <div class="sm-preview-box"><strong>${tr(SM, 'Code Structure Parser', 'Phân tích cấu trúc mã nguồn')}</strong><div class="sm-set-sub">${tr(SM, 'Splits classes, functions, and notes into code assets (.py, .js, .ts, .cpp, .sql).', 'Tách lớp, hàm và ghi chú thành tài nguyên mã nguồn.')}</div></div>
+            <div class="sm-row-2 sm-field">
+              <div><label class="sm-label">${tr(SM, 'Code File', 'Tệp mã nguồn')}</label><input class="sm-input" type="text" data-bind="specialName" value="${esc(formState.specialName)}" placeholder="btree_index.py" /></div>
+              <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>
+            </div>
+          ` : ''}
+          ${fk === 'excel' ? `
+            <div class="sm-preview-box"><strong>${tr(SM, 'Excel / CSV Auto-map → Flashcards / Quiz / Table', 'Excel / CSV Tự ánh xạ → Flashcards / Quiz / Bảng')}</strong><div class="sm-set-sub">${tr(SM, 'Maps spreadsheet columns directly into study decks.', 'Ánh xạ trực tiếp các cột bảng tính thành bộ thẻ học hoặc bảng.')}</div></div>
+            <div class="sm-row-2 sm-field">
+              <div><label class="sm-label">${tr(SM, 'Spreadsheet File', 'Tệp bảng tính')}</label><input class="sm-input" type="text" data-bind="specialName" value="${esc(formState.specialName)}" placeholder="vocab_terms.csv" /></div>
               <div><label class="sm-label">${tr(SM, 'Auto-map Target', 'Đích ánh xạ')}</label>
                 <select class="sm-select" data-bind="excelMap">
                   <option value="flashcards" ${formState.excelMap === 'flashcards' ? 'selected' : ''}>${tr(SM, 'Flash cards', 'Thẻ ghi nhớ')}</option>
@@ -3662,36 +3678,41 @@
               </div>
             </div>
           ` : ''}
-          ${formState.specialType === 'video' ? `
-            <div class="sm-preview-box"><strong>${tr(SM, 'Video Lecture Upload / URL', 'Tải Video bài giảng / URL')}</strong><div class="sm-set-sub">${tr(SM, 'Extracts timestamped chapters and key slide frames into Book assets.', 'Trích xuất chương theo mốc thời gian và khung hình chính.')}</div></div>
-            <div class="sm-field"><label class="sm-label">${tr(SM, 'Video URL or Local File', 'Đường dẫn Video hoặc tệp')}</label><input class="sm-input" type="text" data-bind="videoUrl" value="${esc(formState.videoUrl)}" placeholder="https://lecture.edu/watch?v=..." /></div>
+          ${fk === 'video' ? `
+            <div class="sm-preview-box"><strong>${tr(SM, 'Video Lecture / URL', 'Video bài giảng / URL')}</strong><div class="sm-set-sub">${tr(SM, 'Links a video lecture into your Book.', 'Gắn đường dẫn video bài giảng vào Sổ.')}</div></div>
+            <div class="sm-row-2 sm-field">
+              <div><label class="sm-label">${tr(SM, 'Video URL', 'Đường dẫn Video')}</label><input class="sm-input" type="text" data-bind="videoUrl" value="${esc(formState.videoUrl)}" placeholder="https://lecture.edu/watch?v=..." /></div>
+              <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>
+            </div>
           ` : ''}
           </div>
         `;
       }
 
-      const disableSubmit = formState.tab === 'ai' && Boolean(SM.state.noAiMode);
+      const disableSubmit = formState.tab === 'no_file' && formState.useAi && Boolean(SM.state.noAiMode);
+      const submitLabel = formState.tab === 'no_file'
+        ? (formState.useAi ? tr(SM, 'Create with AI', 'Tạo bằng AI') : tr(SM, 'Create Empty Book', 'Tạo Sổ trống'))
+        : tr(SM, 'Import File', 'Nhập tài liệu');
 
       overlay.innerHTML = `
-        <div class="sm-ingest-modal ${isInitialOpen ? 'sm-panel-spring' : ''}" role="dialog" aria-modal="true" aria-label="Material Ingestion">
+        <div class="sm-ingest-modal ${isInitialOpen ? 'sm-panel-spring' : ''}" role="dialog" aria-modal="true" aria-label="Create Book">
           <div class="sm-ingest-header">
-            <div><h2 class="sm-ingest-title">${tr(SM, 'Add Material <em>&amp; Book</em>', 'Thêm Tài liệu <em>&amp; Sổ</em>')}</h2><div class="sm-set-sub">${esc(posLabel)}</div></div>
+            <div><h2 class="sm-ingest-title">${tr(SM, 'Create <em>Book</em>', 'Tạo <em>Sổ học tập</em>')}</h2><div class="sm-set-sub">${esc(posLabel)}</div></div>
             <button type="button" class="sm-dash-icon-btn" data-action="close-ingest">${ICONS.close}</button>
           </div>
           <div class="sm-ingest-tabs">
+            <button type="button" class="sm-ingest-tab ${formState.tab === 'no_file' ? 'is-active' : ''}" data-tab="no_file">${tr(SM, 'No File', 'Không tệp')}</button>
             <button type="button" class="sm-ingest-tab ${formState.tab === 'file' ? 'is-active' : ''}" data-tab="file">${tr(SM, 'Has a File', 'Có tệp')}</button>
-            <button type="button" class="sm-ingest-tab ${formState.tab === 'ai' ? 'is-active' : ''}" data-tab="ai">${tr(SM, 'No File (AI Course)', 'Không tệp (AI)')}</button>
-            <button type="button" class="sm-ingest-tab ${formState.tab === 'special' ? 'is-active' : ''}" data-tab="special">${tr(SM, 'Special File', 'Tệp đặc biệt')}</button>
           </div>
           <form id="sm-ingest-form">
             <div data-ingest-tab-body>${tabBody}</div>
-            ${!(formState.tab === 'file' && formState.fileMode !== 'new_book') ? `
+            ${!(formState.tab === 'file' && (formState.fileKind || 'doc') === 'doc' && formState.fileMode !== 'new_book') ? `
               <div class="sm-field"><label class="sm-label">${tr(SM, 'Course (defaults to Unsorted)', 'Môn học (mặc định Chưa phân loại)')}</label><select class="sm-select" data-bind="courseId">${courseOptions}</select></div>
               <label class="sm-check-row"><input type="checkbox" data-bind="scheduled" ${formState.scheduled ? 'checked' : ''} /><span>${tr(SM, 'Add to schedule?', 'Thêm vào lịch học?')}</span></label>
             ` : ''}
             <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
               <button type="button" class="sm-btn-secondary" data-action="close-ingest">${tr(SM, 'Cancel', 'Hủy')}</button>
-              <button type="submit" class="sm-btn-primary" ${disableSubmit ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>${ICONS.plus} ${tr(SM, 'Ingest Material', 'Nhập tài liệu')}</button>
+              <button type="submit" class="sm-btn-primary" ${disableSubmit ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>${ICONS.plus} ${submitLabel}</button>
             </div>
           </form>
         </div>
@@ -3714,12 +3735,15 @@
           renderModal(dir);
         });
       });
-      overlay.querySelectorAll('[data-special]').forEach(function (btn) {
+      overlay.querySelector('[data-action="toggle-use-ai"]')?.addEventListener('click', function () {
+        formState.useAi = !formState.useAi;
+        renderModal();
+      });
+      overlay.querySelectorAll('[data-file-kind]').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          const nextSp = btn.getAttribute('data-special');
-          if (nextSp === formState.specialType) return;
-          formState.prevSpecialType = formState.specialType;
-          formState.specialType = nextSp;
+          const nextFk = btn.getAttribute('data-file-kind');
+          if (nextFk === formState.fileKind) return;
+          formState.fileKind = nextFk;
           renderModal('special-pop');
         });
       });
@@ -3765,21 +3789,32 @@
           return;
         }
         if (formState.tab === 'file') {
-          if (formState.fileMode === 'new_book') {
+          const fk = formState.fileKind || 'doc';
+          if (fk !== 'doc') {
+            const spLabel = fk === 'image' ? 'Local OCR (A03)' : fk === 'code' ? 'Code Study' : fk === 'excel' ? ('Excel → ' + formState.excelMap) : 'Video Lecture';
+            const spTitle = fk === 'video' ? (formState.videoUrl.trim() ? 'Video: ' + formState.videoUrl.trim().slice(0, 28) : 'Video Lecture Notes') : (formState.specialName || 'Special Material').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+            SM.state.books.push({
+              id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: fk.toUpperCase().slice(0, 3) + '-' + (books.length + 1),
+              title: spTitle, desc: spLabel,
+              createdAt: todayStr, deadline: formState.deadline || '2026-12-23', status: 'active', scheduled: Boolean(formState.scheduled),
+              starsTotal: 0, estMinutes: 45, theme: books.length % 6, sourceFile: fk === 'video' ? (formState.videoUrl || 'video_clip.mp4') : formState.specialName,
+              sharedMembers: [], assets: [{ id: uid('a'), format: fk === 'video' ? 'video' : (fk === 'image' ? 'image' : 'text'), title: spLabel, x: 100, y: 100, content: 'Processed via ' + spLabel + '.' }], arrows: []
+            });
+            createdBookTitle = spTitle;
+            safeNotify(SM, tr(SM, 'Imported ' + spLabel + ' into "' + spTitle + '".', 'Đã nhập ' + spLabel + ' vào "' + spTitle + '".'), 'success');
+          } else if (formState.fileMode === 'new_book') {
             const cleanTitle = (formState.bookTitle || '').trim() || (formState.fileName || 'Study Material').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
             SM.state.books.push({
               id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: (course.code || 'NEW') + '-' + (books.length + 1),
-              title: cleanTitle, desc: tr(SM, 'Auto-split from ' + formState.fileName + ' into structured whiteboard assets.', 'Tự động tách từ ' + formState.fileName + ' thành các tài nguyên bảng trắng.'),
+              title: cleanTitle, desc: tr(SM, 'Imported from ' + (formState.fileName || 'file') + '.', 'Nhập từ tệp ' + (formState.fileName || '') + '.'),
               createdAt: todayStr, deadline: formState.deadline || '2026-12-22', status: 'active', scheduled: Boolean(formState.scheduled),
-              starsTotal: 0, estMinutes: 90, theme: books.length % 6, sourceFile: formState.fileName, sharedMembers: [],
+              starsTotal: 0, estMinutes: 45, theme: books.length % 6, sourceFile: formState.fileName, sharedMembers: [],
               assets: [
-                { id: uid('a'), format: 'text', title: '1. Overview & Key Definitions', x: 80, y: 90, content: 'Extracted overview from ' + formState.fileName },
-                { id: uid('a'), format: 'text', title: '2. Core Concepts & Examples', x: 390, y: 90, content: 'Core concepts auto-split from ' + formState.fileName },
-                { id: uid('a'), format: 'flashcard', title: '3. Practice & Summary', x: 230, y: 280, content: { term: cleanTitle, explanation: 'Review checkpoints and exam prompts.' } }
+                { id: uid('a'), format: 'text', title: cleanTitle, x: 120, y: 100, content: 'Summary notes imported from ' + (formState.fileName || 'file') + '.' }
               ], arrows: []
             });
             createdBookTitle = cleanTitle;
-            safeNotify(SM, tr(SM, 'Created Book "' + cleanTitle + '" (3 assets).', 'Đã tạo Sổ "' + cleanTitle + '" (3 tài nguyên).'), 'success');
+            safeNotify(SM, tr(SM, 'Created Book "' + cleanTitle + '".', 'Đã tạo Sổ "' + cleanTitle + '".'), 'success');
           } else if (formState.fileMode === 'new_asset') {
             const tb = books.find(function (b) { return b.id === formState.targetBookId; });
             if (tb) {
@@ -3798,32 +3833,30 @@
               }
             }
           }
-        } else if (formState.tab === 'ai') {
-          const topic = (formState.aiTopic || '').trim() || tr(SM, 'Structured Web Course', 'Giáo trình Web');
-          const count = Math.max(2, Math.min(8, Number(formState.aiChapters) || 4));
+        } else if (formState.tab === 'no_file' && formState.useAi) {
+          const topic = (formState.aiTopic || '').trim() || (formState.bookTitle || '').trim() || tr(SM, 'Study Outline', 'Đề cương học tập');
+          const title = (formState.bookTitle || '').trim() || topic;
+          const count = Math.max(2, Math.min(5, Number(formState.aiChapters) || 3));
           const chAssets = [];
-          for (let i = 1; i <= count; i++) chAssets.push({ id: uid('a'), format: 'text', title: 'Chapter ' + i + ': ' + topic + ' (Part ' + i + ')', x: 80 + ((i - 1) % 2) * 310, y: 80 + Math.floor((i - 1) / 2) * 180, content: 'AI-generated chapter outline and guided exercises for ' + topic + '.' });
+          for (let i = 1; i <= count; i++) chAssets.push({ id: uid('a'), format: 'text', title: 'Part ' + i + ': ' + topic, x: 80 + ((i - 1) % 2) * 310, y: 80 + Math.floor((i - 1) / 2) * 180, content: 'Concise AI outline for ' + topic + '.' });
           SM.state.books.push({
-            id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: 'WEB-' + (books.length + 1),
-            title: topic, desc: tr(SM, 'AI Web Course (' + count + ' chapters, 1 asset per chapter).', 'Giáo trình Web AI (' + count + ' chương, 1 tài nguyên mỗi chương).'),
+            id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: 'AI-' + (books.length + 1),
+            title: title, desc: tr(SM, 'AI outline (' + count + ' parts).', 'Phác thảo AI (' + count + ' phần).'),
             createdAt: todayStr, deadline: formState.deadline || '2026-12-24', status: 'active', scheduled: Boolean(formState.scheduled),
-            starsTotal: 0, estMinutes: count * 35, theme: books.length % 6, sourceFile: 'AI Web Course', sharedMembers: [], assets: chAssets, arrows: []
+            starsTotal: 0, estMinutes: count * 25, theme: books.length % 6, sourceFile: 'AI Outline', sharedMembers: [], assets: chAssets, arrows: []
           });
-          createdBookTitle = topic;
-          safeNotify(SM, tr(SM, 'Generated AI Web Course "' + topic + '" (' + count + ' chapters).', 'Đã tạo Giáo trình "' + topic + '" (' + count + ' chương).'), 'success');
+          createdBookTitle = title;
+          safeNotify(SM, tr(SM, 'Generated Book "' + title + '" (' + count + ' parts).', 'Đã tạo Sổ "' + title + '" (' + count + ' phần).'), 'success');
         } else {
-          const spType = formState.specialType;
-          const spLabel = spType === 'image' ? 'Local OCR (A03)' : spType === 'code' ? 'Code Study' : spType === 'excel' ? ('Excel → ' + formState.excelMap) : 'Video Lecture';
-          const spTitle = spType === 'video' ? (formState.videoUrl.trim() ? 'Video: ' + formState.videoUrl.trim().slice(0, 28) : 'Video Lecture Notes') : (formState.specialName || 'Special Material').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+          const cleanTitle = (formState.bookTitle || '').trim() || tr(SM, 'Untitled Book', 'Sổ mới');
           SM.state.books.push({
-            id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: spType.toUpperCase().slice(0, 3) + '-' + (books.length + 1),
-            title: spTitle, desc: spLabel + ' · ' + tr(SM, 'Ingested via Special File pipeline.', 'Nhập qua luồng tệp đặc biệt.'),
-            createdAt: todayStr, deadline: formState.deadline || '2026-12-23', status: 'active', scheduled: Boolean(formState.scheduled),
-            starsTotal: 0, estMinutes: 60, theme: books.length % 6, sourceFile: spType === 'video' ? (formState.videoUrl || 'video_clip.mp4') : formState.specialName,
-            sharedMembers: [], assets: [{ id: uid('a'), format: spType === 'video' ? 'video' : (spType === 'image' ? 'image' : 'text'), title: spLabel + ' · Primary Extract', x: 100, y: 100, content: 'Processed via ' + spLabel + ' pipeline.' }], arrows: []
+            id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: (course.code || 'NEW') + '-' + (books.length + 1),
+            title: cleanTitle, desc: '',
+            createdAt: todayStr, deadline: formState.deadline || '2026-12-22', status: 'active', scheduled: Boolean(formState.scheduled),
+            starsTotal: 0, estMinutes: 0, theme: books.length % 6, sourceFile: '', sharedMembers: [], assets: [], arrows: []
           });
-          createdBookTitle = spTitle;
-          safeNotify(SM, tr(SM, 'Ingested ' + spLabel + ' into "' + spTitle + '".', 'Đã nhập ' + spLabel + ' vào "' + spTitle + '".'), 'success');
+          createdBookTitle = cleanTitle;
+          safeNotify(SM, tr(SM, 'Created empty Book "' + cleanTitle + '".', 'Đã tạo Sổ trống "' + cleanTitle + '".'), 'success');
         }
         close();
         safeRerender(SM);
@@ -4552,8 +4585,7 @@
     linkMode: false,
     linkFromId: null,
     selectedAssetId: null,
-    createMenuOpen: false,
-    fabMenuOpen: false,
+    placingFormat: null,
     trashOpen: false,
     shareOpen: false,
     versionDrawerOpen: false,
@@ -4568,7 +4600,7 @@
     graphHoverId: null,
     settings: {
       snapToGrid: true,
-      autoSuggestedArrows: true,
+      autoSuggestedArrows: false,
       showCoEditorCursors: true,
       defaultAssetFormat: 'text'
     }
@@ -4644,8 +4676,18 @@
     .sm-wb-avatar { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #FAF3EA; margin-left: -6px; display: inline-flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 700; color: #FAF3EA; position: relative; }
     .sm-wb-avatar:first-child { margin-left: 0; }
     .sm-wb-avatar-dot { position: absolute; right: -1px; bottom: -1px; width: 6px; height: 6px; border-radius: 50%; background: #2E7D4F; border: 1px solid #FAF3EA; }
-    .sm-wb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 14px; background: #F3EADF; border-bottom: 1px solid #DBC2A8; flex-shrink: 0; flex-wrap: wrap; z-index: 11; }
+    .sm-wb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px; background: #F3EADF; border-bottom: 1px solid #DBC2A8; flex-shrink: 0; flex-wrap: wrap; z-index: 14; }
     .sm-wb-toolbar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; position: relative; }
+    .sm-wb-palette { display: inline-flex; align-items: center; gap: 3px; background: #FFFBF6; border: 1px solid #DBC2A8; border-radius: 10px; padding: 3px; }
+    .sm-wb-tool-icon { position: relative; width: 30px; height: 30px; border-radius: 7px; border: 1px solid transparent; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: grab; transition: background 0.12s, border-color 0.12s, transform 0.12s; }
+    .sm-wb-tool-icon:hover { background: #FFF1E2; border-color: #ECC49B; transform: translateY(-1px); }
+    .sm-wb-tool-icon:active { cursor: grabbing; }
+    .sm-wb-tool-icon.is-armed { background: #E86F24; border-color: #C4581A; color: #FFFBF6 !important; box-shadow: 0 3px 10px rgba(232, 111, 36, 0.28); }
+    .sm-wb-tool-tip { position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); background: #492510; color: #FFFBF6; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 50; box-shadow: 0 4px 12px rgba(73, 37, 16, 0.2); }
+    .sm-wb-tool-icon:hover .sm-wb-tool-tip { opacity: 1; }
+    .sm-wb-divider { width: 1px; height: 22px; background: #DBC2A8; margin: 0 2px; flex-shrink: 0; }
+    .sm-wb-viewport.is-placing { cursor: crosshair; }
+    .sm-wb-drop-ghost { position: absolute; width: 224px; height: 114px; border: 2px dashed #E86F24; background: rgba(232, 111, 36, 0.1); border-radius: 12px; pointer-events: none; z-index: 25; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: #C4581A; }
     .sm-wb-dropdown { position: absolute; top: calc(100% + 6px); left: 0; min-width: 210px; background: #FAF3EA; border: 1px solid #DBC2A8; border-radius: 10px; box-shadow: 0 10px 26px rgba(73, 37, 16, 0.16); padding: 5px; z-index: 30; }
     .sm-wb-dropdown-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 9px; border: none; border-radius: 7px; background: transparent; color: #492510; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
     .sm-wb-dropdown-item:hover { background: #FFF1E2; }
@@ -4664,6 +4706,26 @@
     .sm-wb-node.selected { border-color: #E86F24; box-shadow: 0 0 0 3px rgba(232, 111, 36, 0.2), 0 8px 20px rgba(73, 37, 16, 0.14); }
     .sm-wb-node.link-source { border-color: #2E7D4F; box-shadow: 0 0 0 3px rgba(46, 125, 79, 0.28); }
     .sm-wb-node.dragging { cursor: grabbing; z-index: 20; box-shadow: 0 14px 30px rgba(73, 37, 16, 0.22); }
+    .sm-wb-port {
+      position: absolute; width: 12px; height: 12px; border-radius: 50%;
+      background: #FFFBF6; border: 2px solid #E86F24; box-shadow: 0 2px 6px rgba(73, 37, 16, 0.22);
+      opacity: 0; pointer-events: none; cursor: crosshair; z-index: 10; transition: opacity 0.12s, transform 0.14s, background 0.14s;
+    }
+    .sm-wb-port::after { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
+    .sm-wb-port.is-top { top: -6px; left: 50%; transform: translateX(-50%); }
+    .sm-wb-port.is-right { right: -6px; top: 50%; transform: translateY(-50%); }
+    .sm-wb-port.is-bottom { bottom: -6px; left: 50%; transform: translateX(-50%); }
+    .sm-wb-port.is-left { left: -6px; top: 50%; transform: translateY(-50%); }
+    .sm-wb-port.is-near,
+    .sm-wb-port:hover,
+    .sm-wb-port.is-target { opacity: 1; pointer-events: auto; }
+    .sm-wb-port:hover,
+    .sm-wb-port.is-target { background: #E86F24; border-color: #FFFBF6; transform: scale(1.28) translate(0, 0); }
+    .sm-wb-port.is-top:hover, .sm-wb-port.is-top.is-target { transform: translateX(-50%) scale(1.28); }
+    .sm-wb-port.is-right:hover, .sm-wb-port.is-right.is-target { transform: translateY(-50%) scale(1.28); }
+    .sm-wb-port.is-bottom:hover, .sm-wb-port.is-bottom.is-target { transform: translateX(-50%) scale(1.28); }
+    .sm-wb-port.is-left:hover, .sm-wb-port.is-left.is-target { transform: translateY(-50%) scale(1.28); }
+    .sm-wb-node.wire-target { border-color: #2E7D4F; box-shadow: 0 0 0 3px rgba(46, 125, 79, 0.25); }
     .sm-wb-node-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
     .sm-wb-fmt-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; border: 1px solid; }
     .sm-wb-node-title { font-size: 13.5px; font-weight: 700; color: #492510; margin: 0 0 6px 0; line-height: 1.3; }
@@ -4676,10 +4738,6 @@
     .sm-wb-cursor-badge { position: absolute; z-index: 14; pointer-events: none; display: flex; align-items: center; gap: 5px; animation: smWbFloat 3.6s ease-in-out infinite; }
     .sm-wb-cursor-pill { background: #2E7D4F; color: #FFFBF6; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; box-shadow: 0 4px 12px rgba(46, 125, 79, 0.35); white-space: nowrap; }
     @keyframes smWbFloat { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(8px, -6px); } }
-    .sm-wb-fab-wrap { position: absolute; right: 18px; bottom: 18px; z-index: 18; }
-    .sm-wb-fab { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #C4581A; background: #E86F24; color: #FFFBF6; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 6px 18px rgba(196, 88, 26, 0.38); transition: transform 0.14s, background 0.14s; }
-    .sm-wb-fab:hover { transform: scale(1.06); background: #C4581A; }
-    .sm-wb-fab-menu { position: absolute; right: 0; bottom: 52px; min-width: 205px; background: #FAF3EA; border: 1px solid #DBC2A8; border-radius: 12px; padding: 6px; box-shadow: 0 12px 28px rgba(73,37,16,0.2); }
     .sm-wb-graph-wrap { position: relative; width: 100%; height: 100%; background: radial-gradient(circle at 50% 45%, #FAF3EA 0%, #EDE2D5 100%); overflow: hidden; }
     .sm-wb-graph-legend { position: absolute; left: 14px; bottom: 14px; background: rgba(255, 251, 246, 0.9); border: 1px solid #DBC2A8; border-radius: 10px; padding: 8px 11px; font-size: 11px; color: #6B4226; z-index: 6; }
     .sm-wb-graph-node { cursor: pointer; transition: opacity 0.15s; }
@@ -4843,13 +4901,14 @@
     SM.rerender();
   }
 
-  function createNewAsset(book, format, SM) {
+  function createNewAsset(book, format, SM, coords) {
     const meta = FORMAT_META[format] || FORMAT_META.text, idx = book.assets.length;
-    const x = 70 + (idx % 3) * 265 + (idx > 5 ? 30 : 0), y = 70 + Math.floor(idx / 3) * 175;
+    const rawX = coords && coords.x != null ? Math.max(12, Math.round(coords.x)) : (70 + (idx % 3) * 265 + (idx > 5 ? 30 : 0));
+    const rawY = coords && coords.y != null ? Math.max(12, Math.round(coords.y)) : (70 + Math.floor(idx / 3) * 175);
     const newAsset = {
       id: uid('ast'), format, title: 'New ' + meta.label + ' #' + (idx + 1),
-      x: localState.settings.snapToGrid ? Math.round(x / 22) * 22 : x,
-      y: localState.settings.snapToGrid ? Math.round(y / 22) * 22 : y,
+      x: localState.settings.snapToGrid ? Math.round(rawX / 22) * 22 : rawX,
+      y: localState.settings.snapToGrid ? Math.round(rawY / 22) * 22 : rawY,
       protected: false, scheduled: false, measuredMin: format === 'video' ? 18 : 12,
       measuredLevel: 2, userHard: 2, userLong: 2, content: null,
       aiNotes: [{ id: uid('ain'), source: 'Gap Note', text: 'Consider linking this ' + meta.short.toLowerCase() + ' asset to an earlier prerequisite concept.' }],
@@ -4858,25 +4917,32 @@
     newAsset.content = normalizeAssetContent(newAsset);
     book.assets.push(newAsset);
     if (localState.settings.autoSuggestedArrows && book.assets.length >= 2) {
-      book.arrows.push({ id: uid('arr'), from: book.assets[book.assets.length - 2].id, to: newAsset.id, label: 'builds on', byAi: true });
+      book.arrows.push({ id: uid('arr'), from: book.assets[book.assets.length - 2].id, to: newAsset.id, label: '', byAi: true });
     }
-    localState.selectedAssetId = newAsset.id; localState.createMenuOpen = false; localState.fabMenuOpen = false;
+    localState.selectedAssetId = newAsset.id; localState.placingFormat = null;
     SM.notify(tr(SM, 'Created ' + meta.label + ' asset on whiteboard.', 'Đã tạo tài nguyên ' + meta.labelVi + '.'), 'success');
     SM.rerender();
   }
 
-  function computeArrowGeometry(fromAsset, toAsset) {
+  function getPortPoint(asset, side) {
+    const w = 224, h = 114;
+    if (side === 'top') return { x: asset.x + w / 2, y: asset.y, nx: 0, ny: -1 };
+    if (side === 'right') return { x: asset.x + w, y: asset.y + h / 2, nx: 1, ny: 0 };
+    if (side === 'bottom') return { x: asset.x + w / 2, y: asset.y + h, nx: 0, ny: 1 };
+    return { x: asset.x, y: asset.y + h / 2, nx: -1, ny: 0 };
+  }
+
+  function computeArrowGeometry(fromAsset, toAsset, fromSide, toSide) {
     const w = 224, h = 114, x1 = fromAsset.x + w / 2, y1 = fromAsset.y + h / 2, x2 = toAsset.x + w / 2, y2 = toAsset.y + h / 2;
     const dx = x2 - x1, dy = y2 - y1;
-    let sx = x1, sy = y1, tx = x2, ty = y2;
-    if (Math.abs(dx) >= Math.abs(dy)) { sx = dx >= 0 ? fromAsset.x + w : fromAsset.x; tx = dx >= 0 ? toAsset.x : toAsset.x + w; }
-    else { sy = dy >= 0 ? fromAsset.y + h : fromAsset.y; ty = dy >= 0 ? toAsset.y : toAsset.y + h; }
-    const bend = Math.max(48, Math.abs(tx - sx) * 0.42);
-    const c1x = Math.abs(dx) >= Math.abs(dy) ? sx + (dx >= 0 ? bend : -bend) : sx;
-    const c1y = Math.abs(dx) >= Math.abs(dy) ? sy : sy + (dy >= 0 ? bend : -bend);
-    const c2x = Math.abs(dx) >= Math.abs(dy) ? tx - (dx >= 0 ? bend : -bend) : tx;
-    const c2y = Math.abs(dx) >= Math.abs(dy) ? ty : ty - (dy >= 0 ? bend : -bend);
-    return { d: `M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${tx} ${ty}`, mx: 0.125 * sx + 0.375 * c1x + 0.375 * c2x + 0.125 * tx, my: 0.125 * sy + 0.375 * c1y + 0.375 * c2y + 0.125 * ty };
+    const autoFrom = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'bottom' : 'top');
+    const autoTo = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'left' : 'right') : (dy >= 0 ? 'top' : 'bottom');
+    const s = getPortPoint(fromAsset, fromSide || autoFrom);
+    const t = getPortPoint(toAsset, toSide || autoTo);
+    const bend = Math.max(48, Math.hypot(t.x - s.x, t.y - s.y) * 0.36);
+    const c1x = s.x + s.nx * bend, c1y = s.y + s.ny * bend;
+    const c2x = t.x + t.nx * bend, c2y = t.y + t.ny * bend;
+    return { d: `M ${s.x} ${s.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${t.x} ${t.y}`, mx: 0.125 * s.x + 0.375 * c1x + 0.375 * c2x + 0.125 * t.x, my: 0.125 * s.y + 0.375 * c1y + 0.375 * c2y + 0.125 * t.y };
   }
 
   function renderArrowsSvgMarkup(book) {
@@ -4884,11 +4950,16 @@
     let paths = `<defs><marker id="smWbArrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#825D42"/></marker><marker id="smWbArrowHeadAi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E86F24"/></marker></defs>`;
     book.arrows.forEach((ar) => {
       const a = byId[ar.from], b = byId[ar.to]; if (!a || !b) return;
-      const g = computeArrowGeometry(a, b), stroke = ar.byAi ? '#E86F24' : '#825D42', dash = ar.byAi ? '6 4' : '';
+      const g = computeArrowGeometry(a, b, ar.fromSide, ar.toSide), stroke = ar.byAi ? '#E86F24' : '#825D42', dash = ar.byAi ? '6 4' : '';
       const marker = ar.byAi ? 'url(#smWbArrowHeadAi)' : 'url(#smWbArrowHead)';
-      const labelText = ar.label ? (ar.byAi ? '✦ ' + ar.label : ar.label) : (ar.byAi ? '✦ suggested' : 'link');
-      const boxW = Math.max(66, labelText.length * 6.8 + 18);
-      paths += `<g data-arrow-id="${esc(ar.id)}"><path d="${g.d}" fill="none" stroke="transparent" stroke-width="14" class="sm-wb-arrow-hit" data-edit-arrow="${esc(ar.id)}"/><path d="${g.d}" fill="none" stroke="${stroke}" stroke-width="2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="${marker}"/><g class="sm-wb-arrow-label-g" data-edit-arrow="${esc(ar.id)}" transform="translate(${g.mx}, ${g.my})"><rect x="${-boxW / 2}" y="-11" width="${boxW}" height="22" rx="11" fill="#FAF3EA" stroke="${ar.byAi ? '#ECC49B' : '#DBC2A8'}" stroke-width="1.2"/><text x="0" y="3.5" text-anchor="middle" font-size="10.5" font-weight="600" fill="${ar.byAi ? '#C4581A' : '#6B4226'}">${esc(labelText)}</text></g></g>`;
+      const rawLabel = (ar.label || '').trim();
+      const labelText = rawLabel ? (ar.byAi ? '✦ ' + rawLabel : rawLabel) : '';
+      let labelSvg = '';
+      if (labelText) {
+        const boxW = Math.max(66, labelText.length * 6.8 + 18);
+        labelSvg = `<g class="sm-wb-arrow-label-g" data-edit-arrow="${esc(ar.id)}" transform="translate(${g.mx}, ${g.my})"><rect x="${-boxW / 2}" y="-11" width="${boxW}" height="22" rx="11" fill="#FAF3EA" stroke="${ar.byAi ? '#ECC49B' : '#DBC2A8'}" stroke-width="1.2"/><text x="0" y="3.5" text-anchor="middle" font-size="10.5" font-weight="600" fill="${ar.byAi ? '#C4581A' : '#6B4226'}">${esc(labelText)}</text></g>`;
+      }
+      paths += `<g data-arrow-id="${esc(ar.id)}"><path d="${g.d}" fill="none" stroke="transparent" stroke-width="14" class="sm-wb-arrow-hit" data-edit-arrow="${esc(ar.id)}"/><path d="${g.d}" fill="none" stroke="${stroke}" stroke-width="2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="${marker}"/>${labelSvg}</g>`;
     });
     return paths;
   }
@@ -5011,12 +5082,20 @@
 
     const avatarColors = ['#C4581A', '#2E7D4F', '#6B4226', '#B45309'];
     const membersHtml = (book.sharedMembers || []).slice(0, 4).map((m, idx) => `<span class="sm-wb-avatar" style="background:${avatarColors[idx % avatarColors.length]};" title="${esc(m.name + ' (' + m.role + ')')}">${esc((m.name || '?')[0].toUpperCase())}${m.online ? '<span class="sm-wb-avatar-dot"></span>' : ''}</span>`).join('');
-    const formatMenuItems = Object.keys(FORMAT_META).map((key) => `<button class="sm-wb-dropdown-item" data-create-format="${key}"><span class="sm-wb-icon" style="color:${FORMAT_META[key].color};">${FORMAT_META[key].icon}</span><span>${esc(tr(SM, FORMAT_META[key].label, FORMAT_META[key].labelVi))}</span></button>`).join('');
+    const paletteIconsHtml = Object.keys(FORMAT_META).map((key) => {
+      const m = FORMAT_META[key], armed = localState.placingFormat === key;
+      const tip = tr(SM, m.label, m.labelVi);
+      return `<button type="button" class="sm-wb-tool-icon ${armed ? 'is-armed' : ''}" data-tool-format="${key}" aria-label="${esc(tip)}" style="color:${armed ? '#FFFBF6' : m.color};"><span class="sm-wb-icon" style="width:16px;height:16px;">${m.icon}</span><span class="sm-wb-tool-tip">${esc(tip)}</span></button>`;
+    }).join('');
 
     const nodesHtml = book.assets.map((asset) => {
       const meta = FORMAT_META[asset.format] || FORMAT_META.text, isSelected = localState.selectedAssetId === asset.id, isLinkSrc = localState.linkMode && localState.linkFromId === asset.id;
       return `
         <div class="sm-wb-node ${isSelected ? 'selected' : ''} ${isLinkSrc ? 'link-source' : ''}" data-node-id="${esc(asset.id)}" style="left:${asset.x}px;top:${asset.y}px;">
+          <span class="sm-wb-port is-top" data-port-side="top" data-port-node="${esc(asset.id)}"></span>
+          <span class="sm-wb-port is-right" data-port-side="right" data-port-node="${esc(asset.id)}"></span>
+          <span class="sm-wb-port is-bottom" data-port-side="bottom" data-port-node="${esc(asset.id)}"></span>
+          <span class="sm-wb-port is-left" data-port-side="left" data-port-node="${esc(asset.id)}"></span>
           <div class="sm-wb-node-head"><span class="sm-wb-fmt-badge" style="color:${meta.color};background:${meta.bg};border-color:${meta.border};"><span class="sm-wb-icon" style="width:12px;height:12px;">${meta.icon}</span>${esc(meta.short)}</span><div style="display:flex;align-items:center;gap:4px;">${asset.scheduled ? `<span class="sm-wb-icon" style="color:#2E7D4F;width:13px;height:13px;">${ICONS.calendar}</span>` : ''}${asset.protected ? `<span class="sm-wb-icon" style="color:#B45309;width:13px;height:13px;">${ICONS.lock}</span>` : ''}</div></div>
           <div class="sm-wb-node-title">${esc(asset.title)}</div>
           <div class="sm-wb-node-meta"><span>~${asset.measuredMin || 15}m • L${computeBlendedLevel(asset)}</span>${(asset.aiNotes && asset.aiNotes.length) ? `<span style="color:#C4581A;font-weight:600;">✦ ${asset.aiNotes.length} AI</span>` : ''}</div>
@@ -5049,10 +5128,12 @@
         </div>
         <div class="sm-wb-toolbar">
           <div class="sm-wb-toolbar-group">
-            <div style="position:relative;"><button class="sm-wb-btn primary" data-action="toggle-create-menu"><span class="sm-wb-icon">${ICONS.plus}</span>${esc(tr(SM, 'Create Asset', 'Tạo tài nguyên'))} ▾</button>${localState.createMenuOpen ? `<div class="sm-wb-dropdown sm-pop-in">${formatMenuItems}</div>` : ''}</div>
+            <div class="sm-wb-palette" role="toolbar" aria-label="${esc(tr(SM, 'Create Asset', 'Tạo tài nguyên'))}">${paletteIconsHtml}</div>
+            <span class="sm-wb-divider"></span>
             <button class="sm-wb-btn ${localState.linkMode ? 'active' : ''}" data-action="toggle-link-mode"><span class="sm-wb-icon">${ICONS.arrow}</span>${esc(localState.linkMode ? tr(SM, 'Linking: Click A → B', 'Đang nối: Chọn A → B') : tr(SM, 'Link Arrow', 'Nối mũi tên'))}</button>
             <button class="sm-wb-btn" data-action="organize-a02"><span class="sm-wb-icon">${ICONS.organize}</span>Organize (A02)</button>
             ${hasUndo ? `<button class="sm-wb-btn sage" data-action="undo-organize"><span class="sm-wb-icon">${ICONS.undo}</span>Undo Organize</button>` : ''}
+            <span class="sm-wb-divider"></span>
             <button class="sm-wb-btn" data-action="refine-ai" ${noAi ? 'disabled' : ''}><span class="sm-wb-icon" style="color:#E86F24;">${ICONS.sparkle}</span>${esc(noAi ? 'Refine by AI (No-AI)' : 'Refine by AI')}</button>
             <button class="sm-wb-btn" data-action="create-lecture"><span class="sm-wb-icon">${ICONS.lecture}</span>Create Lecture</button>
           </div>
@@ -5060,13 +5141,13 @@
             <button class="sm-wb-btn ${localState.viewMode === 'graph' ? 'active' : ''}" data-action="toggle-view-mode"><span class="sm-wb-icon">${localState.viewMode === 'whiteboard' ? ICONS.graph : ICONS.board}</span>${localState.viewMode === 'whiteboard' ? 'Whiteboard ⇄ Graph View' : 'Graph ⇄ Whiteboard View'}</button>
           </div>
         </div>
-        <div class="sm-wb-viewport" id="smWbViewport">
+        <div class="sm-wb-viewport ${localState.placingFormat ? 'is-placing' : ''}" id="smWbViewport">
           ${localState.viewMode === 'graph' ? renderGraphViewMarkup(book, SM) : `
+            ${localState.placingFormat ? `<div class="sm-wb-banner sm-pop-in"><span>${esc(tr(SM, 'Click anywhere on the board to place ' + (FORMAT_META[localState.placingFormat]?.label || 'Asset') + ' (Esc to cancel).', 'Nhấn lên bảng trắng để đặt ' + (FORMAT_META[localState.placingFormat]?.labelVi || 'tài nguyên') + ' (Esc để hủy).'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="cancel-place">${esc(tr(SM, 'Cancel', 'Hủy'))}</button></div>` : ''}
             ${localState.linkMode ? `<div class="sm-wb-banner sm-pop-in"><span>${localState.linkFromId ? esc(tr(SM, 'Source selected! Now click target Asset B.', 'Đã chọn nguồn! Nhấn vào Tài nguyên B.')) : esc(tr(SM, 'Link Mode: Click Asset A, then Asset B.', 'Chế độ nối: Nhấn Tài nguyên A, sau đó B.'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="toggle-link-mode">Done</button></div>` : ''}
             <div class="sm-wb-canvas" id="smWbCanvas"><svg class="sm-wb-svg-layer" id="smWbArrowsSvg">${renderArrowsSvgMarkup(book)}</svg>${coEditorHtml}${nodesHtml}</div>
           `}
         </div>
-        ${localState.viewMode === 'whiteboard' ? `<div class="sm-wb-fab-wrap">${localState.fabMenuOpen ? `<div class="sm-wb-fab-menu sm-pop-in">${formatMenuItems}</div>` : ''}<button class="sm-wb-fab" data-action="toggle-fab"><span class="sm-wb-icon" style="width:20px;height:20px;">${ICONS.plus}</span></button></div>` : ''}
         ${activeAsset ? renderAssetStudioMarkup(book, activeAsset, SM, studioJustOpened) : ''}
         ${localState.editingArrowId ? renderArrowEditModal(book, SM) : ''}
         ${localState.shareOpen ? renderShareModal(book, SM) : ''}
@@ -5200,9 +5281,74 @@
     container.querySelector('[data-action="download-source"]')?.addEventListener('click', () => (window.SMApi && window.SMApi.live) ? window.SMApi.downloadSource(book.id) : SM.notify('Downloading ' + (book.sourceFile || 'Source_Notes.pdf') + '...', 'info'));
     container.querySelector('[data-action="open-share"]')?.addEventListener('click', () => { localState.shareOpen = true; SM.rerender(); });
     container.querySelector('[data-action="open-trash"]')?.addEventListener('click', () => { localState.trashOpen = !localState.trashOpen; SM.rerender(); });
-    container.querySelector('[data-action="toggle-create-menu"]')?.addEventListener('click', (e) => { e.stopPropagation(); localState.createMenuOpen = !localState.createMenuOpen; localState.fabMenuOpen = false; SM.rerender(); });
-    container.querySelector('[data-action="toggle-fab"]')?.addEventListener('click', (e) => { e.stopPropagation(); localState.fabMenuOpen = !localState.fabMenuOpen; localState.createMenuOpen = false; SM.rerender(); });
-    container.querySelectorAll('[data-create-format]').forEach((btn) => btn.addEventListener('click', () => createNewAsset(book, btn.getAttribute('data-create-format'), SM)));
+    container.querySelector('[data-action="cancel-place"]')?.addEventListener('click', () => { localState.placingFormat = null; SM.rerender(); });
+    container.querySelectorAll('[data-tool-format]').forEach((btn) => {
+      const fmt = btn.getAttribute('data-tool-format');
+      const meta = FORMAT_META[fmt] || FORMAT_META.text;
+      btn.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const startX = e.clientX, startY = e.clientY;
+        let startedDrag = false, ghostEl = null;
+        const vpEl = container.querySelector('#smWbViewport');
+        const cEl = container.querySelector('#smWbCanvas');
+
+        const onMove = (ev) => {
+          if (!startedDrag && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) {
+            startedDrag = true;
+            if (localState.placingFormat) { localState.placingFormat = null; }
+            if (cEl) {
+              ghostEl = document.createElement('div');
+              ghostEl.className = 'sm-wb-drop-ghost';
+              ghostEl.innerHTML = `<span class="sm-wb-icon" style="width:16px;height:16px;color:${meta.color};">${meta.icon}</span><span>${esc(tr(SM, meta.label, meta.labelVi))}</span>`;
+              cEl.appendChild(ghostEl);
+            }
+          }
+          if (startedDrag && ghostEl && cEl) {
+            const rect = cEl.getBoundingClientRect();
+            ghostEl.style.left = Math.max(12, ev.clientX - rect.left - 112) + 'px';
+            ghostEl.style.top = Math.max(12, ev.clientY - rect.top - 57) + 'px';
+          }
+        };
+
+        const onUp = (ev) => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+          if (ghostEl) { ghostEl.remove(); ghostEl = null; }
+          if (startedDrag) {
+            if (vpEl && cEl) {
+              const vpRect = vpEl.getBoundingClientRect();
+              const inside = ev.clientX >= vpRect.left && ev.clientX <= vpRect.right && ev.clientY >= vpRect.top && ev.clientY <= vpRect.bottom;
+              if (inside) {
+                const cRect = cEl.getBoundingClientRect();
+                createNewAsset(book, fmt, SM, { x: ev.clientX - cRect.left - 112, y: ev.clientY - cRect.top - 57 });
+                return;
+              }
+            }
+          } else {
+            localState.placingFormat = localState.placingFormat === fmt ? null : fmt;
+            localState.linkMode = false; localState.linkFromId = null;
+            SM.rerender();
+          }
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+    });
+    const wbCanvasEl = container.querySelector('#smWbCanvas');
+    if (wbCanvasEl && localState.placingFormat) {
+      wbCanvasEl.addEventListener('click', (e) => {
+        if (!localState.placingFormat || e.target.closest('.sm-wb-node, button, a, input, textarea, select, [data-action]')) return;
+        const rect = wbCanvasEl.getBoundingClientRect();
+        createNewAsset(book, localState.placingFormat, SM, { x: e.clientX - rect.left - 112, y: e.clientY - rect.top - 57 });
+      });
+    }
+    if (localState.placingFormat && !window._smWbPlaceEscBound) {
+      window._smWbPlaceEscBound = true;
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && localState.placingFormat) { localState.placingFormat = null; SM.rerender(); }
+      });
+    }
     container.querySelectorAll('[data-action="toggle-link-mode"]').forEach((btn) => btn.addEventListener('click', () => { localState.linkMode = !localState.linkMode; localState.linkFromId = null; SM.rerender(); }));
     container.querySelector('[data-action="organize-a02"]')?.addEventListener('click', () => organizeBookAssets(book, SM));
     container.querySelector('[data-action="undo-organize"]')?.addEventListener('click', () => {
@@ -5257,15 +5403,138 @@
     }));
 
     const arrowsSvg = container.querySelector('#smWbArrowsSvg');
+    const canvasEl = container.querySelector('#smWbCanvas');
+    const PORT_REVEAL_RADIUS = 36;
+    const PORT_SNAP_RADIUS = 22;
+    const allPortEls = Array.from(container.querySelectorAll('.sm-wb-port'));
+    const assetById = {};
+    book.assets.forEach((a) => { assetById[a.id] = a; });
+    const updateNearPorts = (clientX, clientY, excludeId) => {
+      if (!canvasEl) return;
+      const rect = canvasEl.getBoundingClientRect();
+      const mx = clientX - rect.left, my = clientY - rect.top;
+      allPortEls.forEach((pEl) => {
+        const nid = pEl.getAttribute('data-port-node');
+        if (excludeId && nid === excludeId) { pEl.classList.remove('is-near'); return; }
+        const a = assetById[nid];
+        if (!a) return;
+        const pt = getPortPoint(a, pEl.getAttribute('data-port-side'));
+        pEl.classList.toggle('is-near', Math.hypot(pt.x - mx, pt.y - my) <= PORT_REVEAL_RADIUS);
+      });
+    };
+    const clearNearPorts = () => { allPortEls.forEach((pEl) => pEl.classList.remove('is-near')); };
+    if (canvasEl) {
+      canvasEl.addEventListener('mousemove', (e) => {
+        if (!canvasEl.classList.contains('is-wiring')) updateNearPorts(e.clientX, e.clientY, null);
+      });
+      canvasEl.addEventListener('mouseleave', () => {
+        if (!canvasEl.classList.contains('is-wiring')) clearNearPorts();
+      });
+    }
+
+    allPortEls.forEach((portEl) => {
+      portEl.addEventListener('mousedown', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        const fromId = portEl.getAttribute('data-port-node');
+        const fromSide = portEl.getAttribute('data-port-side');
+        const fromAsset = assetById[fromId];
+        if (!fromAsset || !canvasEl || !arrowsSvg) return;
+        const startPt = getPortPoint(fromAsset, fromSide);
+        canvasEl.classList.add('is-wiring');
+        const tempPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        tempPath.setAttribute('fill', 'none');
+        tempPath.setAttribute('stroke', '#E86F24');
+        tempPath.setAttribute('stroke-width', '2.2');
+        tempPath.setAttribute('stroke-dasharray', '5 4');
+        tempPath.setAttribute('marker-end', 'url(#smWbArrowHeadAi)');
+        arrowsSvg.appendChild(tempPath);
+
+        let hoveredPort = null;
+        let hoveredNode = null;
+        const clearHover = () => {
+          if (hoveredPort) { hoveredPort.classList.remove('is-target'); hoveredPort = null; }
+          if (hoveredNode) { hoveredNode.classList.remove('wire-target'); hoveredNode = null; }
+        };
+        const findSnapPort = (mx, my) => {
+          let bestEl = null, bestDist = PORT_SNAP_RADIUS;
+          allPortEls.forEach((pEl) => {
+            const nid = pEl.getAttribute('data-port-node');
+            if (!nid || nid === fromId) return;
+            const a = assetById[nid];
+            if (!a) return;
+            const pt = getPortPoint(a, pEl.getAttribute('data-port-side'));
+            const d = Math.hypot(pt.x - mx, pt.y - my);
+            if (d <= bestDist) { bestDist = d; bestEl = pEl; }
+          });
+          return bestEl;
+        };
+        const closestSide = (asset, cx, cy) => {
+          const sides = ['top', 'right', 'bottom', 'left'];
+          let best = 'left', bestDist = Infinity;
+          sides.forEach((s) => {
+            const p = getPortPoint(asset, s);
+            const d = Math.hypot(p.x - cx, p.y - cy);
+            if (d < bestDist) { bestDist = d; best = s; }
+          });
+          return best;
+        };
+
+        const onMove = (ev) => {
+          const rect = canvasEl.getBoundingClientRect();
+          const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+          const bend = Math.max(40, Math.hypot(mx - startPt.x, my - startPt.y) * 0.35);
+          const c1x = startPt.x + startPt.nx * bend, c1y = startPt.y + startPt.ny * bend;
+          tempPath.setAttribute('d', `M ${startPt.x} ${startPt.y} C ${c1x} ${c1y}, ${mx} ${my}, ${mx} ${my}`);
+          updateNearPorts(ev.clientX, ev.clientY, fromId);
+          clearHover();
+          const el = document.elementFromPoint(ev.clientX, ev.clientY);
+          const pTarget = (el && el.closest('.sm-wb-port')) || findSnapPort(mx, my);
+          const nTarget = el && el.closest('.sm-wb-node');
+          if (pTarget && pTarget.getAttribute('data-port-node') !== fromId) {
+            hoveredPort = pTarget; hoveredPort.classList.add('is-target');
+          } else if (nTarget && nTarget.getAttribute('data-node-id') !== fromId) {
+            hoveredNode = nTarget; hoveredNode.classList.add('wire-target');
+          }
+        };
+
+        const onUp = (ev) => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+          canvasEl.classList.remove('is-wiring');
+          clearHover();
+          clearNearPorts();
+          tempPath.remove();
+          const rect = canvasEl.getBoundingClientRect();
+          const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+          const el = document.elementFromPoint(ev.clientX, ev.clientY);
+          const pTarget = (el && el.closest('.sm-wb-port')) || findSnapPort(mx, my);
+          const nTarget = el && el.closest('.sm-wb-node');
+          const toId = pTarget ? pTarget.getAttribute('data-port-node') : (nTarget ? nTarget.getAttribute('data-node-id') : null);
+          if (toId && toId !== fromId) {
+            const toAsset = assetById[toId];
+            if (toAsset) {
+              const toSide = pTarget
+                ? pTarget.getAttribute('data-port-side')
+                : closestSide(toAsset, mx, my);
+              book.arrows.push({ id: uid('arr'), from: fromId, to: toId, fromSide, toSide, label: '', byAi: false });
+              SM.rerender();
+            }
+          }
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+    });
+
     container.querySelectorAll('.sm-wb-node').forEach((nodeEl) => {
       const id = nodeEl.getAttribute('data-node-id'), asset = book.assets.find((a) => a.id === id); if (!asset) return;
       nodeEl.addEventListener('mousedown', (e) => {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button, .sm-wb-port')) return;
         if (localState.linkMode) {
           if (!localState.linkFromId) { localState.linkFromId = id; SM.rerender(); }
           else if (localState.linkFromId !== id) {
-            const newArrow = { id: uid('arr'), from: localState.linkFromId, to: id, label: 'prerequisite', byAi: false };
-            book.arrows.push(newArrow); localState.linkFromId = null; localState.editingArrowId = newArrow.id; SM.rerender();
+            const newArrow = { id: uid('arr'), from: localState.linkFromId, to: id, label: '', byAi: false };
+            book.arrows.push(newArrow); localState.linkFromId = null; SM.rerender();
           }
           return;
         }
