@@ -1092,6 +1092,56 @@
       }
      }
     }
+   },
+   "delete": {
+    "tags": [
+     "courses"
+    ],
+    "summary": "Delete Course",
+    "description": "Delete a course; its Books and lectures move to Unsorted, its tasks and classes go (SET-01).\n\nStudy material is never lost with a course: only its deadlines and class times are deleted.",
+    "operationId": "delete_course_api_v1_courses__course_id__delete",
+    "parameters": [
+     {
+      "name": "course_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Course Id"
+      }
+     },
+     {
+      "name": "sm_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Sm Session"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
    }
   },
   "/api/v1/books": {
@@ -1991,342 +2041,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/BookGraph"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/books/{book_id}/members": {
-   "get": {
-    "tags": [
-     "books"
-    ],
-    "summary": "List Members",
-    "description": "The owner first, then the members, oldest first (sharing, WP17).",
-    "operationId": "list_members_api_v1_books__book_id__members_get",
-    "parameters": [
-     {
-      "name": "book_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "Book Id"
-      }
-     },
-     {
-      "name": "sm_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Sm Session"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/BookMember"
-         },
-         "title": "Response List Members Api V1 Books  Book Id  Members Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   },
-   "post": {
-    "tags": [
-     "books"
-    ],
-    "summary": "Invite Member",
-    "description": "The owner shares the Book with a classmate by email (sharing, WP17).",
-    "operationId": "invite_member_api_v1_books__book_id__members_post",
-    "parameters": [
-     {
-      "name": "book_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "Book Id"
-      }
-     },
-     {
-      "name": "sm_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Sm Session"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/BookMemberCreate"
-       }
-      }
-     }
-    },
-    "responses": {
-     "201": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BookMember"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/books/{book_id}/members/{member_user_id}": {
-   "patch": {
-    "tags": [
-     "books"
-    ],
-    "summary": "Set Member Role",
-    "description": "The owner makes a member an editor or a viewer (sharing, WP17).",
-    "operationId": "set_member_role_api_v1_books__book_id__members__member_user_id__patch",
-    "parameters": [
-     {
-      "name": "book_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "Book Id"
-      }
-     },
-     {
-      "name": "member_user_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "Member User Id"
-      }
-     },
-     {
-      "name": "sm_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Sm Session"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/BookMemberUpdate"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BookMember"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   },
-   "delete": {
-    "tags": [
-     "books"
-    ],
-    "summary": "Remove Member",
-    "description": "The owner removes a member, or a member leaves; the owner leaving hands the Book to the\nlongest-standing editor (sharing, WP17).",
-    "operationId": "remove_member_api_v1_books__book_id__members__member_user_id__delete",
-    "parameters": [
-     {
-      "name": "book_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "Book Id"
-      }
-     },
-     {
-      "name": "member_user_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "Member User Id"
-      }
-     },
-     {
-      "name": "sm_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Sm Session"
-      }
-     }
-    ],
-    "responses": {
-     "204": {
-      "description": "Successful Response"
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/books/{book_id}/my-schedule": {
-   "put": {
-    "tags": [
-     "books"
-    ],
-    "summary": "Set My Schedule",
-    "description": "Each member chooses whether to schedule a shared Book for themself (sharing, WP17).",
-    "operationId": "set_my_schedule_api_v1_books__book_id__my_schedule_put",
-    "parameters": [
-     {
-      "name": "book_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "Book Id"
-      }
-     },
-     {
-      "name": "sm_session",
-      "in": "cookie",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Sm Session"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/MemberSchedule"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/BookMember"
         }
        }
       }
@@ -12978,96 +12692,6 @@
     ],
     "title": "BookGraph"
    },
-   "BookMember": {
-    "properties": {
-     "id": {
-      "type": "integer",
-      "title": "Id"
-     },
-     "book_id": {
-      "type": "integer",
-      "title": "Book Id"
-     },
-     "user_id": {
-      "type": "integer",
-      "title": "User Id"
-     },
-     "role": {
-      "$ref": "#/components/schemas/BookRole"
-     },
-     "schedule": {
-      "type": "boolean",
-      "title": "Schedule",
-      "default": false
-     },
-     "joined_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Joined At"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "id",
-     "book_id",
-     "user_id",
-     "role",
-     "joined_at"
-    ],
-    "title": "BookMember"
-   },
-   "BookMemberCreate": {
-    "properties": {
-     "email": {
-      "type": "string",
-      "format": "email",
-      "title": "Email"
-     },
-     "role": {
-      "type": "string",
-      "enum": [
-       "editor",
-       "viewer"
-      ],
-      "title": "Role",
-      "default": "viewer"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "email"
-    ],
-    "title": "BookMemberCreate"
-   },
-   "BookMemberUpdate": {
-    "properties": {
-     "role": {
-      "type": "string",
-      "enum": [
-       "editor",
-       "viewer"
-      ],
-      "title": "Role"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "role"
-    ],
-    "title": "BookMemberUpdate"
-   },
-   "BookRole": {
-    "type": "string",
-    "enum": [
-     "owner",
-     "editor",
-     "viewer"
-    ],
-    "title": "BookRole"
-   },
    "BookSource": {
     "type": "string",
     "enum": [
@@ -16479,20 +16103,6 @@
      "password"
     ],
     "title": "LoginRequest"
-   },
-   "MemberSchedule": {
-    "properties": {
-     "schedule": {
-      "type": "boolean",
-      "title": "Schedule"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "schedule"
-    ],
-    "title": "MemberSchedule"
    },
    "Message": {
     "properties": {

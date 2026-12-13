@@ -7,6 +7,7 @@ a PDF without them gets its levels from font sizes, and plain text from numberin
 `src/books/parsing.py`, so a citation opens the right page in the viewer.
 """
 
+import io
 import re
 import zipfile
 from collections import Counter
@@ -17,6 +18,7 @@ from docx import Document
 from docx.oxml.ns import qn
 from docx.table import Table
 from docx.text.paragraph import Paragraph
+from PIL import Image, ImageStat
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pypdf import PdfReader
@@ -51,6 +53,7 @@ HEADING_SIZE = 1.08  # a heading is at least this much larger than the body text
 HEADING_CHARS = 0.02  # … and its size covers 2 % of the characters, or at least 2 headings
 MAX_HEADING_WORDS = 20
 MAX_HEADING_SHARE = 0.4  # more large text than this is not headings
+MIN_PICTURE_CONTRAST = 6.0  # grey spread below this: a blank or one-colour picture
 HEADER_SHARE = 0.5  # a top or bottom line on more than half of the pages is a running header
 EDGE_LINES = 2
 
@@ -73,8 +76,24 @@ _GLYPH = re.compile(
     r"^\s*(/(square|head|arrow|circle|bullet|check|diamond|triangle|star)\d*"
     r"(right|left|up|down)?\d*\s*)+"
 )
+# … and inside a line, after a word or an earlier bullet: "Practice: /square6 /square6Practice:"
+_GLYPH_INSIDE = re.compile(
+    r"(?<=\s)/(square|head|arrow|circle|bullet|check|diamond|triangle|star)\d*"
+    r"(right|left|up|down)?\d*\s*"
+)
 _REPEATED = re.compile(r"(?<!\S)(\S.*?)\s+\1(?!\S)")  # "Object and Class Object and Class"
 DOUBLED_SHARE = 0.3
+DOUBLED_RUN = 8  # shadow text repeats runs of up to this many words: "int int a, b; a, b;"
+DOUBLED_SHRINK = 0.7  # a line is doubled when undoubling leaves at most 70 % of it
+_HYPHEN = "\x01"  # a hyphen at the edge of a word, while runs are compared
+
+# Slide decks exported to PDF (one or two slides a page): every slide has a title in one size
+SLIDE_PAGES = 0.6  # the largest text of this share of the pages has the same size
+SLIDE_TITLES_PER_PAGE = 3  # more title-size lines than this a page is no slide deck
+_CONTINUED = re.compile(
+    r"\s*[(\[]?\s*(tt|tiếp|tiếp theo|cont\.?|continued|cont'd)\s*[)\]]?\s*[.:]?\s*$", re.IGNORECASE
+)
+_NUMBERED_TITLE = re.compile(r"^\s*(\d{1,2}|[IVX]{1,5})[.)]\s+\S")  # "3. HOẠT ĐỘNG KINH TẾ"
 _PAGE_MARK = re.compile(r"\d+")
 # "Câu 1", "Question 2", "Đáp án": part of an exercise, never a heading (A13 Q&A pattern)
 QUESTION_START = re.compile(
@@ -87,14 +106,47 @@ def _bullets(text: str) -> str:
     return "\n".join(_BULLET.sub("- ", line) for line in text.splitlines())
 
 
+def collapse_runs(line: str) -> str:
+    """Every run of 1–8 words said twice in a row is said once: shadow text interleaves its two
+    copies piece by piece ("int int a, b; a, b;" → "int a, b;"). A hyphen the copies split
+    ("Re Re- -definable") is joined again."""
+    words: list[str] = []
+    for word in line.split():
+        if (cut := re.fullmatch(r"(.*\w)-", word)) is not None:
+            words += [cut[1], _HYPHEN]
+        elif (cut := re.fullmatch(r"-(\w.*)", word)) is not None:
+            words += [_HYPHEN, cut[1]]
+        else:
+            words.append(word)
+    out: list[str] = []
+    i = 0
+    while i < len(words):
+        for k in range(1, DOUBLED_RUN + 1):
+            if i + 2 * k <= len(words) and words[i : i + k] == words[i + k : i + 2 * k]:
+                out += words[i : i + k]
+                i += 2 * k
+                break
+        else:
+            out.append(words[i])
+            i += 1
+    return " ".join(out).replace(f" {_HYPHEN} ", "-").replace(_HYPHEN, "-")
+
+
+def _doubled(line: str) -> bool:
+    return bool(_REPEATED.fullmatch(line.strip())) or (
+        len(collapse_runs(line)) <= len(line.strip()) * DOUBLED_SHRINK
+    )
+
+
 def undouble(pages: list[list[tuple[str, float, bool]]]) -> list[list[tuple[str, float, bool]]]:
-    """Some slide exports print every bold text twice ("Class Class"). When at least 30 % of a
-    PDF's lines of two words or more are like that, the second copy goes."""
+    """Some slide exports print every bold text twice ("Class Class"), or all text with a shadow
+    copy mixed into it ("Operator on Operator on int int"). When at least 30 % of a PDF's lines
+    of two words or more are like that, the second copy goes; never in a file that is not."""
     lines = [text for page in pages for text, _, _ in page if len(text.split()) > 1]
-    doubled = sum(bool(_REPEATED.fullmatch(line.strip())) for line in lines)
+    doubled = sum(_doubled(line) for line in lines)
     if not lines or doubled < len(lines) * DOUBLED_SHARE:
         return pages
-    return [[(_REPEATED.sub(r"\1", text), size, b) for text, size, b in page] for page in pages]
+    return [[(collapse_runs(text), size, b) for text, size, b in page] for page in pages]
 
 
 def _heading(text: str, level: int, page: int = 1) -> FileBlock:
@@ -161,6 +213,12 @@ def _long(line: str) -> bool:
     return len(line.split()) >= 4
 
 
+def header_mark(line: str) -> str:
+    """A line with its numbers as "#", spaces around them ignored ("2Object", "10 Object")."""
+    mark = _PAGE_MARK.sub("#", line.strip())
+    return re.sub(r"#(?=[^\W\d_])", "# ", re.sub(r"(?<=[^\W\d_])#", " #", mark))
+
+
 def running_headers(pages: list[list[str]]) -> set[str]:
     """Lines found on more than half of the pages, digits ignored ("Trang 3/20"): the top and
     bottom ones, and longer ones anywhere (PDF text is not always in reading order)."""
@@ -169,7 +227,7 @@ def running_headers(pages: list[list[str]]) -> set[str]:
     seen: Counter[str] = Counter()
     for lines in pages:
         edges = [*lines[:EDGE_LINES], *lines[-EDGE_LINES:], *(x for x in lines if _long(x))]
-        seen.update({_PAGE_MARK.sub("#", line.strip()) for line in edges if line.strip()})
+        seen.update({header_mark(line) for line in edges if line.strip()})
     return {line for line, count in seen.items() if count > len(pages) * HEADER_SHARE}
 
 
@@ -200,33 +258,49 @@ def merge_paragraphs(blocks: list[FileBlock], gap: str = "\n") -> list[FileBlock
 # --- PDF ---------------------------------------------------------------------------------------
 
 
-def _sized_lines(page: object) -> list[tuple[str, float, bool]]:
-    """(line, font size, bold) of one PDF page, in the order pypdf reads it. When the pieces do
-    not add up to the page's text, the sizes are dropped rather than any text."""
-    parts: list[tuple[str, float, bool]] = []
+def _reading_place(rotation: int, x: float, y: float) -> float:
+    """How far down the page a point is read, for a page turned by `rotation` degrees."""
+    return {90: x, 180: y, 270: -x}.get(rotation % 360, -y)
+
+
+def _sized_lines(page: object) -> list[tuple[str, float, bool, float | None]]:
+    """(line, font size, bold, place) of one PDF page, in the order pypdf reads it; `place` says
+    how far down the page the line starts. When the pieces do not add up to the page's text, the
+    sizes and places are dropped rather than any text."""
+    parts: list[tuple[str, float, bool, float]] = []
+    rotation = int(getattr(page, "rotation", 0) or 0)
 
     def visit(text: str, cm: list, tm: list, font: dict | None, size: float) -> None:
         if not text:
             return
         scale = (tm[2] ** 2 + tm[3] ** 2) ** 0.5 * (cm[2] ** 2 + cm[3] ** 2) ** 0.5
         name = str((font or {}).get("/BaseFont", "")).lower()
-        parts.append((text, round(float(size or 0) * (scale or 1) * 2) / 2, "bold" in name))
+        x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+        y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+        parts.append(
+            (
+                text,
+                round(float(size or 0) * (scale or 1) * 2) / 2,
+                "bold" in name,
+                _reading_place(rotation, float(x), float(y)),
+            )
+        )
 
     whole = page.extract_text(visitor_text=visit) or ""  # type: ignore[attr-defined]
-    joined = "".join(text for text, _, _ in parts)
+    joined = "".join(part[0] for part in parts)
     if "".join(joined.split()) != "".join(whole.split()):
-        return [(line, 0, False) for line in whole.splitlines()]
-    lines: list[tuple[str, float, bool]] = []
-    text, sizes, bold = "", Counter(), 0
+        return [(line, 0, False, None) for line in whole.splitlines()]
+    lines: list[tuple[str, float, bool, float | None]] = []
+    text, sizes, bold, place = "", Counter(), 0, None
 
     def flush() -> None:
-        nonlocal text, sizes, bold
+        nonlocal text, sizes, bold, place
         total = sum(sizes.values())
         size = sizes.most_common(1)[0][0] if sizes else 0
-        lines.append((text, size, bool(total) and bold == total))
-        text, sizes, bold = "", Counter(), 0
+        lines.append((text, size, bool(total) and bold == total, place))
+        text, sizes, bold, place = "", Counter(), 0, None
 
-    for part, size, is_bold in parts:
+    for part, size, is_bold, where in parts:
         for i, piece in enumerate(part.split("\n")):
             if i:
                 flush()
@@ -235,6 +309,8 @@ def _sized_lines(page: object) -> list[tuple[str, float, bool]]:
             if count:
                 sizes[size] += count
                 bold += count * is_bold
+                if place is None and i == 0:
+                    place = where
     if text:
         flush()
     return lines
@@ -267,37 +343,119 @@ def _fold(text: str) -> str:
     return "".join(c for c in text.lower() if c.isalnum())
 
 
+def _no_glyphs(text: str) -> str:
+    return _GLYPH_INSIDE.sub("", _GLYPH.sub("", text))
+
+
+def slide_title_size(pages: list[list[tuple[str, float]]], sizes: list[float]) -> float | None:
+    """The size of the slide titles when the PDF is a slide deck, else None: the largest text of
+    most pages (at least 3) has one heading size, and few lines a page have it (A13, slides)."""
+    if len(pages) < 3:
+        return None
+    largest = Counter(
+        max(size for _, size in lines) for lines in pages if any(size > 0 for _, size in lines)
+    )
+    if not largest:
+        return None
+    size, count = largest.most_common(1)[0]
+    if size not in sizes or count < len(pages) * SLIDE_PAGES:
+        return None
+    titles = sum(1 for lines in pages for _, line_size in lines if line_size == size)
+    return size if titles <= len(pages) * SLIDE_TITLES_PER_PAGE else None
+
+
+def titles_first(places: list[float | None], is_title: list[bool]) -> list[int]:
+    """Reading order of one page: a slide title that was drawn after text lying below it moves up
+    in front of that text; everything else keeps pypdf's order (columns of code stay intact)."""
+    order: list[int] = []
+    for i in range(len(places)):
+        at = len(order)
+        if is_title[i] and places[i] is not None:
+            while at > 0:
+                j = order[at - 1]
+                if is_title[j] or places[j] is None or places[j] <= places[i]:
+                    break
+                at -= 1
+        order.insert(at, i)
+    return order
+
+
+def drop_repeated_slides(
+    blocks: list[FileBlock], headers: set[str] = frozenset()
+) -> list[FileBlock]:
+    """A slide shown again word for word ("Contents" before every part) is kept once; running
+    headers and footers (`headers`, as `header_mark` gives them) do not count."""
+    out: list[FileBlock] = []
+    seen: set[str] = set()
+    i = 0
+    while i < len(blocks):
+        end = i + 1
+        while end < len(blocks) and blocks[end].kind != "heading":
+            end += 1
+        part = blocks[i:end]
+        key = "|".join(
+            _fold(line)
+            for block in part
+            for line in block.text.split("\n")
+            if header_mark(line) not in headers
+        )
+        if blocks[i].kind == "heading" and len(part) > 1 and key in seen:
+            i = end
+            continue
+        seen.add(key)
+        out.extend(part)
+        i = end
+    return out
+
+
+def join_continued(blocks: list[FileBlock]) -> list[FileBlock]:
+    """Slides that go on under the same title ("1. KINH TẾ HỌC" on four slides, "… (tt)") are one
+    section: the repeated heading goes, its text stays."""
+    out: list[FileBlock] = []
+    last: dict[int, str] = {}
+    for block in blocks:
+        if block.kind == "heading":
+            key = _fold(_CONTINUED.sub("", block.text))
+            if last.get(block.level) == key:
+                continue
+            last = {level: text for level, text in last.items() if level < block.level}
+            last[block.level] = key
+        out.append(block)
+    return out
+
+
 def pdf_blocks(
-    pages: list[list[tuple[str, float, bool]]], outline: dict[tuple[int, str], int]
+    pages: list[list[tuple]], outline: dict[tuple[int, str], int]
 ) -> tuple[list[FileBlock], float]:
-    """Blocks and tree confidence from the sized lines of every page (pure, A13 step 2)."""
+    """Blocks and tree confidence from the sized lines of every page (pure, A13 step 2). A line is
+    (text, size, bold) or (text, size, bold, place down the page)."""
+    pages = [[line for line in lines if line[0].strip()] for lines in pages]
+    places = [[line[3] if len(line) > 3 else None for line in lines] for lines in pages]
     pages = undouble(
-        [
-            [(_GLYPH.sub("", clean_text(t)), size, bold) for t, size, bold in lines if t.strip()]
-            for lines in pages
-        ]
+        [[(_no_glyphs(clean_text(line[0])), line[1], line[2]) for line in lines] for lines in pages]
     )
     headers = running_headers([[text for text, _, _ in lines] for lines in pages])
     shown: set[str] = set()
-    kept: list[list[tuple[str, float, bool, bool]]] = []
-    for lines in pages:
+    kept: list[list[tuple[str, float, bool, bool, float | None]]] = []
+    for lines, where in zip(pages, places, strict=True):
         kept.append([])
         for i, (text, size, bold) in enumerate(lines):
-            mark = _PAGE_MARK.sub("#", text)
+            mark = header_mark(text)
             at_edge = i < EDGE_LINES or i >= len(lines) - EDGE_LINES
             is_header = mark in headers and (at_edge or _long(text))
             if is_header and mark in shown:
                 continue  # a running header is kept once
             if is_header:
                 shown.add(mark)
-            kept[-1].append((text, size, bold, is_header))
-    flat = [(t, s) for lines in kept for t, s, _, header in lines if not header]
+            if text.strip():
+                kept[-1].append((text, size, bold, is_header, where[i]))
+    flat = [(line[0], line[1]) for lines in kept for line in lines if not line[3]]
     body, sizes = heading_sizes(flat)
     level_of = {size: i + 1 for i, size in enumerate(sizes)}
     matched = sum(
-        (page_no, _fold(text)) in outline
+        (page_no, _fold(line[0])) in outline
         for page_no, lines in enumerate(kept, start=1)
-        for text, _, _, _ in lines
+        for line in lines
     )
     numbered = [numbered_level(text) for text, _ in flat]
     if matched >= 2:
@@ -308,6 +466,14 @@ def pdf_blocks(
         how, confidence = "number", NUMBERING
     else:
         how, confidence = "bold", BOLD_LINES
+    slides = None
+    if how == "size":
+        slides = slide_title_size(
+            [[(line[0], line[1]) for line in lines if not line[3]] for lines in kept], sizes
+        )
+    if slides is not None:  # only slide titles are headings; bullets of any size are text
+        level_of = {size: i + 1 for i, size in enumerate(s for s in sizes if s >= slides)}
+    sub_level = len(level_of) + 1  # "2.1. …" inside a slide
 
     def level(page_no: int, text: str, size: float, bold: bool) -> int:
         if len(text.split()) > MAX_HEADING_WORDS or QUESTION_START.match(text):
@@ -317,6 +483,8 @@ def pdf_blocks(
         if how == "outline":
             return outline.get((page_no, _fold(text)), 0)
         if how == "size":
+            if slides is not None and size not in level_of and numbered_level(text) >= 2:
+                return sub_level
             return level_of.get(size, 0)
         if how == "number":
             return numbered_level(text)
@@ -324,8 +492,11 @@ def pdf_blocks(
 
     blocks: list[FileBlock] = []
     for page_no, lines in enumerate(kept, start=1):
+        if slides is not None:
+            is_title = [not line[3] and line[1] in level_of for line in lines]
+            lines = [lines[i] for i in titles_first([line[4] for line in lines], is_title)]
         previous = None
-        for text, size, bold, is_header in lines:
+        for text, size, bold, is_header, _ in lines:
             found = 0 if is_header else level(page_no, text, size, bold)
             last = blocks[-1] if blocks else None
             wrapped = (  # a long title set on two lines
@@ -335,8 +506,11 @@ def pdf_blocks(
                 and last is not None
                 and len(last.text.split()) + len(text.split()) <= MAX_HEADING_WORDS
                 and not numbered_level(text)
+                and not _NUMBERED_TITLE.match(text)  # "2. …" and "3. …": two titles, not one
             )
-            if wrapped:
+            if wrapped and last.text == text:
+                pass  # a title printed twice, once a line (shadow text)
+            elif wrapped:
                 last.text = f"{last.text} {text}"
             elif found:
                 blocks.append(_heading(text, found, page_no))
@@ -345,7 +519,10 @@ def pdf_blocks(
             previous = (found, size)
     if not any(block.kind == "heading" for block in blocks):
         confidence = NO_HEADINGS
-    return merge_paragraphs(blocks), confidence
+    blocks = merge_paragraphs(blocks)
+    if slides is not None:
+        blocks = join_continued(drop_repeated_slides(blocks, headers))
+    return blocks, confidence
 
 
 # --- Plain text and Markdown -------------------------------------------------------------------
@@ -679,6 +856,17 @@ def _odf_structure(path: Path, slides: bool) -> tuple[list[FileBlock], float, li
 # --- One door ----------------------------------------------------------------------------------
 
 
+def blank_picture(blob: bytes) -> bool:
+    """A picture of (almost) one colour, like an empty frame of a slide: not worth an asset."""
+    try:
+        with Image.open(io.BytesIO(blob)) as image:
+            small = image.convert("L")
+            small.thumbnail((64, 64))
+            return ImageStat.Stat(small).stddev[0] < MIN_PICTURE_CONTRAST
+    except Exception:  # noqa: BLE001 - extract_page_images already checked it opens
+        return False
+
+
 def number_pages(blocks: list[FileBlock], pages: list[str]) -> None:
     """Give blocks the viewer's page numbers (files without real pages, like DOCX and TXT): each
     block is looked up from the previous one's page onwards; one not found stays with it."""
@@ -706,7 +894,7 @@ def read_structure(path: Path, file_type: str) -> tuple[FileStructure, list[Pict
         reader = PdfReader(str(path))
         sized = [_sized_lines(page) for page in reader.pages]
         blocks, confidence = pdf_blocks(sized, _outline_titles(reader))
-        pictures = extract_page_images(path, "pdf")
+        pictures = [pic for pic in extract_page_images(path, "pdf") if not blank_picture(pic[1])]
         for index, (page, _, _) in enumerate(pictures):  # after the text of their page
             after = [i for i, block in enumerate(blocks) if block.page <= page]
             place = after[-1] + 1 if after else 0

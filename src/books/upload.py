@@ -290,10 +290,11 @@ def _merged_content(target: AssetRow, pieces: list[AssetPiece], stem: str) -> tu
 
 
 def _compact_pieces(pieces: list[AssetPiece], limit: int = MAX_CONCISE_ASSETS) -> list[AssetPiece]:
-    """Group excess text pieces so large documents don't spam dozens of whiteboard cards."""
+    """Group excess text pieces so large documents don't spam dozens of whiteboard cards. Only
+    text counts: pictures and card sets of a slide deck never squeeze all its text into one."""
     text_pieces = [p for p in pieces if p.image is None and p.content.format == "text"]
     other_pieces = [p for p in pieces if not (p.image is None and p.content.format == "text")]
-    text_budget = max(1, limit - len(other_pieces))
+    text_budget = max(1, limit)
     if len(text_pieces) <= text_budget:
         return pieces
     group_size = (len(text_pieces) + text_budget - 1) // text_budget

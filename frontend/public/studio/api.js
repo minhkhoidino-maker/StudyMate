@@ -121,7 +121,7 @@
     return {
       id: courseSid(c.id),
       code: c.unsorted ? 'UNSORTED' : c.code,
-      name: c.unsorted ? 'Unsorted' : c.name,
+      name: c.unsorted ? tr('Unsorted', 'Chưa phân loại') : c.name,
       color: c.color,
       credits: c.unsorted ? 0 : c.credits,
       archived: c.archived,
@@ -304,6 +304,22 @@
     }
   };
 
+  /** Persist multi-wing (deck, bay, slot) placements to backend PATCH /books/shelf. */
+  api.persistShelf = function (booksList) {
+    api.saveShelf();
+    if (!api.live) return Promise.resolve(null);
+    const list = (booksList && booksList.length ? booksList : (SM().state.books || []))
+      .filter((b) => b && api.isReal(b.id) && b.bay !== undefined && b.slot !== undefined)
+      .map((b) => ({
+        book_id: api.num(b.id),
+        deck: Math.max(0, Math.min(11, Number(b.deck) || 0)),
+        bay: Math.max(0, Math.min(4, Number(b.bay) || 0)),
+        slot: Math.max(0, Math.min(4, Number(b.slot) || 0)),
+      }));
+    if (!list.length) return Promise.resolve(null);
+    return api.patch('/books/shelf', { placements: list }).catch(() => null);
+  };
+
   function mapBook(card) {
     const b = card.book;
     return {
@@ -320,14 +336,8 @@
       estMinutes: Math.round(card.minutes_left),
       theme: b.id % 6,
       sourceFile: '',
-      sharedMembers: [{ name: tr('You', 'Bạn'), role: 'Owner', online: true }].concat(
-        Array.from({ length: Math.max(0, card.members_count - 1) }, (_, i) => ({
-          name: tr('Member ', 'Thành viên ') + (i + 1),
-          role: 'Editor',
-          online: false,
-        }))
-      ),
-      shared: card.members_count > 1,
+      sharedMembers: [],
+      shared: false, // sharing Books was removed (2026-12-13)
       assets: [],
       arrows: [],
       _board: b.board || { positions: {}, clusters: [] },
@@ -335,8 +345,8 @@
     };
   }
 
-  function placeBooks(books) {
-    const saved = shelf();
+  function placeBooks(books, serverShelf) {
+    const saved = Object.assign({}, shelf(), serverShelf || {});
     const taken = new Set();
     books.forEach((b) => {
       const p = saved[b.id];
@@ -558,11 +568,18 @@
 
   api.reloadBooks = async function () {
     if (api.live && !syncing) await api.sync(); // keep unsaved whiteboard edits
-    const [cards, trash, files] = await Promise.all([
+    const [cards, trash, files, shelfLayout] = await Promise.all([
       api.get('/books/cards'),
       ok(api.get('/books?trash=true'), []),
       ok(api.get('/files'), []),
+      ok(api.get('/books/shelf'), null),
     ]);
+    const serverShelf = {};
+    if (shelfLayout && Array.isArray(shelfLayout.placements)) {
+      shelfLayout.placements.forEach((p) => {
+        serverShelf[sid(p.book_id)] = [Number(p.deck) || 0, Number(p.bay) || 0, Number(p.slot) || 0];
+      });
+    }
     // the newest kept file of each Book is its "source file" (whiteboard button)
     const fileOf = new Map();
     files.forEach((f) => {
@@ -576,9 +593,11 @@
       b.sourceFile = file ? file.name : tr('No source file', 'Không có tệp gốc');
       const was = old.get(b.id);
       if (was) {
-        b.deck = was.deck;
-        b.bay = was.bay;
-        b.slot = was.slot;
+        if (!serverShelf[b.id]) {
+          b.deck = was.deck;
+          b.bay = was.bay;
+          b.slot = was.slot;
+        }
         if (was._loaded) {
           b.assets = was.assets;
           b.arrows = was.arrows;
@@ -586,8 +605,9 @@
         }
       }
     });
-    placeBooks(books);
+    placeBooks(books, serverShelf);
     SM().state.books = books;
+    if (typeof SM().syncWingSwitcherDOM === 'function') SM().syncWingSwitcherDOM();
     books.forEach((b) => remember(b));
     SM().state.trashedBooks = (trash || [])
       .filter((b) => b.deleted_at)
@@ -837,17 +857,6 @@
       });
     return syncing;
   };
-  /** "Invite" in the share panel: the server needs the classmate's email (WP17). */
-  api.invite = function (book, who) {
-    if (!/@/.test(who)) {
-      toast(tr("Type your classmate's email", 'Hãy nhập email của bạn học'), false);
-      return;
-    }
-    api.run(api.post('/books/' + book.id + '/members', { email: who, role: 'editor' }), () =>
-      api.refresh(api.reloadBooks)
-    );
-  };
-
   /** The AI column's "accept": the server moves the note into the Text box (Text only). */
   api.acceptNote = async function (book, asset, noteId) {
     await api.sync();
@@ -874,6 +883,20 @@
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return d;
   }
+  /** The Monday of the week the Schedule calendar shows (weekOffset weeks from this one). */
+  api.weekOffset = 0;
+  function viewMonday() {
+    const d = monday();
+    d.setDate(d.getDate() + 7 * api.weekOffset);
+    return d;
+  }
+  api.viewMonday = viewMonday;
+  /** Show another week in the calendar: load its sessions and draw it again. */
+  api.setWeekOffset = async function (n) {
+    api.weekOffset = n;
+    await api.reloadMissions();
+    rerender();
+  };
   const CAL_KIND = { task: 'task', book: 'book', asset: 'book', lesson: 'book', review: 'review', weak_review: 'review', cram: 'review' };
 
   /** The calendar's blocks for this week (Mon = 0): study sessions and exams. v9 moves them in place. */
@@ -899,11 +922,12 @@
 
   api.reloadMissions = async function () {
     const today = new Date();
-    const mon = monday();
+    const mon = viewMonday(); // the calendar's week; today's missions come from the same list
+    const first = new Date(Math.min(mon.getTime(), monday().getTime()));
     const sun = new Date(mon.getTime() + 6 * 86400000);
     const end = new Date(Math.max(sun.getTime(), today.getTime() + 6 * 86400000));
     const [sessions, tasks, slots, plan] = await Promise.all([
-      ok(api.get('/sessions?start=' + localDay(mon) + '&end=' + localDay(end)), []),
+      ok(api.get('/sessions?start=' + localDay(first) + '&end=' + localDay(end)), []),
       api._tasks ? Promise.resolve(api._tasks) : ok(api.get('/tasks'), []),
       ok(api.get('/free-slots'), []),
       ok(api.get('/plans/current'), null),
@@ -918,6 +942,7 @@
     const all = sessions.map((s) => mapMission(s, tasks, books));
     api._sessions = sessions;
     api._slots = slots;
+    api._examTasks = tasks.filter((t) => t.type === 'exam' && t.status !== 'done');
     SM().state.allMissions = all;
     SM().state.missions = all.filter((m) => m.date === localDay(today));
     missionSnap.clear();
@@ -1087,7 +1112,7 @@
       await api.patch('/sessions/' + m.id, { status: m.status === 'pending' ? 'planned' : m.status });
       changed = true;
     }
-    const mon = monday();
+    const mon = viewMonday();
     for (const e of api.calEvents) {
       const key = JSON.stringify([e.day, e.start, e.dur]);
       if (!e._sid || calSnap.get(e.id) === key) continue;
@@ -1105,9 +1130,12 @@
 
   /** Today's exam for the schedule's exam card, if there is one. */
   api.examToday = function () {
-    const day = (new Date().getDay() + 6) % 7;
-    const e = api.calEvents.find((x) => x.kind === 'exam' && x.day === day);
-    return e ? { time: hhmm(e.start) + '–' + hhmm(e.start + e.dur), title: e.title, courseId: e.courseId } : null;
+    const today = localDay(new Date()); // from the tasks: the calendar may show another week
+    const t = (api._examTasks || []).find((x) => localDay(new Date(x.deadline)) === today);
+    if (!t) return null;
+    const at = new Date(t.deadline);
+    const start = at.getHours() + at.getMinutes() / 60;
+    return { time: hhmm(start) + '–' + hhmm(start + 1.5), title: t.title, courseId: courseSid(t.course_id) };
   };
 
   /** The replan banner: v9's own notice after a button press, else the newest replan note. */
@@ -2495,7 +2523,7 @@
       book.deck = pos.deck;
       book.bay = pos.bay;
       book.slot = pos.slot;
-      api.saveShelf();
+      api.persistShelf([book]);
     }
   }
 
@@ -2510,6 +2538,68 @@
       input.click();
     });
   }
+
+  /** The whiteboard's "picture" tool: pick a picture and add it to the Book as a real asset; the
+   * server reads its text (A03) right after the upload. Resolves to true when one was added. */
+  api.addPicture = function (book) {
+    if (!api.isReal(book.id)) return Promise.resolve(false);
+    return pickFile('image/png,image/jpeg,image/webp').then((file) => {
+      if (!file) return false;
+      return api.run(
+        (async () => {
+          const body = new FormData();
+          body.append('file', file);
+          body.append('mode', 'into_book');
+          body.append('book_id', api.num(book.id));
+          await req('POST', '/books/upload', body);
+          await api.loadBook(book.id);
+          rerender();
+          toast(tr('Reading the text in the picture…', 'Đang đọc chữ trong ảnh…'), false);
+          const again = (ms) => setTimeout(() => api.loadBook(book.id).then(rerender).catch(() => null), ms);
+          again(5000);
+          again(15000);
+          return true;
+        })()
+      );
+    });
+  };
+
+  const VIDEO_MAX_MB = 20; // the server's upload limit (MAX_FILE_MB)
+  /** A video file from the computer (MP4 or WEBM, up to 20 MB) → a video asset that plays from
+   * the server. `bookId` null = a new Book. Returns the upload reply, or null. */
+  api.uploadVideo = async function (file, bookId, title, courseId) {
+    if (!file) return null;
+    if (!/\.(mp4|webm)$/i.test(file.name)) {
+      toast(tr('Choose an MP4 or WEBM video', 'Hãy chọn video MP4 hoặc WEBM'), false);
+      return null;
+    }
+    if (file.size > VIDEO_MAX_MB * 1024 * 1024) {
+      toast(tr('This video is over ' + VIDEO_MAX_MB + ' MB. Upload it to YouTube or Drive and add the link instead.', 'Video lớn hơn ' + VIDEO_MAX_MB + ' MB. Hãy đưa lên YouTube hoặc Drive rồi thêm đường dẫn.'), false);
+      return null;
+    }
+    const body = new FormData();
+    body.append('file', file);
+    body.append('mode', bookId ? 'into_book' : 'new_book');
+    if (bookId) body.append('book_id', api.num(bookId));
+    else if (courseId) body.append('course_id', courseId);
+    const made = await req('POST', '/books/upload', body);
+    const name = (title || '').trim();
+    if (name && made.assets && made.assets[0]) await api.patch('/assets/' + made.assets[0].id, { title: name.slice(0, 200) });
+    return made;
+  };
+  /** The whiteboard's video box, "file" side: upload into this Book and show it. */
+  api.addVideoFile = function (book, file, title) {
+    if (!api.isReal(book.id)) return Promise.resolve(false);
+    return api.run(
+      (async () => {
+        const made = await api.uploadVideo(file, book.id, title);
+        if (!made) return false;
+        await api.loadBook(book.id);
+        rerender();
+        return true;
+      })()
+    );
+  };
 
   /** First visit of an empty account: what to do first, in v9's own dialog style. Shown once per
    * browser session until the student has a Course or a Book. */
@@ -2598,6 +2688,22 @@
     input.click();
   };
 
+  /** A readable name for a video link: "YouTube video aircAruvnKk", else the site and path. */
+  function videoName(url) {
+    try {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^www\.|^m\./, '');
+      const yt = host === 'youtu.be' ? u.pathname.slice(1) : /youtube\.com$/.test(host) ? u.searchParams.get('v') : null;
+      if (yt) return tr('YouTube video ', 'Video YouTube ') + yt;
+      const tail = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '').replace(/[-_]+/g, ' ').replace(/\.[a-z0-9]{2,4}$/i, '');
+      return tr('Video', 'Video') + ' · ' + host + (tail ? ' · ' + tail : '');
+    } catch (e) {
+      return tr('Video', 'Video');
+    }
+  }
+
+  api.videoName = videoName;
+
   /** The "Add material / Book" dialog (A13). Returns the new Book's title, or null. */
   api.ingest = async function (form, pos, courseId) {
     const course = api.num(courseId);
@@ -2623,16 +2729,37 @@
         if (form.deadline) patch.deadline = iso(form.deadline);
         await api.patch('/books/' + bookId, patch);
       }
+    } else if (form.tab === 'file' && fk === 'video' && form.videoSource === 'file') {
+      const file = await pickFile('video/mp4,video/webm,.mp4,.webm');
+      if (!file) return null;
+      const into = form.fileMode !== 'new_book' && form.targetBookId;
+      const made = await api.uploadVideo(file, into ? form.targetBookId : null, (form.bookTitle || '').trim(), course);
+      if (!made) return null;
+      bookId = made.book.id;
+      if (!into) {
+        const patch = { schedule: !!form.scheduled, deadline: form.deadline ? iso(form.deadline) : null };
+        if ((form.bookTitle || '').trim()) patch.name = form.bookTitle.trim().slice(0, 120);
+        await api.patch('/books/' + bookId, patch);
+      }
     } else if (form.tab === 'file' && fk === 'video' && (form.videoUrl || '').trim()) {
       const url = form.videoUrl.trim();
-      const book = await api.post('/books', {
-        name: url.replace(/^https?:\/\//, '').slice(0, 60),
-        course_id: course,
-        schedule: !!form.scheduled,
-        deadline: form.deadline ? iso(form.deadline) : null,
-      });
-      bookId = book.id;
-      await api.post('/books/' + bookId + '/assets', { title: 'Video', content: { format: 'video', url } });
+      if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(url)) {
+        toast(tr('Paste a full video link that starts with https://', 'Hãy dán đường dẫn video đầy đủ, bắt đầu bằng https://'), false);
+        return null;
+      }
+      const name = (form.bookTitle || '').trim() || videoName(url);
+      if (form.fileMode !== 'new_book' && form.targetBookId) {
+        bookId = api.num(form.targetBookId); // one more asset in a Book the student has
+      } else {
+        const book = await api.post('/books', {
+          name: name.slice(0, 120),
+          course_id: course,
+          schedule: !!form.scheduled,
+          deadline: form.deadline ? iso(form.deadline) : null,
+        });
+        bookId = book.id;
+      }
+      await api.post('/books/' + bookId + '/assets', { title: name.slice(0, 200), content: { format: 'video', url } });
     } else if (form.tab === 'file' && ['image', 'code', 'excel'].indexOf(fk) >= 0) {
       const accept = { image: 'image/*', code: '.py,.cpp,.c,.h,.hpp,.java,.js,.ts,.cs,.go,.rs,.sql,.txt,.md', excel: '.csv,text/csv' }[fk];
       const file = await pickFile(accept);
@@ -2647,13 +2774,23 @@
         bookId = book.id;
         await api.post('/books/' + bookId + '/assets/import-csv', { title: file.name, text: await file.text() });
       } else {
+        const into = fk === 'image' && form.fileMode !== 'new_book' && form.targetBookId;
         const body = new FormData();
         body.append('file', file);
-        body.append('mode', 'new_book');
-        if (course) body.append('course_id', course);
+        body.append('mode', into ? 'into_book' : 'new_book');
+        if (into) body.append('book_id', api.num(form.targetBookId));
+        else if (course) body.append('course_id', course);
         const made = await req('POST', '/books/upload', body);
         bookId = made.book.id;
-        await api.patch('/books/' + bookId, { schedule: !!form.scheduled, deadline: form.deadline ? iso(form.deadline) : null });
+        const name = (form.specialName || '').trim();
+        if (into) {
+          // the picture's own name, when the student gave one
+          if (name && made.assets && made.assets[0]) await api.patch('/assets/' + made.assets[0].id, { title: name.slice(0, 200) });
+        } else {
+          const patch = { schedule: !!form.scheduled, deadline: form.deadline ? iso(form.deadline) : null };
+          if (name) patch.name = name.slice(0, 120);
+          await api.patch('/books/' + bookId, patch);
+        }
         if (fk === 'image') {
           // the server reads the picture right after the upload (OCR, else AI): show the text once it is there
           toast(tr('Reading the text in the picture…', 'Đang đọc chữ trong ảnh…'), false);
@@ -2713,6 +2850,7 @@
       api.notSupported();
       return null;
     }
+    await api.reloadCourses(); // a Book sent to "Unsorted" may have just made that Course
     await api.reloadBooks();
     if (form.tab !== 'file' || form.fileMode === 'new_book') placeNew(bookId, pos);
     await api.reloadStars();
@@ -2851,10 +2989,10 @@
   let signInEl = null;
   function showSignIn() {
     if (signInEl) return;
-    // B01: before sign-in the app does not know the student's language yet; Vietnamese unless the
-    // last session on this browser was in English.
-    const lastLang = localStorage.getItem('sm-lang') || 'vi';
-    const vi = lastLang !== 'en';
+    // B01: before sign-in the app does not know the student's language yet; unless the
+    // last session on this browser was in Vietnamese, English is shown.
+    const lastLang = localStorage.getItem('sm-lang') || 'en';
+    const vi = lastLang === 'vi';
     const t = (en, v) => (vi ? v : en);
     signInEl = document.createElement('div');
     signInEl.className = 'sm-ac-modal-backdrop';

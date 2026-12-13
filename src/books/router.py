@@ -9,7 +9,6 @@ from src.books import (
     files,
     organize,
     service,
-    sharing,
     task_link,  # noqa: F401  registers the A06 retry job
 )
 from src.books import upload as upload_service
@@ -21,15 +20,13 @@ from src.models.schemas import (
     BookCard,
     BookCreate,
     BookGraph,
-    BookMember,
-    BookMemberCreate,
-    BookMemberUpdate,
     BookStatus,
     BookUpdate,
     BookUpload,
     CourseBookCreate,
-    MemberSchedule,
     OrganizeResult,
+    ShelfLayout,
+    ShelfLayoutUpdate,
     UploadMode,
 )
 from src.models.tables import BookRow, UserRow
@@ -81,7 +78,7 @@ def _read_pictures(bind, user_id: int, asset_ids: list[int]) -> None:
         user = db.get(UserRow, user_id)
         for asset_id in asset_ids:
             try:
-                ocr.read_asset(db, user, asset_id)
+                ocr.read_asset(db, user, asset_id, only_new=True)
             except Exception:  # noqa: BLE001 - the job tries again later
                 db.rollback()
 
@@ -120,6 +117,25 @@ def list_book_cards(
     """Book cards for the Dashboard and a Course's Books tab (BOOK)."""
     books = service.list_books(db, user, course_id, sort=sort)
     return [service.book_card(db, user, b) for b in books]
+
+
+@router.get("/books/shelf", response_model=ShelfLayout)
+def get_books_shelf(
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> ShelfLayout:
+    """Multi-wing 3D bookshelf placements for the student's visible Books (BOOK)."""
+    return service.get_shelf_layout(db, user)
+
+
+@router.patch("/books/shelf", response_model=ShelfLayout)
+def update_books_shelf(
+    body: ShelfLayoutUpdate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> ShelfLayout:
+    """Persist moves or swaps of Books across bays and Gallery Wings (BOOK)."""
+    return service.update_shelf_layout(db, user, body)
 
 
 @router.get("/books/{book_id}", response_model=Book)
@@ -201,57 +217,3 @@ def book_graph(
 ) -> BookGraph:
     """The Book's graph view: assets with positions, groups, key terms, and arrows (A02, WP13)."""
     return organize.graph(db, user, book_id)
-
-
-@router.get("/books/{book_id}/members", response_model=list[BookMember])
-def list_members(
-    book_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
-) -> list[BookMember]:
-    """The owner first, then the members, oldest first (sharing, WP17)."""
-    return sharing.members(db, user, book_id)
-
-
-@router.post("/books/{book_id}/members", response_model=BookMember, status_code=201)
-def invite_member(
-    book_id: int,
-    body: BookMemberCreate,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> BookMember:
-    """The owner shares the Book with a classmate by email (sharing, WP17)."""
-    return sharing.invite(db, user, book_id, body)
-
-
-@router.patch("/books/{book_id}/members/{member_user_id}", response_model=BookMember)
-def set_member_role(
-    book_id: int,
-    member_user_id: int,
-    body: BookMemberUpdate,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> BookMember:
-    """The owner makes a member an editor or a viewer (sharing, WP17)."""
-    return sharing.set_role(db, user, book_id, member_user_id, body.role)
-
-
-@router.delete("/books/{book_id}/members/{member_user_id}", status_code=204)
-def remove_member(
-    book_id: int,
-    member_user_id: int,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> None:
-    """The owner removes a member, or a member leaves; the owner leaving hands the Book to the
-    longest-standing editor (sharing, WP17)."""
-    sharing.remove(db, user, book_id, member_user_id)
-
-
-@router.put("/books/{book_id}/my-schedule", response_model=BookMember)
-def set_my_schedule(
-    book_id: int,
-    body: MemberSchedule,
-    user: UserRow = Depends(writable_user),
-    db: Session = Depends(get_db),
-) -> BookMember:
-    """Each member chooses whether to schedule a shared Book for themself (sharing, WP17)."""
-    return sharing.set_my_schedule(db, user, book_id, body.schedule)

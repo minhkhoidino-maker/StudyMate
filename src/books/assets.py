@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from src.books import live, measuring, organize
+from src.books import measuring, organize
 from src.books.service import follow_plan, get_book_for
 from src.core import jobs
 from src.core.errors import AppError
@@ -181,7 +181,6 @@ def create_asset(
     if commit:
         organize.place_new(db, asset)  # A02: its arrows and a place next to its neighbour
         db.commit()
-        live.publish(book.id, {"type": "asset_added", "asset_id": asset.id, "by": user.id})
         follow_plan(db, user, book, asset)
     return asset
 
@@ -206,15 +205,10 @@ def update_asset(
     asset_id: int,
     body: AssetUpdate,
     changed_by: ChangedBy = ChangedBy.user,
-    live_save: bool = False,
 ) -> AssetRow:
     """Edit an asset; a change of title or content saves a new version (Asset note). The format
-    cannot change (make a new asset instead). While a classmate holds the asset's live lock,
-    another member's edit is refused (409 ASSET_LOCKED, WP18); `live_save` = the merged text of
-    a live session, which needs no lock."""
+    cannot change (make a new asset instead)."""
     asset = get_asset_for(db, user, asset_id, "edit")
-    if not live_save and ({"title", "content"} & body.model_fields_set):
-        live.check_edit(asset.book_id, asset.id, user.id)
     changes = body.model_dump(exclude_unset=True, exclude={"editing_seconds"})
     if "content" in changes and body.content is not None:
         if body.content.format != asset.format:
@@ -239,9 +233,6 @@ def update_asset(
     elif "user_rating" in changes:
         measuring.blend_again(db, asset)
     db.commit()
-    if new_version:
-        live.publish(asset.book_id, {"type": "asset_changed", "asset_id": asset.id,
-                                     "version": asset.version, "by": user.id})  # fmt: skip
     if _planned(asset) != planned:
         follow_plan(db, user, db.get(BookRow, asset.book_id), asset)
     return asset
@@ -258,7 +249,6 @@ def trash_asset(db: Session, user: UserRow, asset_id: int) -> None:
     asset = get_asset_for(db, user, asset_id, "edit")
     asset.deleted_at = utcnow()
     db.commit()
-    live.publish(asset.book_id, {"type": "asset_trashed", "asset_id": asset.id, "by": user.id})
     follow_plan(db, user, db.get(BookRow, asset.book_id), asset)
 
 
@@ -267,7 +257,6 @@ def restore_asset(db: Session, user: UserRow, asset_id: int) -> AssetRow:
     asset = get_asset_for(db, user, asset_id, "edit", include_deleted=True)
     asset.deleted_at = None
     db.commit()
-    live.publish(asset.book_id, {"type": "asset_added", "asset_id": asset.id, "by": user.id})
     follow_plan(db, user, db.get(BookRow, asset.book_id), asset)
     return asset
 

@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from src.books.sharing import visible_book_ids
+from src.books.access import visible_book_ids
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import utcnow

@@ -187,9 +187,6 @@ def delete_account(db: Session, user: UserRow, confirm: str) -> None:
     """Delete the user, their files on disk, index entries and logs (ACC-10, R7)."""
     if confirm != "DELETE":
         raise AppError("VALIDATION_ERROR", 'Type "DELETE" to confirm', 422)
-    from src.books.sharing import before_account_delete
-
-    before_account_delete(db, user)  # WP17: shared Books pass to their longest-standing editor
     # files, the text read from photos and FTS rows are not covered by foreign-key cascades
     delete_user_files(db, user.id)
     # the red-team log keeps user_id SET NULL; the lead decided it goes with the account (BUG-07)

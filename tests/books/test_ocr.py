@@ -163,3 +163,93 @@ def test_only_picture_assets_are_read(signed_in: TestClient) -> None:
     body = {"title": "T", "content": {"format": "text", "markdown": "hello"}}
     asset = signed_in.post(f"{API}/books/{book}/assets", json=body).json()["id"]
     assert signed_in.post(f"{API}/assets/{asset}/read").status_code == 422
+
+
+# --- Two reads of one picture at once (the 2026-12-13 UNIQUE asset_versions crash) -------------
+
+
+class _SecondReader(FakePaddle):
+    """An engine that, the first time it reads, lets something else touch the same asset, as the
+    upload's background read and the lazy job do when they meet."""
+
+    def __init__(self, lines, meanwhile):
+        super().__init__(lines)
+        self.meanwhile = meanwhile
+
+    def predict(self, image):
+        meanwhile, self.meanwhile = self.meanwhile, None
+        if meanwhile:
+            meanwhile()
+        return super().predict(image)
+
+
+def _unread_picture(client: TestClient, monkeypatch) -> int:
+    """A picture the upload did not read yet (its background read is switched off)."""
+    from src.books import router
+
+    monkeypatch.setattr(router, "_read_pictures", lambda *args: None)
+    return _picture(client)["id"]
+
+
+def _versions(asset_id: int) -> list[int]:
+    from sqlalchemy import select
+
+    from src.models.tables import AssetVersionRow
+
+    with Session(engine) as db:
+        query = select(AssetVersionRow.version).where(AssetVersionRow.asset_id == asset_id)
+        return sorted(db.scalars(query))
+
+
+def test_the_job_skips_a_picture_the_upload_is_reading(signed_in: TestClient, monkeypatch) -> None:
+    from src.core import jobs
+
+    asset_id = _unread_picture(signed_in, monkeypatch)
+
+    def job_runs_meanwhile() -> None:
+        with Session(engine) as other:
+            assert "a03_read_images" in jobs.run_due(other, other.query(UserRow).one())
+
+    ocr.use_engines({"paddle": _SecondReader([_line("Stack is last in first out", 10, 10)],
+                                             job_runs_meanwhile)})  # fmt: skip
+    with Session(engine) as db:
+        ocr.read_asset(db, db.query(UserRow).one(), asset_id, only_new=True)
+    assert _versions(asset_id) == [1, 2]
+    content = signed_in.get(f"{API}/assets/{asset_id}").json()["content"]
+    assert content["ocr_text"] == "Stack is last in first out"
+
+
+def test_a_read_saves_after_another_change_of_the_same_asset(
+    signed_in: TestClient, monkeypatch
+) -> None:
+    from src.books.assets import update_asset
+    from src.models.schemas import AssetUpdate
+
+    asset_id = _unread_picture(signed_in, monkeypatch)
+
+    def renamed_meanwhile() -> None:
+        with Session(engine) as other:
+            user = other.query(UserRow).one()
+            update_asset(other, user, asset_id, AssetUpdate(title="Whiteboard"))
+
+    ocr.use_engines({"paddle": _SecondReader([_line("Heap keeps the smallest on top", 10, 10)],
+                                             renamed_meanwhile)})  # fmt: skip
+    res = signed_in.post(f"{API}/assets/{asset_id}/read")
+    assert res.status_code == 200, res.text
+    assert res.json()["version"] == 3 and res.json()["title"] == "Whiteboard"
+    assert res.json()["content"]["ocr_text"] == "Heap keeps the smallest on top"
+    assert _versions(asset_id) == [1, 2, 3]
+
+
+def test_the_job_does_not_read_a_picture_twice(signed_in: TestClient, monkeypatch) -> None:
+    asset_id = _unread_picture(signed_in, monkeypatch)
+
+    def read_meanwhile() -> None:
+        with Session(engine) as other:
+            ocr.read_asset(other, other.query(UserRow).one(), asset_id)
+
+    ocr.use_engines({"paddle": _SecondReader([_line("Graphs have nodes and edges", 10, 10)],
+                                             read_meanwhile)})  # fmt: skip
+    with Session(engine) as db:
+        ocr.read_asset(db, db.query(UserRow).one(), asset_id, only_new=True)
+    assert _versions(asset_id) == [1, 2]  # the job saw it was read and saved nothing

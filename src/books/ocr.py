@@ -427,36 +427,77 @@ def _ask_ai(db, user, data: bytes, mime: str, kind: str, found: dict):
     )
 
 
-def read_asset(db, user, asset_id: int):
+_reading: set[int] = set()  # picture assets being read right now in this server
+_reading_lock = threading.Lock()
+
+
+def _read(content: dict | None) -> bool:
+    return bool((content or {}).get("read_by") or (content or {}).get("unreadable"))
+
+
+def read_asset(db, user, asset_id: int, only_new: bool = False):
     """Read an image asset now: OCR first, AI only when needed; the result is saved as a new
-    version of the asset (A03). Commits."""
-    from src.books.assets import get_asset_for, update_asset
-    from src.models.schemas import AssetUpdate, ChangedBy, ImageContent
+    version of the asset (A03). Commits. `only_new` (the upload's read and the lazy job): skip
+    a picture that is already read or being read, so the two never save the same version."""
+    from src.books.assets import get_asset_for
 
     asset = get_asset_for(db, user, asset_id, "edit")
     if asset.format != "image":
         from src.core.errors import AppError
 
         raise AppError("VALIDATION_ERROR", "Only picture assets are read", 422)
+    if only_new and _read(asset.content):
+        return asset
+    with _reading_lock:
+        if only_new and asset_id in _reading:
+            return asset
+        _reading.add(asset_id)
+    try:
+        return _read_and_save(db, user, asset, only_new)
+    finally:
+        with _reading_lock:
+            _reading.discard(asset_id)
+
+
+def _read_and_save(db, user, asset, only_new: bool):
+    """The slow part of `read_asset`: read the picture, then save the reading onto the asset as
+    it is now (someone may have saved a version meanwhile; then try once more)."""
+    from sqlalchemy.exc import IntegrityError
+
+    from src.books.assets import update_asset
+    from src.models.schemas import AssetUpdate, ChangedBy, ImageContent
+
     data, mime = _file(db, asset)
-    content = dict(asset.content or {})
     if data is None:
-        content.update(read_by=None, unreadable=True)
+        reading = {"read_by": None, "unreadable": True}
     else:
         found = read(data)
         decision = _ask_ai(db, user, data, mime, found["image_type"], found)
         text = decision.result or ""
         by_ai = decision.used_ai
-        content.update(
-            ocr_text=text[:100_000],
-            diagram_lines=[] if by_ai else found["diagram_lines"][:500],
-            image_type=found["image_type"],
-            read_by="ai" if by_ai else "ocr",
-            read_confidence=found["confidence"],
-            unreadable=not text.strip() and bool(found["reasons"]),
-        )
-    body = AssetUpdate(content=ImageContent.model_validate(content))
-    return update_asset(db, user, asset.id, body, changed_by=ChangedBy.algorithm, live_save=True)
+        reading = {
+            "ocr_text": text[:100_000],
+            "diagram_lines": [] if by_ai else found["diagram_lines"][:500],
+            "image_type": found["image_type"],
+            "read_by": "ai" if by_ai else "ocr",
+            "read_confidence": found["confidence"],
+            "unreadable": not text.strip() and bool(found["reasons"]),
+        }
+    for attempt in (1, 2):
+        db.refresh(asset)  # the row as it is now, not as it was before the slow read
+        if only_new and _read(asset.content):
+            return asset  # another reader finished first
+        content = ImageContent.model_validate({**(asset.content or {}), **reading})
+        try:
+            return update_asset(
+                db, user, asset.id, AssetUpdate(content=content),
+                changed_by=ChangedBy.algorithm,
+            )  # fmt: skip
+        except IntegrityError:  # the same version number was saved by someone else
+            db.rollback()
+            if attempt == 2:
+                raise
+    return asset
 
 
 def _register_job() -> None:
@@ -483,7 +524,7 @@ def _register_job() -> None:
             and (r.content or {}).get("file_id")
         ][:READ_PER_RUN]  # fmt: skip
         for row in waiting:
-            read_asset(db, user, row.id)
+            read_asset(db, user, row.id, only_new=True)
 
 
 _register_job()
