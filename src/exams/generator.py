@@ -85,13 +85,18 @@ def _is_term(term: str) -> bool:
     return bool(words and len(words) <= MAX_TERM_WORDS and key_words(term))
 
 
+_PRIVATE = re.compile(r"[\ue000-\uf8ff]")
+
+
 class _Hidden:
     """Formulas and code out of the way while terms are searched: a blank inside `$\\langle x$`
     is no question. Each becomes one character without meaning and comes back at the end."""
 
     def __init__(self, text: str):
         self.parts: list[str] = []
-        self.text = _HIDDEN.sub(self._hide, text)
+        # A PDF icon font can leave private characters of its own: drop them, or `back` would look
+        # them up in `parts` (B05, IndexError in POST /quiz).
+        self.text = _HIDDEN.sub(self._hide, _PRIVATE.sub("", text))
 
     def _hide(self, match: re.Match[str]) -> str:
         if len(self.parts) >= 6000:  # as many as there are private characters
@@ -100,7 +105,11 @@ class _Hidden:
         return chr(0xE000 + len(self.parts) - 1)
 
     def back(self, text: str) -> str:
-        return re.sub(r"[\ue000-\uf8ff]", lambda m: self.parts[ord(m[0]) - 0xE000], text)
+        return _PRIVATE.sub(self._part, text)
+
+    def _part(self, match: re.Match[str]) -> str:
+        index = ord(match[0]) - 0xE000
+        return self.parts[index] if index < len(self.parts) else ""
 
 
 # Words that follow a term without being part of it: "ánh sáng để làm", "derivative of"

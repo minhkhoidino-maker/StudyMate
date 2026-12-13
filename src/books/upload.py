@@ -66,6 +66,7 @@ from src.safeguards.source_tag import source_tag
 
 MAX_OUTLINE_CHARS = 24_000  # a longer outline is not sent to AI; the algorithm's cut stays
 MAX_COURSE_PREFACE = 40  # words before the first chapter that do not need their own asset
+MAX_PIECES = 500  # SplitProposal holds at most this many pieces
 MERGE_FIELDS = {"quiz": "items", "flashcard": "cards", "links": "links"}
 _EXTENSION_OF = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 
@@ -96,6 +97,13 @@ def choose_cut(
     pieces = build_pieces(ready, spans, name)
     confidence = file_confidence(pieces)
     shown = outline(ready.blocks, spans)
+    if len(spans) > MAX_PIECES:  # B04: a huge one-line file used to end in a 500
+        raise AppError(
+            "VALIDATION_ERROR",
+            f"This file is too long: it would make {len(spans)} parts and the limit is "
+            f"{MAX_PIECES}. Split it into smaller files",
+            422,
+        )
     own = SplitProposal(pieces=[SplitPiece(first_block=start) for start, _ in spans] or [_FIRST])
 
     def ask(client: LLMClient) -> SplitProposal:

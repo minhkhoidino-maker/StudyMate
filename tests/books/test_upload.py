@@ -339,3 +339,13 @@ def test_an_empty_course_or_someone_elses_course_is_refused(signed_in: TestClien
     body = {"title": "x", "markdown": COURSE, "course_id": course}
     assert other_client(signed_in).post(url, json=body).status_code == 404
     assert count(BookRow) == 0
+
+
+def test_a_file_with_too_many_parts_is_refused_not_a_500(signed_in, monkeypatch) -> None:
+    """B04 (2026-12-13 test run): a 13 MB one-line file made 5680 parts and crashed the upload."""
+    from src.books import upload as upload_module
+
+    monkeypatch.setattr(upload_module, "MAX_PIECES", 1)
+    res = upload(signed_in, "dai.md", TWO_CHAPTERS)
+    assert res.status_code == 422, res.text
+    assert "too long" in res.json()["error"]["message"]

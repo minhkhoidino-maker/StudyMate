@@ -46,6 +46,7 @@
       height: 680px;
       border-radius: 18px;
       overflow: hidden;
+      overflow: clip; /* B17, B21: "hidden" still lets focus and scrollIntoView slide the page sideways */
       background: #EDE2D5;
       border: 1px solid #D5C1AC;
       display: flex;
@@ -4159,10 +4160,33 @@
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      const newCourse = { id: uid('c'), code: (form.elements.code.value || 'NEW').trim().toUpperCase(), name: (form.elements.name.value || 'New Course').trim(), color: form.elements.color.value || '#E86F24', credits: Math.max(0, Number(form.elements.credits.value) || 3), archived: false, readiness: 20, nextExamDays: Math.max(1, Number(form.elements.nextExamDays.value) || 14) };
-      if (window.SMApi && window.SMApi.live) { window.SMApi.save.newCourse(newCourse).then(function (id) { if (id) { SM.state.activeCourseId = id; safeRerender(SM); } }); }
+      // B02: blank or repeated codes are caught here, and a live course shows only once saved.
+      const code = (form.elements.code.value || '').trim().replace(/\s+/g, ' ').toUpperCase();
+      const name = (form.elements.name.value || '').trim().replace(/\s+/g, ' ');
+      const say = function (msg) {
+        let el = form.querySelector('[data-tt-error]');
+        if (!el) { el = document.createElement('div'); el.setAttribute('data-tt-error', ''); el.setAttribute('role', 'alert'); el.style.cssText = 'color:#A33A1A;font-size:13px;margin-top:8px;'; form.appendChild(el); }
+        el.textContent = msg;
+      };
+      if (!code || !name) { say(tr(SM, 'Enter a course code and a course name.', 'Hãy nhập mã môn và tên môn.')); return; }
+      const key = function (s) { return String(s || '').replace(/\s+/g, '').toUpperCase(); };
+      if ((SM.state.courses || []).some(function (c) { return key(c.code) === key(code); })) { say(tr(SM, 'You already have a course with the code ' + code + '.', 'Bạn đã có môn mã ' + code + '.')); return; }
+      const newCourse = { id: uid('c'), code: code, name: name, color: form.elements.color.value || '#E86F24', credits: Math.max(0, Number(form.elements.credits.value) || 3), archived: false, readiness: 20, nextExamDays: Math.max(1, Number(form.elements.nextExamDays.value) || 14) };
+      const made = tr(SM, 'Created the course "' + newCourse.code + ' · ' + newCourse.name + '".', 'Đã tạo môn "' + newCourse.code + ' · ' + newCourse.name + '".');
+      if (window.SMApi && window.SMApi.live) {
+        const submit = form.querySelector('button[type=submit]');
+        submit.disabled = true;
+        window.SMApi.save.newCourse(newCourse).then(function (id) {
+          submit.disabled = false;
+          if (!id) { say(tr(SM, 'The course was not saved. Check the fields and try again.', 'Chưa lưu được môn. Kiểm tra lại các ô rồi thử lại.')); return; }
+          SM.state.activeCourseId = id; uiState.activeCourseTab = 'books';
+          safeNotify(SM, made, 'success');
+          close(); safeRerender(SM);
+        });
+        return;
+      }
       SM.state.courses.push(newCourse); SM.state.activeCourseId = newCourse.id; uiState.activeCourseTab = 'books';
-      safeNotify(SM, tr(SM, 'Imported timetable & created "' + newCourse.code + ' · ' + newCourse.name + '".', 'Đã nhập thời khóa biểu & tạo môn "' + newCourse.name + '".'), 'success');
+      safeNotify(SM, made, 'success');
       close(); safeRerender(SM);
     });
     document.body.appendChild(overlay);
@@ -6741,6 +6765,19 @@
     `;
   }
 
+  /** Work the last plan could not fit before its deadline (SCH-05, B10): stays on screen. */
+  function renderShortfallBanner(SM) {
+    const short = (SM.state && SM.state.planShortfalls) || [];
+    if (!short.length) return '';
+    const items = short
+      .map((s) => '“' + esc(s.title) + '” ' + esc(t(SM, 'is ' + s.hours + ' h short', 'thiếu ' + s.hours + ' giờ')))
+      .join(' · ');
+    return `<div class="sm-sch-card" role="alert" style="margin-bottom:12px;padding:12px 14px;border:1px solid #E8B04A;background:#FFF6E0;color:#7A4A00;">
+        <strong>${esc(t(SM, 'Not enough time before the deadline:', 'Không kịp hạn:'))}</strong> ${items}.
+        <div class="sm-sch-sub" style="margin-top:4px;color:#7A4A00;">${esc(t(SM, 'Add free time, drop a rest day, lower the hours, or open "Deadline rescue".', 'Thêm giờ rảnh, bớt ngày nghỉ, giảm số giờ của bài, hoặc bấm "Cứu Deadline".'))}</div>
+      </div>`;
+  }
+
   function renderTodayTab(SM) {
     const state = SM.state || {};
     const missions = state.missions || [];
@@ -6824,6 +6861,7 @@
         : '';
 
     return `
+      ${renderShortfallBanner(SM)}
       <div class="sm-sch-grid">
         <div>
           <div class="sm-sch-section-head">
@@ -7058,6 +7096,7 @@
       : `<div class="sm-sch-sub" style="margin-top:10px;">${esc(t(SM, 'Drag any study session to move it to a new day or time slot, or click a block to inspect or lock it.', 'Kéo bất kỳ phiên học nào để chuyển sang ngày hoặc khung giờ mới, hoặc nhấn vào khối để xem chi tiết hay khóa cố định.'))}</div>`;
 
     return `
+      ${renderShortfallBanner(SM)}
       <div class="sm-sch-cal-bar">
         <div class="sm-sch-tabs">
           <button class="sm-sch-tab ${ui.calView === 'week' ? 'active' : ''}" data-act="cal-view-week">${esc(t(SM, 'Week', 'Tuần'))}</button>
@@ -9269,6 +9308,19 @@
     @media (max-width: 980px) {
       .lm-root {
         flex-direction: column;
+        height: auto; /* B18: stacked, the reader gets its own height and the page scrolls */
+      }
+      .lm-stage {
+        flex: none;
+        max-height: none;
+      }
+      .lm-stage-body,
+      .lm-stage-main {
+        overflow: visible;
+      }
+      .lm-reader-main {
+        overflow-y: visible;
+        min-height: 320px;
       }
       .lm-sidebar {
         width: 100%;
@@ -17350,7 +17402,7 @@
             <div class="sm-bt-attached-row" data-role="bt-attached-row"></div>
             <div class="sm-bt-attach-slot" data-role="bt-attach-slot"></div>
             <form class="sm-bt-input-row" data-role="bt-form">
-              <input type="text" class="sm-bt-input" placeholder="Ask Butler or type a command…" autocomplete="off" />
+              <input type="text" class="sm-bt-input" placeholder="Ask Butler or type a command…" autocomplete="off" maxlength="4000" />
               <button type="submit" class="sm-bt-send-btn" title="Send">${ICONS.send}</button>
             </form>
           </div>
@@ -17950,7 +18002,7 @@
               </div>` : ''}
             ${runtime.attachOpen ? renderAttachPickerHTML(SM, chat) : ''}
             <form class="sm-bt-input-row" data-role="cf-form">
-              <input type="text" class="sm-bt-input" placeholder="Ask Butler, confirm a plan in your own words, or test a command…" value="${esc(draftVal)}" autocomplete="off" />
+              <input type="text" class="sm-bt-input" placeholder="Ask Butler, confirm a plan in your own words, or test a command…" value="${esc(draftVal)}" autocomplete="off" maxlength="4000" />
               <button type="submit" class="sm-bt-send-btn" title="Send">${ICONS.send}</button>
             </form>
           </div>
@@ -18711,7 +18763,9 @@
       flex-direction: column;
       gap: 3px;
       max-width: 94%;
+      min-width: 0;
     }
+    .sm-bt-bubble { overflow-wrap: anywhere; } /* B17: a long word must not push the page sideways */
     .sm-bt-msg-user { align-self: flex-end; align-items: flex-end; }
     .sm-bt-msg-butler { align-self: flex-start; align-items: flex-start; width: 100%; }
 
@@ -19356,6 +19410,7 @@
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 67;
     }
+    .sm-drawer:not(.is-open) { visibility: hidden; transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.22s; }
     .sm-drawer.is-open { transform: translateX(0); }
     .sm-drawer-head {
       display: flex;

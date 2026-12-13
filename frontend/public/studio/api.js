@@ -771,17 +771,35 @@
   const calSnap = new Map();
   const missionSnap = new Map();
 
+  /** Tasks and Books the plan could not fit, with the hours missing (SCH-05, R45; B10). */
+  function shortfallsOf(plan, tasks, books) {
+    if (!plan) return [];
+    const round = (h) => Math.round(h * 10) / 10;
+    const out = [];
+    Object.entries(plan.shortfalls || {}).forEach(([id, h]) => {
+      const task = tasks.find((x) => String(x.id) === String(id));
+      if (h > 0) out.push({ title: task ? task.title : tr('Task ', 'Bài ') + id, hours: round(h) });
+    });
+    Object.entries(plan.book_shortfalls || {}).forEach(([id, h]) => {
+      const book = books.find((x) => String(x.id) === String(id));
+      if (h > 0) out.push({ title: book ? book.title : tr('Book ', 'Sổ ') + id, hours: round(h) });
+    });
+    return out;
+  }
+
   api.reloadMissions = async function () {
     const today = new Date();
     const mon = monday();
     const sun = new Date(mon.getTime() + 6 * 86400000);
     const end = new Date(Math.max(sun.getTime(), today.getTime() + 6 * 86400000));
-    const [sessions, tasks, slots] = await Promise.all([
+    const [sessions, tasks, slots, plan] = await Promise.all([
       ok(api.get('/sessions?start=' + localDay(mon) + '&end=' + localDay(end)), []),
       api._tasks ? Promise.resolve(api._tasks) : ok(api.get('/tasks'), []),
       ok(api.get('/free-slots'), []),
+      ok(api.get('/plans/current'), null),
     ]);
     const books = SM().state.books || [];
+    SM().state.planShortfalls = shortfallsOf(plan, tasks, books);
     const all = sessions.map((s) => mapMission(s, tasks, books));
     api._sessions = sessions;
     SM().state.allMissions = all;
@@ -1164,6 +1182,9 @@
     const scorePct = Math.round((reviewed.reduce((s, r) => s + r.earnedRatio, 0) / Math.max(1, reviewed.length)) * 100);
     const weak = (result.topic_scores || []).slice().sort((x, y) => x.correct / x.total - y.correct / y.total)[0];
     const weakTopic = weak && weak.correct < weak.total ? weak.topic : null;
+    // Stars for this exam only: read them before the wrong-answers card is saved (B15).
+    await api.reloadStars();
+    const starsEarned = Math.max(0, (SM().state.starsToday || 0) - starsBefore);
     let pushedAssetTitle = null;
     if (settings && settings.autoMistakeAssets && reviewed.some((r) => r.status !== 'correct')) {
       const made = await api
@@ -1182,7 +1203,7 @@
       targetStars: ex.targetStars,
       starValue: ex.starValue,
       scorePct,
-      starsEarned: Math.max(0, (SM().state.starsToday || 0) - starsBefore),
+      starsEarned,
       feltDifficulty: null,
       detectedWeakTopic: weakTopic || (reviewed[0] ? reviewed[0].q.topic : ''),
       pushedAssetTitle,
@@ -2006,8 +2027,22 @@
   }
 
   /** One Butler turn. `refresh` redraws the chat panes. */
+  const BUTLER_MAX_CHARS = 4000; // the server's limit on one message
   api.butler = async function (chat, text, page, refresh) {
-    const reply = await api.post('/butler', { text, conversation_id: chat._convId || null, page: page || null });
+    const redraw = () => (refresh ? refresh() : rerender());
+    if (String(text || '').length > BUTLER_MAX_CHARS) {
+      butlerMsg(chat, { text: tr('That message is too long (' + text.length + ' characters, at most ' + BUTLER_MAX_CHARS + '). Send it in parts, or add it to a Book as a file.', 'Tin nhắn quá dài (' + text.length + ' ký tự, tối đa ' + BUTLER_MAX_CHARS + '). Hãy gửi từng phần, hoặc đưa nó vào Sổ dưới dạng tệp.') });
+      redraw();
+      return;
+    }
+    let reply;
+    try {
+      reply = await api.post('/butler', { text, conversation_id: chat._convId || null, page: page || null });
+    } catch (err) {
+      butlerMsg(chat, { text: tr('The message was not sent: ', 'Chưa gửi được tin nhắn: ') + ((err && err.message) || '') });
+      redraw();
+      return;
+    }
     if (reply.conversation_id) chat._convId = reply.conversation_id;
     await showReply(chat, reply, refresh);
   };
@@ -2148,6 +2183,12 @@
       const plan = await api.post('/plans/generate', {});
       await api.refresh(api.reloadMissions, api.reloadProgress);
       const n = plan && plan.sessions ? plan.sessions.length : 0;
+      const short = SM().state.planShortfalls || [];
+      if (n && short.length) {
+        const list = short.map((s) => '“' + s.title + '” ' + tr(s.hours + ' h short', 'thiếu ' + s.hours + ' giờ')).join(', ');
+        toast(tr('Plan made: ' + n + ' sessions, but not everything fits: ' + list + '.', 'Đã xếp ' + n + ' phiên, nhưng không kịp hết: ' + list + '.'), false);
+        return plan;
+      }
       toast(n ? tr('Plan made: ' + n + ' study sessions.', 'Đã xếp lịch: ' + n + ' phiên học.') : tr('Nothing to plan yet: add a task with a deadline or a Book to the schedule.', 'Chưa có gì để xếp: hãy thêm bài tập có hạn nộp hoặc đưa một Sổ vào lịch.'), false);
       return plan;
     })());
