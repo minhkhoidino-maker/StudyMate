@@ -42,9 +42,9 @@ def _text(row: Any) -> str:
 
 
 def _identity(row: Any) -> str:
-    """The text used to find copies; a photo or a video is also told apart by its file."""
+    """The text used to find copies; a photo, video or file is also told apart by its file."""
     content = row.content or {}
-    mark = content.get("file_id") if content.get("format") in ("image", "video") else None
+    mark = content.get("file_id") if content.get("format") in ("image", "video", "file") else None
     return f"{_text(row)} file{mark} id{mark}" if mark else _text(row)
 
 
@@ -59,7 +59,7 @@ def _peers(db: Session, asset: AssetRow) -> list[dict[str, float]]:
             AssetRow.user_id == asset.user_id,
             AssetRow.id != asset.id,
             AssetRow.deleted_at.is_(None),
-            AssetRow.format.not_in(["video", "links"]),
+            AssetRow.format.not_in(["video", "links", "file"]),
         )
         .order_by(AssetRow.id.desc())
         .limit(MAX_PEERS)
@@ -209,7 +209,7 @@ def ai_check(db: Session, user: UserRow, now: datetime) -> None:
             AssetRow.deleted_at.is_(None),
             AssetRow.measure.is_not(None),
             AssetRow.updated_at >= now - timedelta(days=AI_CHECK_DAYS),
-            AssetRow.format.not_in(["video", "links"]),
+            AssetRow.format.not_in(["video", "links", "file"]),
         )
     )
     open_rows = [

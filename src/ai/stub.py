@@ -67,6 +67,9 @@ class StubClient(LLMClient):
         if schema.__name__ == "QuizGameBatch":
             self.calls += 1
             return self._stub_quiz_batch(user, schema)
+        if schema.__name__ == "BookOutlinePlan":
+            self.calls += 1
+            return self._stub_book_outline(user, schema)
         self.calls += 1
         raise LLMError("LLM_UNAVAILABLE", f"stub has no fixture for {schema.__name__}")
 
@@ -162,3 +165,41 @@ class StubClient(LLMClient):
                 }
             )
         return schema.model_validate({"questions": questions[:limit]})
+
+    def _stub_book_outline(self, user: str, schema):
+        """Deterministic offline chapter plan from `[idx] (p.N) ...` block lines for tests."""
+        indices = [int(m) for m in re.findall(r"(?m)^\[(\d+)\]\s+", user)]
+        if not indices:
+            return schema.model_validate(
+                {"chapters": [{"title": "Chương 1: Tổng quan", "start_block": 0, "end_block": 0}]}
+            )
+        last = max(indices)
+        if last >= 3:
+            mid = last // 2
+            chapters = [
+                {
+                    "title": "Chương 1: Phần mở đầu",
+                    "start_block": 0,
+                    "end_block": mid,
+                    "is_thin_slide": False,
+                    "summary": "Các khái niệm đầu tiên trong tài liệu.",
+                },
+                {
+                    "title": "Chương 2: Nội dung chính",
+                    "start_block": mid + 1,
+                    "end_block": last,
+                    "is_thin_slide": True,
+                    "summary": "Phần kiến thức trọng tâm và ví dụ.",
+                },
+            ]
+        else:
+            chapters = [
+                {
+                    "title": "Chương 1: Nội dung tài liệu",
+                    "start_block": 0,
+                    "end_block": last,
+                    "is_thin_slide": True,
+                    "summary": "Tóm tắt nội dung từ tài liệu tải lên.",
+                }
+            ]
+        return schema.model_validate({"chapters": chapters})

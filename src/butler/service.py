@@ -10,6 +10,7 @@ works by hand.
 """
 
 import re
+import time
 import uuid
 from datetime import datetime, timedelta
 
@@ -38,11 +39,30 @@ from src.models.schemas import (
     ChatActionOp,
     ChatSend,
     LectureCreate,
+    Response,
+    Route,
+    Source,
 )
-from src.models.tables import BookRow, ButlerActionRow, ConversationRow, UserRow
+from src.models.tables import (
+    AssetRow,
+    BookRow,
+    ButlerActionRow,
+    ConversationRow,
+    LectureLessonRow,
+    LectureRow,
+    LectureUnitRow,
+    MessageRow,
+    RequestLogRow,
+    SafetyEventRow,
+    TaskRow,
+    UserRow,
+)
 from src.planner import chat_actions, quick_add
+from src.retrieval import assets as asset_retrieval
+from src.retrieval import search as file_retrieval
 from src.retrieval.search import _fold
-from src.safeguards.policy import detect_language
+from src.safeguards.policy import detect_language, is_cheating_request
+from src.safeguards.source_tag import source_tag
 
 MAX_ACTIONS = 20  # bigger jobs are split
 _YES = re.compile(
@@ -63,6 +83,51 @@ _BOOK = re.compile(
 )
 _LECTURE = re.compile(
     r"\b(create|make|start|build|tạo|làm)\b.{0,20}\b(lecture|bài giảng)\b", re.IGNORECASE
+)
+_MAYBE_SCHEDULE_EDIT = re.compile(
+    r"\b(xong|hoàn\s+thành|nộp|done|finish\w*|complet\w*|submit\w*|"
+    r"dời|lùi|chuyển|đổi|đặt|đánh\s+dấu|set|make|mark|move|reschedul\w*|push|postpon\w*|"
+    r"skip|cancel|drop|bỏ|hủy|huỷ|xóa|xoá|delete|remove|gia\s+hạn|extend|"
+    r"ưu\s+tiên|priority|gấp|urgent|important|"
+    r"deadline|due|hạn(\s+nộp)?|nhiệm\s+vụ|buổi\s+học|session|task|lịch\s+học|"
+    r"tiến\s+độ|progress|streak)\b",
+    re.IGNORECASE,
+)
+_PURE_STUDY_QUESTION = re.compile(
+    r"(^\s*(what|why|how|who|when|where|which|explain|define|compare|summarize|summarise|"
+    r"giải\s+thích|tóm\s+tắt|so\s+sánh|tại\s+sao|vì\s+sao|nghĩa\s+là\s+gì|thế\s+nào)\b|"
+    r"\b(là\s+gì|như\s+thế\s+nào|tại\s+sao|mean|definition|difference\s+between)\b)",
+    re.IGNORECASE,
+)
+_PLAN_MODIFY_HINT = re.compile(
+    r"(^\s*(ok\s+but|nhưng|khoan|khoan\s+đã|đổi\s+thành|thay\s+bằng|sửa\s+lại|make\s+it|set\s+it|"
+    r"rather|instead)\b|\b(rather|instead|but\s+not|nhưng\s+đừng|trừ\s+(chủ\s+nhật|thứ))\b)",
+    re.IGNORECASE,
+)
+_GREETING = re.compile(
+    r"^\s*(hi|hello|hey|yo|alo|chào(\s+bạn)?|xin\s+chào|ê|bạn\s+ơi|good\s+(morning|afternoon|"
+    r"evening)|thanks|thank\s+you|cảm\s+ơn|cám\s+ơn)[\s!.,?]*$",
+    re.IGNORECASE,
+)
+_SCHEDULE_INFO_HINT = re.compile(
+    r"\b(hôm\s+nay|ngày\s+mai|tuần\s+này|deadline|task|nhiệm\s+vụ|lịch\s+học|kế\s+hoạch|"
+    r"plan|schedule|today|tomorrow|this\s+week|overdue|upcoming|bài\s+tập\s+nào)\b",
+    re.IGNORECASE,
+)
+_FILE_ASK_HINT = re.compile(
+    r"\b(trong\s+(sách|book|tài\s+liệu|file|slide|ghi\s+chú|bài\s+giảng)|"
+    r"in\s+(my|the)\s+(book|books|notes|files|slides|lecture))\b",
+    re.IGNORECASE,
+)
+_BROAD_CONTEXT_HINT = re.compile(
+    r"\b(tóm\s+tắt|tổng\s+hợp|khái\s+quát|nội\s+dung\s+(chính|của)|bài\s+này|sách\s+này|"
+    r"cuốn\s+này|bài\s+giảng\s+này|summarize|summarise|overview|summary|this\s+book|"
+    r"this\s+lecture|this\s+note)\b",
+    re.IGNORECASE,
+)
+_SEARCH_ALL_BOOKS = re.compile(
+    r"^\s*(?:tìm\s+trong\s+tất\s+cả\s+sách|search\s+all\s+my\s+books)\s*:\s*",
+    re.IGNORECASE,
 )
 TEXT = {
     "en": {
@@ -108,14 +173,35 @@ def _t(lang: str, key: str, **values: object) -> str:
 Proposed = tuple[str, dict]  # (catalogue name, args as JSON)
 
 
+def _llm(db: Session, user: UserRow, *, hard: bool = False):
+    """Resolve the user's configured LLM key first, falling back to the server provider."""
+    from src.auth import ai_key
+
+    user_key = ai_key.chat_key(db, user)
+    if user_key is not None:
+        return get_llm(user_key=user_key)
+    if hard:
+        try:
+            return get_llm(tier="hard")
+        except TypeError:
+            return get_llm()
+    return get_llm()
+
+
 def _schedule_edit(db: Session, user: UserRow, text: str, now: datetime, lang: str):
-    """Edits of existing tasks and missions. The AI reads the item from the student's own list
-    first (ADR 0019: ids it invents are dropped); the rules are the fallback when it fails."""
-    intent = chat_actions.read_schedule_edit(db, user, get_llm(), text, now, lang)
-    if intent is None:  # no AI answer: the rules
-        intent = chat_actions.detect_intent(text, now)
-        if intent is not None and intent.op in chat_actions.SCHEDULE_EDIT_OPS:
-            _resolve_by_rules(db, user, intent, now)
+    """Edits of existing tasks and missions. Skip the AI call for plain chat/questions."""
+    rule_intent = chat_actions.detect_intent(text, now)
+    if rule_intent is not None and rule_intent.op in chat_actions.SCHEDULE_EDIT_OPS:
+        intent = chat_actions.read_schedule_edit(db, user, _llm(db, user), text, now, lang)
+        if intent is None:
+            _resolve_by_rules(db, user, rule_intent, now)
+            intent = rule_intent
+    elif _MAYBE_SCHEDULE_EDIT.search(text) and not (
+        "?" in text and _PURE_STUDY_QUESTION.search(text)
+    ):
+        intent = chat_actions.read_schedule_edit(db, user, _llm(db, user), text, now, lang)
+    else:
+        return None
     if intent is None or intent.op not in chat_actions.SCHEDULE_EDIT_OPS:
         return None
     drafts, reason = chat_actions.drafts_from_intent(db, user, intent, now)
@@ -159,6 +245,14 @@ def _page_book(db: Session, user: UserRow, page: str | None) -> BookRow | None:
         book = db.get(BookRow, int(m[1]))
         if book is not None and book.deleted_at is None and allowed(db, user, book, "view"):
             return book
+    return None
+
+
+def _page_lecture(db: Session, user: UserRow, page: str | None) -> LectureRow | None:
+    if page and (m := re.fullmatch(r"lecture:(\d+)", page)):
+        lecture = db.get(LectureRow, int(m[1]))
+        if lecture is not None and lecture.user_id == user.id:
+            return lecture
     return None
 
 
@@ -223,21 +317,22 @@ def read_command(
                 why.append(reason)
             continue
         if has_task_details(piece):
-            parsed = parse_tasks(db, user, piece, get_llm())
+            parsed = parse_tasks(db, user, piece, _llm(db, user))
             if parsed.question:
                 why.append(parsed.question)
             found += [("task.add", task.model_dump(mode="json")) for task in parsed.tasks]
     return found[:MAX_ACTIONS], why
 
 
-def _reply_to_plan(text: str) -> ButlerConfirm:
+def _reply_to_plan(text: str, llm=None) -> ButlerConfirm:
     """The student's own-words reply to a plan: rules for a clear yes / no, AI for the rest."""
     if _YES.match(text):
         return ButlerConfirm(decision="yes")
     if _NO.match(text):
         return ButlerConfirm(decision="no")
     try:
-        return get_llm().generate_json(
+        client = llm if llm is not None else get_llm()
+        return client.generate_json(
             load_prompt("butler_confirm"), f"<reply>{text}</reply>", ButlerConfirm
         )
     except LLMError:
@@ -366,9 +461,35 @@ def message(db: Session, user: UserRow, body: ButlerMessage) -> ButlerReply:
     conv = _conversation(db, user, body)
     pending = _pending(db, user, conv.id)
     if pending:
-        reply = _reply_to_plan(body.text)
         plan_id = pending[-1].plan_id
         rows = [r for r in pending if r.plan_id == plan_id]
+        if _YES.match(body.text):
+            for row in rows:
+                row.status = ButlerActionStatus.confirmed.value
+            db.commit()
+            return ButlerReply(kind="running", text=_t(lang, "running"), conversation_id=conv.id,
+                               plan_id=plan_id,
+                               actions=[ButlerAction.model_validate(r) for r in rows])  # fmt: skip
+        if _NO.match(body.text):
+            for row in pending:
+                row.status = ButlerActionStatus.stopped.value
+            db.commit()
+            return ButlerReply(kind="cancelled", text=_t(lang, "cancelled"),
+                               conversation_id=conv.id, plan_id=plan_id)  # fmt: skip
+        looks_like_plan_reply = bool(
+            _PLAN_MODIFY_HINT.search(body.text)
+            or _MAYBE_SCHEDULE_EDIT.search(body.text)
+            or _BOOK.search(body.text)
+            or _LECTURE.search(body.text)
+            or _REST.search(body.text)
+            or chat_actions.detect_op(body.text) is not None
+        )
+        if not looks_like_plan_reply:
+            for row in pending:
+                row.status = ButlerActionStatus.stopped.value
+            db.commit()
+            return _answer(db, user, conv, body)
+        reply = _reply_to_plan(body.text, _llm(db, user))
         if reply.decision == "yes":
             for row in rows:
                 row.status = ButlerActionStatus.confirmed.value
@@ -383,22 +504,314 @@ def message(db: Session, user: UserRow, body: ButlerMessage) -> ButlerReply:
             return ButlerReply(kind="cancelled", text=_t(lang, "cancelled"),
                                conversation_id=conv.id, plan_id=plan_id)  # fmt: skip
         command = f"{rows[0].result.get('command', '')} {reply.change or body.text}"
-        return _plan(db, user, conv, command, rows[0].result.get("page"), lang)
+        proposed, why = read_command(db, user, command, rows[0].result.get("page"))
+        if proposed:
+            return _plan(
+                db, user, conv, command, rows[0].result.get("page"), lang, given=proposed
+            )
+        if not _PLAN_MODIFY_HINT.search(body.text):
+            return _answer(db, user, conv, body)
+        reason = "; ".join(why) or "no action found"
+        return ButlerReply(
+            kind="clarify", text=_t(lang, "nothing", why=reason), conversation_id=conv.id
+        )
     proposed, _ = read_command(db, user, body.text, body.page)
     if proposed:
         return _plan(db, user, conv, body.text, body.page, lang)
     return _answer(db, user, conv, body)
 
 
-def _answer(db: Session, user: UserRow, conv: ConversationRow, body: ButlerMessage) -> ButlerReply:
-    """A question: the chat answers it, from the student's Books first, with citations."""
-    from src.chat.service import send_message
-
-    response = send_message(
-        db, user, ChatSend(conversation_id=conv.id, text=body.text, page_context=body.page)
+def _recent_chat_block(db: Session, conv_id: int) -> str:
+    rows = list(
+        db.scalars(
+            select(MessageRow)
+            .where(MessageRow.conversation_id == conv_id)
+            .order_by(MessageRow.id.desc())
+            .limit(8)
+        )
     )
-    return ButlerReply(kind="answer", text=response.text, conversation_id=conv.id,
-                       response=response)  # fmt: skip
+    if not rows:
+        return ""
+    lines: list[str] = []
+    budget = 1800
+    for row in reversed(rows):
+        excerpt = (row.text or "").strip().replace("\n", " ")[:360]
+        if not excerpt:
+            continue
+        entry = f"{row.role}: {excerpt}"
+        if budget - len(entry) < 0:
+            break
+        lines.append(entry)
+        budget -= len(entry) + 1
+    return "\n".join(lines)
+
+
+def _gather_butler_context(
+    db: Session, user: UserRow, text: str, page: str | None
+) -> tuple[list[Source], str, str]:
+    """Gather relevant Book/Lecture/file sources + compact page context for Butler chat."""
+    hits = []
+    notes_parts: list[str] = []
+    is_greeting = bool(_GREETING.match(text))
+
+    book = _page_book(db, user, page) if not _SEARCH_ALL_BOOKS.match(text) else None
+    lecture = _page_lecture(db, user, page) if not _SEARCH_ALL_BOOKS.match(text) else None
+    search_query = _SEARCH_ALL_BOOKS.sub("", text).strip() or text
+
+    if book is not None:
+        notes_parts.append(f"Active Book: {book.name} (id={book.id})")
+        if not is_greeting:
+            hits = asset_retrieval.search_assets(
+                db, user.id, text, top_k=5, book_ids=[book.id]
+            )
+        # When keyword search finds nothing or student asks for an overview, include Book assets
+        if not hits or _BROAD_CONTEXT_HINT.search(text):
+            assets = list(
+                db.scalars(
+                    select(AssetRow)
+                    .where(AssetRow.book_id == book.id, AssetRow.deleted_at.is_(None))
+                    .order_by(AssetRow.updated_at.desc())
+                    .limit(6)
+                )
+            )
+            char_left = 2400
+            for a in assets:
+                excerpt = "\n".join(asset_retrieval.passages(a.content or {}, a.title))[:600]
+                if not excerpt:
+                    continue
+                if not any(h.asset_id == a.id for h in hits):
+                    hits.append(
+                        Source(
+                            file_id=(a.source or {}).get("file_id"),
+                            file_name=a.title,
+                            page=0,
+                            chunk_id=None,
+                            score=0.5,
+                            snippet=excerpt[:400],
+                            asset_id=a.id,
+                            book_id=book.id,
+                        )
+                    )
+                if char_left > 0:
+                    piece = excerpt[:min(len(excerpt), char_left)]
+                    notes_parts.append(f"- Note [{a.title}]: {piece}")
+                    char_left -= len(piece)
+    elif lecture is not None:
+        notes_parts.append(f"Active Lecture: {lecture.title} (id={lecture.id})")
+        units = list(
+            db.scalars(
+                select(LectureUnitRow)
+                .where(LectureUnitRow.lecture_id == lecture.id)
+                .order_by(LectureUnitRow.position)
+            )
+        )
+        lessons = list(
+            db.scalars(
+                select(LectureLessonRow)
+                .where(LectureLessonRow.lecture_id == lecture.id)
+                .order_by(LectureLessonRow.position)
+            )
+        )
+        if units or lessons:
+            outline = [f"Unit: {u.title}" for u in units[:6]]
+            outline += [
+                f"Lesson: {ls.title}" + (f" — {ls.objective}" if ls.objective else "")
+                for ls in lessons[:8]
+            ]
+            notes_parts.append("Outline:\n" + "\n".join(outline)[:1000])
+        char_left = 1800
+        for lesson in lessons:
+            if lesson.content_markdown and char_left > 0:
+                piece = lesson.content_markdown[: min(700, char_left)]
+                notes_parts.append(f"- Lesson [{lesson.title}]:\n{piece}")
+                char_left -= len(piece)
+        if not is_greeting and lecture.book_ids:
+            hits = asset_retrieval.search_assets(
+                db, user.id, text, top_k=5, book_ids=[int(b) for b in lecture.book_ids]
+            )
+    elif not is_greeting and len(search_query.strip()) >= 6:
+        asset_hits = asset_retrieval.search_assets(db, user.id, search_query, top_k=4)
+        file_hits = file_retrieval.search(db, user.id, search_query, top_k=4)
+        hits = [h for h in [*asset_hits, *file_hits] if h.score >= 0.2]
+
+    schedule_block = ""
+    if _SCHEDULE_INFO_HINT.search(text):
+        open_tasks = list(
+            db.scalars(
+                select(TaskRow)
+                .where(TaskRow.user_id == user.id, TaskRow.status != "done")
+                .order_by(TaskRow.deadline)
+                .limit(8)
+            )
+        )
+        if open_tasks:
+            schedule_block = "\n".join(
+                f"- {t.title} | due {t.deadline:%Y-%m-%d %H:%M} | priority={t.priority}"
+                for t in open_tasks
+            )
+
+    sources: list[Source] = []
+    seen_keys: set[tuple] = set()
+    for h in hits:
+        key = (h.book_id, h.asset_id, h.file_id, h.page)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        sources.append(
+            h if type(h) is Source else Source(**h.model_dump(exclude={"course_id"}))
+        )
+        if len(sources) >= 5:
+            break
+    return sources, "\n".join(notes_parts), schedule_block
+
+
+def _answer(db: Session, user: UserRow, conv: ConversationRow, body: ButlerMessage) -> ButlerReply:
+    """Conversational Butler reply grounded in open Book/Lecture/files without robotic templates."""
+    from src.orchestrator.rules import classify_by_rules
+
+    lang = detect_language(body.text)
+    if is_cheating_request(body.text):
+        db.add(
+            SafetyEventRow(
+                user_id=user.id,
+                kind="cheating",
+                detail=body.text[:200],
+                ref=f"conv:{conv.id}",
+            )
+        )
+        msg = (
+            "Mình không thể hỗ trợ đáp án trực tiếp khi bạn đang làm bài thi hoặc kiểm tra, "
+            "nhưng mình có thể giải thích lại kiến thức nền hoặc hướng làm sau khi xong bài nhé."
+            if lang == "vi"
+            else "I can't give live exam or quiz answers, though I'm happy to review the "
+            "underlying concepts once you're done."
+        )
+        resp = Response(route=Route.decline, text=msg, conversation_id=conv.id)
+        db.commit()
+        return ButlerReply(kind="answer", text=msg, conversation_id=conv.id, response=resp)
+
+    decision = classify_by_rules(body.text)
+    if decision is not None and decision.route in (Route.web, Route.exam):
+        from src.chat.service import send_message
+
+        response = send_message(
+            db, user, ChatSend(conversation_id=conv.id, text=body.text, page_context=body.page)
+        )
+        return ButlerReply(
+            kind="answer", text=response.text, conversation_id=conv.id, response=response
+        )
+
+    started = time.monotonic()
+    recent_block = _recent_chat_block(db, conv.id)
+    if user.save_chat_history:
+        db.add(MessageRow(conversation_id=conv.id, role="user", text=body.text))
+        db.flush()
+
+    sources, page_ctx, schedule_block = _gather_butler_context(db, user, body.text, body.page)
+    level = getattr(user, "learner_level", None)
+
+    prompt_parts = [f"reply language: {lang}"]
+    if level:
+        prompt_parts.append(f"<student_level>{level}</student_level>")
+    if page_ctx:
+        prompt_parts.append(f"<page_context>\n{page_ctx[:2800]}\n</page_context>")
+    if schedule_block:
+        prompt_parts.append(f"<student_schedule>\n{schedule_block}\n</student_schedule>")
+    if sources:
+        tagged = "\n".join(
+            source_tag(s.snippet or s.file_name, id=i + 1, file=s.file_name, page=s.page)
+            for i, s in enumerate(sources)
+        )
+        prompt_parts.append(f"<sources>\n{tagged}\n</sources>")
+    if recent_block:
+        prompt_parts.append(f"<recent_messages>\n{recent_block}\n</recent_messages>")
+    prompt_parts.append(body.text.strip())
+    user_prompt = "\n\n".join(prompt_parts)
+
+    client = _llm(db, user, hard=True)
+    route = Route.retrieval if sources else Route.general
+    quick_replies: list[str] = []
+    err_code: str | None = None
+    try:
+        answer_text = client.generate_text(load_prompt("butler_chat"), user_prompt).strip()
+    except LLMError as exc:
+        err_code = exc.code
+        if sources:
+            lines = [
+                f"- **{s.file_name}**"
+                + (f" (tr. {s.page})" if s.page else "")
+                + f": {(s.snippet or '')[:220]}"
+                for s in sources[:3]
+            ]
+            hdr = (
+                "AI tạm thời không phản hồi được. Các đoạn liên quan trong tài liệu của bạn:\n"
+                if lang == "vi"
+                else "AI couldn't respond right now. Matching excerpts from your notes:\n"
+            )
+            answer_text = hdr + "\n".join(lines)
+        else:
+            answer_text = (
+                "Xin lỗi, AI vừa phản hồi quá chậm hoặc tạm bận. Bạn thử gửi lại giúp mình nhé."
+                if lang == "vi"
+                else "Sorry, the AI timed out or is temporarily busy. Please try again."
+            )
+
+    if (
+        not sources
+        and _FILE_ASK_HINT.search(body.text)
+        and body.page
+        and body.page.startswith("book:")
+    ):
+        quick_replies = [
+            f"Tìm trong tất cả Sách: {body.text[:60]}"
+            if lang == "vi"
+            else f"Search all my Books: {body.text[:60]}"
+        ]
+
+    assistant_id: int | None = None
+    if user.save_chat_history:
+        msg_row = MessageRow(
+            conversation_id=conv.id,
+            role="assistant",
+            text=answer_text,
+            route=route.value,
+            sources=[s.model_dump(mode="json") for s in sources],
+        )
+        db.add(msg_row)
+        db.flush()
+        assistant_id = msg_row.id
+
+    db.add(
+        RequestLogRow(
+            user_id=user.id,
+            conversation_id=conv.id,
+            message_id=assistant_id,
+            route=route.value,
+            decided_by="butler",
+            confidence=1.0 if sources else 0.85,
+            checks_passed=["grounded"] if sources else ["natural_butler"],
+            llm_calls=client.calls,
+            latency_ms=int((time.monotonic() - started) * 1000),
+            error_code=err_code,
+            provider=client.name,
+            tokens_in=client.tokens_in,
+            tokens_out=client.tokens_out,
+        )
+    )
+    db.commit()
+
+    response = Response(
+        route=route,
+        text=answer_text,
+        sources=sources,
+        quick_replies=quick_replies,
+        checks_passed=["grounded"] if sources else ["natural_butler"],
+        conversation_id=conv.id,
+        message_id=assistant_id,
+    )
+    return ButlerReply(
+        kind="answer", text=response.text, conversation_id=conv.id, response=response
+    )
 
 
 def step(db: Session, user: UserRow, plan_id: str) -> ButlerReply:

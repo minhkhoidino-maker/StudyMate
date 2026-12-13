@@ -63,6 +63,8 @@ def passages(content: dict, title: str) -> list[str]:
         parts = [content.get("transcript") or ""]
     elif kind == "links":
         parts = [f"{li.get('title', '')} {li.get('url', '')}" for li in content.get("links", [])]
+    elif kind == "file":
+        parts = [f"{content.get('filename', '')} {content.get('description', '')}".strip()]
     else:
         parts = re.split(r"\n\s*\n", content.get("markdown") or "")
     found: list[str] = []

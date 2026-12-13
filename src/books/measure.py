@@ -100,6 +100,8 @@ def units(content: dict[str, Any], text: str) -> dict[str, float]:
         seconds = content.get("duration_s")
         count["video_minutes"] = seconds / 60 if seconds else UNKNOWN_VIDEO_MIN
         count["words"] = 0  # its text is only the link
+    elif kind == "file":
+        count["words"] = len((content.get("description") or "").split())
     return dict(count)
 
 
@@ -247,6 +249,8 @@ def coverage_of(content: dict[str, Any], count: dict[str, float]) -> float:
         return 0.8 if content.get("duration_s") else 0.2
     if kind == "links":
         return 0.3  # the pages behind the links are not read
+    if kind == "file":
+        return 0.5  # downloadable study file attachment
     pictures = W_IMAGE * count.get("images", 0)
     return 1 - 0.5 * pictures / (length_of(count) or 1)
 

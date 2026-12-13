@@ -161,3 +161,56 @@ def test_suggestions_name_a_weak_spot_or_nothing(signed_in: TestClient) -> None:
                              "book_untouched") for s in res.json())  # fmt: skip
     with Session(engine) as db:
         assert db.query(UserRow).count() == 1
+
+
+def test_plain_question_and_greeting_skip_schedule_edit(
+    signed_in: TestClient, monkeypatch
+) -> None:
+    calls: list[str] = []
+
+    def fail_schedule_edit(*_a, **_kw):
+        calls.append("called")
+        raise AssertionError("read_schedule_edit should not run for plain chat")
+
+    monkeypatch.setattr("src.planner.chat_actions.read_schedule_edit", fail_schedule_edit)
+    greet = _say(signed_in, "chào bạn")
+    assert greet["kind"] == "answer"
+    reply = _say(signed_in, "đệ quy là gì?", greet["conversation_id"])
+    assert reply["kind"] == "answer"
+    assert "Mình đoán bạn" not in reply["text"]
+    assert calls == []
+
+
+def test_open_book_page_grounds_butler_answer(signed_in: TestClient) -> None:
+    book = signed_in.post(f"{API}/books", json={"name": "Linear Algebra"}).json()
+    asset_body = {
+        "title": "Invertible Matrix",
+        "content": {
+            "format": "text",
+            "markdown": "Ma trận vuông A khả nghịch khi định thức det(A) khác 0.",
+        },
+    }
+    created = signed_in.post(f"{API}/books/{book['id']}/assets", json=asset_body)
+    assert created.status_code in (200, 201), created.text
+    res = signed_in.post(
+        f"{API}/butler",
+        json={"text": "tóm tắt giúp mình", "page": f"book:{book['id']}"},
+    )
+    assert res.status_code == 200, res.text
+    reply = res.json()
+    assert reply["kind"] == "answer"
+    assert reply["response"]["route"] == "retrieval"
+    assert len(reply["response"]["sources"]) >= 1
+    assert any(s["file_name"] == "Invertible Matrix" for s in reply["response"]["sources"])
+
+
+def test_topic_switch_drops_pending_plan_and_answers(signed_in: TestClient) -> None:
+    _setup(signed_in)
+    plan = _say(signed_in, "mark Lab 3 done")
+    assert plan["kind"] == "plan"
+    reply = _say(signed_in, "đệ quy là gì?", plan["conversation_id"])
+    assert reply["kind"] == "answer"
+    actions = signed_in.get(
+        f"{API}/butler/actions", params={"conversation_id": plan["conversation_id"]}
+    ).json()
+    assert actions and all(a["status"] == "stopped" for a in actions)

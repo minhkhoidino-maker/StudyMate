@@ -157,8 +157,8 @@
         };
       case 'comparison':
         return {
-          referencePanel: c.reference_panel == null ? 0 : c.reference_panel,
-          referenceIndex: c.reference_panel == null ? 0 : c.reference_panel,
+          referencePanel: typeof c.reference_panel === 'number' ? c.reference_panel : null,
+          referenceIndex: typeof c.reference_panel === 'number' ? c.reference_panel : null,
           panels: (c.panels || []).map((p) => ({
             title: p.title || '',
             imageLabel: '',
@@ -195,6 +195,14 @@
         const links = (c.links || []).map((l, i) => ({ id: 'lnk' + i, title: l.title, url: l.url }));
         return { links, items: links };
       }
+      case 'file':
+        return {
+          _fileId: c.file_id || null,
+          fileName: c.filename || '',
+          fileType: c.file_type || '',
+          sizeBytes: c.size_bytes == null ? null : Number(c.size_bytes),
+          description: c.description || '',
+        };
       default:
         return c;
     }
@@ -258,6 +266,15 @@
           format: 'links',
           links: (c.items || c.links || []).filter((l) => l.url).map((l) => ({ url: l.url, title: l.title || '' })),
         };
+      case 'file':
+        return {
+          format: 'file',
+          file_id: c._fileId || src.file_id || null,
+          filename: c.fileName || '',
+          file_type: c.fileType || '',
+          size_bytes: c.sizeBytes == null ? null : Number(c.sizeBytes),
+          description: c.description || '',
+        };
       default:
         return { format: 'text', markdown: '' };
     }
@@ -271,8 +288,10 @@
       id: sid(a.id),
       format: a.format,
       title: a.title,
-      x: pos ? pos.x : 40 + (index % 3) * 270,
-      y: pos ? pos.y : 40 + Math.floor(index / 3) * 190,
+      x: pos ? pos.x : 40 + (index % 3) * 290,
+      y: pos ? pos.y : 40 + Math.floor(index / 3) * 230,
+      w: pos && pos.w ? Number(pos.w) : null,
+      h: pos && pos.h ? Number(pos.h) : null,
       protected: a.protected,
       scheduled: a.schedule,
       done: a.done,
@@ -296,7 +315,7 @@
       id: sid(l.id),
       from: sid(l.from_asset_id),
       to: sid(l.to_asset_id),
-      label: l.label || l.kind,
+      label: l.label || '',
       byAi: l.by !== 'user',
     };
   }
@@ -638,6 +657,28 @@
     await Promise.all(books.map((b) => api.loadBook(b.id)));
   };
 
+  const _linkPreviews = new Map();
+  /** Fetch OpenGraph metadata for a Whiteboard link card (cached in-memory). */
+  api.linkPreview = function (url) {
+    const key = String(url || '').trim();
+    if (!key) return null;
+    if (_linkPreviews.has(key)) {
+      const hit = _linkPreviews.get(key);
+      return hit === 'pending' ? null : hit;
+    }
+    _linkPreviews.set(key, 'pending');
+    api
+      .get('/books/link-preview?url=' + encodeURIComponent(key))
+      .then((res) => {
+        _linkPreviews.set(key, res || { url: key, domain: '', title: key, description: '', image: '', favicon: '' });
+        rerender();
+      })
+      .catch(() => {
+        _linkPreviews.set(key, { url: key, domain: '', title: key, description: '', image: '', favicon: '' });
+      });
+    return null;
+  };
+
   /** "Organize" (A02): the server adds arrows from the content, groups and places the assets;
    *  then the board is read again. Resolves to { added } or null. */
   api.organize = function (book) {
@@ -645,7 +686,7 @@
     return api.run(
       (async () => {
         await api.sync().catch(() => null); // save moves made just before, so they are not lost
-        const res = await api.post('/books/' + api.num(book.id) + '/organize');
+        const res = await api.post('/books/' + api.num(book.id) + '/organize?suggest_arrows=false');
         book._board = res.board;
         await api.loadBook(book.id);
         return { added: (res.added || []).length };
@@ -665,6 +706,19 @@
     );
   };
 
+  const _PENDING_CH = '_Đang biên soạn nội dung chương bằng AI…_';
+  const _QUEUED_CH = '_Đang chờ đến lượt AI biên soạn (sau khi xong chương trước)…_';
+  function _assetTextOf(a) {
+    const c = a && a.content;
+    if (typeof c === 'string') return c;
+    if (c && typeof c.markdown === 'string') return c.markdown;
+    return '';
+  }
+  function _isAiChapterBusy(a) {
+    const txt = _assetTextOf(a);
+    return txt.indexOf(_PENDING_CH) >= 0 || txt.indexOf(_QUEUED_CH) >= 0;
+  }
+
   /** Assets and arrows of one Book. */
   api.loadBook = async function (bookId) {
     const book = (SM().state.books || []).find((b) => b.id === sid(bookId));
@@ -678,6 +732,9 @@
     book.arrows = links.map(mapArrow);
     book._loaded = true;
     remember(book);
+    if (book.assets.some(_isAiChapterBusy)) {
+      pollBookPending(book.id, 0);
+    }
   };
 
   // --- Saving the whiteboard: compare with what the server has, send only the changes --------
@@ -707,7 +764,11 @@
   function positionsOf(b) {
     const out = {};
     (b.assets || []).forEach((a) => {
-      if (api.isReal(a.id)) out[a.id] = { x: Math.round(a.x || 0), y: Math.round(a.y || 0) };
+      if (!api.isReal(a.id)) return;
+      const p = { x: Math.round(a.x || 0), y: Math.round(a.y || 0) };
+      if (a.w != null && Number.isFinite(Number(a.w))) p.w = Math.round(Number(a.w));
+      if (a.h != null && Number.isFinite(Number(a.h))) p.h = Math.round(Number(a.h));
+      out[a.id] = p;
     });
     return out;
   }
@@ -879,6 +940,184 @@
     await api.run(api.post('/assets/' + asset.id + '/ai-notes/' + noteId + '/accept'));
     await api.loadBook(book.id);
     rerender();
+  };
+
+  const _bookPollers = {};
+
+  function _bookAssetsSig(bk) {
+    if (!bk || !Array.isArray(bk.assets)) return '';
+    return bk.assets
+      .map((a) => {
+        const body = typeof a.content === 'string' ? a.content : JSON.stringify(a.content || '');
+        return a.id + ':' + (a._version || 0) + ':' + body;
+      })
+      .join('\u0001');
+  }
+
+  function pollBookPending(bookId, attempt = 0) {
+    const numId = api.num(bookId);
+    if (!numId || attempt >= 120) {
+      delete _bookPollers[numId];
+      return;
+    }
+    if (attempt === 0 && _bookPollers[numId]) return;
+    const delayMs = attempt < 24 ? 2500 : 4000;
+    _bookPollers[numId] = setTimeout(async () => {
+      _bookPollers[numId] = 'running';
+      try {
+        const prevBk = (SM().state.books || []).find((b) => api.num(b.id) === numId);
+        const prevSig = _bookAssetsSig(prevBk);
+        await api.loadBook(numId);
+        const bk = (SM().state.books || []).find((b) => api.num(b.id) === numId);
+        const nextSig = _bookAssetsSig(bk);
+        if (nextSig !== prevSig) rerender();
+        const stillPending = bk && (bk.assets || []).some(_isAiChapterBusy);
+        if (stillPending) {
+          pollBookPending(numId, attempt + 1);
+        } else {
+          delete _bookPollers[numId];
+        }
+      } catch (e) {
+        delete _bookPollers[numId];
+      }
+    }, delayMs);
+  }
+
+  /** Build or rebuild a Book's whiteboard chapters from its stored document using 2-step AI. */
+  api.aiBuildBook = async function (book) {
+    if (!book || !api.isReal(book.id)) return { ok: false, error: '' };
+    book._aiBuildError = '';
+    if (SM() && SM().state && SM().state.noAiMode) {
+      const msg = tr(
+        'AI is turned off. Please enable AI in Settings to build this whiteboard.',
+        'AI đang tắt. Hãy bật AI trong Cài đặt để tạo nội dung bảng trắng.'
+      );
+      book._aiBuildError = msg;
+      toast(msg, false);
+      return { ok: false, error: msg };
+    }
+    try {
+      const created = await api.post('/books/' + api.num(book.id) + '/ai-build', {});
+      await api.loadBook(book.id);
+      book._aiBuildError = '';
+      rerender();
+      toast(
+        tr(
+          'Planned ' + (created || []).length + ' chapter card(s) · AI is writing chapters one by one in the background (starting with Chapter 1).',
+          'Đã chia ' + (created || []).length + ' chương · AI đang viết lần lượt từng chương ở nền (bắt đầu từ Chương 1).'
+        ),
+        false
+      );
+      pollBookPending(book.id, 0);
+      return { ok: true, error: '' };
+    } catch (err) {
+      if (err && err.message === 'signed out') return { ok: false, error: '' };
+      let msg = (err && err.message) || tr('Could not build whiteboard with AI.', 'Không thể tạo bảng trắng bằng AI.');
+      if (err && err.code === 'AI_UNAVAILABLE') {
+        const disabled = (err.details && err.details.reason === 'disabled') || (SM() && SM().state && SM().state.noAiMode);
+        const detail = err.details && err.details.detail ? ' (' + String(err.details.detail) + ')' : '';
+        msg = disabled
+          ? tr(
+              'AI is turned off. Please enable AI in Settings to build this whiteboard.',
+              'AI đang tắt. Hãy bật AI trong Cài đặt để tạo nội dung bảng trắng.'
+            )
+          : tr(
+              'AI timed out or is rate-limited while planning chapters. Please try again in a moment.',
+              'AI bị giới hạn tốc độ hoặc quá tải khi chia chương. Hãy đợi một lát rồi thử lại.'
+            ) + detail;
+      }
+      book._aiBuildError = msg;
+      toast(msg, false);
+      return { ok: false, error: msg };
+    }
+  };
+
+  /** Re-run Step 2 AI formatting & enrichment for one chapter card. */
+  api.aiRewriteAsset = async function (book, asset) {
+    if (!book || !asset || !api.isReal(asset.id)) return null;
+    if (SM() && SM().state && SM().state.noAiMode) {
+      toast(
+        tr(
+          'AI is turned off. Please enable AI in Settings to rewrite this card.',
+          'AI đang tắt. Hãy bật AI trong Cài đặt để tạo lại thẻ này.'
+        ),
+        false
+      );
+      return null;
+    }
+    try {
+      await api.sync();
+      const updated = await api.post('/assets/' + api.num(asset.id) + '/ai-rewrite', {});
+      await api.loadBook(book.id);
+      toast(
+        tr('Rewrote "' + updated.title + '" with AI.', 'Đã tạo lại nội dung "' + updated.title + '" bằng AI.'),
+        false
+      );
+      return updated;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      let msg = (err && err.message) || tr('Could not rewrite card with AI.', 'Không thể tạo lại thẻ này bằng AI.');
+      if (err && err.code === 'AI_UNAVAILABLE') {
+        const disabled = (err.details && err.details.reason === 'disabled') || (SM() && SM().state && SM().state.noAiMode);
+        const detail = err.details && err.details.detail ? ' (' + String(err.details.detail) + ')' : '';
+        msg = disabled
+          ? tr(
+              'AI is turned off. Please enable AI in Settings to rewrite this card.',
+              'AI đang tắt. Hãy bật AI trong Cài đặt để tạo lại thẻ này.'
+            )
+          : tr(
+              'AI timed out or is rate-limited while rewriting this card. Please try again.',
+              'AI bị giới hạn tốc độ hoặc quá tải khi tạo lại thẻ. Hãy thử lại.'
+            ) + detail;
+      }
+      toast(msg, false);
+      return null;
+    }
+  };
+
+  /** Expand a thin note or slide into a new [AI] Text card linked to the original. */
+  api.expandAsset = async function (book, asset) {
+    if (!book || !asset || !api.isReal(asset.id)) return null;
+    if (SM() && SM().state && SM().state.noAiMode) {
+      toast(
+        tr(
+          'AI is turned off. Please enable AI in Settings to expand this note.',
+          'AI đang tắt. Hãy bật AI trong Cài đặt để mở rộng ghi chú này.'
+        ),
+        false
+      );
+      return null;
+    }
+    try {
+      await api.sync();
+      const created = await api.post('/assets/' + api.num(asset.id) + '/expand', {});
+      await api.loadBook(book.id);
+      toast(
+        tr(
+          'Created expanded note "' + created.title + '" next to the original.',
+          'Đã tạo ghi chú mở rộng "' + created.title + '" bên cạnh bản gốc.'
+        ),
+        false
+      );
+      return created;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      let msg = (err && err.message) || tr('Could not expand note. Please try again.', 'Không thể mở rộng ghi chú. Vui lòng thử lại.');
+      if (err && err.code === 'AI_UNAVAILABLE') {
+        const disabled = (err.details && err.details.reason === 'disabled') || (SM() && SM().state && SM().state.noAiMode);
+        msg = disabled
+          ? tr(
+              'AI is turned off. Please enable AI in Settings to expand this note.',
+              'AI đang tắt. Hãy bật AI trong Cài đặt để mở rộng ghi chú này.'
+            )
+          : tr(
+              'AI timed out or is temporarily busy while expanding this note. Please try again.',
+              'AI phản hồi chậm hoặc đang bận khi mở rộng ghi chú. Hãy thử lại.'
+            );
+      }
+      toast(msg, false);
+      return null;
+    }
   };
 
   api.syncSoon = () => api.later('sync', api.sync, 700);
@@ -2610,14 +2849,20 @@
       redraw();
       return;
     }
+    const typingId = 'bt_typing_' + Date.now();
+    chat.messages = chat.messages || [];
+    chat.messages.push({ id: typingId, role: 'butler', kind: 'typing', time: '', text: '' });
+    redraw();
     let reply;
     try {
       reply = await api.post('/butler', { text, conversation_id: chat._convId || null, page: page || null });
     } catch (err) {
+      chat.messages = chat.messages.filter((m) => m.id !== typingId);
       butlerMsg(chat, { text: tr('The message was not sent: ', 'Chưa gửi được tin nhắn: ') + ((err && err.message) || '') });
       redraw();
       return;
     }
+    chat.messages = chat.messages.filter((m) => m.id !== typingId);
     if (reply.conversation_id) chat._convId = reply.conversation_id;
     await showReply(chat, reply, refresh);
   };
@@ -2645,8 +2890,18 @@
       await api.reloadButlerActions();
       rerender();
     } else if (reply.kind === 'answer') {
+      chat.pendingPlan = null;
       const c = cites(reply.response);
-      butlerMsg(chat, { kind: 'study', fromBooks: c.length > 0, text: reply.text, citations: c, learnNudge: false });
+      const qrs = (reply.response && Array.isArray(reply.response.quick_replies)) ? reply.response.quick_replies : [];
+      const isStudy = c.length > 0 || (reply.response && reply.response.route === 'retrieval');
+      butlerMsg(chat, {
+        kind: isStudy ? 'study' : undefined,
+        fromBooks: c.length > 0,
+        text: reply.text,
+        citations: c,
+        quickReplies: qrs,
+        learnNudge: false,
+      });
     } else {
       if (reply.kind === 'cancelled') chat.pendingPlan = null;
       butlerMsg(chat, { kind: reply.kind === 'off' ? 'forbidden' : undefined, text: reply.text });
@@ -2964,6 +3219,42 @@
     });
   };
 
+  /** Whiteboard "File" card tool: upload a study document as one downloadable card (no A13 split). */
+  api.addFileCard = function (book, coords) {
+    if (!api.isReal(book.id)) return Promise.resolve(false);
+    return pickFile('.pdf,.docx,.pptx,.odt,.odp,.xlsx,.csv,.ipynb,.txt,.md').then((file) => {
+      if (!file) return false;
+      if (!/\.(pdf|docx|pptx|odt|odp|xlsx|csv|ipynb|txt|md)$/i.test(file.name)) {
+        toast(tr('Choose a study document (PDF, DOCX, PPTX, ODT, ODP, XLSX, CSV, IPYNB, TXT, MD)', 'Chỉ hỗ trợ tệp tài liệu học (PDF, DOCX, PPTX, ODT, ODP, XLSX, CSV, IPYNB, TXT, MD)'), false);
+        return false;
+      }
+      if (file.size > VIDEO_MAX_MB * 1024 * 1024) {
+        toast(tr('File is larger than ' + VIDEO_MAX_MB + ' MB', 'Tệp vượt quá giới hạn ' + VIDEO_MAX_MB + ' MB'), false);
+        return false;
+      }
+      return api.run(
+        (async () => {
+          const body = new FormData();
+          body.append('file', file);
+          const created = await req('POST', '/books/' + api.num(book.id) + '/files', body);
+          await api.loadBook(book.id);
+          const liveBook = (SM().state.books || []).find((b) => b.id === sid(book.id));
+          if (liveBook && created && created.id != null && coords && coords.x != null) {
+            const added = (liveBook.assets || []).find((a) => a.id === sid(created.id));
+            if (added) {
+              added.x = Math.max(12, Math.round(coords.x));
+              added.y = Math.max(12, Math.round(coords.y));
+              api.later('wb-file-pos-' + added.id, () => api.sync(), 150);
+            }
+          }
+          rerender();
+          toast(tr('Added downloadable file card', 'Đã thêm thẻ tệp tài liệu'), true);
+          return true;
+        })()
+      );
+    });
+  };
+
   const VIDEO_MAX_MB = 20; // the server's upload limit (MAX_FILE_MB)
   /** A video file from the computer (MP4 or WEBM, up to 20 MB) → a video asset that plays from
    * the server. `bookId` null = a new Book. Returns the upload reply, or null. */
@@ -3104,20 +3395,26 @@
 
   api.videoName = videoName;
 
-  /** The "Add material / Book" dialog (A13). Returns the new Book's title, or null. */
+  /** The "Add material / Book" dialog (A13 + v2.23 AI 2-step upload). Returns the new Book's title, or null. */
   api.ingest = async function (form, pos, courseId) {
+    if (form) form._error = '';
     const course = api.num(courseId);
     let bookId = null;
+    let aiUploadNote = '';
     const fk = form.fileKind || 'doc';
+    try {
     if (form.tab === 'file' && fk === 'doc') {
       if (!form._file) {
-        toast(tr('Choose a file first', 'Hãy chọn tệp trước'), false);
+        const msg = tr('Choose a file first', 'Hãy chọn tệp trước');
+        if (form) form._error = msg;
+        toast(msg, false);
         return null;
       }
       const body = new FormData();
       body.append('file', form._file);
       const mode = { new_book: 'new_book', new_asset: 'into_book', merge_asset: 'merge_asset' }[form.fileMode] || 'new_book';
       body.append('mode', mode);
+      if (mode === 'new_book') body.append('ai_build', form.fileUseAi ? 'true' : 'false');
       if (mode !== 'new_book' && form.targetBookId) body.append('book_id', api.num(form.targetBookId));
       if (mode === 'merge_asset' && form.targetAssetId) body.append('asset_id', api.num(form.targetAssetId));
       if (course) body.append('course_id', course);
@@ -3128,6 +3425,22 @@
         if ((form.bookTitle || '').trim()) patch.name = form.bookTitle.trim();
         if (form.deadline) patch.deadline = iso(form.deadline);
         await api.patch('/books/' + bookId, patch);
+        if (form.fileUseAi && made.assets && made.assets.length > 0) {
+          aiUploadNote = tr(
+            'Planned ' + made.assets.length + ' chapter card(s) · AI is writing them one by one in the background (starting with Chapter 1).',
+            'Đã chia ' + made.assets.length + ' chương · AI đang viết lần lượt từng chương ở nền (bắt đầu từ Chương 1).'
+          );
+        } else if (form.fileUseAi && (!made.assets || made.assets.length === 0)) {
+          aiUploadNote = tr(
+            'File saved with an empty whiteboard (AI is off or busy — you can build it with AI inside the Book).',
+            'Đã lưu tài liệu với Bảng trắng trống (AI đang tắt hoặc bận — bạn có thể bấm Tạo bằng AI bên trong Sổ).'
+          );
+        } else if (!form.fileUseAi) {
+          aiUploadNote = tr(
+            'File saved with an empty whiteboard. Open the Book whenever you want AI to build chapters.',
+            'Đã lưu tài liệu với Bảng trắng trống. Mở Sổ khi bạn muốn dùng AI chia chương.'
+          );
+        }
       }
     } else if (form.tab === 'file' && fk === 'video' && form.videoSource === 'file') {
       const file = await pickFile('video/mp4,video/webm,.mp4,.webm');
@@ -3254,8 +3567,22 @@
     await api.reloadBooks();
     if (form.tab !== 'file' || form.fileMode === 'new_book') placeNew(bookId, pos);
     await api.reloadStars();
+    if (bookId) {
+      const createdBook = (SM().state.books || []).find((b) => api.num(b.id) === api.num(bookId));
+      if (createdBook && (createdBook.assets || []).some(_isAiChapterBusy)) {
+        pollBookPending(createdBook.id, 0);
+      }
+    }
+    if (aiUploadNote) toast(aiUploadNote, false);
     const book = (SM().state.books || []).find((b) => b.id === sid(bookId));
     return book ? book.title : null;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      const msg = (err && err.message) || tr('Could not create Book. Please try again.', 'Không thể tạo Sổ. Vui lòng thử lại.');
+      if (form) form._error = msg;
+      toast(msg, false);
+      return null;
+    }
   };
 
   const timers = {};

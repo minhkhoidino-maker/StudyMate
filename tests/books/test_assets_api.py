@@ -259,3 +259,95 @@ def test_create_asset_seam_for_other_modules(signed_in: TestClient):
         row = assets.create_asset(db, user, b, data, created_by="exam")
         assert row.created_by == "exam" and row.version == 1
         assert db.query(AssetVersionRow).filter_by(asset_id=row.id).count() == 1
+
+
+def test_expand_thin_slide_creates_linked_ai_note_and_keeps_original(signed_in: TestClient):
+    b = book(signed_in)
+    slide = asset(
+        signed_in,
+        b,
+        {"format": "text", "markdown": "- Eigenvalues: Av = lambda v\n- Characteristic polynomial"},
+        title="Slide 3: Eigenvalues",
+    )
+    res = signed_in.post(f"{API}/assets/{slide['id']}/expand")
+    assert res.status_code == 201, res.text
+    expanded = res.json()
+    assert expanded["id"] != slide["id"]
+    assert expanded["format"] == "text"
+    assert expanded["title"].startswith("[AI] ")
+    assert expanded["created_by"] == "ai_chat"
+    assert len(expanded["content"]["markdown"]) > 20
+
+    # Original slide remains untouched
+    orig = signed_in.get(f"{API}/assets/{slide['id']}").json()
+    assert "Characteristic polynomial" in orig["content"]["markdown"]
+    assert orig["version"] == 1
+
+    # Arrow connects original -> expanded
+    links = signed_in.get(f"{API}/books/{b}/links").json()
+    assert any(
+        lk["from_asset_id"] == slide["id"]
+        and lk["to_asset_id"] == expanded["id"]
+        and lk["label"] == "expands"
+        for lk in links
+    )
+
+    # Empty note returns 422
+    empty = asset(signed_in, b, {"format": "text", "markdown": "   "}, title="Empty")
+    assert signed_in.post(f"{API}/assets/{empty['id']}/expand").status_code == 422
+
+    # AI disabled returns 503 AI_UNAVAILABLE
+    with Session(engine) as db:
+        user = db.query(UserRow).one()
+        user.ai_enabled = False
+        db.commit()
+    off = signed_in.post(f"{API}/assets/{slide['id']}/expand")
+    assert off.status_code == 503 and off.json()["error"]["code"] == "AI_UNAVAILABLE"
+
+
+def test_attach_study_file_card_and_download(signed_in: TestClient, client: TestClient):
+    b = book(signed_in)
+    payload = b"# Linear Algebra Notes\n\nDeterminant and inverse."
+    res = signed_in.post(
+        f"{API}/books/{b}/files",
+        files={"file": ("lecture_notes.md", payload, "text/markdown")},
+        data={"description": "Read pages 1-3"},
+    )
+    assert res.status_code == 201, res.text
+    card = res.json()
+    assert card["format"] == "file"
+    assert card["title"] == "lecture_notes"
+    assert card["content"]["filename"] == "lecture_notes.md"
+    assert card["content"]["file_type"] == "md"
+    assert card["content"]["description"] == "Read pages 1-3"
+    fid = card["content"]["file_id"]
+    assert fid is not None
+
+    dl = signed_in.get(f"{API}/files/{fid}/download")
+    assert dl.status_code == 200
+    assert dl.content == payload
+
+    bad = signed_in.post(
+        f"{API}/books/{b}/files",
+        files={"file": ("archive.zip", b"PK\x03\x04", "application/zip")},
+    )
+    assert bad.status_code == 415
+
+    other = TestClient(client.app)
+    other.post(
+        f"{API}/auth/signup",
+        json={
+            "name": "Other",
+            "email": "other-file@example.com",
+            "password": "secret123",
+            "confirm_password": "secret123",
+        },
+    )
+    assert other.get(f"{API}/files/{fid}/download").status_code == 404
+    assert (
+        other.post(
+            f"{API}/books/{b}/files",
+            files={"file": ("hack.txt", b"hi", "text/plain")},
+        ).status_code
+        == 404
+    )
