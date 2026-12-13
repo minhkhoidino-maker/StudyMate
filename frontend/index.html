@@ -5100,7 +5100,8 @@
       const g = computeArrowGeometry(a, b, ar.fromSide, ar.toSide), stroke = ar.byAi ? '#E86F24' : '#825D42', dash = ar.byAi ? '6 4' : '';
       const marker = ar.byAi ? 'url(#smWbArrowHeadAi)' : 'url(#smWbArrowHead)';
       const rawLabel = (ar.label || '').trim();
-      const labelText = rawLabel ? (ar.byAi ? '✦ ' + rawLabel : rawLabel) : '';
+      const shown = rawLabel ? arrowLabel(window.SM, rawLabel) : ''; // B08: in the student's language
+      const labelText = shown ? (ar.byAi ? '✦ ' + shown : shown) : '';
       let labelSvg = '';
       if (labelText) {
         const boxW = Math.max(66, labelText.length * 6.8 + 18);
@@ -7507,7 +7508,7 @@
     }
 
     // Right column: Top Summary + Pomodoro + Due Today + Order-Learning Nudge
-    const nudgeHtml = ui.nudgeStatus === 'open'
+    const nudgeHtml = ui.nudgeStatus === 'open' && !(window.SMApi && window.SMApi.live) // sample nudge: prototype only
       ? `
         <div class="sm-sch-nudge">
           <div class="sm-sch-nudge-title">${ICONS.arrowUp} ${esc(t(SM, 'Priority Suggestion', 'Gợi ý ưu tiên'))}</div>
@@ -18483,7 +18484,7 @@
 
     // Proactive suggestion chip
     const proSlot = runtime.rootEl.querySelector('[data-role="bt-proactive-slot"]');
-    const showPro = runtime.butlerTab === 'chat' &&
+    const showPro = runtime.butlerTab === 'chat' && !(window.SMApi && window.SMApi.live) && // sample suggestion: prototype only
       st.butlerPrefs.showProactive &&
       !st.butlerPrefs.proactiveDismissed &&
       st.notifSettings.butlerSuggestions !== false;
@@ -18853,7 +18854,7 @@
         return (c.messages || []).some(m => (m.text || '').toLowerCase().includes(q));
       });
 
-    const showPro = st.butlerPrefs.showProactive &&
+    const showPro = !(window.SMApi && window.SMApi.live) && st.butlerPrefs.showProactive &&
       !st.butlerPrefs.proactiveDismissed &&
       st.notifSettings.butlerSuggestions !== false;
     const sug = getProactiveSuggestion(SM);
