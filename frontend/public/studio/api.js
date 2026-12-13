@@ -422,10 +422,51 @@
     };
   }
 
-  const NOTE_ROUTE = { reminder: 'schedule', deadline: 'schedule', replan: 'schedule', lecture: 'lecture', exam: 'exam' };
+  const NOTE_ROUTE = {
+    reminder: 'schedule',
+    session_reminder: 'schedule',
+    deadline: 'schedule',
+    deadline_alert: 'schedule',
+    deadline_risk: 'schedule',
+    replan: 'schedule',
+    plan_changed: 'schedule',
+    low_day: 'schedule',
+    lecture: 'lecture',
+    rebuild: 'lecture',
+    review_due: 'quiz',
+    exam: 'exam',
+    weekly_report: 'progress',
+    file_ready: 'courses',
+  };
+  const NOTE_META = {
+    deadline: { tag: 'Deadline', tagVi: 'Hạn nộp', act: 'Open Schedule', actVi: 'Mở Lịch học' },
+    deadline_alert: { tag: 'Deadline', tagVi: 'Hạn nộp', act: 'Open Schedule', actVi: 'Mở Lịch học' },
+    deadline_risk: { tag: 'Deadline Risk', tagVi: 'Nguy cơ trễ hạn', act: 'Open Schedule', actVi: 'Mở Lịch học' },
+    replan: { tag: 'Auto-Replan', tagVi: 'Tự xếp lịch', act: 'Open Schedule', actVi: 'Mở Lịch học' },
+    plan_changed: { tag: 'Auto-Replan', tagVi: 'Tự xếp lịch', act: 'Open Schedule', actVi: 'Mở Lịch học' },
+    session_reminder: { tag: 'Reminder', tagVi: 'Nhắc lịch', act: 'Open Schedule', actVi: 'Mở Lịch học' },
+    reminder: { tag: 'Reminder', tagVi: 'Nhắc lịch', act: 'Open Schedule', actVi: 'Mở Lịch học' },
+    low_day: { tag: 'Daily Pace', tagVi: 'Nhịp độ ngày', act: 'Open Schedule', actVi: 'Mở Lịch học' },
+    review_due: { tag: 'Quiz Review', tagVi: 'Ôn tập Đố vui', act: 'Open Quiz Game', actVi: 'Mở Đố vui' },
+    lecture: { tag: 'Lecture', tagVi: 'Bài giảng', act: 'Open Lecture', actVi: 'Mở Bài giảng' },
+    rebuild: { tag: 'Lecture Rebuild', tagVi: 'Cập nhật Bài giảng', act: 'Open Lecture', actVi: 'Mở Bài giảng' },
+    exam: { tag: 'Exam', tagVi: 'Kiểm tra', act: 'Open Exams', actVi: 'Mở Kiểm tra' },
+    weekly_report: { tag: 'Weekly Report', tagVi: 'Báo cáo tuần', act: 'Open Progress', actVi: 'Mở Tiến độ' },
+    file_ready: { tag: 'Material Ready', tagVi: 'Tài liệu sẵn sàng', act: 'Open Courses', actVi: 'Mở Môn học' },
+  };
+  const ROUTE_LABELS = {
+    schedule: ['Open Schedule', 'Mở Lịch học'],
+    lecture: ['Open Lecture', 'Mở Bài giảng'],
+    quiz: ['Open Quiz Game', 'Mở Đố vui'],
+    exam: ['Open Exams', 'Mở Kiểm tra'],
+    progress: ['Open Progress', 'Mở Tiến độ'],
+    courses: ['Open Courses', 'Mở Môn học'],
+    dashboard: ['Open Dashboard', 'Mở Tổng quan'],
+  };
 
   function ago(iso) {
-    const min = Math.round((Date.now() - new Date(iso)) / 60000);
+    const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+    if (min < 1) return tr('Just now', 'Vừa xong');
     if (min < 60) return min + 'm ago';
     if (min < 1440) return Math.round(min / 60) + 'h ago';
     return Math.round(min / 1440) + 'd ago';
@@ -433,23 +474,46 @@
 
   function mapNotification(n) {
     const route = NOTE_ROUTE[n.type] || (n.link && n.link.split('/')[1]) || 'schedule';
+    const meta = NOTE_META[n.type] || {};
+    const rLbl = ROUTE_LABELS[route] || ['Open ' + route, 'Mở ' + route];
+    const headline = String(n.text || '').split('. ')[0] || meta.tag || 'Notification';
     return {
       id: sid(n.id),
       kind: n.type,
       category: n.type,
-      title: n.text.split('. ')[0],
-      titleVi: n.text.split('. ')[0],
+      tag: meta.tag || '',
+      tagVi: meta.tagVi || meta.tag || '',
+      title: headline,
+      titleVi: headline,
       text: n.text,
       textVi: n.text,
       details: n.text,
       detailsVi: n.text,
       actionRoute: route,
-      actionLabel: route,
-      actionLabelVi: route,
+      actionLabel: meta.act || rLbl[0],
+      actionLabelVi: meta.actVi || rLbl[1],
       time: ago(n.created_at),
       unread: !n.read,
-      read: n.read,
+      read: !!n.read,
     };
+  }
+
+  const NTF_DEL_KEY = 'sm.v9.notif.deleted';
+  const NTF_UNREAD_KEY = 'sm.v9.notif.unread';
+  function readIdSet(key) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || '[]');
+      return new Set(Array.isArray(raw) ? raw.map(String) : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+  function writeIdSet(key, set) {
+    try {
+      localStorage.setItem(key, JSON.stringify(Array.from(set).slice(-200)));
+    } catch (e) {
+      /* private mode */
+    }
   }
 
   function mapTopic(t, books) {
@@ -2136,9 +2200,129 @@
 
   api.reloadNotifications = async function () {
     const list = await ok(api.get('/notifications'), []);
-    SM().state.notifications = list.map(mapNotification);
-    api._unread = new Set(SM().state.notifications.filter((n) => n.unread).map((n) => n.id));
+    const delSet = readIdSet(NTF_DEL_KEY);
+    const unreadSet = readIdSet(NTF_UNREAD_KEY);
+    const mapped = list
+      .map(mapNotification)
+      .filter((n) => !delSet.has(n.id))
+      .map((n) => {
+        if (unreadSet.has(n.id)) {
+          n.read = false;
+          n.unread = true;
+        }
+        return n;
+      });
+    SM().state.notifications = mapped;
+    api._unread = new Set(mapped.filter((n) => n.unread).map((n) => n.id));
     if (SM()._updateHeaderBadges) SM()._updateHeaderBadges();
+    if (window.SM_MODULES && window.SM_MODULES.butler_settings && window.SM_MODULES.butler_settings.updateGlobals) {
+      window.SM_MODULES.butler_settings.updateGlobals(SM());
+    }
+  };
+
+  /** Mark one notification as read (POST /notifications/{id}/read). */
+  api.markNotificationRead = function (id) {
+    const sidVal = sid(id);
+    const st = SM().state;
+    const n = (st.notifications || []).find((x) => x.id === sidVal);
+    if (n) {
+      n.read = true;
+      n.unread = false;
+    }
+    const unreadSet = readIdSet(NTF_UNREAD_KEY);
+    if (unreadSet.delete(sidVal)) writeIdSet(NTF_UNREAD_KEY, unreadSet);
+    if (api._unread) api._unread.delete(sidVal);
+    if (SM()._updateHeaderBadges) SM()._updateHeaderBadges();
+    if (api.live && api.isReal(sidVal)) {
+      return api.post('/notifications/' + sidVal + '/read').catch(() => null);
+    }
+    return Promise.resolve(null);
+  };
+
+  /** Mark every notification as read (POST /notifications/read-all). */
+  api.markAllNotificationsRead = function () {
+    const st = SM().state;
+    (st.notifications || []).forEach((n) => {
+      n.read = true;
+      n.unread = false;
+    });
+    writeIdSet(NTF_UNREAD_KEY, new Set());
+    if (api._unread) api._unread.clear();
+    if (SM()._updateHeaderBadges) SM()._updateHeaderBadges();
+    if (api.live) {
+      return api.post('/notifications/read-all').catch(() => null);
+    }
+    return Promise.resolve(null);
+  };
+
+  /** Mark one notification as unread. Uses POST /notifications/{id}/unread when backend adds it,
+   *  and falls back cleanly to localStorage override on 404/405 without error toasts. */
+  api.markNotificationUnread = function (id) {
+    const sidVal = sid(id);
+    const st = SM().state;
+    const n = (st.notifications || []).find((x) => x.id === sidVal);
+    if (n) {
+      n.read = false;
+      n.unread = true;
+    }
+    if (!api._unread) api._unread = new Set();
+    api._unread.add(sidVal);
+    const unreadSet = readIdSet(NTF_UNREAD_KEY);
+    unreadSet.add(sidVal);
+    writeIdSet(NTF_UNREAD_KEY, unreadSet);
+    if (SM()._updateHeaderBadges) SM()._updateHeaderBadges();
+    if (api.live && api.isReal(sidVal)) {
+      return api
+        .post('/notifications/' + sidVal + '/unread')
+        .then(() => {
+          const s = readIdSet(NTF_UNREAD_KEY);
+          if (s.delete(sidVal)) writeIdSet(NTF_UNREAD_KEY, s);
+        })
+        .catch((err) => {
+          if (err && (err.status === 404 || err.status === 405)) return null;
+          return null;
+        });
+    }
+    return Promise.resolve(null);
+  };
+
+  /** Delete one notification. Uses DELETE /notifications/{id} when backend adds it,
+   *  and falls back cleanly to localStorage hide-list on 404/405 without error toasts. */
+  api.deleteNotification = function (id) {
+    const sidVal = sid(id);
+    const st = SM().state;
+    st.notifications = (st.notifications || []).filter((x) => x.id !== sidVal);
+    if (api._unread) api._unread.delete(sidVal);
+    const unreadSet = readIdSet(NTF_UNREAD_KEY);
+    if (unreadSet.delete(sidVal)) writeIdSet(NTF_UNREAD_KEY, unreadSet);
+    const delSet = readIdSet(NTF_DEL_KEY);
+    delSet.add(sidVal);
+    writeIdSet(NTF_DEL_KEY, delSet);
+    if (SM()._updateHeaderBadges) SM()._updateHeaderBadges();
+    if (api.live && api.isReal(sidVal)) {
+      return api
+        .del('/notifications/' + sidVal)
+        .then(() => {
+          const s = readIdSet(NTF_DEL_KEY);
+          if (s.delete(sidVal)) writeIdSet(NTF_DEL_KEY, s);
+        })
+        .catch((err) => {
+          if (err && (err.status === 404 || err.status === 405)) return null;
+          return null;
+        });
+    }
+    return Promise.resolve(null);
+  };
+
+  /** Persist notification preferences to PATCH /settings/notification-preferences (SET-04). */
+  api.updateNotificationPrefs = function (prefs) {
+    if (!api.live || !prefs) return Promise.resolve(null);
+    return api
+      .patch('/settings/notification-preferences', {
+        deadline_alert: !!prefs.deadlineWarnings,
+        session_reminder: !!prefs.autoReplan,
+      })
+      .catch(() => null);
   };
 
   api.reloadQuizRecords = async function () {
