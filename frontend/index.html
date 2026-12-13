@@ -3147,6 +3147,11 @@
     return String(d);
   }
 
+  /** "YYYY-MM-DD" of a Date in the student's own time zone (what <input type="date"> uses). */
+  function localDateStr(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
   function uid(prefix) {
     return (prefix || 'id') + '_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
   }
@@ -4248,7 +4253,7 @@
           <div class="sm-field"><label class="sm-label">${tr(SM, 'Course Name', 'Tên môn học')}</label><input class="sm-input" name="name" required value="${(window.SMApi && window.SMApi.live) ? '' : 'Operating Systems'}" placeholder="${tr(SM, 'e.g. Databases', 'VD: Cơ sở dữ liệu')}" /></div>
           <div class="sm-row-2 sm-field">
             <div><label class="sm-label">${tr(SM, 'Accent Color', 'Màu đại diện')}</label><input class="sm-input" name="color" type="color" value="#2E7D4F" style="height:36px;padding:3px;" /></div>
-            <div><label class="sm-label">${tr(SM, 'Next Exam (days)', 'Ngày thi tới (ngày)')}</label><input class="sm-input" name="nextExamDays" type="number" min="1" max="120" value="14" /></div>
+            <div><label class="sm-label">${tr(SM, 'Next exam date (optional)', 'Ngày thi tới (không bắt buộc)')}</label><input class="sm-input" name="examDate" type="date" min="${localDateStr(new Date())}" value="" aria-label="${tr(SM, 'Next exam date', 'Ngày thi tới')}" /></div>
           </div>
           <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
             <button type="button" class="sm-btn-secondary" data-tt-close>${tr(SM, 'Cancel', 'Hủy')}</button>
@@ -4263,7 +4268,7 @@
     overlay.querySelectorAll('[data-tt-preset]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const parts = btn.getAttribute('data-tt-preset').split('|');
-        form.elements.code.value = parts[0]; form.elements.name.value = parts[1]; form.elements.credits.value = parts[2]; form.elements.color.value = parts[3]; form.elements.nextExamDays.value = parts[4];
+        form.elements.code.value = parts[0]; form.elements.name.value = parts[1]; form.elements.credits.value = parts[2]; form.elements.color.value = parts[3]; form.elements.examDate.value = localDateStr(new Date(Date.now() + Number(parts[4] || 0) * 86400000));
       });
     });
     form.addEventListener('submit', function (e) {
@@ -4281,7 +4286,12 @@
       if (!Number.isInteger(credits) || credits < 1 || credits > 10) { say(tr(SM, 'Credits must be a whole number from 1 to 10.', 'Số tín chỉ phải là số nguyên từ 1 đến 10.')); return; } // B07
       const key = function (s) { return String(s || '').replace(/\s+/g, '').toUpperCase(); };
       if ((SM.state.courses || []).some(function (c) { return key(c.code) === key(code); })) { say(tr(SM, 'You already have a course with the code ' + code + '.', 'Bạn đã có môn mã ' + code + '.')); return; }
-      const newCourse = { id: uid('c'), code: code, name: name, color: form.elements.color.value || '#E86F24', credits: Math.max(0, Number(form.elements.credits.value) || 3), archived: false, readiness: 20, nextExamDays: Math.max(1, Number(form.elements.nextExamDays.value) || 14) };
+      // The next exam is a date picked on the calendar, or nothing at all (Khoa, 2026-12-13).
+      const examDate = (form.elements.examDate.value || '').trim();
+      const todayKey = localDateStr(new Date());
+      if (examDate && examDate < todayKey) { say(tr(SM, 'The exam date has already passed. Pick a later day or leave it empty.', 'Ngày thi đã qua. Hãy chọn ngày sau hôm nay hoặc để trống.')); return; }
+      const examDays = examDate ? Math.round((new Date(examDate + 'T00:00') - new Date(todayKey + 'T00:00')) / 86400000) : null;
+      const newCourse = { id: uid('c'), code: code, name: name, color: form.elements.color.value || '#E86F24', credits: Math.max(0, Number(form.elements.credits.value) || 3), archived: false, readiness: 20, nextExamDays: examDays, examDate: examDate || null };
       const made = tr(SM, 'Created the course "' + newCourse.code + ' · ' + newCourse.name + '".', 'Đã tạo môn "' + newCourse.code + ' · ' + newCourse.name + '".');
       if (window.SMApi && window.SMApi.live) {
         const submit = form.querySelector('button[type=submit]');

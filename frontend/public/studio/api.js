@@ -2716,8 +2716,8 @@
         api.post('/courses', { code: c.code, name: c.name, credits: Math.min(10, Math.max(1, Number(c.credits) || 3)), color: c.color })
       );
       if (!made) return null;
-      if (c.nextExamDays) {
-        const when = new Date(Date.now() + Number(c.nextExamDays) * 86400000);
+      if (c.examDate) {
+        const when = new Date(c.examDate + 'T07:00'); // the exam day, in the morning: study goes before it
         await api.run(api.post('/tasks', { course_id: made.id, title: tr('Exam ', 'Thi ') + c.code, type: 'exam', deadline: when.toISOString() }));
       }
       await api.refresh(api.reloadCourses, api.reloadMissions);
