@@ -339,3 +339,31 @@ def test_an_empty_course_or_someone_elses_course_is_refused(signed_in: TestClien
     body = {"title": "x", "markdown": COURSE, "course_id": course}
     assert other_client(signed_in).post(url, json=body).status_code == 404
     assert count(BookRow) == 0
+
+
+def test_a_file_with_too_many_parts_is_refused_not_a_500(signed_in, monkeypatch) -> None:
+    """B04 (2026-12-13 test run): a 13 MB one-line file made 5680 parts and crashed the upload."""
+    from src.books import upload as upload_module
+
+    monkeypatch.setattr(upload_module, "MAX_PIECES", 1)
+    res = upload(signed_in, "dai.md", TWO_CHAPTERS)
+    assert res.status_code == 422, res.text
+    assert "too long" in res.json()["error"]["message"]
+
+
+def test_a_quote_the_browser_escaped_comes_back_in_the_name() -> None:
+    """B06: browsers send `"` in a file name as %22; a real percent sign stays."""
+    from src.books.upload import browser_name
+
+    assert browser_name("tên tệp %22lạ%22.txt") == 'tên tệp "lạ".txt'
+    assert browser_name("giảm 100%25.txt") == "giảm 100%25.txt"
+
+
+def test_large_upload_is_compacted_to_avoid_spam(signed_in: TestClient) -> None:
+    filler = " ".join(["study"] * 180)
+    many_sections = "\n\n".join(f"# Section {i}\n\n{filler} marker_{i}" for i in range(1, 9))
+    body = made(signed_in, "big_notes.md", many_sections)
+    assert 1 <= len(body["assets"]) <= 4
+    combined = "\n".join(a["content"]["markdown"] for a in body["assets"])
+    for i in range(1, 9):
+        assert f"marker_{i}" in combined

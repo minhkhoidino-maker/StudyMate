@@ -135,9 +135,15 @@ def _measure_and_reward(
     before = asset.measure
     result = measuring.measure_asset(db, asset, changed_by, seconds)
     asset.measure = result.model_dump(mode="json")
-    if asset.user_id == user.id:
+    made_by_app = asset.created_by in _APP_MADE
+    if asset.user_id == user.id and not (created and made_by_app):
         action = StarAction.asset_created if created else StarAction.asset_grown
         stars.award(db, user, action, {"asset_id": asset.id, "before": before})
+
+
+# Assets the app writes on its own (a wrong-answers card after an exam, a quiz game, a lecture's
+# gap filler) earn no creation stars: the student did not make them (B15, 2026-12-13).
+_APP_MADE = {AssetOrigin.exam.value, AssetOrigin.quiz_game.value, AssetOrigin.lecture.value}
 
 
 # --- Seam S3: create ---------------------------------------------------------------------------

@@ -7,6 +7,7 @@ unit quiz and the cram drill are exams from Books (A07, A16, A15). Lessons are p
 seam S5 (`as_work`).
 """
 
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -68,19 +69,37 @@ MAX_REUSED = 5
 CRAM_QUESTIONS = 10
 REBUILD_EVERY = timedelta(minutes=10)
 GAP_PROMPT_CHARS = 3000
+# The text a new whiteboard Text box starts with (frontend normalizeAssetContent): an empty box,
+# not something to teach (B19).
+PLACEHOLDER_WORDS = ["key", "concept", "write", "notes", "here", "e", "mc", "2"]
 
 
 # --- Reading the Books -------------------------------------------------------------------------
 
 
 def _assets(db: Session, book_ids: list[int]) -> list[AssetRow]:
-    return list(
-        db.scalars(
-            select(AssetRow)
-            .where(AssetRow.book_id.in_(book_ids), AssetRow.deleted_at.is_(None))
-            .order_by(AssetRow.book_id, AssetRow.id)
-        )
+    rows = db.scalars(
+        select(AssetRow)
+        .where(AssetRow.book_id.in_(book_ids), AssetRow.deleted_at.is_(None))
+        .order_by(AssetRow.book_id, AssetRow.id)
     )
+    return [row for row in rows if not _placeholder(row)]
+
+
+def _placeholder(row: AssetRow) -> bool:
+    """A Text box still holding the whiteboard's starter text (B19)."""
+    markdown = (row.content or {}).get("markdown") if row.format == "text" else None
+    return markdown is not None and re.findall(r"\w+", markdown.lower()) == PLACEHOLDER_WORDS
+
+
+def _spelled(term: str, texts: list[str]) -> str:
+    """The term as the Books write it, accents kept: gaps are found on folded words, so "goc"
+    comes back as "gốc" (B19)."""
+    for text in texts:
+        for word in re.findall(r"\w+", text):
+            if _fold(word) == term:
+                return word.lower()
+    return term
 
 
 def _minutes(row: AssetRow) -> float:
@@ -172,21 +191,25 @@ def _reuse(
     return found
 
 
-def _write(db: Session, user: UserRow, book_id: int, term: str, context: str) -> AssetRow | None:
+def _write(
+    db: Session, user: UserRow, book_id: int, term: str, context: str, spelled: str = ""
+) -> AssetRow | None:
     """AI writes a short Text box for a gap; kept only when it explains that term (A12 step 6,
-    A17 check by key terms)."""
+    A17 check by key terms). `spelled` is the term with its accents, for the prompt and title."""
     from src.books.assets import create_asset
 
+    spelled = spelled or term
     try:
         text = get_llm().generate_text(
             load_prompt("lecture_gap"),
-            f"Concept: {term}\n\n{source_tag(context[:GAP_PROMPT_CHARS], file='Book')}",
+            f"Concept: {spelled}\n\n{source_tag(context[:GAP_PROMPT_CHARS], file='Book')}",
         )
     except LLMError:
         return None
     if term not in " ".join(organize._words(text)) or len(text.split()) < 15:
         return None
-    body = AssetCreate(title=term.capitalize()[:200], content=TextContent(markdown=text[:20_000]))
+    title = spelled[:1].upper() + spelled[1:]
+    body = AssetCreate(title=title[:200], content=TextContent(markdown=text[:20_000]))
     return create_asset(
         db, user, book_id, body, AssetOrigin.lecture, changed_by=ChangedBy.ai, commit=False
     )
@@ -249,8 +272,9 @@ def build(db: Session, user: UserRow, row: LectureRow) -> None:
     missing = [g for g in gaps if g not in reused]
     if missing and ai_available(user):
         context = "\n\n".join(i[3][:400] for i in items[:8])
+        texts = [i[3] for i in items]
         for term in missing[:MAX_WRITTEN]:
-            made = _write(db, user, row.book_ids[0], term, context)
+            made = _write(db, user, row.book_ids[0], term, context, _spelled(term, texts))
             if made is not None:
                 written.append(made)
     if extra or written:
@@ -258,7 +282,7 @@ def build(db: Session, user: UserRow, row: LectureRow) -> None:
         items = _items(db, user, rows)
         sims = organize.similarities(_for_organize(items))
     arrows = _arrows(db, items, sims)
-    for term, asset in [*reused.items(), *((w.title.lower(), w) for w in written)]:
+    for term, asset in [*reused.items(), *((_fold(w.title), w) for w in written)]:
         users = [i[0] for i in items if i[0] != asset.id and term in _fold(i[3])]
         arrows += [(asset.id, other, 1.0) for other in users]  # the explanation comes first
     sequence, broken = pattern.order(items, arrows)
@@ -470,26 +494,49 @@ def mark_lesson(
     lesson.changed = False
     db.flush()
     if status == LectureLessonStatus.done:
-        assets = db.scalars(select(AssetRow).where(AssetRow.id.in_(lesson.asset_ids))).all()
-        stars.award(db, user, StarAction.lesson_done, _size(assets, f"lesson:{lesson.id}"))
+        stars.award(db, user, StarAction.lesson_done, _size(db, lesson, f"lesson:{lesson.id}"))
         siblings = db.scalars(
             select(LectureLessonRow).where(LectureLessonRow.unit_id == lesson.unit_id)
         ).all()
         if all(x.status == LectureLessonStatus.done.value for x in siblings):
+            from src.progress import star_rules
+
             unit = db.get(LectureUnitRow, lesson.unit_id)
-            unit_assets = db.scalars(select(AssetRow).where(AssetRow.id.in_(unit.asset_ids)))
-            stars.award(db, user, StarAction.unit_done, _size(list(unit_assets), f"unit:{unit.id}"))
+            worth = 0
+            book_id = None
+            for sibling in siblings:
+                size = _size(db, sibling, "")
+                book_id = book_id or size["book_id"]
+                worth += star_rules.lesson_stars(
+                    size["words"], size["prerequisite_links"], size["other_links"]
+                )
+            bonus = {"lesson_stars": worth, "ref": f"unit:{unit.id}", "book_id": book_id}
+            stars.award(db, user, StarAction.unit_done, bonus)
     db.commit()
     _follow(db, user, row)
     return LectureLesson.model_validate(lesson)
 
 
-def _size(assets: list[AssetRow], ref: str) -> dict[str, Any]:
+def _size(db: Session, lesson: LectureLessonRow, ref: str) -> dict[str, Any]:
+    """What a lesson's stars are made of (A15): its words and the arrows touching its assets."""
     from src.books.assets import asset_text
 
+    ids = list(lesson.asset_ids or [])
+    assets = db.scalars(select(AssetRow).where(AssetRow.id.in_(ids))).all() if ids else []
+    links = (
+        db.scalars(
+            select(AssetLinkRow).where(
+                AssetLinkRow.from_asset_id.in_(ids) | AssetLinkRow.to_asset_id.in_(ids)
+            )
+        ).all()
+        if ids
+        else []
+    )
+    prerequisite = sum(1 for link in links if link.kind == LinkKind.prerequisite.value)
     return {
-        "minutes": sum(_minutes(a) for a in assets),
-        "words": sum(len(asset_text(a).split()) for a in assets),
+        "words": sum(len(asset_text(a).split()) for a in assets if not _placeholder(a)),
+        "prerequisite_links": prerequisite,
+        "other_links": len(links) - prerequisite,
         "ref": ref,
         "book_id": assets[0].book_id if assets else None,
     }

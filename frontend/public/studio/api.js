@@ -260,7 +260,7 @@
       protected: a.protected,
       scheduled: a.schedule,
       done: a.done,
-      measuredMin: Math.round(m.completion_minutes || 0),
+      measuredMin: Math.round((m.completion_minutes || 0) * 10) / 10, // under 1 shows as "<1", not 0
       measuredLevel: m.difficulty_level || 3,
       userHard: r.hard || m.difficulty_level || 3,
       userLong: r.long || m.length_level || 3,
@@ -395,6 +395,25 @@
 
   const KIND = { task: 'task', book: 'book', review: 'review', lecture: 'lecture', cards: 'review', lesson: 'lecture' };
 
+  // B22: the planner writes its reason in English ("deadline in 1 days, normal priority, 2.0 h
+  // left"); the student reads it in their language, with the right plural.
+  function reasonText(reason) {
+    const r = String(reason || '');
+    const m = r.match(/^(?:deadline in (\d+) days?, (\w+) priority(?:, (\d+) credits)?|no deadline, after the other work), ([\d.]+) h left$/);
+    if (!m) return r;
+    const days = m[1] == null ? null : Number(m[1]);
+    const hours = Number(m[4]);
+    const cr = m[3] ? tr(`, ${m[3]}-credit course`, `, môn ${m[3]} tín chỉ`) : '';
+    const pr = { low: ['low', 'thấp'], normal: ['normal', 'bình thường'], high: ['high', 'cao'] }[m[2]] || [m[2], m[2]];
+    const h = (n) => (n < 0.1 ? tr('under 0.1 h', 'dưới 0,1 giờ') : tr(n.toFixed(1) + ' h', String(n.toFixed(1)).replace('.', ',') + ' giờ'));
+    if (days == null) return tr(`No deadline, after the other work; ${h(hours)} left`, `Không có hạn, làm sau các việc khác; còn ${h(hours)}`);
+    const when =
+      days === 0
+        ? tr('Due today', 'Hạn hôm nay')
+        : tr(`Due in ${days} day${days === 1 ? '' : 's'}`, `Còn ${days} ngày đến hạn`);
+    return tr(`${when}, ${pr[0]} priority${cr}, ${h(hours)} left`, `${when}, ưu tiên ${pr[1]}${cr}, còn ${h(hours)}`);
+  }
+
   function mapMission(s, tasks, books) {
     const task = tasks.find((t) => t.id === s.task_id);
     const book = books.find((b) => b.id === sid(s.book_id || (task && task.book_id)));
@@ -412,7 +431,7 @@
       bookId: book ? book.id : null,
       taskId: sid(s.task_id),
       kind: KIND[s.kind] || 'task',
-      reason: s.reason || '',
+      reason: reasonText(s.reason),
       status: s.status === 'done' ? 'done' : s.status === 'missed' ? 'missed' : 'pending',
       locked: s.locked,
       date: s.on_date,
@@ -607,6 +626,33 @@
       }));
     api.saveShelf();
     await Promise.all(books.map((b) => api.loadBook(b.id)));
+  };
+
+  /** "Organize" (A02): the server adds arrows from the content, groups and places the assets;
+   *  then the board is read again. Resolves to { added } or null. */
+  api.organize = function (book) {
+    if (!api.isReal(book.id)) return Promise.resolve(null);
+    return api.run(
+      (async () => {
+        await api.sync().catch(() => null); // save moves made just before, so they are not lost
+        const res = await api.post('/books/' + api.num(book.id) + '/organize');
+        book._board = res.board;
+        await api.loadBook(book.id);
+        return { added: (res.added || []).length };
+      })()
+    );
+  };
+
+  /** Undo "Organize": the server puts the old board and arrows back. */
+  api.organizeUndo = function (book) {
+    if (!api.isReal(book.id)) return Promise.resolve(null);
+    return api.run(
+      (async () => {
+        book._board = await api.post('/books/' + api.num(book.id) + '/organize/undo');
+        await api.loadBook(book.id);
+        return true;
+      })()
+    );
   };
 
   /** Assets and arrows of one Book. */
@@ -861,19 +907,43 @@
   const calSnap = new Map();
   const missionSnap = new Map();
 
+  /** Tasks and Books the plan could not fit, with the hours missing (SCH-05, R45; B10). */
+  function shortfallsOf(plan, tasks, books) {
+    if (!plan) return [];
+    const round = (h) => Math.round(h * 10) / 10;
+    const out = [];
+    Object.entries(plan.shortfalls || {}).forEach(([id, h]) => {
+      const task = tasks.find((x) => String(x.id) === String(id));
+      if (h > 0) out.push({ title: task ? task.title : tr('Task ', 'Bài ') + id, hours: round(h) });
+    });
+    Object.entries(plan.book_shortfalls || {}).forEach(([id, h]) => {
+      const book = books.find((x) => String(x.id) === String(id));
+      if (h > 0) out.push({ title: book ? book.title : tr('Book ', 'Sổ ') + id, hours: round(h) });
+    });
+    return out;
+  }
+
   api.reloadMissions = async function () {
     const today = new Date();
     const mon = monday();
     const sun = new Date(mon.getTime() + 6 * 86400000);
     const end = new Date(Math.max(sun.getTime(), today.getTime() + 6 * 86400000));
-    const [sessions, tasks, slots] = await Promise.all([
+    const [sessions, tasks, slots, plan] = await Promise.all([
       ok(api.get('/sessions?start=' + localDay(mon) + '&end=' + localDay(end)), []),
       api._tasks ? Promise.resolve(api._tasks) : ok(api.get('/tasks'), []),
       ok(api.get('/free-slots'), []),
+      ok(api.get('/plans/current'), null),
     ]);
     const books = SM().state.books || [];
+    // B11: a session of a task made elsewhere (Butler, another tab) must still show the task's name
+    if (sessions.some((s) => s.task_id && !tasks.some((t) => t.id === s.task_id))) {
+      const fresh = await ok(api.get('/tasks'), null);
+      if (fresh) tasks.splice(0, tasks.length, ...fresh);
+    }
+    SM().state.planShortfalls = shortfallsOf(plan, tasks, books);
     const all = sessions.map((s) => mapMission(s, tasks, books));
     api._sessions = sessions;
+    api._slots = slots;
     SM().state.allMissions = all;
     SM().state.missions = all.filter((m) => m.date === localDay(today));
     missionSnap.clear();
@@ -897,7 +967,10 @@
         title: m ? m.title : tr('Study session', 'Phiên học'),
         room: '',
         score: s.score == null ? 80 : Math.round(s.score <= 1 ? s.score * 100 : s.score),
-        rules: [s.reason || tr('Planned by StudyMate', 'StudyMate xếp')].concat(s.locked ? [tr('Locked', 'Đã khóa')] : []),
+        rules: [reasonText(s.reason) || tr('Planned by StudyMate', 'StudyMate xếp')]
+          .concat((s.rules_broken || []).includes('rest_time') ? [tr('Uses rest time to make the deadline', 'Dùng giờ nghỉ để kịp hạn')] : [])
+          .concat(s.locked ? [tr('Locked', 'Đã khóa')] : []),
+        inRest: (s.rules_broken || []).includes('rest_time'),
       });
     });
     tasks
@@ -1254,6 +1327,9 @@
     const scorePct = Math.round((reviewed.reduce((s, r) => s + r.earnedRatio, 0) / Math.max(1, reviewed.length)) * 100);
     const weak = (result.topic_scores || []).slice().sort((x, y) => x.correct / x.total - y.correct / y.total)[0];
     const weakTopic = weak && weak.correct < weak.total ? weak.topic : null;
+    // Stars for this exam only: read them before the wrong-answers card is saved (B15).
+    await api.reloadStars();
+    const starsEarned = Math.max(0, (SM().state.starsToday || 0) - starsBefore);
     let pushedAssetTitle = null;
     if (settings && settings.autoMistakeAssets && reviewed.some((r) => r.status !== 'correct')) {
       const made = await api
@@ -1272,7 +1348,7 @@
       targetStars: ex.targetStars,
       starValue: ex.starValue,
       scorePct,
-      starsEarned: Math.max(0, (SM().state.starsToday || 0) - starsBefore),
+      starsEarned,
       feltDifficulty: null,
       detectedWeakTopic: weakTopic || (reviewed[0] ? reviewed[0].q.topic : ''),
       pushedAssetTitle,
@@ -1592,19 +1668,47 @@
         // a lecture may write gap assets into the Books: read them before showing the lessons
         await Promise.all((view.lecture.book_ids || []).map((id) => api.loadBook(id)));
         const lec = await reloadLecture(view.lecture.id);
-        toast(tr('Created lecture "', 'Đã tạo bài giảng "') + lec.title + '"', false);
+        // B16: a Book with almost nothing in it makes an almost empty lecture: say so
+        const words = (SM().state.books || [])
+          .filter((b) => (view.lecture.book_ids || []).map(sid).includes(b.id))
+          .flatMap((b) => b.assets || [])
+          .filter((a) => a.versions[0].by !== 'lecture')
+          .map((a) => (typeof a.content === 'string' ? a.content : JSON.stringify(a.content || '')))
+          .join(' ')
+          .split(/\s+/)
+          .filter(Boolean).length;
+        toast(
+          words < LECTURE_MIN_WORDS
+            ? tr(`Created lecture "${lec.title}", but the Book has only ${words} words, so it is very short. Add notes to the Book first.`,
+                `Đã tạo bài giảng "${lec.title}", nhưng Sổ chỉ có ${words} chữ nên bài rất ngắn. Hãy thêm ghi chú vào Sổ.`)
+            : tr('Created lecture "', 'Đã tạo bài giảng "') + lec.title + '"',
+          false,
+        );
         api.reloadMissions().catch(() => null);
         return lec;
       })()
     );
   };
 
+  const LECTURE_MIN_WORDS = 30; // star_rules.ASSET_MIN_LENGTH: shorter earns no stars either
+
   /** "Mark Done" / "Undo" on a lesson (stars for the lesson and the finished unit, A15). */
   api.lessonDone = function (lesson, done) {
     if (!api.isReal(lesson.id)) return Promise.resolve(null);
+    const before = SM().state.starsToday || 0;
     return api.run(api.patch('/lessons/' + api.num(lesson.id), { status: done ? 'done' : 'todo' }), async () => {
       await api.reloadStars();
       await api.reloadMissions().catch(() => null);
+      // B16: say what the server really gave; a lesson too short to measure earns nothing
+      if (done) {
+        const got = Math.round(((SM().state.starsToday || 0) - before) * 10) / 10;
+        toast(
+          got > 0
+            ? tr(`Lesson done: +${got} ★.`, `Đã xong bài: +${got} ★.`)
+            : tr('Lesson done. It is too short to earn stars.', 'Đã xong bài. Bài quá ngắn nên không được sao.'),
+          got > 0,
+        );
+      }
       rerender();
     });
   };
@@ -2096,8 +2200,22 @@
   }
 
   /** One Butler turn. `refresh` redraws the chat panes. */
+  const BUTLER_MAX_CHARS = 4000; // the server's limit on one message
   api.butler = async function (chat, text, page, refresh) {
-    const reply = await api.post('/butler', { text, conversation_id: chat._convId || null, page: page || null });
+    const redraw = () => (refresh ? refresh() : rerender());
+    if (String(text || '').length > BUTLER_MAX_CHARS) {
+      butlerMsg(chat, { text: tr('That message is too long (' + text.length + ' characters, at most ' + BUTLER_MAX_CHARS + '). Send it in parts, or add it to a Book as a file.', 'Tin nhắn quá dài (' + text.length + ' ký tự, tối đa ' + BUTLER_MAX_CHARS + '). Hãy gửi từng phần, hoặc đưa nó vào Sổ dưới dạng tệp.') });
+      redraw();
+      return;
+    }
+    let reply;
+    try {
+      reply = await api.post('/butler', { text, conversation_id: chat._convId || null, page: page || null });
+    } catch (err) {
+      butlerMsg(chat, { text: tr('The message was not sent: ', 'Chưa gửi được tin nhắn: ') + ((err && err.message) || '') });
+      redraw();
+      return;
+    }
     if (reply.conversation_id) chat._convId = reply.conversation_id;
     await showReply(chat, reply, refresh);
   };
@@ -2312,6 +2430,8 @@
       s.spareRoomPct = Math.round((p.spare_share || 0) * 100);
       s.restWeekdays = (p.rest_weekdays || []).slice();
       s.restDates = (p.rest_dates || []).slice();
+      // B11: the calendar draws the student's real rest hours, the ones the planner keeps free
+      s.restIntervals = (p.daily_rest_intervals || []).map((r) => ({ start: hm(r.start), end: hm(r.end) }));
     }
     const today = localDay(new Date());
     const wd = (new Date().getDay() + 6) % 7;
@@ -2347,9 +2467,22 @@
             label: (d.label || '').trim() || null,
           };
     const path = d.kind === 'session' ? '/sessions' : '/free-slots';
+    // B09: a class or busy time that overlaps another one is saved, but the student is told
+    const clash =
+      d.kind === 'session'
+        ? null
+        : (api._slots || []).find(
+            (s) => s.kind !== 'free' && s.weekday === body.weekday && String(s.start).slice(0, 5) < body.end && String(s.end).slice(0, 5) > body.start,
+          );
     return api.run(api.post(path, body), async () => {
       await api.refresh(api.reloadMissions);
-      toast(tr('Added to the calendar.', 'Đã thêm vào lịch.'), false);
+      if (clash) {
+        const what = clash.label || (SM().state.courses.find((c) => c.id === courseSid(clash.course_id)) || {}).code || '';
+        const when = String(clash.start).slice(0, 5) + '–' + String(clash.end).slice(0, 5);
+        toast(tr(`Added, but it overlaps ${what} ${when}.`, `Đã thêm, nhưng trùng giờ với ${what} ${when}.`).replace(/\s+/g, ' '), false);
+      } else {
+        toast(tr('Added to the calendar.', 'Đã thêm vào lịch.'), false);
+      }
     });
   };
   /** "Make plan": fill the free time with study sessions (SCH-04). */
@@ -2358,6 +2491,12 @@
       const plan = await api.post('/plans/generate', {});
       await api.refresh(api.reloadMissions, api.reloadProgress);
       const n = plan && plan.sessions ? plan.sessions.length : 0;
+      const short = SM().state.planShortfalls || [];
+      if (n && short.length) {
+        const list = short.map((s) => '“' + s.title + '” ' + tr(s.hours + ' h short', 'thiếu ' + s.hours + ' giờ')).join(', ');
+        toast(tr('Plan made: ' + n + ' sessions, but not everything fits: ' + list + '.', 'Đã xếp ' + n + ' phiên, nhưng không kịp hết: ' + list + '.'), false);
+        return plan;
+      }
       toast(n ? tr('Plan made: ' + n + ' study sessions.', 'Đã xếp lịch: ' + n + ' phiên học.') : tr('Nothing to plan yet: add a task with a deadline or a Book to the schedule.', 'Chưa có gì để xếp: hãy thêm bài tập có hạn nộp hoặc đưa một Sổ vào lịch.'), false);
       return plan;
     })());
@@ -2489,7 +2628,8 @@
   api.ingest = async function (form, pos, courseId) {
     const course = api.num(courseId);
     let bookId = null;
-    if (form.tab === 'file') {
+    const fk = form.fileKind || 'doc';
+    if (form.tab === 'file' && fk === 'doc') {
       if (!form._file) {
         toast(tr('Choose a file first', 'Hãy chọn tệp trước'), false);
         return null;
@@ -2509,7 +2649,7 @@
         if (form.deadline) patch.deadline = iso(form.deadline);
         await api.patch('/books/' + bookId, patch);
       }
-    } else if (form.tab === 'special' && form.specialType === 'video' && (form.videoUrl || '').trim()) {
+    } else if (form.tab === 'file' && fk === 'video' && (form.videoUrl || '').trim()) {
       const url = form.videoUrl.trim();
       const book = await api.post('/books', {
         name: url.replace(/^https?:\/\//, '').slice(0, 60),
@@ -2519,12 +2659,11 @@
       });
       bookId = book.id;
       await api.post('/books/' + bookId + '/assets', { title: 'Video', content: { format: 'video', url } });
-    } else if (form.tab === 'special' && ['image', 'code', 'excel'].indexOf(form.specialType) >= 0) {
-      // v9's form only names the file: the browser's own file picker chooses it (no UI change)
-      const accept = { image: 'image/*', code: '.py,.cpp,.c,.h,.hpp,.java,.js,.ts,.cs,.go,.rs,.sql,.txt,.md', excel: '.csv,text/csv' }[form.specialType];
+    } else if (form.tab === 'file' && ['image', 'code', 'excel'].indexOf(fk) >= 0) {
+      const accept = { image: 'image/*', code: '.py,.cpp,.c,.h,.hpp,.java,.js,.ts,.cs,.go,.rs,.sql,.txt,.md', excel: '.csv,text/csv' }[fk];
       const file = await pickFile(accept);
       if (!file) return null;
-      if (form.specialType === 'excel') {
+      if (fk === 'excel') {
         const book = await api.post('/books', {
           name: file.name.replace(/\.[^.]+$/, '').slice(0, 120),
           course_id: course,
@@ -2541,23 +2680,57 @@
         const made = await req('POST', '/books/upload', body);
         bookId = made.book.id;
         await api.patch('/books/' + bookId, { schedule: !!form.scheduled, deadline: form.deadline ? iso(form.deadline) : null });
+        if (fk === 'image') {
+          // the server reads the picture right after the upload (OCR, else AI): show the text once it is there
+          toast(tr('Reading the text in the picture…', 'Đang đọc chữ trong ảnh…'), false);
+          const again = (ms) => setTimeout(() => api.loadBook(bookId).then(rerender).catch(() => null), ms);
+          again(5000);
+          again(15000);
+        }
       }
-    } else if (form.tab === 'ai' && (form.aiTopic || '').trim()) {
-      // "No file (AI course)": the Butler writes the course from the web (CHT-16), then it is saved as a Book
-      const topic = form.aiTopic.trim();
-      const chapters = Number(form.aiChapters) || 4;
-      toast(tr('Writing the course… this can take a minute', 'Đang soạn giáo trình… có thể mất một phút'), false);
+    } else if (form.tab === 'no_file' && !form.useAi) {
+      const book = await api.post('/books', {
+        name: (form.bookTitle || '').trim() || tr('Untitled Book', 'Sổ mới'),
+        course_id: course,
+        schedule: !!form.scheduled,
+        deadline: form.deadline ? iso(form.deadline) : null,
+      });
+      bookId = book.id;
+    } else if ((form.tab === 'no_file' && form.useAi) || (form.tab === 'ai' && (form.aiTopic || '').trim())) {
+      const topic = (form.aiTopic || '').trim() || (form.bookTitle || '').trim();
+      if (!topic) {
+        toast(tr('Enter a topic for AI first', 'Hãy nhập chủ đề để AI tạo nội dung'), false);
+        return null;
+      }
+      const chapters = Number(form.aiChapters) || 3;
+      toast(tr('Writing the course… this can take a minute', 'Đang soạn nội dung… có thể mất một phút'), false);
+      // the comma ends the subject, so the web search is "Cấu trúc dữ liệu", not "... gồm 3 chương"
       const reply = await api.post('/butler', {
-        text: tr('Write a course on ' + topic + ' with ' + chapters + ' chapters', 'Soạn giáo trình môn ' + topic + ' gồm ' + chapters + ' chương'),
+        text: tr('Write a concise course on ' + topic + ', with ' + chapters + ' chapters', 'Soạn giáo trình ngắn gọn môn ' + topic + ', gồm ' + chapters + ' chương'),
         conversation_id: null,
         page: 'library',
       });
       const card = reply.response && reply.response.action;
       if (!card || card.type !== 'course_save' || !card.payload || !card.payload.markdown) {
-        toast(tr('Could not write a course now: ', 'Chưa soạn được giáo trình: ') + String(reply.text || '').slice(0, 140), false);
+        // say why in plain words instead of the chat's general answer
+        const checks = (reply.response && reply.response.checks_passed) || [];
+        const why =
+          reply.kind === 'off'
+            ? tr('AI is switched off (Settings, or this server has no AI key).', 'AI đang tắt (trong Cài đặt, hoặc server chưa có key AI).')
+            : checks.includes('web_off')
+              ? tr('Web search is not set up on this server, so a course cannot be written.', 'Server chưa bật tìm kiếm web nên chưa soạn được giáo trình.')
+              : checks.includes('web_limit')
+                ? tr('Today\'s web searches are used up. Try again tomorrow.', 'Đã hết lượt tìm web hôm nay. Hãy thử lại ngày mai.')
+                : checks.includes('web_failed') || checks.includes('web_none')
+                  ? tr('The web search found nothing usable. Try again or change the topic.', 'Tìm trên mạng không ra kết quả dùng được. Hãy thử lại hoặc đổi chủ đề.')
+                  : checks.includes('fallback_links')
+                    ? tr('The AI could not write the course right now. Try again in a minute.', 'AI chưa viết được giáo trình lúc này. Hãy thử lại sau một phút.')
+                    : tr('Could not generate now: ', 'Chưa tạo được nội dung: ') + String(reply.text || '').slice(0, 140);
+        toast(why, false);
         return null;
       }
-      const made = await api.post('/books/from-course', { title: card.payload.title || topic, markdown: card.payload.markdown, course_id: course });
+      const title = (form.bookTitle || '').trim() || card.payload.title || topic;
+      const made = await api.post('/books/from-course', { title, markdown: card.payload.markdown, course_id: course });
       bookId = made.book.id;
       const patch = { schedule: !!form.scheduled };
       if (form.deadline) patch.deadline = iso(form.deadline);
@@ -2618,8 +2791,8 @@
         api.post('/courses', { code: c.code, name: c.name, credits: Math.min(10, Math.max(1, Number(c.credits) || 3)), color: c.color })
       );
       if (!made) return null;
-      if (c.nextExamDays) {
-        const when = new Date(Date.now() + Number(c.nextExamDays) * 86400000);
+      if (c.examDate) {
+        const when = new Date(c.examDate + 'T07:00'); // the exam day, in the morning: study goes before it
         await api.run(api.post('/tasks', { course_id: made.id, title: tr('Exam ', 'Thi ') + c.code, type: 'exam', deadline: when.toISOString() }));
       }
       await api.refresh(api.reloadCourses, api.reloadMissions);
@@ -2704,7 +2877,10 @@
   let signInEl = null;
   function showSignIn() {
     if (signInEl) return;
-    const vi = !SM() || SM().state.lang !== 'en';
+    // B01: before sign-in the app does not know the student's language yet; Vietnamese unless the
+    // last session on this browser was in English.
+    const lastLang = localStorage.getItem('sm-lang') || 'vi';
+    const vi = lastLang !== 'en';
     const t = (en, v) => (vi ? v : en);
     signInEl = document.createElement('div');
     signInEl.className = 'sm-ac-modal-backdrop';
@@ -2736,22 +2912,47 @@
       form.querySelectorAll('[data-only="signup"]').forEach((el) => (el.style.display = up ? '' : 'none'));
       form.querySelector('[data-role="switch"]').textContent = up ? t('I have an account', 'Tôi đã có tài khoản') : t('Create an account', 'Tạo tài khoản');
       form.querySelector('[data-role="go"]').textContent = up ? t('Create account', 'Tạo tài khoản') : t('Sign in', 'Đăng nhập');
+      form.querySelector('[data-role="hint"]').textContent = up
+        ? t('Create your study studio. The password needs at least 8 characters.', 'Tạo góc học tập của bạn. Mật khẩu cần ít nhất 8 ký tự.')
+        : t('Sign in to your study studio.', 'Đăng nhập vào góc học tập của bạn.');
       err.textContent = '';
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       err.textContent = '';
       const f = form.elements;
+      // B01: say which field is wrong instead of the server's "Invalid input"
+      const problem = (() => {
+        const email = f.email.value.trim();
+        if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return t('Enter a valid email.', 'Hãy nhập email hợp lệ.');
+        if (!f.password.value) return t('Enter your password.', 'Hãy nhập mật khẩu.');
+        if (form.dataset.mode === 'signin') return '';
+        const name = f.name.value.trim();
+        if (!name) return t('Enter your name.', 'Hãy nhập tên của bạn.');
+        if (name.length > 80) return t('The name can have at most 80 characters.', 'Tên dài tối đa 80 ký tự.');
+        if (f.password.value.length < 8) return t('The password needs at least 8 characters.', 'Mật khẩu cần ít nhất 8 ký tự.');
+        if (f.password.value.length > 128) return t('The password can have at most 128 characters.', 'Mật khẩu dài tối đa 128 ký tự.');
+        if (f.password.value !== f.confirm.value) return t('The two passwords are not the same.', 'Hai mật khẩu không giống nhau.');
+        return '';
+      })();
+      if (problem) {
+        err.textContent = problem;
+        return;
+      }
       try {
         const user =
           form.dataset.mode === 'signin'
             ? await req('POST', '/auth/signin', { email: f.email.value, password: f.password.value, remember_me: true }, { quiet401: true })
             : await req('POST', '/auth/signup', { name: f.name.value, email: f.email.value, password: f.password.value, confirm_password: f.confirm.value }, { quiet401: true });
-        signInEl.remove();
-        signInEl = null;
-        await start(user);
+        localStorage.setItem('sm-lang', user && user.language === 'en' ? 'en' : 'vi');
+        // B12: start from a clean page, so nothing of an earlier account stays in memory
+        location.reload();
       } catch (ex) {
-        err.textContent = ex.status === 401 ? t('Wrong email or password.', 'Sai email hoặc mật khẩu.') : ex.message;
+        const known = {
+          EMAIL_TAKEN: t('This email already has an account. Sign in instead.', 'Email này đã có tài khoản. Hãy đăng nhập.'),
+          RATE_LIMITED: t('Too many tries. Wait a minute and try again.', 'Thử quá nhiều lần. Đợi một phút rồi thử lại.'),
+        };
+        err.textContent = ex.status === 401 ? t('Wrong email or password.', 'Sai email hoặc mật khẩu.') : known[ex.code] || ex.message;
       }
     });
     setTimeout(() => form.elements.email.focus(), 50);

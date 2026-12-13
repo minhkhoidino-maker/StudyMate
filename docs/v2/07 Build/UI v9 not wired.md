@@ -25,6 +25,7 @@ Checked in the browser on 2026-12-12 with a test account on `data/preview-v9.db`
 | Dashboard | Shelf positions (per device, like ADR 0021) |
 | Lecture | "Dismiss" on the rebuild notice (per device); "Remove" on an AI note in the lesson (the note stays on the asset and comes back after a reload) |
 | Lecture | Guided: "I solved it" / "Still stuck" (no server record, so no stars and no weak topic) |
+| Bell | "Mark unread" and "Delete" on a notification (added by the m3 UI/UX merge, 2026-12-13): the adapter calls `POST /notifications/{id}/unread` and `DELETE /notifications/{id}`, which the server does not have yet, so it keeps them in localStorage. "Mark read" is saved (`read = true`); the server deletes a notification only after 30 days (NTF-03) |
 
 ## Still showing the design file's sample text
 

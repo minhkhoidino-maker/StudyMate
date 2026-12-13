@@ -189,9 +189,17 @@ def _weak(db: Session, user: UserRow, inputs: dict[str, Any]) -> Found:
     return a15.WEAK_CLEARED, {**links, "ref": f"topic:{asset.id}"}
 
 
-def _sized(db: Session, user: UserRow, inputs: dict[str, Any]) -> Found:
-    """A lesson or a unit: `minutes`, `words`, `ref` ("lesson:12") and its Book."""
-    amount = a15.size_stars(inputs["minutes"], inputs["words"])
+def _lesson(db: Session, user: UserRow, inputs: dict[str, Any]) -> Found:
+    """A lesson: `words`, `prerequisite_links`, `other_links`, `ref` ("lesson:12"), its Book."""
+    amount = a15.lesson_stars(
+        inputs["words"], inputs.get("prerequisite_links", 0), inputs.get("other_links", 0)
+    )
+    return amount, {"ref": inputs["ref"], **_of_book(db, user, inputs.get("book_id"))}
+
+
+def _unit(db: Session, user: UserRow, inputs: dict[str, Any]) -> Found:
+    """A unit: `lesson_stars` (its lessons' stars together), `ref` ("unit:3"), its Book."""
+    amount = a15.unit_bonus(inputs.get("lesson_stars", 0))
     return amount, {"ref": inputs["ref"], **_of_book(db, user, inputs.get("book_id"))}
 
 
@@ -202,8 +210,8 @@ _WORTH = {
     StarAction.exam_finished: _exam,
     StarAction.mission_done: _mission,
     StarAction.weak_cleared: _weak,
-    StarAction.lesson_done: _sized,
-    StarAction.unit_done: _sized,
+    StarAction.lesson_done: _lesson,
+    StarAction.unit_done: _unit,
 }
 # The same `ref` earns again after this many days (None = once ever)
 _AGAIN_DAYS = {
@@ -235,7 +243,7 @@ def award(
 
     `inputs`: assets `asset_id`, `before` (the old measure); answers `answer_id`, `level`; exams
     `attempt_id`, `asked`, `questions`; missions `session_id`; weak_cleared `asset_id`; lessons and
-    units `minutes`, `words`, `ref`, `book_id`."""
+    units: see `_lesson` and `_unit`."""
     db.flush()
     amount, links = _WORTH[action](db, user, inputs or {})
     if amount <= 0 or _had(db, user, action, links.get("ref")):

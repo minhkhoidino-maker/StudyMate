@@ -66,8 +66,20 @@ from src.safeguards.source_tag import source_tag
 
 MAX_OUTLINE_CHARS = 24_000  # a longer outline is not sent to AI; the algorithm's cut stays
 MAX_COURSE_PREFACE = 40  # words before the first chapter that do not need their own asset
+MAX_PIECES = 500  # SplitProposal holds at most this many pieces
+MAX_CONCISE_ASSETS = 4  # cap auto-split assets on upload to avoid flooding the whiteboard
 MERGE_FIELDS = {"quiz": "items", "flashcard": "cards", "links": "links"}
 _EXTENSION_OF = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+# Browsers send `"`, CR and LF in a file name as %22, %0D and %0A (HTML multipart form rules);
+# only these come back, so a real "100%25.pdf" keeps its name (B06).
+_BROWSER_ESCAPES = {"%22": '"', "%0D": " ", "%0A": " "}
+
+
+def browser_name(name: str) -> str:
+    """The file name the student sees, undoing the browser's escapes (A13, B06)."""
+    for code, char in _BROWSER_ESCAPES.items():
+        name = name.replace(code, char).replace(code.lower(), char)
+    return name
 
 
 # --- Reading the file ----------------------------------------------------------------------------
@@ -96,6 +108,13 @@ def choose_cut(
     pieces = build_pieces(ready, spans, name)
     confidence = file_confidence(pieces)
     shown = outline(ready.blocks, spans)
+    if len(spans) > MAX_PIECES:  # B04: a huge one-line file used to end in a 500
+        raise AppError(
+            "VALIDATION_ERROR",
+            f"This file is too long: it would make {len(spans)} parts and the limit is "
+            f"{MAX_PIECES}. Split it into smaller files",
+            422,
+        )
     own = SplitProposal(pieces=[SplitPiece(first_block=start) for start, _ in spans] or [_FIRST])
 
     def ask(client: LLMClient) -> SplitProposal:
@@ -270,6 +289,41 @@ def _merged_content(target: AssetRow, pieces: list[AssetPiece], stem: str) -> tu
     return content, [piece for piece in pieces if piece.content.format != target.format]
 
 
+def _compact_pieces(pieces: list[AssetPiece], limit: int = MAX_CONCISE_ASSETS) -> list[AssetPiece]:
+    """Group excess text pieces so large documents don't spam dozens of whiteboard cards."""
+    text_pieces = [p for p in pieces if p.image is None and p.content.format == "text"]
+    other_pieces = [p for p in pieces if not (p.image is None and p.content.format == "text")]
+    text_budget = max(1, limit - len(other_pieces))
+    if len(text_pieces) <= text_budget:
+        return pieces
+    group_size = (len(text_pieces) + text_budget - 1) // text_budget
+    grouped: list[AssetPiece] = []
+    for i in range(0, len(text_pieces), group_size):
+        chunk = text_pieces[i : i + group_size]
+        if len(chunk) == 1:
+            grouped.append(chunk[0])
+            continue
+        body = "\n\n".join(
+            f"### {p.title}\n\n{as_markdown(p)}" if idx > 0 else as_markdown(p)
+            for idx, p in enumerate(chunk)
+        )
+        pages = sorted({pg for p in chunk for pg in p.pages})
+        headings = [h for p in chunk for h in p.headings][:10]
+        # the card is named after every section it holds, not only the first one
+        title = " · ".join(dict.fromkeys(p.title for p in chunk))
+        grouped.append(
+            AssetPiece.model_construct(
+                title=title if len(title) <= 200 else title[:199] + "…",
+                content=TextContent(markdown=body[:190_000]),
+                pages=pages,
+                headings=headings,
+                image=None,
+                confidence=min(p.confidence for p in chunk),
+            )
+        )
+    return [*grouped, *other_pieces]
+
+
 def upload(
     db: Session,
     user: UserRow,
@@ -282,7 +336,7 @@ def upload(
 ) -> dict:
     """Turn an uploaded file into a Book, into assets of a Book, or into more of one asset (A13).
     Returns the fields of `BookUpload`."""
-    name = Path(name).name
+    name = Path(browser_name(name)).name
     file_type = files.book_file_type(name)
     data = files.checked_bytes(file_type, data)
     stem = " ".join(Path(name).stem.split())[:120] or "—"
@@ -315,6 +369,8 @@ def upload(
         _flag_instructions(db, user, original, pieces)
         saver = _Saver(db, user, book, original, stem)
         saver.add_pictures(pictures, paths[1:])
+        if target is None:
+            pieces = _compact_pieces(pieces)
         made: list[AssetRow] = []
         if target is not None:
             content, rest = _merged_content(target, pieces, stem)

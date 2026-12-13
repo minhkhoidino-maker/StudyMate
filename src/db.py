@@ -1,5 +1,6 @@
 """Database engine, session and base class (SQLite or PostgreSQL via SQLAlchemy 2.0)."""
 
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -85,6 +86,7 @@ def init_db() -> None:
 
     if _is_sqlite:
         _add_missing_columns()
+        relax_not_null(engine)
         ensure_chunk_autoincrement(engine)
         with engine.begin() as conn:
             conn.exec_driver_sql(
@@ -164,6 +166,85 @@ def _add_missing_columns() -> None:
                 conn.exec_driver_sql(
                     f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {col_type}{literal}'
                 )
+
+
+def _filled(column) -> str:
+    """A column for a table copy; a required one an old ALTER left empty gets its default."""
+    name = f'"{column.name}"'
+    if column.nullable or column.default is None:
+        return name
+    default = column.default.arg
+    if callable(default):  # dict / list for JSON columns (SQLAlchemy wraps them: arg(context))
+        try:
+            default = default(None)
+        except TypeError:
+            return name
+    if isinstance(default, dict | list):
+        literal = "'" + json.dumps(default).replace("'", "''") + "'"
+    elif isinstance(default, bool):
+        literal = str(int(default))
+    elif isinstance(default, int | float):
+        literal = str(default)
+    elif isinstance(default, str):
+        literal = "'" + default.replace("'", "''") + "'"
+    else:
+        return name
+    return f"COALESCE({name}, {literal})"
+
+
+def relax_not_null(target=None) -> list[str]:
+    """Rebuild tables whose old copy still marks a now-optional column NOT NULL (v2.0).
+
+    SQLite cannot drop NOT NULL from a column, so an older data/studymate.db refused v2 rows
+    such as a chunk that belongs to an asset (file_id None) and every upload failed with 500.
+    Each such table is rebuilt once with the same rows and ids, like ensure_chunk_autoincrement.
+    Returns the names of the rebuilt tables.
+    """
+    from sqlalchemy.schema import CreateIndex, CreateTable
+
+    target = target or engine
+    raw = target.raw_connection()
+    rebuilt: list[str] = []
+    try:
+        conn = raw.driver_connection
+        stale = []
+        for table in Base.metadata.sorted_tables:
+            info = {r[1]: r[3] for r in conn.execute(f'PRAGMA table_info("{table.name}")')}
+            required = {name for name, notnull in info.items() if notnull}
+            if any(c.nullable and not c.primary_key and c.name in required for c in table.columns):
+                stale.append((table, list(info)))
+        if not stale:
+            return rebuilt
+        isolation, conn.isolation_level = conn.isolation_level, None  # explicit BEGIN/COMMIT
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("PRAGMA legacy_alter_table=ON")  # keep other tables' links on the name
+        try:
+            conn.execute("BEGIN")
+            for table, old_columns in stale:
+                kept = [c for c in table.columns if c.name in old_columns]
+                columns = ", ".join(f'"{c.name}"' for c in kept)
+                values = ", ".join(_filled(c) for c in kept)
+                old = f"{table.name}_old"
+                conn.execute(f'ALTER TABLE "{table.name}" RENAME TO "{old}"')
+                for index in table.indexes:
+                    conn.execute(f'DROP INDEX IF EXISTS "{index.name}"')
+                conn.execute(str(CreateTable(table).compile(dialect=target.dialect)))
+                for index in table.indexes:
+                    conn.execute(str(CreateIndex(index).compile(dialect=target.dialect)))
+                conn.execute(f'INSERT INTO "{table.name}" ({columns}) SELECT {values} FROM "{old}"')
+                conn.execute(f'DROP TABLE "{old}"')
+                rebuilt.append(table.name)
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.execute("PRAGMA legacy_alter_table=OFF")
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.isolation_level = isolation
+    finally:
+        raw.close()
+    return rebuilt
 
 
 def ensure_chunk_autoincrement(target=None) -> None:

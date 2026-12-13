@@ -1290,6 +1290,11 @@ def _supported(row: QuestionRow, answer: str, passage: str) -> bool:
     return checks.is_supported(probe, passage)
 
 
+def _no_marks(text: str) -> str:
+    """A source sentence as the student reads it: no Markdown bold or italic stars."""
+    return re.sub(r"\*\*|__", "", text)
+
+
 def question_source(db: Session, user: UserRow, question_id: int) -> Source:
     """File, page and the one sentence of the passage that carries the answer (EXM-21)."""
     row = _owned_question(db, user, question_id)
@@ -1306,7 +1311,9 @@ def question_source(db: Session, user: UserRow, question_id: int) -> Source:
             page=1,
             chunk_id=None,
             score=1.0,
-            snippet=checks.best_sentence(asset_text(asset), row.explanation or row.text, answer),
+            snippet=_no_marks(
+                checks.best_sentence(asset_text(asset), row.explanation or row.text, answer)
+            ),
             asset_id=asset.id,
             book_id=asset.book_id,
         )

@@ -34,7 +34,7 @@ from src.models.schemas import (
     TaskStatus,
     TextPart,
 )
-from src.models.tables import ChunkRow, RequestLogRow, StoredFileRow, TaskRow
+from src.models.tables import AssetRow, BookRow, ChunkRow, RequestLogRow, StoredFileRow, TaskRow
 from src.orchestrator.memory import (
     GUIDED_BUDGET,
     GUIDED_CHARS,
@@ -279,8 +279,9 @@ NOT_IN_SOURCES_CHECK = "not_in_sources"
 
 
 def _has_files(ctx: "Context") -> bool:
-    """True when the student has at least one ready file to search, the same scope as
-    `retrieval.search` (CHT-07; no shared library since ADR 0015)."""
+    """True when the student has at least one ready file or one note in a Book of their own to
+    search, the scope of `retrieval.search` and `search_assets` (CHT-07; no shared library since
+    ADR 0015). Notes in Books count since v2 (B20): a student may have no uploaded file at all."""
     found = ctx.db.scalar(
         select(StoredFileRow.id)
         .where(
@@ -289,7 +290,19 @@ def _has_files(ctx: "Context") -> bool:
         )
         .limit(1)
     )
-    return found is not None
+    if found is not None:
+        return True
+    note = ctx.db.scalar(
+        select(AssetRow.id)
+        .join(BookRow, BookRow.id == AssetRow.book_id)
+        .where(
+            BookRow.user_id == ctx.user.id,
+            BookRow.deleted_at.is_(None),
+            AssetRow.deleted_at.is_(None),
+        )
+        .limit(1)
+    )
+    return note is not None
 
 
 def _search_files_reply(ctx: "Context") -> str:

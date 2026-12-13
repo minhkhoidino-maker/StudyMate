@@ -25,6 +25,33 @@ DAILY_CAPS: list[tuple[frozenset[StarAction], float]] = [
 ]
 
 
+# Lessons and units (Khoa, 2026-12-13): no AI difficulty or measured minutes, which made a short
+# introduction worth 6 stars. A lesson is worth its length plus how linked its assets are.
+LESSON_WORDS_PER_STAR = 200
+LESSON_LENGTH_MAX = 6
+LESSON_LINKS_MAX = 3
+PREREQUISITE_LINK = 1.0  # an arrow "learn this first" touching the lesson
+OTHER_LINK = 0.5  # any other arrow touching it
+UNIT_BONUS_SHARE = 0.2  # finishing a unit adds this share of its lessons' stars
+
+
+def lesson_stars(words: int, prerequisite_links: int = 0, other_links: int = 0) -> int:
+    """Stars for a finished lesson: 1 per 200 words (up to 6) + its links (up to 3); 1 to 10.
+    Under ASSET_MIN_LENGTH words it earns nothing (an empty or starter box)."""
+    if words < ASSET_MIN_LENGTH:
+        return 0
+    length = min(LESSON_LENGTH_MAX, -(-words // LESSON_WORDS_PER_STAR))
+    links = min(LESSON_LINKS_MAX, PREREQUISITE_LINK * prerequisite_links + OTHER_LINK * other_links)
+    return max(1, min(ASSET_MAX, int(length + links + 0.5)))
+
+
+def unit_bonus(lesson_total: int) -> int:
+    """Extra stars for finishing a unit: a fifth of its lessons' stars, at least 1."""
+    if lesson_total <= 0:
+        return 0
+    return max(1, int(UNIT_BONUS_SHARE * lesson_total + 0.5))
+
+
 def size_stars(minutes: float, words: int) -> int:
     """Stars an asset, lesson or unit of this measured size is worth in all."""
     if words < ASSET_MIN_LENGTH:

@@ -68,6 +68,11 @@ DEFAULT_FREE_END = time(23, 59)
 DEFAULT_STUDY_START = time(8, 0)
 DEFAULT_STUDY_END = time(22, 0)
 PRIORITY_WEIGHT = {Priority.low: 1.0, Priority.normal: 1.5, Priority.high: 2.0}
+# Course credits: a 3-credit course is the middle; each credit more or less moves the score 15 %,
+# kept within 0.7-1.6 so a near deadline still comes first (Khoa, 2026-12-13).
+CREDIT_MIDDLE = 3
+CREDIT_STEP = 0.15
+CREDIT_RANGE = (0.7, 1.6)
 TYPE_WEIGHT = {
     TaskType.exam: 1.3,
     TaskType.quiz: 1.1,
@@ -244,11 +249,20 @@ def build_timeline(
     return _usable(timeline)
 
 
+def credit_weight(credits: int | None) -> float:
+    """How much a Course's credits raise or lower its work (SCH-04); unknown = the middle."""
+    if credits is None:
+        return 1.0
+    low, high = CREDIT_RANGE
+    return min(high, max(low, 1 + CREDIT_STEP * (credits - CREDIT_MIDDLE)))
+
+
 def score(item: Task | WorkItem, remaining_min: int, deadline_min: int, start_min: int) -> float:
-    """Urgency x priority x hours left; higher = more urgent (SCH-04, shown in SCH-11)."""
+    """Urgency x priority x credits x hours left; higher = more urgent (SCH-04, SCH-11)."""
     hours_to_deadline = max((deadline_min - start_min) / 60, 1)
     value = (
         PRIORITY_WEIGHT[item.priority]
+        * credit_weight(getattr(item, "credits", None))
         * TYPE_WEIGHT[item.type]
         * (remaining_min / 60)
         / hours_to_deadline
@@ -561,6 +575,8 @@ class _Attempt:
         if item.deadline is not None:
             days = max((self.deadline[item.key] - cursor) // DAY_MIN, 0)
             when = f"deadline in {days} days, {item.priority.value} priority"
+        if getattr(item, "credits", None):
+            when += f", {item.credits} credits"
         self.new.append(
             StudySession(
                 id=0,

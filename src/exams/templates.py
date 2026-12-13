@@ -73,9 +73,13 @@ def _derivative(rng: random.Random) -> Made:
     return vi, f"Let f(x) = {a}x^{n}. Then f'({x}) = ___.", str(right), wrong
 
 
+# Binary numbers, not a binary tree or binary search: "cây nhị phân" is another topic (B13).
+_BINARY = re.compile(
+    r"\b(?:he|so|chu so|ma|bieu dien|sang|tu) nhi phan\b|\bbinary (?:number|system|digit)"
+)
 TEMPLATES: list[tuple[re.Pattern[str], Callable[[random.Random], Made]]] = [
-    (re.compile(r"nhi phan|\bbinary (?:number|system|digit)"), _to_binary),
-    (re.compile(r"nhi phan|\bbinary (?:number|system|digit)"), _from_binary),
+    (_BINARY, _to_binary),
+    (_BINARY, _from_binary),
     (re.compile(r"thap luc phan|hexadecimal"), _to_hex),
     (re.compile(r"phan tram|\bpercent"), _percent),
     (re.compile(r"trung binh cong|arithmetic mean|\baverage of\b"), _mean),
