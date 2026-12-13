@@ -551,7 +551,24 @@ def _work(db: Session, user: UserRow, sessions: list[StudySession]) -> list[Work
 
     tasks = [_planning_task(db, user.id, task) for task in _open_tasks(db, user)]
     items = work.work_items(tasks, schedulable_work(db, user), sessions)
-    return items + _reviews(db, user, tasks, sessions) + _card_reviews(db, user, sessions)
+    items += _reviews(db, user, tasks, sessions) + _card_reviews(db, user, sessions)
+    return _with_credits(db, user, items)
+
+
+def _with_credits(db: Session, user: UserRow, items: list[WorkItem]) -> list[WorkItem]:
+    """Give each item its Course's credits, so a course with more credits comes first (SCH-04).
+    The Unsorted Course has no real credits and stays at the middle."""
+    credits = {
+        row.id: row.credits
+        for row in db.scalars(select(CourseRow).where(CourseRow.user_id == user.id))
+        if not row.unsorted
+    }
+    found = []
+    for item in items:
+        course = item.subject.removeprefix("course:") if item.subject.startswith("course:") else ""
+        value = credits.get(int(course)) if course.isdigit() else None
+        found.append(item.model_copy(update={"credits": value}) if value else item)
+    return found
 
 
 def _card_reviews(db: Session, user: UserRow, sessions: list[StudySession]) -> list[WorkItem]:

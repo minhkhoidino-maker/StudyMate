@@ -729,6 +729,7 @@ class WorkItem(Schema):  # v2.9: one thing the planner plans: an open task or a 
     confidence: float = Field(1, ge=0, le=1)  # how sure `minutes` is
     since: datetime | None = None  # v2.10: R33, when the work was added
     total: int = Field(0, ge=0)  # v2.10: R33, all its minutes, the finished ones too
+    credits: int | None = Field(None, ge=0, le=10)  # its Course's credits; more = more important
 
 
 class OrderSide(Schema):  # v2.10: R57, what is known of one side of an `OrderPair`
