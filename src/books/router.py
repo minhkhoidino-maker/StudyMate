@@ -30,6 +30,8 @@ from src.models.schemas import (
     CourseBookCreate,
     MemberSchedule,
     OrganizeResult,
+    ShelfLayout,
+    ShelfLayoutUpdate,
     UploadMode,
 )
 from src.models.tables import BookRow, UserRow
@@ -101,6 +103,25 @@ def list_book_cards(
     """Book cards for the Dashboard and a Course's Books tab (BOOK)."""
     books = service.list_books(db, user, course_id, sort=sort)
     return [service.book_card(db, user, b) for b in books]
+
+
+@router.get("/books/shelf", response_model=ShelfLayout)
+def get_books_shelf(
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> ShelfLayout:
+    """Multi-wing 3D bookshelf placements for the student's visible Books (BOOK)."""
+    return service.get_shelf_layout(db, user)
+
+
+@router.patch("/books/shelf", response_model=ShelfLayout)
+def update_books_shelf(
+    body: ShelfLayoutUpdate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> ShelfLayout:
+    """Persist moves or swaps of Books across bays and Gallery Wings (BOOK)."""
+    return service.update_shelf_layout(db, user, body)
 
 
 @router.get("/books/{book_id}", response_model=Book)

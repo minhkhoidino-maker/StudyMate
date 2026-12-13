@@ -132,6 +132,8 @@ another student's Book, a missing one and one in the trash all answer `404 NOT_F
 | POST | /books/from-course | CourseBookCreate (`title`, `markdown` of the chat's `course_save` card, optional `course_id`) → BookUpload 201 (`file` null): one Text asset per `##` chapter, the source list as a Links asset; no text → `422` | BOOK, CHT-16 (WP05) | ✅ |
 | GET | /books?course_id=&status=&trash=false&include_archived=false&sort=deadline | → list[Book]. `trash=true` lists the trash instead; Books of archived Courses only with `include_archived=true`; `sort` = `deadline` (none last) / `created` (newest first) / `name`. A Book whose deadline passed while not done becomes `late` on read | BOOK (WP03) | ✅ |
 | GET | /books/cards?course_id=&sort=deadline | → list[BookCard] (Dashboard, Course Books tab): Course, assets count and % studied, minutes left (A01), the student's own stars, linked tasks, scheduled, members | BOOK (WP03) | ✅ |
+| GET | /books/shelf | → ShelfLayout `{wing_count, slots_per_wing, placements}`: persisted `(deck, bay, slot)` 3D bookshelf placements across 1–12 Gallery Wings (25 slots per wing); auto-assigns any unplaced Books | BOOK | ✅ |
+| PATCH | /books/shelf | ShelfLayoutUpdate `{placements}` → ShelfLayout: atomically moves or swaps Books across bays and Gallery Wings; duplicate target slot → `422 VALIDATION_ERROR`; unknown or other user's Book → `404 NOT_FOUND` | BOOK | ✅ |
 | GET | /books/{id} | → Book | BOOK (WP03) | ✅ |
 | GET | /books/{id}/card | → BookCard | BOOK (WP03) | ✅ |
 | GET | /books/{id}/members | → list[BookMember]: the owner first (`id` 0, from the Book), then the members, oldest first | Sharing (v2 WP17) | ✅ |

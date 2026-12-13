@@ -3,6 +3,14 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.20, 2026-12-13 (Quan, M3, with Antigravity): multi-wing bookshelf positions
+
+No table change: shelf placement is stored inside `books.board` JSON (`BoardState.shelf`).
+
+| Change | Why |
+|---|---|
+| Added `ShelfPosition`, `BookShelfPlacement`, `ShelfLayoutUpdate`, `ShelfLayout`; added `BoardState.shelf` | Persist 3D Gallery Wing `(deck, bay, slot)` placements per Book across devices and auto-overflow beyond 25 books into 2–n bookshelves (`GET/PATCH /books/shelf`) |
+
 ## v2.19, 2026-12-12 (Khôi, lead, with Claude Code): removals part 1 + A23 (WP20, D24, D25)
 
 Migration `a9c4e7d2b318` drops the tables `wallets`, `coin_events`, `owned_items`, `folders`, and the columns `attempts.reward`, `files.folder_id`.
