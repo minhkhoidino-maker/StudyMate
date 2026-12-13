@@ -269,6 +269,7 @@
       font-size: 11.5px;
       font-weight: 600;
       padding: 6px 11px;
+      line-height: 1.2;
       border-radius: 999px;
       background: rgba(255, 250, 244, 0.78);
       border: 1px solid rgba(176, 134, 98, 0.36);
@@ -277,9 +278,11 @@
       transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       white-space: nowrap;
     }
+    #pageSettingsBtn { min-width: 92px; }
     .ctrl-pill.btn { cursor: pointer; }
     .ctrl-pill.btn:hover {
       background: rgba(255, 245, 232, 0.98);
@@ -574,6 +577,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      padding: 2px 3px;
       max-width: 390px;
       overflow-x: auto;
       scrollbar-width: none;
@@ -631,8 +635,7 @@
       background: linear-gradient(135deg, #E8762B 0%, #C65517 100%);
       border-color: rgba(255, 212, 168, 0.55);
       color: #FFFBF6;
-      box-shadow: 0 4px 12px rgba(232, 111, 36, 0.38);
-      transform: scale(1.03);
+      box-shadow: 0 2px 8px rgba(232, 111, 36, 0.36);
     }
     .wing-pill-count {
       font-size: 10px;
@@ -1175,7 +1178,7 @@
         goldenMood: false,
         parallaxEnabled: true,
         shellHeight: "auto",
-        hudOpen: true,
+        hudOpen: false,
         isRestDay: false,
         starsToday: 42,
         streakDays: 12,
@@ -2017,7 +2020,7 @@
 
       function getStageBounds() {
         const navCollapsed = appShell.classList.contains("nav-collapsed");
-        const hudOpen = window.SM.state.hudOpen !== false;
+        const hudOpen = window.SM.state.hudOpen === true;
         if (viewW < 720) {
           return { left: 48, right: viewW - 16, centerX: (48 + viewW - 16) * 0.5, width: Math.max(240, viewW - 64) };
         }
@@ -3160,7 +3163,7 @@
     showArchived: false,
     showNewTaskForm: false,
     prevShowNewTaskForm: false,
-    prevHudOpen: true
+    prevHudOpen: false
   };
 
   const COURSE_TAB_ORDER = { books: 0, tasks: 1, exams: 2, schedule: 3 };
@@ -3300,9 +3303,10 @@
       overflow-y: auto; padding-bottom: 6px; pointer-events: auto;
     }
     .sm-dash-hud-toggle {
-      pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px;
-      border-radius: 999px; border: 1px solid rgba(176, 134, 98, 0.42); background: rgba(255, 251, 246, 0.9);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #492510; font-size: 12px;
+      pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 6px 11px; min-width: 92px; line-height: 1.2; white-space: nowrap;
+      border-radius: 999px; border: 1px solid rgba(176, 134, 98, 0.36); background: rgba(255, 250, 244, 0.78);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #6B4226; font-size: 11.5px;
       font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px rgba(73, 37, 16, 0.08); transition: all 0.16s ease;
     }
     .sm-dash-hud-toggle:hover { border-color: #E86F24; background: #FFF1E2; color: #C4581A; }
@@ -3979,7 +3983,7 @@
   function renderDashboard(container, SM) {
     if (!container || !SM || !SM.state) return;
     const st = SM.state;
-    const hudOpen = st.hudOpen !== false;
+    const hudOpen = st.hudOpen === true;
     const hudJustOpened = !uiState.prevHudOpen && hudOpen;
     uiState.prevHudOpen = hudOpen;
 
@@ -4015,7 +4019,7 @@
       <div class="sm-dash-overlay ${hudOpen ? '' : 'hud-closed'}">
         <div class="sm-dash-dock-wrap">
           <button type="button" class="sm-dash-hud-toggle ${hudOpen ? 'is-open' : ''}" data-dash-action="toggle-hud">
-            ${ICONS.hud}<span>${tr(SM, 'HUD Widgets', 'Tiện ích HUD')}</span>
+            ${ICONS.hud}<span>${tr(SM, 'Widgets', 'Tiện ích')}</span>
           </button>
           ${hudOpen ? `
             <div class="sm-dash-dock">
@@ -4054,7 +4058,7 @@
       SM.motion.stagger(container, '.sm-dash-card, .sm-dash-primary-cta');
     }
 
-    container.querySelector('[data-dash-action="toggle-hud"]')?.addEventListener('click', function () { SM.state.hudOpen = !(SM.state.hudOpen !== false); safeRerender(SM); });
+    container.querySelector('[data-dash-action="toggle-hud"]')?.addEventListener('click', function () { SM.state.hudOpen = !(SM.state.hudOpen === true); safeRerender(SM); });
     container.querySelector('[data-dash-action="open-progress"]')?.addEventListener('click', function () { if (typeof SM.navigate === 'function') SM.navigate('progress'); });
     const openExam = container.querySelector('[data-dash-action="open-exam"]');
     if (openExam) openExam.addEventListener('click', function () { if (typeof SM.navigate === 'function') SM.navigate('exam', { courseId: openExam.getAttribute('data-course-id') || undefined }); });
@@ -4070,18 +4074,6 @@
 
     drawerEl.innerHTML = `
       <div class="sm-set-group">
-        <div class="sm-set-card">
-          <div class="sm-set-row" style="margin-bottom:4px;">
-            <div class="sm-set-title">${tr(SM, '3D Gallery Shelf Presets (Concept A)', 'Mẫu Kệ Thư Viện 3D (Concept A)')}</div>
-            <strong style="font-size:11px;color:#C4581A;">${(st.books || []).length} ${tr(SM, 'books', 'sổ')}</strong>
-          </div>
-          <div class="sm-set-seg" style="grid-template-columns:1fr 1fr;gap:5px;">
-            <button type="button" class="${(st.books || []).length <= 17 ? 'is-active' : ''}" data-set-preset="17">${tr(SM, '17 Books · 1 Wing', '17 Sổ · 1 Khu')}</button>
-            <button type="button" class="${(st.books || []).length === 25 ? 'is-active' : ''}" data-set-preset="25">${tr(SM, '25 Books · Test 25→26', '25 Sổ · Thử 25→26')}</button>
-            <button type="button" class="${(st.books || []).length === 31 ? 'is-active' : ''}" data-set-preset="31">${tr(SM, '31 Books · 2 Wings', '31 Sổ · 2 Khu')}</button>
-            <button type="button" class="${(st.books || []).length >= 50 ? 'is-active' : ''}" data-set-preset="54">${tr(SM, '54 Books · 3 Wings', '54 Sổ · 3 Khu')}</button>
-          </div>
-        </div>
         <div class="sm-set-card">
           <div class="sm-set-title">${tr(SM, 'Language', 'Ngôn ngữ')}</div>
           <div class="sm-set-seg">
@@ -4117,7 +4109,7 @@
           </div>
         </div>
         <div class="sm-set-card">
-          <div class="sm-set-row"><div class="sm-set-title">${tr(SM, 'Default HUD Expanded', 'Mở sẵn Tiện ích HUD')}</div><button type="button" class="sm-switch ${st.hudOpen !== false ? 'is-on' : ''}" data-set-toggle="hudOpen"></button></div>
+          <div class="sm-set-row"><div class="sm-set-title">${tr(SM, 'Default HUD Expanded', 'Mở sẵn Tiện ích HUD')}</div><button type="button" class="sm-switch ${st.hudOpen === true ? 'is-on' : ''}" data-set-toggle="hudOpen"></button></div>
         </div>
         <div class="sm-set-card">
           <div class="sm-set-row"><div class="sm-set-title">${tr(SM, 'Auto-assign to "Unsorted"', 'Tự gán vào "Chưa phân loại"')}</div><button type="button" class="sm-switch ${st.autoAssignUnsorted ? 'is-on' : ''}" data-set-toggle="autoAssignUnsorted"></button></div>
@@ -4125,13 +4117,6 @@
       </div>
     `;
 
-    drawerEl.querySelectorAll('[data-set-preset]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const n = Number(btn.getAttribute('data-set-preset')) || 31;
-        if (typeof SM.applyLibraryPreset === 'function') SM.applyLibraryPreset(n);
-        renderDashboardSettings(drawerEl, SM);
-      });
-    });
     drawerEl.querySelectorAll('[data-set-lang]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         st.lang = btn.getAttribute('data-set-lang') === 'vi' ? 'vi' : 'en';
