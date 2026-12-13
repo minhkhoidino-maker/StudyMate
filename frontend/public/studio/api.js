@@ -2390,7 +2390,8 @@
   api.ingest = async function (form, pos, courseId) {
     const course = api.num(courseId);
     let bookId = null;
-    if (form.tab === 'file') {
+    const fk = form.fileKind || 'doc';
+    if (form.tab === 'file' && fk === 'doc') {
       if (!form._file) {
         toast(tr('Choose a file first', 'Hãy chọn tệp trước'), false);
         return null;
@@ -2410,7 +2411,7 @@
         if (form.deadline) patch.deadline = iso(form.deadline);
         await api.patch('/books/' + bookId, patch);
       }
-    } else if (form.tab === 'special' && form.specialType === 'video' && (form.videoUrl || '').trim()) {
+    } else if (form.tab === 'file' && fk === 'video' && (form.videoUrl || '').trim()) {
       const url = form.videoUrl.trim();
       const book = await api.post('/books', {
         name: url.replace(/^https?:\/\//, '').slice(0, 60),
@@ -2420,12 +2421,11 @@
       });
       bookId = book.id;
       await api.post('/books/' + bookId + '/assets', { title: 'Video', content: { format: 'video', url } });
-    } else if (form.tab === 'special' && ['image', 'code', 'excel'].indexOf(form.specialType) >= 0) {
-      // v9's form only names the file: the browser's own file picker chooses it (no UI change)
-      const accept = { image: 'image/*', code: '.py,.cpp,.c,.h,.hpp,.java,.js,.ts,.cs,.go,.rs,.sql,.txt,.md', excel: '.csv,text/csv' }[form.specialType];
+    } else if (form.tab === 'file' && ['image', 'code', 'excel'].indexOf(fk) >= 0) {
+      const accept = { image: 'image/*', code: '.py,.cpp,.c,.h,.hpp,.java,.js,.ts,.cs,.go,.rs,.sql,.txt,.md', excel: '.csv,text/csv' }[fk];
       const file = await pickFile(accept);
       if (!file) return null;
-      if (form.specialType === 'excel') {
+      if (fk === 'excel') {
         const book = await api.post('/books', {
           name: file.name.replace(/\.[^.]+$/, '').slice(0, 120),
           course_id: course,
@@ -2443,22 +2443,34 @@
         bookId = made.book.id;
         await api.patch('/books/' + bookId, { schedule: !!form.scheduled, deadline: form.deadline ? iso(form.deadline) : null });
       }
-    } else if (form.tab === 'ai' && (form.aiTopic || '').trim()) {
-      // "No file (AI course)": the Butler writes the course from the web (CHT-16), then it is saved as a Book
-      const topic = form.aiTopic.trim();
-      const chapters = Number(form.aiChapters) || 4;
-      toast(tr('Writing the course… this can take a minute', 'Đang soạn giáo trình… có thể mất một phút'), false);
+    } else if (form.tab === 'no_file' && !form.useAi) {
+      const book = await api.post('/books', {
+        name: (form.bookTitle || '').trim() || tr('Untitled Book', 'Sổ mới'),
+        course_id: course,
+        schedule: !!form.scheduled,
+        deadline: form.deadline ? iso(form.deadline) : null,
+      });
+      bookId = book.id;
+    } else if ((form.tab === 'no_file' && form.useAi) || (form.tab === 'ai' && (form.aiTopic || '').trim())) {
+      const topic = (form.aiTopic || '').trim() || (form.bookTitle || '').trim();
+      if (!topic) {
+        toast(tr('Enter a topic for AI first', 'Hãy nhập chủ đề để AI tạo nội dung'), false);
+        return null;
+      }
+      const chapters = Number(form.aiChapters) || 3;
+      toast(tr('Writing the course… this can take a minute', 'Đang soạn nội dung… có thể mất một phút'), false);
       const reply = await api.post('/butler', {
-        text: tr('Write a course on ' + topic + ' with ' + chapters + ' chapters', 'Soạn giáo trình môn ' + topic + ' gồm ' + chapters + ' chương'),
+        text: tr('Write a concise course on ' + topic + ' with ' + chapters + ' chapters', 'Soạn giáo trình ngắn gọn môn ' + topic + ' gồm ' + chapters + ' chương'),
         conversation_id: null,
         page: 'library',
       });
       const card = reply.response && reply.response.action;
       if (!card || card.type !== 'course_save' || !card.payload || !card.payload.markdown) {
-        toast(tr('Could not write a course now: ', 'Chưa soạn được giáo trình: ') + String(reply.text || '').slice(0, 140), false);
+        toast(tr('Could not generate now: ', 'Chưa tạo được nội dung: ') + String(reply.text || '').slice(0, 140), false);
         return null;
       }
-      const made = await api.post('/books/from-course', { title: card.payload.title || topic, markdown: card.payload.markdown, course_id: course });
+      const title = (form.bookTitle || '').trim() || card.payload.title || topic;
+      const made = await api.post('/books/from-course', { title, markdown: card.payload.markdown, course_id: course });
       bookId = made.book.id;
       const patch = { schedule: !!form.scheduled };
       if (form.deadline) patch.deadline = iso(form.deadline);

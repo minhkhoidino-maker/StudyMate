@@ -67,6 +67,7 @@ from src.safeguards.source_tag import source_tag
 MAX_OUTLINE_CHARS = 24_000  # a longer outline is not sent to AI; the algorithm's cut stays
 MAX_COURSE_PREFACE = 40  # words before the first chapter that do not need their own asset
 MAX_PIECES = 500  # SplitProposal holds at most this many pieces
+MAX_CONCISE_ASSETS = 4  # cap auto-split assets on upload to avoid flooding the whiteboard
 MERGE_FIELDS = {"quiz": "items", "flashcard": "cards", "links": "links"}
 _EXTENSION_OF = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 # Browsers send `"`, CR and LF in a file name as %22, %0D and %0A (HTML multipart form rules);
@@ -288,6 +289,40 @@ def _merged_content(target: AssetRow, pieces: list[AssetPiece], stem: str) -> tu
     return content, [piece for piece in pieces if piece.content.format != target.format]
 
 
+def _compact_pieces(pieces: list[AssetPiece], limit: int = MAX_CONCISE_ASSETS) -> list[AssetPiece]:
+    """Group excess text pieces so large documents don't spam dozens of whiteboard cards."""
+    text_pieces = [p for p in pieces if p.image is None and p.content.format == "text"]
+    other_pieces = [p for p in pieces if not (p.image is None and p.content.format == "text")]
+    text_budget = max(1, limit - len(other_pieces))
+    if len(text_pieces) <= text_budget:
+        return pieces
+    group_size = (len(text_pieces) + text_budget - 1) // text_budget
+    grouped: list[AssetPiece] = []
+    for i in range(0, len(text_pieces), group_size):
+        chunk = text_pieces[i : i + group_size]
+        if len(chunk) == 1:
+            grouped.append(chunk[0])
+            continue
+        first = chunk[0]
+        body = "\n\n".join(
+            f"### {p.title}\n\n{as_markdown(p)}" if idx > 0 else as_markdown(p)
+            for idx, p in enumerate(chunk)
+        )
+        pages = sorted({pg for p in chunk for pg in p.pages})
+        headings = [h for p in chunk for h in p.headings][:10]
+        grouped.append(
+            AssetPiece.model_construct(
+                title=first.title,
+                content=TextContent(markdown=body[:190_000]),
+                pages=pages,
+                headings=headings,
+                image=None,
+                confidence=min(p.confidence for p in chunk),
+            )
+        )
+    return [*grouped, *other_pieces]
+
+
 def upload(
     db: Session,
     user: UserRow,
@@ -333,6 +368,8 @@ def upload(
         _flag_instructions(db, user, original, pieces)
         saver = _Saver(db, user, book, original, stem)
         saver.add_pictures(pictures, paths[1:])
+        if target is None:
+            pieces = _compact_pieces(pieces)
         made: list[AssetRow] = []
         if target is not None:
             content, rest = _merged_content(target, pieces, stem)

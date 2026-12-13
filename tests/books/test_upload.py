@@ -357,3 +357,13 @@ def test_a_quote_the_browser_escaped_comes_back_in_the_name() -> None:
 
     assert browser_name("tên tệp %22lạ%22.txt") == 'tên tệp "lạ".txt'
     assert browser_name("giảm 100%25.txt") == "giảm 100%25.txt"
+
+
+def test_large_upload_is_compacted_to_avoid_spam(signed_in: TestClient) -> None:
+    filler = " ".join(["study"] * 180)
+    many_sections = "\n\n".join(f"# Section {i}\n\n{filler} marker_{i}" for i in range(1, 9))
+    body = made(signed_in, "big_notes.md", many_sections)
+    assert 1 <= len(body["assets"]) <= 4
+    combined = "\n".join(a["content"]["markdown"] for a in body["assets"])
+    for i in range(1, 9):
+        assert f"marker_{i}" in combined
