@@ -5628,10 +5628,10 @@
     { id: 'cal-ses-8', day: 4, start: 9.0, dur: 1.0, kind: 'task', courseId: 'ct', title: 'Recursion Proof Worksheet', score: 86, rules: ['R44 Auto-replanned Tomorrow+', 'R25 Subject Diversity'] },
     { id: 'cal-ses-9', day: 5, start: 9.5, dur: 1.5, kind: 'book', courseId: 'db', title: 'Transaction Isolation Ch. 9', score: 82, rules: ['R25 Subject Diversity', 'Weekend Cap 4h'] },
 
-    // Spare Room (sơ cua) 20% dashed reserve slots
-    { id: 'cal-spr-1', day: 1, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room (sơ cua) · 20%', score: 60, rules: ['20% Overflow Buffer', 'Auto-tapped on Deadline Rescue'] },
-    { id: 'cal-spr-2', day: 3, start: 19.5, dur: 1.5, kind: 'spare', courseId: null, title: 'Spare Room (sơ cua) · 20%', score: 60, rules: ['20% Overflow Buffer', 'Protects R44 Tomorrow Plan'] },
-    { id: 'cal-spr-3', day: 4, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room (sơ cua) · 20%', score: 60, rules: ['20% Overflow Buffer'] }
+    // Spare Room 20% dashed reserve slots
+    { id: 'cal-spr-1', day: 1, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room · 20%', score: 60, rules: ['20% Overflow Buffer', 'Auto-tapped on Deadline Rescue'] },
+    { id: 'cal-spr-2', day: 3, start: 19.5, dur: 1.5, kind: 'spare', courseId: null, title: 'Spare Room · 20%', score: 60, rules: ['20% Overflow Buffer', 'Protects Tomorrow Plan'] },
+    { id: 'cal-spr-3', day: 4, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room · 20%', score: 60, rules: ['20% Overflow Buffer'] }
   ];
 
   // ── Inline SVG Icons ────────────────────────────────────────────────────────
@@ -6881,7 +6881,7 @@
         <div class="sm-sch-nudge">
           <div class="sm-sch-nudge-title">${ICONS.arrowUp} ${esc(t(SM, 'Priority Suggestion', 'Gợi ý ưu tiên'))}</div>
           <p style="margin:0 0 10px 0;color:#492510;font-size:12.5px;">
-            ${esc(t(SM, 'You usually start Comp. Thinking first — raise its priority to High?', 'Bạn thường bắt đầu bằng Comp. Thinking — nâng ưu tiên lên Cao?'))}
+            ${esc(t(SM, 'You usually start "Comp. Thinking" first — raise its priority to High?', 'Bạn thường bắt đầu bằng "Comp. Thinking" — nâng ưu tiên lên Cao?'))}
           </p>
           <div style="display:flex;gap:8px;">
             <button class="sm-sch-btn sm primary" data-act="nudge-apply">${esc(t(SM, 'Apply', 'Áp dụng'))}</button>
@@ -6891,7 +6891,7 @@
       `
       : ui.nudgeStatus === 'applied'
         ? `<div class="sm-sch-card" style="background:#EBF7EE;border-color:#A7D9B8;color:#2E7D4F;font-weight:600;">
-            ${ICONS.check} ${esc(t(SM, 'R57 Applied: Comp. Thinking raised to High priority from tomorrow onward.', 'Đã áp dụng R57: Nâng ưu tiên Comp. Thinking lên Cao từ ngày mai.'))}
+            ${ICONS.check} ${esc(t(SM, 'Applied: "Comp. Thinking" raised to High priority from tomorrow onward.', 'Đã áp dụng: Nâng ưu tiên "Comp. Thinking" lên Cao từ ngày mai.'))}
           </div>`
         : '';
 
@@ -7144,7 +7144,7 @@
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#EDE2D5;border:1px solid #BFA084;"></span>${esc(t(SM, 'Class', 'Lớp học'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FEF3C7;border:1.5px solid #B45309;"></span>${esc(t(SM, 'Exam on Class', 'Thi trong tiết'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FFFBF6;border:1px solid #E86F24;"></span>${esc(t(SM, 'Study Session', 'Phiên học'))}</span>
-          <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FFF1E2;border:1.5px dashed #C4581A;"></span>${esc(t(SM, 'Spare Room (sơ cua)', 'Spare Room (sơ cua)'))}</span>
+          <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FFF1E2;border:1.5px dashed #C4581A;"></span>${esc(t(SM, 'Spare Room', 'Khung giờ dự phòng'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#F2E7D9;border:1px dotted #C6A98D;"></span>${esc(t(SM, '2h Buffer', 'Đệm 2h'))}</span>
         </div>
       </div>
@@ -7976,7 +7976,7 @@
 
         <div class="sm-sch-set-group">
           <div class="sm-sch-set-label">
-            <span>${esc(t(SM, 'Spare Room (sơ cua) Reserve', 'Quỹ dự phòng Spare Room (sơ cua)'))}</span>
+            <span>${esc(t(SM, 'Spare Room Reserve', 'Quỹ giờ dự phòng'))}</span>
             <strong>${s.spareRoomPct}%</strong>
           </div>
           <input class="sm-sch-range" type="range" min="10" max="30" step="5" value="${s.spareRoomPct}" data-set="spareRoomPct" />
@@ -12075,7 +12075,7 @@
       SM.awardStars(starsEarned, ex.title);
     }
     if (SM && typeof SM.notify === 'function') {
-      SM.notify(t(SM, 'Exam graded (Rules-First A16): ' + scorePct + '% • +' + starsEarned + ' ★', 'Đã chấm bài (A16): ' + scorePct + '% • +' + starsEarned + ' ★'), 'exam');
+      SM.notify(t(SM, 'Exam graded: ' + scorePct + '% • +' + starsEarned + ' ★', 'Đã chấm bài: ' + scorePct + '% • +' + starsEarned + ' ★'), 'exam');
     }
 
     const resultObj = {
@@ -12722,7 +12722,7 @@
       inputHtml = `
         <textarea class="sm-exam-textarea" id="sm-exam-text-ans" rows="4" placeholder="${esc(t(SM, 'Write your structured response addressing the rubric criteria...', 'Viết câu trả lời có cấu trúc theo tiêu chí chấm điểm...'))}">${esc(ans.value || '')}</textarea>
         <div class="sm-exam-inset" style="margin-top:8px;">
-          <strong style="font-size:11.5px;color:#6B4226;">${esc(t(SM, 'Scoring Rubric (Rules-First A16):', 'Tiêu chí chấm điểm (A16):'))}</strong>
+          <strong style="font-size:11.5px;color:#6B4226;">${esc(t(SM, 'Scoring Rubric:', 'Tiêu chí chấm điểm:'))}</strong>
           <ul style="margin:5px 0 0 16px;padding:0;font-size:11.5px;color:#6B4226;">
             ${q.rubric.map(r => `<li>${esc(r.label)} (${r.weight}%)</li>`).join('')}
           </ul>
@@ -12774,13 +12774,13 @@
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <span class="sm-exam-pill active">${esc(q.type)}</span>
             <span class="sm-exam-pill">${esc(q.difficulty)}</span>
-            ${q.isWeakTopic ? `<span class="sm-exam-pill amber">${esc(t(SM, 'A08 Weak Topic Focus', 'A08 Trọng tâm điểm yếu'))}</span>` : ''}
+            ${q.isWeakTopic ? `<span class="sm-exam-pill amber">${esc(t(SM, 'Weak Topic Focus', 'Trọng tâm điểm yếu'))}</span>` : ''}
           </div>
           <div style="font-size:14px;font-weight:600;color:#492510;margin-bottom:12px;">${esc(q.prompt)}</div>
           ${inputHtml}
 
           <div class="sm-exam-certainty">
-            <span class="sm-exam-label" style="margin:0;margin-right:4px;">${esc(t(SM, 'Certainty (A21 Mandatory):', 'Độ chắc chắn (A21 bắt buộc):'))}</span>
+            <span class="sm-exam-label" style="margin:0;margin-right:4px;">${esc(t(SM, 'Certainty:', 'Độ chắc chắn:'))}</span>
             ${[
               ['sure', t(SM, 'Sure', 'Chắc chắn'), 'sage'],
               ['not-sure', t(SM, 'Not sure', 'Không chắc'), 'amber'],
@@ -12805,7 +12805,7 @@
               </button>
             ` : ''}
             <button type="button" class="sm-exam-btn sage" id="sm-exam-submit" ${!canSubmit ? 'disabled' : ''}>
-              ${ICONS.check} ${esc(t(SM, 'Submit & Grade (Rules First A16)', 'Nộp Bài & Chấm Quy Tắc (A16)'))}
+              ${ICONS.check} ${esc(t(SM, 'Submit & Grade', 'Nộp Bài & Chấm Điểm'))}
             </button>
           </div>
         </div>
@@ -12833,7 +12833,7 @@
       <div class="sm-exam-card">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;">
           <div>
-            <span class="sm-exam-pill sage" style="margin-bottom:6px;">${ICONS.check} ${esc(t(SM, 'Rules-First Graded (A16)', 'Đã chấm theo quy tắc (A16)'))}</span>
+            <span class="sm-exam-pill sage" style="margin-bottom:6px;">${ICONS.check} ${esc(t(SM, 'Graded', 'Đã chấm điểm'))}</span>
             <h2 class="sm-exam-h2 serif-display">${esc(res.title)}</h2>
             <span class="sm-exam-muted">${esc(res.scopeLabel)} • ${esc(res.completedAt)}</span>
           </div>
@@ -12852,7 +12852,7 @@
         <div class="sm-exam-inset" style="margin-top:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
             <div>
-              <strong>${esc(t(SM, 'Post-Exam Felt Difficulty (A10 Blend)', 'Cảm Nhận Độ Khó Sau Bài Thi (Hòa Trộn A10)'))}</strong>
+              <strong>${esc(t(SM, 'Post-Exam Felt Difficulty', 'Cảm Nhận Độ Khó Sau Bài Thi'))}</strong>
               <div class="sm-exam-muted">
                 ${blendedDiff
                   ? esc(t(SM, 'Calibrated: System ' + res.targetStars + '★ + Felt ' + res.feltDifficulty + '★ → Blended ' + blendedDiff + '★', 'Đã hiệu chỉnh: Hệ thống ' + res.targetStars + '★ + Cảm nhận ' + res.feltDifficulty + '★ → ' + blendedDiff + '★'))
@@ -13258,7 +13258,7 @@
             window.SMApi.run(window.SMApi.gradeExam(examState.activeExam, examState.settings)).then((res) => {
               submitBtn.disabled = false;
               if (!res) return;
-              SM.notify(t(SM, 'Exam graded (Rules-First A16): ' + res.scorePct + '% • +' + res.starsEarned + ' ★', 'Đã chấm bài (A16): ' + res.scorePct + '% • +' + res.starsEarned + ' ★'), 'exam');
+              SM.notify(t(SM, 'Exam graded: ' + res.scorePct + '% • +' + res.starsEarned + ' ★', 'Đã chấm bài: ' + res.scorePct + '% • +' + res.starsEarned + ' ★'), 'exam');
               examState.latestResult = res;
               examState.history.unshift(res);
               examState.activeExam = null;
@@ -13280,7 +13280,7 @@
           examState.latestResult.feltDifficulty = parseInt(btn.getAttribute('data-felt'), 10);
           if (window.SMApi && window.SMApi.live) window.SMApi.feltLevel(examState.latestResult);
           if (SM && typeof SM.notify === 'function') {
-            SM.notify(t(SM, 'Saved Felt Difficulty (' + examState.latestResult.feltDifficulty + '★) for A10 calibration.', 'Đã lưu cảm nhận độ khó (' + examState.latestResult.feltDifficulty + '★).'), 'exam');
+            SM.notify(t(SM, 'Saved Felt Difficulty (' + examState.latestResult.feltDifficulty + '★).', 'Đã lưu cảm nhận độ khó (' + examState.latestResult.feltDifficulty + '★).'), 'exam');
           }
           rerenderSelf();
         }
@@ -13379,7 +13379,7 @@
         </div>
 
         <label class="sm-exam-setting-row" style="cursor:pointer;">
-          <span>${esc(t(SM, 'Require Certainty Selection (A21)', 'Bắt buộc chọn độ chắc chắn (A21)'))}</span>
+          <span>${esc(t(SM, 'Require Certainty Selection', 'Bắt buộc chọn độ chắc chắn'))}</span>
           <input type="checkbox" id="sm-set-exm-cert" style="accent-color:#E86F24;" ${examState.settings.requireCertainty ? 'checked' : ''} />
         </label>
 
@@ -13912,7 +13912,7 @@
               </div>
               ${showLuckNotice ? `
                 <div style="margin:5px 0;padding:6px 9px;border-radius:8px;background:#FEF3C7;color:#B45309;font-size:11.5px;font-weight:600;">
-                  ${ICONS.alert} ${esc(t(SM, "A21 Luck / Rapid-Guess Notice: Answered 'Not sure' — queued for light reinforcement.", "Lưu ý A21: Bạn chọn 'Không chắc' — hệ thống sẽ nhắc ôn nhẹ để chắc kiến thức."))}
+                  ${ICONS.alert} ${esc(t(SM, "Luck / Rapid-Guess Notice: Answered 'Not sure' — queued for light reinforcement.", "Lưu ý: Bạn chọn 'Không chắc' — hệ thống sẽ nhắc ôn nhẹ để chắc kiến thức."))}
                 </div>
               ` : ''}
               ${quizState.settings.showSourceImmediately || quizState.showSourceModal ? `
