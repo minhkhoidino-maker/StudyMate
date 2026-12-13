@@ -4,11 +4,13 @@ the cram drill, guided solving, "explain this spot" and lessons in the plan (sea
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from src.ai.stub import StubClient
 from src.books.service import schedulable_work
 from src.db import engine
 from src.lecture import pattern
 from src.lecture.service import rebuild_changed
-from src.models.tables import StarEventRow, UserRow
+from src.models.schemas import LectureOutline, LectureOutlineLesson, LectureOutlineUnit
+from src.models.tables import LectureLessonRow, StarEventRow, UserRow
 
 API = "/api/v1"
 NOTES = [
@@ -132,9 +134,10 @@ def test_lessons_done_finish_the_unit_and_earn_stars(signed_in: TestClient) -> N
     assert {"lesson_done", "unit_done"} <= actions
 
 
-def test_a_changed_book_rebuilds_the_lecture_and_says_what_changed(signed_in: TestClient) -> None:
+def test_a_changed_book_flags_outdated_then_single_rebuild_updates(signed_in: TestClient) -> None:
     book, ids, view = _lecture(signed_in)
     lecture = view["lecture"]["id"]
+    assert not view["lecture"]["outdated"]
     lesson = next(x for unit in view["units"] for x in unit["lessons"] if ids[1] in x["asset_ids"])
     signed_in.patch(f"{API}/lessons/{lesson['id']}", json={"status": "done"})
     edited = {"content": {"format": "text", "markdown": NOTES[1][1] + " Tail recursion too."}}
@@ -142,11 +145,152 @@ def test_a_changed_book_rebuilds_the_lecture_and_says_what_changed(signed_in: Te
     _asset(signed_in, book, "Binary search", "Binary search halves the range each step.")
     with Session(engine) as db:
         rebuild_changed(db, db.query(UserRow).one(), None)
-    again = signed_in.get(f"{API}/lectures/{lecture}").json()
-    changes = again["lecture"]["changes"]
+    flagged = signed_in.get(f"{API}/lectures/{lecture}").json()
+    assert flagged["lecture"]["outdated"] is True
+    changes = flagged["lecture"]["changes"]
     assert any(c.startswith("new: ") for c in changes)
-    redone = next(x for unit in again["units"] for x in unit["lessons"] if ids[1] in x["asset_ids"])
-    assert redone["status"] == "todo" and redone["changed"]
+    assert any(c.startswith("changed: ") for c in changes)
+    flagged_lesson = next(
+        x for unit in flagged["units"] for x in unit["lessons"] if ids[1] in x["asset_ids"]
+    )
+    assert flagged_lesson["changed"] is True
+
+    # Clicking the single Update button rebuilds with AI, clears outdated, and resets stale lessons.
+    rebuilt = signed_in.post(f"{API}/lectures/{lecture}/rebuild")
+    assert rebuilt.status_code == 200, rebuilt.text
+    after = rebuilt.json()
+    assert after["lecture"]["outdated"] is False
+    assert after["lecture"]["changes"] == []
+    redone = next(x for unit in after["units"] for x in unit["lessons"] if ids[1] in x["asset_ids"])
+    assert redone["status"] == "todo" and redone["changed"] is True
+
+
+def test_ai_outline_filters_hallucinated_ids_and_keeps_missed_assets(signed_in: TestClient) -> None:
+    course = _course(signed_in)
+    book = _book(signed_in, course, "DSA Notes")
+    ids = [_asset(signed_in, book, title, text) for title, text in NOTES]
+
+    StubClient.register(
+        LectureOutline,
+        lambda _s, _u: LectureOutline(
+            title="Mastering Recursion & Divide-and-Conquer",
+            units=[
+                LectureOutlineUnit(
+                    title="Unit 1: Recursion Foundations",
+                    summary="Learn base cases and recursive decomposition.",
+                    lessons=[
+                        LectureOutlineLesson(
+                            title="Understanding Recursion",
+                            objective="Explain base cases and recursive steps.",
+                            # 999999 is hallucinated; ids[0] is missed
+                            asset_ids=[ids[1], 999999, ids[2]],
+                            estimated_minutes=25,
+                            missing_concepts=["Call stack"],
+                        )
+                    ],
+                )
+            ],
+        ),
+    )
+    res = signed_in.post(f"{API}/lectures", json={"book_ids": [book]})
+    assert res.status_code == 201, res.text
+    view = res.json()
+    assert view["lecture"]["title"] == "Mastering Recursion & Divide-and-Conquer"
+    assert view["units"][0]["unit"]["summary"] == "Learn base cases and recursive decomposition."
+    assert view["gaps"] == ["Call stack"]
+    order = _order(view)
+    assert 999999 not in order
+    assert set(order) == set(ids)  # missed asset ids[0] was rescued
+
+
+def test_lazy_lesson_generation_and_highlight_to_explain(signed_in: TestClient) -> None:
+    _, _, view = _lecture(signed_in)
+    lesson = view["units"][0]["lessons"][0]
+    assert lesson["content_markdown"] is None
+
+    gen = signed_in.post(f"{API}/lessons/{lesson['id']}/generate")
+    assert gen.status_code == 200, gen.text
+    generated = gen.json()
+    assert generated["content_markdown"] and generated["generated_at"]
+
+    # Put rich Markdown (table with pipes inside backticks, H4, blockquote, citation) to verify
+    # Markdown-tolerant highlight matching across rendered elements.
+    with Session(engine) as db:
+        row = db.get(LectureLessonRow, lesson["id"])
+        row.content_markdown = (
+            "#### Quy trình tổng quan\n\n"
+            "| Thành phần | Mô tả |\n"
+            "|---|---|\n"
+            "| **Broadcaster thread** (`_udp_broadcast_thread`)"
+            " | Gửi gói `HELLO|<name>|<tcp_port>` |\n\n"
+            "> *Xem thêm trong [Asset #248].*\n\n"
+            "A **base case** stops the recursion cleanly."
+        )
+        db.commit()
+
+    # Highlight rendered plain text across bold markers
+    explained = signed_in.post(
+        f"{API}/lessons/{lesson['id']}/explain",
+        json={"selection": "base case stops the recursion", "question": "Why is it required?"},
+    )
+    assert explained.status_code == 200, explained.text
+    notes = explained.json()["ai_notes"]
+    assert len(notes) == 1
+    assert notes[0]["highlight"] == "base case stops the recursion"
+    assert notes[0]["question"] == "Why is it required?"
+
+    # Highlight across rendered table cells (pipe inside backticks) and blockquote citation
+    sel_text = "Broadcaster thread (_udp_broadcast_thread) Gửi gói HELLO|<name>|<tcp_port>"
+    table_sel = signed_in.post(
+        f"{API}/lessons/{lesson['id']}/explain",
+        json={"selection": sel_text},
+    )
+    assert table_sel.status_code == 200, table_sel.text
+    quote_sel = signed_in.post(
+        f"{API}/lessons/{lesson['id']}/explain",
+        json={"selection": "Xem thêm trong Asset #248."},
+    )
+    assert quote_sel.status_code == 200, quote_sel.text
+
+    # Selection not in lesson returns 422
+    bad = signed_in.post(
+        f"{API}/lessons/{lesson['id']}/explain",
+        json={"selection": "text that does not exist anywhere"},
+    )
+    assert bad.status_code == 422
+
+    # Deleting all notes persists
+    for note in quote_sel.json()["ai_notes"]:
+        deleted = signed_in.delete(f"{API}/lessons/{lesson['id']}/notes/{note['id']}")
+        assert deleted.status_code == 200
+    assert deleted.json()["ai_notes"] == []
+
+
+def test_no_ai_mode_requires_ai_for_lecture_actions(signed_in: TestClient) -> None:
+    book, _, view = _lecture(signed_in)
+    lecture_id = view["lecture"]["id"]
+    lesson_id = view["units"][0]["lessons"][0]["id"]
+    gen = signed_in.post(f"{API}/lessons/{lesson_id}/generate")
+    assert gen.status_code == 200
+    snippet = gen.json()["content_markdown"].splitlines()[0][:40]
+
+    # Turn off AI for this account (No-AI mode)
+    with Session(engine) as db:
+        user = db.query(UserRow).one()
+        user.ai_enabled = False
+        db.commit()
+
+    for res in (
+        signed_in.post(f"{API}/lectures", json={"book_ids": [book]}),
+        signed_in.post(f"{API}/lectures/{lecture_id}/rebuild"),
+        signed_in.post(f"{API}/lessons/{lesson_id}/generate", json={"force": True}),
+        signed_in.post(
+            f"{API}/lessons/{lesson_id}/explain",
+            json={"selection": snippet},
+        ),
+    ):
+        assert res.status_code == 503, res.text
+        assert res.json()["error"]["code"] == "AI_UNAVAILABLE"
 
 
 def test_unit_quiz_cram_drill_and_guided_solving(signed_in: TestClient) -> None:

@@ -54,6 +54,22 @@
       })
       .catch((err) => {
         if (err && err.message === 'signed out') return null;
+        if (err && err.code === 'AI_UNAVAILABLE') {
+          const disabled = (err.details && err.details.reason === 'disabled') || (SM() && SM().state && SM().state.noAiMode);
+          toast(
+            disabled
+              ? tr(
+                  'AI is turned off. Please enable AI in Settings.',
+                  'AI đang tắt. Hãy bật AI trong Cài đặt.'
+                )
+              : tr(
+                  'AI timed out or is temporarily busy. Please try again.',
+                  'AI phản hồi chậm hoặc đang bận. Vui lòng thử bấm lại.'
+                ),
+            false
+          );
+          return Promise.resolve(reload ? reload() : null).then(() => null);
+        }
         toast((err && err.message) || 'Error', false);
         return Promise.resolve(reload ? reload() : null).then(() => null);
       });
@@ -1537,44 +1553,145 @@
     return out;
   }
 
-  function mapLesson(ls, view) {
-    const found = (ls.asset_ids || []).map(assetById).filter(Boolean);
-    const written = new Set((view.written_asset_ids || []).map(sid));
-    const paragraphs = [];
+  /** Split AI-written Markdown into readable blocks while keeping clean plain text for selection matching. */
+  function markdownBlocks(md, lessonId, updated) {
+    const blocks = [];
+    const lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+    let buf = [];
+    let inCode = false;
+    const flush = () => {
+      const raw = buf.join('\n').trim();
+      buf = [];
+      if (!raw) return;
+      const plain = raw
+        .replace(/```[a-zA-Z0-9_-]*\n?|```/g, '')
+        .replace(/^\s*(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s*)/gm, '')
+        .replace(/\*\*|__|`/g, '')
+        .trim();
+      const firstLine = plain.split('\n')[0] || plain;
+      blocks.push({
+        id: 'lp-' + sid(lessonId) + '-' + blocks.length,
+        text: plain,
+        markdown: raw,
+        updated: !!updated,
+        _sel: firstLine.slice(0, 400),
+        _isAiBlock: true,
+      });
+    };
+    for (const line of lines) {
+      if (/^\s*```/.test(line)) {
+        if (!inCode && buf.length) flush();
+        inCode = !inCode;
+        buf.push(line);
+        if (!inCode) flush();
+        continue;
+      }
+      if (inCode) {
+        buf.push(line);
+        continue;
+      }
+      if (/^\s*#{1,4}\s+/.test(line)) {
+        if (buf.length) flush();
+        buf.push(line);
+        flush();
+        continue;
+      }
+      if (!line.trim()) {
+        if (buf.length) flush();
+      } else {
+        buf.push(line);
+      }
+    }
+    if (buf.length) flush();
+    return blocks;
+  }
+
+  function foldMatch(s) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'd')
+      .replace(/[*_`#>~]+/g, ' ')
+      .toLowerCase()
+      .split(/\s+/)
+      .join(' ');
+  }
+
+  function mapLessonNotes(ls, paragraphs) {
     const notes = [];
     const highlighted = [];
-    found.forEach(({ asset }) => {
-      assetParagraphs(asset).forEach((p, i) => {
-        paragraphs.push({ id: 'p-' + asset.id + '-' + i, text: p.text, updated: !!ls.changed, _assetId: asset.id, _sel: p.sel });
+    (ls.ai_notes || []).forEach((n) => {
+      if (!n || !n.text) return;
+      const hl = String(n.highlight || '').trim();
+      const para = hl
+        ? paragraphs.find((p) => {
+            const pt = foldMatch(p.text);
+            const h = foldMatch(hl);
+            return h && (pt.includes(h) || h.includes(foldMatch(p._sel || p.text)));
+          })
+        : null;
+      if (para && !highlighted.includes(para.id)) highlighted.push(para.id);
+      notes.push({
+        id: n.id,
+        paragraphId: para ? para.id : null,
+        quote: hl.length > 96 ? hl.slice(0, 93) + '…' : hl,
+        rawHighlight: hl,
+        question: n.question || '',
+        text: n.text,
+        isBookFallback: false,
       });
-      (asset._notes || [])
-        .filter((n) => n.highlight && !n.accepted)
-        .forEach((n) => {
-          const fold = (s) => String(s).toLowerCase().split(/\s+/).join(' ');
-          const para = paragraphs.find((p) => p._assetId === asset.id && (fold(p.text).includes(fold(n.highlight)) || fold(n.highlight).includes(fold(p._sel))));
-          if (para && !highlighted.includes(para.id)) highlighted.push(para.id);
-          notes.push({ id: n.id, paragraphId: para ? para.id : null, quote: n.highlight.length > 78 ? n.highlight.slice(0, 75) + '…' : n.highlight, text: n.text, isBookFallback: false });
-        });
     });
+    return { notes: notes.reverse(), highlighted };
+  }
+
+  function mapLesson(ls, view) {
+    const found = (ls.asset_ids || []).map(assetById).filter(Boolean);
+    const hasAi = Boolean(ls.content_markdown && String(ls.content_markdown).trim());
+    const paragraphs = hasAi ? markdownBlocks(ls.content_markdown, ls.id, ls.changed) : [];
+    const mappedNotes = mapLessonNotes(ls, paragraphs);
+    const notes = mappedNotes.notes;
+    const highlighted = mappedNotes.highlighted;
+
+    const sourceAssets = found.map(({ asset, book }) => ({
+      id: asset.id,
+      bookId: book.id,
+      bookTitle: book.title,
+      title: asset.title,
+      format: asset.format,
+      excerpt: assetParagraphs(asset)
+        .map((p) => p.text)
+        .join('\n')
+        .slice(0, 400),
+    }));
+
     const minutes = found.reduce((s, x) => s + (x.asset.measuredMin || 0), 0);
     return {
       id: sid(ls.id),
       title: ls.title,
+      objective: ls.objective || '',
+      missingConcepts: Array.isArray(ls.missing_concepts) ? ls.missing_concepts.slice() : [],
+      contentMarkdown: hasAi ? ls.content_markdown : null,
+      generatedAt: ls.generated_at || null,
+      changed: !!ls.changed,
       done: ls.status === 'done',
-      assetType: found.some((x) => written.has(x.asset.id)) ? 'ai_gap' : 'reused',
+      assetType: hasAi ? 'ai_lesson' : 'reused',
       sourceBookId: found[0] ? found[0].book.id : null,
-      estMin: minutes > 0 ? Math.max(1, Math.round(minutes)) : 15,
+      sourceAssets,
+      estMin: ls.estimated_minutes || (minutes > 0 ? Math.max(1, Math.round(minutes)) : 15),
       paragraphs,
       highlightedIds: highlighted,
       aiNotes: notes,
       _assetIds: (ls.asset_ids || []).slice(),
+      _generating: false,
+      _aiRequired: false,
     };
   }
 
   function mapLecture(view) {
     const l = view.lecture;
-    const ackAt = acks()[l.id];
     const changes = l.changes || [];
+    const outdated = !!l.outdated;
     const lec = {
       id: sid(l.id),
       courseId: courseSid(l.course_id),
@@ -1582,13 +1699,16 @@
       title: l.title,
       shared: l.scope === 'shared',
       scheduled: !!l.schedule,
-      rebuiltNotice:
-        changes.length && ackAt !== (l.built_at || '')
-          ? tr('Lecture rebuilt: ', 'Bài giảng đã dựng lại: ') + changes.join(' · ')
-          : null,
+      outdated,
+      changes,
+      rebuiltNotice: outdated
+        ? tr('Source Book changed', 'Sách nguồn đã thay đổi') +
+          (changes.length ? ': ' + changes.join(' · ') : '')
+        : null,
       units: (view.units || []).map((u) => ({
         id: sid(u.unit.id),
         title: u.unit.title,
+        summary: u.unit.summary || '',
         lessons: u.lessons.map((ls) => mapLesson(ls, view)),
         quiz: [],
         _quizLoaded: false,
@@ -1597,8 +1717,8 @@
       })),
       cramQuestions: [],
       _cramAttemptId: null,
-      guidedProblem: null,
       _builtAt: l.built_at || '',
+      _rebuilding: false,
     };
     return lec;
   }
@@ -1614,7 +1734,22 @@
     const units = fresh.units.map((u) => {
       const was = (old.units || []).find((x) => x.id === u.id);
       if (!was) return u;
-      return refill(was, u, { quiz: was.quiz, _all: was._all, _quizLoaded: was._quizLoaded, _attemptId: was._attemptId, _quizBusy: was._quizBusy });
+      const lessons = u.lessons.map((ls) => {
+        const oldLs = (was.lessons || []).find((x) => x.id === ls.id);
+        if (!oldLs) return ls;
+        return refill(oldLs, ls, {
+          _generating: !!oldLs._generating,
+          _aiRequired: !!oldLs._aiRequired && !ls.contentMarkdown,
+        });
+      });
+      return refill(was, u, {
+        lessons,
+        quiz: was.quiz,
+        _all: was._all,
+        _quizLoaded: was._quizLoaded,
+        _attemptId: was._attemptId,
+        _quizBusy: was._quizBusy,
+      });
     });
     const keepCram = old._cramAttemptId || old._cramBusy;
     return refill(old, fresh, {
@@ -1622,7 +1757,7 @@
       cramQuestions: keepCram ? old.cramQuestions : [],
       _cramAttemptId: old._cramAttemptId || null,
       _cramBusy: old._cramBusy,
-      guidedProblem: old.guidedProblem || null,
+      _rebuilding: !!old._rebuilding,
     });
   }
 
@@ -1657,39 +1792,171 @@
     return lec;
   }
 
-  /** "Create Lecture": the server orders the Books' assets into units and lessons (A12). */
+  /** "Create Lecture": AI builds a structured outline from the selected Books (A12, v2.20). */
   api.createLecture = async function (draft) {
+    if (draft) draft._error = '';
+    if (SM() && SM().state && SM().state.noAiMode) {
+      const msg = tr(
+        'AI is turned off. Please enable AI in Settings to create a lecture.',
+        'AI đang tắt. Hãy bật AI trong Cài đặt để tạo bài giảng.'
+      );
+      if (draft) draft._error = msg;
+      toast(msg, false);
+      return null;
+    }
     const body = {
       book_ids: draft.bookIds.map(api.num).filter((x) => x !== null),
       title: (draft.title || '').trim() || null,
       scope: draft.shared ? 'shared' : 'personal',
     };
-    return api.run(
-      (async () => {
-        const view = await api.post('/lectures', body);
-        // a lecture may write gap assets into the Books: read them before showing the lessons
-        await Promise.all((view.lecture.book_ids || []).map((id) => api.loadBook(id)));
-        const lec = await reloadLecture(view.lecture.id);
-        // B16: a Book with almost nothing in it makes an almost empty lecture: say so
-        const words = (SM().state.books || [])
-          .filter((b) => (view.lecture.book_ids || []).map(sid).includes(b.id))
-          .flatMap((b) => b.assets || [])
-          .filter((a) => a.versions[0].by !== 'lecture')
-          .map((a) => (typeof a.content === 'string' ? a.content : JSON.stringify(a.content || '')))
-          .join(' ')
-          .split(/\s+/)
-          .filter(Boolean).length;
+    try {
+      const view = await api.post('/lectures', body);
+      const lec = await reloadLecture(view.lecture.id);
+      toast(
+        tr(
+          'Created lecture "' + lec.title + '" · Quiz Game is preparing in the background.',
+          'Đã tạo bài giảng "' + lec.title + '" · Đang chuẩn bị sẵn Đố vui ở nền.'
+        ),
+        false
+      );
+      api.reloadMissions().catch(() => null);
+      return lec;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      let msg = (err && err.message) || tr('Could not create lecture. Please try again.', 'Không thể tạo bài giảng. Vui lòng thử lại.');
+      if (err && err.code === 'AI_UNAVAILABLE') {
+        const disabled = (err.details && err.details.reason === 'disabled') || (SM() && SM().state && SM().state.noAiMode);
+        msg = disabled
+          ? tr(
+              'AI is turned off. Please enable AI in Settings to create a lecture.',
+              'AI đang tắt. Hãy bật AI trong Cài đặt để tạo bài giảng.'
+            )
+          : tr(
+              'AI timed out or is temporarily busy while creating the lecture. Please try again.',
+              'AI phản hồi chậm hoặc đang bận khi tạo bài giảng. Hãy bấm thử lại.'
+            );
+      }
+      if (draft) draft._error = msg;
+      toast(msg, false);
+      return null;
+    }
+  };
+
+  /** Delete a lecture on the server (source Books and notes stay intact). */
+  api.deleteLecture = async function (lecture) {
+    if (!lecture || !api.isReal(lecture.id)) return false;
+    try {
+      await api.del('/lectures/' + api.num(lecture.id));
+      SM().state.lectures = (SM().state.lectures || []).filter((l) => l.id !== lecture.id);
+      api.mqReset(false);
+      api.reloadMissions().catch(() => null);
+      toast(
+        tr('Deleted lecture "' + lecture.title + '".', 'Đã xóa bài giảng "' + lecture.title + '".'),
+        false
+      );
+      return true;
+    } catch (err) {
+      if (err && err.message === 'signed out') return false;
+      toast((err && err.message) || tr('Could not delete lecture.', 'Không thể xóa bài giảng.'), false);
+      return false;
+    }
+  };
+
+  /** Single Update button when source Books changed: rebuild outline with AI. */
+  api.rebuildLecture = function (lecture) {
+    if (!lecture || !api.isReal(lecture.id) || lecture._rebuilding) return Promise.resolve(null);
+    if (SM() && SM().state && SM().state.noAiMode) {
+      toast(
+        tr(
+          'AI is turned off. Please enable AI in Settings to update this lecture.',
+          'AI đang tắt. Hãy bật AI trong Cài đặt để cập nhật bài giảng.'
+        ),
+        false
+      );
+      return Promise.resolve(null);
+    }
+    lecture._rebuilding = true;
+    rerender();
+    return api
+      .run(
+        (async () => {
+          await api.post('/lectures/' + api.num(lecture.id) + '/rebuild');
+          const fresh = await reloadLecture(lecture.id);
+          api.reloadMissions().catch(() => null);
+          toast(tr('Lecture updated from latest Books.', 'Đã cập nhật bài giảng từ Sách mới nhất.'), false);
+          return fresh;
+        })()
+      )
+      .finally(() => {
+        lecture._rebuilding = false;
+        rerender();
+      });
+  };
+
+  /** Step 2 (lazy): generate AI Markdown study content for one lesson and cache it on the server. */
+  api.generateLesson = function (lesson, force) {
+    if (!lesson || !api.isReal(lesson.id) || lesson._generating) return Promise.resolve(null);
+    if (SM() && SM().state && SM().state.noAiMode) {
+      lesson._aiRequired = true;
+      if (force) {
         toast(
-          words < LECTURE_MIN_WORDS
-            ? tr(`Created lecture "${lec.title}", but the Book has only ${words} words, so it is very short. Add notes to the Book first.`,
-                `Đã tạo bài giảng "${lec.title}", nhưng Sổ chỉ có ${words} chữ nên bài rất ngắn. Hãy thêm ghi chú vào Sổ.`)
-            : tr('Created lecture "', 'Đã tạo bài giảng "') + lec.title + '"',
-          false,
+          tr(
+            'AI is turned off. Please enable AI in Settings to generate this lesson.',
+            'AI đang tắt. Hãy bật AI trong Cài đặt để soạn bài giảng này.'
+          ),
+          false
         );
-        api.reloadMissions().catch(() => null);
-        return lec;
-      })()
-    );
+      }
+      rerender();
+      return Promise.resolve(null);
+    }
+    lesson._generating = true;
+    lesson._aiRequired = false;
+    lesson._aiError = '';
+    rerender();
+    return api
+      .post('/lessons/' + api.num(lesson.id) + '/generate', { force: !!force })
+      .then((ls) => {
+        const blocks = markdownBlocks(ls.content_markdown, ls.id, ls.changed);
+        const mapped = mapLessonNotes(ls, blocks);
+        lesson.contentMarkdown = ls.content_markdown;
+        lesson.generatedAt = ls.generated_at || null;
+        lesson.changed = !!ls.changed;
+        lesson.assetType = 'ai_lesson';
+        lesson.paragraphs = blocks;
+        lesson.aiNotes = mapped.notes;
+        lesson.highlightedIds = mapped.highlighted;
+        lesson._aiRequired = false;
+        lesson._aiError = '';
+        return lesson;
+      })
+      .catch((err) => {
+        if (err && err.message === 'signed out') return null;
+        if (err && err.code === 'AI_UNAVAILABLE') {
+          const disabled = (err.details && err.details.reason === 'disabled') || (SM() && SM().state && SM().state.noAiMode);
+          lesson._aiRequired = disabled;
+          const msg = disabled
+            ? tr(
+                'AI is turned off. Please enable AI in Settings to write this lesson.',
+                'AI đang tắt. Hãy bật AI trong Cài đặt để soạn bài giảng này.'
+              )
+            : tr(
+                'AI timed out or is temporarily busy while writing this lesson. Click Generate to retry.',
+                'AI phản hồi chậm hoặc đang bận khi soạn bài. Hãy bấm thử lại.'
+              );
+          lesson._aiError = disabled ? '' : msg;
+          toast(msg, false);
+        } else {
+          const msg = (err && err.message) || tr('Could not generate lesson', 'Không thể soạn bài giảng');
+          lesson._aiError = msg;
+          toast(msg, false);
+        }
+        return null;
+      })
+      .finally(() => {
+        lesson._generating = false;
+        rerender();
+      });
   };
 
   const LECTURE_MIN_WORDS = 30; // star_rules.ASSET_MIN_LENGTH: shorter earns no stars either
@@ -1728,9 +1995,55 @@
     }
   };
 
-  /** "Explain this spot": the AI writes a note in the asset's AI column (Lecture step 8). */
+  /** Highlight-to-ask directly on the AI-written lesson content (saved in `lesson.ai_notes`). */
+  api.explainLesson = function (lesson, selection, question, paraId) {
+    if (!lesson || !api.isReal(lesson.id)) return Promise.resolve(null);
+    if (SM() && SM().state && SM().state.noAiMode) {
+      toast(
+        tr(
+          'AI is turned off. Please enable AI in Settings to explain highlighted text.',
+          'AI đang tắt. Hãy bật AI trong Cài đặt để giải thích đoạn bôi đen.'
+        ),
+        false
+      );
+      return Promise.resolve(null);
+    }
+    const sel = String(selection || '').trim().slice(0, 2000);
+    if (!sel) return Promise.resolve(null);
+    return api.run(
+      (async () => {
+        const ls = await api.post('/lessons/' + api.num(lesson.id) + '/explain', {
+          selection: sel,
+          question: String(question || '').trim().slice(0, 500),
+        });
+        const mapped = mapLessonNotes(ls, lesson.paragraphs || []);
+        lesson.aiNotes = mapped.notes;
+        lesson.highlightedIds = mapped.highlighted;
+        if (paraId && !lesson.highlightedIds.includes(paraId)) lesson.highlightedIds.push(paraId);
+        return lesson.aiNotes[0] || null;
+      })()
+    );
+  };
+
+  api.deleteLessonNote = function (lesson, noteId) {
+    if (!lesson || !api.isReal(lesson.id) || !noteId) return Promise.resolve(null);
+    return api.run(
+      (async () => {
+        const ls = await api.del('/lessons/' + api.num(lesson.id) + '/notes/' + encodeURIComponent(noteId));
+        const mapped = mapLessonNotes(ls, lesson.paragraphs || []);
+        lesson.aiNotes = mapped.notes;
+        lesson.highlightedIds = mapped.highlighted;
+        return lesson;
+      })()
+    );
+  };
+
+  /** "Explain this spot": uses lesson-level explain for AI lessons, or asset-level explain otherwise. */
   api.explainPara = function (lesson, para) {
-    const full = (lesson.paragraphs || []).find((p) => p.id === para.id) || {};
+    const full = (lesson.paragraphs || []).find((p) => p.id === para.id) || para || {};
+    if (full._isAiBlock || lesson.contentMarkdown) {
+      return api.explainLesson(lesson, full._sel || full.text, '', full.id);
+    }
     if (!full._assetId) return Promise.resolve(null);
     return api.run(
       (async () => {
@@ -1885,47 +2198,22 @@
     return api.run(api.post('/attempts/' + id + '/submit'), () => Promise.all([api.reloadProgress(), api.reloadQuizRecords()]));
   };
 
-  /** "Guided": a question of a unit quiz (the open unit first), solved in three steps by the
-   *  server (hint, partial step, full solution). */
-  api.guidedProblem = async function (lecture, unit) {
-    if ((lecture.guidedProblem && lecture.guidedProblem._qid) || lecture._guidedBusy) return null;
-    const units = (lecture.units || []).slice();
-    if (unit) units.sort((a, b) => (a.id === unit.id ? -1 : b.id === unit.id ? 1 : 0));
-    lecture._guidedBusy = true;
-    lecture.guidedProblem = { title: lecture.title, statement: tr('Preparing a problem…', 'Đang chuẩn bị bài tập…'), hint: '', partialStep: '', fullSolution: '' };
-    try {
-      for (const u of units) {
-        await api.unitQuiz(lecture, u.id);
-        const q = (u._all || [])[0];
-        if (q) {
-          const opts = q.options.length ? '  ' + q.options.map((o, i) => 'ABCDE'[i] + '. ' + o).join('   ') : '';
-          lecture.guidedProblem = { title: u.title, statement: q.q + opts, hint: '', partialStep: '', fullSolution: '', _qid: q._qid };
-          return q;
-        }
-      }
-      lecture.guidedProblem = { title: lecture.title, statement: tr('No problem could be made from this lecture yet.', 'Chưa tạo được bài tập từ bài giảng này.'), hint: '', partialStep: '', fullSolution: '' };
-      return null;
-    } finally {
-      lecture._guidedBusy = false;
-    }
+  // The quiz game in the Lecture tab ("Luyện liên tục", A14, v2.21): AI-authored MC/TF only.
+  // Starts only when the student explicitly clicks Start / Refresh (never auto-calls AI on tab open).
+  const lq = {
+    key: null,
+    sessionId: null,
+    total: 1,
+    items: [],
+    started: false,
+    loading: false,
+    error: '',
+    errorKind: '',
+    finished: false,
+    busy: false,
+    shownAt: 0,
+    pendingRefresh: false,
   };
-
-  const GUIDED_FIELD = { 1: 'hint', 2: 'partialStep', 3: 'fullSolution' };
-  api.guidedStep = function (lecture, step) {
-    const gp = lecture.guidedProblem;
-    if (!gp || !gp._qid) return Promise.resolve(null);
-    const wanted = [1, 2, 3].filter((s) => s <= step && !gp[GUIDED_FIELD[s]]);
-    return api.run(
-      Promise.all(
-        wanted.map((s) =>
-          api.post('/lectures/guided-hint', { question_id: gp._qid, step: s }).then((h) => (gp[GUIDED_FIELD[s]] = h.text))
-        )
-      )
-    );
-  };
-
-  // The quiz game in the right panel ("Luyện liên tục", A14): one question at a time.
-  const lq = { key: null, sessionId: null, total: 1, items: [], loading: false, error: '', finished: false, busy: false, shownAt: 0 };
 
   function lqWait(text) {
     return { q: text || tr('Preparing questions…', 'Đang chuẩn bị câu hỏi…'), options: [], answer: -1, source: '', num: 1 };
@@ -1947,13 +2235,16 @@
   }
 
   function lqPool(pool, lecture) {
-    if (pool === 'all') return { mode: 'all_books', book_id: null };
-    if (pool === 'lecture') {
-      const ids = (lecture && lecture.bookIds) || [];
-      return ids.length === 1 ? { mode: 'one_book', book_id: api.num(ids[0]) } : { mode: 'all_books', book_id: null };
+    if (pool === 'all') return { mode: 'all_books', book_id: null, lecture_id: null };
+    if (pool === 'lecture' && lecture && api.isReal(lecture.id)) {
+      return { mode: 'all_books', book_id: null, lecture_id: api.num(lecture.id) };
     }
-    return { mode: 'one_book', book_id: api.num(pool) };
+    return { mode: 'one_book', book_id: api.num(pool), lecture_id: null };
   }
+
+  api.mqStatus = function () {
+    return { started: !!lq.started, loading: lq.loading, error: lq.error, errorKind: lq.errorKind };
+  };
 
   function lqFill(mq, view) {
     lq.sessionId = view.session.id;
@@ -1974,26 +2265,129 @@
     mq.revealed = false;
   }
 
-  /** The 15 questions the panel draws; started on the server the first time it is drawn. */
+  /** Explicitly start (or refresh) a Quiz Game session on user click. */
+  api.mqStart = function (mq, lecture, refresh) {
+    if (lq.loading) return Promise.resolve(null);
+    const pool = lqPool(mq.pool, lecture);
+    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id;
+    const prevId = lq.sessionId;
+    if (prevId) {
+      api.post('/quiz/sessions/' + prevId + '/leave').catch(() => null);
+    }
+    Object.assign(lq, {
+      key,
+      sessionId: null,
+      total: 1,
+      items: [],
+      started: true,
+      loading: true,
+      error: '',
+      errorKind: '',
+      finished: false,
+      pendingRefresh: false,
+    });
+    if (SM() && SM().state && SM().state.noAiMode) {
+      lq.loading = false;
+      lq.errorKind = 'disabled';
+      lq.error = tr(
+        'AI is turned off. Please enable AI in Settings to generate Quiz Game questions.',
+        'AI đang tắt. Hãy bật AI trong Cài đặt để tạo câu hỏi Đố vui.'
+      );
+      rerender();
+      return Promise.resolve(null);
+    }
+    rerender();
+    return api
+      .post('/quiz', {
+        mode: pool.mode,
+        book_id: pool.book_id,
+        lecture_id: pool.lecture_id,
+        timer: false,
+        refresh: !!refresh,
+      })
+      .then((view) => {
+        if (lq.key !== key) return null;
+        lqFill(mq, view);
+        return view;
+      })
+      .catch((err) => {
+        if (lq.key !== key) return null;
+        if (err && err.code === 'AI_UNAVAILABLE') {
+          const disabled = err.details && err.details.reason === 'disabled';
+          lq.errorKind = disabled ? 'disabled' : 'error';
+          lq.error = disabled
+            ? tr(
+                'AI is turned off. Please enable AI in Settings to generate Quiz Game questions.',
+                'AI đang tắt. Hãy bật AI trong Cài đặt để tạo câu hỏi Đố vui.'
+              )
+            : tr(
+                'AI timed out or is temporarily busy while creating quiz questions. Click Retry.',
+                'AI phản hồi chậm hoặc đang bận khi tạo câu hỏi. Hãy bấm Thử lại.'
+              );
+        } else {
+          lq.errorKind = 'error';
+          lq.error = (err && err.message) || tr('Could not load questions', 'Không tải được câu hỏi');
+        }
+        return null;
+      })
+      .finally(() => {
+        if (lq.key !== key) return;
+        lq.loading = false;
+        rerender();
+      });
+  };
+
+  /** Check cached Quiz Game readiness (zero AI calls): auto-load if ready, poll if generating in background, else wait for click. */
   api.mqBank = function (mq, lecture) {
     const pool = lqPool(mq.pool, lecture);
-    const key = pool.mode + ':' + pool.book_id;
+    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id;
     if (lq.key !== key) {
-      Object.assign(lq, { key, sessionId: null, total: 1, items: [], loading: true, error: '', finished: false });
-      api
-        .post('/quiz', { mode: pool.mode, book_id: pool.book_id, timer: false })
-        .then((view) => {
-          if (lq.key !== key) return;
-          lqFill(mq, view);
-        })
-        .catch((err) => {
-          if (lq.key === key) lq.error = (err && err.message) || 'Error';
-        })
-        .finally(() => {
-          if (lq.key !== key) return;
-          lq.loading = false;
-          rerender();
-        });
+      Object.assign(lq, {
+        key,
+        sessionId: null,
+        total: 1,
+        items: [],
+        started: false,
+        loading: false,
+        error: '',
+        errorKind: '',
+        finished: false,
+        pendingRefresh: false,
+      });
+      const qs = new URLSearchParams({ mode: pool.mode });
+      if (pool.book_id != null) qs.set('book_id', String(pool.book_id));
+      if (pool.lecture_id != null) qs.set('lecture_id', String(pool.lecture_id));
+      const checkReady = function (attempt) {
+        api
+          .get('/quiz/ready?' + qs.toString())
+          .then((st) => {
+            if (lq.key !== key || lq.started) return;
+            if (st && st.ready) {
+              api.mqStart(mq, lecture, false);
+              return;
+            }
+            if (st && st.generating && attempt < 20) {
+              if (!lq.loading) {
+                lq.loading = true;
+                rerender();
+              }
+              setTimeout(() => checkReady(attempt + 1), 2000);
+              return;
+            }
+            if (lq.loading) {
+              lq.loading = false;
+              rerender();
+            }
+          })
+          .catch(() => {
+            if (lq.key !== key) return;
+            if (lq.loading) {
+              lq.loading = false;
+              rerender();
+            }
+          });
+      };
+      checkReady(0);
     }
     if (!lq.items.length) return [lqWait(lq.error || null)];
     return lq.items;
@@ -2044,6 +2438,11 @@
     lq.key = null;
     lq.sessionId = null;
     lq.items = [];
+    lq.started = false;
+    lq.loading = false;
+    lq.error = '';
+    lq.errorKind = '';
+    lq.finished = false;
     if (!id) return Promise.resolve(null);
     return api.post('/quiz/sessions/' + id + '/leave');
   }
@@ -2063,7 +2462,8 @@
   };
 
   /** "Reset", "Play again" or another pool: leave this session; the next draw starts a new one. */
-  api.mqReset = function () {
+  api.mqReset = function (refresh) {
+    lq.pendingRefresh = !!refresh;
     lqLeave().catch(() => null);
   };
 

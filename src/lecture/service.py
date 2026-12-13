@@ -1,10 +1,21 @@
-"""Lecture module: build, rebuild and study a lecture (A12, v2 WP14).
+"""Lecture module: AI-authored curriculum, lazy lesson writing, highlight-to-explain and study
+tools (A12, v2.20).
 
-Algorithm first: order, units, lessons, gaps and reuse come from `pattern.py` and the A02 arrows
-and groups. AI only writes assets for the gaps nothing in the Course explains (marked `lecture`,
-kept only when they are about the gap), explains a spot in the AI column, and writes hints. The
-unit quiz and the cram drill are exams from Books (A07, A16, A15). Lessons are planned through
-seam S5 (`as_work`).
+Two-step AI pipeline:
+1. Creating or updating a lecture requires AI (`503 AI_UNAVAILABLE` when AI is off): AI reads
+   compact summaries of the Books' assets (pre-ordered by prerequisites) and returns a structured
+   `LectureOutline` (Units with summaries, Lessons with titles, objectives, source `asset_ids`
+   and genuine `missing_concepts`). Deterministic validation keeps only valid asset IDs and
+   ensures no substantive asset is dropped.
+2. Opening a lesson lazily calls AI (`generate_lesson`) to author rich Markdown study content
+   grounded in that lesson's source assets and cached on `LectureLessonRow`. Students can
+   highlight any text in the lesson to ask for an explanation (`explain_lesson`), saved in
+   `lesson.ai_notes`.
+3. When source Books change after `built_at`, lectures are flagged `outdated = True` with change
+   details (zero AI calls) so the student can click one Update button to rebuild.
+
+Unit quiz, cram drill, guided solving, stars and seam S5 (`as_work`) stay connected through each
+lesson's grounded `asset_ids`.
 """
 
 import re
@@ -14,8 +25,9 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from src.ai.llm import LLMError, get_llm, load_prompt
+from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
 from src.ai.mode import ai_available
+from src.auth import ai_key
 from src.books import organize
 from src.books.access import allowed
 from src.core import jobs
@@ -23,9 +35,6 @@ from src.core.errors import AppError
 from src.db import utcnow
 from src.lecture import pattern
 from src.models.schemas import (
-    AssetCreate,
-    AssetOrigin,
-    ChangedBy,
     ExamCreate,
     ExamSettings,
     GuidedHint,
@@ -33,6 +42,7 @@ from src.models.schemas import (
     LectureCreate,
     LectureLesson,
     LectureLessonStatus,
+    LectureOutline,
     LectureUnit,
     LectureUnitView,
     LectureUpdate,
@@ -44,7 +54,6 @@ from src.models.schemas import (
     StarAction,
     TaskStatus,
     TaskType,
-    TextContent,
     WorkItem,
 )
 from src.models.tables import (
@@ -64,14 +73,88 @@ from src.safeguards.protocol_checks import leaks
 from src.safeguards.source_tag import source_tag
 
 DEFAULT_MINUTES = 10.0  # an asset not measured yet
-MAX_WRITTEN = 3  # gap assets AI writes in one build
 MAX_REUSED = 5
 CRAM_QUESTIONS = 10
 REBUILD_EVERY = timedelta(minutes=10)
 GAP_PROMPT_CHARS = 3000
+OUTLINE_MAX_ASSETS = 50
+OUTLINE_EXCERPT_CHARS = 220
+LESSON_ASSET_CHARS = 3000
+LESSON_TOTAL_CHARS = 6500
+LONG_CALL_TIMEOUT_S = 90.0  # floor for long outline/lesson calls even if .env keeps 20s
 # The text a new whiteboard Text box starts with (frontend normalizeAssetContent): an empty box,
 # not something to teach (B19).
 PLACEHOLDER_WORDS = ["key", "concept", "write", "notes", "here", "e", "mc", "2"]
+_FENCE_LINE = re.compile(r"^\s*(?:`{3,}|~{3,})[^\n]*$", re.M)
+_TABLE_SEP_LINE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?\s*$", re.M)
+_LIST_PREFIX = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?", re.M)
+_ASSET_CITE = re.compile(r"\[Asset\s*#(\d+)\]", re.I)
+_MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+_MD_INLINE_DELIM = re.compile(r"(?:`+|\$\$|\$|\\\[|\\\]|\\\(|\\\)|\*\*|__|~~|\*)")
+_MD_STRUCT_SEP = re.compile(r"[#>|]+")
+_FENCE = re.compile(r"^\s*```(?:markdown|md)?\s*\n(.*?)\n```\s*$", re.S)
+
+
+# --- AI helpers --------------------------------------------------------------------------------
+
+
+def _require_ai(user: UserRow, action: str = "create a lecture") -> None:
+    """Refuse lecture generation when AI is turned off (No-AI mode)."""
+    if not ai_available(user):
+        raise AppError(
+            "AI_UNAVAILABLE",
+            f"AI is turned off. Please enable AI in Settings to {action}.",
+            503,
+            {"reason": "disabled"},
+        )
+
+
+def _llm(db: Session, user: UserRow, *, hard: bool = False) -> LLMClient:
+    """Return the user's own key client if set, else the configured (or hard-tier) LLM client.
+    For long writing calls (`hard=True`), ensure at least LONG_CALL_TIMEOUT_S even if `.env`
+    still sets a short `LLM_TIMEOUT_S=20`."""
+    user_key = ai_key.chat_key(db, user)
+    if user_key:
+        client = get_llm(user_key=user_key)
+    elif hard:
+        try:
+            client = get_llm(tier="hard")
+        except TypeError:
+            client = get_llm()
+    else:
+        client = get_llm()
+    if hard:
+        _raise_timeout_floor(client, LONG_CALL_TIMEOUT_S)
+    return client
+
+
+def _raise_timeout_floor(client: LLMClient, seconds: float) -> None:
+    """Ensure long lecture calls don't get cut at 20s when `.env` overrides LLM_TIMEOUT_S."""
+    cur = getattr(client, "_timeout", None)
+    if isinstance(cur, int | float) and cur < seconds:
+        client._timeout = seconds  # type: ignore[attr-defined]
+    for child in getattr(client, "clients", ()):
+        _raise_timeout_floor(child, seconds)
+
+
+def _plain_fold(text: str) -> str:
+    """Strip Markdown structure & inline formatting without injecting spaces next to punctuation,
+    then fold accents/whitespace so browser text selections always match stored Markdown."""
+    s = text or ""
+    s = _FENCE_LINE.sub(" ", s)
+    s = _TABLE_SEP_LINE.sub(" ", s)
+    s = _LIST_PREFIX.sub(" ", s)
+    s = _ASSET_CITE.sub(r"Asset #\1", s)
+    s = _MD_LINK.sub(r"\1", s)
+    s = _MD_INLINE_DELIM.sub("", s)
+    s = _MD_STRUCT_SEP.sub(" ", s)
+    return " ".join(_fold(s).split())
+
+
+def _strip_fence(text: str) -> str:
+    """Remove an accidental outer ```markdown ... ``` wrapper from LLM output."""
+    m = _FENCE.match(text.strip())
+    return m.group(1).strip() if m else text.strip()
 
 
 # --- Reading the Books -------------------------------------------------------------------------
@@ -155,9 +238,6 @@ def _arrows(
     return [(a, b, c) for (a, b), c in found.items()]
 
 
-# --- Gaps: reuse first, then AI ----------------------------------------------------------------
-
-
 def _defines(row: AssetRow, term: str) -> bool:
     from src.books.assets import asset_text
 
@@ -191,31 +271,112 @@ def _reuse(
     return found
 
 
-def _write(
-    db: Session, user: UserRow, book_id: int, term: str, context: str, spelled: str = ""
-) -> AssetRow | None:
-    """AI writes a short Text box for a gap; kept only when it explains that term (A12 step 6,
-    A17 check by key terms). `spelled` is the term with its accents, for the prompt and title."""
-    from src.books.assets import create_asset
+# --- AI Outline & Validation -------------------------------------------------------------------
 
-    spelled = spelled or term
-    try:
-        text = get_llm().generate_text(
-            load_prompt("lecture_gap"),
-            f"Concept: {spelled}\n\n{source_tag(context[:GAP_PROMPT_CHARS], file='Book')}",
+
+def _outline_prompt(
+    user: UserRow,
+    books: list[BookRow],
+    ordered_items: list[pattern.Item],
+    arrows: list[pattern.Arrow],
+) -> str:
+    """Compact input for `lecture_outline.md` (pre-ordered by prerequisites)."""
+    lines = [
+        f"Student level: {getattr(user, 'learner_level', None) or 'university'}",
+        f"Student language: {user.language or 'en'}",
+        "Source Books: " + ", ".join(b.name for b in books),
+    ]
+    if arrows:
+        arrow_text = ", ".join(f"{a} -> {b}" for a, b, _ in arrows[:40])
+        lines.append(f"Prerequisite arrows (from -> to): {arrow_text}")
+    lines.append("")
+    for idx, item in enumerate(ordered_items[:OUTLINE_MAX_ASSETS], start=1):
+        aid, _, title, text, _, diff, mins, fmt, is_weak = item
+        safe_title = (title or f"Asset {aid}").replace('"', "'").replace("\n", " ")[:160]
+        excerpt = " ".join((text or "").split())[:OUTLINE_EXCERPT_CHARS]
+        weak_flag = "yes" if is_weak else "no"
+        lines.append(
+            f'<asset id="{aid}" title="{safe_title}" order="{idx}" format="{fmt}" '
+            f'difficulty="{diff:.2f}" minutes="{round(mins)}" weak="{weak_flag}">\n'
+            f"{excerpt}\n</asset>"
         )
-    except LLMError:
-        return None
-    if term not in " ".join(organize._words(text)) or len(text.split()) < 15:
-        return None
-    title = spelled[:1].upper() + spelled[1:]
-    body = AssetCreate(title=title[:200], content=TextContent(markdown=text[:20_000]))
-    return create_asset(
-        db, user, book_id, body, AssetOrigin.lecture, changed_by=ChangedBy.ai, commit=False
-    )
+    return "\n".join(lines)
 
 
-# --- Build -------------------------------------------------------------------------------------
+def _normalize_outline(
+    outline: LectureOutline,
+    sequence: list[int],
+    assets: dict[int, AssetRow],
+    minutes: dict[int, float],
+) -> list[dict[str, Any]]:
+    """Validate AI outline: drop invented/duplicate asset IDs and ensure no asset is missed."""
+    valid = set(assets)
+    seen: set[int] = set()
+    clean_units: list[dict[str, Any]] = []
+
+    for unit in outline.units:
+        clean_lessons: list[dict[str, Any]] = []
+        for lesson in unit.lessons:
+            kept: list[int] = []
+            for aid in lesson.asset_ids:
+                if aid in valid and aid not in seen:
+                    seen.add(aid)
+                    kept.append(aid)
+            if not kept:
+                continue
+            est = lesson.estimated_minutes or max(
+                5, round(sum(minutes.get(a, DEFAULT_MINUTES) for a in kept))
+            )
+            missing = [c.strip()[:120] for c in (lesson.missing_concepts or []) if c.strip()][:5]
+            clean_lessons.append(
+                {
+                    "title": lesson.title.strip()[:200] or assets[kept[0]].title[:200],
+                    "objective": (lesson.objective or "").strip()[:500],
+                    "asset_ids": kept,
+                    "estimated_minutes": max(5, min(180, int(est))),
+                    "missing_concepts": missing,
+                }
+            )
+        if not clean_lessons:
+            continue
+        unit_assets = [a for ls in clean_lessons for a in ls["asset_ids"]]
+        clean_units.append(
+            {
+                "title": unit.title.strip()[:200] or assets[unit_assets[0]].title[:200],
+                "summary": (unit.summary or "").strip()[:500],
+                "asset_ids": unit_assets,
+                "lessons": clean_lessons,
+            }
+        )
+
+    # Any substantive asset AI left out is appended so nothing from the Book is silently lost.
+    missed = [aid for aid in sequence if aid in valid and aid not in seen]
+    if missed:
+        extra_lesson = {
+            "title": assets[missed[0]].title[:200],
+            "objective": "",
+            "asset_ids": missed,
+            "estimated_minutes": max(
+                5, min(180, round(sum(minutes.get(a, DEFAULT_MINUTES) for a in missed)))
+            ),
+            "missing_concepts": [],
+        }
+        if clean_units:
+            clean_units[-1]["lessons"].append(extra_lesson)
+            clean_units[-1]["asset_ids"].extend(missed)
+        else:
+            clean_units.append(
+                {
+                    "title": assets[missed[0]].title[:200],
+                    "summary": "",
+                    "asset_ids": missed,
+                    "lessons": [extra_lesson],
+                }
+            )
+    return clean_units
+
+
+# --- Build & Outdated Flag ---------------------------------------------------------------------
 
 
 def _owned(db: Session, user: UserRow, lecture_id: int) -> LectureRow:
@@ -236,9 +397,10 @@ def _visible(db: Session, user: UserRow, lecture_id: int) -> LectureRow:
 
 
 def create(db: Session, user: UserRow, body: LectureCreate) -> LectureView:
-    """Make a lecture from 1–10 Books of one Course (Lecture, A12). Commits."""
+    """Make a lecture from 1–10 Books of one Course using AI (Lecture, A12). Commits."""
     from src.books.service import get_book_for
 
+    _require_ai(user, "create a lecture")
     books = [get_book_for(db, user, book_id) for book_id in dict.fromkeys(body.book_ids)]
     if len({book.course_id for book in books}) != 1:
         raise AppError("VALIDATION_ERROR", "A lecture takes Books of one Course", 422)
@@ -249,62 +411,89 @@ def create(db: Session, user: UserRow, body: LectureCreate) -> LectureView:
         title=body.title or books[0].name,
         scope=body.scope.value,
         schedule=True,
+        outdated=False,
     )
     db.add(row)
     db.flush()
-    build(db, user, row)
+    build(db, user, row, custom_title=bool(body.title))
     db.commit()
     _follow(db, user, row)
     return view(db, user, row.id)
 
 
-def build(db: Session, user: UserRow, row: LectureRow) -> None:
-    """Order, units and lessons from the Books as they are now (A12 steps 1–7); lessons already
-    done stay done unless their assets changed since. Does not commit."""
+def build(db: Session, user: UserRow, row: LectureRow, *, custom_title: bool = True) -> None:
+    """Build or update the lecture outline with AI (step 1 of the 2-step pipeline). Does not commit.
+
+    Raises 503 AI_UNAVAILABLE if AI is switched off or fails. Clears `outdated` and `changes`.
+    """
+    _require_ai(user, "create or update a lecture")
     rows = _assets(db, row.book_ids)
+    if not rows:
+        _save_outline(db, row, [], {})
+        row.confidence = 0.0
+        row.outdated = False
+        row.changes = []
+        row.built_at = utcnow()
+        row.broken = 0
+        return
+
     items = _items(db, user, rows)
     sims = organize.similarities(_for_organize(items))
+    # Reuse helpful definitions already written in another Book of the same Course (no Book spam).
     gaps = pattern.concept_gaps(items)
     by_id = {r.id: r for r in rows}
     reused = _reuse(db, user, row.course_id, row.book_ids, gaps)
     extra = list(dict.fromkeys(reused.values()))
-    written: list[AssetRow] = []
-    missing = [g for g in gaps if g not in reused]
-    if missing and ai_available(user):
-        context = "\n\n".join(i[3][:400] for i in items[:8])
-        texts = [i[3] for i in items]
-        for term in missing[:MAX_WRITTEN]:
-            made = _write(db, user, row.book_ids[0], term, context, _spelled(term, texts))
-            if made is not None:
-                written.append(made)
-    if extra or written:
-        rows = rows + [r for r in extra + written if r.id not in by_id]
+    if extra:
+        rows = rows + [r for r in extra if r.id not in by_id]
+        by_id = {r.id: r for r in rows}
         items = _items(db, user, rows)
         sims = organize.similarities(_for_organize(items))
+
     arrows = _arrows(db, items, sims)
-    for term, asset in [*reused.items(), *((_fold(w.title), w) for w in written)]:
+    for term, asset in reused.items():
         users = [i[0] for i in items if i[0] != asset.id and term in _fold(i[3])]
-        arrows += [(asset.id, other, 1.0) for other in users]  # the explanation comes first
+        arrows += [(asset.id, other, 1.0) for other in users]
     sequence, broken = pattern.order(items, arrows)
+    item_by_id = {i[0]: i for i in items}
+    ordered_items = [item_by_id[aid] for aid in sequence if aid in item_by_id]
     minutes = {i[0]: i[6] for i in items}
-    groups = organize.clusters(_for_organize(items), sims)
-    _save(db, row, sequence, groups, minutes, {r.id: r for r in rows})
-    row.confidence = pattern.confidence(items, arrows, len(extra), len(written))
+
+    books = [b for b in db.scalars(select(BookRow).where(BookRow.id.in_(row.book_ids)))]
+    prompt_body = _outline_prompt(user, books, ordered_items, arrows)
+    try:
+        outline = _llm(db, user, hard=True).generate_json(
+            load_prompt("lecture_outline"), prompt_body, LectureOutline
+        )
+    except LLMError as exc:
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI timed out or is temporarily busy. Please try again.",
+            503,
+            {"reason": "error", "detail": str(exc)[:180]},
+        ) from exc
+
+    if not custom_title and outline.title and outline.title.strip():
+        row.title = outline.title.strip()[:200]
+
+    units = _normalize_outline(outline, sequence, by_id, minutes)
+    _save_outline(db, row, units, by_id)
+    row.confidence = pattern.confidence(items, arrows, len(extra), 0)
+    row.outdated = False
+    row.changes = []
     row.built_at = utcnow()
     row.broken = len(broken)  # not stored: for the view right after a build
 
 
-def _save(
+def _save_outline(
     db: Session,
     row: LectureRow,
-    sequence: list[int],
-    groups: list[list[int]],
-    minutes: dict[int, float],
+    units: list[dict[str, Any]],
     assets: dict[int, AssetRow],
 ) -> None:
-    """Replace the units and lessons; say what changed (Lecture "When the Book changes")."""
+    """Replace units and lessons from the AI outline; preserve untouched done lessons & content."""
     old_units = db.scalars(select(LectureUnitRow).where(LectureUnitRow.lecture_id == row.id)).all()
-    old = {
+    old_lessons = {
         tuple(lesson.asset_ids): lesson
         for lesson in db.scalars(
             select(LectureLessonRow).where(LectureLessonRow.lecture_id == row.id)
@@ -315,48 +504,67 @@ def _save(
     db.execute(delete(LectureLessonRow).where(LectureLessonRow.lecture_id == row.id))
     db.execute(delete(LectureUnitRow).where(LectureUnitRow.lecture_id == row.id))
     db.flush()
-    changes: list[str] = []
-    kept: set[tuple] = set()
-    for u, unit_assets in enumerate(pattern.units(sequence, groups, minutes)):
+
+    for u, unit_data in enumerate(units):
+        unit_assets = unit_data["asset_ids"]
         unit = LectureUnitRow(
             lecture_id=row.id,
             position=u,
-            title=assets[unit_assets[0]].title,
+            title=unit_data["title"],
+            summary=unit_data.get("summary", ""),
             asset_ids=unit_assets,
             quiz_question_ids=quizzes.get(tuple(unit_assets), []),
         )
         db.add(unit)
         db.flush()
-        for n, lesson_assets in enumerate(pattern.lessons(unit_assets, minutes)):
+        for n, lesson_data in enumerate(unit_data["lessons"]):
+            lesson_assets = lesson_data["asset_ids"]
             key = tuple(lesson_assets)
-            before = old.get(key)
-            status, done_at, changed = LectureLessonStatus.todo.value, None, not first_build
+            before = old_lessons.get(key)
+            status = LectureLessonStatus.todo.value
+            done_at = None
+            content_markdown = None
+            ai_notes: list[dict] = []
+            generated_at = None
+            changed = not first_build
+
             if before is not None:
-                kept.add(key)
-                changed = False
-                status, done_at = before.status, before.done_at
-                if done_at is not None and any(
-                    _aware(assets[a].updated_at) > _aware(done_at) for a in lesson_assets
-                ):
-                    status, done_at, changed = LectureLessonStatus.todo.value, None, True
-                    changes.append(f"changed: {assets[lesson_assets[0]].title}")
-            elif not first_build:
-                changes.append(f"new: {assets[lesson_assets[0]].title}")
+                done_stale = before.done_at is not None and any(
+                    a in assets and _aware(assets[a].updated_at) > _aware(before.done_at)
+                    for a in lesson_assets
+                )
+                gen_stale = before.generated_at is not None and any(
+                    a in assets and _aware(assets[a].updated_at) > _aware(before.generated_at)
+                    for a in lesson_assets
+                )
+                changed = done_stale or gen_stale or bool(before.changed)
+                if not done_stale:
+                    status, done_at = before.status, before.done_at
+                if not gen_stale and before.content_markdown:
+                    content_markdown = before.content_markdown
+                    ai_notes = list(before.ai_notes or [])
+                    generated_at = before.generated_at
+                if not done_stale and not gen_stale:
+                    changed = False
+
             db.add(
                 LectureLessonRow(
                     lecture_id=row.id,
                     unit_id=unit.id,
                     position=n,
-                    title=assets[lesson_assets[0]].title,
+                    title=lesson_data["title"],
+                    objective=lesson_data.get("objective", ""),
                     asset_ids=lesson_assets,
+                    estimated_minutes=lesson_data.get("estimated_minutes", 15),
+                    missing_concepts=lesson_data.get("missing_concepts", []),
+                    content_markdown=content_markdown,
+                    ai_notes=ai_notes,
+                    generated_at=generated_at,
                     status=status,
                     done_at=done_at,
                     changed=changed,
                 )
             )
-    if not first_build:
-        changes += [f"removed: {lesson.title}" for key, lesson in old.items() if key not in kept]
-    row.changes = changes
 
 
 def _aware(moment: datetime) -> datetime:
@@ -365,28 +573,77 @@ def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
+def _sync_outdated(db: Session, row: LectureRow) -> bool:
+    """Flag a lecture as outdated when its source Books changed since `built_at` (no AI calls).
+
+    Also marks affected lessons with `changed = True` and records human-readable `changes`.
+    Returns True if any database field was updated.
+    """
+    if row.built_at is None:
+        return False
+    built = _aware(row.built_at)
+    all_assets = db.scalars(select(AssetRow).where(AssetRow.book_id.in_(row.book_ids))).all()
+    by_id = {a.id: a for a in all_assets}
+    lessons = db.scalars(
+        select(LectureLessonRow).where(LectureLessonRow.lecture_id == row.id)
+    ).all()
+    known_ids = {aid for ls in lessons for aid in (ls.asset_ids or [])}
+
+    changes: list[str] = []
+    affected_ids: set[int] = set()
+
+    for asset in all_assets:
+        if asset.deleted_at is not None:
+            if asset.id in known_ids:
+                changes.append(f"removed: {asset.title}")
+                affected_ids.add(asset.id)
+            continue
+        if _placeholder(asset):
+            continue
+        if asset.id not in known_ids:
+            if _aware(asset.created_at) > built or _aware(asset.updated_at) > built:
+                changes.append(f"new: {asset.title}")
+        elif _aware(asset.updated_at) > built:
+            changes.append(f"changed: {asset.title}")
+            affected_ids.add(asset.id)
+
+    for aid in known_ids:
+        if aid not in by_id:
+            other = db.get(AssetRow, aid)
+            if other is None or other.deleted_at is not None:
+                changes.append(f"removed: {other.title if other else f'#{aid}'}")
+                affected_ids.add(aid)
+            elif _aware(other.updated_at) > built:
+                changes.append(f"changed: {other.title}")
+                affected_ids.add(aid)
+
+    if not changes:
+        return False
+
+    dirty = False
+    trimmed = changes[:20]
+    if not row.outdated or list(row.changes or []) != trimmed:
+        row.outdated = True
+        row.changes = trimmed
+        dirty = True
+    for lesson in lessons:
+        if affected_ids & set(lesson.asset_ids or []) and not lesson.changed:
+            lesson.changed = True
+            dirty = True
+    return dirty
+
+
 @jobs.register("lecture.rebuild", every=REBUILD_EVERY)
 def rebuild_changed(db: Session, user: UserRow, now: datetime) -> None:
-    """A lecture whose Books changed since it was built is built again and says what changed
-    (Lecture "When the Book changes")."""
+    """Flag lectures whose source Books changed since they were built (never calls AI in background;
+    the student clicks the single Update button when ready)."""
     rows = db.scalars(select(LectureRow).where(LectureRow.user_id == user.id)).all()
+    dirty = False
     for row in rows:
-        if _changed_since(db, row):
-            build(db, user, row)
-            db.commit()
-            _follow(db, user, row)
-
-
-def _changed_since(db: Session, row: LectureRow) -> bool:
-    built = _aware(row.built_at) if row.built_at else None
-    if built is None:
-        return True
-    in_books = select(AssetRow).where(AssetRow.book_id.in_(row.book_ids))
-    for asset in db.scalars(in_books):
-        moments = [asset.updated_at, asset.created_at, asset.deleted_at]
-        if any(m is not None and _aware(m) > built for m in moments):
-            return True
-    return False
+        if _sync_outdated(db, row):
+            dirty = True
+    if dirty:
+        db.commit()
 
 
 def _follow(db: Session, user: UserRow, row: LectureRow) -> None:
@@ -397,12 +654,174 @@ def _follow(db: Session, user: UserRow, row: LectureRow) -> None:
         replan(db, user, PlanReason.book_changed)
 
 
+# --- Step 2: Lazy Lesson Content & Highlight-to-Explain ----------------------------------------
+
+
+def generate_lesson(
+    db: Session, user: UserRow, lesson_id: int, *, force: bool = False
+) -> LectureLesson:
+    """Author rich Markdown lecture content for one lesson (Step 2, lazy-cached). Commits."""
+    from src.books.assets import asset_text
+    from src.progress.mastery import weak_topics
+
+    lesson = db.get(LectureLessonRow, lesson_id)
+    if lesson is None:
+        raise AppError("NOT_FOUND", "Lesson not found", 404)
+    lecture = (
+        _owned(db, user, lesson.lecture_id) if force else _visible(db, user, lesson.lecture_id)
+    )
+
+    if lesson.content_markdown and not force and not lesson.changed:
+        return LectureLesson.model_validate(lesson)
+
+    _require_ai(user, "generate lesson content")
+    unit = db.get(LectureUnitRow, lesson.unit_id)
+    ids = list(lesson.asset_ids or [])
+    by_id = (
+        {
+            a.id: a
+            for a in db.scalars(
+                select(AssetRow).where(AssetRow.id.in_(ids), AssetRow.deleted_at.is_(None))
+            )
+        }
+        if ids
+        else {}
+    )
+    assets = [by_id[aid] for aid in ids if aid in by_id]
+    weak_ids = {t.asset_id for t in weak_topics(db, user)}
+
+    header = [
+        f"Lecture: {lecture.title}",
+        f"Unit: {unit.title if unit else lecture.title}",
+    ]
+    if unit and unit.summary:
+        header.append(f"Unit summary: {unit.summary}")
+    header.append(f"Lesson: {lesson.title}")
+    if lesson.objective:
+        header.append(f"Objective: {lesson.objective}")
+    if lesson.missing_concepts:
+        missing_str = ", ".join(lesson.missing_concepts)
+        header.append(f"Missing foundational concepts to explain briefly: {missing_str}")
+    header.append(f"Student level: {getattr(user, 'learner_level', None) or 'university'}")
+    header.append(f"Student language: {user.language or 'en'}")
+    weak_here = [a.title for a in assets if a.id in weak_ids]
+    if weak_here:
+        header.append("Student weak topics in this lesson: " + ", ".join(weak_here))
+
+    sources: list[str] = []
+    budget = LESSON_TOTAL_CHARS
+    for a in assets:
+        body = asset_text(a)[: min(LESSON_ASSET_CHARS, max(400, budget))]
+        if not body.strip():
+            body = a.title
+        sources.append(source_tag(body, id=a.id, file=a.title, page=1))
+        budget -= len(body)
+        if budget <= 0:
+            break
+
+    prompt_body = "\n".join(header) + "\n\n" + "\n\n".join(sources)
+    try:
+        raw = _llm(db, user, hard=True).generate_text(load_prompt("lecture_lesson"), prompt_body)
+    except LLMError as exc:
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI timed out or is temporarily busy while writing this lesson. Please try again.",
+            503,
+            {"reason": "error", "detail": str(exc)[:180]},
+        ) from exc
+
+    text = _strip_fence(raw)[:40_000]
+    if not text:
+        raise AppError("AI_UNAVAILABLE", "AI returned an empty lesson. Please try again.", 503)
+
+    lesson.content_markdown = text
+    lesson.generated_at = utcnow()
+    lesson.changed = False
+    if force:
+        lesson.ai_notes = []
+    db.commit()
+    return LectureLesson.model_validate(lesson)
+
+
+def explain_lesson(
+    db: Session, user: UserRow, lesson_id: int, selection: str, question: str = ""
+) -> LectureLesson:
+    """Highlight-to-explain directly on a lesson's AI-written content (or its source assets).
+    Saves the explanation into `lesson.ai_notes`. Commits."""
+    from src.books.assets import asset_text
+
+    lesson = db.get(LectureLessonRow, lesson_id)
+    if lesson is None:
+        raise AppError("NOT_FOUND", "Lesson not found", 404)
+    _visible(db, user, lesson.lecture_id)
+    _require_ai(user, "explain this passage")
+
+    corpus = lesson.content_markdown or ""
+    if not corpus.strip():
+        ids = list(lesson.asset_ids or [])
+        rows = (
+            db.scalars(
+                select(AssetRow).where(AssetRow.id.in_(ids), AssetRow.deleted_at.is_(None))
+            ).all()
+            if ids
+            else []
+        )
+        corpus = "\n\n".join(asset_text(a) for a in rows)
+
+    needle = _plain_fold(selection)
+    haystack = _plain_fold(corpus)
+    if not needle or needle not in haystack:
+        raise AppError("VALIDATION_ERROR", "Select text that is in this lesson", 422)
+
+    try:
+        text = _llm(db, user).generate_text(
+            load_prompt("explain_spot"),
+            f"{source_tag(corpus[:GAP_PROMPT_CHARS], file=lesson.title)}\n\n"
+            f"Spot: {selection}\nQuestion: {question or 'Explain this simply.'}",
+        )
+    except LLMError as exc:
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI timed out or is temporarily busy. Please try again.",
+            503,
+            {"reason": "error", "detail": str(exc)[:180]},
+        ) from exc
+
+    notes = list(lesson.ai_notes or [])
+    notes.append(
+        {
+            "id": f"lexplain-{len(notes) + 1}-{int(utcnow().timestamp())}",
+            "text": text.strip()[:20_000] or "…",
+            "highlight": selection.strip()[:2000],
+            "question": question.strip()[:500],
+            "created_at": utcnow().isoformat(),
+            "accepted": False,
+        }
+    )
+    lesson.ai_notes = notes
+    db.commit()
+    return LectureLesson.model_validate(lesson)
+
+
+def delete_lesson_note(db: Session, user: UserRow, lesson_id: int, note_id: str) -> LectureLesson:
+    """Remove one saved AI highlight note from a lesson. Commits."""
+    lesson = db.get(LectureLessonRow, lesson_id)
+    if lesson is None:
+        raise AppError("NOT_FOUND", "Lesson not found", 404)
+    _visible(db, user, lesson.lecture_id)
+    lesson.ai_notes = [n for n in (lesson.ai_notes or []) if n.get("id") != note_id]
+    db.commit()
+    return LectureLesson.model_validate(lesson)
+
+
 # --- Reading and studying ----------------------------------------------------------------------
 
 
 def view(db: Session, user: UserRow, lecture_id: int) -> LectureView:
-    """A lecture with its units, lessons, the gaps still open and the assets it wrote."""
+    """A lecture with its units, lessons, outdated status and missing concepts."""
     row = _visible(db, user, lecture_id)
+    if _sync_outdated(db, row):
+        db.commit()
     units = db.scalars(
         select(LectureUnitRow)
         .where(LectureUnitRow.lecture_id == row.id)
@@ -414,10 +833,20 @@ def view(db: Session, user: UserRow, lecture_id: int) -> LectureView:
         .order_by(LectureLessonRow.unit_id, LectureLessonRow.position)
     ).all()
     ids = [a for unit in units for a in unit.asset_ids]
-    assets = {a.id: a for a in db.scalars(select(AssetRow).where(AssetRow.id.in_(ids)))}
+    assets = (
+        {a.id: a for a in db.scalars(select(AssetRow).where(AssetRow.id.in_(ids)))} if ids else {}
+    )
     shown = []
+    gaps: list[str] = []
+    seen_gaps: set[str] = set()
     for unit in units:
         mine = [LectureLesson.model_validate(x) for x in lessons if x.unit_id == unit.id]
+        for ls in mine:
+            for concept in ls.missing_concepts:
+                low = concept.lower()
+                if low not in seen_gaps:
+                    seen_gaps.add(low)
+                    gaps.append(concept)
         formats = [assets[a].format for a in unit.asset_ids if a in assets]
         shown.append(
             LectureUnitView(
@@ -427,12 +856,11 @@ def view(db: Session, user: UserRow, lecture_id: int) -> LectureView:
                 needs_practice=not pattern.PRACTICE & set(formats),
             )
         )
-    rows = [assets[a] for a in ids if a in assets]
     return LectureView(
         lecture=Lecture.model_validate(row),
         units=shown,
-        gaps=pattern.concept_gaps(_items(db, user, rows)),
-        written_asset_ids=[a.id for a in rows if a.created_by == AssetOrigin.lecture.value],
+        gaps=gaps,
+        written_asset_ids=[],
         broken_arrows=getattr(row, "broken", 0),
     )
 
@@ -441,6 +869,7 @@ def list_lectures(db: Session, user: UserRow, book_id: int | None = None) -> lis
     """The student's lectures, newest first; `book_id` = the lectures that use that Book."""
     rows = db.scalars(select(LectureRow).order_by(LectureRow.id.desc())).all()
     mine = []
+    dirty = False
     for row in rows:
         if row.user_id != user.id:
             if row.scope != "shared":
@@ -450,7 +879,11 @@ def list_lectures(db: Session, user: UserRow, book_id: int | None = None) -> lis
             except AppError:
                 continue
         if book_id is None or book_id in row.book_ids:
+            if _sync_outdated(db, row):
+                dirty = True
             mine.append(row)
+    if dirty:
+        db.commit()
     return mine
 
 
@@ -604,7 +1037,7 @@ def cram_drill(db: Session, user: UserRow, lecture_id: int) -> ExamRow:
     return from_books.create(db, user, body)
 
 
-# --- Guided solving and "explain this spot" ----------------------------------------------------
+# --- Guided solving and asset-level "explain this spot" ----------------------------------------
 
 HINT_TEXT = {
     "en": {
@@ -649,7 +1082,7 @@ def guided_hint(db: Session, user: UserRow, question_id: int, step: int) -> Guid
     rule = texts[step].format(where=where, start=start)
     if ai_available(user):
         try:
-            text = get_llm().generate_text(
+            text = _llm(db, user).generate_text(
                 load_prompt("guided_hint"),
                 f"Step: {step}\nQuestion: {question.text}\nWhere it is taught: {where}",
             )
@@ -667,18 +1100,22 @@ def explain(db: Session, user: UserRow, asset_id: int, selection: str, question:
     from src.books.assets import asset_text, get_asset_for
 
     asset = get_asset_for(db, user, asset_id)
-    if " ".join(_fold(selection).split()) not in " ".join(_fold(asset_text(asset)).split()):
+    if _plain_fold(selection) not in _plain_fold(asset_text(asset)):
         raise AppError("VALIDATION_ERROR", "Select text that is in this asset", 422)
-    if not ai_available(user):
-        raise AppError("AI_UNAVAILABLE", "The AI is off: explanations need it", 503)
+    _require_ai(user, "explain this passage")
     try:
-        text = get_llm().generate_text(
+        text = _llm(db, user).generate_text(
             load_prompt("explain_spot"),
             f"{source_tag(asset_text(asset)[:GAP_PROMPT_CHARS], file=asset.title)}\n\n"
             f"Spot: {selection}\nQuestion: {question or 'Explain this simply.'}",
         )
     except LLMError as exc:
-        raise AppError("AI_UNAVAILABLE", "The AI could not explain this now", 503) from exc
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI timed out or is temporarily busy. Please try again.",
+            503,
+            {"reason": "error", "detail": str(exc)[:180]},
+        ) from exc
     notes = list(asset.ai_notes or [])
     notes.append(
         {

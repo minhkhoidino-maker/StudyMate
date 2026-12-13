@@ -164,3 +164,218 @@ def test_due_cards_of_a_chosen_book_become_a_review_mission(signed_in: TestClien
         items = _card_reviews(db, user, [])
     assert [(i.key, i.kind) for i in items] == [(f"cards:{book}", "review")]
     assert work.CARD_REVIEW_MIN <= items[0].minutes <= work.CARD_REVIEW_MAX
+
+
+def test_quiz_game_only_mc_tf_ignores_legacy_rule_rows_and_scopes_to_lecture(
+    signed_in: TestClient,
+) -> None:
+    course = signed_in.post(f"{API}/courses", json={"code": "NET", "name": "Networking"}).json()[
+        "id"
+    ]
+    b1 = signed_in.post(f"{API}/books", json={"name": "UDP", "course_id": course}).json()["id"]
+    b2 = signed_in.post(f"{API}/books", json={"name": "TCP", "course_id": course}).json()["id"]
+    other = signed_in.post(f"{API}/books", json={"name": "Other", "course_id": course}).json()[
+        "id"
+    ]
+    a1 = signed_in.post(
+        f"{API}/books/{b1}/assets",
+        json={"title": "UDP Discovery", "content": {"format": "text", "markdown": "UDP HELLO."}},
+    ).json()["id"]
+    signed_in.post(
+        f"{API}/books/{b2}/assets",
+        json={"title": "TCP Handshake", "content": {"format": "text", "markdown": "SYN ACK."}},
+    )
+    signed_in.post(
+        f"{API}/books/{other}/assets",
+        json={"title": "Unrelated", "content": {"format": "text", "markdown": "Unrelated notes."}},
+    )
+
+    # Plant a legacy rule-based garbage question (by_ai=False) to verify it is ignored
+    with Session(engine) as db:
+        db.add(
+            QuestionRow(
+                exam_id=None,
+                asset_id=a1,
+                book_id=b1,
+                position=0,
+                type="true_false",
+                text="File/Hàm: Command.py (handle_status L87).",
+                options=["true", "false"],
+                correct_answer="true",
+                explanation="legacy rule garbage",
+                by_ai=False,
+            )
+        )
+        db.commit()
+
+    lec = signed_in.post(f"{API}/lectures", json={"book_ids": [b1, b2]}).json()["lecture"]["id"]
+    res = signed_in.post(f"{API}/quiz", json={"lecture_id": lec})
+    assert res.status_code == 201, res.text
+    view = res.json()
+    assert view["session"]["lecture_id"] == lec
+    with Session(engine) as db:
+        picked = [db.get(QuestionRow, qid) for qid in view["session"]["question_ids"]]
+    assert picked
+    assert all(q.type in ("multiple_choice", "true_false") for q in picked)
+    assert all(q.by_ai is True for q in picked)
+    assert all(q.book_id in (b1, b2) for q in picked)
+    assert all("File/Hàm:" not in q.text for q in picked)
+
+
+def test_quiz_game_requires_ai_when_disabled(signed_in: TestClient) -> None:
+    book = _book(signed_in)
+    with Session(engine) as db:
+        user = db.query(UserRow).one()
+        user.ai_enabled = False
+        db.commit()
+    res = signed_in.post(f"{API}/quiz", json={"mode": "one_book", "book_id": book})
+    assert res.status_code == 503, res.text
+    body = res.json()["error"]
+    assert body["code"] == "AI_UNAVAILABLE" and body["details"]["reason"] == "disabled"
+
+
+def test_quiz_question_count_scales_with_content_length() -> None:
+    from src.practice.quiz import _target_count
+
+    class _FakeAsset:
+        content = {"format": "text", "markdown": ""}
+
+    tiny = ['<source id="1" file="Short" page="1">\nUDP sends packets.\n</source>']
+    medium = ['<source id="1" file="Med" page="1">\n' + ("concept " * 325) + "\n</source>"]
+    long_doc = ['<source id="1" file="Long" page="1">\n' + ("concept " * 1200) + "\n</source>"]
+    assert _target_count([_FakeAsset()], tiny) <= 2
+    assert 4 <= _target_count([_FakeAsset()], medium) <= 6
+    assert _target_count([_FakeAsset()], long_doc) == 15
+
+
+def test_three_option_mc_rejected_filtered_and_never_500s_on_answer(
+    signed_in: TestClient, monkeypatch
+) -> None:
+    from src.models.schemas import QuizGameBatch, QuizGameDraft
+    from src.practice import quiz
+
+    book = _book(signed_in)
+    with Session(engine) as db:
+        from src.models.tables import AssetRow
+
+        asset = db.query(AssetRow).filter_by(book_id=book).first()
+        user = db.query(UserRow).one()
+        # Plant a legacy broken 3-option MC row in the DB (the exact bug that caused 500)
+        legacy_bad = QuestionRow(
+            exam_id=None,
+            asset_id=asset.id,
+            book_id=book,
+            position=0,
+            type="multiple_choice",
+            text="Ma trận vuông A khả nghịch khi và chỉ khi:",
+            options=["det(A) != 0", "có hàng toàn 0", "có cột toàn 0"],
+            correct_answer="det(A) != 0",
+            explanation="det(A) != 0",
+            by_ai=True,
+        )
+        db.add(legacy_bad)
+        db.flush()
+        bad_id = legacy_bad.id
+        # Also simulate an already-active legacy session that contains this 3-option question
+        legacy_sess = QuizSessionRow(
+            user_id=user.id,
+            mode="one_book",
+            book_id=book,
+            number=1,
+            status="active",
+            question_ids=[bad_id],
+        )
+        db.add(legacy_sess)
+        db.commit()
+        legacy_sess_id = legacy_sess.id
+
+    # 1. Answering the legacy 3-option question must grade cleanly (200), never 500
+    ans = signed_in.post(
+        f"{API}/quiz/sessions/{legacy_sess_id}/answer",
+        json={"question_id": bad_id, "answer": "det(A) != 0", "certainty": "sure"},
+    )
+    assert ans.status_code == 200, ans.text
+    assert ans.json()["correct"] is True
+
+    # 2. AI returning a 3-option MC alongside a valid 4-option MC only saves the valid 4-option one
+    class _FakeLLM:
+        def generate_json(self, system, user_prompt, schema):
+            return QuizGameBatch(
+                questions=[
+                    QuizGameDraft(
+                        type="multiple_choice",
+                        text="Bad three-option question from LLM?",
+                        options=["Only A", "Only B", "Only C"],
+                        correct_answer="Only A",
+                        explanation="Missing 4th option",
+                    ),
+                    QuizGameDraft(
+                        type="multiple_choice",
+                        text="Valid four-option question from LLM?",
+                        options=["Opt 1", "Opt 2", "Opt 3", "Opt 4"],
+                        correct_answer="Opt 2",
+                        explanation="Opt 2 is right",
+                    ),
+                ]
+            )
+
+    monkeypatch.setattr(quiz, "_llm", lambda db, user: _FakeLLM())
+    started = signed_in.post(f"{API}/quiz", json={"mode": "one_book", "book_id": book})
+    assert started.status_code == 201, started.text
+    qids = started.json()["session"]["question_ids"]
+    assert bad_id not in qids
+    with Session(engine) as db:
+        picked = [db.get(QuestionRow, qid) for qid in qids]
+    assert len(picked) == 1
+    assert picked[0].text == "Valid four-option question from LLM?"
+    assert len(picked[0].options) == 4
+
+
+def test_background_prepare_never_calls_ai(signed_in: TestClient, monkeypatch) -> None:
+    from src.practice import quiz
+
+    book = _book(signed_in)
+    first = signed_in.post(f"{API}/quiz", json={"mode": "one_book", "book_id": book})
+    assert first.status_code == 201, first.text
+
+    called = {"ai": 0}
+
+    def _boom(*args, **kwargs):
+        called["ai"] += 1
+        raise AssertionError("prepare_job must not call AI in the background")
+
+    monkeypatch.setattr(quiz, "_generate_with_ai", _boom)
+    with Session(engine) as db:
+        user = db.query(UserRow).one()
+        quiz.prepare_job(db, user, NOW)
+    assert called["ai"] == 0
+
+
+def test_creating_lecture_pregenerates_quiz_and_ready_endpoint_reports_cached(
+    signed_in: TestClient,
+) -> None:
+    course = signed_in.post(f"{API}/courses", json={"code": "ALG", "name": "Algebra"}).json()["id"]
+    book = signed_in.post(f"{API}/books", json={"name": "Matrices", "course_id": course}).json()[
+        "id"
+    ]
+    signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={
+            "title": "Invertible Matrix",
+            "content": {
+                "format": "text",
+                "markdown": "A square matrix A is invertible iff det(A) != 0.",
+            },
+        },
+    )
+    # Before lecture exists, book pool has no cached questions yet
+    before = signed_in.get(f"{API}/quiz/ready", params={"mode": "one_book", "book_id": book})
+    assert before.status_code == 200 and before.json()["ready"] is False
+
+    # Creating the lecture triggers background Quiz Game pre-generation for that lecture
+    lec = signed_in.post(f"{API}/lectures", json={"book_ids": [book]}).json()["lecture"]["id"]
+    after = signed_in.get(f"{API}/quiz/ready", params={"lecture_id": lec})
+    assert after.status_code == 200
+    assert after.json()["ready"] is True
+    assert after.json()["count"] >= 1
+    assert after.json()["generating"] is False

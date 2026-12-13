@@ -9,7 +9,7 @@ from google.genai import errors, types
 from src.ai.llm import LLMClient, LLMError
 from src.core.config import get_settings
 
-OVERLOADED = (500, 503)  # "high demand": usually gone within seconds
+OVERLOADED = (500, 502, 503, 504)  # "high demand" / gateway hiccup: usually gone within seconds
 OVERLOAD_PAUSE_S = 2.0
 
 

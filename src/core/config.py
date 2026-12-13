@@ -81,9 +81,9 @@ class Settings(BaseSettings):
     # sent as thinking {"type": ...}; "between_tools" = no extended thinking (Claude Sonnet 5.5);
     # a model that refuses the field gets the request again without it. Empty = model default
     HARD_LLM_THINKING: str = "between_tools"
-    LLM_TIMEOUT_S: float = 20.0
+    LLM_TIMEOUT_S: float = 60.0
     LLM_MAX_RETRIES: int = 1
-    LLM_COOLDOWN_S: float = 60.0  # a failed provider is tried last for this long
+    LLM_COOLDOWN_S: float = 30.0  # a failed provider is tried last for this long
     RETRIEVAL_TOP_K: int = 6
     RETRIEVAL_MIN_SCORE: float = 0.25
     SCAN_AI_MAX_CHUNKS: int = 8  # LIB-03: AI checks per uploaded file; 0 = rules only

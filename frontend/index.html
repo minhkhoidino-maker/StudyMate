@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     :root {
@@ -9040,6 +9042,72 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .lm-select:focus {
       border-color: #E86F24;
     }
+    .lm-lec-select-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .lm-lec-select-row .lm-select {
+      flex: 1;
+      min-width: 0;
+    }
+    .lm-lec-del-btn {
+      flex-shrink: 0;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid #DBC2A8;
+      background: #FAF3EA;
+      color: #8A4D2A;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .lm-lec-del-btn:hover {
+      background: #FEECE8;
+      border-color: #E2A394;
+      color: #B43C1A;
+    }
+    .lm-lec-del-btn:focus-visible {
+      outline: 2px solid #E86F24;
+      outline-offset: 2px;
+    }
+    .lm-create-status {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: #FFF6EA;
+      border: 1px solid #E8C7A2;
+      color: #492510;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .lm-create-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #FEECE8;
+      border: 1px solid #E5A99B;
+      color: #932B13;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .lm-btn-spinner {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #FFFFFF;
+      animation: lmSpin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
 
     .lm-meta-books {
       display: flex;
@@ -9521,21 +9589,396 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       flex-direction: column;
       gap: 10px;
     }
-    .lm-para {
-      position: relative;
+    /* Continuous Article Reader & Markdown Typography */
+    .lm-article {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      color: #3D1F0E;
+      font-size: 14px;
+      line-height: 1.75;
+      user-select: text;
+      -webkit-user-select: text;
+      padding: 4px 2px 10px;
+    }
+    .lm-article > *:first-child {
+      margin-top: 0;
+    }
+    .lm-md-p {
+      margin: 0;
+      color: #3D1F0E;
+    }
+    .lm-md-h1 {
+      margin: 16px 0 4px;
+      font-size: 20px;
+      font-weight: 700;
+      color: #492510;
+      line-height: 1.3;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #E8DAC8;
+    }
+    .lm-md-h2 {
+      margin: 16px 0 4px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #492510;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+    .lm-md-h3 {
+      margin: 12px 0 2px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #7C3F19;
+      line-height: 1.4;
+    }
+    .lm-md-h4, .lm-md-h5, .lm-md-h6 {
+      margin: 10px 0 2px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #8A4A22;
+      line-height: 1.4;
+    }
+    .lm-md-hr {
+      border: none;
+      border-top: 1px solid #E5D4C1;
+      margin: 10px 0;
+    }
+    .lm-md-ul, .lm-md-ol {
+      margin: 2px 0 4px;
+      padding-left: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .lm-md-ul {
+      list-style-type: disc;
+    }
+    .lm-md-ul .lm-md-ul {
+      list-style-type: circle;
+      margin-top: 4px;
+    }
+    .lm-md-ol {
+      list-style-type: decimal;
+    }
+    .lm-md-ul li, .lm-md-ol li {
+      display: list-item;
+      padding-left: 2px;
+    }
+    .lm-md-quote {
+      margin: 4px 0;
+      padding: 10px 14px;
+      border-left: 3.5px solid #E86F24;
+      background: #FAF2E6;
+      border-radius: 0 9px 9px 0;
+      color: #5C3218;
+      font-size: 13.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lm-code-wrap {
+      margin: 6px 0;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #3D2B1F;
+      background: #231A14;
+      box-shadow: 0 2px 8px rgba(46, 29, 19, 0.12);
+    }
+    .lm-code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: #30241C;
+      border-bottom: 1px solid rgba(255, 244, 230, 0.08);
+      font-size: 11px;
+      font-weight: 600;
+      color: #DFC7B0;
+      user-select: none;
+    }
+    .lm-code-lang {
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+    }
+    .lm-code-copy {
+      background: rgba(255, 244, 230, 0.1);
+      color: #FFF4E6;
+      border: 1px solid rgba(255, 244, 230, 0.18);
+      border-radius: 6px;
+      padding: 2px 9px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    .lm-code-copy:hover {
+      background: rgba(232, 111, 36, 0.45);
+      border-color: rgba(232, 111, 36, 0.7);
+    }
+    .lm-md-code {
+      background: #231A14;
+      color: #FFF5E9;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      overflow-x: auto;
+      margin: 0;
+      white-space: pre;
+    }
+    .lm-md-inline-code {
+      background: #F1E5D6;
+      color: #8A3A10;
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid #E5D4C1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.2px;
+    }
+    .lm-md-math-block {
+      display: block;
+      margin: 8px 0;
       padding: 12px 14px;
       border-radius: 10px;
-      background: #FAF3EA;
-      border: 1px solid #E8DAC8;
+      background: #FFF6EA;
+      border: 1px solid #E8D2B8;
       color: #492510;
-      font-size: 13px;
-      line-height: 1.65;
-      cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      font-size: 15px;
+      text-align: center;
+      overflow-x: auto;
     }
-    .lm-para:hover {
-      border-color: #E86F24;
-      background: #FFF9F2;
+    .lm-md-math-block .katex-display {
+      margin: 0;
+    }
+    .lm-md-math-inline {
+      color: #492510;
+      padding: 0 2px;
+    }
+    .lm-md-math-inline.is-raw {
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      font-style: italic;
+      background: #FFF3E3;
+      color: #6B3210;
+      padding: 0 5px;
+      border-radius: 4px;
+    }
+    .lm-md-table-wrap {
+      margin: 6px 0;
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid #DFC9B2;
+      background: #FFFBF6;
+    }
+    .lm-md-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .lm-md-table th {
+      background: #F4E9DC;
+      color: #492510;
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1.5px solid #DBC2A8;
+      border-right: 1px solid #E8DAC8;
+    }
+    .lm-md-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #ECE0D2;
+      border-right: 1px solid #EFE4D6;
+      vertical-align: top;
+      color: #3D1F0E;
+    }
+    .lm-md-table th:last-child, .lm-md-table td:last-child {
+      border-right: none;
+    }
+    .lm-md-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .lm-md-table tbody tr:nth-child(even) {
+      background: #FBF5EC;
+    }
+    .lm-md-link {
+      color: #C4581A;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      word-break: break-word;
+    }
+    .lm-md-link:hover {
+      color: #9A3F0E;
+    }
+    .lm-md-cite {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 6px;
+      margin: 0 2px;
+      border-radius: 999px;
+      background: #FFF1E2;
+      border: 1px solid #ECC49B;
+      color: #B44D12;
+      font-size: 11px;
+      font-weight: 600;
+      vertical-align: baseline;
+    }
+    .lm-inline-hl {
+      background: #FDE68A;
+      color: #492510;
+      padding: 0 2px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .lm-inline-hl:hover {
+      background: #FCD34D;
+    }
+    .lm-ai-note-md {
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: #492510;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lm-ai-note-md .lm-md-h2, .lm-ai-note-md .lm-md-h3, .lm-ai-note-md .lm-md-h4 {
+      margin: 4px 0 2px;
+      font-size: 13px;
+    }
+    .lm-ai-note-md .lm-md-code {
+      font-size: 11.5px;
+      padding: 8px 10px;
+    }
+    .lm-objective-box {
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: #FFF6EA;
+      border: 1px solid #ECC49B;
+      color: #6B3A18;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .lm-missing-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #825D42;
+    }
+    .lm-sel-hint {
+      font-size: 11.5px;
+      color: #8C6446;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #F6EDE1;
+      align-self: flex-start;
+    }
+    .lm-ai-off-card, .lm-gen-loading {
+      padding: 24px 18px;
+      border-radius: 12px;
+      border: 1px dashed #D8A97C;
+      background: #FFF8EE;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: #6B3A18;
+    }
+    .lm-gen-spinner {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2.5px solid #ECC49B;
+      border-top-color: #E86F24;
+      animation: lmSpin 0.8s linear infinite;
+    }
+    @keyframes lmSpin {
+      to { transform: rotate(360deg); }
+    }
+    .lm-sources-details {
+      margin-top: 4px;
+      border: 1px solid #E5D4C1;
+      border-radius: 10px;
+      background: #FAF4EC;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #6B4226;
+    }
+    .lm-sources-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #5C3218;
+    }
+    .lm-source-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lm-source-card {
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #FFFBF6;
+      border: 1px solid #E8DAC8;
+    }
+    .lm-sel-pop {
+      position: fixed;
+      z-index: 9950;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: #3B2416;
+      color: #FFF7EE;
+      box-shadow: 0 10px 26px rgba(59, 36, 22, 0.32);
+      max-width: min(440px, 92vw);
+    }
+    .lm-sel-pop input {
+      background: rgba(255, 247, 238, 0.14);
+      border: 1px solid rgba(255, 247, 238, 0.28);
+      color: #FFF7EE;
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      width: 175px;
+      outline: none;
+    }
+    .lm-sel-pop input::placeholder {
+      color: rgba(255, 247, 238, 0.65);
+    }
+    .lm-sel-pop-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #E86F24;
+      color: #FFFBF6;
+      border: none;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .lm-sel-pop-btn:hover {
+      background: #D25C15;
+    }
+    .lm-sel-pop-close {
+      background: transparent;
+      border: none;
+      color: rgba(255, 247, 238, 0.7);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 2px 4px;
     }
     .lm-para.updated {
       background: #FEF8E6;
@@ -9628,6 +10071,25 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       border-bottom: 1px solid #E5B95C;
       color: #78350F;
       font-size: 11.5px;
+    }
+    .lm-diff-update-btn {
+      flex-shrink: 0;
+      background: #B45309;
+      color: #FFFBF6;
+      border: none;
+      border-radius: 7px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .lm-diff-update-btn:hover:not(:disabled) {
+      background: #92400E;
+    }
+    .lm-diff-update-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
     }
     .lm-ai-col {
       width: 308px;
@@ -10260,7 +10722,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     calendar: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
     chevronDown: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
     chevronRight: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
-    shield: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+    shield: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'
   };
 
   // =========================================================================
@@ -10270,10 +10733,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     selectedLectureId: null,
     selectedUnitId: null,
     selectedLessonId: null,
-    mode: 'lesson', // 'lesson' | 'quiz' | 'quiz_game' | 'cram' | 'guided'
+    mode: 'lesson', // 'lesson' | 'quiz' | 'quiz_game' | 'cram' (hidden)
     collapsedUnits: {},
     activeParagraphId: null,
     showCreateModal: false,
+    creatingLecture: false,
+    createError: '',
     createDraft: {
       courseId: '',
       bookIds: [],
@@ -10282,7 +10747,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     },
     quizState: {},   // { [unitId]: { answers: {}, certainty: {}, submitted: false, score: 0, total: 0 } }
     cramState: {},   // { [lectureId]: { examTarget: '', idx: 0, answers: {}, certainty: {}, revealed: {}, finished: false } }
-    guidedState: {}, // { [lectureId]: { step: 0, outcome: null, scratchpad: '' } }
     celebratedUnits: {},
     rightPanelOpen: false,
     rightTab: 'notes', // 'notes'
@@ -10371,16 +10835,626 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
   function normalizeParagraph(p, idx) {
     if (typeof p === 'string') {
-      return { id: 'p-' + idx, text: p, updated: false, explanation: '', bookExcerpt: '' };
+      return { id: 'p-' + idx, text: p, markdown: p, updated: false, explanation: '', bookExcerpt: '', _isAiBlock: false };
     }
     return {
       id: (p && p.id) ? String(p.id) : ('p-' + idx),
       text: (p && (p.text || p.content)) ? String(p.text || p.content) : '',
+      markdown: (p && p.markdown) ? String(p.markdown) : ((p && (p.text || p.content)) ? String(p.text || p.content) : ''),
       updated: !!(p && (p.updated || p.isUpdated || p.diff)),
       explanation: (p && (p.explanation || p.aiNote)) ? String(p.explanation || p.aiNote) : '',
-      bookExcerpt: (p && p.bookExcerpt) ? String(p.bookExcerpt) : ''
+      bookExcerpt: (p && p.bookExcerpt) ? String(p.bookExcerpt) : '',
+      _isAiBlock: !!(p && p._isAiBlock)
     };
   }
+
+  function applyInlineHighlights(html, highlights) {
+    if (!highlights || !highlights.length) return html;
+    var parts = String(html).split(/(<[^>]+>)/g);
+    var inMark = 0;
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i];
+      if (!part) continue;
+      if (part.charAt(0) === '<') {
+        if (/^<mark\b/i.test(part)) inMark += 1;
+        else if (/^<\/mark>/i.test(part) && inMark > 0) inMark -= 1;
+        continue;
+      }
+      if (inMark > 0) continue;
+      for (var h = 0; h < highlights.length; h++) {
+        var clean = String(highlights[h] || '').trim();
+        if (clean.length < 3 || clean.length > 260) continue;
+        var escapedHl = esc(clean).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        try {
+          part = part.replace(
+            new RegExp('(' + escapedHl + ')', 'gi'),
+            '<mark class="lm-inline-hl" data-action="open-note-hl">$1</mark>'
+          );
+        } catch (e) {
+          /* ignore regex edge case */
+        }
+      }
+      parts[i] = part;
+    }
+    return parts.join('');
+  }
+
+  function renderLatex(expr, displayMode, inlineContext) {
+    var src = String(expr || '').trim();
+    if (!src) return '';
+    var blockTag = inlineContext ? 'span' : 'div';
+    if (typeof window !== 'undefined' && window.katex && typeof window.katex.renderToString === 'function') {
+      try {
+        var rendered = window.katex.renderToString(src, {
+          displayMode: !!displayMode,
+          throwOnError: false,
+          strict: 'ignore'
+        });
+        return displayMode
+          ? '<' + blockTag + ' class="lm-md-math-block">' + rendered + '</' + blockTag + '>'
+          : '<span class="lm-md-math-inline">' + rendered + '</span>';
+      } catch (e) {
+        /* fallback below */
+      }
+    }
+    return displayMode
+      ? '<' + blockTag + ' class="lm-md-math-block"><code>' + esc(src) + '</code></' + blockTag + '>'
+      : '<span class="lm-md-math-inline is-raw">' + esc(src) + '</span>';
+  }
+
+  function formatInlineMd(rawText, highlights) {
+    var tokens = [];
+    function hold(fragment) {
+      var idx = tokens.length;
+      tokens.push(fragment);
+      return '\u0000TK' + idx + '\u0000';
+    }
+
+    var s = String(rawText || '');
+
+    // 1. Protect inline code spans first (double-backtick then single-backtick) so _, *, |, $, URLs inside code stay untouched
+    s = s.replace(/``([^`]+?)``/g, function (_, code) {
+      return hold('<code class="lm-md-inline-code">' + esc(code.trim()) + '</code>');
+    });
+    s = s.replace(/`([^`\n]+?)`/g, function (_, code) {
+      return hold('<code class="lm-md-inline-code">' + esc(code) + '</code>');
+    });
+
+    // 2. Protect LaTeX math: \(...\), inline \[...\], $$...$$, and $...$ (avoiding plain currency like $100)
+    s = s.replace(/\\\(([\s\S]*?)\\\)/g, function (_, expr) {
+      return hold(renderLatex(expr, false, true));
+    });
+    s = s.replace(/\\\[([\s\S]*?)\\\]/g, function (_, expr) {
+      return hold(renderLatex(expr, true, true));
+    });
+    s = s.replace(/\$\$([^$\n]+?)\$\$/g, function (_, expr) {
+      return hold(renderLatex(expr, true, true));
+    });
+    s = s.replace(/\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$/g, function (match, expr) {
+      if (/^\d+(?:[.,]\d+)?$/.test(expr.trim())) return match;
+      return hold(renderLatex(expr, false, true));
+    });
+
+    // 3. Protect Markdown links [label](url) (safe schemes only)
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g, function (_, label, url) {
+      var cleanUrl = url.replace(/[.,;!?]+$/, '');
+      return hold(
+        '<a class="lm-md-link" href="' + esc(cleanUrl) + '" target="_blank" rel="noopener noreferrer">' +
+          esc(label) + '</a>'
+      );
+    });
+
+    // 4. Protect bare URLs (trimming trailing punctuation like ), ., ,)
+    s = s.replace(/(https?:\/\/[^\s<>"'\u0000]+)/g, function (match) {
+      var cleanUrl = match;
+      var trail = '';
+      while (/[.,;:!?)\]]$/.test(cleanUrl)) {
+        var ch = cleanUrl.slice(-1);
+        if (ch === ')' && (cleanUrl.match(/\(/g) || []).length >= (cleanUrl.match(/\)/g) || []).length) break;
+        trail = ch + trail;
+        cleanUrl = cleanUrl.slice(0, -1);
+      }
+      return hold(
+        '<a class="lm-md-link" href="' + esc(cleanUrl) + '" target="_blank" rel="noopener noreferrer">' +
+          esc(cleanUrl) + '</a>'
+      ) + trail;
+    });
+
+    // 5. Escape all remaining raw HTML
+    s = esc(s);
+
+    // 6. Citation chips [Asset #12]
+    s = s.replace(/\[Asset\s*#(\d+)\]/gi, function (_, id) {
+      return hold('<span class="lm-md-cite">Asset #' + id + '</span>');
+    });
+
+    // 7. Bold+Italic, Bold, Strikethrough, Italic (word-boundary safe for underscores so snake_case is preserved)
+    s = s.replace(/\*\*\*([^\s*](?:[^*]*?[^\s*])?)\*\*\*/g, '<strong><em>$1</em></strong>');
+    s = s.replace(/\*\*([^\s*](?:[^*]*?[^\s*])?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^\w])__([^\s_](?:[^_]*?[^\s_])?)__(?=[^\w]|$)/g, '$1<strong>$2</strong>');
+    s = s.replace(/~~([^\s~](?:[^~]*?[^\s~])?)~~/g, '<del>$1</del>');
+    s = s.replace(/\*([^\s*](?:[^*\n]*?[^\s*])?)\*/g, '<em>$1</em>');
+    s = s.replace(/(^|[^\w])_([^\s_](?:[^_\n]*?[^\s_])?)_(?=[^\w]|$)/g, '$1<em>$2</em>');
+
+    // 8. Restore protected tokens
+    s = s.replace(/\u0000TK(\d+)\u0000/g, function (_, idx) {
+      return tokens[Number(idx)] || '';
+    });
+
+    // 9. Highlight saved notes on text nodes only (never corrupting HTML attributes/tags)
+    return applyInlineHighlights(s, highlights);
+  }
+
+  /** Split one Markdown table row on unescaped `|` OUTSIDE backtick inline code spans. */
+  function splitTableRow(line) {
+    var trimmed = String(line || '').trim();
+    if (trimmed.charAt(0) === '|') trimmed = trimmed.slice(1);
+    if (trimmed.length && trimmed.charAt(trimmed.length - 1) === '|' && trimmed.charAt(trimmed.length - 2) !== '\\') {
+      trimmed = trimmed.slice(0, -1);
+    }
+    var cells = [];
+    var cur = '';
+    var inCode = false;
+    for (var i = 0; i < trimmed.length; i++) {
+      var ch = trimmed.charAt(i);
+      if (ch === '\\' && !inCode && i + 1 < trimmed.length && trimmed.charAt(i + 1) === '|') {
+        cur += '|';
+        i += 1;
+        continue;
+      }
+      if (ch === '`') {
+        inCode = !inCode;
+        cur += ch;
+        continue;
+      }
+      if (ch === '|' && !inCode) {
+        cells.push(cur.trim());
+        cur = '';
+        continue;
+      }
+      cur += ch;
+    }
+    cells.push(cur.trim());
+    return cells;
+  }
+
+  function isTableSeparator(line) {
+    var s = String(line || '').trim();
+    if (!s || s.indexOf('-') < 0 || s.indexOf('|') < 0) return false;
+    var cells = splitTableRow(s);
+    return cells.length >= 1 && cells.every(function (c) { return /^:?-{2,}:?$/.test(c); });
+  }
+
+  var _LATEX_ENV_RE = /^\s*\\begin\{((?:b|p|v|V|B)?matrix|cases|align\*?|aligned|equation\*?|gather\*?|gathered)\}/;
+
+  function isBlockStart(lines, idx) {
+    var ln = lines[idx];
+    if (ln === undefined) return true;
+    var trm = ln.trim();
+    if (!trm) return true;
+    if (/^\s{0,3}(`{3,}|~{3,})/.test(ln)) return true;
+    if (/^\s{0,3}(?:\$\$|\\\[)/.test(ln)) return true;
+    if (_LATEX_ENV_RE.test(ln)) return true;
+    if (/^\s{0,3}#{1,6}\s+/.test(ln)) return true;
+    if (/^\s{0,3}(?:---+|\*\*\*+|___+)\s*$/.test(ln)) return true;
+    if (/^\s{0,3}>\s?/.test(ln)) return true;
+    if (/^\s*(?:[-*+]|\d+[.)])\s+/.test(ln)) return true;
+    if (ln.indexOf('|') >= 0 && idx + 1 < lines.length && isTableSeparator(lines[idx + 1])) return true;
+    return false;
+  }
+
+  function dedentBlockLines(rawLines, baseIndent) {
+    return rawLines.map(function (ln) {
+      var expanded = ln.replace(/^\t+/, function (t) { return new Array(t.length + 1).join('  '); });
+      var cut = 0;
+      while (cut < baseIndent && cut < expanded.length && expanded.charAt(cut) === ' ') cut += 1;
+      return expanded.slice(cut);
+    }).join('\n');
+  }
+
+  function renderNestedList(items, highlights, SM) {
+    if (!items.length) return '';
+    var html = '';
+    var stack = []; // { type: 'ul'|'ol', indent: number }
+
+    function closeTo(targetLen) {
+      while (stack.length > targetLen) {
+        var top = stack.pop();
+        html += '</li></' + top.type + '>';
+      }
+    }
+
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!stack.length) {
+        html += '<' + it.type + ' class="lm-md-' + it.type + '"><li>';
+        stack.push({ type: it.type, indent: it.indent });
+      } else {
+        var cur = stack[stack.length - 1];
+        if (it.indent > cur.indent) {
+          html += '<' + it.type + ' class="lm-md-' + it.type + '"><li>';
+          stack.push({ type: it.type, indent: it.indent });
+        } else {
+          while (stack.length > 1 && it.indent < stack[stack.length - 1].indent) {
+            var popped = stack.pop();
+            html += '</li></' + popped.type + '>';
+          }
+          cur = stack[stack.length - 1];
+          if (cur.type !== it.type) {
+            stack.pop();
+            html += '</li></' + cur.type + '><' + it.type + ' class="lm-md-' + it.type + '"><li>';
+            stack.push({ type: it.type, indent: it.indent });
+          } else {
+            html += '</li><li>';
+          }
+        }
+      }
+      var text = it.text;
+      var task = text.match(/^\[( |x|X)\]\s+(.*)$/);
+      if (task) {
+        var checked = task[1].toLowerCase() === 'x';
+        html += '<span style="margin-right:5px;">' + (checked ? '☑' : '☐') + '</span>' + formatInlineMd(task[2], highlights);
+      } else {
+        html += formatInlineMd(text, highlights);
+      }
+      if (it.extra && it.extra.length) {
+        html += '<br>' + it.extra.map(function (ln) { return formatInlineMd(ln, highlights); }).join('<br>');
+      }
+      if (it.subBlocks && it.subBlocks.length) {
+        html += it.subBlocks.map(function (blk) {
+          return renderMarkdownDoc(blk, highlights, SM);
+        }).join('');
+      }
+    }
+    closeTo(0);
+    return html;
+  }
+
+  /** Full Markdown document renderer: headings H1-H6, code cards with copy, tables, nested lists, blockquotes, math, hr, links. */
+  function renderMarkdownDoc(md, highlights, SM) {
+    var lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+
+    while (i < lines.length) {
+      var line = lines[i];
+      if (!line.trim()) {
+        i += 1;
+        continue;
+      }
+
+      // 1. Fenced code block (```lang or ~~~lang, handles c++, c#, unclosed fences)
+      var fenceMatch = line.match(/^\s{0,3}(`{3,}|~{3,})([^\n]*)$/);
+      if (fenceMatch) {
+        var fenceChar = fenceMatch[1].charAt(0);
+        var fenceLen = fenceMatch[1].length;
+        var lang = (fenceMatch[2] || '').trim().split(/\s+/)[0] || '';
+        var codeLines = [];
+        i += 1;
+        var closeRe = new RegExp('^\\s{0,3}' + fenceChar + '{' + fenceLen + ',}\\s*$');
+        while (i < lines.length && !closeRe.test(lines[i])) {
+          codeLines.push(lines[i]);
+          i += 1;
+        }
+        if (i < lines.length) i += 1; // skip closing fence
+        var codeStr = codeLines.join('\n');
+        var copyLabel = SM ? t(SM, 'Copy', 'Sao chép') : 'Copy';
+        out.push(
+          '<div class="lm-code-wrap">' +
+            '<div class="lm-code-head">' +
+              '<span class="lm-code-lang">' + esc(lang || 'code') + '</span>' +
+              '<button type="button" class="lm-code-copy" data-action="copy-code">' + esc(copyLabel) + '</button>' +
+            '</div>' +
+            '<pre class="lm-md-code"><code>' + esc(codeStr) + '</code></pre>' +
+          '</div>'
+        );
+        continue;
+      }
+
+      // 2a. Display math block ($$ ... $$)
+      if (/^\s{0,3}\$\$/.test(line)) {
+        var singleMath = line.trim().match(/^\$\$(.+)\$\$$/);
+        if (singleMath) {
+          out.push(renderLatex(singleMath[1].trim(), true));
+          i += 1;
+          continue;
+        }
+        var mathLines = [];
+        var afterOpen = line.trim().slice(2).trim();
+        if (afterOpen) mathLines.push(afterOpen);
+        i += 1;
+        while (i < lines.length && !/^\s{0,3}\$\$\s*$/.test(lines[i])) {
+          if (/\$\$\s*$/.test(lines[i])) {
+            mathLines.push(lines[i].replace(/\$\$\s*$/, ''));
+            break;
+          }
+          mathLines.push(lines[i]);
+          i += 1;
+        }
+        if (i < lines.length) i += 1;
+        out.push(renderLatex(mathLines.join('\n').trim(), true));
+        continue;
+      }
+
+      // 2b. Display math block (\[ ... \])
+      if (/^\s{0,3}\\\[\s*/.test(line)) {
+        var singleBracket = line.trim().match(/^\\\[(.+)\\\]$/);
+        if (singleBracket) {
+          out.push(renderLatex(singleBracket[1].trim(), true));
+          i += 1;
+          continue;
+        }
+        var bLines = [];
+        var afterBracket = line.trim().slice(2).trim();
+        if (afterBracket) bLines.push(afterBracket);
+        i += 1;
+        while (i < lines.length && !/^\s*\\\]\s*$/.test(lines[i])) {
+          if (/\\\]\s*$/.test(lines[i])) {
+            bLines.push(lines[i].replace(/\\\]\s*$/, ''));
+            break;
+          }
+          bLines.push(lines[i]);
+          i += 1;
+        }
+        if (i < lines.length) i += 1;
+        out.push(renderLatex(bLines.join('\n').trim(), true));
+        continue;
+      }
+
+      // 2c. Standalone LaTeX math environment (\begin{bmatrix}...\end{bmatrix}, etc.)
+      var envOpen = line.match(_LATEX_ENV_RE);
+      if (envOpen) {
+        var envName = envOpen[1].replace('*', '\\*');
+        var envCloseRe = new RegExp('\\\\end\\{' + envName + '\\}');
+        var envLines = [line.trim()];
+        i += 1;
+        if (!envCloseRe.test(line)) {
+          while (i < lines.length) {
+            envLines.push(lines[i]);
+            if (envCloseRe.test(lines[i])) {
+              i += 1;
+              break;
+            }
+            i += 1;
+          }
+        }
+        out.push(renderLatex(envLines.join('\n').trim(), true));
+        continue;
+      }
+
+      // 3. Headings H1–H6
+      var hMatch = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+      if (hMatch) {
+        var lvl = hMatch[1].length;
+        out.push('<h' + lvl + ' class="lm-md-h' + lvl + '">' + formatInlineMd(hMatch[2], highlights) + '</h' + lvl + '>');
+        i += 1;
+        continue;
+      }
+
+      // 4. Horizontal rule
+      if (/^\s{0,3}(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+        out.push('<hr class="lm-md-hr" />');
+        i += 1;
+        continue;
+      }
+
+      // 5. GFM Table (header row + separator row + body rows; pipe inside backticks preserved)
+      if (line.indexOf('|') >= 0 && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+        var headers = splitTableRow(line);
+        var sepCells = splitTableRow(lines[i + 1]);
+        var aligns = sepCells.map(function (c) {
+          if (/^:-+:$/.test(c)) return 'center';
+          if (/^-+:$/.test(c)) return 'right';
+          return 'left';
+        });
+        i += 2;
+        var bodyRows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].indexOf('|') >= 0) {
+          if (/^\s{0,3}(`{3,}|~{3,}|#{1,6}\s)/.test(lines[i])) break;
+          bodyRows.push(splitTableRow(lines[i]));
+          i += 1;
+        }
+        var thead = '<thead><tr>' + headers.map(function (h, cIdx) {
+          var al = aligns[cIdx] || 'left';
+          return '<th style="text-align:' + al + ';">' + formatInlineMd(h, highlights) + '</th>';
+        }).join('') + '</tr></thead>';
+        var tbody = '<tbody>' + bodyRows.map(function (r) {
+          var cols = Math.max(headers.length, r.length);
+          var tds = [];
+          for (var c = 0; c < cols; c++) {
+            var al = aligns[c] || 'left';
+            tds.push('<td style="text-align:' + al + ';">' + formatInlineMd(r[c] || '', highlights) + '</td>');
+          }
+          return '<tr>' + tds.join('') + '</tr>';
+        }).join('') + '</tbody>';
+        out.push('<div class="lm-md-table-wrap"><table class="lm-md-table">' + thead + tbody + '</table></div>');
+        continue;
+      }
+
+      // 6. Blockquote (> ...)
+      if (/^\s{0,3}>\s?/.test(line)) {
+        var quoteLines = [];
+        while (i < lines.length && /^\s{0,3}>\s?/.test(lines[i])) {
+          quoteLines.push(lines[i].replace(/^\s{0,3}>\s?/, ''));
+          i += 1;
+        }
+        out.push('<blockquote class="lm-md-quote">' + renderMarkdownDoc(quoteLines.join('\n'), highlights, SM) + '</blockquote>');
+        continue;
+      }
+
+      // 7. Lists (ordered & unordered, nested indentation, loose lists & nested blocks like code/quote/table/math)
+      if (/^\s*(?:[-*+]|\d+[.)])\s+/.test(line)) {
+        var listItems = [];
+        function isIndentedNestedBlock(idx) {
+          var ln = lines[idx];
+          if (!ln || !/^\s+/.test(ln)) return false;
+          if (/^\s+(?:`{3,}|~{3,})/.test(ln)) return true;
+          if (/^\s+(?:\$\$|\\\[)/.test(ln)) return true;
+          if (_LATEX_ENV_RE.test(ln)) return true;
+          if (/^\s{2,}>\s?/.test(ln)) return true;
+          if (ln.indexOf('|') >= 0 && idx + 1 < lines.length && isTableSeparator(lines[idx + 1])) return true;
+          return false;
+        }
+        while (i < lines.length) {
+          var curLn = lines[i];
+          if (!curLn.trim()) {
+            // Loose list: keep going if the next non-blank line continues the list or is an indented nested block/continuation
+            var peek = i + 1;
+            while (peek < lines.length && !lines[peek].trim()) peek += 1;
+            if (peek < lines.length && (
+              /^\s*(?:[-*+]|\d+[.)])\s+/.test(lines[peek]) ||
+              (listItems.length && (isIndentedNestedBlock(peek) || (/^\s{2,}\S/.test(lines[peek]) && !isBlockStart(lines, peek))))
+            )) {
+              i = peek;
+              continue;
+            }
+            break;
+          }
+          var lm = curLn.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+          if (lm) {
+            var ind = lm[1].replace(/\t/g, '  ').length;
+            var lType = /^\d/.test(lm[2]) ? 'ol' : 'ul';
+            listItems.push({ indent: ind, type: lType, text: lm[3], extra: [], subBlocks: [] });
+            i += 1;
+          } else if (listItems.length && isIndentedNestedBlock(i)) {
+            var targetItem = listItems[listItems.length - 1];
+            var subFence = curLn.match(/^(\s*)(`{3,}|~{3,})([^\n]*)$/);
+            if (subFence) {
+              var bIndent = subFence[1].replace(/\t/g, '  ').length;
+              var fChar = subFence[2].charAt(0);
+              var fLen = subFence[2].length;
+              var blkLines = [curLn];
+              i += 1;
+              var subCloseRe = new RegExp('^\\s*' + fChar + '{' + fLen + ',}\\s*$');
+              while (i < lines.length && !subCloseRe.test(lines[i])) {
+                blkLines.push(lines[i]);
+                i += 1;
+              }
+              if (i < lines.length) {
+                blkLines.push(lines[i]);
+                i += 1;
+              }
+              targetItem.subBlocks.push(dedentBlockLines(blkLines, bIndent));
+            } else if (/^\s*\$\$/.test(curLn)) {
+              var mIndent = curLn.match(/^(\s*)/)[1].replace(/\t/g, '  ').length;
+              var mLines = [curLn];
+              var singleM = curLn.trim().match(/^\$\$(.+)\$\$$/);
+              i += 1;
+              if (!singleM) {
+                while (i < lines.length && !/^\s*\$\$\s*$/.test(lines[i])) {
+                  mLines.push(lines[i]);
+                  if (/\$\$\s*$/.test(lines[i])) {
+                    i += 1;
+                    break;
+                  }
+                  i += 1;
+                }
+                if (i < lines.length && /^\s*\$\$\s*$/.test(lines[i])) {
+                  mLines.push(lines[i]);
+                  i += 1;
+                }
+              }
+              targetItem.subBlocks.push(dedentBlockLines(mLines, mIndent));
+            } else if (/^\s*\\\[/.test(curLn)) {
+              var bmIndent = curLn.match(/^(\s*)/)[1].replace(/\t/g, '  ').length;
+              var bmLines = [curLn];
+              var singleBM = curLn.trim().match(/^\\\[(.+)\\\]$/);
+              i += 1;
+              if (!singleBM) {
+                while (i < lines.length && !/^\s*\\\]\s*$/.test(lines[i])) {
+                  bmLines.push(lines[i]);
+                  if (/\\\]\s*$/.test(lines[i])) {
+                    i += 1;
+                    break;
+                  }
+                  i += 1;
+                }
+                if (i < lines.length && /^\s*\\\]\s*$/.test(lines[i])) {
+                  bmLines.push(lines[i]);
+                  i += 1;
+                }
+              }
+              targetItem.subBlocks.push(dedentBlockLines(bmLines, bmIndent));
+            } else if (_LATEX_ENV_RE.test(curLn)) {
+              var eIndent = curLn.match(/^(\s*)/)[1].replace(/\t/g, '  ').length;
+              var eName = curLn.match(_LATEX_ENV_RE)[1].replace('*', '\\*');
+              var eCloseRe = new RegExp('\\\\end\\{' + eName + '\\}');
+              var eLines = [curLn];
+              i += 1;
+              if (!eCloseRe.test(curLn)) {
+                while (i < lines.length) {
+                  eLines.push(lines[i]);
+                  if (eCloseRe.test(lines[i])) {
+                    i += 1;
+                    break;
+                  }
+                  i += 1;
+                }
+              }
+              targetItem.subBlocks.push(dedentBlockLines(eLines, eIndent));
+            } else if (/^\s*>\s?/.test(curLn)) {
+              var qIndent = curLn.match(/^(\s*)/)[1].replace(/\t/g, '  ').length;
+              var qLines = [];
+              while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+                qLines.push(lines[i]);
+                i += 1;
+              }
+              targetItem.subBlocks.push(dedentBlockLines(qLines, qIndent));
+            } else {
+              // Indented table inside list item
+              var tIndent = curLn.match(/^(\s*)/)[1].replace(/\t/g, '  ').length;
+              var tLines = [curLn, lines[i + 1]];
+              i += 2;
+              while (i < lines.length && lines[i].trim() && lines[i].indexOf('|') >= 0) {
+                if (/^\s*(?:`{3,}|~{3,}|#{1,6}\s)/.test(lines[i])) break;
+                tLines.push(lines[i]);
+                i += 1;
+              }
+              targetItem.subBlocks.push(dedentBlockLines(tLines, tIndent));
+            }
+          } else if (listItems.length && /^\s{2,}\S/.test(curLn) && !isBlockStart(lines, i)) {
+            var lastItem = listItems[listItems.length - 1];
+            if (lastItem.subBlocks.length) {
+              var contLines = [curLn.trim()];
+              i += 1;
+              while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !isIndentedNestedBlock(i) && !isBlockStart(lines, i)) {
+                contLines.push(lines[i].trim());
+                i += 1;
+              }
+              lastItem.subBlocks.push(contLines.join('\n'));
+            } else {
+              lastItem.extra.push(curLn.trim());
+              i += 1;
+            }
+          } else {
+            break;
+          }
+        }
+        out.push(renderNestedList(listItems, highlights, SM));
+        continue;
+      }
+
+      // 8. Normal paragraph
+      var pLines = [line];
+      i += 1;
+      while (i < lines.length && !isBlockStart(lines, i)) {
+        pLines.push(lines[i]);
+        i += 1;
+      }
+      out.push(
+        '<p class="lm-md-p">' +
+          pLines.map(function (ln) { return formatInlineMd(ln, highlights); }).join('<br>') +
+        '</p>'
+      );
+    }
+    return out.join('');
+  }
+
+  // Expose shared Markdown renderer for Butler chat, AI Notes, and other modules
+  window.SM_MD = {
+    renderDoc: renderMarkdownDoc,
+    formatInline: formatInlineMd
+  };
 
   function normalizeNotes(lesson) {
     if (!Array.isArray(lesson.aiNotes)) lesson.aiNotes = [];
@@ -10398,6 +11472,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         id: n.id || ('note-' + idx),
         paragraphId: n.paragraphId || null,
         quote: n.quote || '',
+        rawHighlight: n.rawHighlight || n.quote || '',
+        question: n.question || '',
         text: n.text || n.note || '',
         isBookFallback: !!n.isBookFallback
       };
@@ -10478,6 +11554,13 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   }
 
   function getAssetBadge(SM, assetType) {
+    if (assetType === 'ai_lesson') {
+      return {
+        cls: 'lm-badge-terra',
+        short: t(SM, 'AI Lesson', 'Bài giảng AI'),
+        full: t(SM, 'AI-Authored Lesson', 'Bài giảng do AI biên soạn')
+      };
+    }
     if (assetType === 'refined_copy') {
       return {
         cls: 'lm-badge-amber',
@@ -10648,11 +11731,22 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </button>
         </div>
 
-        <select class="lm-select" data-action="select-lecture" aria-label="Select lecture">
-          ${lectures.map(function (l) {
-            return `<option value="${esc(l.id)}" ${l.id === lecture.id ? 'selected' : ''}>${esc(l.title)}</option>`;
-          }).join('')}
-        </select>
+        <div class="lm-lec-select-row">
+          <select class="lm-select" data-action="select-lecture" aria-label="Select lecture">
+            ${lectures.map(function (l) {
+              return `<option value="${esc(l.id)}" ${l.id === lecture.id ? 'selected' : ''}>${esc(l.title)}</option>`;
+            }).join('')}
+          </select>
+          <button
+            type="button"
+            class="lm-lec-del-btn"
+            data-action="delete-lecture"
+            title="${esc(t(SM, 'Delete this lecture', 'Xóa bài giảng này'))}"
+            aria-label="${esc(t(SM, 'Delete this lecture', 'Xóa bài giảng này'))}"
+          >
+            ${ICONS.trash}
+          </button>
+        </div>
 
         <div class="lm-progress-wrap">
           <div class="lm-progress-meta">
@@ -10699,63 +11793,79 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
     var estMin = lesson.estMin || 15;
     var starReward = Math.max(3, Math.round(estMin / 3));
+    var liveMode = !!(window.SMApi && window.SMApi.live);
+    var highlights = notes.map(function (n) { return n.rawHighlight || n.quote; }).filter(Boolean);
 
-    var paragraphsHtml = paragraphs.map(function (p) {
-      var isHighlighted = highlightedIds.indexOf(p.id) >= 0;
-      var showUpdated = p.updated && settings.highlightRebuildDiffs !== false;
-      return `
-        <div class="lm-para ${showUpdated ? 'updated' : ''} ${isHighlighted ? 'highlighted' : ''}" data-action="explain-para" data-para-id="${esc(p.id)}">
-          <div class="lm-para-top">
-            <div class="lm-para-tags">
-              ${showUpdated ? `<span class="lm-badge-amber">${esc(t(SM, 'Updated', 'Đã cập nhật'))}</span>` : ''}
-              ${isHighlighted ? `<span class="lm-badge-terra">${esc(t(SM, 'Highlighted', 'Đã tô sáng'))}</span>` : ''}
-            </div>
-            <button type="button" class="lm-explain-chip" data-action="explain-para" data-para-id="${esc(p.id)}">
-              ${ICONS.spark}
-              <span>${esc(SM.state.noAiMode
-                ? t(SM, 'Show Book excerpt', 'Xem trích đoạn Sách')
-                : t(SM, 'Explain this spot', 'Giải thích đoạn này'))}</span>
-            </button>
-          </div>
-          <div>${esc(p.text)}</div>
+    var bodyContentHtml = '';
+    if (lesson._generating) {
+      bodyContentHtml = `
+        <div class="lm-gen-loading">
+          <div class="lm-gen-spinner"></div>
+          <strong>${esc(t(SM, 'AI is writing this lesson…', 'AI đang biên soạn bài giảng…'))}</strong>
+          <div style="font-size:12px;color:#825D42;">${esc(t(SM, 'Synthesizing concepts, explanations, and worked examples from your source Books.', 'Đang tổng hợp kiến thức, lời giải thích và ví dụ minh họa từ Sách nguồn của bạn.'))}</div>
         </div>
       `;
-    }).join('');
-
-    var notesHtml = notes.length === 0
-      ? `
-        <div class="lm-ai-empty">
-          <div style="margin-bottom:6px;color:#C4581A;">${ICONS.spark}</div>
-          ${esc(SM.state.noAiMode
-            ? t(SM, 'No-AI Mode is active. Click any paragraph to pull its Book-excerpt fallback into this margin.', 'Chế độ Không-AI đang bật. Nhấp vào đoạn văn bất kỳ để hiện trích đoạn Sách nguồn ở cột này.')
-            : t(SM, 'Click any paragraph or "Explain this spot" to highlight it and receive a tailored note right here.', 'Nhấp vào đoạn văn bất kỳ hoặc "Giải thích đoạn này" để tô sáng và nhận ghi chú AI ngay tại đây.'))}
+    } else if (liveMode && !lesson.contentMarkdown && (SM.state.noAiMode || lesson._aiRequired)) {
+      bodyContentHtml = `
+        <div class="lm-ai-off-card">
+          <div style="color:#C4581A;">${ICONS.alert}</div>
+          <strong>${esc(t(SM, 'AI is required to generate this lesson', 'Cần bật AI để tạo nội dung bài giảng này'))}</strong>
+          <div style="font-size:12.5px;max-width:420px;">${esc(t(SM, 'Turn on AI in Settings (disable No-AI Mode), then click below to author this lesson.', 'Hãy bật lại AI trong Cài đặt (tắt Chế độ Không-AI), sau đó bấm nút bên dưới để AI soạn bài.'))}</div>
+          <button type="button" class="lm-btn-primary" data-action="generate-lesson">
+            ${ICONS.spark}
+            <span>${esc(t(SM, 'Generate Lesson with AI', 'Soạn bài giảng bằng AI'))}</span>
+          </button>
         </div>
-      `
-      : notes.map(function (n) {
-        var isActive = ui.activeParagraphId && n.paragraphId === ui.activeParagraphId;
-        var isFallback = n.isBookFallback || !!SM.state.noAiMode;
-        return `
-          <div class="lm-ai-note ${isFallback ? 'fallback' : ''} ${isActive ? 'active' : ''}">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-              <span class="${isFallback ? 'lm-badge-amber' : 'lm-badge-terra'}">
-                ${esc(isFallback
-                  ? t(SM, 'Book Excerpt · No-AI', 'Trích đoạn Sách · Không-AI')
-                  : t(SM, 'AI Margin Note', 'Chỗ AI ghi'))}
-              </span>
-              <button type="button" class="lm-link-btn" data-action="remove-note" data-note-id="${esc(n.id)}">${esc(t(SM, 'Remove', 'Xóa'))}</button>
-            </div>
-            ${n.quote ? `<div class="lm-ai-note-quote">“${esc(n.quote)}”</div>` : ''}
-            <div class="lm-ai-note-text">${esc(n.text)}</div>
-            ${n.paragraphId ? `
-              <div class="lm-ai-note-foot">
-                <button type="button" class="lm-link-btn" data-action="focus-para" data-para-id="${esc(n.paragraphId)}">
-                  ${esc(t(SM, 'Jump to highlight', 'Đi tới đoạn tô sáng'))}
-                </button>
+      `;
+    } else if (!lesson.contentMarkdown && paragraphs.length === 0) {
+      bodyContentHtml = `
+        <div class="lm-ai-off-card">
+          <div style="color:#C4581A;">${lesson._aiError ? ICONS.alert : ICONS.spark}</div>
+          <strong>${esc(lesson._aiError
+            ? t(SM, 'Could not generate this lesson', 'Không thể soạn bài giảng này')
+            : t(SM, 'Lesson not generated yet', 'Bài giảng chưa được soạn'))}</strong>
+          <div style="font-size:12.5px;max-width:440px;">${esc(lesson._aiError
+            ? lesson._aiError
+            : t(SM, 'Browse the outline and source notes freely. Click below when you want AI to write this lesson.', 'Bạn có thể xem trước mục tiêu và tài liệu nguồn mà không tốn token. Bấm nút bên dưới khi muốn AI soạn bài này.'))}</div>
+          <button type="button" class="lm-btn-primary" data-action="generate-lesson">
+            ${ICONS.spark}
+            <span>${esc(lesson._aiError
+              ? t(SM, 'Retry Generating Lesson', 'Thử soạn lại bằng AI')
+              : t(SM, 'Generate Lesson with AI', 'Soạn bài giảng bằng AI'))}</span>
+          </button>
+        </div>
+      `;
+    } else {
+      var fullMd = lesson.contentMarkdown
+        ? String(lesson.contentMarkdown)
+        : paragraphs.map(function (p) { return p.markdown || p.text; }).join('\n\n');
+      bodyContentHtml = `
+        <div class="lm-sel-hint">${ICONS.spark} <span>${esc(t(SM, 'Highlight any text below to ask AI for an explanation.', 'Bôi đen đoạn chữ bất kỳ bên dưới để hỏi AI giải thích.'))}</span></div>
+        <article class="lm-article" data-role="lesson-content">
+          ${renderMarkdownDoc(fullMd, highlights, SM)}
+        </article>
+      `;
+    }
+
+    var sourceAssets = Array.isArray(lesson.sourceAssets) ? lesson.sourceAssets : [];
+    var sourcesHtml = sourceAssets.length > 0 ? `
+      <details class="lm-sources-details">
+        <summary>${esc(t(SM, 'Source Book Notes (' + sourceAssets.length + ')', 'Tài liệu nguồn trong Sách (' + sourceAssets.length + ')'))}</summary>
+        <div class="lm-source-list">
+          ${sourceAssets.map(function (sa) {
+            return `
+              <div class="lm-source-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">
+                  <strong>${esc(sa.title)} <span class="lm-md-cite">Asset #${esc(sa.id)}</span></strong>
+                  <button type="button" class="lm-link-btn" data-action="open-book" data-book-id="${esc(sa.bookId)}">${esc(sa.bookTitle || t(SM, 'Open Book', 'Mở Sách'))}</button>
+                </div>
+                ${sa.excerpt ? `<div style="font-size:11.5px;color:#7A5438;white-space:pre-line;">${esc(sa.excerpt)}</div>` : ''}
               </div>
-            ` : ''}
-          </div>
-        `;
-      }).join('');
+            `;
+          }).join('')}
+        </div>
+      </details>
+    ` : '';
 
     return `
       <div class="lm-reader-main">
@@ -10772,12 +11882,19 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
                 ${ICONS.clock}
                 <span>~${esc(estMin)}m</span>
               </span>
+              ${lesson.changed ? `<span class="lm-badge-amber">${esc(t(SM, 'Book Updated', 'Sách đã đổi'))}</span>` : ''}
             </div>
+            ${lesson.objective ? `<div class="lm-objective-box"><strong>${esc(t(SM, 'Objective:', 'Mục tiêu:'))}</strong> ${esc(lesson.objective)}</div>` : ''}
+            ${Array.isArray(lesson.missingConcepts) && lesson.missingConcepts.length ? `
+              <div class="lm-missing-bar">
+                <span>${esc(t(SM, 'Background concepts covered:', 'Kiến thức nền bổ sung:'))}</span>
+                ${lesson.missingConcepts.map(function (mc) { return `<span class="lm-badge-amber">${esc(mc)}</span>`; }).join('')}
+              </div>
+            ` : ''}
           </div>
 
-          <div class="lm-para-list">
-            ${paragraphsHtml}
-          </div>
+          ${bodyContentHtml}
+          ${sourcesHtml}
 
           ${unitComplete ? `
             <div class="lm-unit-celebration">
@@ -10937,6 +12054,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     var mq = ui.miniQuiz;
     var books = getBooks(SM);
     var bank = (window.SMApi && window.SMApi.live) ? window.SMApi.mqBank(ui.miniQuiz, lecture) : buildMiniQuizBank(SM, lecture);
+    var mqSt = (window.SMApi && window.SMApi.live && window.SMApi.mqStatus) ? window.SMApi.mqStatus() : { started: true, loading: false, error: '', errorKind: '' };
     var total = bank.length;
     var q = bank[Math.min(mq.idx, total - 1)];
     var pct = Math.round(((mq.idx + (mq.revealed ? 1 : 0)) / total) * 100);
@@ -10948,6 +12066,55 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       books.slice(0, 6).map(function (b) {
         return `<option value="${esc(b.id)}" ${mq.pool === b.id ? 'selected' : ''}>${esc(b.title)}</option>`;
       }).join('');
+
+    if (window.SMApi && window.SMApi.live && !mqSt.started && !mqSt.loading && !mqSt.error) {
+      return `
+        <div class="lm-mq-top">
+          <select class="lm-mq-select" data-action="mq-pool" aria-label="Quiz pool">${poolOpts}</select>
+        </div>
+        <div class="lm-ai-off-card">
+          <div style="color:#C4581A;">${ICONS.spark}</div>
+          <strong>${esc(t(SM, 'Ready to play Quiz Game', 'Sẵn sàng chơi Đố vui'))}</strong>
+          <div style="font-size:12.5px;max-width:440px;">${esc(t(SM, 'Choose a source above and click Start to load or generate conceptual multiple-choice and True/False questions.', 'Chọn nguồn tài liệu ở trên rồi bấm Bắt đầu để tải hoặc tạo câu hỏi trắc nghiệm và Đúng/Sai bằng AI.'))}</div>
+          <button type="button" class="lm-btn-primary" data-action="mq-start">
+            ${ICONS.spark}
+            <span>${esc(t(SM, 'Start Quiz Game', 'Bắt đầu Đố vui'))}</span>
+          </button>
+        </div>
+      `;
+    }
+
+    if (mqSt.loading) {
+      return `
+        <div class="lm-mq-top">
+          <select class="lm-mq-select" data-action="mq-pool" aria-label="Quiz pool">${poolOpts}</select>
+        </div>
+        <div class="lm-gen-loading">
+          <div class="lm-gen-spinner"></div>
+          <strong>${esc(t(SM, 'AI is creating quiz questions…', 'AI đang tạo câu hỏi đố vui…'))}</strong>
+          <div style="font-size:12px;color:#825D42;">${esc(t(SM, 'Crafting conceptual multiple-choice and True/False questions from your study materials.', 'Đang soạn câu hỏi trắc nghiệm và Đúng/Sai từ tài liệu học của bạn.'))}</div>
+        </div>
+      `;
+    }
+
+    if (mqSt.error && (!q || !q.options || !q.options.length)) {
+      return `
+        <div class="lm-mq-top">
+          <select class="lm-mq-select" data-action="mq-pool" aria-label="Quiz pool">${poolOpts}</select>
+        </div>
+        <div class="lm-ai-off-card">
+          <div style="color:#C4581A;">${ICONS.alert}</div>
+          <strong>${esc(mqSt.errorKind === 'disabled'
+            ? t(SM, 'AI is required for Quiz Game', 'Cần bật AI để tạo câu hỏi Đố vui')
+            : t(SM, 'Could not generate quiz questions', 'Không thể tạo câu hỏi Đố vui'))}</strong>
+          <div style="font-size:12.5px;max-width:420px;">${esc(mqSt.error)}</div>
+          <button type="button" class="lm-btn-primary" data-action="mq-retry">
+            ${ICONS.spark}
+            <span>${esc(t(SM, 'Retry', 'Thử lại'))}</span>
+          </button>
+        </div>
+      `;
+    }
 
     if (mq.finished) {
       var rightCnt = mq.answered.filter(function (a) { return a.correct; }).length;
@@ -10984,7 +12151,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       </div>
 
       <div class="lm-mq-card ${glowCls}">
-        <div class="lm-mq-q">${esc(q.q)}</div>
+        <div class="lm-mq-q">${formatInlineMd(q.q, [])}</div>
         <div class="lm-mq-opts">
           ${(q.options || []).map(function (opt, oIdx) {
             var cls = 'lm-mq-opt';
@@ -10997,7 +12164,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             return `
               <button type="button" class="${cls}" ${mq.revealed ? 'disabled' : ''} data-action="mq-pick" data-opt-idx="${oIdx}">
                 <strong style="color:#C4581A;font-size:11px;">${letters[oIdx] || (oIdx + 1)}</strong>
-                <span>${esc(opt)}</span>
+                <span>${formatInlineMd(opt, [])}</span>
               </button>
             `;
           }).join('')}
@@ -11009,8 +12176,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               ? esc(t(SM, 'Correct · +2 ★', 'Chính xác · +2 ★'))
               : isSkip
                 ? esc(t(SM, 'Skipped — no penalty', 'Đã bỏ qua — không phạt'))
-                : esc(t(SM, 'Answer: ' + (q.options[q.answer] || ''), 'Đáp án: ' + (q.options[q.answer] || '')))}</strong>
-            ${settings.quizShowSource && q.source ? `<div style="margin-top:3px;font-size:10.5px;opacity:0.85;">${esc(q.source)}</div>` : ''}
+                : esc(t(SM, 'Answer: ', 'Đáp án: ')) + formatInlineMd(q.options[q.answer] || '', [])}</strong>
+            ${settings.quizShowSource && q.source ? `<div style="margin-top:3px;font-size:11px;opacity:0.9;">${formatInlineMd(q.source, [])}</div>` : ''}
           </div>
           <div style="display:flex;justify-content:flex-end;">
             <button type="button" class="lm-btn-primary" data-action="mq-next" style="padding:6px 12px;">
@@ -11059,12 +12226,14 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       ? `
         <div class="lm-ai-empty">
           <div style="margin-bottom:6px;color:#C4581A;">${ICONS.spark}</div>
-          ${esc(t(SM, 'Click any paragraph in the lesson to save an explanation note here.', 'Nhấn vào đoạn văn bất kỳ trong bài học để xem ghi chú giải thích tại đây.'))}
+          ${esc(SM.state.noAiMode
+            ? t(SM, 'AI is turned off. Enable AI in Settings to highlight text and ask for explanations.', 'AI đang tắt. Hãy bật AI trong Cài đặt để bôi đen đoạn văn và hỏi giải thích.')
+            : t(SM, 'Highlight any text in the lesson (or click "Explain this spot") to ask AI and save notes here.', 'Bôi đen đoạn chữ bất kỳ trong bài giảng (hoặc bấm "Giải thích đoạn này") để hỏi AI và lưu ghi chú tại đây.'))}
         </div>
       `
       : notes.map(function (n) {
         var isActive = ui.activeParagraphId && n.paragraphId === ui.activeParagraphId;
-        var isFallback = n.isBookFallback || !!SM.state.noAiMode;
+        var isFallback = n.isBookFallback;
         return `
           <div class="lm-ai-note ${isFallback ? 'fallback' : ''} ${isActive ? 'active' : ''}">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -11074,7 +12243,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               <button type="button" class="lm-link-btn" data-action="remove-note" data-note-id="${esc(n.id)}">${esc(t(SM, 'Remove', 'Xóa'))}</button>
             </div>
             ${n.quote ? `<div class="lm-ai-note-quote">“${esc(n.quote)}”</div>` : ''}
-            <div class="lm-ai-note-text">${esc(n.text)}</div>
+            ${n.question ? `<div style="font-size:11.5px;font-weight:600;color:#7C3F19;margin-bottom:3px;">? ${esc(n.question)}</div>` : ''}
+            <div class="lm-ai-note-md">${renderMarkdownDoc(n.text, [], SM)}</div>
           </div>
         `;
       }).join('');
@@ -11330,124 +12500,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     `;
   }
 
-  function renderGuidedSolving(SM, lecture) {
-    var gp = lecture.guidedProblem || {
-      title: t(SM, 'Guided Problem: ' + lecture.title, 'Bài tập dẫn dắt: ' + lecture.title),
-      statement: t(SM,
-        'Design an invariant-preserving approach for the core problem in this lecture and justify its time complexity.',
-        'Thiết kế hướng giải bảo toàn bất biến cho bài toán trọng tâm của bài giảng và chứng minh độ phức tạp thời gian.'
-      ),
-      hint: t(SM,
-        'Identify what property stays true before and after each step. Focus on the smallest base case first — do not jump to the final formula yet.',
-        'Xác định tính chất luôn đúng trước và sau mỗi bước. Bắt đầu từ trường hợp cơ sở nhỏ nhất — chưa vội viết công thức cuối.'
-      ),
-      partialStep: t(SM,
-        'Step setup: Partition the input into a processed prefix and an unprocessed suffix, updating the state in O(1) per element.',
-        'Bước trung gian: Chia đầu vào thành phần tiền tố đã xử lý và hậu tố chưa xử lý, cập nhật trạng thái trong O(1) mỗi phần tử.'
-      ),
-      fullSolution: t(SM,
-        'By maintaining the prefix invariant across n iterations with O(1) work per step, the full algorithm terminates with the exact optimum in O(n) time and O(1) auxiliary space.',
-        'Bằng cách duy trì bất biến tiền tố qua n vòng lặp với chi phí O(1) mỗi bước, thuật toán cho kết quả tối ưu trong O(n) thời gian và O(1) bộ nhớ phụ.'
-      )
-    };
-
-    if (!ui.guidedState[lecture.id]) {
-      ui.guidedState[lecture.id] = { step: 0, outcome: null, scratchpad: '' };
-    }
-    var gs = ui.guidedState[lecture.id];
-
-    return `
-      <div class="lm-panel-scroll">
-        <div class="lm-panel-head">
-          <div>
-            <h2 class="lm-panel-title lm-serif">${esc(gp.title)}</h2>
-            <p class="lm-panel-sub">${esc(t(SM, 'Progressive 3-step workspace: Step 1 never spoils the final answer.', 'Không gian giải bài 3 bước: Bước 1 tuyệt đối không tiết lộ đáp án cuối.'))}</p>
-          </div>
-          <span class="lm-badge-amber">${esc(SM.state.noAiMode
-            ? t(SM, 'Book Walkthrough · No-AI', 'Hướng dẫn từ Sách · Không-AI')
-            : t(SM, 'Guided Solving', 'Giải bài dẫn dắt'))}</span>
-        </div>
-
-        <div class="lm-problem-box">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#825D42;margin-bottom:6px;">
-            ${esc(t(SM, 'Problem Statement', 'Đề bài'))}
-          </div>
-          <div>${esc(gp.statement)}</div>
-        </div>
-
-        <div class="lm-field">
-          <label class="lm-field-label">${esc(t(SM, 'Your Working Notes (Optional)', 'Nháp cách giải của bạn (Tùy chọn)'))}</label>
-          <textarea class="lm-scratchpad" data-action="guided-scratchpad" placeholder="${esc(t(SM, 'Jot down your invariant, equation, or edge cases before revealing a step…', 'Ghi nhanh bất biến, phương trình hoặc trường hợp biên trước khi mở gợi ý…'))}">${esc(gs.scratchpad)}</textarea>
-        </div>
-
-        <div class="lm-step-controls">
-          <button type="button" class="${gs.step >= 1 ? 'lm-btn-soft' : 'lm-btn-primary'}" data-action="guided-step" data-step="1">
-            ${esc(t(SM, 'Step 1: Hint', 'Bước 1: Gợi ý'))}
-          </button>
-          <button type="button" class="${gs.step >= 2 ? 'lm-btn-soft' : 'lm-btn-ghost'}" data-action="guided-step" data-step="2">
-            ${esc(t(SM, 'Step 2: Partial Step', 'Bước 2: Gợi mở một phần'))}
-          </button>
-          <button type="button" class="${gs.step >= 3 ? 'lm-btn-soft' : 'lm-btn-ghost'}" data-action="guided-step" data-step="3">
-            ${esc(t(SM, 'Step 3: Full Solution', 'Bước 3: Lời giải đầy đủ'))}
-          </button>
-          ${gs.step > 0 ? `<button type="button" class="lm-link-btn" style="margin-left:auto;" data-action="guided-reset">${esc(t(SM, 'Reset steps', 'Ẩn lại các bước'))}</button>` : ''}
-        </div>
-
-        ${gs.step >= 1 ? `
-          <div class="lm-step-card step-1">
-            <div class="lm-step-label">
-              <span>${esc(t(SM, 'Step 1 · Hint', 'Bước 1 · Gợi ý'))}</span>
-              <span class="lm-badge-amber">${esc(t(SM, 'Answer Hidden', 'Chưa lộ đáp án'))}</span>
-            </div>
-            <div>${esc(gp.hint)}</div>
-          </div>
-        ` : ''}
-
-        ${gs.step >= 2 ? `
-          <div class="lm-step-card step-2">
-            <div class="lm-step-label">
-              <span>${esc(t(SM, 'Step 2 · Partial Step', 'Bước 2 · Bước trung gian'))}</span>
-            </div>
-            <div>${esc(gp.partialStep)}</div>
-          </div>
-        ` : ''}
-
-        ${gs.step >= 3 ? `
-          <div class="lm-step-card step-3">
-            <div class="lm-step-label">
-              <span>${esc(t(SM, 'Step 3 · Full Solution', 'Bước 3 · Lời giải đầy đủ'))}</span>
-              <span class="lm-badge-sage">${esc(t(SM, 'Complete Walkthrough', 'Lời giải hoàn chỉnh'))}</span>
-            </div>
-            <div>${esc(gp.fullSolution)}</div>
-          </div>
-        ` : ''}
-
-        ${gs.outcome === 'solved' ? `
-          <div class="lm-feedback-box ok">
-            <strong>${esc(t(SM, 'Great work! +6 ★ awarded.', 'Tuyệt vời! Đã cộng +6 ★.'))}</strong> ${esc(t(SM, 'This guided problem is marked solved.', 'Bài tập dẫn dắt này đã được đánh dấu hoàn thành.'))}
-          </div>
-        ` : gs.outcome === 'stuck' ? `
-          <div class="lm-feedback-box warn">
-            <strong>${esc(t(SM, 'Logged to Weak Topics.', 'Đã lưu vào Chủ đề yếu.'))}</strong> ${esc(t(SM, 'We added "' + gp.title + '" to your weak topics so it shows up in your next Cram Drill.', 'Đã thêm "' + gp.title + '" vào danh sách chủ đề yếu để ôn lại trong Luyện cấp tốc.'))}
-          </div>
-        ` : ''}
-
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #E5D4C1;">
-          <button type="button" class="lm-btn-ghost" data-action="back-to-lesson">← ${esc(t(SM, 'Back to Lesson', 'Quay lại bài học'))}</button>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="lm-btn-rust" data-action="guided-stuck">
-              ${esc(t(SM, 'Still Stuck (Log to Weak Topics)', 'Vẫn vướng (Lưu Chủ đề yếu)'))}
-            </button>
-            <button type="button" class="lm-btn-sage" data-action="guided-solved">
-              ${ICONS.check}
-              <span>${esc(t(SM, 'I Solved It (+6 ★)', 'Tôi đã giải được (+6 ★)'))}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
   function renderCreateModal(SM) {
     if (!ui.showCreateModal) return '';
     var courses = getCourses(SM);
@@ -11458,17 +12510,40 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       : books;
     if (courseBooks.length === 0) courseBooks = books;
 
+    var busy = !!ui.creatingLecture;
+    var disabledAttr = busy ? 'disabled' : '';
     return `
       <div class="lm-modal-backdrop" data-action="close-modal-backdrop">
-        <div class="lm-modal" role="dialog" aria-modal="true">
+        <div class="lm-modal" role="dialog" aria-modal="true" aria-busy="${busy ? 'true' : 'false'}">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <h3 class="lm-serif" style="margin:0;font-size:17px;color:#492510;">${esc(t(SM, 'Create Multi-Book Lecture', 'Tạo bài giảng từ nhiều Sách'))}</h3>
-            <button type="button" class="lm-link-btn" data-action="close-create-modal" style="font-size:13px;">✕</button>
+            <button type="button" class="lm-link-btn" data-action="close-create-modal" style="font-size:13px;" ${disabledAttr} aria-label="${esc(t(SM, 'Close', 'Đóng'))}">✕</button>
           </div>
+          ${SM.state.noAiMode ? `
+            <div style="padding:9px 11px;border-radius:9px;background:#FEF3C7;border:1px solid #E5B95C;color:#78350F;font-size:12px;">
+              <strong>${esc(t(SM, 'AI is turned off.', 'AI đang tắt.'))}</strong>
+              ${esc(t(SM, ' Enable AI in Settings to create a lecture.', ' Hãy bật AI trong Cài đặt để tạo bài giảng.'))}
+            </div>
+          ` : ''}
+          ${busy ? `
+            <div class="lm-create-status" role="status" aria-live="polite">
+              <div class="lm-gen-spinner" style="width:20px;height:20px;flex-shrink:0;"></div>
+              <div>
+                <div style="font-weight:700;margin-bottom:2px;">${esc(t(SM, 'AI is building your lecture outline…', 'AI đang dựng đề cương bài giảng…'))}</div>
+                <div style="font-size:11.5px;color:#7A5438;">${esc(t(SM, 'Reading your selected Books and organizing units & lessons (usually takes 5–15 seconds).', 'Đang đọc các Sách nguồn bạn chọn và sắp xếp chương, bài học (thường mất 5–15 giây).'))}</div>
+              </div>
+            </div>
+          ` : ''}
+          ${!busy && ui.createError ? `
+            <div class="lm-create-error" role="alert">
+              <span style="flex-shrink:0;margin-top:1px;">${ICONS.alert}</span>
+              <span>${esc(ui.createError)}</span>
+            </div>
+          ` : ''}
 
-          <div class="lm-field">
+          <div class="lm-field" style="${busy ? 'opacity:0.65;' : ''}">
             <label class="lm-field-label">${esc(t(SM, 'Course', 'Môn học'))}</label>
-            <select class="lm-select" data-action="draft-course">
+            <select class="lm-select" data-action="draft-course" ${disabledAttr}>
               ${courses.map(function (c) {
                 return `<option value="${esc(c.id)}" ${draft.courseId === c.id ? 'selected' : ''}>${esc(c.name || c.title || c.id)}</option>`;
               }).join('')}
@@ -11476,14 +12551,14 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             </select>
           </div>
 
-          <div class="lm-field">
+          <div class="lm-field" style="${busy ? 'opacity:0.65;' : ''}">
             <label class="lm-field-label">${esc(t(SM, 'Pick 1+ Source Books', 'Chọn 1 hoặc nhiều Sách nguồn'))}</label>
             <div class="lm-book-checklist">
               ${courseBooks.map(function (b) {
                 var checked = draft.bookIds.indexOf(b.id) >= 0;
                 return `
                   <label class="lm-book-check-item">
-                    <input type="checkbox" data-action="draft-book" value="${esc(b.id)}" ${checked ? 'checked' : ''} />
+                    <input type="checkbox" data-action="draft-book" value="${esc(b.id)}" ${checked ? 'checked' : ''} ${disabledAttr} />
                     <span>${esc(b.title)}</span>
                     ${b.scheduled ? `<span class="lm-badge-sage" style="margin-left:auto;">${esc(t(SM, 'Scheduled', 'Đã lên lịch'))}</span>` : ''}
                   </label>
@@ -11492,25 +12567,29 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             </div>
           </div>
 
-          <div class="lm-field">
+          <div class="lm-field" style="${busy ? 'opacity:0.65;' : ''}">
             <label class="lm-field-label">${esc(t(SM, 'Lecture Title (Optional)', 'Tên bài giảng (Tùy chọn)'))}</label>
-            <input type="text" class="lm-input" data-action="draft-title" value="${esc(draft.title)}" placeholder="${esc(t(SM, 'e.g. CS Foundations (Comp. Thinking + Data Structs)', 'VD: Nền tảng KHMT (Tư duy + Cấu trúc dữ liệu)'))}" />
+            <input type="text" class="lm-input" data-action="draft-title" value="${esc(draft.title)}" ${disabledAttr} placeholder="${esc(t(SM, 'e.g. CS Foundations (Comp. Thinking + Data Structs)', 'VD: Nền tảng KHMT (Tư duy + Cấu trúc dữ liệu)'))}" />
           </div>
 
-          <div class="lm-control-row">
+          <div class="lm-control-row" style="${busy ? 'opacity:0.65;' : ''}">
             <div>
               <span class="lm-control-label">${esc(t(SM, 'Lecture Scope', 'Chế độ bài giảng'))}</span>
               <span class="lm-control-sub">${esc(t(SM, 'Shared lectures auto-rebuild when collaborators edit source Books.', 'Bài giảng dùng chung tự dựng lại khi nhóm sửa Sách nguồn.'))}</span>
             </div>
             <div class="lm-seg">
-              <button type="button" class="lm-seg-btn ${!draft.shared ? 'active' : ''}" data-action="draft-scope" data-scope="personal">${esc(t(SM, 'Personal', 'Cá nhân'))}</button>
-              <button type="button" class="lm-seg-btn ${draft.shared ? 'active' : ''}" data-action="draft-scope" data-scope="shared">${esc(t(SM, 'Shared', 'Dùng chung'))}</button>
+              <button type="button" class="lm-seg-btn ${!draft.shared ? 'active' : ''}" data-action="draft-scope" data-scope="personal" ${disabledAttr}>${esc(t(SM, 'Personal', 'Cá nhân'))}</button>
+              <button type="button" class="lm-seg-btn ${draft.shared ? 'active' : ''}" data-action="draft-scope" data-scope="shared" ${disabledAttr}>${esc(t(SM, 'Shared', 'Dùng chung'))}</button>
             </div>
           </div>
 
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
-            <button type="button" class="lm-btn-ghost" data-action="close-create-modal">${esc(t(SM, 'Cancel', 'Hủy'))}</button>
-            <button type="button" class="lm-btn-primary" data-action="confirm-create-lecture">${ICONS.plus} <span>${esc(t(SM, 'Create Lecture', 'Tạo bài giảng'))}</span></button>
+            <button type="button" class="lm-btn-ghost" data-action="close-create-modal" ${disabledAttr}>${esc(t(SM, 'Cancel', 'Hủy'))}</button>
+            <button type="button" class="lm-btn-primary" data-action="confirm-create-lecture" ${(busy || SM.state.noAiMode) ? 'disabled' : ''}>
+              ${busy
+                ? `<span class="lm-btn-spinner"></span> <span>${esc(t(SM, 'Creating…', 'Đang tạo đề cương…'))}</span>`
+                : `${ICONS.plus} <span>${esc(ui.createError ? t(SM, 'Retry Creating Lecture', 'Thử tạo lại') : t(SM, 'Create Lecture', 'Tạo bài giảng'))}</span>`}
+            </button>
           </div>
         </div>
       </div>
@@ -11547,6 +12626,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     var lecture = sel.lecture;
     var unit = sel.unit;
     var lesson = sel.lesson;
+    // Share the currently open lecture/lesson with Butler's AI Notes tab
+    if (SM && SM.state) {
+      SM.state._activeLectureCtx = (lecture && lesson)
+        ? { lectureId: lecture.id, unitId: unit ? unit.id : null, lessonId: lesson.id, lectureTitle: lecture.title, lessonTitle: lesson.title }
+        : null;
+      if (window.SM_MODULES.butler_settings && window.SM_MODULES.butler_settings.updateGlobals) {
+        window.SM_MODULES.butler_settings.updateGlobals(SM);
+      }
+    }
 
     if (!lecture) {
       container.innerHTML = `
@@ -11572,14 +12660,11 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       stageBodyHtml = renderQuizGameTab(SM, lecture);
     } else if (ui.mode === 'cram') {
       stageBodyHtml = renderCramDrill(SM, lecture);
-    } else if (ui.mode === 'guided') {
-      stageBodyHtml = renderGuidedSolving(SM, lecture);
     } else {
       stageBodyHtml = renderLessonReader(SM, lecture, unit, lesson);
     }
 
     var notesCount = lesson ? normalizeNotes(lesson).length : 0;
-    var showNotesPanel = ui.mode === 'lesson' && ui.rightPanelOpen;
 
     container.innerHTML = `
       <div class="lm-root">
@@ -11593,33 +12678,33 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               <button type="button" class="lm-seg-btn ${ui.mode === 'quiz_game' ? 'active' : ''}" data-action="open-quiz-game">
                 ${esc(t(SM, 'Quiz Game', 'Đố vui'))}
               </button>
-              <button type="button" class="lm-seg-btn ${ui.mode === 'guided' ? 'active' : ''}" data-action="open-guided">
-                ${esc(t(SM, 'Guided', 'Dẫn dắt'))}
-              </button>
+              <!-- Hidden for now: Cram (Ôn nhanh) — can be re-enabled later
               <button type="button" class="lm-seg-btn ${ui.mode === 'cram' ? 'active' : ''}" data-action="open-cram">
                 ${esc(t(SM, 'Cram', 'Ôn nhanh'))}
               </button>
+              -->
             </div>
             <div class="lm-mode-pills">
               <button type="button" class="${lecture.shared ? 'lm-badge-terra' : 'lm-badge-sage'}" style="cursor:pointer;" data-action="toggle-scope-pill" title="${esc(t(SM, 'Toggle Personal / Shared', 'Đổi Cá nhân / Dùng chung'))}">
                 ${esc(lecture.shared ? t(SM, 'Shared', 'Dùng chung') : t(SM, 'Personal', 'Cá nhân'))}
               </button>
               ${ui.mode === 'lesson' ? `
-                <button type="button" class="lm-btn-ghost" style="padding:4px 9px;font-size:11px;" data-action="toggle-right-panel">
-                  ${ui.rightPanelOpen ? esc(t(SM, 'Hide Notes', 'Ẩn Ghi chú')) : esc(t(SM, 'Notes (' + notesCount + ')', 'Ghi chú (' + notesCount + ')'))}
+                <button type="button" class="lm-btn-ghost" style="padding:4px 9px;font-size:11px;" data-action="toggle-right-panel" title="${esc(t(SM, 'Open AI Notes in Butler', 'Mở Ghi chú AI trong Butler'))}">
+                  ${ICONS.spark} ${esc(t(SM, 'AI Notes (' + notesCount + ')', 'Ghi chú AI (' + notesCount + ')'))}
                 </button>
               ` : ''}
             </div>
           </div>
-          ${lecture.rebuiltNotice ? `
+          ${(lecture.outdated || lecture.rebuiltNotice) ? `
             <div class="lm-diff-slim">
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(lecture.rebuiltNotice)}</span>
-              <button type="button" class="lm-diff-ack" data-action="ack-rebuild">${esc(t(SM, 'Dismiss', 'Đóng'))}</button>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(lecture.rebuiltNotice || t(SM, 'Source Book changed since this lecture was built.', 'Sách nguồn đã thay đổi sau khi tạo bài giảng.'))}</span>
+              <button type="button" class="lm-diff-update-btn" data-action="rebuild-lecture" ${lecture._rebuilding ? 'disabled' : ''}>
+                ${esc(lecture._rebuilding ? t(SM, 'Updating…', 'Đang cập nhật…') : t(SM, 'Update Lecture', 'Cập nhật bài giảng'))}
+              </button>
             </div>
           ` : ''}
           <div class="lm-stage-body">
             <div class="lm-stage-main">${stageBodyHtml}</div>
-            ${showNotesPanel ? renderCompanionPanel(SM, lecture, lesson) : ''}
           </div>
         </section>
         ${renderCreateModal(SM)}
@@ -11627,7 +12712,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     `;
 
     if (SM && SM.motion) {
-      var modeOrder = { lesson: 0, quiz: 0.5, quiz_game: 1, guided: 2, cram: 3 };
+      var modeOrder = { lesson: 0, quiz: 0.5, quiz_game: 1, cram: 2 };
       var stageMain = container.querySelector('.lm-stage-main');
       var curLessonId = lesson ? lesson.id : null;
       var curMqIdx = ui.miniQuiz ? ui.miniQuiz.idx : null;
@@ -11644,10 +12729,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         }
       }
 
-      if (showNotesPanel && !_lmMotion.rightOpen) {
-        var aiCol = container.querySelector('.lm-ai-col');
-        if (aiCol) SM.motion.animatePane(aiCol, 'right');
-      } else if (ui.mode === 'quiz_game' && _lmMotion.miniQuizIdx !== null && curMqIdx !== null && _lmMotion.miniQuizIdx !== curMqIdx) {
+      if (ui.mode === 'quiz_game' && _lmMotion.miniQuizIdx !== null && curMqIdx !== null && _lmMotion.miniQuizIdx !== curMqIdx) {
         var mqCard = container.querySelector('.lm-mq-card');
         if (mqCard) SM.motion.animatePane(mqCard, 'right');
       }
@@ -11655,11 +12737,94 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       _lmMotion.mode = ui.mode;
       _lmMotion.lessonId = curLessonId;
       _lmMotion.rightTab = ui.rightTab;
-      _lmMotion.rightOpen = !!showNotesPanel;
+      _lmMotion.rightOpen = false;
       _lmMotion.miniQuizIdx = curMqIdx;
     }
 
     bindEvents(container, SM);
+  }
+
+  function clearSelectionPopover() {
+    var existing = document.getElementById('lmSelectionPopover');
+    if (existing) existing.remove();
+  }
+
+  function showSelectionPopover(container, SM, lesson, selectionText, paraId, rect) {
+    clearSelectionPopover();
+    var pop = document.createElement('div');
+    pop.id = 'lmSelectionPopover';
+    pop.className = 'lm-sel-pop';
+    var top = Math.max(12, rect.top - 48);
+    var left = Math.max(12, Math.min(window.innerWidth - 360, rect.left));
+    pop.style.top = top + 'px';
+    pop.style.left = left + 'px';
+    pop.innerHTML =
+      '<input type="text" data-role="sel-question" placeholder="' +
+      esc(t(SM, 'Ask a question (optional)…', 'Hỏi thêm (tùy chọn)…')) +
+      '" />' +
+      '<button type="button" class="lm-sel-pop-btn" data-role="sel-submit">' +
+      ICONS.spark + ' <span>' + esc(t(SM, 'Explain', 'Giải thích')) + '</span></button>' +
+      '<button type="button" class="lm-sel-pop-close" data-role="sel-close" aria-label="Close">✕</button>';
+
+    function submit() {
+      var input = pop.querySelector('[data-role="sel-question"]');
+      var question = input ? input.value.trim() : '';
+      var btn = pop.querySelector('[data-role="sel-submit"]');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = t(SM, 'Explaining…', 'Đang giải thích…');
+      }
+      if (window.SMApi && window.SMApi.live) {
+        window.SMApi.explainLesson(lesson, selectionText, question, paraId).then(function (note) {
+          clearSelectionPopover();
+          if (note) {
+            ui.activeParagraphId = paraId || null;
+            if (window.SM_MODULES.butler_settings && window.SM_MODULES.butler_settings.openNotes) {
+              window.SM_MODULES.butler_settings.openNotes(SM);
+            }
+          }
+          render(container, SM);
+        });
+      } else {
+        clearSelectionPopover();
+        if (SM.state.noAiMode) {
+          if (typeof SM.notify === 'function') {
+            SM.notify(t(SM, 'AI is turned off. Please enable AI in Settings.', 'AI đang tắt. Hãy bật AI trong Cài đặt.'), 'warning');
+          }
+          return;
+        }
+        if (!Array.isArray(lesson.aiNotes)) lesson.aiNotes = [];
+        lesson.aiNotes.unshift({
+          id: 'note-' + Date.now(),
+          paragraphId: paraId || null,
+          quote: selectionText.length > 96 ? selectionText.slice(0, 93) + '…' : selectionText,
+          rawHighlight: selectionText,
+          question: question,
+          text: t(SM, 'Explanation for "' + selectionText.slice(0, 60) + '".', 'Giải thích cho đoạn "' + selectionText.slice(0, 60) + '".'),
+          isBookFallback: false
+        });
+        ui.activeParagraphId = paraId || null;
+        if (window.SM_MODULES.butler_settings && window.SM_MODULES.butler_settings.openNotes) {
+          window.SM_MODULES.butler_settings.openNotes(SM);
+        }
+        render(container, SM);
+      }
+    }
+
+    pop.addEventListener('mousedown', function (ev) {
+      ev.stopPropagation();
+    });
+    pop.querySelector('[data-role="sel-submit"]').addEventListener('click', submit);
+    pop.querySelector('[data-role="sel-close"]').addEventListener('click', clearSelectionPopover);
+    pop.querySelector('[data-role="sel-question"]').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        submit();
+      } else if (ev.key === 'Escape') {
+        clearSelectionPopover();
+      }
+    });
+    document.body.appendChild(pop);
   }
 
   // =========================================================================
@@ -11679,33 +12844,100 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         var courses = getCourses(SM);
         var books = getBooks(SM);
         var settings = ensureSettings(SM);
+        var defaultCourseId = courses[0] ? courses[0].id : '';
+        var defaultBooks = defaultCourseId
+          ? books.filter(function (b) { return !b.courseId || b.courseId === defaultCourseId; })
+          : books;
+        if (!defaultBooks.length) defaultBooks = books;
         ui.createDraft = {
-          courseId: courses[0] ? courses[0].id : '',
-          bookIds: books[0] ? [books[0].id] : [],
+          courseId: defaultCourseId,
+          bookIds: defaultBooks[0] ? [defaultBooks[0].id] : [],
           title: '',
           shared: settings.defaultScope === 'shared'
         };
+        ui.creatingLecture = false;
+        ui.createError = '';
         ui.showCreateModal = true;
         render(container, SM);
         return;
       }
 
       if (action === 'close-create-modal' || (action === 'close-modal-backdrop' && e.target === target)) {
+        if (ui.creatingLecture) return;
         ui.showCreateModal = false;
+        ui.createError = '';
         render(container, SM);
         return;
       }
 
       if (action === 'draft-scope') {
+        if (ui.creatingLecture) return;
         ui.createDraft.shared = target.getAttribute('data-scope') === 'shared';
         render(container, SM);
         return;
       }
 
+      if (action === 'delete-lecture' && lecture) {
+        var delMsg = t(
+          SM,
+          'Delete the lecture "' + lecture.title + '"?\n\nYour source Books and notes will stay untouched. This cannot be undone.',
+          'Xóa bài giảng "' + lecture.title + '"?\n\nCác Sách nguồn và ghi chú của bạn vẫn được giữ nguyên. Không thể hoàn tác.'
+        );
+        if (!window.confirm(delMsg)) return;
+        if (window.SMApi && window.SMApi.live) {
+          window.SMApi.deleteLecture(lecture).then(function (ok) {
+            if (ok) {
+              var rest = getLectures(SM);
+              ui.selectedLectureId = rest[0] ? rest[0].id : null;
+              ui.selectedUnitId = null;
+              ui.selectedLessonId = null;
+              ui.mode = 'lesson';
+              ui.activeParagraphId = null;
+              render(container, SM);
+            }
+          });
+          return;
+        }
+        SM.state.lectures = getLectures(SM).filter(function (l) { return l.id !== lecture.id; });
+        var remaining = getLectures(SM);
+        ui.selectedLectureId = remaining[0] ? remaining[0].id : null;
+        ui.selectedUnitId = null;
+        ui.selectedLessonId = null;
+        ui.mode = 'lesson';
+        ui.activeParagraphId = null;
+        if (typeof SM.notify === 'function') {
+          SM.notify(t(SM, 'Deleted lecture "' + lecture.title + '".', 'Đã xóa bài giảng "' + lecture.title + '".'), 'success');
+        }
+        render(container, SM);
+        return;
+      }
+
       if (action === 'confirm-create-lecture') {
-        if (window.SMApi && window.SMApi.live && ui.createDraft.bookIds.length) { // the server builds the lecture (A12)
+        if (ui.creatingLecture) return;
+        if (window.SMApi && window.SMApi.live) { // AI builds the lecture outline (v2.20)
+          if (!ui.createDraft.bookIds.length) {
+            ui.createError = t(SM, 'Please pick at least one Book.', 'Vui lòng chọn ít nhất một Sách nguồn.');
+            if (typeof SM.notify === 'function') SM.notify(ui.createError, 'warning');
+            render(container, SM);
+            return;
+          }
+          ui.creatingLecture = true;
+          ui.createError = '';
+          render(container, SM);
           window.SMApi.createLecture(ui.createDraft).then(function (lec) {
-            if (lec) { ui.selectedLectureId = lec.id; ui.selectedUnitId = null; ui.selectedLessonId = null; ui.mode = 'lesson'; ui.showCreateModal = false; }
+            ui.creatingLecture = false;
+            if (lec) {
+              ui.selectedLectureId = lec.id;
+              ui.selectedUnitId = null;
+              ui.selectedLessonId = null;
+              ui.mode = 'lesson';
+              ui.showCreateModal = false;
+              ui.createError = '';
+              if (window.SMApi.mqReset) window.SMApi.mqReset(false);
+            } else {
+              ui.createError = (ui.createDraft && ui.createDraft._error) ||
+                t(SM, 'Could not create lecture. Please try again.', 'Không thể tạo bài giảng. Vui lòng thử lại.');
+            }
             render(container, SM);
           });
           return;
@@ -11816,8 +13048,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       }
 
       if (action === 'toggle-right-panel') {
-        ui.rightPanelOpen = !ui.rightPanelOpen;
-        render(container, SM);
+        if (window.SM_MODULES.butler_settings && window.SM_MODULES.butler_settings.openNotes) {
+          window.SM_MODULES.butler_settings.openNotes(SM);
+        }
         return;
       }
 
@@ -11916,8 +13149,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return;
       }
 
-      if (action === 'mq-reset') {
-        if (window.SMApi && window.SMApi.live) window.SMApi.mqReset();
+      if (action === 'mq-start' || action === 'mq-reset' || action === 'mq-retry') {
         ui.miniQuiz.idx = 0;
         ui.miniQuiz.selectedOpt = null;
         ui.miniQuiz.certainty = 'sure';
@@ -11926,6 +13158,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         ui.miniQuiz.stars = 0;
         ui.miniQuiz.answered = [];
         ui.miniQuiz.finished = false;
+        if (window.SMApi && window.SMApi.live && window.SMApi.mqStart) {
+          window.SMApi.mqStart(ui.miniQuiz, lecture, action === 'mq-reset');
+          return;
+        }
         render(container, SM);
         return;
       }
@@ -11957,6 +13193,50 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           );
         }
         render(container, SM);
+        return;
+      }
+
+      if (action === 'copy-code') {
+        var wrap = target.closest('.lm-code-wrap');
+        var codeEl = wrap ? wrap.querySelector('pre code') : null;
+        if (codeEl && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(codeEl.textContent || '').then(function () {
+            var prev = target.textContent;
+            target.textContent = t(SM, 'Copied!', 'Đã chép!');
+            setTimeout(function () { target.textContent = prev; }, 1400);
+          }).catch(function () {});
+        }
+        return;
+      }
+
+      if (action === 'open-note-hl') {
+        if (window.SM_MODULES.butler_settings && window.SM_MODULES.butler_settings.openNotes) {
+          window.SM_MODULES.butler_settings.openNotes(SM);
+        }
+        return;
+      }
+
+      if (action === 'rebuild-lecture') {
+        clearSelectionPopover();
+        if (window.SMApi && window.SMApi.live) {
+          window.SMApi.rebuildLecture(lecture).then(function () {
+            render(container, SM);
+          });
+          return;
+        }
+        lecture.outdated = false;
+        lecture.rebuiltNotice = null;
+        render(container, SM);
+        return;
+      }
+
+      if (action === 'generate-lesson' && lesson) {
+        if (window.SMApi && window.SMApi.live) {
+          lesson._aiRequired = false;
+          window.SMApi.generateLesson(lesson, false).then(function () {
+            render(container, SM);
+          });
+        }
         return;
       }
 
@@ -12001,13 +13281,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return;
       }
 
-      if (action === 'open-guided') {
-        ui.mode = 'guided';
-        if (window.SMApi && window.SMApi.live) window.SMApi.guidedProblem(lecture, unit).then(function () { render(container, SM); });
-        render(container, SM);
-        return;
-      }
-
       if (action === 'back-to-lesson') {
         ui.mode = 'lesson';
         render(container, SM);
@@ -12032,11 +13305,19 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
       if (action === 'explain-para' && lesson) {
         e.stopPropagation();
+        clearSelectionPopover();
         var pid = target.getAttribute('data-para-id');
         var paras = (Array.isArray(lesson.paragraphs) ? lesson.paragraphs : []).map(normalizeParagraph);
         var para = paras.find(function (p) { return p.id === pid; });
         if (!para) return;
-        if (window.SMApi && window.SMApi.live && !SM.state.noAiMode) { // the AI writes the note in the asset's AI column
+        if (window.SMApi && window.SMApi.live) {
+          if (SM.state.noAiMode) {
+            window.SMApi.toast(
+              t(SM, 'AI is turned off. Please enable AI in Settings to explain this spot.', 'AI đang tắt. Hãy bật AI trong Cài đặt để giải thích đoạn này.'),
+              false
+            );
+            return;
+          }
           window.SMApi.explainPara(lesson, para).then(function (note) {
             if (note) { ui.activeParagraphId = pid; ui.rightPanelOpen = true; ui.rightTab = 'notes'; }
             render(container, SM);
@@ -12078,6 +13359,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
       if (action === 'remove-note' && lesson) {
         var nid = target.getAttribute('data-note-id');
+        if (window.SMApi && window.SMApi.live && lesson.contentMarkdown) {
+          window.SMApi.deleteLessonNote(lesson, nid).then(function () {
+            render(container, SM);
+          });
+          return;
+        }
         var notes = normalizeNotes(lesson);
         var removed = notes.find(function (n) { return n.id === nid; });
         lesson.aiNotes = notes.filter(function (n) { return n.id !== nid; });
@@ -12282,52 +13569,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         }
         return;
       }
-
-      // Guided Solving actions
-      if (action === 'guided-step') {
-        var reqStep = parseInt(target.getAttribute('data-step'), 10);
-        if (!ui.guidedState[lecture.id]) ui.guidedState[lecture.id] = { step: 0, outcome: null, scratchpad: '' };
-        ui.guidedState[lecture.id].step = Math.max(ui.guidedState[lecture.id].step, reqStep);
-        if (window.SMApi && window.SMApi.live) window.SMApi.guidedStep(lecture, reqStep).then(function () { render(container, SM); });
-        render(container, SM);
-        return;
-      }
-
-      if (action === 'guided-reset') {
-        if (ui.guidedState[lecture.id]) {
-          ui.guidedState[lecture.id].step = 0;
-          ui.guidedState[lecture.id].outcome = null;
-        }
-        render(container, SM);
-        return;
-      }
-
-      if (action === 'guided-solved') {
-        if (!ui.guidedState[lecture.id]) ui.guidedState[lecture.id] = { step: 0, outcome: null, scratchpad: '' };
-        if (ui.guidedState[lecture.id].outcome !== 'solved') {
-          ui.guidedState[lecture.id].outcome = 'solved';
-          var gpTitle = (lecture.guidedProblem && lecture.guidedProblem.title) || lecture.title;
-          if (typeof SM.awardStars === 'function') {
-            SM.awardStars(6, t(SM, 'Guided Solving: ' + gpTitle, 'Giải bài dẫn dắt: ' + gpTitle));
-          }
-          if (typeof SM.notify === 'function') {
-            SM.notify(t(SM, 'Solved! +6 ★ awarded.', 'Đã giải xong! Cộng +6 ★.'), 'success');
-          }
-        }
-        render(container, SM);
-        return;
-      }
-
-      if (action === 'guided-stuck') {
-        if (!ui.guidedState[lecture.id]) ui.guidedState[lecture.id] = { step: 0, outcome: null, scratchpad: '' };
-        ui.guidedState[lecture.id].outcome = 'stuck';
-        var gpTitle2 = (lecture.guidedProblem && lecture.guidedProblem.title) || lecture.title;
-        logWeakTopic(SM, gpTitle2, lecture.title);
-        if (typeof SM.notify === 'function') {
-          SM.notify(t(SM, 'Logged "' + gpTitle2 + '" to Weak Topics.', 'Đã lưu "' + gpTitle2 + '" vào Chủ đề yếu.'), 'warning');
-        }
-        render(container, SM);
-      }
     };
 
     container.onchange = function (e) {
@@ -12366,21 +13607,49 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       }
 
       if (action === 'draft-course') {
+        if (ui.creatingLecture) return;
         ui.createDraft.courseId = target.value;
         var books = getBooks(SM).filter(function (b) { return !b.courseId || b.courseId === target.value; });
         ui.createDraft.bookIds = books[0] ? [books[0].id] : [];
+        ui.createError = '';
         render(container, SM);
         return;
       }
 
       if (action === 'draft-book') {
+        if (ui.creatingLecture) return;
         var bid = target.value;
         if (target.checked) {
           if (ui.createDraft.bookIds.indexOf(bid) < 0) ui.createDraft.bookIds.push(bid);
         } else {
           ui.createDraft.bookIds = ui.createDraft.bookIds.filter(function (id) { return id !== bid; });
         }
+        if (ui.createError) {
+          ui.createError = '';
+          render(container, SM);
+        }
       }
+    };
+
+    container.onmouseup = function (e) {
+      var contentEl = container.querySelector('[data-role="lesson-content"]');
+      if (!contentEl || !contentEl.contains(e.target)) {
+        clearSelectionPopover();
+        return;
+      }
+      var selObj = window.getSelection ? window.getSelection() : null;
+      var text = selObj ? String(selObj.toString() || '').trim() : '';
+      if (text.length < 2) {
+        clearSelectionPopover();
+        return;
+      }
+      var resolved = resolveSelection(SM);
+      if (!resolved.lesson) return;
+      var paraEl = e.target.closest('[data-para-id]');
+      var paraId = paraEl ? paraEl.getAttribute('data-para-id') : null;
+      var range = selObj.rangeCount > 0 ? selObj.getRangeAt(0) : null;
+      var rect = range ? range.getBoundingClientRect() : e.target.getBoundingClientRect();
+      showSelectionPopover(container, SM, resolved.lesson, text, paraId, rect);
     };
 
     container.oninput = function (e) {
@@ -12388,12 +13657,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       var action = target.getAttribute('data-action');
       if (action === 'draft-title') {
         ui.createDraft.title = target.value;
-      } else if (action === 'guided-scratchpad') {
-        var sel = resolveSelection(SM);
-        if (sel.lecture) {
-          if (!ui.guidedState[sel.lecture.id]) ui.guidedState[sel.lecture.id] = { step: 0, outcome: null, scratchpad: '' };
-          ui.guidedState[sel.lecture.id].scratchpad = target.value;
-        }
       }
     };
   }
@@ -17934,8 +19197,95 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   }
 
   /* --------------------------------------------------------------------------
-   * Shared Butler Message List & Controls Renderer (used by Floating + Full)
+   * Shared Butler Message List, AI Notes & Controls Renderer
    * ------------------------------------------------------------------------ */
+  function renderButlerMd(text, SM) {
+    if (window.SM_MD && typeof window.SM_MD.renderDoc === 'function') {
+      return window.SM_MD.renderDoc(text, [], SM);
+    }
+    return esc(text).replace(/\n/g, '<br>');
+  }
+
+  function getActiveLessonForNotes(SM) {
+    const lectures = (SM && SM.state && Array.isArray(SM.state.lectures)) ? SM.state.lectures : [];
+    const ctx = SM && SM.state && SM.state._activeLectureCtx;
+    if (ctx && ctx.lectureId && ctx.lessonId) {
+      const lec = lectures.find(l => l.id === ctx.lectureId);
+      if (lec) {
+        for (const u of (lec.units || [])) {
+          const ls = (u.lessons || []).find(x => x.id === ctx.lessonId);
+          if (ls) return { lecture: lec, lesson: ls, notes: Array.isArray(ls.aiNotes) ? ls.aiNotes : [] };
+        }
+      }
+    }
+    // Fallback when on another page: prefer the first lesson that has saved AI Notes
+    for (const lec of lectures) {
+      for (const u of (lec.units || [])) {
+        for (const ls of (u.lessons || [])) {
+          if (Array.isArray(ls.aiNotes) && ls.aiNotes.length > 0) {
+            return { lecture: lec, lesson: ls, notes: ls.aiNotes };
+          }
+        }
+      }
+    }
+    const firstLec = lectures[0] || null;
+    const firstLs = firstLec && firstLec.units && firstLec.units[0] && firstLec.units[0].lessons && firstLec.units[0].lessons[0] || null;
+    return { lecture: firstLec, lesson: firstLs, notes: firstLs && Array.isArray(firstLs.aiNotes) ? firstLs.aiNotes : [] };
+  }
+
+  function renderAiNotesHTML(SM) {
+    const st = ensureState(SM);
+    const active = getActiveLessonForNotes(SM);
+    const onLecture = st.activeRoute === 'lecture';
+    const ctxBar = active.lesson
+      ? `
+        <div class="sm-bt-notes-ctx">
+          <div style="min-width:0;">
+            <div class="sm-bt-notes-lec">${esc(active.lecture ? active.lecture.title : '')}</div>
+            <div class="sm-bt-notes-ls">${esc(active.lesson.title)}</div>
+          </div>
+          ${!onLecture ? `<button type="button" class="sm-bt-btn-soft" data-bt-action="goto-lecture">${esc(t(SM, 'Open Lecture', 'Mở Bài giảng'))}</button>` : ''}
+        </div>`
+      : '';
+
+    if (!active.lesson || !active.notes.length) {
+      return `
+        ${ctxBar}
+        <div class="sm-bt-empty" style="padding:26px 14px;">
+          <div style="margin-bottom:6px;color:#C4581A;">${ICONS.butler}</div>
+          ${esc(st.noAiMode
+            ? t(SM, 'AI is turned off. Enable AI in Settings to highlight text in a Lecture and save explanations here.', 'AI đang tắt. Hãy bật AI trong Cài đặt để bôi đen chữ trong Bài giảng và lưu giải thích tại đây.')
+            : t(SM, 'Highlight any passage in a Lecture to ask AI — your saved explanations appear here.', 'Bôi đen đoạn chữ bất kỳ trong Bài giảng để hỏi AI — các ghi chú giải thích sẽ hiển thị tại đây.'))}
+        </div>`;
+    }
+
+    return `
+      ${ctxBar}
+      <div class="sm-bt-notes-list">
+        ${active.notes.map((n, idx) => {
+          const nid = n.id || ('note-' + idx);
+          const quote = n.quote || n.rawHighlight || '';
+          const question = n.question || '';
+          const text = n.text || n.note || '';
+          return `
+            <div class="sm-bt-note-card">
+              <div class="sm-bt-note-top">
+                <span class="sm-bt-badge sm-bt-badge-warm">${esc(t(SM, 'AI Note', 'Ghi chú AI'))}</span>
+                <button type="button" class="sm-bt-note-del" data-bt-action="remove-lesson-note" data-note-id="${esc(nid)}">${esc(t(SM, 'Remove', 'Xóa'))}</button>
+              </div>
+              ${quote ? `<div class="sm-bt-note-quote">“${esc(quote)}”</div>` : ''}
+              ${question ? `<div class="sm-bt-note-q">? ${esc(question)}</div>` : ''}
+              <div class="sm-bt-md">${renderButlerMd(text, SM)}</div>
+              <div class="sm-bt-note-foot">
+                <button type="button" class="sm-bt-btn-soft" data-bt-action="note-ask-chat" data-note-id="${esc(nid)}">
+                  ${esc(t(SM, 'Ask follow-up in Chat →', 'Hỏi tiếp trong Chat →'))}
+                </button>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+
   function renderMessagesHTML(SM, chat) {
     const st = ensureState(SM);
     if (!chat.messages.length) {
@@ -17961,7 +19311,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       if (m.kind === 'forbidden') {
         extraHtml = `<div class="sm-bt-policy-card">
           <div class="sm-bt-policy-head">${ICONS.shield} <span>Protected Action Policy</span></div>
-          <div>${esc(m.text)}</div>
+          <div class="sm-bt-md">${renderButlerMd(m.text, SM)}</div>
         </div>`;
       } else if (m.kind === 'plan' && m.plan) {
         const isPending = chat.pendingPlan && chat.pendingPlan.id === m.plan.id;
@@ -18006,7 +19356,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         extraHtml = `
           <div class="sm-bt-bubble sm-bt-bubble-butler">
             <div class="sm-bt-source-row"><span class="sm-bt-badge sm-bt-badge-sage">${ICONS.cpu} Algorithms-Only • A19 Retrieval</span></div>
-            <div class="sm-bt-text">${esc(m.text)}</div>
+            <div class="sm-bt-text sm-bt-md">${renderButlerMd(m.text, SM)}</div>
             ${(m.passages || []).map(p => `
               <div class="sm-bt-passage-card">
                 <button type="button" class="sm-bt-cite-pill" data-bt-action="open-book" data-book-id="${esc(p.bookId)}">
@@ -18047,7 +19397,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         extraHtml = `
           <div class="sm-bt-bubble sm-bt-bubble-butler">
             ${sourceBadge ? `<div class="sm-bt-source-row">${sourceBadge}</div>` : ''}
-            <div class="sm-bt-text">${esc(m.text).replace(/\n/g, '<br>')}</div>
+            <div class="sm-bt-text sm-bt-md">${renderButlerMd(m.text, SM)}</div>
             ${citesHtml}
             ${nudgeHtml}
           </div>`;
@@ -18131,11 +19481,78 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   }
 
   function handleButlerDelegatedClick(e, SM, scopeEl) {
+    const copyBtn = e.target.closest('[data-action="copy-code"]');
+    if (copyBtn && scopeEl.contains(copyBtn)) {
+      const wrap = copyBtn.closest('.lm-code-wrap');
+      const codeEl = wrap ? wrap.querySelector('pre code') : null;
+      if (codeEl && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(codeEl.textContent || '').then(() => {
+          const prev = copyBtn.textContent;
+          copyBtn.textContent = t(SM, 'Copied!', 'Đã chép!');
+          setTimeout(() => { copyBtn.textContent = prev; }, 1400);
+        }).catch(() => {});
+      }
+      return true;
+    }
+
+    const tabBtn = e.target.closest('[data-bt-tab]');
+    if (tabBtn && scopeEl.contains(tabBtn)) {
+      const nextTab = tabBtn.getAttribute('data-bt-tab');
+      if (nextTab === 'chat' || nextTab === 'notes' || nextTab === 'history') {
+        runtime.butlerTab = nextTab;
+        refreshButlerViews();
+      }
+      return true;
+    }
+
     const btn = e.target.closest('[data-bt-action]');
     if (!btn) return false;
     const action = btn.getAttribute('data-bt-action');
     const st = ensureState(SM);
     const chat = getActiveChat(SM);
+
+    if (action === 'goto-lecture') {
+      if (typeof SM.navigate === 'function') SM.navigate('lecture');
+      return true;
+    }
+    if (action === 'note-ask-chat') {
+      const nid = btn.getAttribute('data-note-id');
+      const active = getActiveLessonForNotes(SM);
+      const note = active.notes.find((n, idx) => (n.id || ('note-' + idx)) === nid);
+      if (note) {
+        const qSnippet = String(note.rawHighlight || note.quote || '').slice(0, 140);
+        runtime.butlerTab = 'chat';
+        refreshButlerViews();
+        const inp = scopeEl.querySelector('.sm-bt-input');
+        if (inp) {
+          inp.value = t(
+            SM,
+            `Explain further about "${qSnippet}": `,
+            `Giải thích kỹ hơn về đoạn "${qSnippet}": `
+          );
+          inp.focus();
+          inp.setSelectionRange(inp.value.length, inp.value.length);
+        }
+      }
+      return true;
+    }
+    if (action === 'remove-lesson-note') {
+      const nid = btn.getAttribute('data-note-id');
+      const active = getActiveLessonForNotes(SM);
+      if (active.lesson && nid) {
+        if (window.SMApi && window.SMApi.live && active.lesson.contentMarkdown) {
+          window.SMApi.deleteLessonNote(active.lesson, nid).then(() => {
+            refreshButlerViews();
+            if (typeof SM.rerender === 'function') SM.rerender();
+          });
+        } else {
+          active.lesson.aiNotes = active.notes.filter((n, idx) => (n.id || ('note-' + idx)) !== nid);
+          refreshButlerViews();
+          if (typeof SM.rerender === 'function') SM.rerender();
+        }
+      }
+      return true;
+    }
 
     if (action === 'prefill-confirm') {
       const inp = scopeEl.querySelector('.sm-bt-input');
@@ -18304,6 +19721,147 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
   }
 
+  const BUTLER_GEOM_KEY = 'sm.v9.butlerGeom';
+  const BT_MIN_W = 310;
+  const BT_MIN_H = 340;
+  const BT_DEF_W = 410;
+  const BT_DEF_H = 520;
+
+  function loadButlerGeom() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(BUTLER_GEOM_KEY) || 'null');
+      if (raw && Number.isFinite(raw.w) && Number.isFinite(raw.h)) return raw;
+    } catch (e) { /* private mode */ }
+    return null;
+  }
+
+  function saveButlerGeom(g) {
+    runtime.butlerGeom = g;
+    try {
+      localStorage.setItem(BUTLER_GEOM_KEY, JSON.stringify(g));
+    } catch (e) { /* private mode */ }
+  }
+
+  function clampButlerGeom(panel, g) {
+    const host = runtime.rootEl || panel.parentElement;
+    const cw = Math.max(BT_MIN_W + 20, host ? host.clientWidth : window.innerWidth);
+    const ch = Math.max(BT_MIN_H + 20, host ? host.clientHeight : window.innerHeight);
+    const pad = 10;
+    const maxW = Math.max(BT_MIN_W, cw - pad * 2);
+    const maxH = Math.max(BT_MIN_H, ch - pad * 2);
+    const w = Math.round(Math.max(BT_MIN_W, Math.min(maxW, (g && g.w) || BT_DEF_W)));
+    const h = Math.round(Math.max(BT_MIN_H, Math.min(maxH, (g && g.h) || BT_DEF_H)));
+    const defX = Math.max(pad, cw - w - 18);
+    const defY = Math.max(pad, ch - h - 72);
+    const x = Math.round(Math.max(pad, Math.min(cw - w - pad, (g && Number.isFinite(g.x)) ? g.x : defX)));
+    const y = Math.round(Math.max(pad, Math.min(ch - h - pad, (g && Number.isFinite(g.y)) ? g.y : defY)));
+    return { x, y, w, h };
+  }
+
+  function applyButlerGeom(panel, g, persist) {
+    if (!panel) return;
+    const clamped = clampButlerGeom(panel, g || runtime.butlerGeom || loadButlerGeom());
+    panel.style.left = clamped.x + 'px';
+    panel.style.top = clamped.y + 'px';
+    panel.style.width = clamped.w + 'px';
+    panel.style.height = clamped.h + 'px';
+    runtime.butlerGeom = clamped;
+    if (persist) saveButlerGeom(clamped);
+  }
+
+  function bindButlerDragResize(panel, header) {
+    let mode = null; // 'drag' | 'n'|'s'|'e'|'w'|'ne'|'nw'|'se'|'sw'
+    let startX = 0, startY = 0;
+    let orig = null;
+
+    function onMove(ev) {
+      if (!mode || !orig) return;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      const host = runtime.rootEl || panel.parentElement;
+      const cw = Math.max(BT_MIN_W + 20, host ? host.clientWidth : window.innerWidth);
+      const ch = Math.max(BT_MIN_H + 20, host ? host.clientHeight : window.innerHeight);
+      const pad = 10;
+
+      if (mode === 'drag') {
+        applyButlerGeom(panel, { x: orig.x + dx, y: orig.y + dy, w: orig.w, h: orig.h }, false);
+        return;
+      }
+
+      let { x, y, w, h } = orig;
+      if (mode.includes('e')) {
+        w = Math.max(BT_MIN_W, Math.min(cw - x - pad, orig.w + dx));
+      }
+      if (mode.includes('s')) {
+        h = Math.max(BT_MIN_H, Math.min(ch - y - pad, orig.h + dy));
+      }
+      if (mode.includes('w')) {
+        const right = orig.x + orig.w;
+        const nextW = Math.max(BT_MIN_W, Math.min(right - pad, orig.w - dx));
+        x = right - nextW;
+        w = nextW;
+      }
+      if (mode.includes('n')) {
+        const bottom = orig.y + orig.h;
+        const nextH = Math.max(BT_MIN_H, Math.min(bottom - pad, orig.h - dy));
+        y = bottom - nextH;
+        h = nextH;
+      }
+      applyButlerGeom(panel, { x, y, w, h }, false);
+    }
+
+    function onUp() {
+      if (!mode) return;
+      mode = null;
+      panel.classList.remove('is-interacting');
+      document.body.style.userSelect = '';
+      if (runtime.butlerGeom) saveButlerGeom(runtime.butlerGeom);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    }
+
+    function startInteract(nextMode, ev) {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      applyButlerGeom(panel, runtime.butlerGeom, false);
+      mode = nextMode;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      orig = Object.assign({}, runtime.butlerGeom);
+      panel.classList.add('is-interacting');
+      document.body.style.userSelect = 'none';
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    }
+
+    header.addEventListener('pointerdown', (ev) => {
+      if (ev.target.closest('button, input, select, a')) return;
+      startInteract('drag', ev);
+    });
+
+    header.addEventListener('dblclick', (ev) => {
+      if (ev.target.closest('button, input, select, a')) return;
+      runtime.butlerGeom = null;
+      try { localStorage.removeItem(BUTLER_GEOM_KEY); } catch (e) {}
+      applyButlerGeom(panel, { w: BT_DEF_W, h: BT_DEF_H }, true);
+    });
+
+    panel.querySelectorAll('[data-bt-resize]').forEach((handle) => {
+      handle.addEventListener('pointerdown', (ev) => {
+        ev.stopPropagation();
+        startInteract(handle.getAttribute('data-bt-resize'), ev);
+      });
+    });
+
+    if (!window.__smBtResizeBound) {
+      window.__smBtResizeBound = true;
+      window.addEventListener('resize', () => {
+        const p = runtime.rootEl && runtime.rootEl.querySelector('[data-role="butler-panel"]');
+        if (p && !p.hidden) applyButlerGeom(p, runtime.butlerGeom, false);
+      });
+    }
+  }
+
   /* --------------------------------------------------------------------------
    * MODULE 1: butler_settings (3 Persistent Overlays on .app-shell)
    * ------------------------------------------------------------------------ */
@@ -18314,50 +19872,66 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     root = document.createElement('div');
     root.className = 'sm-bs-root';
     root.innerHTML = `
-      <!-- 1. Floating Butler Pill + Glass Chat Panel -->
-      <div class="sm-bt-float-wrap" data-role="butler-wrap">
-        <div class="sm-bt-panel" data-role="butler-panel" hidden>
-          <div class="sm-bt-header">
-            <div class="sm-bt-title-group">
-              <span class="sm-bt-logo">${ICONS.butler}</span>
-              <span class="serif-display sm-bt-title">Butler</span>
-              <span class="sm-bt-noai-badge" data-role="bt-noai-badge" hidden>Algorithms-Only</span>
-            </div>
-            <div class="sm-bt-head-actions">
-              <button type="button" class="sm-bt-icon-btn" data-role="bt-tab-history" title="Action History & Undo">${ICONS.history}</button>
-              <button type="button" class="sm-bt-icon-btn" data-bt-action="expand-full" title="Expand to Full Page">${ICONS.expand}</button>
-              <button type="button" class="sm-bt-icon-btn" data-role="bt-close" title="Minimize">${ICONS.close}</button>
-            </div>
+      <!-- 1a. Detached Draggable & Resizable Floating Butler Panel -->
+      <div class="sm-bt-panel" data-role="butler-panel" hidden>
+        <div class="sm-bt-resizer sm-bt-rz-n" data-bt-resize="n"></div>
+        <div class="sm-bt-resizer sm-bt-rz-s" data-bt-resize="s"></div>
+        <div class="sm-bt-resizer sm-bt-rz-e" data-bt-resize="e"></div>
+        <div class="sm-bt-resizer sm-bt-rz-w" data-bt-resize="w"></div>
+        <div class="sm-bt-resizer sm-bt-rz-nw" data-bt-resize="nw" title="Resize"></div>
+        <div class="sm-bt-resizer sm-bt-rz-ne" data-bt-resize="ne" title="Resize"></div>
+        <div class="sm-bt-resizer sm-bt-rz-sw" data-bt-resize="sw" title="Resize"></div>
+        <div class="sm-bt-resizer sm-bt-rz-se" data-bt-resize="se" title="Resize"></div>
+
+        <div class="sm-bt-header" data-role="bt-header" title="Drag to move · Double-click to reset size">
+          <div class="sm-bt-title-group">
+            <span class="sm-bt-drag-grip" aria-hidden="true">⋮⋮</span>
+            <span class="sm-bt-logo">${ICONS.butler}</span>
+            <span class="serif-display sm-bt-title">Butler</span>
+            <span class="sm-bt-noai-badge" data-role="bt-noai-badge" hidden>Algorithms-Only</span>
           </div>
-
-          <div class="sm-bt-subbar">
-            <span class="sm-bt-context-pill" data-role="bt-context-pill">Context: Dashboard • Bay 01</span>
-            <div class="sm-bt-switcher">
-              <select class="sm-bt-select" data-role="bt-chat-select" aria-label="Switch conversation"></select>
-              <button type="button" class="sm-bt-mini-btn" data-bt-action="new-chat" title="New Chat">${ICONS.plus}</button>
-            </div>
-          </div>
-
-          <div class="sm-bt-proactive-slot" data-role="bt-proactive-slot"></div>
-
-          <div class="sm-bt-body" data-role="bt-body"></div>
-
-          <div class="sm-bt-footer" data-role="bt-footer">
-            <div class="sm-bt-quick-chips">
-              <button type="button" class="sm-bt-chip" data-bt-action="quick-prompt" data-prompt="Move tonight's Database session to tomorrow and add a Flashcard asset to Comp. Thinking">Action: Move + Add Card</button>
-              <button type="button" class="sm-bt-chip" data-bt-action="quick-prompt" data-prompt="Write my recursion lab outline">Study: Recursion Lab</button>
-              <button type="button" class="sm-bt-chip" data-bt-action="quick-prompt" data-prompt="Delete Comp. Thinking Book">Test Forbidden</button>
-            </div>
-            <div class="sm-bt-controls-row" data-role="bt-controls-row"></div>
-            <div class="sm-bt-attached-row" data-role="bt-attached-row"></div>
-            <div class="sm-bt-attach-slot" data-role="bt-attach-slot"></div>
-            <form class="sm-bt-input-row" data-role="bt-form">
-              <input type="text" class="sm-bt-input" placeholder="Ask Butler or type a command…" autocomplete="off" maxlength="4000" />
-              <button type="submit" class="sm-bt-send-btn" title="Send">${ICONS.send}</button>
-            </form>
+          <div class="sm-bt-head-actions">
+            <button type="button" class="sm-bt-icon-btn" data-bt-action="expand-full" title="Expand to Full Page">${ICONS.expand}</button>
+            <button type="button" class="sm-bt-icon-btn" data-role="bt-close" title="Minimize">${ICONS.close}</button>
           </div>
         </div>
 
+        <div class="sm-bt-tabs" data-role="bt-tabs" role="tablist">
+          <button type="button" class="sm-bt-tab is-active" data-bt-tab="chat">Chat</button>
+          <button type="button" class="sm-bt-tab" data-bt-tab="notes" data-role="bt-tab-notes">AI Notes (0)</button>
+          <button type="button" class="sm-bt-tab" data-bt-tab="history" data-role="bt-tab-history">History</button>
+        </div>
+
+        <div class="sm-bt-subbar" data-role="bt-subbar">
+          <span class="sm-bt-context-pill" data-role="bt-context-pill">Context: Dashboard • Bay 01</span>
+          <div class="sm-bt-switcher">
+            <select class="sm-bt-select" data-role="bt-chat-select" aria-label="Switch conversation"></select>
+            <button type="button" class="sm-bt-mini-btn" data-bt-action="new-chat" title="New Chat">${ICONS.plus}</button>
+          </div>
+        </div>
+
+        <div class="sm-bt-proactive-slot" data-role="bt-proactive-slot"></div>
+
+        <div class="sm-bt-body" data-role="bt-body"></div>
+
+        <div class="sm-bt-footer" data-role="bt-footer">
+          <div class="sm-bt-quick-chips">
+            <button type="button" class="sm-bt-chip" data-bt-action="quick-prompt" data-prompt="Move tonight's Database session to tomorrow and add a Flashcard asset to Comp. Thinking">Action: Move + Add Card</button>
+            <button type="button" class="sm-bt-chip" data-bt-action="quick-prompt" data-prompt="Write my recursion lab outline">Study: Recursion Lab</button>
+            <button type="button" class="sm-bt-chip" data-bt-action="quick-prompt" data-prompt="Delete Comp. Thinking Book">Test Forbidden</button>
+          </div>
+          <div class="sm-bt-controls-row" data-role="bt-controls-row"></div>
+          <div class="sm-bt-attached-row" data-role="bt-attached-row"></div>
+          <div class="sm-bt-attach-slot" data-role="bt-attach-slot"></div>
+          <form class="sm-bt-input-row" data-role="bt-form">
+            <input type="text" class="sm-bt-input" placeholder="Ask Butler or type a command…" autocomplete="off" maxlength="4000" />
+            <button type="submit" class="sm-bt-send-btn" title="Send">${ICONS.send}</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- 1b. Floating Butler Launcher Pill (anchored bottom-right) -->
+      <div class="sm-bt-float-wrap" data-role="butler-wrap">
         <button type="button" class="sm-bt-pill" data-role="butler-pill">
           <span class="sm-bt-pill-icon">${ICONS.butler}</span>
           <span class="sm-bt-pill-label">Butler</span>
@@ -18411,13 +19985,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     // Bind persistent events on root
     const pill = root.querySelector('[data-role="butler-pill"]');
     const closeBtn = root.querySelector('[data-role="bt-close"]');
-    const histBtn = root.querySelector('[data-role="bt-tab-history"]');
     const chatSelect = root.querySelector('[data-role="bt-chat-select"]');
     const form = root.querySelector('[data-role="bt-form"]');
     const panel = root.querySelector('[data-role="butler-panel"]');
+    const header = root.querySelector('[data-role="bt-header"]');
     const drawerClose = root.querySelector('[data-role="drawer-close"]');
     const drawerBackdrop = root.querySelector('[data-role="drawer-backdrop"]');
     const notifBackdrop = root.querySelector('[data-role="notif-backdrop"]');
+
+    bindButlerDragResize(panel, header);
 
     pill.addEventListener('click', () => {
       runtime.butlerOpen = !runtime.butlerOpen;
@@ -18427,11 +20003,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
     closeBtn.addEventListener('click', () => {
       runtime.butlerOpen = false;
-      refreshButlerViews();
-    });
-
-    histBtn.addEventListener('click', () => {
-      runtime.butlerTab = runtime.butlerTab === 'history' ? 'chat' : 'history';
       refreshButlerViews();
     });
 
@@ -18652,17 +20223,20 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     const panel = runtime.rootEl.querySelector('[data-role="butler-panel"]');
     const pill = runtime.rootEl.querySelector('[data-role="butler-pill"]');
 
-    // Hide floating widget on chat_full route
+    // Hide floating widget & panel on chat_full route
     const onFullPage = st.activeRoute === 'chat_full';
     wrap.hidden = onFullPage;
-    if (onFullPage) return;
+    if (onFullPage) {
+      panel.hidden = true;
+      return;
+    }
 
     const wasOpen = !!runtime._prevButlerOpen;
     const prevTab = runtime._prevButlerTab || 'chat';
     panel.hidden = !runtime.butlerOpen;
     pill.classList.toggle('is-open', runtime.butlerOpen);
-    if (!wasOpen && runtime.butlerOpen && SM && SM.motion) {
-      SM.motion.animatePane(panel, 'spring');
+    if (runtime.butlerOpen) {
+      applyButlerGeom(panel, runtime.butlerGeom, false);
     }
     runtime._prevButlerOpen = !!runtime.butlerOpen;
 
@@ -18674,9 +20248,28 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     const ctxEl = runtime.rootEl.querySelector('[data-role="bt-context-pill"]');
     ctxEl.textContent = getContextPillText(SM);
 
-    // History tab highlight
-    const histBtn = runtime.rootEl.querySelector('[data-role="bt-tab-history"]');
-    histBtn.classList.toggle('is-active', runtime.butlerTab === 'history');
+    // Tabs (Chat | AI Notes (N) | History)
+    const activeNotes = getActiveLessonForNotes(SM);
+    const notesCount = activeNotes.notes.length;
+    const tabChat = runtime.rootEl.querySelector('[data-bt-tab="chat"]');
+    const tabNotes = runtime.rootEl.querySelector('[data-bt-tab="notes"]');
+    const tabHist = runtime.rootEl.querySelector('[data-bt-tab="history"]');
+    if (tabChat) {
+      tabChat.textContent = t(SM, 'Chat', 'Trò chuyện');
+      tabChat.classList.toggle('is-active', runtime.butlerTab === 'chat');
+    }
+    if (tabNotes) {
+      tabNotes.textContent = t(SM, `AI Notes (${notesCount})`, `Ghi chú AI (${notesCount})`);
+      tabNotes.classList.toggle('is-active', runtime.butlerTab === 'notes');
+    }
+    if (tabHist) {
+      tabHist.textContent = t(SM, 'History', 'Lịch sử');
+      tabHist.classList.toggle('is-active', runtime.butlerTab === 'history');
+    }
+
+    // Subbar only needed in Chat tab
+    const subbarEl = runtime.rootEl.querySelector('[data-role="bt-subbar"]');
+    if (subbarEl) subbarEl.hidden = runtime.butlerTab !== 'chat';
 
     // Conversation switcher options
     const sel = runtime.rootEl.querySelector('[data-role="bt-chat-select"]');
@@ -18705,15 +20298,17 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       proSlot.innerHTML = '';
     }
 
-    // Body (chat messages OR action history)
+    // Body (chat messages OR AI notes OR action history)
     const bodyEl = runtime.rootEl.querySelector('[data-role="bt-body"]');
     if (runtime.butlerTab === 'history') {
       bodyEl.innerHTML = `
         <div class="sm-bt-history-header">
-          <span class="serif-display">Action History & Undo</span>
-          <span class="sm-bt-badge sm-bt-badge-warm">${st.butlerActions.length} logged</span>
+          <span class="serif-display">${esc(t(SM, 'Action History & Undo', 'Lịch sử thao tác & Hoàn tác'))}</span>
+          <span class="sm-bt-badge sm-bt-badge-warm">${st.butlerActions.length} ${esc(t(SM, 'logged', 'mục'))}</span>
         </div>
         ${renderActionHistoryHTML(SM)}`;
+    } else if (runtime.butlerTab === 'notes') {
+      bodyEl.innerHTML = renderAiNotesHTML(SM);
     } else {
       bodyEl.innerHTML = renderMessagesHTML(SM, chat);
       bodyEl.scrollTop = bodyEl.scrollHeight;
@@ -18723,9 +20318,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
     runtime._prevButlerTab = runtime.butlerTab;
 
-    // Footer controls (preserved without wiping the <input>)
+    // Footer controls (shown only in Chat tab, preserved without wiping the <input>)
     const footerEl = runtime.rootEl.querySelector('[data-role="bt-footer"]');
-    footerEl.hidden = runtime.butlerTab === 'history';
+    footerEl.hidden = runtime.butlerTab !== 'chat';
 
     const ctrlRow = runtime.rootEl.querySelector('[data-role="bt-controls-row"]');
     ctrlRow.innerHTML = `
@@ -19722,31 +21317,195 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
 
     .sm-bt-panel {
+      position: absolute;
       pointer-events: auto;
-      width: 350px;
-      max-width: calc(100% - 16px);
-      height: 460px;
-      max-height: calc(100% - 76px);
+      z-index: 64;
+      width: 410px;
+      height: 520px;
       display: flex;
       flex-direction: column;
-      background: rgba(255, 251, 246, 0.92);
+      background: rgba(255, 251, 246, 0.96);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid #DBC2A8;
       border-radius: 16px;
-      box-shadow: 0 18px 42px rgba(73, 37, 16, 0.18), 0 2px 6px rgba(73, 37, 16, 0.08);
+      box-shadow: 0 18px 42px rgba(73, 37, 16, 0.2), 0 2px 6px rgba(73, 37, 16, 0.08);
       overflow: hidden;
     }
     .sm-bt-panel[hidden] { display: none !important; }
+    .sm-bt-panel.is-interacting {
+      transition: none !important;
+      box-shadow: 0 22px 52px rgba(73, 37, 16, 0.28);
+    }
+
+    /* 8-direction resize handles */
+    .sm-bt-resizer { position: absolute; z-index: 12; }
+    .sm-bt-rz-n { top: -3px; left: 10px; right: 10px; height: 7px; cursor: ns-resize; }
+    .sm-bt-rz-s { bottom: -3px; left: 10px; right: 10px; height: 7px; cursor: ns-resize; }
+    .sm-bt-rz-e { right: -3px; top: 10px; bottom: 10px; width: 7px; cursor: ew-resize; }
+    .sm-bt-rz-w { left: -3px; top: 10px; bottom: 10px; width: 7px; cursor: ew-resize; }
+    .sm-bt-rz-nw { top: -3px; left: -3px; width: 13px; height: 13px; cursor: nwse-resize; }
+    .sm-bt-rz-ne { top: -3px; right: -3px; width: 13px; height: 13px; cursor: nesw-resize; }
+    .sm-bt-rz-sw { bottom: -3px; left: -3px; width: 13px; height: 13px; cursor: nesw-resize; }
+    .sm-bt-rz-se { bottom: -3px; right: -3px; width: 14px; height: 14px; cursor: nwse-resize; }
+    .sm-bt-rz-se::after {
+      content: "";
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid rgba(130, 93, 66, 0.45);
+      border-bottom: 2px solid rgba(130, 93, 66, 0.45);
+      border-radius: 1px;
+    }
 
     .sm-bt-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
-      background: rgba(250, 243, 234, 0.95);
+      padding: 9px 12px;
+      background: rgba(250, 243, 234, 0.96);
       border-bottom: 1px solid #DBC2A8;
       flex-shrink: 0;
+      cursor: grab;
+      user-select: none;
+    }
+    .sm-bt-panel.is-interacting .sm-bt-header { cursor: grabbing; }
+    .sm-bt-drag-grip {
+      font-size: 12px;
+      line-height: 1;
+      color: #A68265;
+      letter-spacing: -1px;
+      margin-right: 1px;
+    }
+
+    .sm-bt-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 6px 10px;
+      background: #F4EAE0;
+      border-bottom: 1px solid #E3D0BC;
+      flex-shrink: 0;
+    }
+    .sm-bt-tab {
+      flex: 1;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #7A5438;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .sm-bt-tab:hover {
+      background: rgba(255, 251, 246, 0.7);
+      color: #492510;
+    }
+    .sm-bt-tab.is-active {
+      background: #FFFBF6;
+      color: #C4581A;
+      border-color: #DFC3A6;
+      box-shadow: 0 1px 3px rgba(73, 37, 16, 0.08);
+    }
+
+    /* Markdown inside Butler bubbles & AI Notes */
+    .sm-bt-md {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      line-height: 1.62;
+      word-break: break-word;
+    }
+    .sm-bt-md .lm-md-h1, .sm-bt-md .lm-md-h2 { font-size: 14px; margin: 4px 0 2px; border: none; padding: 0; }
+    .sm-bt-md .lm-md-h3, .sm-bt-md .lm-md-h4, .sm-bt-md .lm-md-h5, .sm-bt-md .lm-md-h6 { font-size: 13px; margin: 3px 0 1px; }
+    .sm-bt-md .lm-md-ul, .sm-bt-md .lm-md-ol { padding-left: 18px; gap: 3px; }
+    .sm-bt-md .lm-md-code { font-size: 11.5px; padding: 9px 11px; }
+    .sm-bt-md .lm-md-table { font-size: 12px; }
+    .sm-bt-md .lm-md-table th, .sm-bt-md .lm-md-table td { padding: 6px 8px; }
+    .sm-bt-md .lm-md-quote { padding: 7px 10px; font-size: 12px; }
+
+    /* AI Notes tab inside Butler */
+    .sm-bt-notes-ctx {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #F6ECE0;
+      border: 1px solid #E3D0BC;
+      margin-bottom: 8px;
+    }
+    .sm-bt-notes-lec {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #8A6143;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sm-bt-notes-ls {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #492510;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sm-bt-notes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sm-bt-note-card {
+      padding: 10px 11px;
+      border-radius: 11px;
+      background: #FFFBF6;
+      border: 1px solid #DFC9B2;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 2px 6px rgba(73, 37, 16, 0.05);
+    }
+    .sm-bt-note-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .sm-bt-note-del {
+      background: transparent;
+      border: none;
+      color: #9A6E4E;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .sm-bt-note-del:hover { color: #B91C1C; }
+    .sm-bt-note-quote {
+      font-size: 11.5px;
+      font-style: italic;
+      color: #7C3F19;
+      background: #FEF3C7;
+      border-left: 3px solid #E86F24;
+      padding: 5px 8px;
+      border-radius: 0 6px 6px 0;
+    }
+    .sm-bt-note-q {
+      font-size: 12px;
+      font-weight: 700;
+      color: #5C3218;
+    }
+    .sm-bt-note-foot {
+      display: flex;
+      justify-content: flex-end;
+      padding-top: 4px;
+      border-top: 1px dashed #E8DAC8;
     }
     .sm-bt-title-group {
       display: flex;
@@ -21364,6 +23123,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       ensureState(SM);
       if (SM.state.activeRoute === 'chat_full') return;
       runtime.butlerOpen = true;
+      runtime.butlerTab = 'chat';
       runtime.notifOpen = false;
       updateNotificationsDOM(SM);
       updateFloatingButlerDOM(SM);
@@ -21371,6 +23131,17 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         const inp = runtime.rootEl.querySelector('.sm-bt-input');
         if (inp) setTimeout(() => inp.focus(), 40);
       }
+    },
+
+    openNotes(SM) {
+      runtime.SM = SM;
+      ensureState(SM);
+      if (SM.state.activeRoute === 'chat_full') return;
+      runtime.butlerOpen = true;
+      runtime.butlerTab = 'notes';
+      runtime.notifOpen = false;
+      updateNotificationsDOM(SM);
+      updateFloatingButlerDOM(SM);
     }
   };
 

@@ -3096,9 +3096,15 @@ class Lecture(Schema):  # v2.0: a teaching path over one or several Books of one
     scope: LectureScope = LectureScope.personal
     schedule: bool = True  # the switch on the lecture page (R21c)
     confidence: float = Field(0, ge=0, le=1)  # A12
-    changes: list[str] = []  # what changed at the last rebuild (shown highlighted)
+    outdated: bool = False  # v2.20: source Book changed since built_at (user triggers update)
+    changes: list[str] = []  # what changed in source Books since built_at
     built_at: datetime | None = None
     created_at: datetime
+
+    @field_validator("outdated", mode="before")
+    @classmethod
+    def _default_outdated(cls, v: object) -> bool:
+        return bool(v) if v is not None else False
 
 
 class LectureUnit(Schema):  # v2.0: a cluster of related assets; done when all lessons are done
@@ -3106,8 +3112,14 @@ class LectureUnit(Schema):  # v2.0: a cluster of related assets; done when all l
     lecture_id: int
     position: int = Field(ge=0)
     title: str
+    summary: str = ""  # v2.20: AI-written unit goal/summary
     asset_ids: list[int] = []
     quiz_question_ids: list[int] = []  # the unit quiz (practice, never blocks the unit)
+
+    @field_validator("summary", mode="before")
+    @classmethod
+    def _default_summary(cls, v: object) -> str:
+        return str(v) if v is not None else ""
 
 
 class LectureLesson(Schema):  # v2.0: one sitting: one or a few assets
@@ -3116,10 +3128,31 @@ class LectureLesson(Schema):  # v2.0: one sitting: one or a few assets
     unit_id: int
     position: int = Field(ge=0)
     title: str
+    objective: str = ""  # v2.20: AI-written lesson learning objective
     asset_ids: list[int] = []
+    estimated_minutes: int = Field(15, ge=1, le=240)  # v2.20: estimated reading time
+    missing_concepts: list[str] = []  # v2.20: concepts AI flagged as missing in source Books
+    content_markdown: str | None = None  # v2.20: AI-written lesson content (lazy-generated)
+    ai_notes: list[dict] = []  # v2.20: highlight-to-explain notes on the lesson content
+    generated_at: datetime | None = None  # v2.20: when content_markdown was last written
     status: LectureLessonStatus = LectureLessonStatus.todo
-    changed: bool = False  # its assets changed at the last rebuild
+    changed: bool = False  # its assets changed since built_at
     done_at: datetime | None = None
+
+    @field_validator("objective", mode="before")
+    @classmethod
+    def _default_objective(cls, v: object) -> str:
+        return str(v) if v is not None else ""
+
+    @field_validator("estimated_minutes", mode="before")
+    @classmethod
+    def _default_minutes(cls, v: object) -> int:
+        return int(v) if v is not None else 15
+
+    @field_validator("missing_concepts", "ai_notes", mode="before")
+    @classmethod
+    def _default_list(cls, v: object) -> list:
+        return list(v) if v is not None else []
 
 
 # --- Quiz game "Luyện liên tục" ---
@@ -3130,6 +3163,7 @@ class QuizSession(Schema):  # v2.0: one session of up to 15 questions; finished 
     user_id: int
     mode: QuizMode = QuizMode.all_books
     book_id: int | None = None  # one_book mode
+    lecture_id: int | None = None  # v2.21: scoped to a specific lecture's Books & lessons
     number: int = Field(1, ge=1)  # 1st, 2nd … session of this sitting
     status: QuizSessionStatus = QuizSessionStatus.preparing
     question_ids: list[int] = Field(default_factory=list, max_length=15)
@@ -3369,6 +3403,34 @@ class ExplainRequest(Schema):  # v2.13: "I don't understand this spot" → AI co
     question: str = Field("", max_length=500)
 
 
+class LessonExplainRequest(Schema):  # v2.20: highlight text in an AI-written lesson to ask/explain
+    selection: str = Field(min_length=1, max_length=2000)
+    question: str = Field("", max_length=500)
+
+
+class LessonGenerateRequest(Schema):  # v2.20: POST /lessons/{id}/generate
+    force: bool = False
+
+
+class LectureOutlineLesson(Schema):  # v2.20: AI outline output (internal, not returned by API)
+    title: str = Field(min_length=1, max_length=200)
+    objective: str = Field("", max_length=500)
+    asset_ids: list[int] = []
+    estimated_minutes: int = Field(15, ge=5, le=180)
+    missing_concepts: list[str] = Field(default_factory=list, max_length=5)
+
+
+class LectureOutlineUnit(Schema):  # v2.20: AI outline output (internal)
+    title: str = Field(min_length=1, max_length=200)
+    summary: str = Field("", max_length=500)
+    lessons: list[LectureOutlineLesson] = Field(min_length=1)
+
+
+class LectureOutline(Schema):  # v2.20: AI structured curriculum plan for a lecture (internal)
+    title: str = Field("", max_length=200)
+    units: list[LectureOutlineUnit] = Field(min_length=1)
+
+
 class GuidedHintRequest(Schema):  # v2.13: guided solving on one question
     question_id: int
     step: int = Field(1, ge=1, le=3)  # 1 hint, 2 partial step, 3 full solution
@@ -3389,7 +3451,23 @@ class GuidedHint(Schema):  # v2.13
 class QuizStart(Schema):  # v2.14: POST /quiz
     mode: QuizMode = QuizMode.all_books
     book_id: int | None = None  # one_book mode
+    lecture_id: int | None = None  # v2.21: restrict to one Lecture's Books and lesson content
     timer: bool = False  # per-question timer, off by default
+    refresh: bool = False  # v2.21: ask AI for a fresh batch of questions
+
+
+class QuizGameDraft(Schema):  # v2.21: AI-authored Quiz Game question (internal, MC / TF only)
+    type: Literal["multiple_choice", "true_false"]
+    text: str = Field(min_length=8, max_length=600)
+    options: list[str] = Field(min_length=2, max_length=4)
+    correct_answer: str = Field(min_length=1, max_length=400)
+    explanation: str = Field("", max_length=600)
+    topic: str = Field("", max_length=120)
+    asset_id: int | None = None
+
+
+class QuizGameBatch(Schema):  # v2.21: AI batch of Quiz Game questions (internal)
+    questions: list[QuizGameDraft] = Field(min_length=1, max_length=20)
 
 
 class QuizQuestion(Schema):  # v2.14: a question while playing: NO answer, NO explanation

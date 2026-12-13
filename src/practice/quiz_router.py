@@ -8,6 +8,7 @@ from src.db import get_db
 from src.models.schemas import (
     QuizAnswer,
     QuizFeedback,
+    QuizMode,
     QuizRecord,
     QuizSessionView,
     QuizStart,
@@ -17,6 +18,18 @@ from src.models.tables import UserRow
 from src.practice import quiz
 
 router = APIRouter(tags=["quiz"])
+
+
+@router.get("/quiz/ready")
+def ready(
+    mode: QuizMode = QuizMode.all_books,
+    book_id: int | None = None,
+    lecture_id: int | None = None,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, int | bool]:
+    """Check whether cached Quiz Game questions exist for this pool (zero AI calls)."""
+    return quiz.ready_status(db, user, mode=mode, book_id=book_id, lecture_id=lecture_id)
 
 
 @router.post("/quiz", response_model=QuizSessionView, status_code=201)

@@ -3,6 +3,29 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.22, 2026-12-13: AI-authored Quiz Game (MC/TF only) and lecture scope
+
+Migration `d9f3b5c7e210` adds `questions.by_ai` and `quiz_sessions.lecture_id`. Nothing is removed.
+
+| Change | Why |
+|---|---|
+| `questions.by_ai` | Separate AI-authored Quiz Game questions from legacy rule-based bank rows |
+| `quiz_sessions.lecture_id` / `QuizSession.lecture_id` / `QuizStart.lecture_id` | Keep "This Lecture" Quiz Game strictly scoped to that lecture's Books & AI lessons |
+| `QuizStart.refresh` | Let the student ask AI for a fresh set of Quiz Game questions |
+| `QuizGameDraft`, `QuizGameBatch` | Structured JSON schema for AI-authored MC/TF Quiz Game questions (internal) |
+
+## v2.21, 2026-12-13: AI-generated lectures, lazy lesson content, highlight-to-explain and outdated flag
+
+Migration `c8e2a4b6d109` adds columns to `lectures`, `lecture_units`, and `lecture_lessons`. Nothing is removed.
+
+| Change | Why |
+|---|---|
+| `lectures.outdated` / `Lecture.outdated` | Flag when source Books change after `built_at` instead of silently rebuilding with AI; user clicks one button to update |
+| `lecture_units.summary` / `LectureUnit.summary` | AI-written unit goal/summary |
+| `lecture_lessons.objective`, `estimated_minutes`, `missing_concepts`, `content_markdown`, `ai_notes`, `generated_at` (and on `LectureLesson`) | 2-step AI lecture pipeline: outline first, lazy AI-written Markdown per lesson, plus highlight-to-explain notes saved directly on the lesson |
+| `LessonGenerateRequest`, `LessonExplainRequest` | `POST /lessons/{id}/generate` and `POST /lessons/{id}/explain` |
+| `LectureOutline`, `LectureOutlineUnit`, `LectureOutlineLesson` | Structured JSON schema for AI curriculum planning (internal, not returned by API) |
+
 ## v2.20, 2026-12-13 (Quan, M3, with Antigravity): multi-wing bookshelf positions
 
 No table change: shelf placement is stored inside `books.board` JSON (`BoardState.shelf`).

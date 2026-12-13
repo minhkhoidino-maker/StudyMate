@@ -8,16 +8,23 @@ stops" ends a session at the third wrong answer. Results count per Course (quiz 
 minutes count as study time (A22), and due cards come back as review missions (A05).
 """
 
+import logging
 import random
+import re
 from datetime import datetime, timedelta
 
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
+from src.ai.mode import ai_available
+from src.auth import ai_key
 from src.books.access import visible_book_ids
+from src.books.assets import asset_text
 from src.core import jobs
 from src.core.errors import AppError
-from src.db import utcnow
+from src.db import SessionLocal, utcnow
 from src.exams import grading
 from src.models.schemas import (
     AnswerLogCreate,
@@ -29,6 +36,7 @@ from src.models.schemas import (
     QuizAnswer,
     QuizCourseResult,
     QuizFeedback,
+    QuizGameBatch,
     QuizMode,
     QuizQuestion,
     QuizRecord,
@@ -44,6 +52,8 @@ from src.models.tables import (
     AssetRow,
     BookRow,
     CourseRow,
+    LectureLessonRow,
+    LectureRow,
     MasteryStateRow,
     QuestionRow,
     QuizSessionRow,
@@ -51,13 +61,23 @@ from src.models.tables import (
     UserRow,
 )
 from src.practice import fsrs, mastery, picker
+from src.safeguards.source_tag import source_tag
 
 SESSION_SIZE = 15
 MIN_PREP_S = 30  # the progress bar between two sessions
 SURVIVAL_WRONG = 3
-GAME_TYPES = (QuestionType.multiple_choice, QuestionType.true_false, QuestionType.fill_blank)
-MAKE_MORE = 30  # questions the rules write when a pool is too small
+# v2.21: Quiz Game uses multiple_choice and true_false only (fill_blank removed)
+GAME_TYPES = (QuestionType.multiple_choice, QuestionType.true_false)
 FAST_MS = 8000  # a sure right answer faster than this is "easy" for FSRS
+QUIZ_SOURCE_BUDGET = 6000  # fits cleanly within 8000 TPM limits (e.g. Groq free tier)
+QUIZ_PER_SOURCE_CHARS = 1800
+QUIZ_TIMEOUT_FLOOR_S = 90.0
+_SOURCE_TAG_RE = re.compile(r"</?source[^>]*>")
+_TRUE_VALS = {"true", "dung", "đúng", "yes", "a"}
+_FALSE_VALS = {"false", "sai", "no", "b"}
+_LETTER_IDX = {"a": 0, "b": 1, "c": 2, "d": 3}
+_LOG = logging.getLogger(__name__)
+_PREGEN_INFLIGHT: set[int] = set()
 
 
 def _aware(moment: datetime | None) -> datetime | None:
@@ -69,8 +89,57 @@ def _aware(moment: datetime | None) -> datetime | None:
 # --- The pool ----------------------------------------------------------------------------------
 
 
-def _assets(db: Session, user: UserRow, mode: QuizMode, book_id: int | None) -> list[AssetRow]:
-    """The assets questions may come from: one Book, or every Book in an open Course."""
+def _llm(db: Session, user: UserRow) -> LLMClient:
+    """Use the student's own key if configured, else hard tier (with automatic fallback).
+    Enforces a generous timeout floor so `.env` LLM_TIMEOUT_S=20 never cuts quiz calls short."""
+    from src.lecture.service import _raise_timeout_floor
+
+    user_key = ai_key.chat_key(db, user)
+    if user_key:
+        client = get_llm(user_key=user_key)
+    else:
+        try:
+            client = get_llm(tier="hard")
+        except TypeError:
+            client = get_llm()
+    _raise_timeout_floor(client, QUIZ_TIMEOUT_FLOOR_S)
+    return client
+
+
+def _target_count(assets: list[AssetRow], sources: list[str]) -> int:
+    """Proportional question count (1–15) based on actual content length & flashcard items so
+    short lessons never force repetitive or padded questions."""
+    body_words = sum(len(_SOURCE_TAG_RE.sub(" ", s).split()) for s in sources)
+    card_items = sum(
+        len((a.content or {}).get("cards") or []) + len((a.content or {}).get("items") or [])
+        for a in assets
+    )
+    if body_words < 30 and card_items < 2:
+        return max(1, min(2, card_items or 1))
+    if body_words < 80 and card_items < 3:
+        return max(2, min(3, card_items or 2))
+    estimated = max(round(body_words / 65), card_items)
+    return max(3, min(SESSION_SIZE, estimated))
+
+
+def _assets(
+    db: Session,
+    user: UserRow,
+    mode: QuizMode,
+    book_id: int | None,
+    lecture_id: int | None = None,
+) -> list[AssetRow]:
+    """The assets questions may come from: one Lecture, one Book, or every open Book."""
+    if lecture_id is not None:
+        from src.lecture.service import _placeholder, _visible
+
+        lec = _visible(db, user, lecture_id)
+        rows = db.scalars(
+            select(AssetRow)
+            .where(AssetRow.book_id.in_(lec.book_ids), AssetRow.deleted_at.is_(None))
+            .order_by(AssetRow.book_id, AssetRow.id)
+        ).all()
+        return [r for r in rows if not _placeholder(r)]
     query = (
         select(AssetRow)
         .join(BookRow, BookRow.id == AssetRow.book_id)
@@ -87,47 +156,271 @@ def _assets(db: Session, user: UserRow, mode: QuizMode, book_id: int | None) -> 
     return list(db.scalars(query.order_by(AssetRow.id)))
 
 
-def _pool(db: Session, user: UserRow, assets: list[AssetRow]) -> list[QuestionRow]:
-    """Questions about these assets that the game can grade by rules; the rules write more
-    when there are fewer than one session (A07)."""
+def _is_valid_game_question(row: QuestionRow) -> bool:
+    """Only accept valid MC (4 distinct options) or True/False rows so grading never 500s."""
+    if row.type == QuestionType.true_false.value:
+        return row.correct_answer in ("true", "false")
+    if row.type == QuestionType.multiple_choice.value:
+        opts = [str(o or "").strip() for o in (row.options or []) if str(o or "").strip()]
+        return len(opts) == 4 and len(set(opts)) == 4 and row.correct_answer in opts
+    return False
+
+
+def _pool(
+    db: Session,
+    user: UserRow,
+    assets: list[AssetRow],
+    *,
+    lecture_id: int | None = None,
+    refresh: bool = False,
+    allow_ai: bool = True,
+) -> tuple[list[QuestionRow], int]:
+    """AI-authored MC/TF questions for these assets, scaled to actual content size."""
     ids = [a.id for a in assets]
     if not ids:
-        return []
+        return [], 0
+
+    sources = _quiz_sources(db, assets, lecture_id)
+    target = _target_count(assets, sources) if sources else 0
 
     def found() -> list[QuestionRow]:
-        return list(
+        raw = list(
             db.scalars(
                 select(QuestionRow).where(
                     QuestionRow.asset_id.in_(ids),
                     QuestionRow.type.in_([t.value for t in GAME_TYPES]),
                     QuestionRow.status != QuestionStatus.rejected.value,
+                    QuestionRow.by_ai.is_(True),
                 )
             )
         )
+        return [r for r in raw if _is_valid_game_question(r)]
 
     rows = found()
-    if len(rows) < SESSION_SIZE:
-        _make_more(db, assets, {_norm(r.text) for r in rows})
+    if allow_ai and target > 0 and (refresh or len(rows) < target):
+        wanted = target if refresh else max(1, target - len(rows))
+        _generate_with_ai(
+            db,
+            user,
+            assets,
+            sources=sources,
+            wanted=wanted,
+            known={_norm(r.text) for r in rows},
+            asked_texts=[r.text for r in rows[-15:]],
+            lecture_id=lecture_id,
+            have_cached=len(rows) if not refresh else 0,
+        )
         rows = found()
-    return rows
+    return rows, max(1, target) if rows else 0
+
+
+def ready_status(
+    db: Session,
+    user: UserRow,
+    *,
+    mode: QuizMode = QuizMode.all_books,
+    book_id: int | None = None,
+    lecture_id: int | None = None,
+) -> dict[str, int | bool]:
+    """Check cached Quiz Game readiness without calling AI."""
+    if lecture_id is not None:
+        from src.lecture.service import _visible
+
+        _visible(db, user, lecture_id)
+    elif mode == QuizMode.one_book and book_id is not None:
+        from src.books.service import get_book_for
+
+        get_book_for(db, user, book_id)
+    assets = _assets(db, user, mode, book_id, lecture_id)
+    rows, _ = _pool(db, user, assets, lecture_id=lecture_id, allow_ai=False)
+    generating = lecture_id is not None and lecture_id in _PREGEN_INFLIGHT
+    return {"ready": len(rows) > 0, "count": len(rows), "generating": generating}
+
+
+def pregenerate_for_lecture(user_id: int, lecture_id: int) -> None:
+    """Background task: pre-generate Quiz Game questions right after a lecture is created."""
+    if lecture_id in _PREGEN_INFLIGHT:
+        return
+    _PREGEN_INFLIGHT.add(lecture_id)
+    try:
+        with SessionLocal() as db:
+            user = db.get(UserRow, user_id)
+            if user is None or not ai_available(user):
+                return
+            assets = _assets(db, user, QuizMode.all_books, None, lecture_id)
+            if not assets:
+                return
+            _pool(db, user, assets, lecture_id=lecture_id, allow_ai=True)
+            db.commit()
+    except AppError as exc:
+        _LOG.info("Background quiz pregen skipped for lecture %s: %s", lecture_id, exc.message)
+    except Exception:
+        _LOG.exception("Background quiz pregen failed for lecture %s", lecture_id)
+    finally:
+        _PREGEN_INFLIGHT.discard(lecture_id)
 
 
 def _norm(text: str) -> str:
     return " ".join(grading.normalize(text).split())
 
 
-def _make_more(db: Session, assets: list[AssetRow], known: set[str]) -> None:
-    """Question-bank questions (no exam) written by the rules from the assets (A07)."""
-    from src.exams import generator
-    from src.exams.from_books import _fields
+def _quiz_sources(db: Session, assets: list[AssetRow], lecture_id: int | None) -> list[str]:
+    """Build compact `<source>` blocks (preferring AI-written lecture lessons when scoped)."""
+    sources: list[str] = []
+    budget = QUIZ_SOURCE_BUDGET
+    covered: set[int] = set()
 
-    drafts = generator.candidates(assets, MAKE_MORE, list(GAME_TYPES), seed=len(known))
-    for draft in drafts:
-        if _norm(draft.text) in known:
+    if lecture_id is not None:
+        lessons = db.scalars(
+            select(LectureLessonRow)
+            .where(LectureLessonRow.lecture_id == lecture_id)
+            .order_by(LectureLessonRow.id)
+        ).all()
+        for ls in lessons:
+            if not (ls.content_markdown and ls.content_markdown.strip()):
+                continue
+            aid = (ls.asset_ids or [assets[0].id])[0]
+            body = ls.content_markdown.strip()[: min(QUIZ_PER_SOURCE_CHARS, max(400, budget))]
+            sources.append(source_tag(body, id=aid, file=ls.title, page=1))
+            covered.update(ls.asset_ids or [])
+            budget -= len(body)
+            if budget <= 0:
+                return sources
+
+    for a in assets:
+        if a.id in covered and sources:
             continue
-        known.add(_norm(draft.text))
-        db.add(QuestionRow(exam_id=None, position=0, **_fields(draft, {})))
-    db.flush()
+        body = asset_text(a).strip()[: min(QUIZ_PER_SOURCE_CHARS, max(350, budget))]
+        if not body:
+            continue
+        sources.append(source_tag(body, id=a.id, file=a.title, page=1))
+        budget -= len(body)
+        if budget <= 0:
+            break
+    return sources
+
+
+def _generate_with_ai(
+    db: Session,
+    user: UserRow,
+    assets: list[AssetRow],
+    *,
+    sources: list[str],
+    wanted: int,
+    known: set[str],
+    asked_texts: list[str],
+    lecture_id: int | None,
+    have_cached: int,
+) -> int:
+    """Ask AI to author conceptual MC & True/False questions grounded in the student's materials."""
+    if not ai_available(user):
+        if have_cached >= 1:
+            return 0
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI is turned off. Please enable AI in Settings to generate Quiz Game questions.",
+            503,
+            {"reason": "disabled"},
+        )
+
+    if not sources or wanted <= 0:
+        return 0
+
+    header = [
+        f"Requested questions (maximum — fewer if material has fewer distinct concepts): {wanted}",
+        f"Student level: {getattr(user, 'learner_level', None) or 'university'}",
+        f"Student language: {user.language or 'en'}",
+    ]
+    if lecture_id is not None:
+        lec = db.get(LectureRow, lecture_id)
+        if lec is not None:
+            header.append(f"Lecture: {lec.title}")
+    if asked_texts:
+        header.append("Already asked (do not repeat):")
+        header.extend(f"- {t[:140]}" for t in asked_texts[:12])
+
+    prompt_body = "\n".join(header) + "\n\n" + "\n\n".join(sources)
+    try:
+        batch = _llm(db, user).generate_json(load_prompt("quiz_game"), prompt_body, QuizGameBatch)
+    except LLMError as exc:
+        if have_cached >= 1:
+            return 0
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI timed out or is temporarily busy while making quiz questions. Please try again.",
+            503,
+            {"reason": "error", "detail": str(exc)[:180]},
+        ) from exc
+
+    by_id = {a.id: a for a in assets}
+    fallback_asset = assets[0]
+    added = 0
+    for draft in batch.questions:
+        stem = draft.text.strip()
+        if not stem or _norm(stem) in known:
+            continue
+        asset = by_id.get(draft.asset_id) if draft.asset_id else fallback_asset
+        asset = asset or fallback_asset
+
+        if draft.type == "true_false":
+            options = ["true", "false"]
+            ans_low = _norm(draft.correct_answer)
+            if ans_low in _TRUE_VALS:
+                correct = "true"
+            elif ans_low in _FALSE_VALS:
+                correct = "false"
+            else:
+                continue
+        else:
+            clean_opts: list[str] = []
+            seen_opts: set[str] = set()
+            for opt in draft.options:
+                o = str(opt or "").strip()
+                if o and _norm(o) not in seen_opts:
+                    seen_opts.add(_norm(o))
+                    clean_opts.append(o)
+            # Question schema strictly requires 4 distinct options for multiple_choice
+            if len(clean_opts) < 4:
+                continue
+            ans = draft.correct_answer.strip()
+            exact = next((o for o in clean_opts if _norm(o) == _norm(ans)), None)
+            if exact is None and ans.lower().rstrip(".)") in _LETTER_IDX:
+                idx = _LETTER_IDX[ans.lower().rstrip(".)")]
+                if idx < len(clean_opts):
+                    exact = clean_opts[idx]
+            if exact is None:
+                continue
+            options = clean_opts[:4]
+            if exact not in options:
+                options = [*clean_opts[:3], exact]
+            if len(options) != 4 or len(set(options)) != 4 or exact not in options:
+                continue
+            correct = exact
+
+        known.add(_norm(stem))
+        db.add(
+            QuestionRow(
+                exam_id=None,
+                asset_id=asset.id,
+                book_id=asset.book_id,
+                position=0,
+                type=draft.type,
+                text=stem[:600],
+                options=options,
+                correct_answer=correct,
+                explanation=(draft.explanation or "").strip()[:600],
+                topic=(draft.topic or asset.title or "")[:120],
+                source_chunk_id=None,
+                difficulty_elo=0.0,
+                gen_confidence=0.95,
+                by_ai=True,
+                status=QuestionStatus.verified.value,
+            )
+        )
+        added += 1
+    if added:
+        db.flush()
+    return added
 
 
 def _candidates(
@@ -174,18 +467,31 @@ def _recent(db: Session, user: UserRow) -> list[int]:
     return list(reversed(rows))
 
 
-def _fill(db: Session, user: UserRow, row: QuizSessionRow, avoid: list[int]) -> None:
-    """Pick the session's questions now (A14)."""
+def _fill(
+    db: Session,
+    user: UserRow,
+    row: QuizSessionRow,
+    avoid: list[int],
+    *,
+    refresh: bool = False,
+    allow_ai: bool = True,
+) -> None:
+    """Pick the session's questions now (A14), sized to match available content."""
     mode = QuizMode(row.mode)
-    rows = _pool(db, user, _assets(db, user, mode, row.book_id))
+    assets = _assets(db, user, mode, row.book_id, row.lecture_id)
+    rows, target = _pool(
+        db, user, assets, lecture_id=row.lecture_id, refresh=refresh, allow_ai=allow_ai
+    )
     now = utcnow()
     candidates = [c for c in _candidates(db, user, rows, now) if c[0] not in avoid]
+    if not candidates and rows:
+        candidates = _candidates(db, user, rows, now)
     row.question_ids = picker.pick(
         candidates,
-        SESSION_SIZE,
+        min(SESSION_SIZE, target or SESSION_SIZE),
         _recent(db, user),
         seed=random.randrange(2**31),
-        mix_courses=mode != QuizMode.one_book,
+        mix_courses=mode != QuizMode.one_book and row.lecture_id is None,
     )
     row.prepared_at = now
 
@@ -202,16 +508,24 @@ def _owned(db: Session, user: UserRow, session_id: int) -> QuizSessionRow:
 
 def start(db: Session, user: UserRow, body: QuizStart) -> QuizSessionView:
     """A new sitting: the first session starts at once, the next one is prepared meanwhile."""
-    if body.mode == QuizMode.one_book:
+    if body.lecture_id is not None:
+        from src.lecture.service import _visible
+
+        _visible(db, user, body.lecture_id)
+    elif body.mode == QuizMode.one_book:
         from src.books.service import get_book_for
 
         if body.book_id is None:
             raise AppError("VALIDATION_ERROR", "Choose a Book for one-Book mode", 422)
         get_book_for(db, user, body.book_id)
+    scoped_book = (
+        body.book_id if body.mode == QuizMode.one_book and body.lecture_id is None else None
+    )
     row = QuizSessionRow(
         user_id=user.id,
         mode=body.mode.value,
-        book_id=body.book_id if body.mode == QuizMode.one_book else None,
+        book_id=scoped_book,
+        lecture_id=body.lecture_id,
         number=1,
         status=QuizSessionStatus.active.value,
         wrong_streak_limit=SURVIVAL_WRONG if body.mode == QuizMode.survival else None,
@@ -220,7 +534,7 @@ def start(db: Session, user: UserRow, body: QuizStart) -> QuizSessionView:
     )
     db.add(row)
     db.flush()
-    _fill(db, user, row, [])
+    _fill(db, user, row, [], refresh=body.refresh)
     if not row.question_ids:
         db.rollback()
         raise AppError("NOT_ENOUGH_CONTENT", "No questions yet: add notes to your Books", 422)
@@ -234,6 +548,7 @@ def _queue_next(db: Session, row: QuizSessionRow) -> QuizSessionRow:
         user_id=row.user_id,
         mode=row.mode,
         book_id=row.book_id,
+        lecture_id=row.lecture_id,
         number=row.number + 1,
         status=QuizSessionStatus.preparing.value,
         wrong_streak_limit=row.wrong_streak_limit,
@@ -269,11 +584,11 @@ def _previous_of(db: Session, row: QuizSessionRow) -> QuizSessionRow | None:
 
 
 def prepare(db: Session, user: UserRow, row: QuizSessionRow) -> None:
-    """Fill a session that is still being prepared. Does not commit."""
+    """Fill a session that is still being prepared from cached questions only (no background AI)."""
     if row.status != QuizSessionStatus.preparing.value:
         return
     before = _previous_of(db, row)
-    _fill(db, user, row, list(before.question_ids) if before else [])
+    _fill(db, user, row, list(before.question_ids) if before else [], allow_ai=False)
     row.status = QuizSessionStatus.ready.value
 
 
@@ -287,7 +602,10 @@ def prepare_job(db: Session, user: UserRow, now: datetime) -> None:
         )
     ).all()
     for row in waiting:
-        prepare(db, user, row)
+        try:
+            prepare(db, user, row)
+        except AppError:
+            continue
     if waiting:
         db.commit()
 
@@ -382,7 +700,18 @@ def answer(db: Session, user: UserRow, session_id: int, body: QuizAnswer) -> Qui
     if body.question_id in {log.question_id for log in logs}:
         raise AppError("ALREADY_ANSWERED", "This question was answered", 409)
     question = db.get(QuestionRow, body.question_id)
-    credit = grading.grade_objective(Question.model_validate(question), body.answer)
+    if question is None:
+        raise AppError("NOT_FOUND", "Question not found", 404)
+    try:
+        credit = grading.grade_objective(Question.model_validate(question), body.answer)
+    except ValidationError:
+        # Defensive fallback for legacy malformed MC rows (e.g. 3 options saved before v2.21 fix)
+        given = body.answer.strip()
+        credit = (
+            1.0
+            if given and grading.normalize(given) == grading.normalize(question.correct_answer)
+            else 0.0
+        )
     log = record_answer(
         db,
         user,
