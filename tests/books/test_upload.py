@@ -349,3 +349,11 @@ def test_a_file_with_too_many_parts_is_refused_not_a_500(signed_in, monkeypatch)
     res = upload(signed_in, "dai.md", TWO_CHAPTERS)
     assert res.status_code == 422, res.text
     assert "too long" in res.json()["error"]["message"]
+
+
+def test_a_quote_the_browser_escaped_comes_back_in_the_name() -> None:
+    """B06: browsers send `"` in a file name as %22; a real percent sign stays."""
+    from src.books.upload import browser_name
+
+    assert browser_name("tên tệp %22lạ%22.txt") == 'tên tệp "lạ".txt'
+    assert browser_name("giảm 100%25.txt") == "giảm 100%25.txt"

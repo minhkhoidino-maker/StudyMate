@@ -69,6 +69,16 @@ MAX_COURSE_PREFACE = 40  # words before the first chapter that do not need their
 MAX_PIECES = 500  # SplitProposal holds at most this many pieces
 MERGE_FIELDS = {"quiz": "items", "flashcard": "cards", "links": "links"}
 _EXTENSION_OF = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+# Browsers send `"`, CR and LF in a file name as %22, %0D and %0A (HTML multipart form rules);
+# only these come back, so a real "100%25.pdf" keeps its name (B06).
+_BROWSER_ESCAPES = {"%22": '"', "%0D": " ", "%0A": " "}
+
+
+def browser_name(name: str) -> str:
+    """The file name the student sees, undoing the browser's escapes (A13, B06)."""
+    for code, char in _BROWSER_ESCAPES.items():
+        name = name.replace(code, char).replace(code.lower(), char)
+    return name
 
 
 # --- Reading the file ----------------------------------------------------------------------------
@@ -290,7 +300,7 @@ def upload(
 ) -> dict:
     """Turn an uploaded file into a Book, into assets of a Book, or into more of one asset (A13).
     Returns the fields of `BookUpload`."""
-    name = Path(name).name
+    name = Path(browser_name(name)).name
     file_type = files.book_file_type(name)
     data = files.checked_bytes(file_type, data)
     stem = " ".join(Path(name).stem.split())[:120] or "—"

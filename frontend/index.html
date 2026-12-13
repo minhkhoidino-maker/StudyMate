@@ -1488,15 +1488,19 @@
         const examCourse = activeCourses
           .filter(c => c.nextExamDays != null && Number(c.nextExamDays) >= 0)
           .sort((a, b) => Number(a.nextExamDays) - Number(b.nextExamDays))[0];
+        // the ticker is HTML: names the student typed are escaped; no sample text in a real account
+        const h = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
         const items = [
           nextMission
-            ? this.t(`Next up: <strong>${nextMission.title}</strong> (${nextMission.time})`, `Tiếp theo: <strong>${nextMission.title}</strong> (${nextMission.time})`)
+            ? this.t(`Next up: <strong>${h(nextMission.title)}</strong> (${nextMission.time})`, `Tiếp theo: <strong>${h(nextMission.title)}</strong> (${nextMission.time})`)
             : this.t("All missions for today are complete", "Bạn đã hoàn thành mọi nhiệm vụ hôm nay"),
           examCourse
-            ? this.t(`<strong>${examCourse.name}</strong> exam in ${examCourse.nextExamDays}d · ${examCourse.readiness || 0}% ready`, `<strong>${examCourse.name}</strong> thi sau ${examCourse.nextExamDays} ngày · Sẵn sàng ${examCourse.readiness || 0}%`)
+            ? this.t(`<strong>${h(examCourse.name)}</strong> exam in ${examCourse.nextExamDays}d · ${examCourse.readiness || 0}% ready`, `<strong>${h(examCourse.name)}</strong> thi sau ${examCourse.nextExamDays} ngày · Sẵn sàng ${examCourse.readiness || 0}%`)
             : this.t("Stay on pace with your weekly study plan", "Giữ vững nhịp độ học tập tuần này"),
-          this.t(`Today: <strong>${st.starsToday || 0} ★</strong> · ${st.streakDays ?? 12}-day streak · ${st.hoursToday || 0}h studied`, `Hôm nay: <strong>${st.starsToday || 0} ★</strong> · Chuỗi ${st.streakDays ?? 12} ngày · Đã học ${st.hoursToday || 0}h`),
-          this.t("Database Sys due soon — tomorrow's study sessions adjusted automatically", "Database Sys sắp đến hạn — lịch học từ ngày mai đã được tự động điều chỉnh"),
+          this.t(`Today: <strong>${st.starsToday || 0} ★</strong> · ${st.streakDays ?? 0}-day streak · ${st.hoursToday || 0}h studied`, `Hôm nay: <strong>${st.starsToday || 0} ★</strong> · Chuỗi ${st.streakDays ?? 0} ngày · Đã học ${st.hoursToday || 0}h`),
+          (st.planShortfalls || []).length
+            ? this.t(`<strong>${h(st.planShortfalls[0].title)}</strong> cannot be finished in time: ${st.planShortfalls[0].hours} h short`, `<strong>${h(st.planShortfalls[0].title)}</strong> không kịp hạn: thiếu ${st.planShortfalls[0].hours} giờ`)
+            : this.t("Your plan fits every deadline", "Lịch học kịp mọi hạn nộp"),
           this.t("Scroll or drag this bar to scrub · Drag any book on the 3D shelf to reorganize", "Cuộn hoặc kéo thanh này để xem lại · Kéo sách trên kệ 3D để sắp xếp vị trí")
         ];
         const html = items.map(it => `<span>${it}</span><span class="dash-ticker-sep">✦</span>`).join("");
@@ -4600,6 +4604,7 @@
     }
   };
 
+  const SHORT_VI = { Text: 'Văn bản', Quiz: 'Câu hỏi', Compare: 'So sánh', Flashcard: 'Thẻ', Image: 'Ảnh', Video: 'Video', Links: 'Liên kết' }; // B08
   const FORMAT_META = {
     text: { label: 'Text Box', labelVi: 'Khung văn bản', short: 'Text', color: '#E86F24', bg: '#FFF1E2', border: '#ECC49B', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="14" height="14" rx="2.5"/><path d="M6.5 7.5h7M6.5 10.5h7M6.5 13.5h4.5"/></svg>' },
     quiz: { label: 'Quiz / Q&A', labelVi: 'Câu hỏi / Q&A', short: 'Quiz', color: '#B45309', bg: '#FEF3C7', border: '#F2C97D', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M10 3.5v13"/><path d="M5.5 8.5c0-.9.7-1.5 1.5-1.5s1.4.6 1.4 1.3c0 .8-.7 1.1-1.2 1.5-.3.2-.4.5-.4.9"/><circle cx="6.8" cy="12.8" r="0.6" fill="currentColor"/><path d="M12.5 8.5h3M12.5 11.5h2.5"/></svg>' },
@@ -4934,7 +4939,7 @@
     arrows.forEach((ar) => {
       const p1 = pos[ar.from], p2 = pos[ar.to]; if (!p1 || !p2) return;
       const dimmed = hoverId && !(ar.from === hoverId || ar.to === hoverId), mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
-      edgesSvg += `<g opacity="${dimmed ? '0.18' : '0.92'}"><line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${ar.byAi ? '#E86F24' : '#9C7B5E'}" stroke-width="${ar.byAi ? 1.8 : 2}" ${ar.byAi ? 'stroke-dasharray="5 4"' : ''}/><rect x="${mx - 36}" y="${my - 9}" width="72" height="18" rx="9" fill="#FAF3EA" stroke="#DBC2A8"/><text x="${mx}" y="${my + 3}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#6B4226">${esc(ar.label || 'link')}</text></g>`;
+      edgesSvg += `<g opacity="${dimmed ? '0.18' : '0.92'}"><line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${ar.byAi ? '#E86F24' : '#9C7B5E'}" stroke-width="${ar.byAi ? 1.8 : 2}" ${ar.byAi ? 'stroke-dasharray="5 4"' : ''}/><rect x="${mx - 36}" y="${my - 9}" width="72" height="18" rx="9" fill="#FAF3EA" stroke="#DBC2A8"/><text x="${mx}" y="${my + 3}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#6B4226">${esc(arrowLabel(SM, ar.label || 'link'))}</text></g>`;
     });
     let nodesSvg = '';
     assets.forEach((a) => {
@@ -5043,7 +5048,7 @@
       const meta = FORMAT_META[asset.format] || FORMAT_META.text, isSelected = localState.selectedAssetId === asset.id, isLinkSrc = localState.linkMode && localState.linkFromId === asset.id;
       return `
         <div class="sm-wb-node ${isSelected ? 'selected' : ''} ${isLinkSrc ? 'link-source' : ''}" data-node-id="${esc(asset.id)}" style="left:${asset.x}px;top:${asset.y}px;">
-          <div class="sm-wb-node-head"><span class="sm-wb-fmt-badge" style="color:${meta.color};background:${meta.bg};border-color:${meta.border};"><span class="sm-wb-icon" style="width:12px;height:12px;">${meta.icon}</span>${esc(meta.short)}</span><div style="display:flex;align-items:center;gap:4px;">${asset.scheduled ? `<span class="sm-wb-icon" style="color:#2E7D4F;width:13px;height:13px;">${ICONS.calendar}</span>` : ''}${asset.protected ? `<span class="sm-wb-icon" style="color:#B45309;width:13px;height:13px;">${ICONS.lock}</span>` : ''}</div></div>
+          <div class="sm-wb-node-head"><span class="sm-wb-fmt-badge" style="color:${meta.color};background:${meta.bg};border-color:${meta.border};"><span class="sm-wb-icon" style="width:12px;height:12px;">${meta.icon}</span>${esc(tr(SM, meta.short, SHORT_VI[meta.short] || meta.short))}</span><div style="display:flex;align-items:center;gap:4px;">${asset.scheduled ? `<span class="sm-wb-icon" style="color:#2E7D4F;width:13px;height:13px;">${ICONS.calendar}</span>` : ''}${asset.protected ? `<span class="sm-wb-icon" style="color:#B45309;width:13px;height:13px;">${ICONS.lock}</span>` : ''}</div></div>
           <div class="sm-wb-node-title">${esc(asset.title)}</div>
           <div class="sm-wb-node-meta"><span>~${asset.measuredMin || 15}m • L${computeBlendedLevel(asset)}</span>${(asset.aiNotes && asset.aiNotes.length) ? `<span style="color:#C4581A;font-weight:600;">✦ ${asset.aiNotes.length} AI</span>` : ''}</div>
           <div class="sm-wb-node-foot"><button class="sm-wb-node-open" data-open-asset="${esc(asset.id)}">${esc(tr(SM, 'Open Asset', 'Mở tài nguyên'))}</button><button class="sm-wb-node-del" data-trash-asset="${esc(asset.id)}"><span class="sm-wb-icon" style="width:13px;height:13px;">${ICONS.trash}</span></button></div>
@@ -5063,27 +5068,27 @@
               <option value="" ${course ? '' : 'selected'}>${esc(tr(SM, 'No course', 'Chưa xếp môn'))}</option>
               ${courses.filter((c) => c.id !== 'c_unsorted' && (!c.archived || c.id === book.courseId)).map((c) => `<option value="${esc(c.id)}" ${course && c.id === course.id ? 'selected' : ''}>${esc((c.code ? c.code + ' · ' : '') + (c.name || ''))}</option>`).join('')}
             </select>
-            <span class="sm-wb-pill ${statusClass}">${esc(book.status || 'Active')}</span>
+            <span class="sm-wb-pill ${statusClass}">${esc(({ active: tr(SM, 'Active', 'Đang học'), done: tr(SM, 'Done', 'Đã xong'), late: tr(SM, 'Late', 'Trễ hạn') })[statusLower] || book.status)}</span>
           </div>
           <div class="sm-wb-top-right">
             <div class="sm-wb-switch" data-action="toggle-book-schedule"><span>${esc(tr(SM, 'Add to Schedule', 'Thêm vào lịch'))}</span><span class="sm-wb-switch-track ${book.scheduled ? 'on' : ''}"><span class="sm-wb-switch-thumb"></span></span></div>
             <button class="sm-wb-btn ${statusLower === 'done' ? 'sage' : ''}" data-action="mark-book-done"><span class="sm-wb-icon">${ICONS.flag}</span>${esc(statusLower === 'done' ? tr(SM, 'Book Done ★', 'Đã xong ★') : tr(SM, 'Flag: Mark Book Done', 'Đánh dấu hoàn thành'))}</button>
             <button class="sm-wb-btn" data-action="download-source"><span class="sm-wb-icon">${ICONS.file}</span><span>${esc(book.sourceFile || 'Source_Notes.pdf')}</span></button>
             <button class="sm-wb-btn" data-action="open-share"><span class="sm-wb-avatars">${membersHtml}</span><span>${esc(tr(SM, 'Share & Co-edit', 'Chia sẻ'))}</span></button>
-            <button class="sm-wb-btn" data-action="open-trash"><span class="sm-wb-icon">${ICONS.trash}</span><span>Trash (30d)${totalTrash ? ' · ' + totalTrash : ''}</span></button>
+            <button class="sm-wb-btn" data-action="open-trash"><span class="sm-wb-icon">${ICONS.trash}</span><span>${esc(tr(SM, 'Trash (30 days)', 'Thùng rác (30 ngày)'))}${totalTrash ? ' · ' + totalTrash : ''}</span></button>
           </div>
         </div>
         <div class="sm-wb-toolbar">
           <div class="sm-wb-toolbar-group">
             <div style="position:relative;"><button class="sm-wb-btn primary" data-action="toggle-create-menu"><span class="sm-wb-icon">${ICONS.plus}</span>${esc(tr(SM, 'Create Asset', 'Tạo tài nguyên'))} ▾</button>${localState.createMenuOpen ? `<div class="sm-wb-dropdown sm-pop-in">${formatMenuItems}</div>` : ''}</div>
             <button class="sm-wb-btn ${localState.linkMode ? 'active' : ''}" data-action="toggle-link-mode"><span class="sm-wb-icon">${ICONS.arrow}</span>${esc(localState.linkMode ? tr(SM, 'Linking: Click A → B', 'Đang nối: Chọn A → B') : tr(SM, 'Link Arrow', 'Nối mũi tên'))}</button>
-            <button class="sm-wb-btn" data-action="organize-a02"><span class="sm-wb-icon">${ICONS.organize}</span>Organize (A02)</button>
+            <button class="sm-wb-btn" data-action="organize-a02"><span class="sm-wb-icon">${ICONS.organize}</span>${esc(tr(SM, 'Organize', 'Sắp xếp'))}</button>
             ${hasUndo ? `<button class="sm-wb-btn sage" data-action="undo-organize"><span class="sm-wb-icon">${ICONS.undo}</span>Undo Organize</button>` : ''}
-            <button class="sm-wb-btn" data-action="refine-ai" ${noAi ? 'disabled' : ''}><span class="sm-wb-icon" style="color:#E86F24;">${ICONS.sparkle}</span>${esc(noAi ? 'Refine by AI (No-AI)' : 'Refine by AI')}</button>
-            <button class="sm-wb-btn" data-action="create-lecture"><span class="sm-wb-icon">${ICONS.lecture}</span>Create Lecture</button>
+            <button class="sm-wb-btn" data-action="refine-ai" ${noAi ? 'disabled' : ''}><span class="sm-wb-icon" style="color:#E86F24;">${ICONS.sparkle}</span>${esc(noAi ? tr(SM, 'Refine by AI (AI off)', 'AI chỉnh sửa (đang tắt AI)') : tr(SM, 'Refine by AI', 'AI chỉnh sửa'))}</button>
+            <button class="sm-wb-btn" data-action="create-lecture"><span class="sm-wb-icon">${ICONS.lecture}</span>${esc(tr(SM, 'Create Lecture', 'Tạo Bài giảng'))}</button>
           </div>
           <div class="sm-wb-toolbar-group">
-            <button class="sm-wb-btn ${localState.viewMode === 'graph' ? 'active' : ''}" data-action="toggle-view-mode"><span class="sm-wb-icon">${localState.viewMode === 'whiteboard' ? ICONS.graph : ICONS.board}</span>${localState.viewMode === 'whiteboard' ? 'Whiteboard ⇄ Graph View' : 'Graph ⇄ Whiteboard View'}</button>
+            <button class="sm-wb-btn ${localState.viewMode === 'graph' ? 'active' : ''}" data-action="toggle-view-mode"><span class="sm-wb-icon">${localState.viewMode === 'whiteboard' ? ICONS.graph : ICONS.board}</span>${esc(localState.viewMode === 'whiteboard' ? tr(SM, 'Show as graph', 'Xem dạng đồ thị') : tr(SM, 'Show as whiteboard', 'Xem dạng bảng trắng'))}</button>
           </div>
         </div>
         <div class="sm-wb-viewport" id="smWbViewport">
@@ -5200,10 +5205,14 @@
       </div>`;
   }
 
-  function renderArrowEditModal(book) {
+  // B08: arrow kinds are stored in English (the server's link kinds); shown in the student's language
+  const ARROW_VI = { prerequisite: 'tiên quyết', causes: 'dẫn đến', 'example of': 'ví dụ của', 'contrasts with': 'đối lập với', supports: 'hỗ trợ', 'builds on': 'xây trên', link: 'liên kết', related: 'liên quan', explains: 'giải thích' };
+  function arrowLabel(SM, label) { return tr(SM, label, ARROW_VI[String(label).toLowerCase()] || label); }
+
+  function renderArrowEditModal(book, SM) {
     const ar = book.arrows.find((x) => x.id === localState.editingArrowId); if (!ar) return '';
     const presets = ['prerequisite', 'causes', 'example of', 'contrasts with', 'supports'];
-    return `<div class="sm-wb-popover-backdrop"><div class="sm-wb-modal-card sm-panel-spring" style="width:360px;"><div class="sm-wb-modal-title"><span>${ar.byAi ? '✦ Suggested Arrow' : 'Edit Arrow Label'}</span><button class="sm-wb-btn ghost" data-action="close-arrow-modal">✕</button></div><input class="sm-wb-input" id="smWbArrowLabelInput" value="${esc(ar.label || '')}"/><div style="display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 12px;">${presets.map((p) => `<button class="sm-wb-btn" style="padding:3px 7px;font-size:11px;" data-arrow-preset="${p}">${p}</button>`).join('')}</div><div style="display:flex;justify-content:space-between;gap:8px;"><button class="sm-wb-btn rust" data-action="delete-arrow">Delete Arrow</button><button class="sm-wb-btn primary" data-action="save-arrow">Save Label</button></div></div></div>`;
+    return `<div class="sm-wb-popover-backdrop"><div class="sm-wb-modal-card sm-panel-spring" style="width:360px;"><div class="sm-wb-modal-title"><span>${ar.byAi ? '✦ Suggested Arrow' : 'Edit Arrow Label'}</span><button class="sm-wb-btn ghost" data-action="close-arrow-modal">✕</button></div><input class="sm-wb-input" id="smWbArrowLabelInput" value="${esc(ar.label || '')}"/><div style="display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 12px;">${presets.map((p) => `<button class="sm-wb-btn" style="padding:3px 7px;font-size:11px;" data-arrow-preset="${p}">${esc(arrowLabel(SM, p))}</button>`).join('')}</div><div style="display:flex;justify-content:space-between;gap:8px;"><button class="sm-wb-btn rust" data-action="delete-arrow">Delete Arrow</button><button class="sm-wb-btn primary" data-action="save-arrow">Save Label</button></div></div></div>`;
   }
 
   function renderShareModal(book) {
@@ -5228,6 +5237,18 @@
     container.querySelector('[data-action="open-trash"]')?.addEventListener('click', () => { localState.trashOpen = !localState.trashOpen; SM.rerender(); });
     container.querySelector('[data-action="toggle-create-menu"]')?.addEventListener('click', (e) => { e.stopPropagation(); localState.createMenuOpen = !localState.createMenuOpen; localState.fabMenuOpen = false; SM.rerender(); });
     container.querySelector('[data-action="toggle-fab"]')?.addEventListener('click', (e) => { e.stopPropagation(); localState.fabMenuOpen = !localState.fabMenuOpen; localState.createMenuOpen = false; SM.rerender(); });
+    // B08: a click outside the Create menu, Escape, or leaving the page closes it
+    if (!localState._menuCloser) {
+      localState._menuCloser = true;
+      const closeMenus = () => {
+        if (!localState.createMenuOpen && !localState.fabMenuOpen) return;
+        localState.createMenuOpen = false; localState.fabMenuOpen = false;
+        if (SM.state.activeRoute === 'whiteboard') SM.rerender();
+      };
+      document.addEventListener('click', (e) => { if (!e.target.closest('.sm-wb-dropdown, .sm-wb-fab-menu, [data-action="toggle-create-menu"], [data-action="toggle-fab"]')) closeMenus(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+      window.addEventListener('popstate', closeMenus);
+    }
     container.querySelectorAll('[data-create-format]').forEach((btn) => btn.addEventListener('click', () => createNewAsset(book, btn.getAttribute('data-create-format'), SM)));
     container.querySelectorAll('[data-action="toggle-link-mode"]').forEach((btn) => btn.addEventListener('click', () => { localState.linkMode = !localState.linkMode; localState.linkFromId = null; SM.rerender(); }));
     container.querySelector('[data-action="organize-a02"]')?.addEventListener('click', () => organizeBookAssets(book, SM));
@@ -12669,6 +12690,9 @@
     const ans = ex.answers[q.id] || {};
     const missingCertCount = ex.questions.filter(item => !(ex.answers[item.id] && ex.answers[item.id].certainty)).length;
     const canSubmit = !examState.settings.requireCertainty || missingCertCount === 0;
+    // B14: name the questions that still need a certainty, so a grey Submit is not a mystery
+    const missingNums = ex.questions.map((item, i) => (ex.answers[item.id] && ex.answers[item.id].certainty ? 0 : i + 1)).filter(Boolean);
+    const missingList = missingNums.length > 8 ? missingNums.slice(0, 8).join(', ') + '…' : missingNums.join(', ');
     const isNoAi = !!(SM && SM.state && SM.state.noAiMode);
 
     let inputHtml = '';
@@ -12760,6 +12784,9 @@
           </div>
         </div>
 
+        ${!canSubmit ? `<p id="sm-exam-submit-why" role="status" style="margin:12px 0 0;font-size:12px;color:#B45309;">${esc(t(SM,
+          'To submit, choose how sure you are for every question. Still missing: ' + missingList + '.',
+          'Để nộp bài, hãy chọn độ chắc chắn cho mọi câu. Còn thiếu câu: ' + missingList + '.'))}</p>` : ''}
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:14px;">
           <div style="display:flex;gap:8px;">
             <button type="button" class="sm-exam-btn secondary" id="sm-exam-prev" ${examState.currentQIdx === 0 ? 'disabled' : ''}>← ${esc(t(SM, 'Prev', 'Trước'))}</button>
@@ -12771,7 +12798,7 @@
                 ${esc(t(SM, 'Mark ' + missingCertCount + " unset as 'Don't know'", 'Đánh dấu ' + missingCertCount + " câu là 'Không biết'"))}
               </button>
             ` : ''}
-            <button type="button" class="sm-exam-btn sage" id="sm-exam-submit" ${!canSubmit ? 'disabled' : ''}>
+            <button type="button" class="sm-exam-btn sage" id="sm-exam-submit" ${!canSubmit ? 'disabled aria-describedby="sm-exam-submit-why"' : ''}>
               ${ICONS.check} ${esc(t(SM, 'Submit & Grade (Rules First A16)', 'Nộp Bài & Chấm Quy Tắc (A16)'))}
             </button>
           </div>

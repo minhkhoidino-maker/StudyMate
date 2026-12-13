@@ -379,6 +379,24 @@
 
   const KIND = { task: 'task', book: 'book', review: 'review', lecture: 'lecture', cards: 'review', lesson: 'lecture' };
 
+  // B22: the planner writes its reason in English ("deadline in 1 days, normal priority, 2.0 h
+  // left"); the student reads it in their language, with the right plural.
+  function reasonText(reason) {
+    const r = String(reason || '');
+    const m = r.match(/^(?:deadline in (\d+) days?, (\w+) priority|no deadline, after the other work), ([\d.]+) h left$/);
+    if (!m) return r;
+    const days = m[1] == null ? null : Number(m[1]);
+    const hours = Number(m[3]);
+    const pr = { low: ['low', 'thấp'], normal: ['normal', 'bình thường'], high: ['high', 'cao'] }[m[2]] || [m[2], m[2]];
+    const h = (n) => (n < 0.1 ? tr('under 0.1 h', 'dưới 0,1 giờ') : tr(n.toFixed(1) + ' h', String(n.toFixed(1)).replace('.', ',') + ' giờ'));
+    if (days == null) return tr(`No deadline, after the other work; ${h(hours)} left`, `Không có hạn, làm sau các việc khác; còn ${h(hours)}`);
+    const when =
+      days === 0
+        ? tr('Due today', 'Hạn hôm nay')
+        : tr(`Due in ${days} day${days === 1 ? '' : 's'}`, `Còn ${days} ngày đến hạn`);
+    return tr(`${when}, ${pr[0]} priority, ${h(hours)} left`, `${when}, ưu tiên ${pr[1]}, còn ${h(hours)}`);
+  }
+
   function mapMission(s, tasks, books) {
     const task = tasks.find((t) => t.id === s.task_id);
     const book = books.find((b) => b.id === sid(s.book_id || (task && task.book_id)));
@@ -396,7 +414,7 @@
       bookId: book ? book.id : null,
       taskId: sid(s.task_id),
       kind: KIND[s.kind] || 'task',
-      reason: s.reason || '',
+      reason: reasonText(s.reason),
       status: s.status === 'done' ? 'done' : s.status === 'missed' ? 'missed' : 'pending',
       locked: s.locked,
       date: s.on_date,
@@ -831,7 +849,7 @@
         title: m ? m.title : tr('Study session', 'Phiên học'),
         room: '',
         score: s.score == null ? 80 : Math.round(s.score <= 1 ? s.score * 100 : s.score),
-        rules: [s.reason || tr('Planned by StudyMate', 'StudyMate xếp')]
+        rules: [reasonText(s.reason) || tr('Planned by StudyMate', 'StudyMate xếp')]
           .concat((s.rules_broken || []).includes('rest_time') ? [tr('Uses rest time to make the deadline', 'Dùng giờ nghỉ để kịp hạn')] : [])
           .concat(s.locked ? [tr('Locked', 'Đã khóa')] : []),
         inRest: (s.rules_broken || []).includes('rest_time'),
