@@ -4284,7 +4284,7 @@
             </div>
             <div class="sm-book-card-foot">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="sm-dash-pill">${ICONS.star} ${Number(b.starsTotal) || 0}</span>${b.scheduled ? `<span class="sm-dash-pill sage">${ICONS.calendar} ${tr(SM, 'Scheduled', 'Đã xếp lịch')}</span>` : ''}</div>
-              <button type="button" class="sm-dash-btn-sm" data-open-spread="${esc(b.id)}">${tr(SM, 'Details', 'Chi tiết')}</button>
+              <div style="display:flex;gap:6px;"><button type="button" class="sm-dash-btn-sm" data-open-spread="${esc(b.id)}">${tr(SM, 'Details', 'Chi tiết')}</button><button type="button" class="sm-dash-btn-sm" data-book-delete="${esc(b.id)}" style="color:#A33A1A;" aria-label="${esc(tr(SM, 'Delete this Book', 'Xóa Sổ này'))}" title="${esc(tr(SM, 'Delete this Book', 'Xóa Sổ này'))}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button></div>
             </div>
             <div style="margin-top:10px;display:flex;align-items:center;gap:8px;">
               <span style="font-size:12px;color:#825D42;white-space:nowrap;">${tr(SM, 'Course', 'Môn')}:</span>
@@ -4420,6 +4420,8 @@
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <span class="sm-dash-pill">${ICONS.book} ${courseBooks.length} ${tr(SM, 'Books', 'Sổ')}</span>
                 <span class="sm-dash-pill amber">${courseTasks.filter(function (t) { return !t.done; }).length} ${tr(SM, 'Open Tasks', 'Bài tập mở')}</span>
+                ${activeCourse.id !== 'c_unsorted' ? `<button type="button" class="sm-dash-btn-sm" data-crs-archive title="${esc(tr(SM, 'Hide this course; Show Archived brings it back', 'Cất môn này đi; bấm Hiện đã lưu trữ để xem lại'))}">${ICONS.archive} ${activeCourse.archived ? tr(SM, 'Unarchive', 'Bỏ lưu trữ') : tr(SM, 'Archive', 'Lưu trữ')}</button>
+                <button type="button" class="sm-dash-btn-sm" data-crs-delete style="color:#A33A1A;" title="${esc(tr(SM, 'Delete this course', 'Xóa môn này'))}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg> ${tr(SM, 'Delete', 'Xóa môn')}</button>` : ''}
               </div>
             </div>
             <div class="sm-crs-tabs" role="tablist">
@@ -4453,6 +4455,41 @@
       btn.addEventListener('click', function () { SM.state.activeCourseId = btn.getAttribute('data-select-course'); safeRerender(SM); });
     });
     container.querySelector('[data-crs-toggle-archived]')?.addEventListener('click', function () { uiState.showArchived = !uiState.showArchived; renderCourses(container, SM); });
+    container.querySelector('[data-crs-archive]')?.addEventListener('click', function () {
+      if (!activeCourse) return;
+      activeCourse.archived = !activeCourse.archived;
+      if (activeCourse.archived) uiState.showArchived = uiState.showArchived || false;
+      if (window.SMApi && window.SMApi.live) window.SMApi.save.courseUpdate(activeCourse.id, { archived: activeCourse.archived });
+      safeNotify(SM, activeCourse.archived ? tr(SM, 'Archived "' + activeCourse.name + '". Press Show Archived to see it again.', 'Đã lưu trữ "' + activeCourse.name + '". Bấm Hiện đã lưu trữ để xem lại.') : tr(SM, 'Course is active again.', 'Môn đã hoạt động lại.'), 'success');
+      if (activeCourse.archived && !uiState.showArchived) { const next = (SM.state.courses || []).find(function (c) { return !c.archived && c.id !== activeCourse.id; }); SM.state.activeCourseId = next ? next.id : null; }
+      safeRerender(SM);
+    });
+    container.querySelector('[data-crs-delete]')?.addEventListener('click', function () {
+      if (!activeCourse) return;
+      const nBooks = courseBooks.length;
+      const msg = tr(SM, 'Delete the course "' + activeCourse.name + '"?\n\nIts ' + nBooks + ' Book(s) and lectures move to Unsorted (nothing is lost). Its tasks, deadlines and class times are deleted. This cannot be undone.', 'Xóa môn "' + activeCourse.name + '"?\n\n' + nBooks + ' Sổ và các bài giảng của môn sẽ chuyển sang Chưa phân loại (không mất tài liệu). Bài tập, hạn nộp và giờ lớp của môn sẽ bị xóa. Không hoàn tác được.');
+      if (!window.confirm(msg)) return;
+      const gone = activeCourse;
+      if (window.SMApi && window.SMApi.live) { window.SMApi.save.courseDelete(gone.id, gone.name); return; }
+      (SM.state.books || []).forEach(function (b) { if (b.courseId === gone.id) b.courseId = 'c_unsorted'; });
+      SM.state.courses = (SM.state.courses || []).filter(function (c) { return c.id !== gone.id; });
+      const next = SM.state.courses.find(function (c) { return !c.archived && c.id !== 'c_unsorted'; });
+      SM.state.activeCourseId = next ? next.id : null;
+      safeNotify(SM, tr(SM, 'Deleted "' + gone.name + '".', 'Đã xóa môn "' + gone.name + '".'), 'success');
+      safeRerender(SM);
+    });
+    container.querySelectorAll('[data-book-delete]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const book = (SM.state.books || []).find(function (x) { return x.id === btn.getAttribute('data-book-delete'); });
+        if (!book) return;
+        if (!window.confirm(tr(SM, 'Delete the Book "' + book.title + '" and its assets?', 'Xóa Sổ "' + book.title + '" cùng các tài nguyên trong đó?'))) return;
+        if (window.SMApi && window.SMApi.live) { window.SMApi.save.bookDelete(book.id, book.title); return; }
+        SM.state.books = (SM.state.books || []).filter(function (x) { return x.id !== book.id; });
+        safeNotify(SM, tr(SM, 'Deleted "' + book.title + '".', 'Đã xóa "' + book.title + '".'), 'success');
+        safeRerender(SM);
+      });
+    });
     container.querySelector('[data-crs-import-tt]')?.addEventListener('click', function () { openTimetableModal(SM); });
     container.querySelector('[data-crs-add-first]')?.addEventListener('click', function () { openTimetableModal(SM); });
     (function bindCourseRename() {
@@ -4487,7 +4524,7 @@
       btn.addEventListener('click', function () { openIngestModal(null, null, SM, { courseId: activeCourse ? activeCourse.id : 'c_unsorted' }); });
     });
     container.querySelectorAll('[data-open-wb]').forEach(function (card) {
-      card.addEventListener('click', function (e) { if (e.target.closest('[data-open-spread]') || e.target.closest('[data-book-course]')) return; if (typeof SM.openWhiteboard === 'function') SM.openWhiteboard(card.getAttribute('data-open-wb')); });
+      card.addEventListener('click', function (e) { if (e.target.closest('[data-open-spread]') || e.target.closest('[data-book-course]') || e.target.closest('[data-book-delete]')) return; if (typeof SM.openWhiteboard === 'function') SM.openWhiteboard(card.getAttribute('data-open-wb')); });
     });
     container.querySelectorAll('[data-book-course]').forEach(function (sel) {
       sel.addEventListener('change', function () {
@@ -5487,6 +5524,10 @@
     calDayIdx: 2,               // 0=Mon .. 6=Sun (default Wed)
     showRescueDetails: false,
     importModalOpen: false,
+    restModalOpen: false,
+    restDraft: null,
+    createModalOpen: false,
+    createDraft: null,
     nudgeStatus: 'open',        // 'open' | 'applied' | 'dismissed'
     selectedCalId: null,
     pulledForwardCount: 0,
@@ -5518,6 +5559,8 @@
       longBreakMin: 20,
       classBufferHours: 2,
       weeklyRestDay: 'Sunday',
+      restWeekdays: [6],
+      restDates: [],
       spareRoomPct: 20
     },
     lockedSessions: {
@@ -6641,8 +6684,8 @@
           </button>
         </div>
         <div class="sm-sch-controls">
-          <button class="sm-sch-btn ${isRest ? 'sage' : ''}" data-act="toggle-rest" title="Toggle Rest Day Mode">
-            ${ICONS.moon} ${esc(t(SM, 'Rest Day Mode', 'Chế độ Ngày nghỉ'))}: <strong>${isRest ? 'ON' : 'OFF'}</strong>
+          <button class="sm-sch-btn ${isRest ? 'sage' : ''}" data-act="open-rest" title="${esc(t(SM, 'Choose your rest days before the plan is made', 'Chọn ngày nghỉ trước khi xếp lịch'))}">
+            ${ICONS.moon} ${esc(t(SM, 'Rest days', 'Ngày nghỉ'))}: <strong>${esc(restDaysLabel(SM))}</strong>
           </button>
           <button class="sm-sch-btn ${ui.showRescueDetails ? 'active' : ''}" data-act="toggle-rescue">
             ${ICONS.shield} ${esc(t(SM, 'Deadline Rescue', 'Cứu Deadline'))}
@@ -6946,6 +6989,7 @@
     const events = getAllCalEvents();
     const restDayMap = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
     const restDayIdx = restDayMap[ui.settings.weeklyRestDay] != null ? restDayMap[ui.settings.weeklyRestDay] : 6;
+    const restSet = new Set(Array.isArray(ui.settings.restWeekdays) ? ui.settings.restWeekdays : [restDayIdx]);
 
     const hours = [];
     for (let h = 8; h <= 21; h++) hours.push(h);
@@ -6957,7 +7001,7 @@
       for (let d = 1; d <= 28; d++) {
         const dow = (d - 1) % 7;
         const isToday = d === 10;
-        const isRest = dow === restDayIdx;
+        const isRest = restSet.has(dow);
         const dayEvs = events.filter((e) => e.day === dow && e.kind !== 'buffer').slice(0, 3);
         cells.push(`
           <div class="sm-sch-month-cell ${isToday ? 'is-today' : ''} ${isRest ? 'is-rest' : ''}" data-month-dow="${dow}">
@@ -6985,8 +7029,8 @@
       const isDayMode = ui.calView === 'day';
 
       const headerCols = visibleDays.map((dIdx) => {
-        const isToday = dIdx === 2;
-        const isRest = dIdx === restDayIdx;
+        const isToday = dIdx === todayIdx();
+        const isRest = restSet.has(dIdx);
         return `
           <div class="sm-sch-day-hdr ${isToday ? 'is-today' : ''}" data-act="cal-pick-day" data-day="${dIdx}">
             ${esc(t(SM, daysEn[dIdx], daysVi[dIdx]))} ${isToday ? '•' : ''} ${isRest ? `(${esc(t(SM, 'Rest', 'Nghỉ'))})` : ''}
@@ -6995,7 +7039,7 @@
       }).join('');
 
       const dayColsHtml = visibleDays.map((dIdx) => {
-        const isRest = dIdx === restDayIdx;
+        const isRest = restSet.has(dIdx);
         const dayEvs = events.filter((e) => e.day === dIdx);
 
         // Automatic rest windows: 11:00-13:00 (top: 3*44=132px, h: 88px) and 17:00-19:00 (top: 9*44=396px, h: 88px)
@@ -7076,6 +7120,8 @@
                 <button class="sm-sch-btn sm ${locked ? 'active' : ''}" data-act="cal-lock" data-id="${esc(selEv.id)}">
                   ${locked ? ICONS.lock : ICONS.unlock} ${esc(locked ? t(SM, 'Locked Fixed', 'Đã khóa cố định') : t(SM, 'Lock Fixed', 'Khóa cố định'))}
                 </button>
+                ${selEv._slotId ? `<button class="sm-sch-btn sm" data-act="cal-del-slot" data-id="${esc(selEv.id)}" style="color:#A33A1A;">${esc(t(SM, 'Delete this time', 'Xóa giờ này'))}</button>` : ''}
+                ${selEv._sid ? `<button class="sm-sch-btn sm" data-act="cal-del-session" data-id="${esc(selEv.id)}" style="color:#A33A1A;">${esc(t(SM, 'Delete session', 'Xóa phiên'))}</button>` : ''}
                 <button class="sm-sch-btn sm" data-act="cal-close-inspector">✕</button>
               </div>
             </div>
@@ -7090,6 +7136,10 @@
           <button class="sm-sch-tab ${ui.calView === 'day' ? 'active' : ''}" data-act="cal-view-day">${esc(t(SM, 'Day', 'Ngày'))}</button>
           <button class="sm-sch-tab ${ui.calView === 'month' ? 'active' : ''}" data-act="cal-view-month">${esc(t(SM, 'Month', 'Tháng'))}</button>
         </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="sm-sch-btn sm primary" data-act="open-create">${ICONS.plus || '+'} ${esc(t(SM, 'Create', 'Tạo'))}</button>
+          <button class="sm-sch-btn sm" data-act="make-plan" title="${esc(t(SM, 'Fill your free time with study sessions', 'Xếp phiên học vào giờ rảnh'))}">${ICONS.calendar} ${esc(t(SM, 'Make plan', 'Xếp lịch'))}</button>
+        </div>
         <div class="sm-sch-cal-legend">
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#EDE2D5;border:1px solid #BFA084;"></span>${esc(t(SM, 'Class', 'Lớp học'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FEF3C7;border:1.5px solid #B45309;"></span>${esc(t(SM, 'Exam on Class', 'Thi trong tiết'))}</span>
@@ -7100,6 +7150,89 @@
       </div>
       ${gridHtml}
       ${inspectorHtml}
+    `;
+  }
+
+  const DAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const DAY_SHORT_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+  function restDaysLabel(SM) {
+    const days = (ui.settings.restWeekdays || []).slice().sort();
+    const names = days.map((d) => t(SM, DAY_SHORT_EN[d], DAY_SHORT_VI[d]));
+    const n = (ui.settings.restDates || []).length;
+    if (n) names.push(t(SM, '+' + n + ' date' + (n > 1 ? 's' : ''), '+' + n + ' ngày'));
+    return names.length ? names.join(', ') : t(SM, 'none', 'chưa chọn');
+  }
+  function todayIdx() {
+    return (window.SMApi && window.SMApi.live) ? (new Date().getDay() + 6) % 7 : 2;
+  }
+
+  /** Rest days are chosen before the plan: weekly days and single dates (R6). */
+  function renderRestModal(SM) {
+    if (!ui.restModalOpen || !ui.restDraft) return '';
+    const d = ui.restDraft;
+    return `
+      <div class="sm-sch-modal-backdrop" data-modal-backdrop="rest">
+        <div class="sm-sch-modal" role="dialog" aria-modal="true" aria-label="${esc(t(SM, 'Rest days', 'Ngày nghỉ'))}">
+          <div class="sm-sch-section-head">
+            <h3 class="sm-sch-heading" style="font-size:17px;">${ICONS.moon} ${esc(t(SM, 'Rest days', 'Ngày nghỉ'))}</h3>
+            <button class="sm-sch-btn sm" data-act="rest-close" aria-label="${esc(t(SM, 'Close', 'Đóng'))}">✕</button>
+          </div>
+          <p style="margin:0 0 12px 0;color:#6B4226;font-size:12.5px;">${esc(t(SM, 'Choose them before the plan is made. StudyMate puts no study session on these days; deadlines and exams still show, and your streak is safe. On a rest day you can still press "Study today".', 'Chọn trước khi xếp lịch. StudyMate sẽ không xếp phiên học vào những ngày này; hạn nộp và lịch thi vẫn hiện, chuỗi ngày học không bị mất. Đến ngày nghỉ mà muốn học, bấm "Học hôm nay".'))}</p>
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">${esc(t(SM, 'Every week', 'Hằng tuần'))}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
+            ${DAY_SHORT_VI.map((_, i) => `<button type="button" class="sm-sch-btn sm ${d.weekdays.includes(i) ? 'sage' : ''}" data-act="rest-day" data-day="${i}" aria-pressed="${d.weekdays.includes(i)}">${esc(t(SM, DAY_SHORT_EN[i], DAY_SHORT_VI[i]))}</button>`).join('')}
+          </div>
+          <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;">${esc(t(SM, 'Single dates (holidays, trips)', 'Ngày riêng (lễ, đi chơi)'))}</div>
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+            <input type="date" class="sm-sch-select" data-rest-date-input style="max-width:180px;" aria-label="${esc(t(SM, 'Date', 'Ngày'))}" />
+            <button type="button" class="sm-sch-btn sm" data-act="rest-add-date">${ICONS.plus || '+'} ${esc(t(SM, 'Add', 'Thêm'))}</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
+            ${d.dates.length ? d.dates.slice().sort().map((x) => `<span class="sm-sch-chip">${esc(x)} <button type="button" class="sm-sch-btn sm" style="padding:0 6px;" data-act="rest-del-date" data-date="${esc(x)}" aria-label="${esc(t(SM, 'Remove', 'Bỏ'))}">✕</button></span>`).join('') : `<span class="sm-sch-sub">${esc(t(SM, 'No single dates.', 'Chưa có ngày riêng.'))}</span>`}
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="sm-sch-btn" data-act="rest-close">${esc(t(SM, 'Cancel', 'Hủy'))}</button>
+            <button class="sm-sch-btn primary" data-act="rest-save">${esc(t(SM, 'Save & replan', 'Lưu & xếp lại lịch'))}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /** "+ Create": a class, a busy time or a study session for a task. */
+  function renderCreateModal(SM) {
+    if (!ui.createModalOpen || !ui.createDraft) return '';
+    const d = ui.createDraft;
+    const live = window.SMApi && window.SMApi.live;
+    const courses = (SM.state.courses || []).filter((c) => !c.archived && c.id !== 'c_unsorted');
+    const tasks = live ? (window.SMApi._tasks || []).filter((x) => x.status !== 'done') : (SM.state.tasks || []);
+    const field = (label, html) => `<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6B4226;">${esc(label)}${html}</label>`;
+    const sel = (name, opts, value) => `<select class="sm-sch-select" data-create-field="${name}">${opts.map((o) => `<option value="${esc(o[0])}" ${String(o[0]) === String(value) ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+    return `
+      <div class="sm-sch-modal-backdrop" data-modal-backdrop="create">
+        <div class="sm-sch-modal" role="dialog" aria-modal="true" aria-label="${esc(t(SM, 'Create', 'Tạo'))}">
+          <div class="sm-sch-section-head">
+            <h3 class="sm-sch-heading" style="font-size:17px;">${esc(t(SM, 'Add to the calendar', 'Thêm vào lịch'))}</h3>
+            <button class="sm-sch-btn sm" data-act="create-close" aria-label="${esc(t(SM, 'Close', 'Đóng'))}">✕</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+            ${field(t(SM, 'What', 'Loại'), sel('kind', [['class', t(SM, 'Class (timetable)', 'Lớp học (thời khóa biểu)')], ['busy', t(SM, 'Busy time', 'Giờ bận')], ['session', t(SM, 'Study session for a task', 'Phiên học cho bài tập')]], d.kind))}
+            ${d.kind === 'session'
+              ? field(t(SM, 'Date', 'Ngày'), `<input type="date" class="sm-sch-select" data-create-field="date" value="${esc(d.date)}" />`)
+              : field(t(SM, 'Day', 'Thứ'), sel('weekday', DAY_SHORT_VI.map((v, i) => [i, t(SM, DAY_SHORT_EN[i], v)]), d.weekday))}
+            ${field(t(SM, 'Start', 'Bắt đầu'), `<input type="time" class="sm-sch-select" data-create-field="start" value="${esc(d.start)}" />`)}
+            ${field(t(SM, 'End', 'Kết thúc'), `<input type="time" class="sm-sch-select" data-create-field="end" value="${esc(d.end)}" />`)}
+            ${d.kind === 'class' ? field(t(SM, 'Course', 'Môn'), sel('courseId', [['', t(SM, '— none —', '— không chọn —')]].concat(courses.map((c) => [c.id, (c.code ? c.code + ' · ' : '') + c.name])), d.courseId)) : ''}
+            ${d.kind !== 'session' ? field(d.kind === 'class' ? t(SM, 'Room (optional)', 'Phòng (không bắt buộc)') : t(SM, 'Reason (optional)', 'Lý do (không bắt buộc)'), `<input type="text" maxlength="120" class="sm-sch-select" data-create-field="label" value="${esc(d.label)}" />`) : ''}
+            ${d.kind === 'session' ? field(t(SM, 'Task', 'Bài tập'), tasks.length ? sel('taskId', tasks.map((x) => [x.id, x.title]), d.taskId) : `<span class="sm-sch-sub">${esc(t(SM, 'Add a task in Courses first.', 'Hãy thêm bài tập ở trang Môn học trước.'))}</span>`) : ''}
+          </div>
+          ${d.kind !== 'session' ? `<p class="sm-sch-sub" style="margin:0 0 12px 0;">${esc(t(SM, 'Repeats every week. Study sessions are never placed on top of it.', 'Lặp lại mỗi tuần. Lịch sẽ không xếp phiên học đè lên giờ này.'))}</p>` : ''}
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="sm-sch-btn" data-act="create-close">${esc(t(SM, 'Cancel', 'Hủy'))}</button>
+            <button class="sm-sch-btn primary" data-act="create-save">${esc(t(SM, 'Save', 'Lưu'))}</button>
+          </div>
+        </div>
+      </div>
     `;
   }
 
@@ -7151,6 +7284,8 @@
         ${renderReplanBanner(SM)}
         <div data-sch-tab-body>${ui.activeTab === 'today' ? renderTodayTab(SM) : renderCalendarTab(SM)}</div>
         ${renderImportModal(SM)}
+        ${renderRestModal(SM)}
+        ${renderCreateModal(SM)}
       </div>
     `;
 
@@ -7179,6 +7314,22 @@
     ui.prevTimerMode = ui.timer.mode;
     ui.prevImportOpen = ui.importModalOpen;
 
+    container.oninput = function (e) {
+      const el = e.target.closest('[data-create-field]');
+      if (!el || !ui.createDraft) return;
+      const key = el.getAttribute('data-create-field');
+      ui.createDraft[key] = el.value;
+      if (key === 'kind') render(container, SM);
+    };
+    container.onchange = container.oninput;
+    container.onmousedown = function (e) {
+      const bd = e.target.closest('[data-modal-backdrop]');
+      if (bd && e.target === bd) {
+        if (bd.getAttribute('data-modal-backdrop') === 'rest') ui.restModalOpen = false;
+        else ui.createModalOpen = false;
+        render(container, SM);
+      }
+    };
     // Delegated click handler
     container.onclick = function (e) {
       if (ui._justDragged) {
@@ -7197,6 +7348,92 @@
       }
       if (act === 'tab-calendar') {
         ui.activeTab = 'calendar';
+        render(container, SM);
+        return;
+      }
+      if (act === 'open-rest') {
+        ui.restDraft = { weekdays: (ui.settings.restWeekdays || []).slice(), dates: (ui.settings.restDates || []).slice() };
+        ui.restModalOpen = true;
+        render(container, SM);
+        return;
+      }
+      if (act === 'rest-close') { ui.restModalOpen = false; render(container, SM); return; }
+      if (act === 'rest-day') {
+        const day = Number(btn.getAttribute('data-day'));
+        const w = ui.restDraft.weekdays;
+        ui.restDraft.weekdays = w.includes(day) ? w.filter((x) => x !== day) : w.concat([day]);
+        render(container, SM);
+        return;
+      }
+      if (act === 'rest-add-date') {
+        const input = container.querySelector('[data-rest-date-input]');
+        const v = input && input.value;
+        if (v && !ui.restDraft.dates.includes(v)) ui.restDraft.dates.push(v);
+        render(container, SM);
+        return;
+      }
+      if (act === 'rest-del-date') {
+        const v = btn.getAttribute('data-date');
+        ui.restDraft.dates = ui.restDraft.dates.filter((x) => x !== v);
+        render(container, SM);
+        return;
+      }
+      if (act === 'rest-save') {
+        const draft = ui.restDraft;
+        ui.restModalOpen = false;
+        ui.settings.restWeekdays = draft.weekdays.slice().sort();
+        ui.settings.restDates = draft.dates.slice().sort();
+        if (window.SMApi && window.SMApi.live) {
+          window.SMApi.save.prefs({ rest_weekdays: ui.settings.restWeekdays, rest_dates: ui.settings.restDates }, t(SM, 'Rest days saved. The plan skips them from now on.', 'Đã lưu ngày nghỉ. Lịch học sẽ bỏ qua những ngày này.'));
+        } else {
+          SM.state.isRestDay = ui.settings.restWeekdays.includes(todayIdx());
+          SM.notify(t(SM, 'Rest days saved: ' + restDaysLabel(SM) + '.', 'Đã lưu ngày nghỉ: ' + restDaysLabel(SM) + '.'), 'schedule');
+        }
+        render(container, SM);
+        return;
+      }
+      if (act === 'open-create') {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        ui.createDraft = { kind: 'class', weekday: todayIdx(), date: now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()), start: '08:00', end: '09:30', courseId: SM.state.activeCourseId && SM.state.activeCourseId !== 'c_unsorted' ? SM.state.activeCourseId : '', label: '', taskId: '' };
+        ui.createModalOpen = true;
+        render(container, SM);
+        return;
+      }
+      if (act === 'create-close') { ui.createModalOpen = false; render(container, SM); return; }
+      if (act === 'create-save') {
+        const d = ui.createDraft;
+        if (!d.start || !d.end || d.end <= d.start) { SM.notify(t(SM, 'The end must be after the start.', 'Giờ kết thúc phải sau giờ bắt đầu.'), 'schedule'); return; }
+        if (window.SMApi && window.SMApi.live) {
+          if (d.kind === 'session' && !d.taskId) { SM.notify(t(SM, 'Pick a task first.', 'Hãy chọn một bài tập.'), 'schedule'); return; }
+          ui.createModalOpen = false;
+          window.SMApi.calendarCreate(d).then(() => render(container, SM));
+          render(container, SM);
+          return;
+        }
+        const [sh, sm] = d.start.split(':').map(Number);
+        const [eh, em] = d.end.split(':').map(Number);
+        const course = d.courseId ? getCourse(SM, d.courseId) : null;
+        ui.importedClasses.push({ id: 'cal-new-' + Date.now(), day: Number(d.weekday) || 0, start: sh + sm / 60, dur: (eh + em / 60) - (sh + sm / 60), kind: 'class', courseId: d.courseId || null, title: d.kind === 'busy' ? (d.label || t(SM, 'Busy', 'Bận')) : (course ? course.name : t(SM, 'Class', 'Lớp học')), room: d.kind === 'class' ? d.label : '', score: 100, rules: [t(SM, 'Added by you', 'Bạn thêm')] });
+        ui.createModalOpen = false;
+        render(container, SM);
+        return;
+      }
+      if (act === 'make-plan') {
+        if (window.SMApi && window.SMApi.live) { window.SMApi.makePlan().then(() => render(container, SM)); return; }
+        SM.notify(t(SM, 'Plan made from your free time.', 'Đã xếp lịch vào giờ rảnh.'), 'schedule');
+        return;
+      }
+      if (act === 'cal-del-slot' || act === 'cal-del-session') {
+        const ev = getAllCalEvents().find((x) => x.id === id);
+        if (!ev) return;
+        if (!window.confirm(t(SM, 'Delete "' + ev.title + '"?', 'Xóa "' + ev.title + '"?'))) return;
+        ui.selectedCalId = null;
+        if (window.SMApi && window.SMApi.live) {
+          (act === 'cal-del-slot' ? window.SMApi.deleteSlot(ev._slotId) : window.SMApi.deleteSession(ev._sid)).then(() => render(container, SM));
+          return;
+        }
+        ui.importedClasses = ui.importedClasses.filter((x) => x.id !== id);
         render(container, SM);
         return;
       }
@@ -7731,12 +7968,10 @@
 
         <div class="sm-sch-set-group">
           <div class="sm-sch-set-label">
-            <span>${esc(t(SM, 'Weekly Rest Day', 'Ngày nghỉ hàng tuần'))}</span>
-            <strong>${esc(s.weeklyRestDay)}</strong>
+            <span>${esc(t(SM, 'Rest days', 'Ngày nghỉ'))}</span>
+            <strong>${esc(restDaysLabel(SM))}</strong>
           </div>
-          <select class="sm-sch-select" data-set="weeklyRestDay">
-            ${restDays.map((d) => `<option value="${d}" ${s.weeklyRestDay === d ? 'selected' : ''}>${d}</option>`).join('')}
-          </select>
+          <button type="button" class="sm-sch-btn sm" data-open-rest-from-drawer>${esc(t(SM, 'Choose rest days…', 'Chọn ngày nghỉ…'))}</button>
         </div>
 
         <div class="sm-sch-set-group">
@@ -7759,6 +7994,11 @@
         val = Number(val);
       }
       ui.settings[key] = val;
+      if (window.SMApi && window.SMApi.live) {
+        window.SMApi.saveScheduleSetting(key, val);
+        renderSettings(drawerEl, SM);
+        return;
+      }
       ui.replanNotice = {
         en: `Planner setting updated (${key}: ${val}). Auto-replanned schedule from tomorrow onward (R44).`,
         vi: `Đã cập nhật cài đặt lịch (${key}: ${val}). Tự động xếp lại từ ngày mai (R44).`
@@ -7767,12 +8007,20 @@
       renderSettings(drawerEl, SM);
       SM.rerender();
     };
+    drawerEl.onclick = function (e) {
+      if (!e.target.closest('[data-open-rest-from-drawer]')) return;
+      ui.activeTab = ui.activeTab || 'today';
+      ui.restDraft = { weekdays: (ui.settings.restWeekdays || []).slice(), dates: (ui.settings.restDates || []).slice() };
+      ui.restModalOpen = true;
+      if (SM.state.activeRoute !== 'schedule') SM.navigate('schedule'); else SM.rerender();
+    };
   }
 
   window.SM_MODULES.schedule = {
     css,
     render,
-    renderSettings
+    renderSettings,
+    ui
   };
 })();
 

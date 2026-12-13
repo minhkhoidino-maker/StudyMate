@@ -641,12 +641,24 @@ def test_default_free_week_when_nothing_saved() -> None:
     assert all(s.id < 0 for s in slots)  # never stored
 
 
-def test_saved_weekly_slot_turns_the_default_off() -> None:
+def test_saved_weekly_free_slot_turns_the_default_off() -> None:
+    from src.models.schemas import FreeSlot, SlotKind
+    from src.planner.scheduler import with_default_free
+
+    free = FreeSlot(id=1, user_id=7, kind=SlotKind.free, weekday=0, start="08:00", end="10:00")
+    assert with_default_free([free], user_id=7) == [free]
+
+
+def test_a_class_or_busy_time_keeps_the_default_week() -> None:
     from src.models.schemas import FreeSlot, SlotKind
     from src.planner.scheduler import with_default_free
 
     busy = FreeSlot(id=1, user_id=7, kind=SlotKind.busy, weekday=0, start="08:00", end="10:00")
-    assert with_default_free([busy], user_id=7) == [busy]
+    lesson = FreeSlot(
+        id=2, user_id=7, kind=SlotKind.class_time, weekday=1, start="07:30", end="09:30"
+    )
+    slots = with_default_free([busy, lesson], user_id=7)
+    assert len(slots) == 9 and busy in slots and lesson in slots
 
 
 def test_random_plans_never_pass_a_deadline():

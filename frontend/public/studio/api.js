@@ -33,6 +33,7 @@
       const err = new Error(msg);
       err.status = res.status;
       err.code = data && data.error && data.error.code;
+      err.details = data && data.error && data.error.details;
       throw err;
     }
     return data;
@@ -70,6 +71,26 @@
     if (sm && sm._showToast) sm._showToast(text, !!star);
   }
   api.toast = toast;
+  /** A short note with an "Undo" button, for actions that can be taken back (Book to the trash). */
+  function undoToast(text, onUndo) {
+    const old = document.getElementById('smUndoToast');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.id = 'smUndoToast';
+    box.setAttribute('role', 'status');
+    box.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;display:flex;gap:12px;align-items:center;' +
+      'background:#3B2416;color:#FFF7EE;padding:10px 14px;border-radius:10px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:92vw;';
+    const span = document.createElement('span');
+    span.textContent = text;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = tr('Undo', 'Hoàn tác');
+    btn.style.cssText = 'background:#E86F24;color:#fff;border:0;border-radius:6px;padding:5px 10px;font-weight:600;cursor:pointer;';
+    btn.addEventListener('click', () => { box.remove(); onUndo(); });
+    box.append(span, btn);
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 8000);
+  }
   api.notSupported = function () {
     toast(tr('Not supported yet', 'Chưa hỗ trợ'), false);
   };
@@ -819,9 +840,10 @@
     const mon = monday();
     const sun = new Date(mon.getTime() + 6 * 86400000);
     const end = new Date(Math.max(sun.getTime(), today.getTime() + 6 * 86400000));
-    const [sessions, tasks] = await Promise.all([
+    const [sessions, tasks, slots] = await Promise.all([
       ok(api.get('/sessions?start=' + localDay(mon) + '&end=' + localDay(end)), []),
       api._tasks ? Promise.resolve(api._tasks) : ok(api.get('/tasks'), []),
+      ok(api.get('/free-slots'), []),
     ]);
     const books = SM().state.books || [];
     const all = sessions.map((s) => mapMission(s, tasks, books));
@@ -869,6 +891,29 @@
           room: '',
           score: 100,
           rules: [tr('Exam date', 'Ngày thi')],
+        });
+      });
+    // classes and busy times from the timetable (weekly, or one date in this week)
+    const courses = SM().state.courses || [];
+    slots
+      .filter((s) => s.kind === 'class' || s.kind === 'busy')
+      .forEach((s) => {
+        const day = s.weekday != null ? s.weekday : s.on_date ? dayOf(s.on_date) : -1;
+        if (day < 0 || day > 6) return;
+        const course = s.course_id != null ? courses.find((c) => c.id === courseSid(s.course_id)) : null;
+        const start = hours(s.start);
+        events.push({
+          id: 'slot-' + s.id,
+          _slotId: s.id,
+          day,
+          start,
+          dur: Math.max(0.25, hours(s.end) - start),
+          kind: 'class',
+          courseId: course ? course.id : null,
+          title: s.kind === 'busy' ? s.label || tr('Busy', 'Bận') : course ? course.name : tr('Class', 'Lớp học'),
+          room: s.kind === 'class' ? s.label || '' : '',
+          score: 100,
+          rules: [s.kind === 'busy' ? tr('Busy time', 'Giờ bận') : tr('Timetable', 'Thời khóa biểu'), s.weekday != null ? tr('Every week', 'Mỗi tuần') : s.on_date],
         });
       });
     api.calEvents = events;
@@ -1074,7 +1119,35 @@
     const first = books.find((b) => b.id === sid(body.source_book_ids[0]));
     const course = (SM().state.courses || []).find((c) => c.id === courseSid(body.course_id));
     body.title = (first ? first.title : course ? course.name : tr('Selected assets', 'Tài nguyên đã chọn')) + ' — ' + (ex.targetStars || 3) + '★';
-    const exam = await api.post('/exams', body);
+    let exam;
+    try {
+      exam = await api.post('/exams', body);
+    } catch (err) {
+      if (err.code !== 'NOT_ENOUGH_CONTENT') throw err;
+      // A short Book gives few questions of one type: try every type the rules can write (A07)
+      const rules = ['multiple_choice', 'true_false', 'fill_blank'];
+      const more = rules.filter((x) => !body.settings.types.includes(x));
+      let again = err;
+      if (more.length) {
+        try {
+          exam = await api.post('/exams', Object.assign({}, body, { settings: Object.assign({}, body.settings, { types: body.settings.types.concat(more) }) }));
+          toast(tr('Few questions of the chosen types, so other types were added.', 'Nguồn chỉ đủ ít câu theo dạng đã chọn, nên StudyMate thêm các dạng câu khác.'), false);
+        } catch (err2) {
+          again = err2;
+        }
+      }
+      if (!exam) {
+        const d = again.details || {};
+        const n = d.questions != null ? d.questions : 0;
+        const need = d.needed || 5;
+        throw new Error(
+          again.code === 'NOT_ENOUGH_CONTENT'
+            ? tr('These sources only have enough content for ' + n + ' question(s); an exam needs at least ' + need + '. Add more text to the Book, pick more Books, or choose the whole course.',
+                'Nguồn này mới đủ nội dung cho ' + n + ' câu, mà một đề cần ít nhất ' + need + ' câu. Hãy thêm nội dung vào Sổ, chọn thêm Sổ, hoặc chọn Toàn khóa học.')
+            : again.message
+        );
+      }
+    }
     await api.post('/exams/' + exam.id + '/publish');
     const attempt = await api.post('/exams/' + exam.id + '/attempts', {});
     const questions = await api.get('/attempts/' + attempt.id + '/questions');
@@ -2185,6 +2258,7 @@
     await api.reloadBooks();
     await api.reloadMissions();
     await Promise.all([
+      api.reloadPrefs(),
       api.reloadLectures(),
       api.reloadStars(),
       api.reloadProgress(),
@@ -2192,6 +2266,78 @@
       api.reloadQuizRecords(),
     ]);
   };
+
+  /** Planner settings (SET-02): the Schedule drawer and the rest days read them (R6). */
+  api.prefs = null;
+  const hm = (t) => (t ? String(t).slice(0, 5) : null);
+  api.reloadPrefs = async function () {
+    const p = await ok(api.get('/settings/study-preferences'), null);
+    if (!p) return;
+    api.prefs = p;
+    const mod = window.SM_MODULES && window.SM_MODULES.schedule;
+    if (mod && mod.ui) {
+      const s = mod.ui.settings;
+      if (p.preferred_start) s.windowStart = hm(p.preferred_start);
+      if (p.preferred_end) s.windowEnd = hm(p.preferred_end);
+      s.maxHoursPerDay = p.max_hours_per_day;
+      s.sessionLengthMin = p.session_minutes;
+      s.breakLengthMin = p.break_minutes;
+      s.classBufferHours = p.class_buffer_hours;
+      s.spareRoomPct = Math.round((p.spare_share || 0) * 100);
+      s.restWeekdays = (p.rest_weekdays || []).slice();
+      s.restDates = (p.rest_dates || []).slice();
+    }
+    const today = localDay(new Date());
+    const wd = (new Date().getDay() + 6) % 7;
+    SM().state.isRestDay =
+      !(p.study_dates || []).includes(today) && ((p.rest_weekdays || []).includes(wd) || (p.rest_dates || []).includes(today));
+  };
+  const SETTING_FIELD = {
+    windowStart: (v) => ({ preferred_start: v }),
+    windowEnd: (v) => ({ preferred_end: v }),
+    maxHoursPerDay: (v) => ({ max_hours_per_day: Number(v) }),
+    sessionLengthMin: (v) => ({ session_minutes: Number(v) }),
+    breakLengthMin: (v) => ({ break_minutes: Math.min(30, Number(v)) }),
+    classBufferHours: (v) => ({ class_buffer_hours: Number(v) }),
+    spareRoomPct: (v) => ({ spare_share: Number(v) / 100 }),
+  };
+  /** One setting from the Schedule drawer; the server fits the plan again (R44). */
+  api.saveScheduleSetting = function (key, value) {
+    const make = SETTING_FIELD[key];
+    if (!make) return Promise.resolve(null);
+    return api.save.prefs(make(value), tr('Setting saved. The plan was fitted again.', 'Đã lưu cài đặt. Lịch đã được xếp lại.'));
+  };
+  /** "+ Create" on the calendar: a class or busy slot (weekly), or a study session for a task. */
+  api.calendarCreate = function (d) {
+    const body =
+      d.kind === 'session'
+        ? { task_id: api.num(d.taskId), on_date: d.date, start: d.start, end: d.end, locked: true }
+        : {
+            kind: d.kind === 'busy' ? 'busy' : 'class',
+            weekday: Number(d.weekday) || 0,
+            start: d.start,
+            end: d.end,
+            course_id: d.kind === 'class' && d.courseId ? api.num(d.courseId) : null,
+            label: (d.label || '').trim() || null,
+          };
+    const path = d.kind === 'session' ? '/sessions' : '/free-slots';
+    return api.run(api.post(path, body), async () => {
+      await api.refresh(api.reloadMissions);
+      toast(tr('Added to the calendar.', 'Đã thêm vào lịch.'), false);
+    });
+  };
+  /** "Make plan": fill the free time with study sessions (SCH-04). */
+  api.makePlan = function () {
+    return api.run((async () => {
+      const plan = await api.post('/plans/generate', {});
+      await api.refresh(api.reloadMissions, api.reloadProgress);
+      const n = plan && plan.sessions ? plan.sessions.length : 0;
+      toast(n ? tr('Plan made: ' + n + ' study sessions.', 'Đã xếp lịch: ' + n + ' phiên học.') : tr('Nothing to plan yet: add a task with a deadline or a Book to the schedule.', 'Chưa có gì để xếp: hãy thêm bài tập có hạn nộp hoặc đưa một Sổ vào lịch.'), false);
+      return plan;
+    })());
+  };
+  api.deleteSlot = (slotId) => api.run(api.del('/free-slots/' + slotId), () => api.refresh(api.reloadMissions));
+  api.deleteSession = (sessionId) => api.run(api.del('/sessions/' + sessionId), () => api.refresh(api.reloadMissions, api.reloadProgress));
 
   /** Reload, then draw again. */
   api.refresh = async function (...parts) {
@@ -2412,7 +2558,29 @@
     bookDone: (bookId) => api.run(api.post('/books/' + api.num(bookId) + '/done'), () => api.refresh(api.reloadBooks, api.reloadStars)),
     book: (bookId, patch) => api.run(api.patch('/books/' + api.num(bookId), patch), () => api.refresh(api.reloadBooks)),
     trashBook: (bookId) => api.run(api.del('/books/' + api.num(bookId)), () => api.refresh(api.reloadBooks)),
+    /** Planner settings; the server fits the plan again on its own (R44). */
+    prefs: (patch, done) =>
+      api.run(api.patch('/settings/study-preferences', patch), async () => {
+        await api.refresh(api.reloadPrefs, api.reloadMissions);
+        if (done) toast(done, false);
+      }),
     restoreBook: (bookId) => api.run(api.post('/books/' + api.num(bookId) + '/restore'), () => api.refresh(api.reloadBooks)),
+    /** The trash button on a Book card: the Book goes to the trash; the toast offers Undo. */
+    bookDelete: (bookId, title) =>
+      api.run(api.del('/books/' + api.num(bookId)), async () => {
+        await api.refresh(api.reloadBooks, api.reloadMissions);
+        undoToast(tr('Deleted "' + title + '".', 'Đã xóa "' + title + '".'), () => api.save.restoreBook(bookId));
+      }),
+    /** "Delete" on a course: its Books move to Unsorted, its tasks and classes go (DELETE /courses). */
+    courseDelete: (courseId, name) =>
+      api.run(api.del('/courses/' + api.num(courseId)), async () => {
+        const st = SM().state;
+        if (st.activeCourseId === courseId) st.activeCourseId = null;
+        await api.refresh(api.reloadCourses, api.reloadBooks, api.reloadMissions);
+        if (!st.activeCourseId) st.activeCourseId = ((st.courses || []).find((c) => !c.archived && c.id !== 'c_unsorted') || {}).id || null;
+        toast(tr('Deleted the course "' + name + '". Its Books are in Unsorted.', 'Đã xóa môn "' + name + '". Các Sổ của môn nằm trong Chưa phân loại.'), true);
+        rerender();
+      }),
     course: (c) =>
       api.run(
         api.post('/courses', { code: c.code, name: c.name, credits: Math.max(1, Number(c.credits) || 3), color: c.color }),
@@ -2576,14 +2744,47 @@
     api.live = true;
     // leaving the Lecture page closes an open Quiz game session, so its answers are kept (WP15)
     const navigate = SM().navigate.bind(SM());
+    // Each page is a step in the browser history, so Back returns to the previous page instead
+    // of leaving the app; the address shows the page (#/schedule, #/whiteboard/12).
+    let popping = false;
+    const here = () => {
+      const st = SM().state;
+      return { route: st.activeRoute, bookId: st.activeRoute === 'whiteboard' ? st.activeBookId || null : null };
+    };
+    const hashOf = (h) => '#/' + h.route + (h.bookId ? '/' + api.num(h.bookId) : '');
     SM().navigate = function (route) {
-      const from = SM().state.activeRoute;
+      const from = here();
       const out = navigate.apply(null, arguments);
-      if (from === 'lecture' && SM().state.activeRoute !== 'lecture' && api._quiz && api._quiz.sessionId) {
+      if (from.route === 'lecture' && SM().state.activeRoute !== 'lecture' && api._quiz && api._quiz.sessionId) {
         api.quizLeave().catch(() => null);
       }
+      const to = here();
+      if (!popping && (to.route !== from.route || to.bookId !== from.bookId)) history.pushState(to, '', hashOf(to));
       return out;
     };
+    window.addEventListener('popstate', (e) => {
+      const h = (e.state && e.state.route) ? e.state : { route: 'dashboard', bookId: null };
+      if (!(window.SM_MODULES || {})[h.route]) return;
+      popping = true;
+      try {
+        SM().navigate(h.route, h.bookId ? { bookId: h.bookId } : {});
+      } finally {
+        popping = false;
+      }
+    });
+    (function openFromAddress() {
+      const m = /^#\/([a-z_]+)(?:\/(\d+))?$/.exec(location.hash || '');
+      const books = SM().state.books || [];
+      if (m && (window.SM_MODULES || {})[m[1]] && (m[1] !== 'whiteboard' || books.some((b) => b.id === sid(m[2])))) {
+        popping = true;
+        try {
+          SM().navigate(m[1], m[2] ? { bookId: sid(m[2]) } : {});
+        } finally {
+          popping = false;
+        }
+      }
+      history.replaceState(here(), '', hashOf(here()));
+    })();
     window.addEventListener('pagehide', () => {
       if (api._quiz && api._quiz.sessionId) {
         fetch('/api/v1/quiz/sessions/' + api._quiz.sessionId + '/leave', { method: 'POST', credentials: 'same-origin', keepalive: true });
