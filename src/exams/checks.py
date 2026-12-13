@@ -9,6 +9,216 @@ MIN_SUPPORT = 0.5
 # An essay's model answer adds working and wording the passage does not hold (EXM-24)
 MIN_ESSAY_SUPPORT = 0.3
 _WORD = re.compile(r"\w+", re.UNICODE)
+_SOURCE_TAG_RE = re.compile(r"<source\b[^>]*>|</source>", re.IGNORECASE)
+_ALPHA_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+_VI_CHAR_RE = re.compile(
+    r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]",
+    re.IGNORECASE,
+)
+
+
+def _strip_source_tags(text: str) -> str:
+    return _SOURCE_TAG_RE.sub(" ", text or "")
+
+
+def _vi_word_stats(text: str) -> tuple[int, int]:
+    """Return (vietnamese_accented_words, total_alphabetic_words)."""
+    words = _ALPHA_WORD.findall(_strip_source_tags(text))
+    if not words:
+        return 0, 0
+    vi = sum(1 for w in words if _VI_CHAR_RE.search(w))
+    return vi, len(words)
+
+
+def dominant_language(sources: list[str], fallback: str = "en") -> str:
+    """Detect one dominant language ('vi' or 'en') across the whole source set."""
+    combined = " ".join(sources or [])
+    vi_words, total_words = _vi_word_stats(combined)
+    fb = "vi" if str(fallback or "").lower().startswith("vi") else "en"
+    if total_words == 0:
+        return fb
+    if total_words < 10:
+        return "vi" if vi_words > 0 else fb
+    if vi_words / total_words >= 0.08:
+        return "vi"
+    return "en"
+
+
+def text_matches_language(text: str, target_lang: str, *, allow_neutral: bool = False) -> bool:
+    """Return True when `text` matches `target_lang` ('vi' or 'en')."""
+    vi_words, total_words = _vi_word_stats(text)
+    if total_words == 0:
+        return True
+    if target_lang == "vi":
+        if vi_words > 0:
+            return True
+        if total_words == 1:
+            return True
+        return allow_neutral and total_words <= 3
+    if vi_words == 0:
+        return True
+    return total_words >= 15 and vi_words == 1
+
+
+def question_matches_language(
+    text: str,
+    options: list[str] | None,
+    explanation: str | None,
+    target_lang: str,
+    *,
+    rubric_names: list[str] | None = None,
+    correct_answer: str | None = None,
+    qtype: str | None = None,
+) -> bool:
+    """Ensure every component of a question uses the same `target_lang`."""
+    if not text_matches_language(text, target_lang, allow_neutral=False):
+        return False
+    if explanation and not text_matches_language(explanation, target_lang, allow_neutral=False):
+        return False
+    opt_neutral = qtype != QuestionType.true_false.value
+    for opt in options or []:
+        if opt.strip().lower() in ("true", "false"):
+            continue
+        if not text_matches_language(opt, target_lang, allow_neutral=opt_neutral):
+            return False
+    if qtype in (QuestionType.short_answer.value, QuestionType.essay.value) and correct_answer:
+        if not text_matches_language(correct_answer, target_lang, allow_neutral=False):
+            return False
+    for name in rubric_names or []:
+        if not text_matches_language(name, target_lang, allow_neutral=True):
+            return False
+    return True
+
+
+_EX_FORMULA_RE = re.compile(
+    r"\$\$[\s\S]+?\$\$|\$[^$\n]+\$|\\\([^)]+\\\)|\\\[[\s\S]+?\\\]"
+    r"|\\(?:frac|int|sum|prod|lim|sqrt|sin|cos|tan|log|ln)\b",
+)
+_EX_MATH_OP_RE = re.compile(r"[=∑∫√≤≥≠≈×÷]|(?:\b[a-zA-Z]\s*\([^)\n]{1,12}\)\s*=)")
+_EX_CODE_RE = re.compile(r"```[\s\S]+?```|^\s*(?:def |for |while |if |return |class )\b", re.M)
+_EX_LABEL_RE = re.compile(
+    r"\b(?:bài(?:\s+tập)?|ví\s+dụ|câu\s+\d+|exercise|problem|example|practice|homework)\b",
+    re.IGNORECASE,
+)
+_EX_VERB_RE = re.compile(
+    r"\b(?:tính|giải|chứng\s+minh|tìm|xác\s+định|rút\s+gọn|biến\s+đổi|áp\s+dụng|"
+    r"solve|calculate|compute|prove|find|determine|evaluate|derive|simplify|trace|implement)\b",
+    re.IGNORECASE,
+)
+_EX_STEP_RE = re.compile(
+    r"^\s*(?:\d+[.)]|[a-d]\)|bước\s*\d+|step\s*\d+)\s+\S", re.MULTILINE | re.IGNORECASE
+)
+
+
+def exercise_signal(text: str, title: str = "", format_name: str = "") -> float:
+    """Estimate [0.0, 1.0] how strongly a piece of material involves exercises or formulas."""
+    body = _strip_source_tags(text or "")
+    head = (title or "").strip()
+    combined = f"{head}\n{body}".strip()
+    if not combined:
+        return 0.0
+
+    formulas = len(_EX_FORMULA_RE.findall(combined))
+    math_ops = len(_EX_MATH_OP_RE.findall(combined))
+    codes = len(_EX_CODE_RE.findall(combined))
+    labels = len(_EX_LABEL_RE.findall(combined))
+    verbs = len(_EX_VERB_RE.findall(combined))
+    steps = len(_EX_STEP_RE.findall(body))
+
+    score = 0.0
+    score += min(0.45, formulas * 0.14)
+    score += min(0.25, math_ops * 0.06)
+    score += min(0.25, codes * 0.15)
+    score += min(0.30, labels * 0.12)
+    score += min(0.25, verbs * 0.08)
+    if steps >= 2:
+        score += min(0.18, steps * 0.04)
+    if _EX_LABEL_RE.search(head) or _EX_VERB_RE.search(head):
+        score += 0.18
+    if format_name == "quiz":
+        score += 0.15
+    return min(1.0, round(score, 3))
+
+
+def exercise_profile(source_scores: list[float]) -> tuple[str, float]:
+    """Return ('none' | 'mixed_exercise' | 'heavy_exercise', weighted_exercise_share)."""
+    if not source_scores:
+        return "none", 0.0
+    ex_count = sum(1 for s in source_scores if s >= 0.25)
+    if ex_count == 0:
+        return "none", 0.0
+    share = ex_count / len(source_scores)
+    if share >= 0.75:
+        return "heavy_exercise", round(share, 3)
+    return "mixed_exercise", round(share, 3)
+
+
+_TRUE_VALS = {"true", "dung", "yes", "t", "a"}
+_FALSE_VALS = {"false", "sai", "no", "f", "b"}
+_LETTER_IDX = {"a": 0, "b": 1, "c": 2, "d": 3}
+
+
+def normalize_true_false(options: list[str], correct_answer: str) -> tuple[list[str], str] | None:
+    """Validate and normalize single-statement or multi-statement (2-4 items) true/false."""
+    raw_opts = [str(o or "").strip() for o in (options or []) if str(o or "").strip()]
+    if not raw_opts or [o.lower() for o in raw_opts] == ["true", "false"]:
+        low = normalize(correct_answer)
+        if low in _TRUE_VALS:
+            return ["true", "false"], "true"
+        if low in _FALSE_VALS:
+            return ["true", "false"], "false"
+        return None
+    clean_opts: list[str] = []
+    seen: set[str] = set()
+    for opt in raw_opts:
+        key = normalize(opt)
+        if key not in seen:
+            seen.add(key)
+            clean_opts.append(opt)
+    if not (2 <= len(clean_opts) <= 4):
+        return None
+    parts = [p.strip() for p in re.split(r"[|,]", correct_answer or "") if p.strip()]
+    if len(parts) != len(clean_opts):
+        return None
+    mapped: list[str] = []
+    for p in parts:
+        low = normalize(p)
+        if low in _TRUE_VALS - {"a"}:
+            mapped.append("true")
+        elif low in _FALSE_VALS - {"b"}:
+            mapped.append("false")
+        else:
+            return None
+    return clean_opts, "|".join(mapped)
+
+
+def normalize_multiple_choice(
+    options: list[str], correct_answer: str
+) -> tuple[list[str], str] | None:
+    """Validate and normalize a 4-option multiple choice question."""
+    clean_opts: list[str] = []
+    seen: set[str] = set()
+    for opt in options or []:
+        o = str(opt or "").strip()
+        if o and normalize(o) not in seen:
+            seen.add(normalize(o))
+            clean_opts.append(o)
+    if len(clean_opts) < 4:
+        return None
+    ans = (correct_answer or "").strip()
+    exact = next((o for o in clean_opts if normalize(o) == normalize(ans)), None)
+    if exact is None and ans.lower().rstrip(".)") in _LETTER_IDX:
+        idx = _LETTER_IDX[ans.lower().rstrip(".)")]
+        if idx < len(clean_opts):
+            exact = clean_opts[idx]
+    if exact is None:
+        return None
+    picked = clean_opts[:4]
+    if exact not in picked:
+        picked = [*clean_opts[:3], exact]
+    if len(picked) != 4 or len(set(picked)) != 4 or exact not in picked:
+        return None
+    return picked, exact
 
 
 def structure_problem(q: GeneratedQuestion) -> str | None:
@@ -21,7 +231,7 @@ def structure_problem(q: GeneratedQuestion) -> str | None:
         if sum(1 for o in q.options if normalize(o) == normalize(q.correct_answer)) != 1:
             return "needs exactly one correct option"
     elif q.type == QuestionType.true_false:
-        if normalize(q.correct_answer) not in ("true", "false"):
+        if normalize_true_false(q.options, q.correct_answer) is None:
             return "answer must be true or false"
     elif q.type == QuestionType.fill_blank:
         if "___" not in q.text:

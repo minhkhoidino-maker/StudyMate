@@ -892,8 +892,17 @@ class Question(Schema):
             if self.correct_answer not in self.options:
                 raise ValueError("correct_answer must be one of the options")
         if self.type == QuestionType.true_false:
-            if self.correct_answer not in ("true", "false"):
-                raise ValueError("true/false answer must be 'true' or 'false'")
+            opts = [o.strip() for o in self.options if o and o.strip()]
+            is_single = not opts or [o.lower() for o in opts] == ["true", "false"]
+            if is_single:
+                if self.correct_answer not in ("true", "false"):
+                    raise ValueError("true/false answer must be 'true' or 'false'")
+            else:
+                if not (2 <= len(opts) <= 4) or len(set(opts)) != len(opts):
+                    raise ValueError("multi-statement true/false needs 2 to 4 distinct statements")
+                parts = self.correct_answer.split("|")
+                if len(parts) != len(opts) or any(p not in ("true", "false") for p in parts):
+                    raise ValueError("multi-statement true/false answer must match statements")
         return self
 
 
@@ -906,6 +915,21 @@ class GeneratedQuestion(Schema):  # v1.1: what the LLM must return per question 
     topic: str
     source_chunk_id: int
     rubric: list["RubricCriterion"] = []  # v1.6: EXM-24 essay questions only
+
+
+class ExamAiDraft(Schema):  # v2.25: AI-authored Exam question (MC / TF / Short / Essay)
+    type: Literal["multiple_choice", "true_false", "short_answer", "essay"]
+    text: str = Field(min_length=8, max_length=1200)
+    options: list[str] = []
+    correct_answer: str = Field(min_length=1, max_length=2500)
+    explanation: str = Field("", max_length=800)
+    topic: str = Field("", max_length=120)
+    asset_id: int | None = None
+    rubric: list["RubricCriterion"] = []
+
+
+class ExamAiBatch(Schema):  # v2.25: AI batch of Exam questions (internal)
+    questions: list[ExamAiDraft] = Field(min_length=1, max_length=25)
 
 
 class ExamCreate(Schema):  # v1.1: EXM-01, EXM-02, EXM-15
@@ -927,6 +951,8 @@ class ExamCreate(Schema):  # v1.1: EXM-01, EXM-02, EXM-15
             raise ValueError("an exam is made from files or from Books, not both")
         if self.whole_course and self.course_id is None:
             raise ValueError("whole_course needs course_id")
+        if QuestionType.fill_blank in self.settings.types:
+            raise ValueError("fill_blank is no longer supported in exams")
         return self
 
 
@@ -3121,6 +3147,7 @@ class Lecture(Schema):  # v2.0: a teaching path over one or several Books of one
     title: str = Field(min_length=1, max_length=200)
     scope: LectureScope = LectureScope.personal
     schedule: bool = True  # the switch on the lecture page (R21c)
+    ai_structured: bool = True  # v2.26: False when created manually without AI grouping
     confidence: float = Field(0, ge=0, le=1)  # A12
     outdated: bool = False  # v2.20: source Book changed since built_at (user triggers update)
     changes: list[str] = []  # what changed in source Books since built_at
@@ -3131,6 +3158,11 @@ class Lecture(Schema):  # v2.0: a teaching path over one or several Books of one
     @classmethod
     def _default_outdated(cls, v: object) -> bool:
         return bool(v) if v is not None else False
+
+    @field_validator("ai_structured", mode="before")
+    @classmethod
+    def _default_ai_structured(cls, v: object) -> bool:
+        return True if v is None else bool(v)
 
 
 class LectureUnit(Schema):  # v2.0: a cluster of related assets; done when all lessons are done
@@ -3159,6 +3191,7 @@ class LectureLesson(Schema):  # v2.0: one sitting: one or a few assets
     estimated_minutes: int = Field(15, ge=1, le=240)  # v2.20: estimated reading time
     missing_concepts: list[str] = []  # v2.20: concepts AI flagged as missing in source Books
     content_markdown: str | None = None  # v2.20: AI-written lesson content (lazy-generated)
+    ai_supplement_markdown: str | None = None  # v2.25: AI supplement keeping Book content intact
     ai_notes: list[dict] = []  # v2.20: highlight-to-explain notes on the lesson content
     generated_at: datetime | None = None  # v2.20: when content_markdown was last written
     status: LectureLessonStatus = LectureLessonStatus.todo
@@ -3395,6 +3428,7 @@ class LectureCreate(Schema):  # v2.13: POST /lectures, from the Book button or t
     book_ids: list[int] = Field(min_length=1, max_length=10)  # Books of one Course
     title: str | None = Field(None, min_length=1, max_length=200)  # default: the first Book's name
     scope: LectureScope = LectureScope.personal
+    use_ai: bool = True  # v2.26: False = list Book text cards without calling AI
 
 
 class LectureUpdate(Schema):  # v2.13
@@ -3404,8 +3438,26 @@ class LectureUpdate(Schema):  # v2.13
     _no_null = field_validator("title", "schedule")(_not_null)
 
 
-class LessonUpdate(Schema):  # v2.13: the student marks a lesson done (or not)
-    status: LectureLessonStatus
+class LectureUnitCreate(Schema):  # v2.26: POST /lectures/{id}/units
+    title: str = Field(min_length=1, max_length=200)
+    summary: str = Field("", max_length=500)
+
+
+class LectureUnitUpdate(Schema):  # v2.26: PATCH /units/{id}
+    title: str | None = Field(None, min_length=1, max_length=200)
+    summary: str | None = Field(None, max_length=500)
+    position: int | None = Field(None, ge=0)
+
+    _no_null = field_validator("title", "summary", "position")(_not_null)
+
+
+class LessonUpdate(Schema):  # v2.13 / v2.26: done/todo, rename, move between groups
+    status: LectureLessonStatus | None = None
+    unit_id: int | None = None
+    position: int | None = Field(None, ge=0)
+    title: str | None = Field(None, min_length=1, max_length=200)
+
+    _no_null = field_validator("status", "unit_id", "position", "title")(_not_null)
 
 
 class LectureUnitView(Schema):  # v2.13
@@ -3436,6 +3488,7 @@ class LessonExplainRequest(Schema):  # v2.20: highlight text in an AI-written le
 
 class LessonGenerateRequest(Schema):  # v2.20: POST /lessons/{id}/generate
     force: bool = False
+    mode: Literal["rewrite", "supplement"] = "rewrite"
 
 
 class LectureOutlineLesson(Schema):  # v2.20: AI outline output (internal, not returned by API)

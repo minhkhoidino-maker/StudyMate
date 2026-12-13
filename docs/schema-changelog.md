@@ -3,6 +3,34 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.27, 2026-12-14: Non-AI Lecture creation & manual groups (Units)
+
+Adds `lectures.ai_structured` (`BOOLEAN DEFAULT 1`, auto-migrated by `init_db`).
+
+| Change | Why |
+|---|---|
+| `Lecture.ai_structured`, `LectureCreate.use_ai` | Allow creating a lecture without AI (`use_ai=false`) as a flat list of the Books' `text` cards while keeping user-created groups intact on sync |
+| `LectureUnitCreate`, `LectureUnitUpdate`, `LessonUpdate.{unit_id,position,title}` | Allow creating, renaming, reordering, and deleting manual groups (`POST /lectures/{id}/units`, `PATCH/DELETE /units/{id}`) and moving lessons between groups |
+
+## v2.26, 2026-12-14: AI-authored Exams (no fill-blank) & multi-statement True/False
+
+No database table change: multi-statement `true_false` questions store 2–4 sub-statements in `questions.options` and `"true|false|..."` in `questions.correct_answer`.
+
+| Change | Why |
+|---|---|
+| `Question.check_options` | Support multi-statement `true_false` (2–4 distinct sub-statements with pipe-joined `"true\|false"` key) alongside single-statement `true_false` |
+| `ExamCreate.has_sources` | Reject `QuestionType.fill_blank` in new exam requests |
+| `ExamAiDraft`, `ExamAiBatch` | Internal structured JSON schema for AI-authored Exam generation (`multiple_choice`, `true_false`, `short_answer`, `essay`) |
+
+## v2.25, 2026-12-14: Lesson AI supplement & Book-first lecture display
+
+Adds nullable column `lecture_lessons.ai_supplement_markdown` (`init_db` migrates existing SQLite tables automatically).
+
+| Change | Why |
+|---|---|
+| `LectureLesson.ai_supplement_markdown`, `lecture_lessons.ai_supplement_markdown` | Store an optional AI supplement alongside the original Book content without overwriting it |
+| `LessonGenerateRequest.mode` (`"rewrite" \| "supplement"`) | Distinguish rewriting the whole lesson (`content_markdown`) from adding an AI supplement below the Book content |
+
 ## v2.24, 2026-12-13: Study document File card format (`AssetFormat.file`)
 
 Additive union member in `AssetContent` (`FileContent`) stored inside existing `assets.content` JSON; no table change.

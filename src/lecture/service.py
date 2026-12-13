@@ -35,6 +35,7 @@ from src.core.errors import AppError
 from src.db import utcnow
 from src.lecture import pattern
 from src.models.schemas import (
+    AssetFormat,
     ExamCreate,
     ExamSettings,
     GuidedHint,
@@ -44,9 +45,12 @@ from src.models.schemas import (
     LectureLessonStatus,
     LectureOutline,
     LectureUnit,
+    LectureUnitCreate,
+    LectureUnitUpdate,
     LectureUnitView,
     LectureUpdate,
     LectureView,
+    LessonUpdate,
     LinkKind,
     PlanReason,
     QuestionType,
@@ -397,10 +401,11 @@ def _visible(db: Session, user: UserRow, lecture_id: int) -> LectureRow:
 
 
 def create(db: Session, user: UserRow, body: LectureCreate) -> LectureView:
-    """Make a lecture from 1–10 Books of one Course using AI (Lecture, A12). Commits."""
+    """Make a lecture from 1–10 Books of one Course (AI outline or flat Book text list). Commits."""
     from src.books.service import get_book_for
 
-    _require_ai(user, "create a lecture")
+    if body.use_ai:
+        _require_ai(user, "create a lecture")
     books = [get_book_for(db, user, book_id) for book_id in dict.fromkeys(body.book_ids)]
     if len({book.course_id for book in books}) != 1:
         raise AppError("VALIDATION_ERROR", "A lecture takes Books of one Course", 422)
@@ -411,14 +416,191 @@ def create(db: Session, user: UserRow, body: LectureCreate) -> LectureView:
         title=body.title or books[0].name,
         scope=body.scope.value,
         schedule=True,
+        ai_structured=bool(body.use_ai),
         outdated=False,
     )
     db.add(row)
     db.flush()
-    build(db, user, row, custom_title=bool(body.title))
+    if body.use_ai:
+        build(db, user, row, custom_title=bool(body.title))
+    else:
+        build_manual(db, row)
     db.commit()
     _follow(db, user, row)
     return view(db, user, row.id)
+
+
+def _text_assets_in_order(db: Session, book_ids: list[int]) -> list[AssetRow]:
+    """Text cards from `book_ids` in their Book order, keeping `ai_build` chapter placeholders."""
+    rank = {bid: idx for idx, bid in enumerate(book_ids)}
+    rows = db.scalars(
+        select(AssetRow).where(
+            AssetRow.book_id.in_(book_ids),
+            AssetRow.deleted_at.is_(None),
+            AssetRow.format == AssetFormat.text.value,
+        )
+    ).all()
+    kept = [r for r in rows if not _placeholder(r)]
+    kept.sort(
+        key=lambda r: (
+            rank.get(r.book_id, 999),
+            (r.source or {}).get("order")
+            if isinstance((r.source or {}).get("order"), int | float)
+            else 10_000 + r.id,
+            r.id,
+        )
+    )
+    return kept
+
+
+def build_manual(db: Session, row: LectureRow) -> None:
+    """Create a flat 1-group lesson list from the Book's text cards without calling AI."""
+    text_rows = _text_assets_in_order(db, row.book_ids)
+    db.execute(delete(LectureLessonRow).where(LectureLessonRow.lecture_id == row.id))
+    db.execute(delete(LectureUnitRow).where(LectureUnitRow.lecture_id == row.id))
+    db.flush()
+
+    unit = LectureUnitRow(
+        lecture_id=row.id,
+        position=0,
+        title=row.title[:200],
+        summary="",
+        asset_ids=[r.id for r in text_rows],
+        quiz_question_ids=[],
+    )
+    db.add(unit)
+    db.flush()
+    for pos, asset in enumerate(text_rows):
+        db.add(
+            LectureLessonRow(
+                lecture_id=row.id,
+                unit_id=unit.id,
+                position=pos,
+                title=(asset.title or f"Lesson {pos + 1}")[:200],
+                objective="",
+                asset_ids=[asset.id],
+                estimated_minutes=max(5, min(180, round(_minutes(asset)))),
+                missing_concepts=[],
+                content_markdown=None,
+                ai_supplement_markdown=None,
+                ai_notes=[],
+                generated_at=None,
+                status=LectureLessonStatus.todo.value,
+                done_at=None,
+                changed=False,
+            )
+        )
+    row.ai_structured = False
+    row.confidence = 1.0
+    row.outdated = False
+    row.changes = []
+    row.built_at = utcnow()
+    row.broken = 0
+
+
+def _sync_unit_assets(db: Session, unit: LectureUnitRow) -> None:
+    lessons = db.scalars(
+        select(LectureLessonRow)
+        .where(LectureLessonRow.unit_id == unit.id)
+        .order_by(LectureLessonRow.position, LectureLessonRow.id)
+    ).all()
+    for idx, ls in enumerate(lessons):
+        ls.position = idx
+    unit.asset_ids = [aid for ls in lessons for aid in (ls.asset_ids or [])]
+
+
+def _sync_manual_books(db: Session, row: LectureRow) -> None:
+    """Sync new/removed text cards into a manual lecture while preserving user-created groups."""
+    text_rows = _text_assets_in_order(db, row.book_ids)
+    valid_ids = {r.id for r in text_rows}
+    units = list(
+        db.scalars(
+            select(LectureUnitRow)
+            .where(LectureUnitRow.lecture_id == row.id)
+            .order_by(LectureUnitRow.position, LectureUnitRow.id)
+        ).all()
+    )
+    if not units:
+        default_unit = LectureUnitRow(
+            lecture_id=row.id,
+            position=0,
+            title=row.title[:200],
+            summary="",
+            asset_ids=[],
+            quiz_question_ids=[],
+        )
+        db.add(default_unit)
+        db.flush()
+        units = [default_unit]
+
+    lessons = list(
+        db.scalars(
+            select(LectureLessonRow)
+            .where(LectureLessonRow.lecture_id == row.id)
+            .order_by(LectureLessonRow.unit_id, LectureLessonRow.position, LectureLessonRow.id)
+        ).all()
+    )
+    known_ids: set[int] = set()
+    for ls in lessons:
+        kept = [aid for aid in (ls.asset_ids or []) if aid in valid_ids]
+        if not kept:
+            db.delete(ls)
+            continue
+        ls.asset_ids = kept
+        ls.changed = False
+        known_ids.update(kept)
+
+    target_unit = units[0]
+    next_pos = (
+        db.scalar(
+            select(LectureLessonRow.position)
+            .where(LectureLessonRow.unit_id == target_unit.id)
+            .order_by(LectureLessonRow.position.desc())
+        )
+        or -1
+    ) + 1
+    for asset in text_rows:
+        if asset.id in known_ids:
+            continue
+        db.add(
+            LectureLessonRow(
+                lecture_id=row.id,
+                unit_id=target_unit.id,
+                position=next_pos,
+                title=(asset.title or f"Lesson {next_pos + 1}")[:200],
+                objective="",
+                asset_ids=[asset.id],
+                estimated_minutes=max(5, min(180, round(_minutes(asset)))),
+                missing_concepts=[],
+                content_markdown=None,
+                ai_supplement_markdown=None,
+                ai_notes=[],
+                generated_at=None,
+                status=LectureLessonStatus.todo.value,
+                done_at=None,
+                changed=False,
+            )
+        )
+        next_pos += 1
+
+    db.flush()
+    for unit in units:
+        _sync_unit_assets(db, unit)
+    row.outdated = False
+    row.changes = []
+    row.built_at = utcnow()
+
+
+def rebuild_lecture(db: Session, user: UserRow, lecture_id: int) -> LectureView:
+    """Rebuild an AI lecture outline or sync a manual lecture's text list without AI. Commits."""
+    row = _owned(db, user, lecture_id)
+    if row.ai_structured:
+        build(db, user, row)
+    else:
+        _sync_manual_books(db, row)
+    db.commit()
+    _follow(db, user, row)
+    return view(db, user, lecture_id)
 
 
 def build(db: Session, user: UserRow, row: LectureRow, *, custom_title: bool = True) -> None:
@@ -524,6 +706,7 @@ def _save_outline(
             status = LectureLessonStatus.todo.value
             done_at = None
             content_markdown = None
+            ai_supplement_markdown = None
             ai_notes: list[dict] = []
             generated_at = None
             changed = not first_build
@@ -540,10 +723,12 @@ def _save_outline(
                 changed = done_stale or gen_stale or bool(before.changed)
                 if not done_stale:
                     status, done_at = before.status, before.done_at
-                if not gen_stale and before.content_markdown:
-                    content_markdown = before.content_markdown
-                    ai_notes = list(before.ai_notes or [])
-                    generated_at = before.generated_at
+                if not gen_stale:
+                    ai_supplement_markdown = before.ai_supplement_markdown
+                    if before.content_markdown:
+                        content_markdown = before.content_markdown
+                        ai_notes = list(before.ai_notes or [])
+                        generated_at = before.generated_at
                 if not done_stale and not gen_stale:
                     changed = False
 
@@ -558,6 +743,7 @@ def _save_outline(
                     estimated_minutes=lesson_data.get("estimated_minutes", 15),
                     missing_concepts=lesson_data.get("missing_concepts", []),
                     content_markdown=content_markdown,
+                    ai_supplement_markdown=ai_supplement_markdown,
                     ai_notes=ai_notes,
                     generated_at=generated_at,
                     status=status,
@@ -583,6 +769,8 @@ def _sync_outdated(db: Session, row: LectureRow) -> bool:
         return False
     built = _aware(row.built_at)
     all_assets = db.scalars(select(AssetRow).where(AssetRow.book_id.in_(row.book_ids))).all()
+    if not row.ai_structured:
+        all_assets = [a for a in all_assets if a.format == AssetFormat.text.value]
     by_id = {a.id: a for a in all_assets}
     lessons = db.scalars(
         select(LectureLessonRow).where(LectureLessonRow.lecture_id == row.id)
@@ -658,9 +846,14 @@ def _follow(db: Session, user: UserRow, row: LectureRow) -> None:
 
 
 def generate_lesson(
-    db: Session, user: UserRow, lesson_id: int, *, force: bool = False
+    db: Session,
+    user: UserRow,
+    lesson_id: int,
+    *,
+    force: bool = False,
+    mode: str = "rewrite",
 ) -> LectureLesson:
-    """Author rich Markdown lecture content for one lesson (Step 2, lazy-cached). Commits."""
+    """Author rich Markdown lecture content (`rewrite`) or an AI supplement (`supplement`)."""
     from src.books.assets import asset_text
     from src.progress.mastery import weak_topics
 
@@ -671,7 +864,9 @@ def generate_lesson(
         _owned(db, user, lesson.lecture_id) if force else _visible(db, user, lesson.lecture_id)
     )
 
-    if lesson.content_markdown and not force and not lesson.changed:
+    is_supplement = mode == "supplement"
+    existing = lesson.ai_supplement_markdown if is_supplement else lesson.content_markdown
+    if existing and not force and not lesson.changed:
         return LectureLesson.model_validate(lesson)
 
     _require_ai(user, "generate lesson content")
@@ -719,9 +914,10 @@ def generate_lesson(
         if budget <= 0:
             break
 
+    prompt_name = "lecture_supplement" if is_supplement else "lecture_lesson"
     prompt_body = "\n".join(header) + "\n\n" + "\n\n".join(sources)
     try:
-        raw = _llm(db, user, hard=True).generate_text(load_prompt("lecture_lesson"), prompt_body)
+        raw = _llm(db, user, hard=True).generate_text(load_prompt(prompt_name), prompt_body)
     except LLMError as exc:
         raise AppError(
             "AI_UNAVAILABLE",
@@ -734,11 +930,33 @@ def generate_lesson(
     if not text:
         raise AppError("AI_UNAVAILABLE", "AI returned an empty lesson. Please try again.", 503)
 
-    lesson.content_markdown = text
-    lesson.generated_at = utcnow()
-    lesson.changed = False
-    if force:
+    if is_supplement:
+        lesson.ai_supplement_markdown = text
+        lesson.changed = False
+    else:
+        lesson.content_markdown = text
+        lesson.generated_at = utcnow()
+        lesson.changed = False
+        if force:
+            lesson.ai_notes = []
+    db.commit()
+    return LectureLesson.model_validate(lesson)
+
+
+def reset_lesson_ai(
+    db: Session, user: UserRow, lesson_id: int, part: str = "rewrite"
+) -> LectureLesson:
+    """Clear AI-generated rewrite and/or supplement so the lesson falls back to its Book."""
+    lesson = db.get(LectureLessonRow, lesson_id)
+    if lesson is None:
+        raise AppError("NOT_FOUND", "Lesson not found", 404)
+    _owned(db, user, lesson.lecture_id)
+    if part in ("rewrite", "all"):
+        lesson.content_markdown = None
+        lesson.generated_at = None
         lesson.ai_notes = []
+    if part in ("supplement", "all"):
+        lesson.ai_supplement_markdown = None
     db.commit()
     return LectureLesson.model_validate(lesson)
 
@@ -756,8 +974,10 @@ def explain_lesson(
     _visible(db, user, lesson.lecture_id)
     _require_ai(user, "explain this passage")
 
-    corpus = lesson.content_markdown or ""
-    if not corpus.strip():
+    parts: list[str] = []
+    if lesson.content_markdown and lesson.content_markdown.strip():
+        parts.append(lesson.content_markdown)
+    else:
         ids = list(lesson.asset_ids or [])
         rows = (
             db.scalars(
@@ -766,7 +986,10 @@ def explain_lesson(
             if ids
             else []
         )
-        corpus = "\n\n".join(asset_text(a) for a in rows)
+        parts.extend(asset_text(a) for a in rows if asset_text(a).strip())
+    if lesson.ai_supplement_markdown and lesson.ai_supplement_markdown.strip():
+        parts.append(lesson.ai_supplement_markdown)
+    corpus = "\n\n".join(parts)
 
     needle = _plain_fold(selection)
     haystack = _plain_fold(corpus)
@@ -911,6 +1134,161 @@ def delete_lecture(db: Session, user: UserRow, lecture_id: int) -> None:
     replan(db, user, PlanReason.book_changed)
 
 
+def create_unit(
+    db: Session, user: UserRow, lecture_id: int, body: LectureUnitCreate
+) -> LectureView:
+    """Create a manual unit/group on a lecture without calling AI. Commits."""
+    row = _owned(db, user, lecture_id)
+    units = db.scalars(
+        select(LectureUnitRow)
+        .where(LectureUnitRow.lecture_id == row.id)
+        .order_by(LectureUnitRow.position, LectureUnitRow.id)
+    ).all()
+    next_pos = (units[-1].position + 1) if units else 0
+    db.add(
+        LectureUnitRow(
+            lecture_id=row.id,
+            position=next_pos,
+            title=body.title.strip()[:200],
+            summary=body.summary.strip()[:500],
+            asset_ids=[],
+            quiz_question_ids=[],
+        )
+    )
+    db.commit()
+    return view(db, user, row.id)
+
+
+def update_unit(
+    db: Session, user: UserRow, unit_id: int, body: LectureUnitUpdate
+) -> LectureView:
+    """Rename or reorder a unit/group on a lecture. Commits."""
+    unit = db.get(LectureUnitRow, unit_id)
+    if unit is None:
+        raise AppError("NOT_FOUND", "Unit not found", 404)
+    row = _owned(db, user, unit.lecture_id)
+    changes = body.model_dump(exclude_unset=True)
+    if "title" in changes:
+        unit.title = changes["title"].strip()[:200]
+    if "summary" in changes:
+        unit.summary = changes["summary"].strip()[:500]
+    if "position" in changes:
+        units = [
+            u
+            for u in db.scalars(
+                select(LectureUnitRow)
+                .where(LectureUnitRow.lecture_id == row.id)
+                .order_by(LectureUnitRow.position, LectureUnitRow.id)
+            ).all()
+            if u.id != unit.id
+        ]
+        target_pos = max(0, min(len(units), int(changes["position"])))
+        units.insert(target_pos, unit)
+        for idx, u in enumerate(units):
+            u.position = idx
+        db.commit()
+        _follow(db, user, row)
+        return view(db, user, row.id)
+    db.commit()
+    return view(db, user, row.id)
+
+
+def delete_unit(db: Session, user: UserRow, unit_id: int) -> LectureView:
+    """Delete a unit/group, moving its lessons to the first remaining group. Commits."""
+    unit = db.get(LectureUnitRow, unit_id)
+    if unit is None:
+        raise AppError("NOT_FOUND", "Unit not found", 404)
+    row = _owned(db, user, unit.lecture_id)
+    units = list(
+        db.scalars(
+            select(LectureUnitRow)
+            .where(LectureUnitRow.lecture_id == row.id)
+            .order_by(LectureUnitRow.position, LectureUnitRow.id)
+        ).all()
+    )
+    if len(units) <= 1:
+        raise AppError("VALIDATION_ERROR", "Keep at least one group in the lecture", 422)
+    remaining = [u for u in units if u.id != unit.id]
+    target = remaining[0]
+    moving = db.scalars(
+        select(LectureLessonRow)
+        .where(LectureLessonRow.unit_id == unit.id)
+        .order_by(LectureLessonRow.position, LectureLessonRow.id)
+    ).all()
+    existing_target = db.scalars(
+        select(LectureLessonRow)
+        .where(LectureLessonRow.unit_id == target.id)
+        .order_by(LectureLessonRow.position, LectureLessonRow.id)
+    ).all()
+    next_pos = len(existing_target)
+    for ls in moving:
+        ls.unit_id = target.id
+        ls.position = next_pos
+        next_pos += 1
+    db.flush()
+    _sync_unit_assets(db, target)
+    db.delete(unit)
+    for idx, u in enumerate(remaining):
+        u.position = idx
+    db.commit()
+    _follow(db, user, row)
+    return view(db, user, row.id)
+
+
+def update_lesson(
+    db: Session, user: UserRow, lesson_id: int, body: LessonUpdate
+) -> LectureLesson:
+    """Update a lesson's done status, title, group (`unit_id`), or order (`position`). Commits."""
+    lesson = db.get(LectureLessonRow, lesson_id)
+    if lesson is None:
+        raise AppError("NOT_FOUND", "Lesson not found", 404)
+    row = _owned(db, user, lesson.lecture_id)
+    changes = body.model_dump(exclude_unset=True)
+
+    reordered = False
+    if "title" in changes:
+        lesson.title = changes["title"].strip()[:200]
+    if "unit_id" in changes or "position" in changes:
+        old_unit = db.get(LectureUnitRow, lesson.unit_id)
+        target_unit_id = changes.get("unit_id", lesson.unit_id)
+        target_unit = db.get(LectureUnitRow, target_unit_id)
+        if target_unit is None or target_unit.lecture_id != row.id:
+            raise AppError("NOT_FOUND", "Target group not found", 404)
+
+        siblings = [
+            ls
+            for ls in db.scalars(
+                select(LectureLessonRow)
+                .where(LectureLessonRow.unit_id == target_unit.id)
+                .order_by(LectureLessonRow.position, LectureLessonRow.id)
+            ).all()
+            if ls.id != lesson.id
+        ]
+        pos = (
+            max(0, min(len(siblings), int(changes["position"])))
+            if "position" in changes
+            else len(siblings)
+        )
+        lesson.unit_id = target_unit.id
+        siblings.insert(pos, lesson)
+        for idx, ls in enumerate(siblings):
+            ls.position = idx
+        db.flush()
+        _sync_unit_assets(db, target_unit)
+        if old_unit is not None and old_unit.id != target_unit.id:
+            _sync_unit_assets(db, old_unit)
+        reordered = True
+
+    if "status" in changes:
+        db.commit()
+        return mark_lesson(db, user, lesson_id, changes["status"])
+
+    db.commit()
+    if reordered:
+        _follow(db, user, row)
+    return LectureLesson.model_validate(lesson)
+
+
 def mark_lesson(
     db: Session, user: UserRow, lesson_id: int, status: LectureLessonStatus
 ) -> LectureLesson:
@@ -987,6 +1365,12 @@ def unit_quiz(db: Session, user: UserRow, unit_id: int) -> ExamRow:
     if unit is None:
         raise AppError("NOT_FOUND", "Unit not found", 404)
     _owned(db, user, unit.lecture_id)
+    if not unit.asset_ids:
+        raise AppError(
+            "NOT_ENOUGH_CONTENT",
+            "Add at least one lesson with notes to this group first",
+            422,
+        )
     body = ExamCreate(
         title=f"Quiz: {unit.title}"[:120],
         source_asset_ids=list(unit.asset_ids),
@@ -1001,7 +1385,7 @@ def unit_quiz(db: Session, user: UserRow, unit_id: int) -> ExamRow:
 
 
 def _quiz_types() -> list[QuestionType]:
-    return [QuestionType.multiple_choice, QuestionType.true_false, QuestionType.fill_blank]
+    return [QuestionType.multiple_choice, QuestionType.true_false]
 
 
 def cram_drill(db: Session, user: UserRow, lecture_id: int) -> ExamRow:
