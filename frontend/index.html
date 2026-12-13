@@ -11895,17 +11895,22 @@
         }
         var wasUnitComplete = isUnitComplete(unit);
         lesson.done = true;
-        var stars = Math.max(3, Math.round((lesson.estMin || 15) / 3));
-        if (typeof SM.awardStars === 'function') {
+        // same rule as the server (A15): 1 star per 200 words up to 6, 1 to 10, nothing under 30 words
+        var lessonWords = function (l) { return (l.paragraphs || []).map(function (p) { return String(p.text || p.body || ''); }).join(' ').split(/\s+/).filter(Boolean).length; };
+        var lessonWorth = function (l) { var w = lessonWords(l); return w < 30 ? 0 : Math.max(1, Math.min(10, Math.min(6, Math.ceil(w / 200)))); };
+        var stars = lessonWorth(lesson);
+        if (stars > 0 && typeof SM.awardStars === 'function') {
           SM.awardStars(stars, t(SM, 'Completed Lesson: ' + lesson.title, 'Hoàn thành bài học: ' + lesson.title));
         }
         if (!wasUnitComplete && isUnitComplete(unit)) {
           ui.celebratedUnits[unit.id] = true;
-          if (typeof SM.awardStars === 'function') {
-            SM.awardStars(5, t(SM, 'Unit Complete: ' + unit.title, 'Hoàn thành Unit: ' + unit.title));
+          var lessonTotal = (unit.lessons || []).reduce(function (s, l) { return s + lessonWorth(l); }, 0);
+          var bonus = lessonTotal > 0 ? Math.max(1, Math.round(lessonTotal * 0.2)) : 0;
+          if (bonus && typeof SM.awardStars === 'function') {
+            SM.awardStars(bonus, t(SM, 'Unit Complete: ' + unit.title, 'Hoàn thành Unit: ' + unit.title));
           }
           if (typeof SM.notify === 'function') {
-            SM.notify(t(SM, 'Unit Complete! "' + unit.title + '" finished (+5 bonus ★).', 'Hoàn thành Unit "' + unit.title + '" (+5 ★ thưởng)!'), 'success');
+            SM.notify(t(SM, 'Unit Complete! "' + unit.title + '" finished (+' + bonus + ' bonus ★).', 'Hoàn thành Unit "' + unit.title + '" (+' + bonus + ' ★ thưởng)!'), 'success');
           }
         }
         render(container, SM);

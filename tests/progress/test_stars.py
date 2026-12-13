@@ -263,10 +263,10 @@ def test_a_mission_earns_once_even_after_a_replan(signed_in: TestClient) -> None
 
 
 def test_lessons_earn_once(signed_in: TestClient, book_id: int) -> None:
-    done = {"minutes": 4, "words": 900, "ref": "lesson:12", "book_id": book_id}
+    done = {"words": 900, "prerequisite_links": 1, "ref": "lesson:12", "book_id": book_id}
     with Session(engine) as db:
         user = db.scalars(select(UserRow)).one()
-        assert stars.award(db, user, StarAction.lesson_done, done).amount == 4
+        assert stars.award(db, user, StarAction.lesson_done, done).amount == 6  # 5 length + 1 link
         assert stars.award(db, user, StarAction.lesson_done, done) is None
 
 
@@ -306,3 +306,12 @@ def test_a_day_is_the_local_day(signed_in: TestClient) -> None:
         db.add(StarEventRow(user_id=user.id, action="exam_finished", amount=5, created_at=at))
         db.commit()
         assert list(stars.day_totals(db, user.id)[user.id]) == [date(2026, 12, 2)]
+
+
+def test_lesson_stars_follow_length_and_links() -> None:
+    """Khoa, 2026-12-13: a short introduction earns 1 star, a long linked lesson more."""
+    assert a15.lesson_stars(120) == 1  # a short introduction
+    assert a15.lesson_stars(900, prerequisite_links=3) == 8  # 5 for length + 3 for links
+    assert a15.lesson_stars(5000, prerequisite_links=9, other_links=9) == 9  # 6 + 3 at most
+    assert a15.lesson_stars(20) == 0  # an empty or starter box
+    assert a15.unit_bonus(10) == 2 and a15.unit_bonus(2) == 1 and a15.unit_bonus(0) == 0

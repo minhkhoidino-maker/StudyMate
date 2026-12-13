@@ -69,6 +69,8 @@ Proposed reward table (all numbers to be benchmarked with [[A04 Star milestones]
 | Asset edited later (re-measured by A01 after every edit) | only the **increase** in measured minutes counts, after the effort checks; **stars are never taken back** ([[A01 Asset measurement#When it runs]]) |
 | Correct answer (exam, quiz, Quiz game, unit quiz, cram drill, comparison) | `ANSWER_BASE × difficulty_level` (level 1–5), partial credit scales it |
 | Finish an exam | `star_value × score%` ([[A09 Exam difficulty]]) |
+| Finish a lecture lesson (changed by Khoa 2026-12-13) | `ceil(words / 200)` (max 6) + links touching its assets (1 per prerequisite arrow, 0.5 per other arrow, max 3), rounded, 1 to 10; 0 under `ASSET_MIN_LENGTH` words. No AI difficulty or measured minutes: an introduction of 120 words earns 1, a 900-word lesson with 3 prerequisite arrows earns 8 |
+| Finish a lecture unit | 20 % of its lessons' stars, at least 1 (no second count of the whole unit) |
 | Planner session done as planned | `SESSION_BASE` |
 | A topic leaves the weak list ([[A08 Weak-point detection]]) | `WEAK_CLEARED` (once per topic per 30 days) |
 | Book flag (done or late) | no extra stars by default: the Book's total is shown to the user |

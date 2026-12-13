@@ -494,26 +494,49 @@ def mark_lesson(
     lesson.changed = False
     db.flush()
     if status == LectureLessonStatus.done:
-        assets = db.scalars(select(AssetRow).where(AssetRow.id.in_(lesson.asset_ids))).all()
-        stars.award(db, user, StarAction.lesson_done, _size(assets, f"lesson:{lesson.id}"))
+        stars.award(db, user, StarAction.lesson_done, _size(db, lesson, f"lesson:{lesson.id}"))
         siblings = db.scalars(
             select(LectureLessonRow).where(LectureLessonRow.unit_id == lesson.unit_id)
         ).all()
         if all(x.status == LectureLessonStatus.done.value for x in siblings):
+            from src.progress import star_rules
+
             unit = db.get(LectureUnitRow, lesson.unit_id)
-            unit_assets = db.scalars(select(AssetRow).where(AssetRow.id.in_(unit.asset_ids)))
-            stars.award(db, user, StarAction.unit_done, _size(list(unit_assets), f"unit:{unit.id}"))
+            worth = 0
+            book_id = None
+            for sibling in siblings:
+                size = _size(db, sibling, "")
+                book_id = book_id or size["book_id"]
+                worth += star_rules.lesson_stars(
+                    size["words"], size["prerequisite_links"], size["other_links"]
+                )
+            bonus = {"lesson_stars": worth, "ref": f"unit:{unit.id}", "book_id": book_id}
+            stars.award(db, user, StarAction.unit_done, bonus)
     db.commit()
     _follow(db, user, row)
     return LectureLesson.model_validate(lesson)
 
 
-def _size(assets: list[AssetRow], ref: str) -> dict[str, Any]:
+def _size(db: Session, lesson: LectureLessonRow, ref: str) -> dict[str, Any]:
+    """What a lesson's stars are made of (A15): its words and the arrows touching its assets."""
     from src.books.assets import asset_text
 
+    ids = list(lesson.asset_ids or [])
+    assets = db.scalars(select(AssetRow).where(AssetRow.id.in_(ids))).all() if ids else []
+    links = (
+        db.scalars(
+            select(AssetLinkRow).where(
+                AssetLinkRow.from_asset_id.in_(ids) | AssetLinkRow.to_asset_id.in_(ids)
+            )
+        ).all()
+        if ids
+        else []
+    )
+    prerequisite = sum(1 for link in links if link.kind == LinkKind.prerequisite.value)
     return {
-        "minutes": sum(_minutes(a) for a in assets),
-        "words": sum(len(asset_text(a).split()) for a in assets),
+        "words": sum(len(asset_text(a).split()) for a in assets if not _placeholder(a)),
+        "prerequisite_links": prerequisite,
+        "other_links": len(links) - prerequisite,
         "ref": ref,
         "book_id": assets[0].book_id if assets else None,
     }
