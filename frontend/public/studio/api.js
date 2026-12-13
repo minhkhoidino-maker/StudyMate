@@ -260,7 +260,7 @@
       protected: a.protected,
       scheduled: a.schedule,
       done: a.done,
-      measuredMin: Math.round(m.completion_minutes || 0),
+      measuredMin: Math.round((m.completion_minutes || 0) * 10) / 10, // under 1 shows as "<1", not 0
       measuredLevel: m.difficulty_level || 3,
       userHard: r.hard || m.difficulty_level || 3,
       userLong: r.long || m.length_level || 3,
@@ -600,6 +600,33 @@
       }));
     api.saveShelf();
     await Promise.all(books.map((b) => api.loadBook(b.id)));
+  };
+
+  /** "Organize" (A02): the server adds arrows from the content, groups and places the assets;
+   *  then the board is read again. Resolves to { added } or null. */
+  api.organize = function (book) {
+    if (!api.isReal(book.id)) return Promise.resolve(null);
+    return api.run(
+      (async () => {
+        await api.sync().catch(() => null); // save moves made just before, so they are not lost
+        const res = await api.post('/books/' + api.num(book.id) + '/organize');
+        book._board = res.board;
+        await api.loadBook(book.id);
+        return { added: (res.added || []).length };
+      })()
+    );
+  };
+
+  /** Undo "Organize": the server puts the old board and arrows back. */
+  api.organizeUndo = function (book) {
+    if (!api.isReal(book.id)) return Promise.resolve(null);
+    return api.run(
+      (async () => {
+        book._board = await api.post('/books/' + api.num(book.id) + '/organize/undo');
+        await api.loadBook(book.id);
+        return true;
+      })()
+    );
   };
 
   /** Assets and arrows of one Book. */

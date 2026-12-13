@@ -303,16 +303,17 @@ def _compact_pieces(pieces: list[AssetPiece], limit: int = MAX_CONCISE_ASSETS) -
         if len(chunk) == 1:
             grouped.append(chunk[0])
             continue
-        first = chunk[0]
         body = "\n\n".join(
             f"### {p.title}\n\n{as_markdown(p)}" if idx > 0 else as_markdown(p)
             for idx, p in enumerate(chunk)
         )
         pages = sorted({pg for p in chunk for pg in p.pages})
         headings = [h for p in chunk for h in p.headings][:10]
+        # the card is named after every section it holds, not only the first one
+        title = " · ".join(dict.fromkeys(p.title for p in chunk))
         grouped.append(
             AssetPiece.model_construct(
-                title=first.title,
+                title=title if len(title) <= 200 else title[:199] + "…",
                 content=TextContent(markdown=body[:190_000]),
                 pages=pages,
                 headings=headings,

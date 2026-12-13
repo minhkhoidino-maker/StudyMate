@@ -4933,35 +4933,41 @@
       if (typeof a.y !== 'number') a.y = 60 + Math.floor(i / 3) * 190;
       if (!Array.isArray(a.aiNotes)) a.aiNotes = [];
       if (!Array.isArray(a.versions) || !a.versions.length) a.versions = [{ id: uid('v'), by: 'You (User)', time: 'Earlier today', summary: 'Initial draft created' }];
-      if (!a.measuredMin) a.measuredMin = 15;
+      if (!a.measuredMin && !(window.SMApi && window.SMApi.live)) a.measuredMin = 15;
       if (!a.measuredLevel) a.measuredLevel = 3;
       if (!a.userHard) a.userHard = a.measuredLevel;
       if (!a.userLong) a.userLong = 3;
     });
   }
 
+  /** Minutes as the card shows them: "<1" for a note read in under a minute (no fake 15). */
+  function minLabel(m) {
+    const n = Number(m) || 0;
+    return n >= 1 ? String(Math.round(n)) : '<1';
+  }
+
   function computeBlendedLevel(asset) { return Math.round(((Number(asset.measuredLevel || 3)) * 0.4 + (Number(asset.userHard || 3)) * 0.4 + (Number(asset.userLong || 3)) * 0.2) * 10) / 10; }
 
   function normalizeAssetContent(asset) {
     const fmt = asset.format || 'text', raw = asset.content;
-    if (fmt === 'text') return typeof raw === 'string' ? raw : (raw && raw.markdown) || '## Key Concept\nWrite notes here.\n\n$E = mc^2$';
+    if (fmt === 'text') return typeof raw === 'string' ? raw : (raw && raw.markdown) || '';
     if (fmt === 'quiz') {
       if (raw && typeof raw === 'object' && 'question' in raw) return raw;
       if (raw && Array.isArray(raw.items) && raw.items[0]) return { question: raw.items[0].question, answer: raw.items[0].answer };
-      return { question: 'Explain the primary mechanism and why it matters.', answer: 'Break into inputs, core transformation, and edge cases.' };
+      return { question: '', answer: '' };
     }
     if (fmt === 'comparison') {
       if (raw && typeof raw === 'object' && Array.isArray(raw.panels)) return raw;
-      return { referenceIndex: 0, panels: [{ title: 'Approach A (Reference)', diagram: 'Linear Pipeline', details: 'Deterministic steps\nO(n) time' }, { title: 'Approach B', diagram: 'Parallel Fan-out', details: 'Concurrent workers\nO(log n) latency' }] };
+      return { referenceIndex: 0, panels: [{ title: '', diagram: '', details: '' }, { title: '', diagram: '', details: '' }] };
     }
     if (fmt === 'flashcard') {
       if (raw && typeof raw === 'object' && 'term' in raw) return raw;
       if (raw && typeof raw === 'object' && 'front' in raw) return { term: raw.front, explanation: raw.back };
-      return { term: asset.title || 'Core Term', explanation: 'Concise definition and key exam-ready takeaway.' };
+      return { term: '', explanation: '' };
     }
     if (fmt === 'image') {
       if (raw && typeof raw === 'object' && 'ocrText' in raw) return raw;
-      return { caption: 'System Architecture Diagram', ocrConfidence: 93, ocrText: 'Input -> Transform -> Output', diagramLines: ['Input → Transform', 'Transform → Output'] };
+      return { caption: '', ocrConfidence: 0, ocrText: '', diagramLines: [] };
     }
     if (fmt === 'video') {
       if (raw && typeof raw === 'object' && 'sourceType' in raw) return raw;
@@ -4970,7 +4976,7 @@
     if (fmt === 'links') {
       if (raw && typeof raw === 'object' && Array.isArray(raw.items)) return raw;
       if (raw && typeof raw === 'object' && Array.isArray(raw.links)) return { items: raw.links.map((l, i) => ({ id: 'lnk_' + i, title: l.title, url: l.url, note: 'Reference' })) };
-      return { items: [{ id: uid('lnk'), title: 'MIT OpenCourseWare Reference Notes', url: 'https://ocw.mit.edu/courses/', note: 'Core theorem proofs' }] };
+      return { items: [] };
     }
     return raw || '';
   }
@@ -5005,6 +5011,21 @@
   }
 
   function organizeBookAssets(book, SM) {
+    if (window.SMApi && window.SMApi.live && window.SMApi.organize) {
+      // A02 on the server: arrows from what the assets say (a term defined in A and used in B makes
+      // A come first), groups and positions; the old board is kept there for Undo.
+      const before = {}; book.assets.forEach((a) => { before[a.id] = { x: a.x, y: a.y }; });
+      window.SMApi.organize(book).then((res) => {
+        if (!res) return;
+        localState.organizeUndoMap[book.id] = true;
+        localState.pendingFlipMap = before;
+        SM.notify(res.added
+          ? tr(SM, 'Organized: ' + res.added + ' arrow(s) added from the content.', 'Đã sắp xếp: thêm ' + res.added + ' mũi tên dựa trên nội dung.')
+          : tr(SM, 'Organized. No new links were found between these assets.', 'Đã sắp xếp. Không tìm thấy liên kết mới giữa các tài nguyên.'), 'info');
+        SM.rerender();
+      });
+      return;
+    }
     const prev = {};
     book.assets.forEach((a) => { prev[a.id] = { x: a.x, y: a.y }; });
     localState.organizeUndoMap[book.id] = prev;
@@ -5040,7 +5061,7 @@
       y: localState.settings.snapToGrid ? Math.round(rawY / 22) * 22 : rawY,
       protected: false, scheduled: false, measuredMin: format === 'video' ? 18 : 12,
       measuredLevel: 2, userHard: 2, userLong: 2, content: null,
-      aiNotes: [{ id: uid('ain'), source: 'Gap Note', text: 'Consider linking this ' + meta.short.toLowerCase() + ' asset to an earlier prerequisite concept.' }],
+      aiNotes: [],
       versions: [{ id: uid('ver'), by: 'You (User)', time: nowTimeLabel(), summary: 'Created new ' + meta.label }]
     };
     newAsset.content = normalizeAssetContent(newAsset);
@@ -5169,7 +5190,9 @@
             <span class="sm-wb-view-hint">${esc(tr(SM, 'Reading view', 'Chế độ xem'))}</span>
           </div>
           <div class="sm-wb-view-sheet">
-            ${blocks.map((b, idx) => `<div class="sm-wb-obs-line" data-view-line-idx="${idx}">${renderObsidianBlockHtml(b)}</div>`).join('')}
+            ${String(content || '').trim()
+              ? blocks.map((b, idx) => `<div class="sm-wb-obs-line" data-view-line-idx="${idx}">${renderObsidianBlockHtml(b)}</div>`).join('')
+              : `<div style="color:#A08670;font-style:italic;">${esc(tr(SM, 'Empty for now. Press Edit to write your notes.', 'Chưa có nội dung. Bấm Chỉnh sửa để viết ghi chú.'))}</div>`}
           </div>`;
       }
       return `
@@ -5338,7 +5361,7 @@
           <span class="sm-wb-port is-left" data-port-side="left" data-port-node="${esc(asset.id)}"></span>
           <div class="sm-wb-node-head"><span class="sm-wb-fmt-badge" style="color:${meta.color};background:${meta.bg};border-color:${meta.border};"><span class="sm-wb-icon" style="width:12px;height:12px;">${meta.icon}</span>${esc(tr(SM, meta.short, SHORT_VI[meta.short] || meta.short))}</span><div style="display:flex;align-items:center;gap:4px;">${asset.scheduled ? `<span class="sm-wb-icon" style="color:#2E7D4F;width:13px;height:13px;">${ICONS.calendar}</span>` : ''}${asset.protected ? `<span class="sm-wb-icon" style="color:#B45309;width:13px;height:13px;">${ICONS.lock}</span>` : ''}</div></div>
           <div class="sm-wb-node-title">${esc(asset.title)}</div>
-          <div class="sm-wb-node-meta"><span>~${asset.measuredMin || 15}m • L${computeBlendedLevel(asset)}</span>${(asset.aiNotes && asset.aiNotes.length) ? `<span style="color:#C4581A;font-weight:600;">✦ ${asset.aiNotes.length} AI</span>` : ''}</div>
+          <div class="sm-wb-node-meta"><span>~${minLabel(asset.measuredMin)}m • L${computeBlendedLevel(asset)}</span>${(asset.aiNotes && asset.aiNotes.length) ? `<span style="color:#C4581A;font-weight:600;">✦ ${asset.aiNotes.length} AI</span>` : ''}</div>
           <div class="sm-wb-node-foot"><button class="sm-wb-node-open" data-open-asset="${esc(asset.id)}">${esc(tr(SM, 'Open Asset', 'Mở tài nguyên'))}</button><button class="sm-wb-node-del" data-trash-asset="${esc(asset.id)}"><span class="sm-wb-icon" style="width:13px;height:13px;">${ICONS.trash}</span></button></div>
         </div>`;
     }).join('');
@@ -5468,7 +5491,7 @@
               ${isEdit
                 ? `<input class="sm-wb-studio-title-input" id="smWbAssetTitle" value="${esc(asset.title)}"/>`
                 : `<h3 class="sm-wb-studio-title-view">${esc(asset.title)}</h3>`}
-              <span class="sm-wb-pill neutral">~${asset.measuredMin || 15} min • Level ${asset.measuredLevel || 3} (A01)</span>
+              <span class="sm-wb-pill neutral">~${minLabel(asset.measuredMin)} min • Level ${asset.measuredLevel || 3} (A01)</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:relative;">
               <div class="sm-wb-mode-toggle">
@@ -5604,6 +5627,16 @@
     container.querySelector('[data-action="organize-a02"]')?.addEventListener('click', () => organizeBookAssets(book, SM));
     container.querySelector('[data-action="undo-organize"]')?.addEventListener('click', () => {
       const prev = localState.organizeUndoMap[book.id];
+      if (prev && window.SMApi && window.SMApi.live && window.SMApi.organizeUndo) {
+        const curPos = {}; book.assets.forEach((a) => { curPos[a.id] = { x: a.x, y: a.y }; });
+        window.SMApi.organizeUndo(book).then((ok) => {
+          if (!ok) return;
+          localState.pendingFlipMap = curPos;
+          delete localState.organizeUndoMap[book.id];
+          SM.notify(tr(SM, 'Board and arrows are back as before.', 'Đã trả bảng và mũi tên về như trước.'), 'info'); SM.rerender();
+        });
+        return;
+      }
       if (prev) {
         const curPos = {}; book.assets.forEach((a) => { curPos[a.id] = { x: a.x, y: a.y }; });
         localState.pendingFlipMap = curPos;
