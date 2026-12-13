@@ -81,7 +81,7 @@ def _read_pictures(bind, user_id: int, asset_ids: list[int]) -> None:
         user = db.get(UserRow, user_id)
         for asset_id in asset_ids:
             try:
-                ocr.read_asset(db, user, asset_id)
+                ocr.read_asset(db, user, asset_id, only_new=True)
             except Exception:  # noqa: BLE001 - the job tries again later
                 db.rollback()
 
