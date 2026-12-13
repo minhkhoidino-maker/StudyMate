@@ -284,11 +284,29 @@ class LLMClient:
 
 
 def _strip_fences(raw: str) -> str:
+    """Extract JSON from an LLM answer even when wrapped in prose or ```json fences."""
     text = raw.strip()
-    if text.startswith("```"):
-        text = text.split("\n", 1)[1] if "\n" in text else ""
-        text = text.rsplit("```", 1)[0]
-    return text.strip()
+    if "```" in text:
+        parts = text.split("```")
+        for idx in range(1, len(parts), 2):
+            block = parts[idx].strip()
+            if block.lower().startswith("json"):
+                block = block[4:].strip()
+            elif "\n" in block and not block.startswith(("{", "[")):
+                block = block.split("\n", 1)[1].strip()
+            if block.startswith(("{", "[")):
+                return block
+    if not text.startswith(("{", "[")):
+        start_obj = text.find("{")
+        start_arr = text.find("[")
+        starts = [p for p in (start_obj, start_arr) if p != -1]
+        if starts:
+            start = min(starts)
+            end_ch = "}" if text[start] == "{" else "]"
+            end = text.rfind(end_ch)
+            if end > start:
+                return text[start : end + 1].strip()
+    return text
 
 
 def load_prompt(name: str) -> str:

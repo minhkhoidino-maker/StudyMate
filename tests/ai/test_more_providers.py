@@ -204,3 +204,48 @@ def test_other_400_errors_are_not_retried(calls: list, monkeypatch) -> None:
     with pytest.raises(LLMError):
         _provider("openrouter")().generate_text("sys", "hello")
     assert len(sent) == 1
+
+
+def test_groq_short_429_tpm_auto_waits_and_retries(monkeypatch) -> None:
+    """A short Groq TPM 429 ('Please try again in 1.2s') waits briefly and succeeds on 1 click."""
+    monkeypatch.setattr(get_settings(), "GROQ_API_KEY", "gsk-test")
+    monkeypatch.setattr(get_settings(), "GROQ_MODEL", "openai/gpt-oss-120b")
+    slept: list[float] = []
+    monkeypatch.setattr(openai_compat.time, "sleep", lambda s: slept.append(s))
+    bodies: list[dict] = []
+    replies = [
+        _Res(429, {"error": {"message": "Rate limit reached on TPM. Please try again in 1.2s."}}),
+        _Res(200, {"choices": [{"message": {"content": "ok"}}]}),
+    ]
+
+    def post(url, json, headers, timeout):
+        bodies.append(json)
+        return replies.pop(0)
+
+    monkeypatch.setattr(openai_compat.httpx, "post", post)
+    client = _provider("groq")()
+    assert client.generate_text("sys", "hello") == "ok"
+    assert len(slept) == 1 and 1.2 <= slept[0] <= 2.0
+    assert bodies[0].get("reasoning_effort") == "low"
+    assert client.calls == 2
+
+
+def test_groq_json_validate_failed_retries_without_response_format(monkeypatch) -> None:
+    """When Groq returns 400 json_validate_failed, retry without response_format + reminder."""
+    monkeypatch.setattr(get_settings(), "GROQ_API_KEY", "gsk-test")
+    monkeypatch.setattr(get_settings(), "GROQ_MODEL", "openai/gpt-oss-120b")
+    bodies: list[dict] = []
+    replies = [
+        _Res(400, {"error": {"message": "Failed to generate JSON (json_validate_failed)"}}),
+        _Res(200, {"choices": [{"message": {"content": '{"ok": true}'}}]}),
+    ]
+
+    def post(url, json, headers, timeout):
+        bodies.append(json)
+        return replies.pop(0)
+
+    monkeypatch.setattr(openai_compat.httpx, "post", post)
+    client = _provider("groq")()
+    assert client._raw_text("sys", "user", json_mode=True) == '{"ok": true}'
+    assert "response_format" in bodies[0] and "response_format" not in bodies[1]
+    assert openai_compat.JSON_REMINDER in bodies[1]["messages"][-1]["content"]

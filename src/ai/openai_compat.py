@@ -28,6 +28,7 @@ class OpenAICompatClient(LLMClient):
     json_mode = True  # sends response_format for JSON; off where the service rejects it
     send_temperature = True  # off where the model rejects `temperature` (newer Claude models)
     picks_model = False  # True: an empty model is chosen by _pick_model on the first call
+    retry_transient = True  # retry once on brief 502/503/504/529 or connection hiccups
 
     def __init__(self) -> None:
         super().__init__()
@@ -80,18 +81,9 @@ class OpenAICompatClient(LLMClient):
             body["temperature"] = 0.2
         if json_mode and self.json_mode:
             body["response_format"] = {"type": "json_object"}
-        for attempt in range(RELAY_RETRIES + 1):
-            try:
-                reply = httpx.post(
-                    self._url, json=body, headers=self._headers, timeout=self._timeout
-                )
-            except httpx.HTTPError as exc:  # network errors and timeouts
-                raise LLMError(
-                    "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
-                ) from exc
-            if not _relay_failed(reply) or attempt == RELAY_RETRIES:
-                break
-            self.calls += 1  # each retry is one more call (R4: RequestLog.llm_calls)
+        if self._wants_low_reasoning():
+            body["reasoning_effort"] = "low"
+        reply = self._send_with_retries(body, json_mode=json_mode)
         if reply.status_code != 200:
             raise LLMError("LLM_UNAVAILABLE", _http_error(self.name, reply))
         try:
@@ -104,6 +96,73 @@ class OpenAICompatClient(LLMClient):
         if not text:
             raise LLMError("LLM_BAD_OUTPUT", f"{self.name} returned an empty answer")
         return text
+
+    def _wants_low_reasoning(self) -> bool:
+        """Keep reasoning models (e.g. Groq gpt-oss-120b) fast and within free-tier TPM caps."""
+        return False
+
+    def _send_with_retries(self, body: dict, *, json_mode: bool) -> httpx.Response:
+        """POST chat completions with resilient handling for transient 5xx, short 429 TPM waits,
+        OpenRouter 400 relay glitches, and Groq `json_validate_failed` / unsupported field."""
+        waited = 0.0
+        for attempt in range(RELAY_RETRIES + 2):
+            try:
+                reply = httpx.post(
+                    self._url, json=body, headers=self._headers, timeout=self._timeout
+                )
+            except (httpx.ConnectError, httpx.RemoteProtocolError) as exc:
+                if self.retry_transient and attempt < 1:
+                    time.sleep(TRANSIENT_PAUSE_S)
+                    self.calls += 1
+                    continue
+                raise LLMError(
+                    "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
+                ) from exc
+            except httpx.HTTPError as exc:  # read timeouts and other network errors
+                raise LLMError(
+                    "LLM_UNAVAILABLE", f"{self.name} unreachable: {type(exc).__name__}"
+                ) from exc
+            if reply.status_code == 200:
+                return reply
+            # Unsupported reasoning_effort on a model: drop it and retry immediately
+            if (
+                reply.status_code == 400
+                and "reasoning_effort" in body
+                and "reasoning_effort" in _http_error("", reply).lower()
+            ):
+                body = {k: v for k, v in body.items() if k != "reasoning_effort"}
+                self.calls += 1
+                continue
+            # Groq json_validate_failed: retry once without strict response_format + reminder
+            if (
+                reply.status_code == 400
+                and json_mode
+                and "response_format" in body
+                and "json" in _http_error("", reply).lower()
+            ):
+                body = {k: v for k, v in body.items() if k != "response_format"}
+                msgs = list(body["messages"])
+                msgs[-1] = {**msgs[-1], "content": f"{msgs[-1]['content']}\n\n{JSON_REMINDER}"}
+                body["messages"] = msgs
+                self.calls += 1
+                continue
+            # Short TPM rate limit (e.g. Groq "Please try again in 4.2s"): wait and retry cleanly
+            if self.retry_transient and reply.status_code == 429:
+                pause = _retry_after_seconds(reply)
+                if pause is not None and waited + pause <= MAX_RATE_WAIT_S:
+                    time.sleep(pause)
+                    waited += pause
+                    self.calls += 1
+                    continue
+            if self.retry_transient and _transient_status(reply) and attempt < 1:
+                time.sleep(TRANSIENT_PAUSE_S)
+                self.calls += 1
+                continue
+            if _relay_failed(reply) and attempt < RELAY_RETRIES:
+                self.calls += 1
+                continue
+            return reply
+        return reply
 
     def _raw_stream(self, system: str, user: str) -> Iterator[str]:
         """The answer as Server-Sent Events (`"stream": true`), tokens from the last event
@@ -166,6 +225,10 @@ class GroqClient(OpenAICompatClient):
     def _config(self) -> tuple[str, str, str]:
         s = get_settings()
         return GROQ_URL, s.GROQ_API_KEY, s.GROQ_MODEL
+
+    def _wants_low_reasoning(self) -> bool:
+        """gpt-oss reasoning models burn huge TPM and time unless reasoning_effort='low'."""
+        return "gpt-oss" in (self.model or "").lower()
 
 
 class MistralClient(OpenAICompatClient):
@@ -247,9 +310,9 @@ def _working_model(provider: str, api_key: str, free_only: bool, tried: list[int
     for option in ranked[:FREE_TRIES]:
         tried[0] += 1
         try:
-            UserKeyClient(provider, api_key, option.id).generate_text(
-                "Reply with the single word OK.", "ping"
-            )
+            probe = UserKeyClient(provider, api_key, option.id)
+            probe.retry_transient = False
+            probe.generate_text("Reply with the single word OK.", "ping")
             return option.id
         except LLMError as error:
             errors.append(f"{option.id}: {error}")
@@ -328,6 +391,41 @@ class GitHubModelsClient(OpenAICompatClient):
 # OpenRouter's free models answer 400 "Request path cannot be relayed" for about half of the
 # requests, at random (seen 2026-11-25): the same request then works, so it is sent again
 RELAY_RETRIES = 2
+TRANSIENT_STATUSES = (502, 503, 504, 529)  # upstream gateway / Anthropic overloaded_error
+TRANSIENT_PAUSE_S = 1.5
+MAX_RATE_WAIT_S = 14.0  # auto-wait short TPM 429 windows (e.g. Groq "try again in 4.3s")
+
+
+def _transient_status(reply: httpx.Response) -> bool:
+    """True for brief upstream overload/gateway hiccups worth one automatic retry."""
+    return reply.status_code in TRANSIENT_STATUSES
+
+
+def _retry_after_seconds(reply: httpx.Response) -> float | None:
+    """Parse a short wait duration (seconds) from Retry-After header or Groq's 429 message."""
+    import re
+
+    headers = getattr(reply, "headers", None) or {}
+    ra = headers.get("retry-after") or headers.get("Retry-After")
+    if ra:
+        try:
+            secs = float(str(ra).strip())
+            if 0 < secs <= MAX_RATE_WAIT_S:
+                return min(MAX_RATE_WAIT_S, secs + 0.3)
+        except ValueError:
+            pass
+    msg = _http_error("", reply)
+    m_sec = re.search(r"try again in\s+(\d+(?:\.\d+)?)\s*s\b", msg, re.IGNORECASE)
+    if m_sec:
+        secs = float(m_sec.group(1))
+        if 0 < secs <= MAX_RATE_WAIT_S:
+            return min(MAX_RATE_WAIT_S, secs + 0.3)
+    m_ms = re.search(r"try again in\s+(\d+(?:\.\d+)?)\s*ms\b", msg, re.IGNORECASE)
+    if m_ms:
+        secs = float(m_ms.group(1)) / 1000.0
+        if 0 < secs <= MAX_RATE_WAIT_S:
+            return max(0.3, secs + 0.2)
+    return None
 
 
 def _relay_failed(reply: httpx.Response) -> bool:
@@ -376,6 +474,8 @@ class UserKeyClient(OpenAICompatClient):
             self.send_temperature = False
             self.json_mode = False
         super().__init__()
+        # Give student-owned keys enough time for long lecture/quiz generation
+        self._timeout = max(self._timeout, 90.0)
 
     def _config(self) -> tuple[str, str, str]:
         return self._settings
@@ -411,6 +511,8 @@ class HardTierClient(OpenAICompatClient):
         return self._settings
 
     def _raw_text(self, system: str, user: str, json_mode: bool) -> str:
+        if json_mode:
+            user = f"{user}\n\n{JSON_REMINDER}"
         return self._post(
             [{"role": "system", "content": system}, {"role": "user", "content": user}]
         )
@@ -438,6 +540,10 @@ class HardTierClient(OpenAICompatClient):
         """One chat-completions call; errors become LLMError, tokens are counted (SET-05)."""
         body = {"model": self.model, "messages": messages, **self._extra}
         reply = self._send(body)
+        if _transient_status(reply):
+            time.sleep(TRANSIENT_PAUSE_S)
+            self.calls += 1
+            reply = self._send(body)
         if reply.status_code == 400 and "thinking" in body and "thinking" in _http_error("", reply):
             # A model without this thinking mode: drop the field for good and ask again.
             self._no_thinking_field.add(self.model)

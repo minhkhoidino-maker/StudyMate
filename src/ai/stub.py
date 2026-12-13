@@ -18,6 +18,7 @@ from src.ai.llm import LLMClient, LLMError
 
 Fixture = Callable[[str, str], BaseModel]
 _SOURCE = re.compile(r'<source id="\d+" file="([^"]*)" page="(\d+)">\n(.*?)\n</source>', re.S)
+_ASSET = re.compile(r'<asset\s+id="(\d+)"\s+title="([^"]*)"', re.S)
 _SENTENCE = re.compile(r"(?<=[.!?])\s")
 
 
@@ -57,8 +58,107 @@ class StubClient(LLMClient):
 
     def generate_json(self, system: str, user: str, schema):  # type: ignore[override]
         fixture = self.fixtures.get(schema.__name__)
-        if fixture is None:
+        if fixture is not None:
             self.calls += 1
-            raise LLMError("LLM_UNAVAILABLE", f"stub has no fixture for {schema.__name__}")
+            return schema.model_validate(fixture(system, user).model_dump())
+        if schema.__name__ == "LectureOutline":
+            self.calls += 1
+            return self._stub_lecture_outline(user, schema)
+        if schema.__name__ == "QuizGameBatch":
+            self.calls += 1
+            return self._stub_quiz_batch(user, schema)
         self.calls += 1
-        return schema.model_validate(fixture(system, user).model_dump())
+        raise LLMError("LLM_UNAVAILABLE", f"stub has no fixture for {schema.__name__}")
+
+    def _stub_lecture_outline(self, user: str, schema):
+        """Deterministic offline outline from `<asset id="..." title="...">` tags for tests."""
+        found = [(int(aid), title.strip() or f"Asset {aid}") for aid, title in _ASSET.findall(user)]
+        if not found:
+            raise LLMError("LLM_UNAVAILABLE", "stub lecture outline has no assets")
+        lessons = [
+            {
+                "title": title[:200],
+                "objective": f"Understand {title[:120]}",
+                "asset_ids": [aid],
+                "estimated_minutes": 15,
+                "missing_concepts": [],
+            }
+            for aid, title in found
+        ]
+        return schema.model_validate(
+            {
+                "title": "",
+                "units": [
+                    {
+                        "title": found[0][1][:200],
+                        "summary": f"Core concepts starting with {found[0][1][:120]}",
+                        "lessons": lessons,
+                    }
+                ],
+            }
+        )
+
+    def _stub_quiz_batch(self, user: str, schema):
+        """Deterministic offline MC/TF quiz questions from `<source id="...">` tags for tests."""
+        sources = re.findall(
+            r'<source id="(\d+)" file="([^"]*)" page="\d+">\n(.*?)\n</source>', user, re.S
+        )
+        if not sources:
+            raise LLMError("LLM_UNAVAILABLE", "stub quiz batch has no sources")
+        m_req = re.search(r"Requested questions[^:]*:\s*(\d+)", user)
+        limit = max(1, min(15, int(m_req.group(1)))) if m_req else 15
+        questions = []
+        for aid_str, title, body in sources:
+            aid = int(aid_str)
+            lines = [ln.strip() for ln in body.splitlines() if len(ln.strip()) >= 8]
+            for line in lines[: max(2, limit // max(1, len(sources)) + 1)]:
+                n = len(questions) + 1
+                if n % 4 == 0:
+                    questions.append(
+                        {
+                            "type": "true_false",
+                            "text": f"Concept check #{n} ({title[:40]}): {line[:120]}",
+                            "options": ["true", "false"],
+                            "correct_answer": "true",
+                            "explanation": f"Grounded in {title}: {line[:120]}",
+                            "topic": title[:120],
+                            "asset_id": aid,
+                        }
+                    )
+                else:
+                    ans = f"Correct concept {n} ({title[:30]})"
+                    opts = [
+                        ans,
+                        f"Distractor A for {n}",
+                        f"Distractor B for {n}",
+                        f"Distractor C for {n}",
+                    ]
+                    questions.append(
+                        {
+                            "type": "multiple_choice",
+                            "text": f"Which statement best describes {title[:50]} (item {n})?",
+                            "options": opts,
+                            "correct_answer": ans,
+                            "explanation": f"From {title}: {line[:120]}",
+                            "topic": title[:120],
+                            "asset_id": aid,
+                        }
+                    )
+                if len(questions) >= limit:
+                    break
+            if len(questions) >= limit:
+                break
+        if not questions:
+            aid, title, _ = int(sources[0][0]), sources[0][1], sources[0][2]
+            questions.append(
+                {
+                    "type": "true_false",
+                    "text": f"Does {title[:60]} cover the primary topic of this study note?",
+                    "options": ["true", "false"],
+                    "correct_answer": "true",
+                    "explanation": f"Verified from {title}.",
+                    "topic": title[:120],
+                    "asset_id": aid,
+                }
+            )
+        return schema.model_validate({"questions": questions[:limit]})

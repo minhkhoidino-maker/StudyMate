@@ -349,6 +349,7 @@ class QuestionRow(Base):
         ForeignKey("chunks.id", ondelete="SET NULL"), index=True, nullable=True
     )
     edited: Mapped[bool] = mapped_column(Boolean, default=False)
+    by_ai: Mapped[bool] = mapped_column(Boolean, default=False)  # v2.21: AI-authored quiz bank
     status: Mapped[str] = mapped_column(String(20), default="unverified")
     report_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
     original_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -763,6 +764,7 @@ class LectureRow(Base):
     scope: Mapped[str] = mapped_column(String(10), default="personal")
     schedule: Mapped[bool] = mapped_column(Boolean, default=True)
     confidence: Mapped[float] = mapped_column(Float, default=0)
+    outdated: Mapped[bool] = mapped_column(Boolean, default=False)
     changes: Mapped[list] = mapped_column(JSON, default=list)
     built_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -776,6 +778,7 @@ class LectureUnitRow(Base):
     )
     position: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(String(200))
+    summary: Mapped[str] = mapped_column(Text, default="")
     asset_ids: Mapped[list] = mapped_column(JSON, default=list)
     quiz_question_ids: Mapped[list] = mapped_column(JSON, default=list)
 
@@ -791,7 +794,13 @@ class LectureLessonRow(Base):
     )
     position: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(String(200))
+    objective: Mapped[str] = mapped_column(Text, default="")
     asset_ids: Mapped[list] = mapped_column(JSON, default=list)
+    estimated_minutes: Mapped[int] = mapped_column(Integer, default=15)
+    missing_concepts: Mapped[list | None] = mapped_column(JSON, default=list, nullable=True)
+    content_markdown: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ai_notes: Mapped[list | None] = mapped_column(JSON, default=list, nullable=True)
+    generated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     status: Mapped[str] = mapped_column(String(10), default="todo")
     changed: Mapped[bool] = mapped_column(Boolean, default=False)
     done_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
@@ -804,6 +813,9 @@ class QuizSessionRow(Base):
     mode: Mapped[str] = mapped_column(String(20), default="all_books")
     book_id: Mapped[int | None] = mapped_column(
         ForeignKey("books.id", ondelete="SET NULL"), nullable=True
+    )
+    lecture_id: Mapped[int | None] = mapped_column(
+        ForeignKey("lectures.id", ondelete="SET NULL"), nullable=True
     )
     number: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String(20), default="preparing")
