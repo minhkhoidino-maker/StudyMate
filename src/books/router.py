@@ -1,6 +1,6 @@
 """Books API routes (v2, ADR 0020). Owner: Khôi (Knowledge track). Contract: docs/api.md "Books"."""
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
 from sqlalchemy.orm import Session
 
 from src.auth.ai_usage import ai_feature
@@ -52,6 +52,7 @@ def create_book(
     dependencies=[Depends(ai_feature(AiFeature.library))],  # SET-05: count AI use
 )
 def upload_file(
+    background: BackgroundTasks,
     file: UploadFile = File(...),
     mode: UploadMode = Form(UploadMode.new_book),
     book_id: int | None = Form(None),
@@ -64,7 +65,25 @@ def upload_file(
     name = file.filename or ""
     files.book_file_type(name)
     data = file.file.read(files.max_upload_bytes() + 1)  # never more than one byte past the limit
-    return upload_service.upload(db, user, name, data, mode, book_id, asset_id, course_id)
+    result = upload_service.upload(db, user, name, data, mode, book_id, asset_id, course_id)
+    pictures = [a.id for a in result["assets"] if getattr(a, "format", None) == "image"]
+    if pictures:  # read them right after the reply instead of waiting for the 2-minute job (A03)
+        background.add_task(_read_pictures, db.get_bind(), user.id, pictures)
+    return result
+
+
+def _read_pictures(bind, user_id: int, asset_ids: list[int]) -> None:
+    """OCR, then AI when OCR is missing or unsure, for pictures just uploaded (A03). A failure
+    leaves the picture to the background job."""
+    from src.books import ocr
+
+    with Session(bind=bind) as db:
+        user = db.get(UserRow, user_id)
+        for asset_id in asset_ids:
+            try:
+                ocr.read_asset(db, user, asset_id)
+            except Exception:  # noqa: BLE001 - the job tries again later
+                db.rollback()
 
 
 @router.post("/books/from-course", response_model=BookUpload, status_code=201)

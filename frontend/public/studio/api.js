@@ -2654,6 +2654,13 @@
         const made = await req('POST', '/books/upload', body);
         bookId = made.book.id;
         await api.patch('/books/' + bookId, { schedule: !!form.scheduled, deadline: form.deadline ? iso(form.deadline) : null });
+        if (fk === 'image') {
+          // the server reads the picture right after the upload (OCR, else AI): show the text once it is there
+          toast(tr('Reading the text in the picture…', 'Đang đọc chữ trong ảnh…'), false);
+          const again = (ms) => setTimeout(() => api.loadBook(bookId).then(rerender).catch(() => null), ms);
+          again(5000);
+          again(15000);
+        }
       }
     } else if (form.tab === 'no_file' && !form.useAi) {
       const book = await api.post('/books', {
@@ -2671,14 +2678,29 @@
       }
       const chapters = Number(form.aiChapters) || 3;
       toast(tr('Writing the course… this can take a minute', 'Đang soạn nội dung… có thể mất một phút'), false);
+      // the comma ends the subject, so the web search is "Cấu trúc dữ liệu", not "... gồm 3 chương"
       const reply = await api.post('/butler', {
-        text: tr('Write a concise course on ' + topic + ' with ' + chapters + ' chapters', 'Soạn giáo trình ngắn gọn môn ' + topic + ' gồm ' + chapters + ' chương'),
+        text: tr('Write a concise course on ' + topic + ', with ' + chapters + ' chapters', 'Soạn giáo trình ngắn gọn môn ' + topic + ', gồm ' + chapters + ' chương'),
         conversation_id: null,
         page: 'library',
       });
       const card = reply.response && reply.response.action;
       if (!card || card.type !== 'course_save' || !card.payload || !card.payload.markdown) {
-        toast(tr('Could not generate now: ', 'Chưa tạo được nội dung: ') + String(reply.text || '').slice(0, 140), false);
+        // say why in plain words instead of the chat's general answer
+        const checks = (reply.response && reply.response.checks_passed) || [];
+        const why =
+          reply.kind === 'off'
+            ? tr('AI is switched off (Settings, or this server has no AI key).', 'AI đang tắt (trong Cài đặt, hoặc server chưa có key AI).')
+            : checks.includes('web_off')
+              ? tr('Web search is not set up on this server, so a course cannot be written.', 'Server chưa bật tìm kiếm web nên chưa soạn được giáo trình.')
+              : checks.includes('web_limit')
+                ? tr('Today\'s web searches are used up. Try again tomorrow.', 'Đã hết lượt tìm web hôm nay. Hãy thử lại ngày mai.')
+                : checks.includes('web_failed') || checks.includes('web_none')
+                  ? tr('The web search found nothing usable. Try again or change the topic.', 'Tìm trên mạng không ra kết quả dùng được. Hãy thử lại hoặc đổi chủ đề.')
+                  : checks.includes('fallback_links')
+                    ? tr('The AI could not write the course right now. Try again in a minute.', 'AI chưa viết được giáo trình lúc này. Hãy thử lại sau một phút.')
+                    : tr('Could not generate now: ', 'Chưa tạo được nội dung: ') + String(reply.text || '').slice(0, 140);
+        toast(why, false);
         return null;
       }
       const title = (form.bookTitle || '').trim() || card.payload.title || topic;
