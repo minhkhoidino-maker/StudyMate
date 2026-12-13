@@ -7,6 +7,7 @@ unit quiz and the cram drill are exams from Books (A07, A16, A15). Lessons are p
 seam S5 (`as_work`).
 """
 
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -68,19 +69,37 @@ MAX_REUSED = 5
 CRAM_QUESTIONS = 10
 REBUILD_EVERY = timedelta(minutes=10)
 GAP_PROMPT_CHARS = 3000
+# The text a new whiteboard Text box starts with (frontend normalizeAssetContent): an empty box,
+# not something to teach (B19).
+PLACEHOLDER_WORDS = ["key", "concept", "write", "notes", "here", "e", "mc", "2"]
 
 
 # --- Reading the Books -------------------------------------------------------------------------
 
 
 def _assets(db: Session, book_ids: list[int]) -> list[AssetRow]:
-    return list(
-        db.scalars(
-            select(AssetRow)
-            .where(AssetRow.book_id.in_(book_ids), AssetRow.deleted_at.is_(None))
-            .order_by(AssetRow.book_id, AssetRow.id)
-        )
+    rows = db.scalars(
+        select(AssetRow)
+        .where(AssetRow.book_id.in_(book_ids), AssetRow.deleted_at.is_(None))
+        .order_by(AssetRow.book_id, AssetRow.id)
     )
+    return [row for row in rows if not _placeholder(row)]
+
+
+def _placeholder(row: AssetRow) -> bool:
+    """A Text box still holding the whiteboard's starter text (B19)."""
+    markdown = (row.content or {}).get("markdown") if row.format == "text" else None
+    return markdown is not None and re.findall(r"\w+", markdown.lower()) == PLACEHOLDER_WORDS
+
+
+def _spelled(term: str, texts: list[str]) -> str:
+    """The term as the Books write it, accents kept: gaps are found on folded words, so "goc"
+    comes back as "gốc" (B19)."""
+    for text in texts:
+        for word in re.findall(r"\w+", text):
+            if _fold(word) == term:
+                return word.lower()
+    return term
 
 
 def _minutes(row: AssetRow) -> float:
@@ -172,21 +191,25 @@ def _reuse(
     return found
 
 
-def _write(db: Session, user: UserRow, book_id: int, term: str, context: str) -> AssetRow | None:
+def _write(
+    db: Session, user: UserRow, book_id: int, term: str, context: str, spelled: str = ""
+) -> AssetRow | None:
     """AI writes a short Text box for a gap; kept only when it explains that term (A12 step 6,
-    A17 check by key terms)."""
+    A17 check by key terms). `spelled` is the term with its accents, for the prompt and title."""
     from src.books.assets import create_asset
 
+    spelled = spelled or term
     try:
         text = get_llm().generate_text(
             load_prompt("lecture_gap"),
-            f"Concept: {term}\n\n{source_tag(context[:GAP_PROMPT_CHARS], file='Book')}",
+            f"Concept: {spelled}\n\n{source_tag(context[:GAP_PROMPT_CHARS], file='Book')}",
         )
     except LLMError:
         return None
     if term not in " ".join(organize._words(text)) or len(text.split()) < 15:
         return None
-    body = AssetCreate(title=term.capitalize()[:200], content=TextContent(markdown=text[:20_000]))
+    title = spelled[:1].upper() + spelled[1:]
+    body = AssetCreate(title=title[:200], content=TextContent(markdown=text[:20_000]))
     return create_asset(
         db, user, book_id, body, AssetOrigin.lecture, changed_by=ChangedBy.ai, commit=False
     )
@@ -249,8 +272,9 @@ def build(db: Session, user: UserRow, row: LectureRow) -> None:
     missing = [g for g in gaps if g not in reused]
     if missing and ai_available(user):
         context = "\n\n".join(i[3][:400] for i in items[:8])
+        texts = [i[3] for i in items]
         for term in missing[:MAX_WRITTEN]:
-            made = _write(db, user, row.book_ids[0], term, context)
+            made = _write(db, user, row.book_ids[0], term, context, _spelled(term, texts))
             if made is not None:
                 written.append(made)
     if extra or written:
@@ -258,7 +282,7 @@ def build(db: Session, user: UserRow, row: LectureRow) -> None:
         items = _items(db, user, rows)
         sims = organize.similarities(_for_organize(items))
     arrows = _arrows(db, items, sims)
-    for term, asset in [*reused.items(), *((w.title.lower(), w) for w in written)]:
+    for term, asset in [*reused.items(), *((_fold(w.title), w) for w in written)]:
         users = [i[0] for i in items if i[0] != asset.id and term in _fold(i[3])]
         arrows += [(asset.id, other, 1.0) for other in users]  # the explanation comes first
     sequence, broken = pattern.order(items, arrows)

@@ -4127,7 +4127,7 @@
           <div><h2 class="sm-ingest-title">${tr(SM, 'Add a <em>Course</em>', 'Thêm <em>Môn học</em>')}</h2><div class="sm-set-sub">${((window.SMApi && window.SMApi.live) ? tr(SM, 'Name the course you take. The exam date lets the app plan your review before it.', 'Đặt tên môn bạn đang học. Ngày thi giúp app xếp lịch ôn trước kỳ thi.') : tr(SM, 'Paste a timetable block or pick a quick preset to auto-create a new Course.', 'Dán thời khóa biểu hoặc chọn mẫu để tự động tạo Môn học mới.'))}</div></div>
           <button type="button" class="sm-dash-icon-btn" data-tt-close>${ICONS.close}</button>
         </div>
-        <form id="sm-tt-form">
+        <form id="sm-tt-form" novalidate>
           <div style="display:${(window.SMApi && window.SMApi.live) ? 'none' : 'flex'}; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
             <button type="button" class="sm-seg-pill" data-tt-preset="CS304|Operating Systems|4|#2E7D4F|14">CS304 · Operating Systems</button>
             <button type="button" class="sm-seg-pill" data-tt-preset="STAT210|Probability & Statistics|3|#C4581A|9">STAT210 · Probability</button>
@@ -4169,6 +4169,8 @@
         el.textContent = msg;
       };
       if (!code || !name) { say(tr(SM, 'Enter a course code and a course name.', 'Hãy nhập mã môn và tên môn.')); return; }
+      const credits = Number(form.elements.credits.value);
+      if (!Number.isInteger(credits) || credits < 1 || credits > 10) { say(tr(SM, 'Credits must be a whole number from 1 to 10.', 'Số tín chỉ phải là số nguyên từ 1 đến 10.')); return; } // B07
       const key = function (s) { return String(s || '').replace(/\s+/g, '').toUpperCase(); };
       if ((SM.state.courses || []).some(function (c) { return key(c.code) === key(code); })) { say(tr(SM, 'You already have a course with the code ' + code + '.', 'Bạn đã có môn mã ' + code + '.')); return; }
       const newCourse = { id: uid('c'), code: code, name: name, color: form.elements.color.value || '#E86F24', credits: Math.max(0, Number(form.elements.credits.value) || 3), archived: false, readiness: 20, nextExamDays: Math.max(1, Number(form.elements.nextExamDays.value) || 14) };
@@ -5126,7 +5128,7 @@
           title.addEventListener('blur', function () {
             title.contentEditable = 'false';
             const name = title.textContent.trim().slice(0, 120);
-            if (name && name !== book.title) { book.title = name; safeRerender(SM); }
+            if (name && name !== book.title) { book.title = name; SM.rerender(); } // B03
             else title.textContent = book.title;
           }, { once: true });
         };
@@ -5134,7 +5136,7 @@
         title.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !title.isContentEditable) { e.preventDefault(); startRename(); } });
       }
       const pick = container.querySelector('[data-wb-course]');
-      if (pick) pick.addEventListener('change', function () { book.courseId = pick.value || 'c_unsorted'; safeRerender(SM); });
+      if (pick) pick.addEventListener('change', function () { book.courseId = pick.value || 'c_unsorted'; SM.rerender(); }); // B03
     })();
 
     if (SM.motion) {
@@ -5513,6 +5515,7 @@
       weeklyRestDay: 'Sunday',
       restWeekdays: [6],
       restDates: [],
+      restIntervals: [{ start: '11:00', end: '13:00' }, { start: '17:00', end: '19:00' }],
       spareRoomPct: 20
     },
     lockedSessions: {
@@ -6193,6 +6196,7 @@
       color: #825D42;
       font-weight: 600;
     }
+    .sm-sch-ev.in-rest { outline: 2px dashed #B45309; outline-offset: -2px; }
     .sm-sch-ev {
       position: absolute;
       left: 4px;
@@ -7008,13 +7012,29 @@
         const isRest = restSet.has(dIdx);
         const dayEvs = events.filter((e) => e.day === dIdx);
 
-        // Automatic rest windows: 11:00-13:00 (top: 3*44=132px, h: 88px) and 17:00-19:00 (top: 9*44=396px, h: 88px)
-        const restBands = `
-          <div class="sm-sch-rest-band" style="top:132px;height:88px;">${esc(t(SM, 'Rest Window 11:00–13:00', 'Giờ nghỉ 11:00–13:00'))}</div>
-          <div class="sm-sch-rest-band" style="top:396px;height:88px;">${esc(t(SM, 'Rest Window 17:00–19:00', 'Giờ nghỉ 17:00–19:00'))}</div>
-        `;
+        // B11: the student's own daily rest hours (Settings), the same ones the planner keeps free
+        const toH = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h + (m || 0) / 60; };
+        const restBands = (ui.settings.restIntervals || []).map((r) => {
+          const a = Math.max(8, toH(r.start)), b = Math.min(22, toH(r.end));
+          if (b <= a) return '';
+          const label = `${r.start}–${r.end}`;
+          return `<div class="sm-sch-rest-band" style="top:${(a - 8) * 44}px;height:${(b - a) * 44}px;">${esc(t(SM, 'Rest ' + label, 'Giờ nghỉ ' + label))}</div>`;
+        }).join('');
 
+        // B09: events that overlap in time sit side by side instead of on top of each other
+        const lane = {}, lanesOf = {};
+        let group = [], groupEnd = -1;
+        const closeGroup = () => { const n = Math.max(...group.map((e) => lane[e.id] + 1)); group.forEach((e) => (lanesOf[e.id] = n)); group = []; };
+        dayEvs.slice().sort((a, b) => a.start - b.start || b.dur - a.dur).forEach((ev) => {
+          if (group.length && ev.start >= groupEnd) closeGroup();
+          const used = new Set(group.filter((g) => g.start + g.dur > ev.start).map((g) => lane[g.id]));
+          let k = 0; while (used.has(k)) k++;
+          lane[ev.id] = k; group.push(ev); groupEnd = Math.max(groupEnd, ev.start + ev.dur);
+        });
+        if (group.length) closeGroup();
         const evCards = dayEvs.map((ev) => {
+          const n = lanesOf[ev.id] || 1;
+          const laneStyle = n > 1 ? `left:calc(${(lane[ev.id] * 100) / n}% + 2px);right:auto;width:calc(${100 / n}% - 4px);` : '';
           const topPx = Math.max(0, (ev.start - 8) * 44);
           const heightPx = Math.max(28, ev.dur * 44 - 2);
           const locked = !!ui.lockedSessions[ev.id];
@@ -7026,8 +7046,9 @@
             : '';
 
           return `
-            <div class="sm-sch-ev kind-${esc(ev.kind)} ${selected ? 'selected' : ''} ${draggable ? 'is-draggable' : ''}"
-                 style="top:${topPx}px;height:${heightPx}px;${borderStyle}"
+            <div class="sm-sch-ev kind-${esc(ev.kind)} ${selected ? 'selected' : ''} ${draggable ? 'is-draggable' : ''} ${ev.inRest ? 'in-rest' : ''}"
+                 ${ev.inRest ? `title="${esc(t(SM, 'Uses rest time to make the deadline', 'Dùng giờ nghỉ để kịp hạn'))}"` : ''}
+                 style="top:${topPx}px;height:${heightPx}px;${laneStyle}${borderStyle}"
                  data-act="cal-select" data-id="${esc(ev.id)}" data-ev-id="${esc(ev.id)}">
               <div class="sm-sch-ev-title">
                 ${draggable ? '<span class="sm-sch-drag-grip" title="Drag to move">⋮⋮</span>' : ''}
@@ -7038,6 +7059,7 @@
                 <span>${formatHourFloat(ev.start)}–${formatHourFloat(ev.start + ev.dur)}${ev.room ? ' · ' + esc(ev.room) : ''}</span>
                 <span>
                   ${ev.rescueR25 ? '<strong style="color:#B45309;">Urgent</strong> ' : ''}
+                  ${ev.inRest ? `<strong style="color:#B45309;">${esc(t(SM, 'In rest time', 'Trong giờ nghỉ'))}</strong> ` : ''}
                   ${locked ? ICONS.lock : ''}
                 </span>
               </div>
@@ -9907,7 +9929,7 @@
             ` : `
               <button type="button" class="lm-btn-sage" data-action="mark-lesson-done">
                 ${ICONS.check}
-                <span>${esc(t(SM, 'Mark Done', 'Hoàn thành'))} (+${starReward} ★)</span>
+                <span>${esc(t(SM, 'Mark Done', 'Hoàn thành'))}${window.SMApi && window.SMApi.live ? '' : ` (+${starReward} ★)`}</span>
               </button>
             `}
           </div>
@@ -11161,7 +11183,13 @@
       }
 
       if (action === 'mark-lesson-done' && lesson && unit) {
-        if (window.SMApi && window.SMApi.live) window.SMApi.lessonDone(lesson, true);
+        if (window.SMApi && window.SMApi.live) {
+          // B16: the server measures the lesson and gives the stars; the toast says how many
+          lesson.done = true;
+          window.SMApi.lessonDone(lesson, true);
+          render(container, SM);
+          return;
+        }
         var wasUnitComplete = isUnitComplete(unit);
         lesson.done = true;
         var stars = Math.max(3, Math.round((lesson.estMin || 15) / 3));

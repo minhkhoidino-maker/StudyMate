@@ -366,3 +366,13 @@ def test_a_file_with_no_matching_passage_is_taught_from_its_start(signed_in: Tes
     body = res.json()
     assert body["route"] != "clarify"
     assert body["sources"][0]["file_name"] == "DSA_Chapter4.pdf"
+
+
+def test_a_note_in_a_book_is_enough_for_the_search_button(signed_in: TestClient) -> None:
+    """B20: v2 notes live in Books, so a student without uploaded files still gets the chip."""
+    course = signed_in.post("/api/v1/courses", json={"code": "DSA", "name": "DSA"}).json()["id"]
+    book = signed_in.post("/api/v1/books", json={"name": "Trees", "course_id": course}).json()
+    note = {"title": "AVL", "content": {"format": "text", "markdown": "AVL trees stay balanced."}}
+    assert signed_in.post(f"/api/v1/books/{book['id']}/assets", json=note).status_code == 201
+    body = _chat(signed_in, "Explain AVL tree balancing")
+    assert body["quick_replies"][-1] == "Find AVL tree balancing in my files"
