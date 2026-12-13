@@ -64,9 +64,10 @@ flowchart TD
 1. **Key terms** for each asset (YAKE-style extraction, reusing the existing `normalize()` so "Đệ quy" = "de quy").
 2. **Similarity** of every pair: TF-IDF cosine of their texts + shared key terms + same source section.
 3. **Suggest arrows** when similarity ≥ `EDGE_MIN`, plus rule-based labels:
-   - *prerequisite*: a term defined in A ("X là …", "X is …") is used in B;
+   - *prerequisite*: a term defined in A ("X là …", "X is …") is used in B, A earlier than B; labels that define nothing ("Ví dụ:", "Nguyên lý 1:", "Syntax:", one short word) are not terms;
    - *example of*: B starts with "Ví dụ"/"Example" and shares terms with A;
-   - *part of*: B was under A's heading in the source file;
+   - *part of*: B was under A's heading in the source file; two parts of one section ("X", "X (2)") are not;
+   - an asset that is only its title (a picture with no text read yet) gets at most one arrow, *part of* from the text it sat under, and joins no group;
    - *compare*: a comparison asset mentions both.
    User arrows are always kept and count as strength 1.
 4. **Clusters**: groups of strongly connected assets (connected components above `CLUSTER_MIN`, or Louvain community detection when the Book is big).

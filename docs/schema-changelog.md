@@ -3,7 +3,7 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
-## v2.21, 2026-12-13: AI-authored Quiz Game (MC/TF only) and lecture scope
+## v2.22, 2026-12-13: AI-authored Quiz Game (MC/TF only) and lecture scope
 
 Migration `d9f3b5c7e210` adds `questions.by_ai` and `quiz_sessions.lecture_id`. Nothing is removed.
 
@@ -14,7 +14,7 @@ Migration `d9f3b5c7e210` adds `questions.by_ai` and `quiz_sessions.lecture_id`. 
 | `QuizStart.refresh` | Let the student ask AI for a fresh set of Quiz Game questions |
 | `QuizGameDraft`, `QuizGameBatch` | Structured JSON schema for AI-authored MC/TF Quiz Game questions (internal) |
 
-## v2.20, 2026-12-13: AI-generated lectures, lazy lesson content, highlight-to-explain and outdated flag
+## v2.21, 2026-12-13: AI-generated lectures, lazy lesson content, highlight-to-explain and outdated flag
 
 Migration `c8e2a4b6d109` adds columns to `lectures`, `lecture_units`, and `lecture_lessons`. Nothing is removed.
 
@@ -25,6 +25,14 @@ Migration `c8e2a4b6d109` adds columns to `lectures`, `lecture_units`, and `lectu
 | `lecture_lessons.objective`, `estimated_minutes`, `missing_concepts`, `content_markdown`, `ai_notes`, `generated_at` (and on `LectureLesson`) | 2-step AI lecture pipeline: outline first, lazy AI-written Markdown per lesson, plus highlight-to-explain notes saved directly on the lesson |
 | `LessonGenerateRequest`, `LessonExplainRequest` | `POST /lessons/{id}/generate` and `POST /lessons/{id}/explain` |
 | `LectureOutline`, `LectureOutlineUnit`, `LectureOutlineLesson` | Structured JSON schema for AI curriculum planning (internal, not returned by API) |
+
+## v2.20, 2026-12-13 (Quan, M3, with Antigravity): multi-wing bookshelf positions
+
+No table change: shelf placement is stored inside `books.board` JSON (`BoardState.shelf`).
+
+| Change | Why |
+|---|---|
+| Added `ShelfPosition`, `BookShelfPlacement`, `ShelfLayoutUpdate`, `ShelfLayout`; added `BoardState.shelf` | Persist 3D Gallery Wing `(deck, bay, slot)` placements per Book across devices and auto-overflow beyond 25 books into 2–n bookshelves (`GET/PATCH /books/shelf`) |
 
 ## v2.19, 2026-12-12 (Khôi, lead, with Claude Code): removals part 1 + A23 (WP20, D24, D25)
 

@@ -8,6 +8,7 @@ joins small ones; `build_pieces` writes the assets. Text is moved, never dropped
 """
 
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable
 from math import ceil
 
@@ -650,6 +651,43 @@ def _is_title_of_special(blocks: list[FileBlock], i: int, end: int) -> bool:
     return found
 
 
+def _group_title(blocks: list[FileBlock], first: int, end: int) -> str:
+    """The name of a piece that joined small sections of one level (a group of slides): both
+    names for two ("Special operators · Friend function"); for more, the one with over half of
+    the words, else "" (the first one names it)."""
+    level = blocks[first].level
+    starts = [
+        i for i in range(first, end) if blocks[i].kind == "heading" and blocks[i].level == level
+    ]
+    if len(starts) < 2 or any(
+        blocks[i].kind == "heading" and blocks[i].level < level for i in range(first, end)
+    ):
+        return ""
+    if len(starts) == 2:
+        return _short(" · ".join(blocks[i].text for i in starts))
+    bounds = [*starts[1:], end]
+    sizes = [
+        sum(reading_words(b) for b in blocks[a + 1 : z] if b.kind not in SPECIAL)
+        for a, z in zip(starts, bounds, strict=True)
+    ]
+    biggest = max(range(len(starts)), key=lambda n: (sizes[n], -n))
+    return _short(blocks[starts[biggest]].text) if sizes[biggest] * 2 > sum(sizes) else ""
+
+
+def _distinct(piece: AssetPiece) -> str:
+    """A few words of what a quiz or card set holds, to tell it from its section's text."""
+    content = piece.content
+    if content.format == "flashcard":
+        return ", ".join(_short(card.front, 40) for card in content.cards[:3])
+    if content.format == "quiz":
+        return _short(content.items[0].question, 60)
+    if content.format == "links":
+        return ", ".join(_short(link.title or link.url, 40) for link in content.links[:3])
+    if content.format == "comparison":
+        return " / ".join(_short(panel.title, 40) for panel in content.panels[:3])
+    return ""
+
+
 def build_pieces(
     structure: FileStructure, spans: list[Span], name: str, titles: list[str] | None = None
 ) -> list[AssetPiece]:
@@ -675,6 +713,8 @@ def build_pieces(
             lead = [i for i in texts if body is None or i < body]
             if lead and not title:
                 title = _short(blocks[lead[-1]].text)
+            if lead and title == _short(blocks[lead[-1]].text) and not titles:
+                title = _group_title(blocks, lead[-1], end) or title
             named = next((i for i in reversed(lead) if blocks[i].text == title), None)
             pages = sorted({blocks[i].page for i in texts})
             if named is not None and len(texts) > 1:
@@ -707,16 +747,31 @@ def build_pieces(
         for i in specials:
             found = _special_pieces(blocks[i], paths[i], title or _short(name), tree)
             pieces.extend((i, piece) for piece in found)
-    return [piece for _, piece in sorted(pieces, key=lambda pair: pair[0])]
+    out = [piece for _, piece in sorted(pieces, key=lambda pair: pair[0])]
+    # a quiz, card set … named like another piece says what it holds: "Title — term, term"
+    used = Counter(piece.title for piece in out)
+    for piece in out:
+        if piece.content.format in SPECIAL and used[piece.title] > 1:
+            if extra := _distinct(piece):
+                piece.title = _short(f"{piece.title} — {extra}", 200)
+    # several pictures of one section on one page: "Title (p. 2)", "Title (p. 2, 2)" …
+    shared = Counter(piece.title for piece in out if piece.content.format == "image")
+    seen: Counter[str] = Counter()
+    for piece in out:
+        if piece.content.format == "image" and shared[piece.title] > 1:
+            seen[piece.title] += 1
+            if seen[piece.title] > 1:
+                piece.title = f"{piece.title[:-1]}, {seen[piece.title]})"
+    return out
 
 
 def _special_pieces(block: FileBlock, path: list[str], title: str, tree: float) -> list[AssetPiece]:
     if block.kind == "image":
         content = ImageContent(ocr_text=block.text)
-        named = _short(path[-1]) if path else title
+        named = _short(path[-1], 180) if path else _short(title, 180)
         return [
             AssetPiece(
-                title=named or "—",
+                title=f"{named} (p. {block.page})" if named else f"p. {block.page}",
                 content=content,
                 pages=[block.page],
                 headings=path,

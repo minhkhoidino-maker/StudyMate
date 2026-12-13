@@ -49,6 +49,44 @@ def test_a_defined_term_makes_a_prerequisite_arrow() -> None:
     assert all(4 not in (a, b) for a, b, *_ in arrows)  # matrices fit nothing
 
 
+def test_generic_labels_are_no_definitions() -> None:
+    text = "Ví dụ: một công ty. Nguyên lý 1: đánh đổi. Ai: người học. Chi phí cơ hội là cái bỏ ra."
+    assert organize.defined_terms(text) == {"chi phi co hoi"}
+
+
+def test_pictures_hang_under_their_section_and_parts_of_one_section_are_siblings() -> None:
+    section = ("Chương 1", "1. Kinh tế học")
+    items = [
+        (
+            1,
+            "1. Kinh tế học",
+            "1. Kinh tế học\nKhan hiếm nguồn lực, lựa chọn và đánh đổi.",
+            ("Chương 1",),
+            0,
+            0.5,
+        ),
+        (2, "1. Kinh tế học (p. 1)", "1. Kinh tế học (p. 1)", section, 1, 0.5),
+        (3, "1. Kinh tế học (p. 1, 2)", "1. Kinh tế học (p. 1, 2)", section, 2, 0.5),
+        (
+            4,
+            "1. Kinh tế học — tiếp",
+            "Khan hiếm nguồn lực, lựa chọn và đánh đổi nữa.",
+            section,
+            3,
+            0.5,
+        ),
+    ]
+    arrows = organize.suggest_arrows(items, organize.similarities(items), set())
+    pictures = [(a, b, label) for a, b, _, label, _ in arrows if {a, b} & {2, 3}]
+    assert pictures and all(a == 1 and label == "part of" for a, _, label in pictures)
+    assert all({a, b} != {2, 3} for a, b, *_ in arrows)  # never picture to picture
+    assert all(label != "part of" for a, b, _, label, _ in arrows if {a, b} == {1, 4})
+    assert all(
+        2 not in group and 3 not in group
+        for group in organize.clusters(items, organize.similarities(items))
+    )
+
+
 def test_pairs_the_student_joined_are_not_suggested_again() -> None:
     sims = organize.similarities(ITEMS)
     arrows = organize.suggest_arrows(ITEMS, sims, {frozenset((1, 2))})

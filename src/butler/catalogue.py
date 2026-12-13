@@ -346,7 +346,7 @@ register(
 
 def _lecture_check(db: Session, user: UserRow, args: LectureCreate) -> str | None:
     books = [db.get(BookRow, b) for b in args.book_ids]
-    from src.books.sharing import allowed
+    from src.books.access import allowed
 
     if any(b is None or b.deleted_at or not allowed(db, user, b, "view") for b in books):
         return "unknown Book"

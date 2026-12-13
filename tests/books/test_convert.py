@@ -2,6 +2,7 @@
 gets the format that fits it, and no word of the file is lost. Pure functions: no database, no
 AI. Spec: docs/v2/04 Algorithms/A13 File to Book conversion.md."""
 
+import io
 from collections import Counter
 from pathlib import Path
 
@@ -24,11 +25,14 @@ from src.books.convert import (
     words_in,
 )
 from src.books.structure import (
+    blank_picture,
+    collapse_runs,
     heading_sizes,
     numbered_level,
     pdf_blocks,
     read_structure,
     running_headers,
+    slide_title_size,
     text_blocks,
 )
 from src.models.schemas import FileBlock, FileStructure, SplitPiece, SplitProposal
@@ -366,3 +370,121 @@ def test_ai_can_turn_false_cards_back_into_text(tmp_path: Path) -> None:
     assert formats(pieces) == ["flashcard"]
     _, _, changed = apply_proposal(prepare(structure), proposal(0, as_text=[0]), "file")
     assert formats(changed) == ["text"] and "Bình" in changed[0].content.markdown
+
+
+# --- Slide decks exported to PDF (two real lecture decks: shadow text, repeated titles) --------
+
+
+def _slide(title: str, *body: str) -> list[tuple[str, float, bool]]:
+    topic = "".join(c for c in title.lower() if c.isalpha())[:6]  # no digits: pages differ
+    filler = [(words(f"{topic}x", 12), 14.0, False)] * 6  # mostly body text
+    return [(title, 28.0, False), *[(line, 14.0, False) for line in body], *filler]
+
+
+def test_shadow_text_mixed_into_every_line_is_undoubled() -> None:
+    assert collapse_runs("Operator n Operator n- -nary? nary?") == "Operator n-nary?"
+    pages = [
+        _slide(
+            f"{name} {name}",
+            "Operator on Operator on int int vs. Fraction: vs. Fraction:",
+            "int int c = a + b; c = a + b;",
+            "Re Re- -definable operators: definable operators:",
+        )
+        for name in ("Operator function", "Special operators", "Friend function")
+    ]
+    blocks, _ = pdf_blocks(pages, {})
+    assert blocks[0].text == "Operator function"
+    assert blocks[1].text.split("\n")[:3] == [
+        "Operator on int vs. Fraction:",
+        "int c = a + b;",
+        "Re-definable operators:",
+    ]
+
+
+def test_a_file_that_is_not_doubled_keeps_its_repeated_words() -> None:
+    line = lambda text: (text, 11.0, False)  # noqa: E731
+    pages = [[line("bye bye now"), *[line(f"line {n} of the text") for n in range(9)]]] * 2
+    blocks, _ = pdf_blocks(pages, {})
+    assert blocks[0].text.startswith("bye bye now")
+
+
+def test_symbol_bullets_inside_a_line_are_removed() -> None:
+    pages = [
+        _slide(name, f"{name}: /square6 /square6Operator > (class Fraction).")
+        for name in ("Practice", "Homework", "Summary")
+    ]
+    blocks, _ = pdf_blocks(pages, {})
+    assert "/square" not in blocks[1].text
+
+
+def test_slide_deck_bullets_of_any_size_are_text_and_repeats_join(tmp_path: Path) -> None:
+    footer = ("Object Oriented Programming - Teacher Name", 10)
+    agenda = [("Contents", 28), ("Operator function.", 22), ("Friend function.", 22), footer]
+    deck = [
+        agenda,
+        [("1. Operator function", 28), ("Concepts:", 22), (words("op", 40), 18), footer],
+        [("1. Operator function (cont.)", 28), ("1.1. Usage", 18), (words("us", 40), 18), footer],
+        agenda,
+        [("2. Friend function", 28), ("Access:", 22), (words("fr", 40), 18), footer],
+    ]
+    structure, _, pieces = read(tmp_path, "deck.pdf", samples.pdf(deck))
+    headings = [(b.text, b.level) for b in structure.blocks if b.kind == "heading"]
+    assert headings == [
+        ("Contents", 1),
+        ("1. Operator function", 1),
+        ("1.1. Usage", 2),  # numbered "2.1." lines inside a slide name its parts
+        ("2. Friend function", 1),
+    ]
+    said = " ".join(piece_text(piece) for piece in pieces)
+    assert said.count("Friend function.") == 1  # the agenda shown again is kept once
+    assert said.count("Teacher Name") <= 1  # running footer, page number glued or not
+
+
+def test_a_slide_title_drawn_after_its_text_moves_up() -> None:
+    def page(n: int, a: str, b: str) -> list[tuple[str, float, bool, float]]:
+        text = lambda topic: " ".join(f"{topic}{w}" for w in "abcdefghijklmnopqrst")  # noqa: E731
+        return [
+            (f"About {a}: {text(a)}", 14.0, False, -600.0),  # drawn first, below its title
+            (f"{n}. Title {a}", 28.0, False, -740.0),
+            (f"{n + 1}. Title {b}", 28.0, False, -380.0),  # the next slide on the page
+            (f"About {b}: {text(b)}", 14.0, False, -330.0),
+        ]
+
+    pages = [page(1, "alpha", "beta"), page(3, "gamma", "delta"), page(5, "kappa", "omega")]
+    blocks, _ = pdf_blocks(pages, {})
+    assert [b.text.split(":")[0] for b in blocks[:4]] == [
+        "1. Title alpha",
+        "About alpha",
+        "2. Title beta",  # never glued to "1. Title alpha"
+        "About beta",
+    ]
+
+
+def test_a_book_with_some_big_headings_is_not_a_slide_deck() -> None:
+    sizes = [[("Chapter", 20.0)] + [("body", 11.0)] * 30] + [[("body", 11.0)] * 30] * 5
+    assert slide_title_size(sizes, [20.0]) is None
+    deck = [[("Title", 20.0), ("bullet", 11.0)]] * 5
+    assert slide_title_size(deck, [20.0]) == 20.0
+
+
+def test_pictures_are_named_by_page_and_blank_ones_skipped(tmp_path: Path) -> None:
+    from PIL import Image
+
+    blank = io.BytesIO()
+    Image.new("RGB", (400, 300), (255, 255, 255)).save(blank, "PNG")
+    assert blank_picture(blank.getvalue()) and not blank_picture(samples.png())
+    blocks = [
+        FileBlock(kind="heading", text="Graphs", level=1, page=1),
+        FileBlock(kind="paragraph", text=words("g", 200), page=1),
+        FileBlock(kind="image", image=0, page=2),
+        FileBlock(kind="image", image=1, page=2),
+    ]
+    pieces = convert(FileStructure(blocks=blocks), "file")
+    assert [p.title for p in pieces] == ["Graphs", "Graphs (p. 2)", "Graphs (p. 2, 2)"]
+
+
+def test_two_small_sections_joined_keep_both_names(tmp_path: Path) -> None:
+    text = markdown([("# Bài", 1100), ("## Special operators", 60), ("## Friend function", 70)])
+    _, _, pieces = read(tmp_path, "bai.md", text)
+    assert pieces[-1].title == "Special operators · Friend function"
+    assert "## Special operators" in pieces[-1].content.markdown

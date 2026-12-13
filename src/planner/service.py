@@ -602,7 +602,7 @@ def _reviews(
     """A short review for each weak topic of a Book or asset the student chose to schedule (R21d),
     before the next exam of its Course and within 3 days of becoming weak (A08, R39); then for
     the assets A18 flagged as needing review (D16)."""
-    from src.books.sharing import scheduled_for
+    from src.books.access import scheduled_for
     from src.progress.mastery import weak_topics as weak_assets  # progress imports the planner
 
     now = local_now()

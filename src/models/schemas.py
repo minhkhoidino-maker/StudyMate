@@ -2598,9 +2598,33 @@ class BoardCluster(Schema):
     asset_ids: list[int] = []
 
 
+class ShelfPosition(Schema):  # v2.20: 3D bookshelf slot (wing/deck 0..11, bay 0..4, slot 0..4)
+    deck: int = Field(0, ge=0, le=11)
+    bay: int = Field(0, ge=0, le=4)
+    slot: int = Field(0, ge=0, le=4)
+
+
+class BookShelfPlacement(Schema):  # v2.20: one Book's position on a multi-wing 5-bay bookshelf
+    book_id: int
+    deck: int = Field(0, ge=0, le=11)
+    bay: int = Field(0, ge=0, le=4)
+    slot: int = Field(0, ge=0, le=4)
+
+
+class ShelfLayoutUpdate(Schema):  # v2.20: PATCH /books/shelf
+    placements: list[BookShelfPlacement] = Field(min_length=1, max_length=300)
+
+
+class ShelfLayout(Schema):  # v2.20: GET /books/shelf and PATCH /books/shelf response
+    wing_count: int = Field(1, ge=1, le=12)
+    slots_per_wing: int = 25
+    placements: list[BookShelfPlacement] = []
+
+
 class BoardState(Schema):  # v2.0: whiteboard layout of a Book (A02)
     positions: dict[int, BoardPosition] = {}
     clusters: list[BoardCluster] = []
+    shelf: ShelfPosition | None = Field(None, exclude=True)
     undo: dict[str, Any] | None = Field(None, exclude=True)  # v2.12: the board before Organize
 
 

@@ -9,7 +9,7 @@ Book stays in the trash for 30 days. Every route reaches a Book only through `ge
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from src.books.files import book_file_paths, unlink_all
@@ -19,17 +19,20 @@ from src.db import utcnow
 from src.models.schemas import (
     BookCard,
     BookCreate,
+    BookShelfPlacement,
     BookSource,
     BookStatus,
     BookUpdate,
     PlanReason,
     SessionKind,
+    ShelfLayout,
+    ShelfLayoutUpdate,
+    ShelfPosition,
     WorkItem,
     WorkPart,
 )
 from src.models.tables import (
     AssetRow,
-    BookMemberRow,
     BookRow,
     CourseRow,
     MasteryStateRow,
@@ -43,6 +46,10 @@ from src.practice import mastery
 TRASH_DAYS = 30  # Book note: the trash keeps a deleted Book for 30 days
 UNSORTED_CODE = "UNS"
 UNSORTED_NAME = {"vi": "Chưa phân loại", "en": "Unsorted"}
+SHELF_BAYS = 5
+SHELF_SLOTS_PER_BAY = 5
+SHELF_SLOTS_PER_WING = SHELF_BAYS * SHELF_SLOTS_PER_BAY
+MAX_SHELF_WINGS = 12
 Need = Literal["view", "edit", "owner"]
 Sort = Literal["deadline", "created", "name"]
 
@@ -89,13 +96,12 @@ def get_book_for(
     include_deleted: bool = False,
 ) -> BookRow:
     """The Book if `user` may `need` it, else 404 — not found and "someone else's" look the
-    same (AGENTS.md 5.2). Seam S2 with roles (WP17): view = any member, edit = the owner and
-    editors, owner = the owner. A Book in the trash is reachable only with `include_deleted`
-    (restore), and only by its owner."""
-    from src.books import sharing
+    same (AGENTS.md 5.2). Seam S2: only the owner, whatever `need` is (sharing was removed).
+    A Book in the trash is reachable only with `include_deleted` (restore)."""
+    from src.books import access
 
     book = db.get(BookRow, book_id)
-    if book is None or not sharing.allowed(db, user, book, need):
+    if book is None or not access.allowed(db, user, book, need):
         raise AppError("NOT_FOUND", "Book not found", 404)
     if book.deleted_at is not None and book.user_id != user.id:
         raise AppError("NOT_FOUND", "Book not found", 404)
@@ -164,7 +170,14 @@ def create_book(
     """Create an empty Book; no Course → the Unsorted Course (BOOK)."""
     course = owned_course(db, user, body.course_id)
     data = body.model_dump(exclude={"course_id"})
-    book = BookRow(user_id=user.id, course_id=course.id, source=source.value, **data)
+    pos = next_free_shelf_position(db, user)
+    book = BookRow(
+        user_id=user.id,
+        course_id=course.id,
+        source=source.value,
+        board={"positions": {}, "clusters": [], "shelf": pos.model_dump(mode="json")},
+        **data,
+    )
     db.add(book)
     db.flush()
     refresh_status(db, book)
@@ -184,7 +197,7 @@ def list_books(
 ) -> list[BookRow]:
     """The student's Books. Trashed Books only with `include_deleted` (the trash view); Books
     of archived Courses only with `include_archived` (the archive), like their tasks (BOOK)."""
-    from src.books.sharing import visible_book_ids
+    from src.books.access import visible_book_ids
 
     query = select(BookRow).join(CourseRow, CourseRow.id == BookRow.course_id)
     if include_deleted:  # the trash is the owner's
@@ -222,7 +235,10 @@ def update_book(db: Session, user: UserRow, book_id: int, body: BookUpdate) -> B
     if "course_id" in changes:
         book.course_id = owned_course(db, user, changes.pop("course_id")).id
     if "board" in changes and changes["board"] is not None:
-        changes["board"] = body.board.model_dump(mode="json")
+        dumped = body.board.model_dump(mode="json")
+        if dumped.get("shelf") is None and (book.board or {}).get("shelf") is not None:
+            dumped["shelf"] = (book.board or {})["shelf"]
+        changes["board"] = dumped
     for field, value in changes.items():
         setattr(book, field, value)
     refresh_status(db, book)
@@ -282,17 +298,8 @@ def schedulable_work(db: Session, user: UserRow) -> list[WorkItem]:
             BookRow.status != BookStatus.done.value,
             CourseRow.archived.is_(False),
             AssetRow.deleted_at.is_(None),
-            or_(
-                and_(
-                    BookRow.user_id == user.id,
-                    or_(BookRow.schedule.is_(True), AssetRow.schedule.is_(True)),
-                ),
-                BookRow.id.in_(  # a shared Book its member chose to schedule (WP17)
-                    select(BookMemberRow.book_id).where(
-                        BookMemberRow.user_id == user.id, BookMemberRow.schedule.is_(True)
-                    )
-                ),
-            ),
+            BookRow.user_id == user.id,
+            or_(BookRow.schedule.is_(True), AssetRow.schedule.is_(True)),
         )
         .order_by(BookRow.id, AssetRow.created_at, AssetRow.id)
     ).all()
@@ -389,18 +396,8 @@ def book_card(db: Session, user: UserRow, book: BookRow) -> BookCard:
         float((a.measure or {}).get("completion_minutes", 0) or 0) for a in assets if not a.done
     )
     linked = db.scalar(select(func.count(TaskRow.id)).where(TaskRow.book_id == book.id)) or 0
-    members = (
-        db.scalar(select(func.count(BookMemberRow.id)).where(BookMemberRow.book_id == book.id)) or 0
-    )
-    if book.user_id == user.id:
-        scheduled = book.schedule
-    else:  # a classmate's own choice (WP17)
-        member = db.scalar(
-            select(BookMemberRow).where(
-                BookMemberRow.book_id == book.id, BookMemberRow.user_id == user.id
-            )
-        )
-        scheduled = bool(member and member.schedule)
+    members = 0  # sharing was removed: a Book has only its owner
+    scheduled = book.schedule
     return BookCard(
         book=book,
         course_code=course.code,
@@ -415,6 +412,157 @@ def book_card(db: Session, user: UserRow, book: BookRow) -> BookCard:
         scheduled=scheduled,
         members_count=members,
     )
+
+
+# --- Multi-wing 3D bookshelf placement (Concept 1: Gallery Wings) ------------------------------
+
+
+def _shelf_of(book: BookRow) -> ShelfPosition | None:
+    """Read the persisted ShelfPosition from a Book's board JSON, if valid."""
+    raw = (book.board or {}).get("shelf")
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return ShelfPosition.model_validate(raw)
+    except Exception:
+        return None
+
+
+def _set_shelf(book: BookRow, pos: ShelfPosition) -> None:
+    """Write ShelfPosition into a Book's board JSON while keeping whiteboard data intact."""
+    board = dict(book.board or {})
+    board.setdefault("positions", {})
+    board.setdefault("clusters", [])
+    board["shelf"] = pos.model_dump(mode="json")
+    book.board = board
+
+
+def _first_free_slot(
+    taken: set[tuple[int, int, int]], preferred_deck: int | None = None
+) -> ShelfPosition:
+    """Pick the first unoccupied (deck, bay, slot), overflowing into new wings beyond 25 books."""
+    order = list(range(MAX_SHELF_WINGS))
+    if preferred_deck is not None and 0 <= preferred_deck < MAX_SHELF_WINGS:
+        order.remove(preferred_deck)
+        order.insert(0, preferred_deck)
+    for deck in order:
+        for bay in range(SHELF_BAYS):
+            for slot in range(SHELF_SLOTS_PER_BAY):
+                if (deck, bay, slot) not in taken:
+                    return ShelfPosition(deck=deck, bay=bay, slot=slot)
+    return ShelfPosition(deck=MAX_SHELF_WINGS - 1, bay=SHELF_BAYS - 1, slot=SHELF_SLOTS_PER_BAY - 1)
+
+
+def next_free_shelf_position(
+    db: Session, user: UserRow, preferred_deck: int | None = None
+) -> ShelfPosition:
+    """Next free 3D bookshelf slot for `user`, expanding to Wing II+ after 25 Books (BOOK)."""
+    books = list_books(db, user, sort="created")
+    taken: set[tuple[int, int, int]] = set()
+    for b in books:
+        pos = _shelf_of(b)
+        if pos is not None:
+            taken.add((pos.deck, pos.bay, pos.slot))
+    return _first_free_slot(taken, preferred_deck=preferred_deck)
+
+
+def get_shelf_layout(db: Session, user: UserRow) -> ShelfLayout:
+    """Return every visible Book's (deck, bay, slot) and wing count; backfill missing (BOOK)."""
+    books = list_books(db, user, sort="deadline")
+    taken: set[tuple[int, int, int]] = set()
+    assigned: dict[int, ShelfPosition] = {}
+    dirty = False
+
+    # First pass: keep valid non-colliding saved positions
+    for b in books:
+        pos = _shelf_of(b)
+        if pos is not None and (pos.deck, pos.bay, pos.slot) not in taken:
+            taken.add((pos.deck, pos.bay, pos.slot))
+            assigned[b.id] = pos
+
+    # Second pass: place any legacy or colliding Books into the next open slot (spilling past 25)
+    for b in books:
+        if b.id in assigned:
+            continue
+        pos = _first_free_slot(taken)
+        taken.add((pos.deck, pos.bay, pos.slot))
+        assigned[b.id] = pos
+        _set_shelf(b, pos)
+        dirty = True
+
+    if dirty:
+        db.commit()
+
+    placements = [
+        BookShelfPlacement(
+            book_id=b.id,
+            deck=assigned[b.id].deck,
+            bay=assigned[b.id].bay,
+            slot=assigned[b.id].slot,
+        )
+        for b in books
+    ]
+    max_deck = max((p.deck for p in placements), default=0)
+    return ShelfLayout(
+        wing_count=max(1, max_deck + 1),
+        slots_per_wing=SHELF_SLOTS_PER_WING,
+        placements=placements,
+    )
+
+
+def update_shelf_layout(db: Session, user: UserRow, body: ShelfLayoutUpdate) -> ShelfLayout:
+    """Persist moves or swaps across bays and Gallery Wings atomically (BOOK)."""
+    seen_books: set[int] = set()
+    seen_coords: set[tuple[int, int, int]] = set()
+    updates: list[tuple[BookRow, ShelfPosition]] = []
+    for item in body.placements:
+        if item.book_id in seen_books:
+            raise AppError(
+                "VALIDATION_ERROR", f"Duplicate book_id {item.book_id} in placements", 422
+            )
+        coord = (item.deck, item.bay, item.slot)
+        if coord in seen_coords:
+            raise AppError("VALIDATION_ERROR", "Two Books cannot share the same shelf slot", 422)
+        seen_books.add(item.book_id)
+        seen_coords.add(coord)
+        book = get_book_for(db, user, item.book_id, "edit")
+        updates.append((book, ShelfPosition(deck=item.deck, bay=item.bay, slot=item.slot)))
+
+    # If a moved Book lands on a slot held by an unmentioned Book, swap or relocate the occupant
+    all_books = list_books(db, user, sort="deadline")
+    occupant_by_coord: dict[tuple[int, int, int], BookRow] = {}
+    for b in all_books:
+        if b.id in seen_books:
+            continue
+        pos = _shelf_of(b)
+        if pos is not None:
+            occupant_by_coord[(pos.deck, pos.bay, pos.slot)] = b
+
+    freed_coords: list[ShelfPosition] = []
+    for book, _ in updates:
+        old = _shelf_of(book)
+        if old is not None and (old.deck, old.bay, old.slot) not in seen_coords:
+            freed_coords.append(old)
+
+    displaced: list[BookRow] = []
+    for book, target in updates:
+        occ = occupant_by_coord.pop((target.deck, target.bay, target.slot), None)
+        if occ is not None:
+            displaced.append(occ)
+        _set_shelf(book, target)
+
+    if displaced:
+        taken = set(seen_coords) | set(occupant_by_coord.keys())
+        for occ in displaced:
+            new_pos = next(
+                (c for c in freed_coords if (c.deck, c.bay, c.slot) not in taken),
+                None,
+            ) or _first_free_slot(taken)
+            taken.add((new_pos.deck, new_pos.bay, new_pos.slot))
+            _set_shelf(occ, new_pos)
+
+    db.commit()
+    return get_shelf_layout(db, user)
 
 
 # --- Lazy job: empty the trash -----------------------------------------------------------------

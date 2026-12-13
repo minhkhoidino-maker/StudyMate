@@ -30,6 +30,44 @@
     button, input, select, textarea {
       font-family: var(--sm-font);
     }
+
+    /* Warm Architectural Scrollbars — unified across all modules, drawers & modals */
+    *::-webkit-scrollbar {
+      width: 9px;
+      height: 9px;
+    }
+    *::-webkit-scrollbar-track {
+      background: transparent;
+      border-radius: 999px;
+      margin: 4px;
+    }
+    *::-webkit-scrollbar-thumb {
+      background-color: rgba(139, 94, 60, 0.28);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+      transition: background-color 180ms ease;
+    }
+    *::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(139, 94, 60, 0.52);
+    }
+    *::-webkit-scrollbar-thumb:active {
+      background-color: var(--sm-c1, #E86F24);
+    }
+    *::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    *::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(139, 94, 60, 0.36) transparent;
+      }
+    }
     .serif-display {
       font-family: var(--sm-font);
       font-weight: 700;
@@ -234,6 +272,7 @@
       font-size: 11.5px;
       font-weight: 600;
       padding: 6px 11px;
+      line-height: 1.2;
       border-radius: 999px;
       background: rgba(255, 250, 244, 0.78);
       border: 1px solid rgba(176, 134, 98, 0.36);
@@ -242,9 +281,11 @@
       transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       white-space: nowrap;
     }
+    #pageSettingsBtn { min-width: 92px; }
     .ctrl-pill.btn { cursor: pointer; }
     .ctrl-pill.btn:hover {
       background: rgba(255, 245, 232, 0.98);
@@ -539,6 +580,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      padding: 2px 3px;
       max-width: 390px;
       overflow-x: auto;
       scrollbar-width: none;
@@ -596,8 +638,7 @@
       background: linear-gradient(135deg, #E8762B 0%, #C65517 100%);
       border-color: rgba(255, 212, 168, 0.55);
       color: #FFFBF6;
-      box-shadow: 0 4px 12px rgba(232, 111, 36, 0.38);
-      transform: scale(1.03);
+      box-shadow: 0 2px 8px rgba(232, 111, 36, 0.36);
     }
     .wing-pill-count {
       font-size: 10px;
@@ -610,6 +651,10 @@
     .wing-pill.active .wing-pill-count {
       background: rgba(54, 24, 8, 0.26);
       color: #FFF7EC;
+    }
+    .wing-pill-count.full {
+      background: rgba(254, 243, 199, 0.22);
+      color: #FDE68A;
     }
     @keyframes smWingBarReveal {
       0%   { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.92); }
@@ -1136,7 +1181,7 @@
         goldenMood: false,
         parallaxEnabled: true,
         shellHeight: "auto",
-        hudOpen: true,
+        hudOpen: false,
         isRestDay: false,
         starsToday: 42,
         streakDays: 12,
@@ -1718,7 +1763,7 @@
         const activeDeck = Math.max(0, Math.min(wingCount - 1, Number(this.state.activeDeck) || 0));
         this.state.activeDeck = activeDeck;
 
-        const shouldShow = wingCount > 1 || (this.state.books || []).length > 25;
+        const shouldShow = wingCount > 1 || (this.state.books || []).length >= 25;
         const wasHidden = switcher.hidden;
         switcher.hidden = !shouldShow;
         if (!shouldShow) return;
@@ -1728,12 +1773,15 @@
         }
 
         const wingWord = this.t("Wing", "Khu");
+        const fullWord = this.t("Full", "Đầy");
         track.innerHTML = Array.from({ length: wingCount }, (_, d) => {
           const cnt = this.getWingBookCount(d);
           const isAct = d === activeDeck;
-          return `<button type="button" class="wing-pill ${isAct ? "active" : ""}" data-wing-idx="${d}" title="${wingWord} ${this.romanWing(d)} (${cnt}/25)">
+          const isFull = cnt >= 25;
+          const countLabel = isFull ? `${cnt}/25 · ${fullWord}` : `${cnt}/25`;
+          return `<button type="button" class="wing-pill ${isAct ? "active" : ""}" data-wing-idx="${d}" title="${wingWord} ${this.romanWing(d)} (${countLabel})">
             <span>${wingWord} ${this.romanWing(d)}</span>
-            <span class="wing-pill-count">${cnt}/25</span>
+            <span class="wing-pill-count ${isFull ? "full" : ""}">${countLabel}</span>
           </button>`;
         }).join("");
 
@@ -1742,6 +1790,10 @@
             this.setActiveWing(Number(btn.dataset.wingIdx));
           });
         });
+        const actBtn = track.querySelector(".wing-pill.active");
+        if (actBtn && typeof actBtn.scrollIntoView === "function") {
+          actBtn.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+        }
 
         if (prevBtn) prevBtn.disabled = activeDeck <= 0;
         if (nextBtn) nextBtn.disabled = activeDeck >= wingCount - 1;
@@ -1974,7 +2026,7 @@
 
       function getStageBounds() {
         const navCollapsed = appShell.classList.contains("nav-collapsed");
-        const hudOpen = window.SM.state.hudOpen !== false;
+        const hudOpen = window.SM.state.hudOpen === true;
         if (viewW < 720) {
           return { left: 48, right: viewW - 16, centerX: (48 + viewW - 16) * 0.5, width: Math.max(240, viewW - 64) };
         }
@@ -2944,10 +2996,10 @@
         const tag = document.activeElement && document.activeElement.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         if (document.querySelector(".sm-modal-backdrop")) return;
-        if (e.key === "ArrowLeft" && getActiveDeck() > 0) {
+        if ((e.key === "ArrowLeft" || e.key === "[") && getActiveDeck() > 0) {
           e.preventDefault();
           window.SM.setActiveWing(getActiveDeck() - 1);
-        } else if (e.key === "ArrowRight" && getActiveDeck() < window.SM.getWingCount() - 1) {
+        } else if ((e.key === "ArrowRight" || e.key === "]") && getActiveDeck() < window.SM.getWingCount() - 1) {
           e.preventDefault();
           window.SM.setActiveWing(getActiveDeck() + 1);
         }
@@ -3039,6 +3091,7 @@
               targetAnim[tb][ts].drop = 28;
               fromAnim[fb][fs].drop = 22;
               window.SM.syncWingSwitcherDOM();
+              if (window.SMApi && window.SMApi.persistShelf) window.SMApi.persistShelf([bk, occ]);
               window.SM.notify(
                 window.SM.t(`Swapped "${bk.title}" ↔ "${occ.title}".`, `Đã đổi vị trí "${bk.title}" ↔ "${occ.title}".`),
                 "shelf"
@@ -3049,6 +3102,7 @@
               bk.slot = ts;
               targetAnim[tb][ts].drop = 30;
               window.SM.syncWingSwitcherDOM();
+              if (window.SMApi && window.SMApi.persistShelf) window.SMApi.persistShelf([bk]);
               window.SM.notify(
                 window.SM.t(`Moved "${bk.title}" to ${wingLabel}Bay 0${tb + 1} · Slot ${ts + 1}.`, `Đã chuyển "${bk.title}" sang ${wingLabelVi}Ngăn 0${tb + 1} · Vị trí ${ts + 1}.`),
                 "shelf"
@@ -3115,7 +3169,7 @@
     showArchived: false,
     showNewTaskForm: false,
     prevShowNewTaskForm: false,
-    prevHudOpen: true
+    prevHudOpen: false
   };
 
   const COURSE_TAB_ORDER = { books: 0, tasks: 1, exams: 2, schedule: 3 };
@@ -3162,7 +3216,7 @@
     const list = (SM.state && SM.state.courses) || [];
     return list.find(function (c) { return c.id === courseId; }) ||
       list.find(function (c) { return c.id === 'c_unsorted'; }) ||
-      { id: 'c_unsorted', code: 'UNSRT', name: 'Unsorted', color: '#825D42', credits: 0, archived: false, readiness: 0, nextExamDays: null };
+      { id: 'c_unsorted', code: 'UNSRT', name: tr(SM, 'Unsorted', 'Chưa phân loại'), color: '#825D42', credits: 0, archived: false, readiness: 0, nextExamDays: null };
   }
 
   function getTierInfo(stars, SM) {
@@ -3260,9 +3314,10 @@
       overflow-y: auto; padding-bottom: 6px; pointer-events: auto;
     }
     .sm-dash-hud-toggle {
-      pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px;
-      border-radius: 999px; border: 1px solid rgba(176, 134, 98, 0.42); background: rgba(255, 251, 246, 0.9);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #492510; font-size: 12px;
+      pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 6px 11px; min-width: 92px; line-height: 1.2; white-space: nowrap;
+      border-radius: 999px; border: 1px solid rgba(176, 134, 98, 0.36); background: rgba(255, 250, 244, 0.78);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #6B4226; font-size: 11.5px;
       font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px rgba(73, 37, 16, 0.08); transition: all 0.16s ease;
     }
     .sm-dash-hud-toggle:hover { border-color: #E86F24; background: #FFF1E2; color: #C4581A; }
@@ -3619,7 +3674,7 @@
       targetBookId: books[0] ? books[0].id : '',
       targetAssetId: (books[0] && books[0].assets && books[0].assets[0]) ? books[0].assets[0].id : '',
       courseId: defaultCourseId, scheduled: true, aiTopic: '', aiChapters: 3,
-      specialName: '', excelMap: 'flashcards', videoUrl: ''
+      specialName: '', excelMap: 'flashcards', videoUrl: '', videoSource: 'link'
     };
     let isInitialOpen = true;
 
@@ -3642,9 +3697,30 @@
         formState.targetAssetId = bookAssets[0] ? bookAssets[0].id : '';
       }
 
-      const courseOptions = courses.map(function (c) {
-        return `<option value="${esc(c.id)}" ${c.id === formState.courseId ? 'selected' : ''}>${esc(c.code ? c.code + ' — ' + c.name : c.name)}</option>`;
-      }).join('');
+      // "Unsorted" is a real choice (and the default): without it the first Course looked selected
+      // while the Book went to Unsorted
+      // picture and video: a new Book, or one more asset in a Book the student has (no merge)
+      const intoBook = formState.fileMode !== 'new_book';
+      const destChoice = function () {
+        return `
+            <div class="sm-label">${tr(SM, 'Where should it go?', 'Thêm vào đâu?')}</div>
+            <div class="sm-radio-stack">
+              <label class="sm-radio-card ${!intoBook ? 'is-selected' : ''}">
+                <input type="radio" name="smFileMode" value="new_book" ${!intoBook ? 'checked' : ''} />
+                <div><strong>${tr(SM, 'Create New Book', 'Tạo Sổ mới')}</strong></div>
+              </label>
+              <label class="sm-radio-card ${intoBook ? 'is-selected' : ''} ${books.length ? '' : 'is-disabled'}">
+                <input type="radio" name="smFileMode" value="new_asset" ${intoBook ? 'checked' : ''} ${books.length ? '' : 'disabled'} />
+                <div><strong>${tr(SM, 'Add to an Existing Book', 'Thêm vào Sổ có sẵn')}</strong>${books.length ? '' : `<div class="sm-set-sub">${tr(SM, 'You have no Book yet.', 'Bạn chưa có Sổ nào.')}</div>`}</div>
+              </label>
+            </div>
+            ${intoBook ? `<div class="sm-field"><label class="sm-label">${tr(SM, 'Target Book', 'Sổ đích')}</label><select class="sm-select" data-bind="targetBookId">${bookOptions}</select></div>` : ''}`;
+      };
+      const courseOptions = (courses.some(function (c) { return c.id === 'c_unsorted'; }) ? '' :
+        `<option value="c_unsorted" ${formState.courseId === 'c_unsorted' ? 'selected' : ''}>${esc(tr(SM, 'Unsorted', 'Chưa phân loại'))}</option>`) +
+        courses.map(function (c) {
+          return `<option value="${esc(c.id)}" ${c.id === formState.courseId ? 'selected' : ''}>${esc(c.code ? c.code + ' — ' + c.name : c.name)}</option>`;
+        }).join('');
       const bookOptions = books.map(function (b) {
         return `<option value="${esc(b.id)}" ${b.id === formState.targetBookId ? 'selected' : ''}>${esc(b.title)}</option>`;
       }).join('');
@@ -3733,9 +3809,10 @@
               </div>
               <div class="sm-set-sub">${tr(SM, 'Detects text blocks, equations, and arrows locally into whiteboard shapes.', 'Nhận diện văn bản, công thức và mũi tên cục bộ thành đối tượng bảng trắng.')}</div>
             </div>
+            ${destChoice()}
             <div class="sm-row-2 sm-field">
-              <div><label class="sm-label">${tr(SM, 'Book Title / Image Name', 'Tên Sổ / Tệp ảnh')}</label><input class="sm-input" type="text" data-bind="specialName" value="${esc(formState.specialName)}" placeholder="lecture_board_photo.png" /></div>
-              <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>
+              <div><label class="sm-label">${intoBook ? tr(SM, 'Picture Name (optional)', 'Tên ảnh (không bắt buộc)') : tr(SM, 'Book Title (optional)', 'Tên Sổ (không bắt buộc)')}</label><input class="sm-input" type="text" data-bind="specialName" value="${esc(formState.specialName)}" placeholder="lecture_board_photo.png" /></div>
+${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>`}
             </div>
           ` : ''}
           ${fk === 'code' ? `
@@ -3760,9 +3837,18 @@
           ` : ''}
           ${fk === 'video' ? `
             <div class="sm-preview-box"><strong>${tr(SM, 'Video Lecture / URL', 'Video bài giảng / URL')}</strong><div class="sm-set-sub">${tr(SM, 'Links a video lecture into your Book.', 'Gắn đường dẫn video bài giảng vào Sổ.')}</div></div>
+            <div class="sm-radio-stack" style="flex-direction:row;gap:8px;">
+              <label class="sm-radio-card ${formState.videoSource !== 'file' ? 'is-selected' : ''}" style="flex:1;"><input type="radio" name="smVideoSource" value="link" ${formState.videoSource !== 'file' ? 'checked' : ''} /><div><strong>${tr(SM, 'Link', 'Đường dẫn')}</strong><div class="sm-set-sub">YouTube, Drive…</div></div></label>
+              <label class="sm-radio-card ${formState.videoSource === 'file' ? 'is-selected' : ''}" style="flex:1;"><input type="radio" name="smVideoSource" value="file" ${formState.videoSource === 'file' ? 'checked' : ''} /><div><strong>${tr(SM, 'Video file', 'Tệp video')}</strong><div class="sm-set-sub">${tr(SM, 'MP4 or WEBM, up to 20 MB', 'MP4 hoặc WEBM, tối đa 20 MB')}</div></div></label>
+            </div>
+            ${formState.videoSource === 'file' ? `<div class="sm-set-sub" style="margin:6px 0 10px;">${tr(SM, 'You choose the file after pressing the button below.', 'Bạn chọn tệp sau khi bấm nút bên dưới.')}</div>` : `
+            <div class="sm-field">
+              <label class="sm-label">${tr(SM, 'Video URL', 'Đường dẫn Video')}</label><input class="sm-input" type="url" inputmode="url" data-bind="videoUrl" value="${esc(formState.videoUrl)}" placeholder="https://www.youtube.com/watch?v=..." />
+            </div>`}
+            ${destChoice()}
             <div class="sm-row-2 sm-field">
-              <div><label class="sm-label">${tr(SM, 'Video URL', 'Đường dẫn Video')}</label><input class="sm-input" type="text" data-bind="videoUrl" value="${esc(formState.videoUrl)}" placeholder="https://lecture.edu/watch?v=..." /></div>
-              <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>
+              <div><label class="sm-label">${intoBook ? tr(SM, 'Video Name (optional)', 'Tên video (không bắt buộc)') : tr(SM, 'Book Title (optional)', 'Tên Sổ (không bắt buộc)')}</label><input class="sm-input" type="text" data-bind="bookTitle" value="${esc(formState.bookTitle)}" placeholder="${tr(SM, 'e.g. Neural networks, lecture 1', 'VD: Mạng nơ-ron, bài 1')}" /></div>
+              ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>`}
             </div>
           ` : ''}
           </div>
@@ -3786,7 +3872,7 @@
           </div>
           <form id="sm-ingest-form">
             <div data-ingest-tab-body>${tabBody}</div>
-            ${!(formState.tab === 'file' && (formState.fileKind || 'doc') === 'doc' && formState.fileMode !== 'new_book') ? `
+            ${!(formState.tab === 'file' && ['doc', 'image', 'video'].indexOf(formState.fileKind || 'doc') >= 0 && formState.fileMode !== 'new_book') ? `
               <div class="sm-field"><label class="sm-label">${tr(SM, 'Course (defaults to Unsorted)', 'Môn học (mặc định Chưa phân loại)')}</label><select class="sm-select" data-bind="courseId">${courseOptions}</select></div>
               <label class="sm-check-row"><input type="checkbox" data-bind="scheduled" ${formState.scheduled ? 'checked' : ''} /><span>${tr(SM, 'Add to schedule?', 'Thêm vào lịch học?')}</span></label>
             ` : ''}
@@ -3830,6 +3916,9 @@
       overlay.querySelectorAll('[data-sample-file]').forEach(function (btn) {
         btn.addEventListener('click', function () { formState.fileName = btn.getAttribute('data-sample-file'); renderModal(); });
       });
+      overlay.querySelectorAll('input[name="smVideoSource"]').forEach(function (radio) {
+        radio.addEventListener('change', function () { formState.videoSource = radio.value; renderModal(); });
+      });
       overlay.querySelectorAll('input[name="smFileMode"]').forEach(function (radio) {
         radio.addEventListener('change', function () { formState.fileMode = radio.value; renderModal(); });
       });
@@ -3862,9 +3951,19 @@
           if (submitBtn) submitBtn.disabled = true;
           window.SMApi.run(window.SMApi.ingest(formState, pos, course.id)).then(function (title) {
             if (!title) { if (submitBtn) submitBtn.disabled = false; return; }
-            safeNotify(SM, tr(SM, 'Created "' + title + '".', 'Đã tạo "' + title + '".'), 'success');
+            const added = formState.tab === 'file' && ['doc', 'image', 'video'].indexOf(formState.fileKind || 'doc') >= 0 && formState.fileMode !== 'new_book';
+            safeNotify(SM, added ? tr(SM, 'Added to "' + title + '".', 'Đã thêm vào "' + title + '".') : tr(SM, 'Created "' + title + '".', 'Đã tạo "' + title + '".'), 'success');
             close();
             safeRerender(SM);
+            if ((formState.tab !== 'file' || formState.fileMode === 'new_book') && typeof SM.setActiveWing === 'function') {
+              if (pos.isNewDeck) {
+                SM.setActiveWing(pos.deck, { celebrateExpansion: true, newSlot: pos });
+                const wRoman = typeof SM.romanWing === 'function' ? SM.romanWing(pos.deck) : (pos.deck + 1);
+                safeNotify(SM, tr(SM, 'Wing ' + wRoman + ' opened — previous shelf is full (25/25).', 'Đã mở Khu ' + wRoman + ' — kệ trước đã đầy (25/25).'), 'star');
+              } else if (pos.deck !== (Number(SM.state.activeDeck) || 0)) {
+                SM.setActiveWing(pos.deck, { newSlot: pos });
+              }
+            }
           });
           return;
         }
@@ -3960,7 +4059,7 @@
   function renderDashboard(container, SM) {
     if (!container || !SM || !SM.state) return;
     const st = SM.state;
-    const hudOpen = st.hudOpen !== false;
+    const hudOpen = st.hudOpen === true;
     const hudJustOpened = !uiState.prevHudOpen && hudOpen;
     uiState.prevHudOpen = hudOpen;
 
@@ -3996,7 +4095,7 @@
       <div class="sm-dash-overlay ${hudOpen ? '' : 'hud-closed'}">
         <div class="sm-dash-dock-wrap">
           <button type="button" class="sm-dash-hud-toggle ${hudOpen ? 'is-open' : ''}" data-dash-action="toggle-hud">
-            ${ICONS.hud}<span>${tr(SM, 'HUD Widgets', 'Tiện ích HUD')}</span>
+            ${ICONS.hud}<span>${tr(SM, 'Widgets', 'Tiện ích')}</span>
           </button>
           ${hudOpen ? `
             <div class="sm-dash-dock">
@@ -4035,7 +4134,7 @@
       SM.motion.stagger(container, '.sm-dash-card, .sm-dash-primary-cta');
     }
 
-    container.querySelector('[data-dash-action="toggle-hud"]')?.addEventListener('click', function () { SM.state.hudOpen = !(SM.state.hudOpen !== false); safeRerender(SM); });
+    container.querySelector('[data-dash-action="toggle-hud"]')?.addEventListener('click', function () { SM.state.hudOpen = !(SM.state.hudOpen === true); safeRerender(SM); });
     container.querySelector('[data-dash-action="open-progress"]')?.addEventListener('click', function () { if (typeof SM.navigate === 'function') SM.navigate('progress'); });
     const openExam = container.querySelector('[data-dash-action="open-exam"]');
     if (openExam) openExam.addEventListener('click', function () { if (typeof SM.navigate === 'function') SM.navigate('exam', { courseId: openExam.getAttribute('data-course-id') || undefined }); });
@@ -4051,18 +4150,6 @@
 
     drawerEl.innerHTML = `
       <div class="sm-set-group">
-        <div class="sm-set-card">
-          <div class="sm-set-row" style="margin-bottom:4px;">
-            <div class="sm-set-title">${tr(SM, '3D Gallery Shelf Presets (Concept A)', 'Mẫu Kệ Thư Viện 3D (Concept A)')}</div>
-            <strong style="font-size:11px;color:#C4581A;">${(st.books || []).length} ${tr(SM, 'books', 'sổ')}</strong>
-          </div>
-          <div class="sm-set-seg" style="grid-template-columns:1fr 1fr;gap:5px;">
-            <button type="button" class="${(st.books || []).length <= 17 ? 'is-active' : ''}" data-set-preset="17">${tr(SM, '17 Books · 1 Wing', '17 Sổ · 1 Khu')}</button>
-            <button type="button" class="${(st.books || []).length === 25 ? 'is-active' : ''}" data-set-preset="25">${tr(SM, '25 Books · Test 25→26', '25 Sổ · Thử 25→26')}</button>
-            <button type="button" class="${(st.books || []).length === 31 ? 'is-active' : ''}" data-set-preset="31">${tr(SM, '31 Books · 2 Wings', '31 Sổ · 2 Khu')}</button>
-            <button type="button" class="${(st.books || []).length >= 50 ? 'is-active' : ''}" data-set-preset="54">${tr(SM, '54 Books · 3 Wings', '54 Sổ · 3 Khu')}</button>
-          </div>
-        </div>
         <div class="sm-set-card">
           <div class="sm-set-title">${tr(SM, 'Language', 'Ngôn ngữ')}</div>
           <div class="sm-set-seg">
@@ -4098,7 +4185,7 @@
           </div>
         </div>
         <div class="sm-set-card">
-          <div class="sm-set-row"><div class="sm-set-title">${tr(SM, 'Default HUD Expanded', 'Mở sẵn Tiện ích HUD')}</div><button type="button" class="sm-switch ${st.hudOpen !== false ? 'is-on' : ''}" data-set-toggle="hudOpen"></button></div>
+          <div class="sm-set-row"><div class="sm-set-title">${tr(SM, 'Default HUD Expanded', 'Mở sẵn Tiện ích HUD')}</div><button type="button" class="sm-switch ${st.hudOpen === true ? 'is-on' : ''}" data-set-toggle="hudOpen"></button></div>
         </div>
         <div class="sm-set-card">
           <div class="sm-set-row"><div class="sm-set-title">${tr(SM, 'Auto-assign to "Unsorted"', 'Tự gán vào "Chưa phân loại"')}</div><button type="button" class="sm-switch ${st.autoAssignUnsorted ? 'is-on' : ''}" data-set-toggle="autoAssignUnsorted"></button></div>
@@ -4106,13 +4193,6 @@
       </div>
     `;
 
-    drawerEl.querySelectorAll('[data-set-preset]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const n = Number(btn.getAttribute('data-set-preset')) || 31;
-        if (typeof SM.applyLibraryPreset === 'function') SM.applyLibraryPreset(n);
-        renderDashboardSettings(drawerEl, SM);
-      });
-    });
     drawerEl.querySelectorAll('[data-set-lang]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         st.lang = btn.getAttribute('data-set-lang') === 'vi' ? 'vi' : 'en';
@@ -4603,7 +4683,7 @@
         if (!book) return;
         book.courseId = sel.value || 'c_unsorted';
         const target = (SM.state.courses || []).find(function (c) { return c.id === book.courseId; });
-        safeNotify(SM, tr(SM, 'Moved "' + book.title + '" to ' + (target ? target.name : 'Unsorted') + '.', 'Đã chuyển "' + book.title + '" sang ' + (target ? target.name : 'Chưa xếp môn') + '.'), 'success');
+        safeNotify(SM, tr(SM, 'Moved "' + book.title + '" to ' + (target ? target.name : tr(SM, 'Unsorted', 'Chưa phân loại')) + '.', 'Đã chuyển "' + book.title + '" sang ' + (target ? target.name : 'Chưa xếp môn') + '.'), 'success');
         safeRerender(SM);
       });
     });
@@ -4698,8 +4778,8 @@
     linkFromId: null,
     selectedAssetId: null,
     placingFormat: null,
+    videoDraft: null,           // the video tool's link box (live: a video needs its link)
     trashOpen: false,
-    shareOpen: false,
     versionDrawerOpen: false,
     copyPopoverOpen: false,
     editingArrowId: null,
@@ -4713,7 +4793,6 @@
     settings: {
       snapToGrid: true,
       autoSuggestedArrows: false,
-      showCoEditorCursors: true,
       defaultAssetFormat: 'text'
     }
   };
@@ -4924,9 +5003,6 @@
     if (!book) return;
     if (!Array.isArray(book.assets)) book.assets = [];
     if (!Array.isArray(book.arrows)) book.arrows = [];
-    if (!(window.SMApi && window.SMApi.live) && (!Array.isArray(book.sharedMembers) || !book.sharedMembers.length)) {
-      book.sharedMembers = [{ name: 'You', role: 'Owner', online: true }, { name: 'Minh', role: 'Editor', online: true }, { name: 'Lan', role: 'Viewer', online: true }];
-    }
     book.assets.forEach((a, i) => {
       if (typeof a.x !== 'number') a.x = 60 + (i % 3) * 280;
       if (typeof a.y !== 'number') a.y = 60 + Math.floor(i / 3) * 190;
@@ -4970,6 +5046,10 @@
     }
     if (fmt === 'video') {
       if (raw && typeof raw === 'object' && 'sourceType' in raw) return raw;
+      if (window.SMApi && window.SMApi.live) {
+        // a new video starts empty: no sample link or length gets saved to the server
+        return { sourceType: 'url', url: (raw && raw.url) || '', fileName: '', durationMin: (raw && raw.durationMin) || null, notes: '' };
+      }
       return { sourceType: 'url', url: (raw && raw.url) || 'https://lecture-cdn.studymate.edu/clips/session-04.mp4', fileName: 'lecture_clip_04.mp4', durationMin: (raw && raw.durationMin) || asset.measuredMin || 18, notes: (raw && raw.caption) || '02:15 Key intuition' };
     }
     if (fmt === 'links') {
@@ -5051,18 +5131,35 @@
   }
 
   function createNewAsset(book, format, SM, coords) {
+    const live = !!(window.SMApi && window.SMApi.live);
+    if (live && format === 'image' && window.SMApi.addPicture) {
+      // a picture asset is a real picture: choose one, the server keeps it and reads its text
+      localState.placingFormat = null;
+      SM.rerender();
+      window.SMApi.addPicture(book);
+      return;
+    }
+    if (live && format === 'video' && !(coords && coords.url)) {
+      // the server keeps a video only with its link: ask for it first
+      localState.placingFormat = null;
+      localState.videoDraft = { coords: coords || null, url: '', title: '', source: 'link' };
+      SM.rerender();
+      return;
+    }
     const meta = FORMAT_META[format] || FORMAT_META.text, idx = book.assets.length;
     const rawX = coords && coords.x != null ? Math.max(12, Math.round(coords.x)) : (70 + (idx % 3) * 265 + (idx > 5 ? 30 : 0));
     const rawY = coords && coords.y != null ? Math.max(12, Math.round(coords.y)) : (70 + Math.floor(idx / 3) * 175);
     const newAsset = {
-      id: uid('ast'), format, title: 'New ' + meta.label + ' #' + (idx + 1),
+      id: uid('ast'), format, title: tr(SM, 'New ' + meta.label, meta.labelVi + ' mới') + ' #' + (idx + 1),
       x: localState.settings.snapToGrid ? Math.round(rawX / 22) * 22 : rawX,
       y: localState.settings.snapToGrid ? Math.round(rawY / 22) * 22 : rawY,
-      protected: false, scheduled: false, measuredMin: format === 'video' ? 18 : 12,
-      measuredLevel: 2, userHard: 2, userLong: 2, content: null,
+      protected: false, scheduled: false, measuredMin: live ? null : (format === 'video' ? 18 : 12),
+      measuredLevel: 2, userHard: 2, userLong: 2,
+      content: format === 'video' && coords && coords.url ? { sourceType: 'url', url: coords.url, fileName: '', durationMin: null, notes: '' } : null,
       aiNotes: [],
       versions: [{ id: uid('ver'), by: 'You (User)', time: nowTimeLabel(), summary: 'Created new ' + meta.label }]
     };
+    if (format === 'video' && coords && coords.url) newAsset.title = coords.title || (window.SMApi && window.SMApi.videoName ? window.SMApi.videoName(coords.url) : newAsset.title);
     newAsset.content = normalizeAssetContent(newAsset);
     book.assets.push(newAsset);
     if (localState.settings.autoSuggestedArrows && book.assets.length >= 2) {
@@ -5269,20 +5366,24 @@
       return `<div class="sm-wb-flashcard-box"><div style="display:flex;align-items:center;justify-content:center;"><span class="sm-wb-pill" style="background:#FFF1E2;border-color:#E86F24;color:#C4581A;">✦ Data Asset — feeds Exam & Quiz Game questions</span></div><div class="sm-wb-flash-top"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>Top 1/3 • Term / Definition</span><span>Front Prompt</span></div><input class="sm-wb-input" data-field="flash-term" value="${esc(content.term || '')}" style="font-size:16px;font-weight:700;"/></div><div class="sm-wb-flash-bottom"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>Bottom 2/3 • Explanation / Answer</span><span>Back Reference</span></div><textarea class="sm-wb-textarea" data-field="flash-expl" style="min-height:185px;font-size:13px;line-height:1.55;">${esc(content.explanation || '')}</textarea></div></div>`;
     }
     if (fmt === 'image') {
+      // the uploaded picture itself (A03); the drawn sample is only for the offline demo
+      const realImg = content._fileId
+        ? `<img src="/api/v1/files/${encodeURIComponent(content._fileId)}/download?inline=true" alt="${esc(content.caption || asset.title || tr(SM, 'Picture', 'Hình ảnh'))}" loading="lazy" style="display:block;width:100%;max-height:360px;object-fit:contain;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;" />`
+        : '';
       const lowConf = !!localState.ocrLowConfidenceSim[asset.id], conf = lowConf ? 44 : Math.round(content.ocrConfidence > 1 ? content.ocrConfidence : (content.ocrConfidence || 0.93) * 100);
       if (!isEdit) {
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Image view', 'Chế độ xem Hình ảnh'))}</span><span class="sm-wb-pill ${conf >= 70 ? 'sage' : 'rust'}">OCR • ${conf}%</span></div>
           <div class="sm-wb-split-2">
-            <div class="sm-wb-panel" style="align-items:center;justify-content:center;background:#F2E7D9;"><div class="sm-wb-panel-label" style="width:100%;"><span>${esc(content.caption || 'Figure')}</span></div><svg viewBox="0 0 320 190" style="width:100%;max-width:340px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;padding:6px;${lowConf ? 'filter:blur(1.4px);opacity:0.75;' : ''}"><rect x="14" y="34" width="76" height="42" rx="8" fill="#FFF1E2" stroke="#E86F24" stroke-width="1.6"/><text x="52" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#492510">Input A</text><rect x="122" y="34" width="84" height="42" rx="8" fill="#EBF7EE" stroke="#2E7D4F" stroke-width="1.6"/><text x="164" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D4F">Transform B</text><rect x="236" y="34" width="70" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="271" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">Output C</text></svg></div>
+            <div class="sm-wb-panel" style="align-items:center;justify-content:center;background:#F2E7D9;"><div class="sm-wb-panel-label" style="width:100%;"><span>${esc(content.caption || tr(SM, 'Figure', 'Hình'))}</span></div>${realImg || `${realImg || `<svg viewBox="0 0 320 190" style="width:100%;max-width:340px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;padding:6px;${lowConf ? 'filter:blur(1.4px);opacity:0.75;' : ''}"><rect x="14" y="34" width="76" height="42" rx="8" fill="#FFF1E2" stroke="#E86F24" stroke-width="1.6"/><text x="52" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#492510">Input A</text><rect x="122" y="34" width="84" height="42" rx="8" fill="#EBF7EE" stroke="#2E7D4F" stroke-width="1.6"/><text x="164" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D4F">Transform B</text><rect x="236" y="34" width="70" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="271" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">Output C</text></svg>`}`}</div>
             <div class="sm-wb-panel" style="background:#FFFBF6;"><div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Extracted OCR Text', 'Văn bản trích xuất'))}</span></div><div style="font-size:13.5px;line-height:1.65;color:#492510;">${renderMarkdownPreview(content.ocrText || '')}</div><div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;">${(content.diagramLines || []).map((line) => `<div style="background:#FFF1E2;border:1px solid #ECC49B;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:600;color:#492510;">${esc(line)}</div>`).join('')}</div></div>
           </div>`;
       }
       return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-pill ${conf >= 70 ? 'sage' : 'rust'}">A03 Local OCR • ${conf}% confidence</span><div style="display:flex;gap:6px;"><button class="sm-wb-btn" data-action="ocr-run">Re-run A03 Local OCR</button><button class="sm-wb-btn ghost" data-action="ocr-toggle-sim">${lowConf ? 'Restore Clear Scan' : 'Simulate Blurry Scan'}</button></div></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-pill ${conf >= 70 ? 'sage' : 'rust'}">${esc(tr(SM, 'Local OCR', 'OCR trên máy'))} • ${conf}%</span><div style="display:flex;gap:6px;"><button class="sm-wb-btn" data-action="ocr-run">${esc(tr(SM, 'Read again', 'Đọc lại'))}</button><button class="sm-wb-btn ghost" data-action="ocr-toggle-sim">${esc(lowConf ? tr(SM, 'Restore clear scan', 'Trả lại ảnh rõ') : tr(SM, 'Simulate blurry scan', 'Thử ảnh mờ'))}</button></div></div>
         <div class="sm-wb-split-2">
-          <div class="sm-wb-panel" style="align-items:center;justify-content:center;background:#F2E7D9;"><div class="sm-wb-panel-label" style="width:100%;"><span>Illustrated Diagram</span><span>${esc(content.caption || 'Figure')}</span></div><svg viewBox="0 0 320 190" style="width:100%;max-width:340px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;padding:6px;${lowConf ? 'filter:blur(1.4px);opacity:0.75;' : ''}"><rect x="14" y="34" width="76" height="42" rx="8" fill="#FFF1E2" stroke="#E86F24" stroke-width="1.6"/><text x="52" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#492510">Input A</text><rect x="122" y="34" width="84" height="42" rx="8" fill="#EBF7EE" stroke="#2E7D4F" stroke-width="1.6"/><text x="164" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D4F">Transform B</text><rect x="236" y="34" width="70" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="271" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">Output C</text></svg></div>
-          <div class="sm-wb-panel"><div class="sm-wb-panel-label"><span>Extracted OCR Text</span><span>Editable</span></div><textarea class="sm-wb-textarea" data-field="img-ocr" style="min-height:110px;font-size:12px;">${esc(content.ocrText || '')}</textarea><div style="display:flex;flex-direction:column;gap:5px;">${(content.diagramLines || []).map((line) => `<div style="background:#FFF1E2;border:1px solid #ECC49B;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:600;color:#492510;">${esc(line)}</div>`).join('')}</div></div>
+          <div class="sm-wb-panel" style="align-items:center;justify-content:center;background:#F2E7D9;"><div class="sm-wb-panel-label" style="width:100%;"><span>${esc(tr(SM, 'Picture', 'Hình ảnh'))}</span><span>${esc(content.caption || tr(SM, 'Figure', 'Hình'))}</span></div><svg viewBox="0 0 320 190" style="width:100%;max-width:340px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;padding:6px;${lowConf ? 'filter:blur(1.4px);opacity:0.75;' : ''}"><rect x="14" y="34" width="76" height="42" rx="8" fill="#FFF1E2" stroke="#E86F24" stroke-width="1.6"/><text x="52" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#492510">Input A</text><rect x="122" y="34" width="84" height="42" rx="8" fill="#EBF7EE" stroke="#2E7D4F" stroke-width="1.6"/><text x="164" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D4F">Transform B</text><rect x="236" y="34" width="70" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="271" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">Output C</text></svg></div>
+          <div class="sm-wb-panel"><div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Extracted OCR Text', 'Văn bản trích xuất'))}</span><span>${esc(tr(SM, 'Editable', 'Sửa được'))}</span></div><textarea class="sm-wb-textarea" data-field="img-ocr" style="min-height:110px;font-size:12px;">${esc(content.ocrText || '')}</textarea><div style="display:flex;flex-direction:column;gap:5px;">${(content.diagramLines || []).map((line) => `<div style="background:#FFF1E2;border:1px solid #ECC49B;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:600;color:#492510;">${esc(line)}</div>`).join('')}</div></div>
         </div>`;
     }
     if (fmt === 'video') {
@@ -5290,11 +5391,12 @@
       const srcVal = isUrl ? (content.url || '') : (content.fileName || '');
       if (!isEdit) {
         return `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Video view', 'Chế độ xem Video'))}</span><span class="sm-wb-pill rust">${esc(tr(SM, 'Duration', 'Thời lượng'))}: ${content.durationMin || asset.measuredMin} min</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Video view', 'Chế độ xem Video'))}</span><span class="sm-wb-pill rust">${esc(tr(SM, 'Duration', 'Thời lượng'))}: ${(content.durationMin || asset.measuredMin) ? esc(String(content.durationMin || asset.measuredMin)) + ' ' + esc(tr(SM, 'min', 'phút')) : esc(tr(SM, 'not set', 'chưa có'))}</span></div>
           <div class="sm-wb-view-sheet">
+            ${content._fileId ? `<video controls preload="metadata" src="/api/v1/files/${encodeURIComponent(content._fileId)}/download" style="display:block;width:100%;max-height:360px;background:#000;border-radius:10px;margin-bottom:14px;" aria-label="${esc(asset.title || tr(SM, 'Video', 'Video'))}"></video>` : ''}
             <div style="margin-bottom:14px;">
               <div style="font-size:11.5px;font-weight:700;color:#825D42;text-transform:uppercase;margin-bottom:4px;">${esc(isUrl ? tr(SM, 'Video Link', 'Đường dẫn Video') : tr(SM, 'Local Video File', 'Tệp Video'))}</div>
-              ${isUrl && srcVal ? `<a href="${esc(srcVal)}" target="_blank" rel="noopener noreferrer" style="color:#C4581A;font-weight:600;word-break:break-all;">${esc(srcVal)} ↗</a>` : `<div style="font-weight:600;color:#492510;">${esc(srcVal || '—')}</div>`}
+              ${isUrl && srcVal ? `<a href="${esc(srcVal)}" target="_blank" rel="noopener noreferrer" style="color:#C4581A;font-weight:600;word-break:break-all;">${esc(srcVal)} ↗</a>` : srcVal ? `<div style="font-weight:600;color:#492510;">${esc(srcVal)}</div>` : content._fileId ? `<div style="font-weight:600;color:#492510;">${esc(tr(SM, 'Uploaded video file', 'Tệp video đã tải lên'))}</div>` : `<div style="color:#825D42;">${esc(tr(SM, 'No link yet. Press Edit and paste the video link.', 'Chưa có đường dẫn. Bấm Chỉnh sửa rồi dán đường dẫn video.'))}</div>`}
             </div>
             <div>
               <div style="font-size:11.5px;font-weight:700;color:#825D42;text-transform:uppercase;margin-bottom:6px;">${esc(tr(SM, 'Notes', 'Ghi chú'))}</div>
@@ -5303,8 +5405,8 @@
           </div>`;
       }
       return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><div style="display:flex;gap:6px;"><button class="sm-wb-btn ${isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="url">Video URL</button><button class="sm-wb-btn ${!isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="upload">Uploaded File</button></div><span class="sm-wb-pill rust">Duration: ${content.durationMin || asset.measuredMin} min</span></div>
-        <div class="sm-wb-panel" style="margin-bottom:10px;"><div style="display:grid;grid-template-columns:1fr 140px;gap:10px;"><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>${isUrl ? 'Stream URL' : 'Local Video Clip'}</span></div><input class="sm-wb-input" data-field="vid-source" value="${esc(srcVal)}"/></div><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>Duration (min)</span></div><input class="sm-wb-input" type="number" min="1" max="240" data-field="vid-duration" value="${esc(content.durationMin || asset.measuredMin || 15)}"/></div></div><textarea class="sm-wb-textarea" data-field="vid-notes" style="min-height:68px;">${esc(content.notes || '')}</textarea></div>`;
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><div style="display:flex;gap:6px;"><button class="sm-wb-btn ${isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="url">${esc(tr(SM, 'Video URL', 'Đường dẫn video'))}</button><button class="sm-wb-btn ${!isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="upload">${esc(tr(SM, 'Uploaded file', 'Tệp đã tải lên'))}</button></div><span class="sm-wb-pill rust">Duration: ${content.durationMin || asset.measuredMin} min</span></div>
+        <div class="sm-wb-panel" style="margin-bottom:10px;"><div style="display:grid;grid-template-columns:1fr 140px;gap:10px;"><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>${esc(isUrl ? tr(SM, 'Video link', 'Đường dẫn video') : tr(SM, 'Video file', 'Tệp video'))}</span></div><input class="sm-wb-input" data-field="vid-source" value="${esc(srcVal)}"/></div><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>${esc(tr(SM, 'Duration (min)', 'Thời lượng (phút)'))}</span></div><input class="sm-wb-input" type="number" min="1" max="240" data-field="vid-duration" value="${esc(content.durationMin || asset.measuredMin || 15)}"/></div></div><textarea class="sm-wb-textarea" data-field="vid-notes" style="min-height:68px;">${esc(content.notes || '')}</textarea></div>`;
     }
     if (fmt === 'links') {
       const items = content.items || [];
@@ -5344,7 +5446,6 @@
     localState.prevStudioAssetId = activeAsset ? activeAsset.id : null;
 
     const avatarColors = ['#C4581A', '#2E7D4F', '#6B4226', '#B45309'];
-    const membersHtml = (book.sharedMembers || []).slice(0, 4).map((m, idx) => `<span class="sm-wb-avatar" style="background:${avatarColors[idx % avatarColors.length]};" title="${esc(m.name + ' (' + m.role + ')')}">${esc((m.name || '?')[0].toUpperCase())}${m.online ? '<span class="sm-wb-avatar-dot"></span>' : ''}</span>`).join('');
     const paletteIconsHtml = Object.keys(FORMAT_META).map((key) => {
       const m = FORMAT_META[key], armed = localState.placingFormat === key;
       const tip = tr(SM, m.label, m.labelVi);
@@ -5366,8 +5467,6 @@
         </div>`;
     }).join('');
 
-    const coEditorAnchor = book.assets[1] || book.assets[0];
-    const coEditorHtml = localState.settings.showCoEditorCursors && coEditorAnchor && !(window.SMApi && window.SMApi.live) ? `<div class="sm-wb-cursor-badge" style="left:${coEditorAnchor.x + 178}px;top:${Math.max(14, coEditorAnchor.y - 16)}px;"><svg viewBox="0 0 16 16" width="14" height="14" fill="#2E7D4F" stroke="#FAF3EA" stroke-width="1.2"><path d="M2 2l11 4.5-4.5 1.8L6.7 13 2 2z"/></svg><span class="sm-wb-cursor-pill">Minh (Editor) editing...</span></div>` : '';
 
     container.innerHTML = `
       <div class="sm-wb-root">
@@ -5385,7 +5484,6 @@
             <div class="sm-wb-switch" data-action="toggle-book-schedule"><span>${esc(tr(SM, 'Add to Schedule', 'Thêm vào lịch'))}</span><span class="sm-wb-switch-track ${book.scheduled ? 'on' : ''}"><span class="sm-wb-switch-thumb"></span></span></div>
             <button class="sm-wb-btn ${statusLower === 'done' ? 'sage' : ''}" data-action="mark-book-done"><span class="sm-wb-icon">${ICONS.flag}</span>${esc(statusLower === 'done' ? tr(SM, 'Book Done ★', 'Đã xong ★') : tr(SM, 'Flag: Mark Book Done', 'Đánh dấu hoàn thành'))}</button>
             <button class="sm-wb-btn" data-action="download-source"><span class="sm-wb-icon">${ICONS.file}</span><span>${esc(book.sourceFile || 'Source_Notes.pdf')}</span></button>
-            <button class="sm-wb-btn" data-action="open-share"><span class="sm-wb-avatars">${membersHtml}</span><span>${esc(tr(SM, 'Share & Co-edit', 'Chia sẻ'))}</span></button>
             <button class="sm-wb-btn" data-action="open-trash"><span class="sm-wb-icon">${ICONS.trash}</span><span>${esc(tr(SM, 'Trash (30 days)', 'Thùng rác (30 ngày)'))}${totalTrash ? ' · ' + totalTrash : ''}</span></button>
           </div>
         </div>
@@ -5395,7 +5493,7 @@
             <span class="sm-wb-divider"></span>
             <button class="sm-wb-btn ${localState.linkMode ? 'active' : ''}" data-action="toggle-link-mode"><span class="sm-wb-icon">${ICONS.arrow}</span>${esc(localState.linkMode ? tr(SM, 'Linking: Click A → B', 'Đang nối: Chọn A → B') : tr(SM, 'Link Arrow', 'Nối mũi tên'))}</button>
             <button class="sm-wb-btn" data-action="organize-a02"><span class="sm-wb-icon">${ICONS.organize}</span>${esc(tr(SM, 'Organize', 'Sắp xếp'))}</button>
-            ${hasUndo ? `<button class="sm-wb-btn sage" data-action="undo-organize"><span class="sm-wb-icon">${ICONS.undo}</span>Undo Organize</button>` : ''}
+            ${hasUndo ? `<button class="sm-wb-btn sage" data-action="undo-organize"><span class="sm-wb-icon">${ICONS.undo}</span>${esc(tr(SM, 'Undo Organize', 'Hoàn tác sắp xếp'))}</button>` : ''}
             <span class="sm-wb-divider"></span>
             <button class="sm-wb-btn" data-action="refine-ai" ${noAi ? 'disabled' : ''}><span class="sm-wb-icon" style="color:#E86F24;">${ICONS.sparkle}</span>${esc(noAi ? tr(SM, 'Refine by AI (AI off)', 'AI chỉnh sửa (đang tắt AI)') : tr(SM, 'Refine by AI', 'AI chỉnh sửa'))}</button>
             <button class="sm-wb-btn" data-action="create-lecture"><span class="sm-wb-icon">${ICONS.lecture}</span>${esc(tr(SM, 'Create Lecture', 'Tạo Bài giảng'))}</button>
@@ -5408,13 +5506,13 @@
           ${localState.viewMode === 'graph' ? renderGraphViewMarkup(book, SM) : `
             ${localState.placingFormat ? `<div class="sm-wb-banner sm-pop-in"><span>${esc(tr(SM, 'Click anywhere on the board to place ' + (FORMAT_META[localState.placingFormat]?.label || 'Asset') + ' (Esc to cancel).', 'Nhấn lên bảng trắng để đặt ' + (FORMAT_META[localState.placingFormat]?.labelVi || 'tài nguyên') + ' (Esc để hủy).'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="cancel-place">${esc(tr(SM, 'Cancel', 'Hủy'))}</button></div>` : ''}
             ${localState.linkMode ? `<div class="sm-wb-banner sm-pop-in"><span>${localState.linkFromId ? esc(tr(SM, 'Source selected! Now click target Asset B.', 'Đã chọn nguồn! Nhấn vào Tài nguyên B.')) : esc(tr(SM, 'Link Mode: Click Asset A, then Asset B.', 'Chế độ nối: Nhấn Tài nguyên A, sau đó B.'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="toggle-link-mode">Done</button></div>` : ''}
-            <div class="sm-wb-canvas" id="smWbCanvas"><svg class="sm-wb-svg-layer" id="smWbArrowsSvg">${renderArrowsSvgMarkup(book)}</svg>${coEditorHtml}${nodesHtml}</div>
+            <div class="sm-wb-canvas" id="smWbCanvas"><svg class="sm-wb-svg-layer" id="smWbArrowsSvg">${renderArrowsSvgMarkup(book)}</svg>${nodesHtml}</div>
           `}
         </div>
         ${activeAsset ? renderAssetStudioMarkup(book, activeAsset, SM, studioJustOpened) : ''}
         ${localState.editingArrowId ? renderArrowEditModal(book, SM) : ''}
-        ${localState.shareOpen ? renderShareModal(book, SM) : ''}
         ${localState.trashOpen ? renderTrashDrawer(book, SM) : ''}
+        ${localState.videoDraft ? renderVideoDraftModal(SM) : ''}
       </div>
     `;
 
@@ -5532,11 +5630,13 @@
   function renderArrowEditModal(book, SM) {
     const ar = book.arrows.find((x) => x.id === localState.editingArrowId); if (!ar) return '';
     const presets = ['prerequisite', 'causes', 'example of', 'contrasts with', 'supports'];
-    return `<div class="sm-wb-popover-backdrop"><div class="sm-wb-modal-card sm-panel-spring" style="width:360px;"><div class="sm-wb-modal-title"><span>${ar.byAi ? '✦ Suggested Arrow' : 'Edit Arrow Label'}</span><button class="sm-wb-btn ghost" data-action="close-arrow-modal">✕</button></div><input class="sm-wb-input" id="smWbArrowLabelInput" value="${esc(ar.label || '')}"/><div style="display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 12px;">${presets.map((p) => `<button class="sm-wb-btn" style="padding:3px 7px;font-size:11px;" data-arrow-preset="${p}">${esc(arrowLabel(SM, p))}</button>`).join('')}</div><div style="display:flex;justify-content:space-between;gap:8px;"><button class="sm-wb-btn rust" data-action="delete-arrow">Delete Arrow</button><button class="sm-wb-btn primary" data-action="save-arrow">Save Label</button></div></div></div>`;
+    return `<div class="sm-wb-popover-backdrop"><div class="sm-wb-modal-card sm-panel-spring" style="width:360px;"><div class="sm-wb-modal-title"><span>${esc(ar.byAi ? '✦ ' + tr(SM, 'Suggested arrow', 'Mũi tên gợi ý') : tr(SM, 'Edit arrow label', 'Sửa nhãn mũi tên'))}</span><button class="sm-wb-btn ghost" data-action="close-arrow-modal">✕</button></div><input class="sm-wb-input" id="smWbArrowLabelInput" value="${esc(ar.label || '')}"/><div style="display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 12px;">${presets.map((p) => `<button class="sm-wb-btn" style="padding:3px 7px;font-size:11px;" data-arrow-preset="${p}">${esc(arrowLabel(SM, p))}</button>`).join('')}</div><div style="display:flex;justify-content:space-between;gap:8px;"><button class="sm-wb-btn rust" data-action="delete-arrow">${esc(tr(SM, 'Delete arrow', 'Xóa mũi tên'))}</button><button class="sm-wb-btn primary" data-action="save-arrow">${esc(tr(SM, 'Save label', 'Lưu nhãn'))}</button></div></div></div>`;
   }
 
-  function renderShareModal(book) {
-    return `<div class="sm-wb-popover-backdrop"><div class="sm-wb-modal-card sm-panel-spring" style="width:450px;"><div class="sm-wb-modal-title"><span>Share & Live Co-Edit</span><button class="sm-wb-btn ghost" data-action="close-share">✕</button></div><div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">${(book.sharedMembers || []).map((m, idx) => `<div class="sm-wb-list-card" style="display:flex;align-items:center;justify-content:space-between;"><div><div style="font-weight:700;">${esc(m.name)} ${m.online ? '<span class="sm-wb-pill sage" style="font-size:10px;padding:1px 6px;">Live</span>' : ''}</div><div style="font-size:11px;color:#825D42;">Independent stars & schedule</div></div>${m.role === 'Owner' ? '<span class="sm-wb-pill">Owner</span>' : `<select class="sm-wb-select" style="width:105px;padding:4px 6px;font-size:11.5px;" data-member-role="${idx}"><option value="Editor" ${m.role === 'Editor' ? 'selected' : ''}>Editor</option><option value="Viewer" ${m.role === 'Viewer' ? 'selected' : ''}>Viewer</option></select>`}</div>`).join('')}</div><div style="display:flex;gap:6px;"><input class="sm-wb-input" id="smWbInviteName" placeholder="Invite teammate name..."/><button class="sm-wb-btn primary" data-action="invite-member">Invite</button></div></div></div>`;
+  /** The video tool: the link (and an optional name) before the card is made. */
+  function renderVideoDraftModal(SM) {
+    const d = localState.videoDraft;
+    return `<div class="sm-wb-popover-backdrop"><form class="sm-wb-modal-card sm-panel-spring" style="width:400px;" data-video-draft role="dialog" aria-modal="true" aria-label="${esc(tr(SM, 'Add a video', 'Thêm video'))}"><div class="sm-wb-modal-title"><span>${esc(tr(SM, 'Add a video', 'Thêm video'))}</span><button type="button" class="sm-wb-btn ghost" data-action="close-video-draft" aria-label="${esc(tr(SM, 'Close', 'Đóng'))}">✕</button></div><div style="display:flex;gap:6px;margin-bottom:10px;" role="radiogroup" aria-label="${esc(tr(SM, 'Video source', 'Nguồn video'))}"><button type="button" class="sm-wb-btn ${d.source !== 'file' ? 'active' : ''}" data-video-source="link" role="radio" aria-checked="${d.source !== 'file'}">${esc(tr(SM, 'Link', 'Đường dẫn'))}</button><button type="button" class="sm-wb-btn ${d.source === 'file' ? 'active' : ''}" data-video-source="file" role="radio" aria-checked="${d.source === 'file'}">${esc(tr(SM, 'Video file', 'Tệp video'))}</button></div>${d.source === 'file' ? `<label class="sm-wb-panel-label" style="margin-bottom:4px;display:block;">${esc(tr(SM, 'Video file (MP4 or WEBM, up to 20 MB)', 'Tệp video (MP4 hoặc WEBM, tối đa 20 MB)'))}</label><div style="display:flex;align-items:center;gap:8px;"><button type="button" class="sm-wb-btn" data-action="pick-video-file">${esc(tr(SM, 'Choose video file', 'Chọn tệp video'))}</button><span id="smWbVideoFileName" style="font-size:12px;color:#825D42;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${esc(tr(SM, 'No file chosen', 'Chưa chọn tệp'))}</span></div><input id="smWbVideoFile" type="file" accept="video/mp4,video/webm,.mp4,.webm" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;"/>` : `<label class="sm-wb-panel-label" for="smWbVideoUrl" style="margin-bottom:4px;display:block;">${esc(tr(SM, 'Video link', 'Đường dẫn video'))}</label><input class="sm-wb-input" id="smWbVideoUrl" type="url" inputmode="url" required placeholder="https://www.youtube.com/watch?v=..." value="${esc(d.url)}"/>`}<label class="sm-wb-panel-label" for="smWbVideoTitle" style="margin:10px 0 4px;display:block;">${esc(tr(SM, 'Name (optional)', 'Tên (không bắt buộc)'))}</label><input class="sm-wb-input" id="smWbVideoTitle" type="text" value="${esc(d.title)}"/><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button type="button" class="sm-wb-btn" data-action="close-video-draft">${esc(tr(SM, 'Cancel', 'Hủy'))}</button><button type="submit" class="sm-wb-btn primary">${esc(tr(SM, 'Add video', 'Thêm video'))}</button></div></form></div>`;
   }
 
   function renderTrashDrawer(book, SM) {
@@ -5553,7 +5653,6 @@
       SM.rerender();
     });
     container.querySelector('[data-action="download-source"]')?.addEventListener('click', () => (window.SMApi && window.SMApi.live) ? window.SMApi.downloadSource(book.id) : SM.notify('Downloading ' + (book.sourceFile || 'Source_Notes.pdf') + '...', 'info'));
-    container.querySelector('[data-action="open-share"]')?.addEventListener('click', () => { localState.shareOpen = true; SM.rerender(); });
     container.querySelector('[data-action="open-trash"]')?.addEventListener('click', () => { localState.trashOpen = !localState.trashOpen; SM.rerender(); });
     container.querySelector('[data-action="cancel-place"]')?.addEventListener('click', () => { localState.placingFormat = null; SM.rerender(); });
     container.querySelectorAll('[data-tool-format]').forEach((btn) => {
@@ -5641,7 +5740,7 @@
         const curPos = {}; book.assets.forEach((a) => { curPos[a.id] = { x: a.x, y: a.y }; });
         localState.pendingFlipMap = curPos;
         book.assets.forEach((a) => { if (prev[a.id]) { a.x = prev[a.id].x; a.y = prev[a.id].y; } });
-        delete localState.organizeUndoMap[book.id]; SM.notify('Restored previous asset positions.', 'info'); SM.rerender();
+        delete localState.organizeUndoMap[book.id]; SM.notify(tr(SM, 'Restored previous asset positions.', 'Đã trả các thẻ về vị trí cũ.'), 'info'); SM.rerender();
       }
     });
     container.querySelector('[data-action="refine-ai"]')?.addEventListener('click', () => {
@@ -5846,17 +5945,48 @@
       nodeEl.addEventListener('dblclick', (e) => { if (e.target.closest('button') || localState.linkMode) return; SM.state.activeAssetId = id; SM.rerender(); });
     });
 
+    if (localState.videoDraft) {
+      const form = container.querySelector('[data-video-draft]');
+      const urlInput = container.querySelector('#smWbVideoUrl');
+      setTimeout(() => (urlInput || container.querySelector('[data-action="pick-video-file"]'))?.focus(), 0);
+      container.querySelectorAll('[data-action="close-video-draft"]').forEach((b) => b.addEventListener('click', () => { localState.videoDraft = null; SM.rerender(); }));
+      const fileInput = container.querySelector('#smWbVideoFile');
+      container.querySelector('[data-action="pick-video-file"]')?.addEventListener('click', () => fileInput && fileInput.click());
+      fileInput?.addEventListener('change', () => {
+        const f = fileInput.files && fileInput.files[0], label = container.querySelector('#smWbVideoFileName');
+        if (label) label.textContent = f ? f.name + ' · ' + (f.size / 1048576).toFixed(1) + ' MB' : tr(SM, 'No file chosen', 'Chưa chọn tệp');
+      });
+      container.querySelectorAll('[data-video-source]').forEach((b) => b.addEventListener('click', () => {
+        localState.videoDraft.url = (urlInput && urlInput.value) || localState.videoDraft.url;
+        localState.videoDraft.title = container.querySelector('#smWbVideoTitle')?.value || '';
+        localState.videoDraft.source = b.getAttribute('data-video-source');
+        SM.rerender();
+      }));
+      form?.addEventListener('keydown', (e) => { if (e.key === 'Escape') { localState.videoDraft = null; SM.rerender(); } });
+      form?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = (container.querySelector('#smWbVideoTitle')?.value || '').trim();
+        if (localState.videoDraft.source === 'file') {
+          const file = container.querySelector('#smWbVideoFile')?.files?.[0];
+          if (!file) { SM.notify(tr(SM, 'Choose a video file first', 'Hãy chọn tệp video trước'), 'info'); return; }
+          localState.videoDraft = null;
+          SM.rerender();
+          window.SMApi.addVideoFile(book, file, title);
+          return;
+        }
+        const url = (urlInput && urlInput.value || '').trim();
+        if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(url)) { SM.notify(tr(SM, 'Paste a full video link that starts with https://', 'Hãy dán đường dẫn video đầy đủ, bắt đầu bằng https://'), 'info'); return; }
+        const at = localState.videoDraft.coords || {};
+        localState.videoDraft = null;
+        createNewAsset(book, 'video', SM, { x: at.x, y: at.y, url, title });
+      });
+    }
     if (localState.editingArrowId) {
       const ar = book.arrows.find((x) => x.id === localState.editingArrowId), input = container.querySelector('#smWbArrowLabelInput');
       container.querySelectorAll('[data-arrow-preset]').forEach((b) => b.addEventListener('click', () => { if (input) input.value = b.getAttribute('data-arrow-preset'); }));
       container.querySelector('[data-action="save-arrow"]')?.addEventListener('click', () => { if (ar && input) { ar.label = input.value.trim(); ar.byAi = false; } localState.editingArrowId = null; SM.rerender(); });
       container.querySelector('[data-action="delete-arrow"]')?.addEventListener('click', () => { book.arrows = book.arrows.filter((x) => x.id !== localState.editingArrowId); localState.editingArrowId = null; SM.rerender(); });
       container.querySelector('[data-action="close-arrow-modal"]')?.addEventListener('click', () => { localState.editingArrowId = null; SM.rerender(); });
-    }
-    if (localState.shareOpen) {
-      container.querySelector('[data-action="close-share"]')?.addEventListener('click', () => { localState.shareOpen = false; SM.rerender(); });
-      container.querySelectorAll('[data-member-role]').forEach((sel) => sel.addEventListener('change', () => { const idx = Number(sel.getAttribute('data-member-role')); if (book.sharedMembers[idx]) book.sharedMembers[idx].role = sel.value; }));
-      container.querySelector('[data-action="invite-member"]')?.addEventListener('click', () => { const name = container.querySelector('#smWbInviteName')?.value.trim(); if (!name) return; if (window.SMApi && window.SMApi.live) { window.SMApi.invite(book, name); return; } book.sharedMembers.push({ name, role: 'Editor', online: false }); SM.rerender(); });
     }
     if (localState.trashOpen) {
       container.querySelector('[data-action="close-trash"]')?.addEventListener('click', () => { localState.trashOpen = false; SM.rerender(); });
@@ -6114,7 +6244,6 @@
       <div style="font-weight:700;font-size:14.5px;color:#492510;margin-bottom:8px;">${esc(tr(SM, 'Whiteboard & Assets', 'Bảng trắng & Tài nguyên'))}</div>
       <div class="sm-wb-setting-row"><div><div style="font-weight:600;">Snap-to-Grid</div><div style="font-size:11px;color:#825D42;">Align dragged cards to 22px dot grid</div></div><div class="sm-wb-switch-track ${s.snapToGrid ? 'on' : ''}" data-wb-set="snapToGrid" style="cursor:pointer;"><span class="sm-wb-switch-thumb"></span></div></div>
       <div class="sm-wb-setting-row"><div><div style="font-weight:600;">Auto-add Suggested Arrows</div></div><div class="sm-wb-switch-track ${s.autoSuggestedArrows ? 'on' : ''}" data-wb-set="autoSuggestedArrows" style="cursor:pointer;"><span class="sm-wb-switch-thumb"></span></div></div>
-      <div class="sm-wb-setting-row"><div><div style="font-weight:600;">Show Live Co-Editor Cursors</div></div><div class="sm-wb-switch-track ${s.showCoEditorCursors ? 'on' : ''}" data-wb-set="showCoEditorCursors" style="cursor:pointer;"><span class="sm-wb-switch-thumb"></span></div></div>
     `;
     drawerEl.querySelectorAll('[data-wb-set]').forEach((el) => el.addEventListener('click', () => { const key = el.getAttribute('data-wb-set'); s[key] = !s[key]; renderSettings(drawerEl, SM); SM.rerender(); }));
   }
@@ -6141,6 +6270,7 @@
     prevTimerMode: 'focus',
     prevImportOpen: false,
     calDayIdx: 2,               // 0=Mon .. 6=Sun (default Wed)
+    weekOffset: 0,              // weeks from this one shown in Week and Day view
     showRescueDetails: false,
     importModalOpen: false,
     restModalOpen: false,
@@ -6248,10 +6378,10 @@
     { id: 'cal-ses-8', day: 4, start: 9.0, dur: 1.0, kind: 'task', courseId: 'ct', title: 'Recursion Proof Worksheet', score: 86, rules: ['R44 Auto-replanned Tomorrow+', 'R25 Subject Diversity'] },
     { id: 'cal-ses-9', day: 5, start: 9.5, dur: 1.5, kind: 'book', courseId: 'db', title: 'Transaction Isolation Ch. 9', score: 82, rules: ['R25 Subject Diversity', 'Weekend Cap 4h'] },
 
-    // Spare Room (sơ cua) 20% dashed reserve slots
-    { id: 'cal-spr-1', day: 1, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room (sơ cua) · 20%', score: 60, rules: ['20% Overflow Buffer', 'Auto-tapped on Deadline Rescue'] },
-    { id: 'cal-spr-2', day: 3, start: 19.5, dur: 1.5, kind: 'spare', courseId: null, title: 'Spare Room (sơ cua) · 20%', score: 60, rules: ['20% Overflow Buffer', 'Protects R44 Tomorrow Plan'] },
-    { id: 'cal-spr-3', day: 4, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room (sơ cua) · 20%', score: 60, rules: ['20% Overflow Buffer'] }
+    // Spare Room 20% dashed reserve slots
+    { id: 'cal-spr-1', day: 1, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room · 20%', score: 60, rules: ['20% Overflow Buffer', 'Auto-tapped on Deadline Rescue'] },
+    { id: 'cal-spr-2', day: 3, start: 19.5, dur: 1.5, kind: 'spare', courseId: null, title: 'Spare Room · 20%', score: 60, rules: ['20% Overflow Buffer', 'Protects Tomorrow Plan'] },
+    { id: 'cal-spr-3', day: 4, start: 19.5, dur: 1.0, kind: 'spare', courseId: null, title: 'Spare Room · 20%', score: 60, rules: ['20% Overflow Buffer'] }
   ];
 
   // ── Inline SVG Icons ────────────────────────────────────────────────────────
@@ -6291,6 +6421,10 @@
       font-size: 12.5px;
       line-height: 1.45;
     }
+    .sm-sch-cal-nav { display: flex; align-items: center; gap: 6px; }
+    .sm-sch-cal-nav .sm-sch-btn[data-act="cal-prev"], .sm-sch-cal-nav .sm-sch-btn[data-act="cal-next"] { min-width: 32px; justify-content: center; font-size: 16px; line-height: 1; }
+    .sm-sch-cal-range { font-size: 13px; font-weight: 600; color: #6B4A33; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .sm-sch-day-date { font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
     .sm-sch-root *, .sm-sch-root *::before, .sm-sch-root *::after {
       box-sizing: border-box;
     }
@@ -7201,7 +7335,43 @@
 
   function getAllCalEvents() {
     if (window.SMApi && window.SMApi.live) return window.SMApi.calEvents.concat(ui.importedClasses);
-    return BASE_CAL_EVENTS.concat(ui.importedClasses);
+    // offline prototype: the sample week is this week; other weeks only repeat the timetable
+    return (ui.weekOffset === 0 ? BASE_CAL_EVENTS : []).concat(ui.importedClasses);
+  }
+
+  /** The date of day `dIdx` (0 = Monday) of the week the calendar shows. */
+  function calDate(dIdx) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7 * ui.weekOffset + dIdx);
+    return d;
+  }
+
+  /** "14–20 Dec 2026" / "14–20/12/2026" for a week, a long date for one day. */
+  function calRangeLabel(SM) {
+    const vi = !!(SM && SM.state && SM.state.lang === 'vi');
+    const locale = vi ? 'vi-VN' : 'en-GB';
+    if (ui.calView === 'day') {
+      return calDate(ui.calDayIdx).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    const a = calDate(0), b = calDate(6);
+    if (vi) return `${a.getDate()}/${a.getMonth() + 1} – ${b.getDate()}/${b.getMonth() + 1}/${b.getFullYear()}`;
+    const month = (d) => d.toLocaleDateString(locale, { month: 'short' });
+    return a.getMonth() === b.getMonth()
+      ? `${a.getDate()}–${b.getDate()} ${month(b)} ${b.getFullYear()}`
+      : `${a.getDate()} ${month(a)} – ${b.getDate()} ${month(b)} ${b.getFullYear()}`;
+  }
+
+  /** Move the calendar to another week (live: load that week's sessions from the server). */
+  function setCalWeek(n, container, SM) {
+    ui.weekOffset = n;
+    ui.selectedCalId = null;
+    if (window.SMApi && window.SMApi.live && window.SMApi.setWeekOffset) {
+      render(container, SM); // the header moves at once; the sessions follow
+      window.SMApi.setWeekOffset(n).catch(() => SM.notify(t(SM, 'Could not load that week.', 'Không tải được tuần này.'), 'schedule'));
+      return;
+    }
+    render(container, SM);
   }
 
   function exportIcs(SM) {
@@ -7515,7 +7685,7 @@
         <div class="sm-sch-nudge">
           <div class="sm-sch-nudge-title">${ICONS.arrowUp} ${esc(t(SM, 'Priority Suggestion', 'Gợi ý ưu tiên'))}</div>
           <p style="margin:0 0 10px 0;color:#492510;font-size:12.5px;">
-            ${esc(t(SM, 'You usually start Comp. Thinking first — raise its priority to High?', 'Bạn thường bắt đầu bằng Comp. Thinking — nâng ưu tiên lên Cao?'))}
+            ${esc(t(SM, 'You usually start "Comp. Thinking" first — raise its priority to High?', 'Bạn thường bắt đầu bằng "Comp. Thinking" — nâng ưu tiên lên Cao?'))}
           </p>
           <div style="display:flex;gap:8px;">
             <button class="sm-sch-btn sm primary" data-act="nudge-apply">${esc(t(SM, 'Apply', 'Áp dụng'))}</button>
@@ -7525,7 +7695,7 @@
       `
       : ui.nudgeStatus === 'applied'
         ? `<div class="sm-sch-card" style="background:#EBF7EE;border-color:#A7D9B8;color:#2E7D4F;font-weight:600;">
-            ${ICONS.check} ${esc(t(SM, 'R57 Applied: Comp. Thinking raised to High priority from tomorrow onward.', 'Đã áp dụng R57: Nâng ưu tiên Comp. Thinking lên Cao từ ngày mai.'))}
+            ${ICONS.check} ${esc(t(SM, 'Applied: "Comp. Thinking" raised to High priority from tomorrow onward.', 'Đã áp dụng: Nâng ưu tiên "Comp. Thinking" lên Cao từ ngày mai.'))}
           </div>`
         : '';
 
@@ -7664,11 +7834,12 @@
       const isDayMode = ui.calView === 'day';
 
       const headerCols = visibleDays.map((dIdx) => {
-        const isToday = dIdx === todayIdx();
+        const isToday = dIdx === shownTodayIdx();
         const isRest = restSet.has(dIdx);
+        const date = calDate(dIdx);
         return `
           <div class="sm-sch-day-hdr ${isToday ? 'is-today' : ''}" data-act="cal-pick-day" data-day="${dIdx}">
-            ${esc(t(SM, daysEn[dIdx], daysVi[dIdx]))} ${isToday ? '•' : ''} ${isRest ? `(${esc(t(SM, 'Rest', 'Nghỉ'))})` : ''}
+            ${esc(t(SM, daysEn[dIdx], daysVi[dIdx]))} <span class="sm-sch-day-date">${date.getDate()}/${date.getMonth() + 1}</span> ${isToday ? '•' : ''} ${isRest ? `(${esc(t(SM, 'Rest', 'Nghỉ'))})` : ''}
           </div>
         `;
       }).join('');
@@ -7790,6 +7961,13 @@
           <button class="sm-sch-tab ${ui.calView === 'day' ? 'active' : ''}" data-act="cal-view-day">${esc(t(SM, 'Day', 'Ngày'))}</button>
           <button class="sm-sch-tab ${ui.calView === 'month' ? 'active' : ''}" data-act="cal-view-month">${esc(t(SM, 'Month', 'Tháng'))}</button>
         </div>
+        ${ui.calView === 'month' ? '' : `
+        <div class="sm-sch-cal-nav" role="group" aria-label="${esc(t(SM, 'Choose the dates shown', 'Chọn ngày hiển thị'))}">
+          <button class="sm-sch-btn sm" data-act="cal-prev" aria-label="${esc(ui.calView === 'day' ? t(SM, 'Previous day', 'Ngày trước') : t(SM, 'Previous week', 'Tuần trước'))}">‹</button>
+          <button class="sm-sch-btn sm ${ui.weekOffset === 0 && (ui.calView !== 'day' || ui.calDayIdx === (new Date().getDay() + 6) % 7) ? 'active' : ''}" data-act="cal-today">${esc(t(SM, 'Today', 'Hôm nay'))}</button>
+          <button class="sm-sch-btn sm" data-act="cal-next" aria-label="${esc(ui.calView === 'day' ? t(SM, 'Next day', 'Ngày sau') : t(SM, 'Next week', 'Tuần sau'))}">›</button>
+          <span class="sm-sch-cal-range" aria-live="polite">${esc(calRangeLabel(SM))}</span>
+        </div>`}
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="sm-sch-btn sm primary" data-act="open-create">${ICONS.plus || '+'} ${esc(t(SM, 'Create', 'Tạo'))}</button>
           <button class="sm-sch-btn sm" data-act="make-plan" title="${esc(t(SM, 'Fill your free time with study sessions', 'Xếp phiên học vào giờ rảnh'))}">${ICONS.calendar} ${esc(t(SM, 'Make plan', 'Xếp lịch'))}</button>
@@ -7798,7 +7976,7 @@
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#EDE2D5;border:1px solid #BFA084;"></span>${esc(t(SM, 'Class', 'Lớp học'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FEF3C7;border:1.5px solid #B45309;"></span>${esc(t(SM, 'Exam on Class', 'Thi trong tiết'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FFFBF6;border:1px solid #E86F24;"></span>${esc(t(SM, 'Study Session', 'Phiên học'))}</span>
-          <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FFF1E2;border:1.5px dashed #C4581A;"></span>${esc(t(SM, 'Spare Room (sơ cua)', 'Spare Room (sơ cua)'))}</span>
+          <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#FFF1E2;border:1.5px dashed #C4581A;"></span>${esc(t(SM, 'Spare Room', 'Khung giờ dự phòng'))}</span>
           <span class="sm-sch-legend-item"><span class="sm-sch-swatch" style="background:#F2E7D9;border:1px dotted #C6A98D;"></span>${esc(t(SM, '2h Buffer', 'Đệm 2h'))}</span>
         </div>
       </div>
@@ -7818,6 +7996,10 @@
   }
   function todayIdx() {
     return (window.SMApi && window.SMApi.live) ? (new Date().getDay() + 6) % 7 : 2;
+  }
+  /** Today's column in the calendar, -1 when the calendar shows another week. */
+  function shownTodayIdx() {
+    return ui.weekOffset === 0 ? todayIdx() : -1;
   }
 
   /** Rest days are chosen before the plan: weekly days and single dates (R6). */
@@ -8307,6 +8489,26 @@
       if (act === 'cal-view-week') { ui.calView = 'week'; render(container, SM); return; }
       if (act === 'cal-view-day') { ui.calView = 'day'; render(container, SM); return; }
       if (act === 'cal-view-month') { ui.calView = 'month'; render(container, SM); return; }
+      if (act === 'cal-prev' || act === 'cal-next') {
+        const step = act === 'cal-next' ? 1 : -1;
+        if (ui.calView === 'day') {
+          const next = ui.calDayIdx + step;
+          ui.calDayIdx = (next + 7) % 7;
+          if (next < 0 || next > 6) { setCalWeek(ui.weekOffset + step, container, SM); return; }
+          ui.selectedCalId = null;
+          render(container, SM);
+          return;
+        }
+        setCalWeek(ui.weekOffset + step, container, SM);
+        return;
+      }
+      if (act === 'cal-today') {
+        ui.calDayIdx = (new Date().getDay() + 6) % 7;
+        if (ui.weekOffset !== 0) { setCalWeek(0, container, SM); return; }
+        ui.selectedCalId = null;
+        render(container, SM);
+        return;
+      }
       if (act === 'cal-pick-day') {
         ui.calDayIdx = Number(btn.getAttribute('data-day')) || 0;
         ui.calView = 'day';
@@ -8630,7 +8832,7 @@
 
         <div class="sm-sch-set-group">
           <div class="sm-sch-set-label">
-            <span>${esc(t(SM, 'Spare Room (sơ cua) Reserve', 'Quỹ dự phòng Spare Room (sơ cua)'))}</span>
+            <span>${esc(t(SM, 'Spare Room Reserve', 'Quỹ giờ dự phòng'))}</span>
             <strong>${s.spareRoomPct}%</strong>
           </div>
           <input class="sm-sch-range" type="range" min="10" max="30" step="5" value="${s.spareRoomPct}" data-set="spareRoomPct" />
@@ -14014,7 +14216,7 @@
       SM.awardStars(starsEarned, ex.title);
     }
     if (SM && typeof SM.notify === 'function') {
-      SM.notify(t(SM, 'Exam graded (Rules-First A16): ' + scorePct + '% • +' + starsEarned + ' ★', 'Đã chấm bài (A16): ' + scorePct + '% • +' + starsEarned + ' ★'), 'exam');
+      SM.notify(t(SM, 'Exam graded: ' + scorePct + '% • +' + starsEarned + ' ★', 'Đã chấm bài: ' + scorePct + '% • +' + starsEarned + ' ★'), 'exam');
     }
 
     const resultObj = {
@@ -14664,7 +14866,7 @@
       inputHtml = `
         <textarea class="sm-exam-textarea" id="sm-exam-text-ans" rows="4" placeholder="${esc(t(SM, 'Write your structured response addressing the rubric criteria...', 'Viết câu trả lời có cấu trúc theo tiêu chí chấm điểm...'))}">${esc(ans.value || '')}</textarea>
         <div class="sm-exam-inset" style="margin-top:8px;">
-          <strong style="font-size:11.5px;color:#6B4226;">${esc(t(SM, 'Scoring Rubric (Rules-First A16):', 'Tiêu chí chấm điểm (A16):'))}</strong>
+          <strong style="font-size:11.5px;color:#6B4226;">${esc(t(SM, 'Scoring Rubric:', 'Tiêu chí chấm điểm:'))}</strong>
           <ul style="margin:5px 0 0 16px;padding:0;font-size:11.5px;color:#6B4226;">
             ${q.rubric.map(r => `<li>${esc(r.label)} (${r.weight}%)</li>`).join('')}
           </ul>
@@ -14716,13 +14918,13 @@
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <span class="sm-exam-pill active">${esc(q.type)}</span>
             <span class="sm-exam-pill">${esc(q.difficulty)}</span>
-            ${q.isWeakTopic ? `<span class="sm-exam-pill amber">${esc(t(SM, 'A08 Weak Topic Focus', 'A08 Trọng tâm điểm yếu'))}</span>` : ''}
+            ${q.isWeakTopic ? `<span class="sm-exam-pill amber">${esc(t(SM, 'Weak Topic Focus', 'Trọng tâm điểm yếu'))}</span>` : ''}
           </div>
           <div style="font-size:14px;font-weight:600;color:#492510;margin-bottom:12px;">${esc(q.prompt)}</div>
           ${inputHtml}
 
           <div class="sm-exam-certainty">
-            <span class="sm-exam-label" style="margin:0;margin-right:4px;">${esc(t(SM, 'Certainty (A21 Mandatory):', 'Độ chắc chắn (A21 bắt buộc):'))}</span>
+            <span class="sm-exam-label" style="margin:0;margin-right:4px;">${esc(t(SM, 'Certainty:', 'Độ chắc chắn:'))}</span>
             ${[
               ['sure', t(SM, 'Sure', 'Chắc chắn'), 'sage'],
               ['not-sure', t(SM, 'Not sure', 'Không chắc'), 'amber'],
@@ -14750,7 +14952,7 @@
               </button>
             ` : ''}
             <button type="button" class="sm-exam-btn sage" id="sm-exam-submit" ${!canSubmit ? 'disabled aria-describedby="sm-exam-submit-why"' : ''}>
-              ${ICONS.check} ${esc(t(SM, 'Submit & Grade (Rules First A16)', 'Nộp Bài & Chấm Quy Tắc (A16)'))}
+              ${ICONS.check} ${esc(t(SM, 'Submit & Grade', 'Nộp Bài & Chấm Điểm'))}
             </button>
           </div>
         </div>
@@ -14778,7 +14980,7 @@
       <div class="sm-exam-card">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;">
           <div>
-            <span class="sm-exam-pill sage" style="margin-bottom:6px;">${ICONS.check} ${esc(t(SM, 'Rules-First Graded (A16)', 'Đã chấm theo quy tắc (A16)'))}</span>
+            <span class="sm-exam-pill sage" style="margin-bottom:6px;">${ICONS.check} ${esc(t(SM, 'Graded', 'Đã chấm điểm'))}</span>
             <h2 class="sm-exam-h2 serif-display">${esc(res.title)}</h2>
             <span class="sm-exam-muted">${esc(res.scopeLabel)} • ${esc(res.completedAt)}</span>
           </div>
@@ -14797,7 +14999,7 @@
         <div class="sm-exam-inset" style="margin-top:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
             <div>
-              <strong>${esc(t(SM, 'Post-Exam Felt Difficulty (A10 Blend)', 'Cảm Nhận Độ Khó Sau Bài Thi (Hòa Trộn A10)'))}</strong>
+              <strong>${esc(t(SM, 'Post-Exam Felt Difficulty', 'Cảm Nhận Độ Khó Sau Bài Thi'))}</strong>
               <div class="sm-exam-muted">
                 ${blendedDiff
                   ? esc(t(SM, 'Calibrated: System ' + res.targetStars + '★ + Felt ' + res.feltDifficulty + '★ → Blended ' + blendedDiff + '★', 'Đã hiệu chỉnh: Hệ thống ' + res.targetStars + '★ + Cảm nhận ' + res.feltDifficulty + '★ → ' + blendedDiff + '★'))
@@ -15203,7 +15405,7 @@
             window.SMApi.run(window.SMApi.gradeExam(examState.activeExam, examState.settings)).then((res) => {
               submitBtn.disabled = false;
               if (!res) return;
-              SM.notify(t(SM, 'Exam graded (Rules-First A16): ' + res.scorePct + '% • +' + res.starsEarned + ' ★', 'Đã chấm bài (A16): ' + res.scorePct + '% • +' + res.starsEarned + ' ★'), 'exam');
+              SM.notify(t(SM, 'Exam graded: ' + res.scorePct + '% • +' + res.starsEarned + ' ★', 'Đã chấm bài: ' + res.scorePct + '% • +' + res.starsEarned + ' ★'), 'exam');
               examState.latestResult = res;
               examState.history.unshift(res);
               examState.activeExam = null;
@@ -15225,7 +15427,7 @@
           examState.latestResult.feltDifficulty = parseInt(btn.getAttribute('data-felt'), 10);
           if (window.SMApi && window.SMApi.live) window.SMApi.feltLevel(examState.latestResult);
           if (SM && typeof SM.notify === 'function') {
-            SM.notify(t(SM, 'Saved Felt Difficulty (' + examState.latestResult.feltDifficulty + '★) for A10 calibration.', 'Đã lưu cảm nhận độ khó (' + examState.latestResult.feltDifficulty + '★).'), 'exam');
+            SM.notify(t(SM, 'Saved Felt Difficulty (' + examState.latestResult.feltDifficulty + '★).', 'Đã lưu cảm nhận độ khó (' + examState.latestResult.feltDifficulty + '★).'), 'exam');
           }
           rerenderSelf();
         }
@@ -15324,7 +15526,7 @@
         </div>
 
         <label class="sm-exam-setting-row" style="cursor:pointer;">
-          <span>${esc(t(SM, 'Require Certainty Selection (A21)', 'Bắt buộc chọn độ chắc chắn (A21)'))}</span>
+          <span>${esc(t(SM, 'Require Certainty Selection', 'Bắt buộc chọn độ chắc chắn'))}</span>
           <input type="checkbox" id="sm-set-exm-cert" style="accent-color:#E86F24;" ${examState.settings.requireCertainty ? 'checked' : ''} />
         </label>
 
@@ -15857,7 +16059,7 @@
               </div>
               ${showLuckNotice ? `
                 <div style="margin:5px 0;padding:6px 9px;border-radius:8px;background:#FEF3C7;color:#B45309;font-size:11.5px;font-weight:600;">
-                  ${ICONS.alert} ${esc(t(SM, "A21 Luck / Rapid-Guess Notice: Answered 'Not sure' — queued for light reinforcement.", "Lưu ý A21: Bạn chọn 'Không chắc' — hệ thống sẽ nhắc ôn nhẹ để chắc kiến thức."))}
+                  ${ICONS.alert} ${esc(t(SM, "Luck / Rapid-Guess Notice: Answered 'Not sure' — queued for light reinforcement.", "Lưu ý: Bạn chọn 'Không chắc' — hệ thống sẽ nhắc ôn nhẹ để chắc kiến thức."))}
                 </div>
               ` : ''}
               ${quizState.settings.showSourceImmediately || quizState.showSourceModal ? `

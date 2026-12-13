@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
 from src.ai.mode import ai_available
 from src.auth import ai_key
+from src.books.access import visible_book_ids
 from src.books.assets import asset_text
-from src.books.sharing import visible_book_ids
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import SessionLocal, utcnow

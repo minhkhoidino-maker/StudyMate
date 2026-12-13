@@ -29,7 +29,7 @@ from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
 from src.ai.mode import ai_available
 from src.auth import ai_key
 from src.books import organize
-from src.books.sharing import allowed
+from src.books.access import allowed
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import utcnow
