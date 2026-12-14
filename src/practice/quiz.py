@@ -25,7 +25,7 @@ from src.books.assets import asset_text
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import SessionLocal, utcnow
-from src.exams import grading
+from src.exams import checks, grading
 from src.models.schemas import (
     AnswerLogCreate,
     AnswerSource,
@@ -73,9 +73,6 @@ QUIZ_SOURCE_BUDGET = 6000  # fits cleanly within 8000 TPM limits (e.g. Groq free
 QUIZ_PER_SOURCE_CHARS = 1800
 QUIZ_TIMEOUT_FLOOR_S = 90.0
 _SOURCE_TAG_RE = re.compile(r"</?source[^>]*>")
-_TRUE_VALS = {"true", "dung", "đúng", "yes", "a"}
-_FALSE_VALS = {"false", "sai", "no", "b"}
-_LETTER_IDX = {"a": 0, "b": 1, "c": 2, "d": 3}
 _LOG = logging.getLogger(__name__)
 _PREGEN_INFLIGHT: set[int] = set()
 
@@ -157,9 +154,18 @@ def _assets(
 
 
 def _is_valid_game_question(row: QuestionRow) -> bool:
-    """Only accept valid MC (4 distinct options) or True/False rows so grading never 500s."""
+    """Only accept valid MC (4 distinct options) or single/multi-statement True/False rows."""
     if row.type == QuestionType.true_false.value:
-        return row.correct_answer in ("true", "false")
+        opts = [str(o or "").strip() for o in (row.options or []) if str(o or "").strip()]
+        if not opts or [o.lower() for o in opts] == ["true", "false"]:
+            return row.correct_answer in ("true", "false")
+        parts = (row.correct_answer or "").split("|")
+        return (
+            2 <= len(opts) <= 4
+            and len(set(opts)) == len(opts)
+            and len(parts) == len(opts)
+            and all(p in ("true", "false") for p in parts)
+        )
     if row.type == QuestionType.multiple_choice.value:
         opts = [str(o or "").strip() for o in (row.options or []) if str(o or "").strip()]
         return len(opts) == 4 and len(set(opts)) == 4 and row.correct_answer in opts
@@ -180,8 +186,9 @@ def _pool(
     if not ids:
         return [], 0
 
-    sources = _quiz_sources(db, assets, lecture_id)
+    sources, focus_mode, exercise_aids = _quiz_sources(db, assets, lecture_id)
     target = _target_count(assets, sources) if sources else 0
+    target_lang = checks.dominant_language(sources, fallback=user.language or "en")
 
     def found() -> list[QuestionRow]:
         raw = list(
@@ -194,11 +201,30 @@ def _pool(
                 )
             )
         )
-        return [r for r in raw if _is_valid_game_question(r)]
+        return [
+            r
+            for r in raw
+            if _is_valid_game_question(r)
+            and checks.question_matches_language(
+                r.text,
+                r.options,
+                r.explanation,
+                target_lang,
+                qtype=r.type,
+            )
+        ]
 
     rows = found()
-    if allow_ai and target > 0 and (refresh or len(rows) < target):
-        wanted = target if refresh else max(1, target - len(rows))
+    desired_ex = 0
+    if exercise_aids and target > 0 and focus_mode != "none":
+        share = {"heavy_exercise": 0.9, "mixed_exercise": 0.65, "light_exercise": 0.45}.get(
+            focus_mode, 0.0
+        )
+        desired_ex = min(target, max(1, round(target * share))) if share > 0 else 0
+    ex_have = sum(1 for r in rows if r.asset_id in exercise_aids)
+    need_topup = len(rows) < target or (desired_ex > 0 and ex_have < desired_ex)
+    if allow_ai and target > 0 and (refresh or need_topup):
+        wanted = target if refresh else max(target - len(rows), desired_ex - ex_have, 1)
         _generate_with_ai(
             db,
             user,
@@ -209,8 +235,15 @@ def _pool(
             asked_texts=[r.text for r in rows[-15:]],
             lecture_id=lecture_id,
             have_cached=len(rows) if not refresh else 0,
+            target_lang=target_lang,
+            focus_mode=focus_mode,
         )
         rows = found()
+    if desired_ex > 0 and len(rows) > target:
+        ex_pool = [r for r in rows if r.asset_id in exercise_aids]
+        other_pool = [r for r in rows if r.asset_id not in exercise_aids]
+        picked_ex = ex_pool[: max(desired_ex, target - len(other_pool))]
+        rows = picked_ex + other_pool[: max(0, target - len(picked_ex))]
     return rows, max(1, target) if rows else 0
 
 
@@ -264,10 +297,20 @@ def _norm(text: str) -> str:
     return " ".join(grading.normalize(text).split())
 
 
-def _quiz_sources(db: Session, assets: list[AssetRow], lecture_id: int | None) -> list[str]:
-    """Build compact `<source>` blocks (preferring AI-written lecture lessons when scoped)."""
-    sources: list[str] = []
-    budget = QUIZ_SOURCE_BUDGET
+def _quiz_sources(
+    db: Session, assets: list[AssetRow], lecture_id: int | None
+) -> tuple[list[str], str, set[int]]:
+    """Build `<source>` blocks, prioritizing exercise/formula content within budget."""
+    raw_asset_scores: dict[int, float] = {}
+    for a in assets:
+        raw_body = asset_text(a).strip()
+        fmt = str((a.content or {}).get("format") or "")
+        raw_asset_scores[a.id] = checks.exercise_signal(raw_body, a.title, fmt) if raw_body else 0.0
+    exercise_aids = {
+        aid for aid, score in raw_asset_scores.items() if score >= checks.EXERCISE_THRESHOLD
+    }
+
+    candidates: list[tuple[int, int, str, str, float]] = []
     covered: set[int] = set()
 
     if lecture_id is not None:
@@ -276,28 +319,50 @@ def _quiz_sources(db: Session, assets: list[AssetRow], lecture_id: int | None) -
             .where(LectureLessonRow.lecture_id == lecture_id)
             .order_by(LectureLessonRow.id)
         ).all()
+        asset_ids_set = {a.id for a in assets}
         for ls in lessons:
             if not (ls.content_markdown and ls.content_markdown.strip()):
                 continue
-            aid = (ls.asset_ids or [assets[0].id])[0]
-            body = ls.content_markdown.strip()[: min(QUIZ_PER_SOURCE_CHARS, max(400, budget))]
-            sources.append(source_tag(body, id=aid, file=ls.title, page=1))
+            matched = [aid for aid in (ls.asset_ids or []) if aid in asset_ids_set]
+            rep_aid = next(
+                (aid for aid in matched if aid in exercise_aids),
+                matched[0] if matched else assets[0].id,
+            )
+            body = ls.content_markdown.strip()
+            ex_score = checks.exercise_signal(body, ls.title)
+            candidates.append((len(candidates), rep_aid, ls.title, body, ex_score))
             covered.update(ls.asset_ids or [])
-            budget -= len(body)
-            if budget <= 0:
-                return sources
 
     for a in assets:
-        if a.id in covered and sources:
-            continue
-        body = asset_text(a).strip()[: min(QUIZ_PER_SOURCE_CHARS, max(350, budget))]
+        body = asset_text(a).strip()
         if not body:
             continue
-        sources.append(source_tag(body, id=a.id, file=a.title, page=1))
-        budget -= len(body)
+        ex_score = raw_asset_scores.get(a.id, 0.0)
+        if a.id in covered and candidates and ex_score < checks.EXERCISE_THRESHOLD:
+            continue
+        candidates.append((len(candidates), a.id, a.title, body, ex_score))
+
+    candidates.sort(
+        key=lambda item: (0 if item[4] >= checks.EXERCISE_THRESHOLD else 1, -item[4], item[0])
+    )
+    sources: list[str] = []
+    chosen_scores: list[tuple[int, float]] = []
+    budget = QUIZ_SOURCE_BUDGET
+    for _, aid, title, body, ex_score in candidates:
+        chunk = checks.smart_excerpt(body, min(QUIZ_PER_SOURCE_CHARS, max(350, budget)))
+        if not chunk:
+            continue
+        chunk_score = max(ex_score, checks.exercise_signal(chunk, title))
+        attrs: dict[str, object] = {"id": aid, "file": title, "page": 1}
+        if chunk_score >= checks.EXERCISE_THRESHOLD:
+            attrs["kind"] = "exercise"
+        sources.append(source_tag(chunk, **attrs))
+        chosen_scores.append((len(chunk), chunk_score))
+        budget -= len(chunk)
         if budget <= 0:
             break
-    return sources
+    focus_mode, _ = checks.exercise_profile(chosen_scores)
+    return sources, focus_mode, exercise_aids
 
 
 def _generate_with_ai(
@@ -311,6 +376,8 @@ def _generate_with_ai(
     asked_texts: list[str],
     lecture_id: int | None,
     have_cached: int,
+    target_lang: str,
+    focus_mode: str = "none",
 ) -> int:
     """Ask AI to author conceptual MC & True/False questions grounded in the student's materials."""
     if not ai_available(user):
@@ -326,11 +393,27 @@ def _generate_with_ai(
     if not sources or wanted <= 0:
         return 0
 
+    lang_name = "Vietnamese" if target_lang == "vi" else "English"
     header = [
         f"Requested questions (maximum — fewer if material has fewer distinct concepts): {wanted}",
         f"Student level: {getattr(user, 'learner_level', None) or 'university'}",
-        f"Student language: {user.language or 'en'}",
+        f"Target language: {lang_name}",
     ]
+    if focus_mode == "heavy_exercise":
+        header.append(
+            "Material focus: EXERCISE_HEAVY — generate ~85-100% applied calculation, "
+            "formula application, code-tracing, or problem-solving questions."
+        )
+    elif focus_mode == "mixed_exercise":
+        header.append(
+            "Material focus: MIXED_WITH_EXERCISES — prioritize `kind=\"exercise\"` sources: "
+            "make ~60-70% quick problem-solving/formula questions and ~30-40% conceptual."
+        )
+    elif focus_mode == "light_exercise":
+        header.append(
+            "Material focus: LIGHT_EXERCISE — prioritize `kind=\"exercise\"` sources cleanly: "
+            "make ~40-50% quick problem-solving/formula questions and ~50-60% conceptual."
+        )
     if lecture_id is not None:
         lec = db.get(LectureRow, lecture_id)
         if lec is not None:
@@ -363,39 +446,21 @@ def _generate_with_ai(
         asset = asset or fallback_asset
 
         if draft.type == "true_false":
-            options = ["true", "false"]
-            ans_low = _norm(draft.correct_answer)
-            if ans_low in _TRUE_VALS:
-                correct = "true"
-            elif ans_low in _FALSE_VALS:
-                correct = "false"
-            else:
+            norm_tf = checks.normalize_true_false(draft.options, draft.correct_answer)
+            if norm_tf is None:
                 continue
+            options, correct = norm_tf
         else:
-            clean_opts: list[str] = []
-            seen_opts: set[str] = set()
-            for opt in draft.options:
-                o = str(opt or "").strip()
-                if o and _norm(o) not in seen_opts:
-                    seen_opts.add(_norm(o))
-                    clean_opts.append(o)
-            # Question schema strictly requires 4 distinct options for multiple_choice
-            if len(clean_opts) < 4:
+            norm_mc = checks.normalize_multiple_choice(draft.options, draft.correct_answer)
+            if norm_mc is None:
                 continue
-            ans = draft.correct_answer.strip()
-            exact = next((o for o in clean_opts if _norm(o) == _norm(ans)), None)
-            if exact is None and ans.lower().rstrip(".)") in _LETTER_IDX:
-                idx = _LETTER_IDX[ans.lower().rstrip(".)")]
-                if idx < len(clean_opts):
-                    exact = clean_opts[idx]
-            if exact is None:
-                continue
-            options = clean_opts[:4]
-            if exact not in options:
-                options = [*clean_opts[:3], exact]
-            if len(options) != 4 or len(set(options)) != 4 or exact not in options:
-                continue
-            correct = exact
+            options, correct = norm_mc
+
+        expl = (draft.explanation or "").strip()[:600]
+        if not checks.question_matches_language(
+            stem, options, expl, target_lang, qtype=draft.type
+        ):
+            continue
 
         known.add(_norm(stem))
         db.add(
@@ -408,7 +473,7 @@ def _generate_with_ai(
                 text=stem[:600],
                 options=options,
                 correct_answer=correct,
-                explanation=(draft.explanation or "").strip()[:600],
+                explanation=expl,
                 topic=(draft.topic or asset.title or "")[:120],
                 source_chunk_id=None,
                 difficulty_elo=0.0,

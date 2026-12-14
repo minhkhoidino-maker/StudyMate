@@ -48,6 +48,14 @@ def test_grade_objective():
     assert grade_objective(q(QuestionType.multiple_choice, "B", ["A", "B", "C", "D"]), "b") == 1.0
     assert grade_objective(q(QuestionType.multiple_choice, "B", ["A", "B", "C", "D"]), "  ") == 0.0
     assert grade_objective(q(QuestionType.true_false, "true"), "False") == 0.0
+    mtf = q(
+        QuestionType.true_false,
+        "true|false|true|false",
+        options=["Stmt A", "Stmt B", "Stmt C", "Stmt D"],
+    )
+    assert grade_objective(mtf, "true|false|true|false") == 1.0
+    assert grade_objective(mtf, "true|true|true|false") == 0.75
+    assert grade_objective(mtf, "  ") == 0.0
     with pytest.raises(ValueError):
         grade_objective(q(QuestionType.short_answer, "answer"), "response")
 

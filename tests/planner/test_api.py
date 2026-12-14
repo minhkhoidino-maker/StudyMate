@@ -118,7 +118,7 @@ def test_patch_session_partial_no_minutes(signed_in: TestClient):
     assert res.status_code == 422
 
 
-def test_patch_session_outside_free_time(signed_in: TestClient):
+def test_patch_session_allows_any_time_slot(signed_in: TestClient):
     course_id = _setup(signed_in)
     task_res = signed_in.post(
         f"{API}/tasks",
@@ -126,19 +126,35 @@ def test_patch_session_outside_free_time(signed_in: TestClient):
             "course_id": course_id,
             "title": "Task 1",
             "type": "assignment",
-            "deadline": _soon(1),
+            "deadline": _soon(3),
         },
     )
-    task_res.json()["id"]
+    task_id = task_res.json()["id"]
     plan_res = signed_in.post(f"{API}/plans/generate", json={})
-    plan_id = plan_res.json()["id"]
-    signed_in.post(f"{API}/plans/{plan_id}/accept")
+    assert plan_res.status_code == 200
+    # Algorithm still respects the saved free-time grid (06:00-23:00) and rest windows
+    for s in plan_res.json()["sessions"]:
+        assert "06:00:00" <= s["start"] and s["end"] <= "23:00:00"
+
+    tomorrow = _local_tomorrow()
     session_id = signed_in.get(f"{API}/plans/current").json()["sessions"][0]["id"]
     res = signed_in.patch(
-        f"{API}/sessions/{session_id}", json={"start": "02:00:00", "end": "03:00:00"}
+        f"{API}/sessions/{session_id}",
+        json={"on_date": tomorrow, "start": "02:00:00", "end": "03:00:00"},
     )
-    assert res.status_code == 409
-    assert res.json()["error"]["code"] == "MOVE_REJECTED"
+    assert res.status_code == 200
+    assert res.json()["start"].startswith("02:00")
+
+    manual = signed_in.post(
+        f"{API}/sessions",
+        json={
+            "task_id": task_id,
+            "on_date": tomorrow,
+            "start": "00:30:00",
+            "end": "01:30:00",
+        },
+    )
+    assert manual.status_code == 201
 
 
 def test_delete_task(signed_in: TestClient):

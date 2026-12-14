@@ -4,30 +4,33 @@ level and a star value (A09), and wrong answers go back into a Book as a quiz or
 Specs: docs/v2/04 Algorithms/A07, A09 and docs/v2/03 Features/Exam module.md. Exams from Library
 files (`service.create_exam`) keep their own way until the Library goes."""
 
-import random
+import logging
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.ai.llm import LLMClient, load_prompt
+from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
+from src.ai.mode import ai_available
+from src.auth import ai_key
 from src.books import blend
 from src.books.assets import asset_text, create_asset, get_asset_for
 from src.books.service import get_book_for, owned_course
 from src.core.errors import AppError
-from src.exams import checks, difficulty, generator
-from src.exams.grading import is_vietnamese
+from src.exams import checks, difficulty
+from src.exams.grading import default_rubric, is_vietnamese, key_words, normalize
 from src.models.schemas import (
     AssetCreate,
     AssetOrigin,
     ChangedBy,
     Difficulty,
+    ExamAiBatch,
     ExamCreate,
     ExamStatus,
     QuestionDraft,
     QuestionStatus,
     QuestionType,
-    RewordedBatch,
+    RubricCriterion,
     WrongAnswersAsset,
 )
 from src.models.tables import (
@@ -36,16 +39,34 @@ from src.models.tables import (
     AttemptRow,
     BookRow,
     ExamRow,
+    LectureLessonRow,
+    LectureRow,
     QuestionRow,
     UserRow,
 )
 from src.progress.mastery import weak_topics
-from src.referee.service import needs_ai, review
+from src.safeguards.source_tag import source_tag
 
 MIN_QUESTIONS = 5  # the smallest exam
 PAST_SHARE = 0.3  # at most this part of a personalized exam repeats earlier mistakes
-MAX_POLISHED = 10  # questions sent to AI in one call
 MAX_HISTORY = 500
+EXAM_BATCH_MAX = 12
+EXAM_SOURCE_BUDGET = 9000
+EXAM_PER_SOURCE_CHARS = 2200
+EXAM_TIMEOUT_FLOOR_S = 90.0
+_TYPE_WEIGHTS: dict[QuestionType, float] = {
+    QuestionType.multiple_choice: 0.45,
+    QuestionType.true_false: 0.25,
+    QuestionType.short_answer: 0.18,
+    QuestionType.essay: 0.12,
+}
+_TYPE_ORDER: dict[QuestionType, int] = {
+    QuestionType.multiple_choice: 0,
+    QuestionType.true_false: 1,
+    QuestionType.short_answer: 2,
+    QuestionType.essay: 3,
+}
+_LOG = logging.getLogger(__name__)
 
 
 # --- Sources -------------------------------------------------------------------------------------
@@ -133,53 +154,358 @@ def past_mistakes(
     return [row for credit, row in latest.values() if credit < 1]
 
 
-# --- AI polish (A17) -----------------------------------------------------------------------------
+# --- AI exam generation (matches Quiz Game quality; MC / TF / Short / Essay) ----------------
 
 
-def _polished(db: Session, user: UserRow, drafts: list[QuestionDraft]) -> list[QuestionDraft]:
-    """Let AI reword the questions the rules are least sure of. A new text is kept only when it
-    passes the reword check: same blank, numbers and meaning words, answer not given away."""
-    unsure = [
-        (number, draft)
-        for number, draft in enumerate(drafts)
-        if not draft.reused and needs_ai(draft.confidence)
-    ]
-    unsure = sorted(unsure, key=lambda item: item[1].confidence)[:MAX_POLISHED]
-    if not unsure:
-        return drafts
-    texts = {number: draft.text for number, draft in unsure}
+def _llm(db: Session, user: UserRow) -> LLMClient:
+    """Use the student's own key if configured, else hard tier with generous timeout floor."""
+    from src.lecture.service import _raise_timeout_floor
 
-    def ask(client: LLMClient) -> dict[int, str]:
-        request = "\n".join(
-            f'<question id="{number}" type="{draft.type.value}">{draft.text}</question>'
-            for number, draft in unsure
+    user_key = ai_key.chat_key(db, user)
+    if user_key:
+        client = get_llm(user_key=user_key)
+    else:
+        try:
+            client = get_llm(tier="hard")
+        except TypeError:
+            client = get_llm()
+    _raise_timeout_floor(client, EXAM_TIMEOUT_FLOOR_S)
+    return client
+
+
+def _allocate_counts(total: int, types: list[QuestionType]) -> dict[QuestionType, int]:
+    """Allocate `total` questions across `types` using realistic exam weights."""
+    clean = [t for t in dict.fromkeys(types) if t in _TYPE_WEIGHTS]
+    if not clean:
+        clean = [QuestionType.multiple_choice]
+    ordered = sorted(clean, key=lambda t: _TYPE_ORDER[t])
+    if total <= len(ordered):
+        return {t: 1 for t in ordered[:total]}
+    counts = {t: 1 for t in ordered}
+    rem = total - len(ordered)
+    weight_sum = sum(_TYPE_WEIGHTS[t] for t in ordered) or 1.0
+    raw = {t: rem * _TYPE_WEIGHTS[t] / weight_sum for t in ordered}
+    for t in ordered:
+        add = int(raw[t])
+        counts[t] += add
+        rem -= add
+    for t in sorted(ordered, key=lambda k: (-(raw[k] - int(raw[k])), _TYPE_ORDER[k]))[:rem]:
+        counts[t] += 1
+    return counts
+
+
+def _exam_sources(
+    db: Session, assets: list[AssetRow], weak_ids: set[int]
+) -> tuple[list[str], dict[int, float], str, set[int]]:
+    """Build `<source>` blocks: weak & exercise/formula sources prioritized within budget."""
+    ordered_assets = sorted(assets, key=lambda a: (0 if a.id in weak_ids else 1, a.id))
+    book_ids = list({a.book_id for a in ordered_assets})
+    asset_hard = {
+        a.id: float((a.measure or {}).get("difficulty") or 0.5) for a in ordered_assets
+    }
+    raw_asset_scores: dict[int, float] = {}
+    for a in ordered_assets:
+        raw_body = asset_text(a).strip()
+        fmt = str((a.content or {}).get("format") or "")
+        raw_asset_scores[a.id] = checks.exercise_signal(raw_body, a.title, fmt) if raw_body else 0.0
+    exercise_aids = {
+        aid for aid, score in raw_asset_scores.items() if score >= checks.EXERCISE_THRESHOLD
+    }
+
+    candidates: list[tuple[int, int, str, str, float]] = []
+    covered: set[int] = set()
+
+    if book_ids and ordered_assets:
+        lectures = db.scalars(
+            select(LectureRow)
+            .where(LectureRow.user_id == ordered_assets[0].user_id)
+            .order_by(LectureRow.id.desc())
+        ).all()
+        lec_ids = [lec.id for lec in lectures if set(lec.book_ids or []) & set(book_ids)]
+        if lec_ids:
+            lessons = db.scalars(
+                select(LectureLessonRow)
+                .where(LectureLessonRow.lecture_id.in_(lec_ids))
+                .order_by(LectureLessonRow.id)
+            ).all()
+            asset_ids_set = {a.id for a in ordered_assets}
+            for ls in lessons:
+                if not (ls.content_markdown and ls.content_markdown.strip()):
+                    continue
+                matched_aids = [aid for aid in (ls.asset_ids or []) if aid in asset_ids_set]
+                if not matched_aids:
+                    continue
+                body = ls.content_markdown.strip()
+                ex_score = checks.exercise_signal(body, ls.title)
+                rep_aid = next(
+                    (aid for aid in matched_aids if aid in exercise_aids), matched_aids[0]
+                )
+                candidates.append((len(candidates), rep_aid, ls.title, body, ex_score))
+                covered.update(matched_aids)
+
+    for a in ordered_assets:
+        body = asset_text(a).strip()
+        if not body:
+            continue
+        ex_score = raw_asset_scores.get(a.id, 0.0)
+        # Keep un-covered assets, plus exercise-rich raw assets not already covered cleanly
+        if a.id in covered and candidates and ex_score < checks.EXERCISE_THRESHOLD:
+            continue
+        candidates.append((len(candidates), a.id, a.title, body, ex_score))
+
+    candidates.sort(
+        key=lambda item: (
+            0 if item[1] in weak_ids else 1,
+            0 if item[4] >= checks.EXERCISE_THRESHOLD else 1,
+            -item[4],
+            item[0],
         )
-        batch = client.generate_json(load_prompt("reword_questions"), request, RewordedBatch)
-        said = {item.id: item.text.strip() for item in batch.questions}
-        good = {
-            number: said[number]
-            for number, draft in unsure
-            if number in said
-            and not checks.reword_problem(
-                draft.text, said[number], draft.type, draft.correct_answer
-            )
-        }
-        return texts | good
-
-    decision = review(
-        db,
-        user,
-        "A07",
-        texts,
-        texts,
-        min(draft.confidence for _, draft in unsure),
-        ask,
-        metric=lambda kept: sum(kept[number] != texts[number] for number in texts) + 1,
     )
-    return [
-        draft.model_copy(update={"text": decision.result.get(number, draft.text)})
-        for number, draft in enumerate(drafts)
-    ]
+    sources: list[str] = []
+    chosen_scores: list[tuple[int, float]] = []
+    budget = EXAM_SOURCE_BUDGET
+    for _, aid, title, body, ex_score in candidates:
+        chunk = checks.smart_excerpt(body, min(EXAM_PER_SOURCE_CHARS, max(350, budget)))
+        if not chunk:
+            continue
+        chunk_score = max(ex_score, checks.exercise_signal(chunk, title))
+        attrs: dict[str, object] = {"id": aid, "file": title, "page": 1}
+        if chunk_score >= checks.EXERCISE_THRESHOLD:
+            attrs["kind"] = "exercise"
+        sources.append(source_tag(chunk, **attrs))
+        chosen_scores.append((len(chunk), chunk_score))
+        budget -= len(chunk)
+        if budget <= 0:
+            break
+    focus_mode, _ = checks.exercise_profile(chosen_scores)
+    return sources, asset_hard, focus_mode, exercise_aids
+
+
+def _normalize_rubric(raw: list[RubricCriterion], vietnamese: bool) -> list[RubricCriterion]:
+    """Ensure essay rubric has 2–4 distinct criteria whose weights add up to 100."""
+    clean: list[RubricCriterion] = []
+    seen: set[str] = set()
+    for c in raw or []:
+        name = (c.name or "").strip()
+        if not name or checks.normalize(name) in seen or c.weight <= 0:
+            continue
+        seen.add(checks.normalize(name))
+        clean.append(RubricCriterion(name=name[:120], weight=c.weight))
+    if not (2 <= len(clean) <= 4):
+        return default_rubric(vietnamese)
+    total = sum(c.weight for c in clean)
+    if total != 100:
+        scaled = [max(1, round(c.weight * 100 / total)) for c in clean]
+        scaled[0] += 100 - sum(scaled)
+        if any(w <= 0 for w in scaled):
+            return default_rubric(vietnamese)
+        clean = [RubricCriterion(name=c.name, weight=w) for c, w in zip(clean, scaled, strict=True)]
+    return clean
+
+
+def _generate_with_ai(
+    db: Session,
+    user: UserRow,
+    assets: list[AssetRow],
+    *,
+    sources: list[str],
+    asset_hard: dict[int, float],
+    counts: dict[QuestionType, int],
+    aim: Difficulty,
+    topic: str | None,
+    taken: list[str],
+    target_lang: str,
+    focus_mode: str = "none",
+    exercise_aids: set[int] | None = None,
+) -> list[QuestionDraft]:
+    """Generate personalized exam questions via AI in batches, keeping essays last."""
+    if not ai_available(user):
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI is turned off. Please enable AI in Settings to generate an exam.",
+            503,
+            {"reason": "disabled"},
+        )
+    if not sources:
+        raise AppError(
+            "NOT_ENOUGH_CONTENT",
+            "Not enough content for an exam: add notes to these Books or assets first",
+            422,
+            {"questions": 0, "needed": MIN_QUESTIONS},
+        )
+
+    total_wanted = sum(counts.values())
+    if total_wanted <= 0:
+        return []
+
+    by_id = {a.id: a for a in assets}
+    fallback_asset = assets[0]
+    seen = {checks.dedupe_key(t) for t in taken}
+    asked_texts = list(taken[-15:])
+    remaining = dict(counts)
+    collected: list[QuestionDraft] = []
+    client = _llm(db, user)
+    prompt_tmpl = load_prompt("exam_from_books")
+
+    ex_set = set(exercise_aids or ())
+    ex_share = {"heavy_exercise": 0.9, "mixed_exercise": 0.65, "light_exercise": 0.45}.get(
+        focus_mode, 0.0
+    )
+    desired_ex_total = round(total_wanted * ex_share) if ex_share > 0 else 0
+    collected_ex = 0
+
+    for _round in range(5):
+        left_total = sum(v for v in remaining.values() if v > 0)
+        if left_total <= 0:
+            break
+        batch_cap = min(EXAM_BATCH_MAX, left_total)
+        # Proportional slice for this call
+        batch_counts: dict[QuestionType, int] = {}
+        assigned = 0
+        active_types = [
+            t for t in sorted(remaining, key=lambda k: _TYPE_ORDER[k]) if remaining[t] > 0
+        ]
+        for t in active_types:
+            share = max(1, round(remaining[t] * batch_cap / left_total))
+            take_n = min(remaining[t], share, batch_cap - assigned)
+            if take_n > 0:
+                batch_counts[t] = take_n
+                assigned += take_n
+        while assigned < batch_cap:
+            added_one = False
+            for t in active_types:
+                cur = batch_counts.get(t, 0)
+                if cur < remaining[t] and assigned < batch_cap:
+                    batch_counts[t] = cur + 1
+                    assigned += 1
+                    added_one = True
+            if not added_one:
+                break
+
+        target_desc = ", ".join(f"{t.value}: {n}" for t, n in batch_counts.items())
+        lang_name = "Vietnamese" if target_lang == "vi" else "English"
+        header = [
+            f"Target counts ({sum(batch_counts.values())} total): {target_desc}",
+            f"Difficulty: {aim.value}",
+            f"Student level: {getattr(user, 'learner_level', None) or 'university'}",
+            f"Target language: {lang_name}",
+        ]
+        batch_total = sum(batch_counts.values())
+        if focus_mode == "heavy_exercise":
+            header.append(
+                "Material focus: EXERCISE_HEAVY — write ~85-100% applied problem-solving, "
+                "formula calculation, worked variations, or edge-case questions."
+            )
+        elif focus_mode == "mixed_exercise":
+            header.append(
+                "Material focus: MIXED_WITH_EXERCISES — prioritize `kind=\"exercise\"` sources: "
+                "write ~60-70% applied exercise/formula questions and ~30-40% conceptual."
+            )
+        elif focus_mode == "light_exercise":
+            header.append(
+                "Material focus: LIGHT_EXERCISE — include `kind=\"exercise\"` sources cleanly: "
+                "write ~40-50% applied exercise/formula questions and ~50-60% conceptual."
+            )
+        if desired_ex_total > 0 and batch_total > 0:
+            rem_ex = max(0, desired_ex_total - collected_ex)
+            batch_ex = min(batch_total, max(rem_ex, round(batch_total * ex_share)))
+            header.append(
+                f"Target exercise/formula questions in this batch: {batch_ex} of {batch_total}"
+            )
+        if topic:
+            header.append(f"Topic focus (must stay on this topic): {topic}")
+        if asked_texts:
+            header.append("Already asked (do not repeat):")
+            header.extend(f"- {t[:140]}" for t in asked_texts[-15:])
+        prompt_body = "\n".join(header) + "\n\n" + "\n\n".join(sources)
+
+        try:
+            batch = client.generate_json(prompt_tmpl, prompt_body, ExamAiBatch)
+        except LLMError as exc:
+            if collected:
+                _LOG.warning("Exam AI batch failed after %d questions: %s", len(collected), exc)
+                break
+            raise AppError(
+                "AI_UNAVAILABLE",
+                "AI timed out or is temporarily busy while creating exam questions.",
+                503,
+                {"reason": "error", "detail": str(exc)[:180]},
+            ) from exc
+
+        added_round = 0
+        for item in batch.questions:
+            qtype = QuestionType(item.type)
+            if qtype not in remaining:
+                continue
+            stem = item.text.strip()
+            key = checks.dedupe_key(stem)
+            if not stem or key in seen:
+                continue
+            asset = by_id.get(item.asset_id) if item.asset_id else fallback_asset
+            asset = asset or fallback_asset
+
+            options: list[str] = []
+            correct = item.correct_answer.strip()
+            rubric: list[RubricCriterion] = []
+            if qtype == QuestionType.multiple_choice:
+                norm_mc = checks.normalize_multiple_choice(item.options, correct)
+                if norm_mc is None:
+                    continue
+                options, correct = norm_mc
+            elif qtype == QuestionType.true_false:
+                norm_tf = checks.normalize_true_false(item.options, correct)
+                if norm_tf is None:
+                    continue
+                options, correct = norm_tf
+            elif not correct:
+                continue
+            elif qtype == QuestionType.essay:
+                rubric = _normalize_rubric(item.rubric, target_lang == "vi")
+
+            expl = (item.explanation or "").strip()[:800]
+            if not checks.question_matches_language(
+                stem,
+                options,
+                expl,
+                target_lang,
+                rubric_names=[r.name for r in rubric],
+                correct_answer=correct,
+                qtype=qtype.value,
+            ):
+                continue
+
+            seen.add(key)
+            asked_texts.append(stem)
+            hard = asset_hard.get(asset.id, 0.5)
+            collected.append(
+                QuestionDraft(
+                    type=qtype,
+                    text=stem[:1200],
+                    options=options,
+                    correct_answer=correct[:2500],
+                    explanation=expl,
+                    topic=(item.topic or asset.title or "")[:120],
+                    rubric=rubric,
+                    asset_id=asset.id,
+                    book_id=asset.book_id,
+                    difficulty=difficulty.estimate(hard, qtype),
+                    confidence=0.95,
+                    reused=False,
+                )
+            )
+            remaining[qtype] = max(0, remaining[qtype] - 1)
+            if (
+                asset.id in ex_set
+                or checks.exercise_signal(f"{stem}\n{correct}") >= checks.EXERCISE_THRESHOLD
+            ):
+                collected_ex += 1
+            added_round += 1
+            if len(collected) >= total_wanted:
+                break
+        if added_round == 0:
+            break
+
+    return collected
 
 
 # --- The exam ------------------------------------------------------------------------------------
@@ -206,10 +532,17 @@ def _wanted_difficulty(body: ExamCreate) -> Difficulty:
 
 
 def create(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
-    """A draft exam from Books, assets or a whole Course: rules first, AI only polishes (A07)."""
+    """Create a draft exam from Books, assets, or a Course using AI-authored questions."""
     _blocked(body)
     assets = source_assets(db, user, body)
-    settings, types = body.settings, list(dict.fromkeys(body.settings.types))
+    settings = body.settings
+    types = [t for t in dict.fromkeys(settings.types) if t != QuestionType.fill_blank]
+    if not types:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "Choose at least one question type (fill_blank is not supported)",
+            422,
+        )
     wanted = settings.num_questions
     weak: set[int] = set()
     again: list[QuestionRow] = []
@@ -217,23 +550,59 @@ def create(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
         ids = [asset.id for asset in assets]
         weak = {state.asset_id for state in weak_topics(db, user)} & set(ids)
         again = past_mistakes(db, user, ids, types)[: int(wanted * PAST_SHARE)]
-    seed = random.randrange(2**31)
-    drafts = generator.candidates(assets, wanted, types, seed)
+
+    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(db, assets, weak)
+    plain_words = sum(len(s.split()) for s in sources)
+    if not sources or plain_words < 15:
+        raise AppError(
+            "NOT_ENOUGH_CONTENT",
+            "Not enough content for an exam: add more to these assets or allow more question types",
+            422,
+            {"questions": 0, "needed": MIN_QUESTIONS},
+        )
+    target_lang = checks.dominant_language(sources, fallback=user.language or "en")
+    if again:
+        again = [
+            row
+            for row in again
+            if checks.question_matches_language(
+                row.text,
+                row.options,
+                row.explanation,
+                target_lang,
+                rubric_names=[
+                    c.get("name", "") for c in (row.rubric or []) if isinstance(c, dict)
+                ],
+                correct_answer=row.correct_answer,
+                qtype=row.type,
+            )
+        ]
     if body.topic:
-        about = [d for d in drafts if generator.is_about(d, body.topic)]
-        if not about:
+        topic_words = key_words(body.topic)
+        joined = normalize(" ".join(sources))
+        if topic_words and not all(w in joined for w in topic_words):
             raise AppError(
                 "NOT_ENOUGH_CONTENT", f"Nothing about “{body.topic}” in these sources", 422
             )
-        drafts = about
-    picked = generator.choose(
-        drafts,
-        wanted - len(again),
-        types,
-        difficulty=_wanted_difficulty(body),
-        words={asset.id: len(asset_text(asset).split()) for asset in assets},
-        weak=weak,
-        taken=[row.text for row in again],
+    needed = max(0, wanted - len(again))
+    counts = _allocate_counts(needed, types) if needed > 0 else {}
+    picked = (
+        _generate_with_ai(
+            db,
+            user,
+            assets,
+            sources=sources,
+            asset_hard=asset_hard,
+            counts=counts,
+            aim=_wanted_difficulty(body),
+            topic=body.topic,
+            taken=[row.text for row in again],
+            target_lang=target_lang,
+            focus_mode=focus_mode,
+            exercise_aids=exercise_aids,
+        )
+        if needed > 0
+        else []
     )
     if len(picked) + len(again) < MIN_QUESTIONS:
         raise AppError(
@@ -242,7 +611,6 @@ def create(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
             422,
             {"questions": len(picked) + len(again), "needed": MIN_QUESTIONS},
         )
-    picked = _polished(db, user, picked)
     exam = ExamRow(
         user_id=user.id,
         course_id=body.course_id or _common_course(db, assets),
@@ -257,11 +625,15 @@ def create(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
     db.add(exam)
     db.flush()
     off = _residuals(db, user)
-    for position, draft in enumerate(picked):
-        db.add(QuestionRow(exam_id=exam.id, position=position, **_fields(draft, off)))
-    for position, row in enumerate(again, start=len(picked)):
+    combined: list[tuple[int, int, dict[str, Any]]] = []
+    for idx, draft in enumerate(picked):
+        combined.append((_TYPE_ORDER.get(draft.type, 9), idx, _fields(draft, off)))
+    for idx, row in enumerate(again, start=len(picked)):
         copied = {field: getattr(row, field) for field in COPIED}
-        db.add(QuestionRow(exam_id=exam.id, position=position, **copied))
+        combined.append((_TYPE_ORDER.get(QuestionType(row.type), 9), idx, copied))
+    combined.sort(key=lambda item: (item[0], item[1]))
+    for position, (_, _, cols) in enumerate(combined):
+        db.add(QuestionRow(exam_id=exam.id, position=position, **cols))
     db.flush()
     rate(db, user, exam)
     db.commit()
@@ -273,9 +645,24 @@ def another(
 ) -> dict[str, Any]:
     """The fields of a different question of the same type from the same asset (EXM-04)."""
     kind = QuestionType(row.type)
-    drafts = generator.candidates([asset], len(others) + 5, [kind], random.randrange(2**31))
-    drafts = [draft for draft in drafts if draft.explanation != row.explanation] or drafts
-    found = generator.choose(drafts, 1, [kind], taken=[other.text for other in others])
+    if kind == QuestionType.fill_blank:
+        kind = QuestionType.multiple_choice
+    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(db, [asset], set())
+    target_lang = checks.dominant_language(sources, fallback=user.language or "en")
+    found = _generate_with_ai(
+        db,
+        user,
+        [asset],
+        sources=sources,
+        asset_hard=asset_hard,
+        counts={kind: 1},
+        aim=Difficulty.mixed,
+        topic=None,
+        taken=[other.text for other in others],
+        target_lang=target_lang,
+        focus_mode=focus_mode,
+        exercise_aids=exercise_aids,
+    )
     if not found:
         raise AppError("NOT_ENOUGH_CONTENT", "This asset has no other question of this type", 422)
     return _fields(found[0], _residuals(db, user))
@@ -369,6 +756,21 @@ def _card(row: dict[str, Any]) -> tuple[str, str]:
         return f"{text}\n{listed}", next((k for k, v in letters.items() if v == right), right)
     if row["type"] == QuestionType.true_false.value:
         vietnamese = is_vietnamese(text)
+        opts = [str(o or "").strip() for o in (row.get("options") or []) if str(o or "").strip()]
+        if len(opts) >= 2 and [o.lower() for o in opts] != ["true", "false"]:
+            ans_parts = str(row["correct_answer"]).split("|")
+            lines = [
+                f"{chr(97 + idx)}) {opt}"
+                for idx, opt in enumerate(opts)
+            ]
+            true_lbl = "Đúng" if vietnamese else "True"
+            false_lbl = "Sai" if vietnamese else "False"
+            ans_lines = [
+                f"{chr(97 + idx)}) "
+                f"{true_lbl if idx < len(ans_parts) and ans_parts[idx] == 'true' else false_lbl}"
+                for idx in range(len(opts))
+            ]
+            return f"{text}\n" + "\n".join(lines), " · ".join(ans_lines)
         right = {
             "true": "Đúng" if vietnamese else "True",
             "false": "Sai" if vietnamese else "False",

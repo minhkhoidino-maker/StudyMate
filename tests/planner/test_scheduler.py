@@ -17,7 +17,9 @@ from src.planner.scheduler import (
     AUTO_REST_INTERVALS,
     CLASS_BUFFER_MIN,
     build_plan,
+    check_manual_move,
     check_move,
+    shift_overlapping_sessions,
 )
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -276,6 +278,52 @@ def test_user_can_still_manually_move_outside_preferred_window():
         status=SessionStatus.planned,
     )
     assert check_move(move_early, t, slots, others=[]) is None
+
+
+def test_check_manual_move_allows_any_time_slot():
+    t = task(1, 4, 3)
+    day = NOW.date() + timedelta(days=1)
+    midnight_move = StudySession(
+        id=1,
+        plan_id=1,
+        task_id=1,
+        on_date=day,
+        start=time(2, 0),
+        end=time(3, 0),
+        status=SessionStatus.planned,
+    )
+    assert check_manual_move(midnight_move, t, others=[]) is None
+
+    # Overlapping another planned session still shifts cleanly into rest/night slots
+    other = StudySession(
+        id=2,
+        plan_id=1,
+        task_id=1,
+        on_date=day,
+        start=time(10, 30),
+        end=time(11, 30),
+        status=SessionStatus.planned,
+    )
+    moved = StudySession(
+        id=1,
+        plan_id=1,
+        task_id=1,
+        on_date=day,
+        start=time(10, 30),
+        end=time(11, 30),
+        status=SessionStatus.planned,
+    )
+    updates, err = shift_overlapping_sessions(
+        modified=moved,
+        overlapping=[other],
+        all_sessions=[moved, other],
+        slots=[],
+        tasks={1: t},
+        prefs=PREFS,
+        now=NOW,
+        respect_algorithm_limits=False,
+    )
+    assert err is None and updates == [(other, time(11, 30), time(12, 30))]
 
 
 def test_custom_class_buffer_hours():

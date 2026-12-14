@@ -1,6 +1,8 @@
 """Lecture API routes (v2 WP14 / v2.20 AI lectures, A12). Owner: Khôi.
 Contract: docs/api.md "Lectures"."""
 
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Body, Depends
 from sqlalchemy.orm import Session
 
@@ -16,6 +18,8 @@ from src.models.schemas import (
     Lecture,
     LectureCreate,
     LectureLesson,
+    LectureUnitCreate,
+    LectureUnitUpdate,
     LectureUpdate,
     LectureView,
     LessonExplainRequest,
@@ -99,12 +103,38 @@ def delete_lecture(
 def rebuild(
     lecture_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
 ) -> LectureView:
-    """Rebuild the lecture outline with AI after its Books changed (single Update button)."""
-    row = service._owned(db, user, lecture_id)
-    service.build(db, user, row)
-    db.commit()
-    service._follow(db, user, row)
-    return service.view(db, user, lecture_id)
+    """Rebuild an AI outline or sync a manual lecture's text list after its Books changed."""
+    return service.rebuild_lecture(db, user, lecture_id)
+
+
+@router.post("/lectures/{lecture_id}/units", response_model=LectureView, status_code=201)
+def create_unit(
+    lecture_id: int,
+    body: LectureUnitCreate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> LectureView:
+    """Create a manual group/unit in a lecture without calling AI."""
+    return service.create_unit(db, user, lecture_id, body)
+
+
+@router.patch("/units/{unit_id}", response_model=LectureView)
+def update_unit(
+    unit_id: int,
+    body: LectureUnitUpdate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> LectureView:
+    """Rename or reorder a group/unit in a lecture."""
+    return service.update_unit(db, user, unit_id, body)
+
+
+@router.delete("/units/{unit_id}", response_model=LectureView)
+def delete_unit(
+    unit_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+) -> LectureView:
+    """Delete a group/unit, moving its lessons to the first remaining group."""
+    return service.delete_unit(db, user, unit_id)
 
 
 @router.post("/lectures/{lecture_id}/cram", response_model=Exam, status_code=201)
@@ -116,14 +146,14 @@ def cram(
 
 
 @router.patch("/lessons/{lesson_id}", response_model=LectureLesson)
-def mark_lesson(
+def update_lesson(
     lesson_id: int,
     body: LessonUpdate,
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
 ) -> LectureLesson:
-    """Mark a lesson done or not; stars for the lesson and the finished unit (A15)."""
-    return service.mark_lesson(db, user, lesson_id, body.status)
+    """Mark a lesson done/todo, rename it, or move it to another group (A12, A15)."""
+    return service.update_lesson(db, user, lesson_id, body)
 
 
 @router.post("/lessons/{lesson_id}/generate", response_model=LectureLesson)
@@ -133,9 +163,21 @@ def generate_lesson(
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
 ) -> LectureLesson:
-    """Author (or regenerate) AI Markdown content for one lesson (A12 step 2)."""
+    """Author (or regenerate) AI Markdown content or supplement for one lesson (A12 step 2)."""
     force = bool(body.force) if body is not None else False
-    return service.generate_lesson(db, user, lesson_id, force=force)
+    mode = body.mode if body is not None else "rewrite"
+    return service.generate_lesson(db, user, lesson_id, force=force, mode=mode)
+
+
+@router.delete("/lessons/{lesson_id}/generated", response_model=LectureLesson)
+def reset_lesson_generated(
+    lesson_id: int,
+    part: Literal["rewrite", "supplement", "all"] = "rewrite",
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> LectureLesson:
+    """Clear AI rewrite and/or AI supplement on a lesson so it returns to its Book content."""
+    return service.reset_lesson_ai(db, user, lesson_id, part=part)
 
 
 @router.post("/lessons/{lesson_id}/explain", response_model=LectureLesson)

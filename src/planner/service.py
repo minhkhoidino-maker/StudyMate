@@ -1102,15 +1102,15 @@ def update_session(
             others_clean = [s for s in others if s.id != target_row.id]
 
             # Validate moved_a
-            reason_a = scheduler.check_move(moved_a, target, slots, others_clean)
+            reason_a = scheduler.check_manual_move(moved_a, target, others_clean)
             if reason_a:
                 raise AppError(
                     "MOVE_REJECTED", f"Cannot swap: {reason_a}", 409, {"reason": reason_a}
                 )
 
             # Validate moved_b
-            reason_b = scheduler.check_move(
-                moved_b, _target(db, target_row), slots, others_clean + [moved_a]
+            reason_b = scheduler.check_manual_move(
+                moved_b, _target(db, target_row), others_clean + [moved_a]
             )
             if reason_b:
                 raise AppError(
@@ -1127,10 +1127,10 @@ def update_session(
             target_row.by_hand, target_row.rules_broken = True, []
         # 2) If overlapping sessions exist when resizing (or moving without swap), push them down!
         elif overlapping:
-            # Check if modified session itself fits in free time (ignoring overlapping ones)
+            # Check if modified session itself fits (ignoring overlapping ones)
             overlap_ids = {o.id for o in overlapping}
             others_without_overlap = [s for s in others if s.id not in overlap_ids]
-            reason = scheduler.check_move(moved, target, slots, others_without_overlap)
+            reason = scheduler.check_manual_move(moved, target, others_without_overlap)
             if reason:
                 raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
 
@@ -1144,6 +1144,7 @@ def update_session(
                 tasks=all_tasks,
                 prefs=prefs,
                 now=now,
+                respect_algorithm_limits=False,
             )
             if push_err:
                 raise AppError("MOVE_REJECTED", push_err, 409, {"reason": push_err})
@@ -1159,7 +1160,7 @@ def update_session(
 
             row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
         else:
-            reason = scheduler.check_move(moved, target, slots, others)
+            reason = scheduler.check_manual_move(moved, target, others)
             if reason:
                 raise AppError("MOVE_REJECTED", reason, 409, {"reason": reason})
             row.on_date, row.start, row.end = moved.on_date, moved.start, moved.end
@@ -1351,7 +1352,6 @@ def create_session(db: Session, user: UserRow, body: SessionCreate) -> StudySess
         db.flush()
 
     others = [StudySession.model_validate(s) for s in _session_rows(db, plan.id)]
-    slots = planner_slots(db, user)
     candidate = StudySession(
         id=0,
         plan_id=plan.id,
@@ -1363,7 +1363,7 @@ def create_session(db: Session, user: UserRow, body: SessionCreate) -> StudySess
         locked=body.locked,
     )
     due = _planning_task(db, user.id, Task.model_validate(task))
-    reason = scheduler.check_move(candidate, due, slots, others)
+    reason = scheduler.check_manual_move(candidate, due, others)
     if reason:
         raise AppError("SESSION_CONFLICT", reason, 409, {"reason": reason})
 

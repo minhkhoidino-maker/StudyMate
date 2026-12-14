@@ -30,7 +30,21 @@ def grade_objective(question: Question, answer: str) -> float:
     answer = answer.strip()
     if not answer:
         return 0.0
-    if question.type in (QuestionType.multiple_choice, QuestionType.true_false):
+    if question.type == QuestionType.multiple_choice:
+        return 1.0 if normalize(answer) == normalize(question.correct_answer) else 0.0
+    if question.type == QuestionType.true_false:
+        opts = [o.strip() for o in question.options if o and o.strip()]
+        if len(opts) >= 2 and [o.lower() for o in opts] != ["true", "false"]:
+            expected = [normalize(p) for p in question.correct_answer.split("|")]
+            given = [normalize(p) for p in answer.split("|")]
+            if not expected:
+                return 0.0
+            matched = sum(
+                1
+                for i, exp in enumerate(expected)
+                if i < len(given) and given[i] in ("true", "false") and given[i] == exp
+            )
+            return to_step(matched / len(expected))
         return 1.0 if normalize(answer) == normalize(question.correct_answer) else 0.0
     if question.type == QuestionType.fill_blank:
         alternatives = [normalize(a) for a in question.correct_answer.split("|")]

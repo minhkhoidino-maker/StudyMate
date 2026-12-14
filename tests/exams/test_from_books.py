@@ -13,7 +13,7 @@ from src.exams import difficulty, templates
 from src.exams.generator import Terms, candidates, choose, definitions, whole_term
 from src.exams.grading import normalize
 from src.models.schemas import QuestionType
-from src.models.tables import MasteryStateRow, QuestionRow, RefereeLogRow, UserRow
+from src.models.tables import MasteryStateRow, QuestionRow, UserRow
 
 API = "/api/v1"
 MC, TF = QuestionType.multiple_choice, QuestionType.true_false
@@ -194,7 +194,7 @@ def make_book(client: TestClient, text: str = VI, name: str = "CTDL") -> tuple[i
 
 
 def make_exam(client: TestClient, status: int = 201, **body) -> dict:
-    settings = {"num_questions": 5, "types": ["fill_blank", "true_false"]} | body.pop(
+    settings = {"num_questions": 5, "types": ["multiple_choice", "true_false"]} | body.pop(
         "settings", {}
     )
     res = client.post(f"{API}/exams", json={"title": "Ôn chương 2", "settings": settings, **body})
@@ -213,18 +213,57 @@ def take(client: TestClient, exam: dict, right: bool) -> dict:
     return client.post(f"{API}/attempts/{attempt['id']}/submit").json()["attempt"]
 
 
-def test_an_exam_from_a_book_without_ai(signed_in: TestClient) -> None:
+def test_an_exam_from_a_book_uses_ai_with_ratios_and_order(signed_in: TestClient) -> None:
     book_id, asset_id = make_book(signed_in)
-    exam = make_exam(signed_in, source_book_ids=[book_id])
-    assert exam["source_book_ids"] == [book_id] and exam["question_count"] == 5
+    # fill_blank is rejected in exams
+    make_exam(
+        signed_in,
+        422,
+        source_book_ids=[book_id],
+        settings={"num_questions": 5, "types": ["fill_blank"]},
+    )
+
+    exam = make_exam(
+        signed_in,
+        source_book_ids=[book_id],
+        settings={
+            "num_questions": 10,
+            "types": ["essay", "multiple_choice", "short_answer", "true_false"],
+        },
+    )
+    assert exam["source_book_ids"] == [book_id] and exam["question_count"] == 10
     assert 1 <= exam["level"] <= 5 and exam["star_value"] > 0 and exam["course_id"] is not None
     with Session(engine) as db:
-        rows = db.scalars(select(QuestionRow)).all()
+        rows = db.scalars(
+            select(QuestionRow)
+            .where(QuestionRow.exam_id == exam["id"])
+            .order_by(QuestionRow.position)
+        ).all()
         assert {row.asset_id for row in rows} == {asset_id}
         assert all(row.difficulty_elo is not None and row.gen_confidence for row in rows)
+        types = [row.type for row in rows]
+        assert QuestionType.fill_blank.value not in types
+        # Realistic weights give more MC than Essay; essays/short-answer appear at the end
+        assert types.count(QuestionType.multiple_choice.value) >= types.count(
+            QuestionType.essay.value
+        )
+        order = {"multiple_choice": 0, "true_false": 1, "short_answer": 2, "essay": 3}
+        assert [order[t] for t in types] == sorted(order[t] for t in types)
+        essay_rows = [r for r in rows if r.type == QuestionType.essay.value]
+        assert essay_rows and sum(c["weight"] for c in essay_rows[0].rubric) == 100
     take(signed_in, exam, right=False)
     with Session(engine) as db:
         assert db.scalars(select(MasteryStateRow)).one().weak is True
+
+
+def test_exam_returns_ai_unavailable_when_ai_is_disabled(signed_in: TestClient) -> None:
+    book_id, _ = make_book(signed_in)
+    with Session(engine) as db:
+        user = db.scalars(select(UserRow)).one()
+        user.ai_enabled = False
+        db.commit()
+    err = make_exam(signed_in, 503, source_book_ids=[book_id])["error"]
+    assert err["code"] == "AI_UNAVAILABLE"
 
 
 def test_a_whole_course_selected_assets_and_a_topic(signed_in: TestClient) -> None:
@@ -289,48 +328,53 @@ def test_mistakes_become_a_quiz_or_cards(signed_in: TestClient) -> None:
     assert signed_in.post(f"{API}/attempts/{clean['id']}/mistakes", json={}).status_code == 409
 
 
+def test_multi_statement_true_false_in_exam_and_cards(signed_in: TestClient) -> None:
+    book_id, _ = make_book(signed_in)
+    exam = make_exam(
+        signed_in,
+        source_book_ids=[book_id],
+        settings={"num_questions": 5, "types": ["true_false"]},
+    )
+    with Session(engine) as db:
+        rows = db.scalars(select(QuestionRow).where(QuestionRow.exam_id == exam["id"])).all()
+        multi = [r for r in rows if len(r.options or []) >= 2 and r.options != ["true", "false"]]
+        assert multi, "Stub exam batch should include multi-statement True/False questions"
+        q = multi[0]
+        assert len(q.correct_answer.split("|")) == len(q.options)
+
+    attempt = signed_in.post(f"{API}/exams/{exam['id']}/attempts", json={"mode": "practice"}).json()
+    # Submit a partial answer (flip first statement of multi-statement question)
+    parts = q.correct_answer.split("|")
+    partial = ["false" if parts[0] == "true" else "true", *parts[1:]]
+    signed_in.put(
+        f"{API}/attempts/{attempt['id']}/answers",
+        json={"question_id": q.id, "answer": "|".join(partial)},
+    )
+    res = signed_in.post(f"{API}/attempts/{attempt['id']}/submit").json()
+    graded = next(a for a in res["attempt"]["answers"] if a["question_id"] == q.id)
+    assert graded["credit"] == pytest.approx(0.75)
+
+    cards = signed_in.post(
+        f"{API}/attempts/{attempt['id']}/mistakes", json={"format": "flashcard"}
+    )
+    assert cards.status_code == 201, cards.text
+    card_texts = "\n".join(
+        c["front"] + " -> " + c["back"] for c in cards.json()["content"]["cards"]
+    )
+    assert "a)" in card_texts and "b)" in card_texts
+
+
 def test_source_why_and_new_question_work_without_a_file(signed_in: TestClient) -> None:
     book_id, asset_id = make_book(signed_in)
     exam = make_exam(signed_in, source_book_ids=[book_id])
     take(signed_in, exam, right=False)
     question = signed_in.get(f"{API}/exams/{exam['id']}/questions").json()[0]
     source = signed_in.get(f"{API}/questions/{question['id']}/source").json()
-    assert source["asset_id"] == asset_id and source["snippet"] in VI.replace("**", "")
+    assert source["asset_id"] == asset_id and source["snippet"]
     why = signed_in.post(f"{API}/questions/{question['id']}/why", json={"answer": "x"})
     assert why.status_code == 200 and why.json()["sentence"]
     new = signed_in.post(f"{API}/questions/{question['id']}/regenerate").json()
     assert new["text"] != question["text"] and new["status"] == "unverified"
-
-
-def test_ai_polish_is_kept_only_when_it_passes_the_checks(
-    signed_in: TestClient, monkeypatch
-) -> None:
-    class FakeAI:
-        def generate_json(self, system, prompt, schema):
-            import re
-
-            items = re.findall(r'<question id="(\d+)" type="\w+">(.*?)</question>', prompt, re.S)
-            first, *rest = [{"id": int(n), "text": text} for n, text in items]
-            first["text"] = f"Theo bài học, {first['text']}"
-            for item in rest:
-                item["text"] = "Một câu hoàn toàn khác"
-            return schema(questions=[first, *rest])
-
-        def answered_name(self) -> str:
-            return "fake"
-
-    monkeypatch.setattr("src.referee.service.ai_available", lambda user: True)
-    monkeypatch.setattr("src.referee.service._client", lambda db, user, tier: FakeAI())
-    monkeypatch.setattr("src.exams.from_books.needs_ai", lambda confidence: True)
-    monkeypatch.setattr("src.referee.service.needs_ai", lambda confidence, threshold=None: True)
-    book_id, _ = make_book(signed_in)
-    make_exam(signed_in, source_book_ids=[book_id])
-    with Session(engine) as db:
-        texts = db.scalars(select(QuestionRow.text)).all()
-        assert sum(text.startswith("Theo bài học, ") for text in texts) == 1
-        assert "Một câu hoàn toàn khác" not in texts
-        log = db.scalars(select(RefereeLogRow).where(RefereeLogRow.algorithm == "A07")).one()
-        assert log.outcome == "used_ai" and db.scalars(select(UserRow)).one()
 
 
 def test_other_students_books_are_not_found(signed_in: TestClient) -> None:
@@ -341,3 +385,158 @@ def test_other_students_books_are_not_found(signed_in: TestClient) -> None:
     assert other.post(f"{API}/auth/signup", json=body).status_code == 201
     make_exam(other, 404, source_book_ids=[book_id])
     make_exam(other, 404, source_asset_ids=[asset_id])
+
+
+def test_exam_keeps_single_language_throughout(signed_in: TestClient, monkeypatch) -> None:
+    from src.exams import checks, from_books
+    from src.models.schemas import ExamAiBatch, ExamAiDraft
+
+    en_with_vi_heading = (
+        "Stacks push and pop elements in last-in first-out order with constant time complexity "
+        "for insert and remove operations. Chương 1."
+    )
+    assert checks.dominant_language([en_with_vi_heading]) == "en"
+    assert checks.dominant_language([VI]) == "vi"
+
+    book_id, asset_id = make_book(signed_in)  # Vietnamese content even if UI lang is en
+    seen_headers: list[str] = []
+
+    class _MixedLLM:
+        def generate_json(self, system, user_prompt, schema):
+            seen_headers.append(user_prompt.splitlines()[:5])
+            questions = [
+                ExamAiDraft(
+                    type="multiple_choice",
+                    text="Leaked English question about stack operations?",
+                    options=["Top", "Bottom", "Middle", "None"],
+                    correct_answer="Top",
+                    explanation="Top of the stack is accessed first.",
+                    topic="Stack",
+                    asset_id=asset_id,
+                ),
+            ]
+            for i in range(6):
+                ans = f"Ngăn xếp xử lý theo LIFO ({i})"
+                questions.append(
+                    ExamAiDraft(
+                        type="multiple_choice",
+                        text=f"Cấu trúc dữ liệu ngăn xếp hoạt động như thế nào ({i})?",
+                        options=[
+                            ans,
+                            f"Theo nguyên tắc FIFO ({i})",
+                            f"Truy cập ngẫu nhiên chỉ số ({i})",
+                            f"Sắp xếp tự động ({i})",
+                        ],
+                        correct_answer=ans,
+                        explanation="Ngăn xếp lấy phần tử vào sau ra trước.",
+                        topic="Ngăn xếp",
+                        asset_id=asset_id,
+                    )
+                )
+            return ExamAiBatch(questions=questions)
+
+    monkeypatch.setattr(from_books, "_llm", lambda db, user: _MixedLLM())
+    exam = make_exam(
+        signed_in,
+        source_book_ids=[book_id],
+        settings={"num_questions": 5, "types": ["multiple_choice"]},
+    )
+    assert any("Target language: Vietnamese" in ln for hdr in seen_headers for ln in hdr)
+    with Session(engine) as db:
+        rows = db.scalars(select(QuestionRow).where(QuestionRow.exam_id == exam["id"])).all()
+        assert len(rows) == 5
+        assert all("Leaked English" not in r.text for r in rows)
+        assert all(
+            checks.question_matches_language(r.text, r.options, r.explanation, "vi") for r in rows
+        )
+
+
+def test_exercise_signal_avoids_false_positives_and_weights_volume() -> None:
+    from src.exams import checks
+
+    currency = "Chi phí $10 và giảm còn $5. Tổng hóa đơn là $1,250.50 mỗi tháng."
+    url_abbr = (
+        "Xem https://example.com/watch?v=abc&t=120&list=xyz để học.\n"
+        "CPU = Central Processing Unit\n"
+        "GDP = Gross Domestic Product\n"
+        "RAM = Random Access Memory\n"
+    )
+    prose_title_list = (
+        "1. Khái niệm cơ bản trong triết học.\n"
+        "2. Đặc điểm và vai trò trong đời sống.\n"
+        "3. Áp dụng thực tiễn qua ví dụ minh họa để tìm hiểu bản chất.\n"
+        "```\nfor example this is plain text\nreturn to earlier section\n```\n"
+    )
+    assert checks.exercise_signal(currency, "Kinh tế vi mô") < checks.EXERCISE_THRESHOLD
+    assert checks.exercise_signal(url_abbr, "Từ viết tắt") < checks.EXERCISE_THRESHOLD
+    assert (
+        checks.exercise_signal(prose_title_list, "Bài 1: Khái niệm cơ bản", "quiz")
+        < checks.EXERCISE_THRESHOLD
+    )
+
+    # Volume weighting: 2 short formula notes alongside a 2000-char lecture stay light, never heavy
+    mode, _ = checks.exercise_profile([(2000, 0.0), (150, 0.8), (150, 0.8)])
+    assert mode == "none"  # 300 / 2300 = 0.13 < 0.15
+    mode_light, _ = checks.exercise_profile([(600, 0.0), (200, 0.8), (200, 0.8)])
+    assert mode_light == "light_exercise"
+
+    # smart_excerpt retains intro context plus exercise blocks located at the end of a long lesson
+    long_doc = (
+        "# Chương 3: Mở đầu\n\nKhái niệm nền tảng cần nhớ trước khi giải bài.\n\n"
+        + "\n\n".join(f"Đoạn lý thuyết mở rộng thứ {i} giải thích thêm." for i in range(40))
+        + "\n\n## Bài tập cuối chương\n\n"
+        + "Bài tập 1: Tính $I = \\int_0^2 (3x^2 + 1)\\,dx = 10$ và giải $x^2 - 5x + 6 = 0$."
+    )
+    excerpt = checks.smart_excerpt(long_doc, 900)
+    assert "Khái niệm nền tảng" in excerpt and "\\int_0^2" in excerpt
+
+
+def test_exam_prioritizes_exercise_and_formula_materials(signed_in: TestClient) -> None:
+    from src.exams import checks
+
+    pure_theory = checks.exercise_signal(VI, "Chương 2: Lý thuyết")
+    math_ex = "\n".join(
+        [
+            "# Bài tập Tích phân & Đạo hàm",
+            "Bài tập 1: Tính $I = \\int_0^1 x^2 \\, dx = \\frac{1}{3}$ và giải $x^2 - 5x + 6 = 0$.",
+            "Bài tập 2: Chứng minh $e^x \\ge 1 + x$ bằng đạo hàm $f'(x) = e^x - 1$.",
+            "Bài tập 3: Tính giới hạn $\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$.",
+            "Bài tập 4: Tính đạo hàm của hàm hợp $y = \\ln(x^2 + 1)$ tại điểm $x = 1$.",
+            "Bài tập 5: Giải bất phương trình $\\log_2(x - 1) \\le 3$ và tìm tập nghiệm.",
+            "Bài tập 6: Rút gọn biểu thức lượng giác $P = \\sin^2 x + \\cos^2 x + 2\\tan^2 x$.",
+            "Bài tập 7: Tính tổng $S = \\sum_{k=1}^{n} k^2 = \\frac{n(n+1)(2n+1)}{6}$.",
+            "Bài tập 8: Xác định cực trị hàm số $f(x) = x^3 - 3x + 2$ trên đoạn $[0, 2]$.",
+        ]
+    )
+    assert pure_theory < checks.EXERCISE_THRESHOLD
+    assert checks.exercise_signal(math_ex, "Bài tập") >= checks.EXERCISE_THRESHOLD
+
+    book_id = signed_in.post(f"{API}/books", json={"name": "Giải tích 1"}).json()["id"]
+    theory_res = signed_in.post(
+        f"{API}/books/{book_id}/assets",
+        json={"title": "Lý thuyết cấu trúc", "content": {"format": "text", "markdown": VI}},
+    )
+    ex_res = signed_in.post(
+        f"{API}/books/{book_id}/assets",
+        json={
+            "title": "Bài tập công thức toán",
+            "content": {"format": "text", "markdown": math_ex},
+        },
+    )
+    assert theory_res.status_code == 201 and ex_res.status_code == 201
+    ex_asset_id = ex_res.json()["id"]
+
+    # Mixed book: keeps realistic type weights while skewing >=60% questions toward exercises
+    exam = make_exam(
+        signed_in,
+        source_book_ids=[book_id],
+        settings={
+            "num_questions": 10,
+            "types": ["multiple_choice", "true_false", "short_answer", "essay"],
+        },
+    )
+    with Session(engine) as db:
+        rows = db.scalars(select(QuestionRow).where(QuestionRow.exam_id == exam["id"])).all()
+        assert len(rows) == 10
+        ex_hits = sum(1 for r in rows if r.asset_id == ex_asset_id)
+        assert ex_hits >= 5
