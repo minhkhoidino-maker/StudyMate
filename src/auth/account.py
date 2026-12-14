@@ -7,10 +7,12 @@ import logging
 import zipfile
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from src.auth.mailer import send_password_changed_notice, send_reset_password_link
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.core.security import hash_password, hash_token, new_token, verify_password
@@ -61,39 +63,111 @@ RESET_MINUTES = 30  # ACC-05: link valid 30 min, single use
 
 
 def request_reset(db: Session, email: str) -> None:
-    """Create a single-use reset link; same outcome whether the email exists or not (ACC-05).
-
-    There is no mail server in the MVP: the link is written to the server log ("dev mailer").
+    """Create and deliver a single-use reset link; same outcome whether the email exists or not
+    (ACC-05). Uses SMTP when configured, otherwise logs the link in dev/test ("dev mailer").
     """
-    user = db.scalar(select(UserRow).where(func.lower(UserRow.email) == email.lower()))
-    if user is None:
+    user = db.scalar(select(UserRow).where(func.lower(UserRow.email) == email.strip().lower()))
+    if user is None or getattr(user, "is_demo", False) or user.email.endswith("@guest.example.com"):
         return
+
+    settings = get_settings()
+    smtp_enabled = bool(settings.SMTP_USER and settings.SMTP_PASSWORD)
+    if not smtp_enabled and settings.APP_ENV not in ("dev", "test"):
+        log.warning("SMTP is not configured")
+        return
+
+    user_id = user.id
+    recipient = user.email
     token = new_token()
-    db.add(
-        PasswordResetRow(
-            user_id=user.id,
-            token_hash=hash_token(token),
-            expires_at=utcnow() + timedelta(minutes=RESET_MINUTES),
+    token_hash = hash_token(token)
+    link = f"{settings.FRONTEND_ORIGIN.rstrip('/')}/reset-password?{urlencode({'token': token})}"
+
+    try:
+        db.execute(delete(PasswordResetRow).where(PasswordResetRow.user_id == user_id))
+        db.add(
+            PasswordResetRow(
+                user_id=user_id,
+                token_hash=token_hash,
+                expires_at=utcnow() + timedelta(minutes=RESET_MINUTES),
+                used=False,
+            )
         )
-    )
-    db.commit()
-    link = f"{get_settings().FRONTEND_ORIGIN}/reset-password?token={token}"
-    log.warning("Password reset link for user %s (valid %s min): %s", user.id, RESET_MINUTES, link)
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.warning("Unable to create password reset token")
+        return
+
+    try:
+        if smtp_enabled:
+            send_reset_password_link(recipient, link)
+        else:
+            log.warning(
+                "Password reset link for user %s (valid %s min): %s",
+                user_id,
+                RESET_MINUTES,
+                link,
+            )
+    except Exception:
+        log.warning("Unable to deliver password reset email")
+        try:
+            db.execute(
+                delete(PasswordResetRow).where(
+                    PasswordResetRow.user_id == user_id,
+                    PasswordResetRow.token_hash == token_hash,
+                    PasswordResetRow.used.is_(False),
+                )
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            log.warning("Unable to revoke undelivered reset token")
 
 
 def reset_password(db: Session, body: PasswordReset) -> None:
-    """Set a new password with a valid link; all sessions are signed out (ACC-05)."""
-    row = db.scalar(
-        select(PasswordResetRow).where(PasswordResetRow.token_hash == hash_token(body.token))
-    )
-    if row is None or row.used or row.expires_at <= utcnow():
-        raise AppError("INVALID_TOKEN", "This link is invalid or has expired", 400)
-    user = db.get(UserRow, row.user_id)
-    user.password_hash = hash_password(body.password)
-    user.failed_logins, user.locked_until = 0, None
-    row.used = True
-    db.execute(delete(AuthSessionRow).where(AuthSessionRow.user_id == user.id))
-    db.commit()
+    """Consume a single-use reset link, update the password, sign out all sessions, and send a
+    password-changed notification email when SMTP is enabled (ACC-05)."""
+    now = utcnow()
+    token_hash = hash_token(body.token)
+    try:
+        user_id = db.execute(
+            update(PasswordResetRow)
+            .where(
+                PasswordResetRow.token_hash == token_hash,
+                PasswordResetRow.used.is_(False),
+                PasswordResetRow.expires_at > now,
+            )
+            .values(used=True)
+            .returning(PasswordResetRow.user_id)
+        ).scalar_one_or_none()
+        if user_id is None:
+            raise AppError("INVALID_TOKEN", "This link is invalid or has expired", 400)
+        user = db.get(UserRow, user_id)
+        if user is None:
+            raise AppError("INVALID_TOKEN", "This link is invalid or has expired", 400)
+        recipient = user.email
+        user.password_hash = hash_password(body.password)
+        user.failed_logins, user.locked_until = 0, None
+        db.execute(delete(AuthSessionRow).where(AuthSessionRow.user_id == user.id))
+        db.execute(
+            delete(PasswordResetRow).where(
+                PasswordResetRow.user_id == user.id,
+                PasswordResetRow.token_hash != token_hash,
+            )
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    settings = get_settings()
+    if settings.SMTP_USER and settings.SMTP_PASSWORD:
+        try:
+            send_password_changed_notice(recipient)
+        except Exception:
+            log.warning("Unable to deliver password changed notice for user %s", user_id)
+    elif settings.APP_ENV in ("dev", "test"):
+        log.info("Password changed notice for user %s (%s)", user_id, recipient)
 
 
 # --- Email change (ACC-07) ---
@@ -110,6 +184,7 @@ def change_email(db: Session, user: UserRow, body: EmailChange) -> UserRow:
     if taken:
         raise AppError("EMAIL_TAKEN", "This email is already registered", 409)
     user.email = email
+    db.execute(delete(PasswordResetRow).where(PasswordResetRow.user_id == user.id))
     db.commit()
     return user
 
