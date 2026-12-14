@@ -1196,6 +1196,31 @@ def check_move(
     return None
 
 
+def check_manual_move(
+    moved: StudySession,
+    task: Task | WorkItem,
+    others: list[StudySession],
+    tz: tzinfo | None = None,
+) -> str | None:
+    """Allow manual drag/create at any hour; free-time/rest/buffer limits apply to the planner."""
+    tz = _tz(tz)
+    day = moved.on_date
+    start, end = _tod(moved.start), _tod(moved.end)
+    length = end - start
+    if start % GRID_MIN or end % GRID_MIN:
+        return "Sessions start and end on a 15-minute grid"
+    if not MIN_SESSION_MIN <= length <= MAX_SESSION_MIN:
+        return "A session lasts 30 to 120 minutes"
+    for s in others:
+        if s.id != moved.id and s.on_date == day and _tod(s.start) < end and start < _tod(s.end):
+            return "Overlaps another session"
+    if task.deadline is not None:  # a Book may have none
+        local_deadline = task.deadline.astimezone(tz)
+        if datetime.combine(day, moved.end) > local_deadline.replace(tzinfo=None):
+            return "After the task's deadline"
+    return None
+
+
 def minutes_between(start: time, end: time) -> int:
     """Length of a session in minutes (SCH-06 progress)."""
     return _tod(end) - _tod(start)
@@ -1241,20 +1266,20 @@ def shift_overlapping_sessions(
     now: datetime | None = None,
     tz: tzinfo | None = None,
     after_study_session: bool = True,
+    respect_algorithm_limits: bool = True,
 ) -> tuple[list[tuple[StudySession, time, time]] | None, str | None]:
     """Cascading shift for planned sessions displaced by resizing, moving, or new busy slots.
 
-    Finds the earliest valid slot on the same day for each displaced session, respecting
-    break_minutes between sessions, rest intervals, preferred windows, class buffers,
-    free time, grid rules, and deadlines. `tasks` holds tasks by id, and Books by session key.
-    Returns (updates, None) where updates is a list of (session, new_start, new_end),
-    or (None, failure_reason).
+    When `respect_algorithm_limits` is True, finds slots respecting break_minutes, rest intervals,
+    preferred windows, class buffers, free time, grid rules, and deadlines. When False (manual
+    calendar drag), allows shifting into any 15-minute slot up to 23:45 that does not overlap
+    other fixed sessions or exceed deadlines.
     """
     tz = _tz(tz)
     day = modified.on_date
     now_dt = now or datetime.now(tz)
     now_naive = now_dt.replace(tzinfo=None)
-    break_min = prefs.break_minutes if prefs else 10
+    break_min = (prefs.break_minutes if prefs else 10) if respect_algorithm_limits else 0
 
     def _is_fixed_session(s: StudySession) -> bool:
         is_past = datetime.combine(s.on_date, s.end) <= now_naive
@@ -1265,7 +1290,15 @@ def shift_overlapping_sessions(
         if _is_fixed_session(s):
             return None, "Cannot push a locked, completed, or past session"
 
-    day_free_intervals = day_free_timeline(day, now_dt, slots, prefs)
+    if respect_algorithm_limits:
+        day_free_intervals = day_free_timeline(day, now_dt, slots, prefs)
+    else:
+        start_floor = (
+            _ceil_grid(now_dt.hour * 60 + now_dt.minute) if day == now_dt.date() else 0
+        )
+        day_free_intervals = (
+            [(start_floor, DAY_MIN - GRID_MIN)] if start_floor < DAY_MIN - GRID_MIN else []
+        )
 
     # Movable planned sessions on `day` overlapping `modified` or at/after `modified.start`
     overlap_ids = {s.id for s in overlapping}

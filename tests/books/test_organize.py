@@ -297,4 +297,62 @@ def test_organize_preserves_custom_card_sizes_and_link_preview_guards_private_ip
         f"{API}/books/link-preview", params={"url": "http://127.0.0.1:8000/secret"}
     )
     assert priv.status_code == 200
+    assert priv.json()["title"] == ""
     assert priv.json()["description"] == "" and priv.json()["image"] == ""
+
+
+def test_link_preview_parses_late_head_and_first_paragraph(monkeypatch) -> None:
+    from src.books import link_preview
+
+    link_preview._CACHE.clear()
+    padding = "<!-- " + ("x" * 140_000) + " -->"
+    html = (
+        f"<html><head>{padding}"
+        '<meta property="og:title" content="Algorithms Lecture Notes">'
+        '<meta property="og:site_name" content="MIT OpenCourseWare">'
+        "</head><body>"
+        "<p>Short.</p>"
+        "<p>Comprehensive introduction to algorithms and data structures for students.</p>"
+        "</body></html>"
+    ).encode()
+
+    class _FakeResp:
+        def __init__(self, body: bytes) -> None:
+            self._body = body
+            self._pos = 0
+            self.headers = _FakeHeaders()
+
+        def geturl(self) -> str:
+            return "https://ocw.mit.edu/courses/6-006"
+
+        def read(self, n: int = -1) -> bytes:
+            if n < 0:
+                out = self._body[self._pos :]
+                self._pos = len(self._body)
+                return out
+            out = self._body[self._pos : self._pos + n]
+            self._pos += len(out)
+            return out
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> None:
+            return None
+
+    class _FakeHeaders(dict):
+        def get(self, key: str, default=None):
+            return "text/html; charset=utf-8" if key.lower() == "content-type" else default
+
+        def get_content_charset(self) -> str:
+            return "utf-8"
+
+    monkeypatch.setattr(link_preview, "_is_public_host", lambda _h: True)
+    monkeypatch.setattr(
+        link_preview.urllib.request, "urlopen", lambda req, timeout=5: _FakeResp(html)
+    )
+    res = link_preview.fetch_link_preview("https://ocw.mit.edu/courses/6-006")
+    assert res["title"] == "Algorithms Lecture Notes"
+    assert res["site_name"] == "MIT OpenCourseWare"
+    assert "Comprehensive introduction to algorithms" in res["description"]
+    link_preview._CACHE.clear()

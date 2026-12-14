@@ -350,3 +350,161 @@ def test_another_students_lecture_is_not_found(signed_in: TestClient, client: Te
     other.post(f"{API}/auth/signup", json=body)
     assert other.get(f"{API}/lectures/{view['lecture']['id']}").status_code == 404
     assert other.get(f"{API}/lectures").json() == []
+
+
+def test_lesson_supplement_rewrite_clears_notes_and_reset_returns_to_book(
+    signed_in: TestClient,
+) -> None:
+    _, _, view = _lecture(signed_in)
+    lesson = view["units"][0]["lessons"][0]
+    lid = lesson["id"]
+    assert lesson["content_markdown"] is None and lesson["ai_supplement_markdown"] is None
+
+    # 1. Add AI supplement without overwriting content_markdown (Book content stays primary)
+    sup = signed_in.post(f"{API}/lessons/{lid}/generate", json={"mode": "supplement"})
+    assert sup.status_code == 200, sup.text
+    sup_data = sup.json()
+    assert sup_data["content_markdown"] is None
+    assert sup_data["ai_supplement_markdown"]
+
+    # Highlight-to-explain works on the AI supplement text even when content_markdown is None
+    sup_line = sup_data["ai_supplement_markdown"].splitlines()[0].lstrip("# ").strip()[:40]
+    if sup_line:
+        ex = signed_in.post(f"{API}/lessons/{lid}/explain", json={"selection": sup_line})
+        assert ex.status_code == 200, ex.text
+        assert len(ex.json()["ai_notes"]) == 1
+
+    # 2. Force-rewrite whole lesson replaces content_markdown AND clears existing highlight notes
+    rewritten = signed_in.post(
+        f"{API}/lessons/{lid}/generate", json={"force": True, "mode": "rewrite"}
+    )
+    assert rewritten.status_code == 200, rewritten.text
+    rw_data = rewritten.json()
+    assert rw_data["content_markdown"] and rw_data["ai_notes"] == []
+    assert rw_data["ai_supplement_markdown"] == sup_data["ai_supplement_markdown"]
+
+    # 3. Reset supplement keeps rewrite; reset rewrite clears content_markdown + notes back to Book
+    ex2 = signed_in.post(
+        f"{API}/lessons/{lid}/explain",
+        json={"selection": rw_data["content_markdown"].splitlines()[0].lstrip("# ").strip()[:40]},
+    )
+    assert ex2.status_code == 200 and len(ex2.json()["ai_notes"]) == 1
+
+    del_sup = signed_in.delete(f"{API}/lessons/{lid}/generated", params={"part": "supplement"})
+    assert del_sup.status_code == 200
+    assert del_sup.json()["ai_supplement_markdown"] is None
+    assert del_sup.json()["content_markdown"] == rw_data["content_markdown"]
+
+    del_rw = signed_in.delete(f"{API}/lessons/{lid}/generated", params={"part": "rewrite"})
+    assert del_rw.status_code == 200
+    assert del_rw.json()["content_markdown"] is None
+    assert del_rw.json()["ai_notes"] == []
+
+
+def test_manual_lecture_creation_no_ai_text_cards_only(signed_in: TestClient) -> None:
+    from src.books.ai_build import ON_DEMAND_MARKER
+
+    course = _course(signed_in, "MNL")
+    book = _book(signed_in, course, name="Manual Book")
+    t1 = _asset(signed_in, book, "Intro Note", "First written note.")
+    t2 = _asset(signed_in, book, "AI Skeleton Card", ON_DEMAND_MARKER)
+    # Non-text cards must be skipped when creating without AI
+    signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={
+            "title": "Links Card",
+            "content": {"format": "links", "links": [{"title": "Ref", "url": "https://x.com"}]},
+        },
+    )
+    signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={
+            "title": "Quiz Card",
+            "content": {"format": "quiz", "questions": []},
+        },
+    )
+    empty_book = _book(signed_in, course, name="Zero Text Book")
+
+    with Session(engine) as db:
+        user = db.query(UserRow).one()
+        user.ai_enabled = False
+        db.commit()
+
+    res = signed_in.post(f"{API}/lectures", json={"book_ids": [book], "use_ai": False})
+    assert res.status_code == 201, res.text
+    view = res.json()
+    assert view["lecture"]["ai_structured"] is False
+    assert len(view["units"]) == 1
+    lessons = view["units"][0]["lessons"]
+    assert [ls["title"] for ls in lessons] == ["Intro Note", "AI Skeleton Card"]
+    assert _order(view) == [t1, t2]
+
+    # Empty book (0 text cards) is still allowed when creating manually
+    empty_res = signed_in.post(
+        f"{API}/lectures", json={"book_ids": [empty_book], "use_ai": False}
+    )
+    assert empty_res.status_code == 201, empty_res.text
+    empty_view = empty_res.json()
+    assert len(empty_view["units"]) == 1
+    assert empty_view["units"][0]["lessons"] == []
+    quiz_empty = signed_in.post(f"{API}/units/{empty_view['units'][0]['unit']['id']}/quiz")
+    assert quiz_empty.status_code == 422
+    assert quiz_empty.json()["error"]["code"] == "NOT_ENOUGH_CONTENT"
+
+
+def test_manual_units_move_lessons_and_sync_no_ai(signed_in: TestClient) -> None:
+    course = _course(signed_in, "GRP")
+    book = _book(signed_in, course, name="Grouped Book")
+    a1 = _asset(signed_in, book, "Topic A", "Body A")
+    a2 = _asset(signed_in, book, "Topic B", "Body B")
+
+    with Session(engine) as db:
+        user = db.query(UserRow).one()
+        user.ai_enabled = False
+        db.commit()
+
+    created = signed_in.post(f"{API}/lectures", json={"book_ids": [book], "use_ai": False})
+    assert created.status_code == 201, created.text
+    view = created.json()
+    lec_id = view["lecture"]["id"]
+    l1_id = view["units"][0]["lessons"][0]["id"]
+    l2_id = view["units"][0]["lessons"][1]["id"]
+
+    # Create second manual group and rename it
+    add_u = signed_in.post(f"{API}/lectures/{lec_id}/units", json={"title": "Group Two"})
+    assert add_u.status_code == 201, add_u.text
+    u2_id = add_u.json()["units"][1]["unit"]["id"]
+
+    ren = signed_in.patch(f"{API}/units/{u2_id}", json={"title": "Practice Group"})
+    assert ren.status_code == 200
+    assert ren.json()["units"][1]["unit"]["title"] == "Practice Group"
+
+    # Move Topic A into Group Two and add Topic C to the Book, then manual rebuild without AI
+    mv = signed_in.patch(f"{API}/lessons/{l1_id}", json={"unit_id": u2_id})
+    assert mv.status_code == 200, mv.text
+
+    a3 = _asset(signed_in, book, "Topic C", "Body C")
+    rebuilt = signed_in.post(f"{API}/lectures/{lec_id}/rebuild")
+    assert rebuilt.status_code == 200, rebuilt.text
+    rb_view = rebuilt.json()
+    assert len(rb_view["units"]) == 2
+    assert rb_view["units"][0]["lessons"][0]["id"] == l2_id
+    assert [ls["title"] for ls in rb_view["units"][0]["lessons"]] == ["Topic B", "Topic C"]
+    assert [ls["title"] for ls in rb_view["units"][1]["lessons"]] == ["Topic A"]
+    assert sorted(_order(rb_view)) == sorted([a1, a2, a3])
+
+    # Reorder Topic C before Topic B within the first group without AI
+    c_id = rb_view["units"][0]["lessons"][1]["id"]
+    reordered = signed_in.patch(f"{API}/lessons/{c_id}", json={"position": 0})
+    assert reordered.status_code == 200, reordered.text
+    after_order = signed_in.get(f"{API}/lectures/{lec_id}").json()
+    assert [ls["title"] for ls in after_order["units"][0]["lessons"]] == ["Topic C", "Topic B"]
+
+    # Delete Group Two -> Topic A moves back into first remaining group
+    deleted = signed_in.delete(f"{API}/units/{u2_id}")
+    assert deleted.status_code == 200, deleted.text
+    del_view = deleted.json()
+    assert len(del_view["units"]) == 1
+    assert len(del_view["units"][0]["lessons"]) == 3
+
+

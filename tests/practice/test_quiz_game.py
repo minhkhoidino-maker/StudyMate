@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from src.db import engine
-from src.models.schemas import CardState
+from src.models.schemas import CardState, QuizGameBatch, QuizGameDraft
 from src.models.tables import (
     QuestionRow,
     QuizSessionRow,
@@ -379,3 +379,252 @@ def test_creating_lecture_pregenerates_quiz_and_ready_endpoint_reports_cached(
     assert after.json()["ready"] is True
     assert after.json()["count"] >= 1
     assert after.json()["generating"] is False
+
+
+def test_quiz_game_supports_multi_statement_true_false(signed_in: TestClient, monkeypatch) -> None:
+    from src.practice import quiz
+
+    book = _book(signed_in)
+
+    class _MultiTfLLM:
+        def generate_json(self, system, user_prompt, schema):
+            return QuizGameBatch(
+                questions=[
+                    QuizGameDraft(
+                        type="true_false",
+                        text="Evaluate each statement about invertible matrices:",
+                        options=[
+                            "A square matrix is invertible when det(A) != 0.",
+                            "All rectangular matrices have an inverse.",
+                            "An invertible matrix has full rank.",
+                            "det(A) = 0 guarantees a unique solution to Ax = b.",
+                        ],
+                        correct_answer="true|false|true|false",
+                        explanation="Invertibility holds iff det(A) != 0 and full rank.",
+                    ),
+                    QuizGameDraft(
+                        type="true_false",
+                        text="Evaluate each statement about transpose and identity matrices:",
+                        options=[
+                            "For any matrix A, (A^T)^T equals A.",
+                            "The identity matrix has determinant equal to 0.",
+                            "If A is invertible, then A^T is also invertible.",
+                            "Matrix multiplication is always commutative.",
+                        ],
+                        correct_answer="true|false|true|false",
+                        explanation="Transpose twice gives A and det(I) = 1.",
+                    ),
+                ]
+            )
+
+    monkeypatch.setattr(quiz, "_llm", lambda db, user: _MultiTfLLM())
+    started = signed_in.post(f"{API}/quiz", json={"mode": "one_book", "book_id": book})
+    assert started.status_code == 201, started.text
+    view = started.json()
+    sess_id = view["session"]["id"]
+    qid1 = view["question"]["id"]
+    assert len(view["question"]["options"]) == 4
+
+    partial = signed_in.post(
+        f"{API}/quiz/sessions/{sess_id}/answer",
+        json={"question_id": qid1, "answer": "true|true|true|false", "certainty": "sure"},
+    )
+    assert partial.status_code == 200, partial.text
+    assert partial.json()["correct"] is False
+    assert partial.json()["correct_answer"] == "true|false|true|false"
+
+    view2 = signed_in.get(f"{API}/quiz/sessions/{sess_id}").json()
+    exact = signed_in.post(
+        f"{API}/quiz/sessions/{sess_id}/answer",
+        json={
+            "question_id": view2["question"]["id"],
+            "answer": "true|false|true|false",
+            "certainty": "sure",
+        },
+    )
+    assert exact.status_code == 200, exact.text
+    assert exact.json()["correct"] is True
+
+
+def test_quiz_game_keeps_single_language_throughout(signed_in: TestClient, monkeypatch) -> None:
+    from src.exams import checks
+    from src.models.tables import AssetRow
+    from src.practice import quiz
+
+    book = _book(signed_in)  # English flashcards
+    with Session(engine) as db:
+        asset_id = db.query(AssetRow.id).filter(AssetRow.book_id == book).scalar()
+        # Pre-seed a stray Vietnamese cached question that should be filtered out
+        db.add(
+            QuestionRow(
+                exam_id=None,
+                asset_id=asset_id,
+                book_id=book,
+                position=0,
+                type="true_false",
+                text="Câu tiếng Việt lạc vào đề tiếng Anh.",
+                options=["true", "false"],
+                correct_answer="true",
+                explanation="Giải thích bằng tiếng Việt.",
+                topic="Sinh học",
+                by_ai=True,
+                status="verified",
+            )
+        )
+        db.commit()
+
+    seen_prompts: list[str] = []
+
+    class _MixedQuizLLM:
+        def generate_json(self, system, user_prompt, schema):
+            seen_prompts.append(user_prompt)
+            return QuizGameBatch(
+                questions=[
+                    QuizGameDraft(
+                        type="true_false",
+                        text="Câu tiếng Việt phát sinh nhầm từ AI.",
+                        options=["true", "false"],
+                        correct_answer="false",
+                        explanation="Giải thích tiếng Việt.",
+                    ),
+                    QuizGameDraft(
+                        type="multiple_choice",
+                        text="Which statement accurately matches the biology flashcards?",
+                        options=[
+                            "Biological term pairs map terms to meanings",
+                            "Mitochondria never generate ATP",
+                            "Cells contain no membranes",
+                            "DNA is absent from eukaryotes",
+                        ],
+                        correct_answer="Biological term pairs map terms to meanings",
+                        explanation="Flashcards align concepts with definitions.",
+                    ),
+                ]
+            )
+
+    monkeypatch.setattr(quiz, "_llm", lambda db, user: _MixedQuizLLM())
+    started = signed_in.post(f"{API}/quiz", json={"mode": "one_book", "book_id": book})
+    assert started.status_code == 201, started.text
+    assert seen_prompts and "Target language: English" in seen_prompts[0]
+    qids = started.json()["session"]["question_ids"]
+    with Session(engine) as db:
+        rows = [db.get(QuestionRow, qid) for qid in qids]
+        assert len(rows) == 1
+        assert rows[0].text == "Which statement accurately matches the biology flashcards?"
+        assert all(
+            checks.question_matches_language(r.text, r.options, r.explanation, "en") for r in rows
+        )
+
+
+def test_quiz_game_prioritizes_exercise_and_formula_sources(signed_in: TestClient) -> None:
+    course = signed_in.post(f"{API}/courses", json={"code": "CALC", "name": "Calc"}).json()["id"]
+    book = signed_in.post(f"{API}/books", json={"name": "Derivatives", "course_id": course}).json()[
+        "id"
+    ]
+    theory_md = "\n".join(
+        [
+            "Continuity means small changes in input cause small changes in output values.",
+            "A function continuous on a closed interval always achieves its extreme values.",
+            "Differentiability at a point implies continuity at that point rigorously.",
+            "Tangent lines approximate smooth curves locally near the point of tangency.",
+            "Mean value theorem guarantees an interior slope equals average secant slope.",
+            "Rolle theorem handles zero-slope extrema inside symmetric closed intervals.",
+            "Intermediate value property guarantees crossing every intermediate height value.",
+            "Monotonic functions on open intervals have one-sided limits everywhere cleanly.",
+            "Uniform continuity binds delta globally across the entire bounded domain.",
+            "Concavity tracks the sign of the second derivative across smooth intervals.",
+            "Inflection points mark where curvature transitions between upward and downward.",
+            "Asymptotes capture limiting boundary behavior as variables grow large freely.",
+        ]
+    )
+    ex_md = "\n".join(
+        [
+            "# Practice Problems & Formulas",
+            "Problem 1: Compute the derivative of $f(x) = x^3 + 2x$ so $f'(x) = 3x^2 + 2$.",
+            "Problem 2: Solve $\\int_0^1 2x\\,dx = 1$ using the fundamental theorem.",
+            "Problem 3: Evaluate $\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$ and check continuity.",
+            "Problem 4: Find the critical points of $g(x) = x^2 - 4x + 3$.",
+            "Example 5: Calculate the tangent slope at $x = 2$ for $y = x^2$.",
+            "Exercise 6: Solve $e^{2x} - 5e^x + 6 = 0$ for all real roots $x$.",
+            "Exercise 7: Compute $\\frac{d}{dx}(\\ln(x^2 + 1)) = \\frac{2x}{x^2 + 1}$.",
+            "Problem 8: Evaluate $\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}$ by induction.",
+            "Problem 9: Compute the definite integral $\\int_0^{\\pi} \\sin(x)\\,dx = 2$.",
+            "Exercise 10: Solve the optimization problem minimizing $S(x) = x + \\frac{4}{x}$.",
+            "Example 11: Evaluate $\\frac{d}{dx}(\\sin(3x)) = 3\\cos(3x)$ using chain rule.",
+            "Problem 12: Calculate the arc length factor $\\sqrt{1 + (f'(x))^2}$ for lines.",
+        ]
+    )
+    r1 = signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={"title": "Continuity Notes", "content": {"format": "text", "markdown": theory_md}},
+    )
+    r2 = signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={"title": "Formula Practice Set", "content": {"format": "text", "markdown": ex_md}},
+    )
+    assert r1.status_code == 201 and r2.status_code == 201
+    ex_asset_id = r2.json()["id"]
+
+    started = signed_in.post(f"{API}/quiz", json={"mode": "one_book", "book_id": book})
+    assert started.status_code == 201, started.text
+    qids = started.json()["session"]["question_ids"]
+    with Session(engine) as db:
+        rows = [db.get(QuestionRow, qid) for qid in qids]
+        assert len(rows) >= 4
+        ex_hits = sum(1 for r in rows if r.asset_id == ex_asset_id)
+        assert ex_hits >= round(len(rows) * 0.5)
+
+
+def test_quiz_sources_do_not_misclassify_theory_lesson_assets(signed_in: TestClient) -> None:
+    from src.models.tables import AssetRow, LectureLessonRow, LectureRow, LectureUnitRow
+    from src.practice import quiz
+
+    course = signed_in.post(f"{API}/courses", json={"code": "PHL", "name": "Philosophy"}).json()[
+        "id"
+    ]
+    book = signed_in.post(f"{API}/books", json={"name": "Foundations", "course_id": course}).json()[
+        "id"
+    ]
+    theory_prose = "\n".join(
+        [
+            "1. Khái niệm tồn tại và ý thức trong triết học.",
+            "2. Xem https://example.com/study?v=123&page=2 và giá sách $15.",
+            "3. CPU = Central Processing Unit (ví dụ viết tắt không phải toán).",
+        ]
+    )
+    math_prose = (
+        "Bài tập 1: Tính $I = \\int_0^1 x^2 \\, dx = \\frac{1}{3}$ và giải $x^2 - 4 = 0$."
+    )
+    th_id = signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={
+            "title": "Bài 1: Khái niệm cơ bản",
+            "content": {"format": "text", "markdown": theory_prose},
+        },
+    ).json()["id"]
+    ex_id = signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={"title": "Bài tập công thức", "content": {"format": "text", "markdown": math_prose}},
+    ).json()["id"]
+
+    with Session(engine) as db:
+        lec = LectureRow(user_id=1, course_id=course, book_ids=[book], title="L1")
+        db.add(lec)
+        db.flush()
+        unit = LectureUnitRow(lecture_id=lec.id, position=0, title="U1")
+        db.add(unit)
+        db.flush()
+        db.add(
+            LectureLessonRow(
+                lecture_id=lec.id,
+                unit_id=unit.id,
+                position=0,
+                title="Bài giảng tổng hợp",
+                asset_ids=[th_id, ex_id],
+                content_markdown=f"{theory_prose}\n\n{math_prose}",
+            )
+        )
+        db.commit()
+        assets = db.query(AssetRow).filter(AssetRow.id.in_([th_id, ex_id])).all()
+        _, _, ex_aids = quiz._quiz_sources(db, assets, lec.id)
+        assert ex_id in ex_aids and th_id not in ex_aids

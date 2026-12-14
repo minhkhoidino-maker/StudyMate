@@ -664,19 +664,20 @@
     if (!key) return null;
     if (_linkPreviews.has(key)) {
       const hit = _linkPreviews.get(key);
-      return hit === 'pending' ? null : hit;
+      return hit === 'pending' ? { _pending: true, url: key, domain: '', title: '', description: '', image: '', favicon: '' } : hit;
     }
     _linkPreviews.set(key, 'pending');
     api
       .get('/books/link-preview?url=' + encodeURIComponent(key))
       .then((res) => {
-        _linkPreviews.set(key, res || { url: key, domain: '', title: key, description: '', image: '', favicon: '' });
+        _linkPreviews.set(key, res || { url: key, domain: '', title: '', description: '', image: '', favicon: '' });
         rerender();
       })
       .catch(() => {
-        _linkPreviews.set(key, { url: key, domain: '', title: key, description: '', image: '', favicon: '' });
+        _linkPreviews.set(key, { url: key, domain: '', title: '', description: '', image: '', favicon: '' });
+        rerender();
       });
-    return null;
+    return { _pending: true, url: key, domain: '', title: '', description: '', image: '', favicon: '' };
   };
 
   /** "Organize" (A02): the server adds arrows from the content, groups and places the assets;
@@ -1204,8 +1205,16 @@
     all.forEach((m) => missionSnap.set(m.id, m.status));
 
     const dayOf = (dateStr) => Math.round((new Date(dateStr + 'T00:00:00') - mon) / 86400000);
+    const schMod = window.SM_MODULES && window.SM_MODULES.schedule;
+    const lockedMap = schMod && schMod.ui && schMod.ui.lockedSessions ? schMod.ui.lockedSessions : null;
+    if (lockedMap) {
+      Object.keys(lockedMap).forEach((k) => {
+        if (k.startsWith('ses-')) delete lockedMap[k];
+      });
+    }
     const events = [];
     sessions.forEach((s) => {
+      if (lockedMap) lockedMap['ses-' + s.id] = !!s.locked;
       const day = dayOf(s.on_date);
       if (day < 0 || day > 6) return;
       const m = all.find((x) => x.id === sid(s.id));
@@ -1213,6 +1222,7 @@
       events.push({
         id: 'ses-' + s.id,
         _sid: s.id,
+        locked: !!s.locked,
         day,
         start,
         dur: Math.max(0.25, hours(s.end) - start),
@@ -1258,10 +1268,15 @@
         events.push({
           id: 'slot-' + s.id,
           _slotId: s.id,
+          _slotKind: s.kind,
+          _courseId: s.course_id != null ? courseSid(s.course_id) : '',
+          _label: s.label || '',
+          _weekday: s.weekday,
+          _onDate: s.on_date || '',
           day,
           start,
           dur: Math.max(0.25, hours(s.end) - start),
-          kind: 'class',
+          kind: s.kind === 'busy' ? 'busy' : 'class',
           courseId: course ? course.id : null,
           title: s.kind === 'busy' ? s.label || tr('Busy', 'Bận') : course ? course.name : tr('Class', 'Lớp học'),
           room: s.kind === 'class' ? s.label || '' : '',
@@ -1408,7 +1423,6 @@
   const Q_TYPE_OUT = {
     MCQ: 'multiple_choice',
     'True/False': 'true_false',
-    Cloze: 'fill_blank',
     'Short Answer': 'short_answer',
     'Essay w/ Rubric': 'essay',
   };
@@ -1416,11 +1430,28 @@
   Object.keys(Q_TYPE_OUT).forEach((k) => (Q_TYPE_IN[Q_TYPE_OUT[k]] = k));
   const CERTAINTY = { sure: 'sure', 'not-sure': 'not_sure', 'dont-know': 'dont_know' };
 
+  function isSingleTfValues(values) {
+    return (
+      !values.length ||
+      (values.length === 2 &&
+        /^true$/i.test(String(values[0] || '').trim()) &&
+        /^false$/i.test(String(values[1] || '').trim()))
+    );
+  }
+
+  function formatTfVal(val) {
+    if (/^t/i.test(String(val || '').trim())) return tr('True', 'Đúng');
+    if (/^f/i.test(String(val || '').trim())) return tr('False', 'Sai');
+    return '—';
+  }
+
   function examQuestion(q, exam) {
     const type = Q_TYPE_IN[q.type] || 'Short Answer';
-    const values = q.options || [];
+    const rawValues = Array.isArray(q.options) ? q.options : [];
     const tf = q.type === 'true_false';
-    const choice = tf || q.type === 'multiple_choice';
+    const multiTf = tf && !isSingleTfValues(rawValues);
+    const values = tf && !rawValues.length ? ['true', 'false'] : rawValues;
+    const choice = (tf && !multiTf) || q.type === 'multiple_choice';
     const books = SM().state.books || [];
     const book = books.find((b) => b.id === sid(q.book_id)) || books.find((b) => (exam.source_book_ids || []).map(sid).includes(b.id));
     const course = (SM().state.courses || []).find((c) => c.id === courseSid(exam.course_id));
@@ -1428,6 +1459,8 @@
       id: sid(q.id),
       _qid: q.id,
       type,
+      multiTf,
+      statements: multiTf ? values.slice() : undefined,
       difficulty: (exam.settings.difficulty || 'medium').replace(/^./, (x) => x.toUpperCase()),
       topic: q.topic || '',
       isWeakTopic: false,
@@ -1437,9 +1470,10 @@
       assetTitle: q.topic || '',
       sourcePassage: '',
       prompt: q.text,
-      options: tf ? values.map((v) => (/^t/i.test(v) ? tr('True', 'Đúng') : tr('False', 'Sai'))) : choice ? values : undefined,
+      options: tf && !multiTf ? values.map((v) => (/^t/i.test(v) ? tr('True', 'Đúng') : tr('False', 'Sai'))) : choice ? values : undefined,
       _values: values,
       correctIndex: choice ? -1 : undefined,
+      correctParts: multiTf ? [] : undefined,
       acceptedKeywords: [],
       modelAnswer: '',
       explanation: '',
@@ -1479,30 +1513,32 @@
     try {
       exam = await api.post('/exams', body);
     } catch (err) {
-      if (err.code !== 'NOT_ENOUGH_CONTENT') throw err;
-      // A short Book gives few questions of one type: try every type the rules can write (A07)
-      const rules = ['multiple_choice', 'true_false', 'fill_blank'];
-      const more = rules.filter((x) => !body.settings.types.includes(x));
-      let again = err;
-      if (more.length) {
-        try {
-          exam = await api.post('/exams', Object.assign({}, body, { settings: Object.assign({}, body.settings, { types: body.settings.types.concat(more) }) }));
-          toast(tr('Few questions of the chosen types, so other types were added.', 'Nguồn chỉ đủ ít câu theo dạng đã chọn, nên StudyMate thêm các dạng câu khác.'), false);
-        } catch (err2) {
-          again = err2;
-        }
-      }
-      if (!exam) {
-        const d = again.details || {};
-        const n = d.questions != null ? d.questions : 0;
-        const need = d.needed || 5;
+      if (err.code === 'AI_UNAVAILABLE') {
+        const reason = err.details && err.details.reason;
         throw new Error(
-          again.code === 'NOT_ENOUGH_CONTENT'
-            ? tr('These sources only have enough content for ' + n + ' question(s); an exam needs at least ' + need + '. Add more text to the Book, pick more Books, or choose the whole course.',
-                'Nguồn này mới đủ nội dung cho ' + n + ' câu, mà một đề cần ít nhất ' + need + ' câu. Hãy thêm nội dung vào Sổ, chọn thêm Sổ, hoặc chọn Toàn khóa học.')
-            : again.message
+          reason === 'disabled'
+            ? tr(
+                'AI is turned off. Turn on AI in Settings to generate an exam from your study materials.',
+                'AI đang tắt. Hãy bật AI trong Cài đặt để tạo đề kiểm tra từ tài liệu của bạn.'
+              )
+            : tr(
+                'AI could not generate questions right now. Please try again in a moment.',
+                'AI tạm thời không tạo được câu hỏi. Vui lòng thử lại sau giây lát.'
+              )
         );
       }
+      if (err.code === 'NOT_ENOUGH_CONTENT') {
+        const d = err.details || {};
+        const n = d.words != null ? d.words : 0;
+        const need = d.needed || 40;
+        throw new Error(
+          tr(
+            'These sources only have ' + n + ' words (at least ' + need + ' needed). Add more text to the Book, pick more Books, or choose the whole course.',
+            'Nguồn này mới có ' + n + ' từ (cần ít nhất ' + need + ' từ). Hãy thêm nội dung vào Sổ, chọn thêm Sổ, hoặc chọn Toàn khóa học.'
+          )
+        );
+      }
+      throw err;
     }
     await api.post('/exams/' + exam.id + '/publish');
     const attempt = await api.post('/exams/' + exam.id + '/attempts', {});
@@ -1533,8 +1569,15 @@
       const certainty = a.certainty || 'dont-know';
       let answer = '';
       if (certainty !== 'dont-know') {
-        if (q.type === 'MCQ' || q.type === 'True/False') answer = typeof a.value === 'number' && q._values[a.value] != null ? q._values[a.value] : '';
-        else answer = String(a.value || '') + (a.handwrittenPhoto && a.ocrText ? ' ' + a.ocrText : '');
+        if (q.multiTf) {
+          const picked = Array.isArray(a.value) ? a.value : [];
+          const normalized = (q.statements || []).map((_, i) => (picked[i] === 'true' || picked[i] === 'false' ? picked[i] : ''));
+          answer = normalized.some(Boolean) ? normalized.join('|') : '';
+        } else if (q.type === 'MCQ' || q.type === 'True/False') {
+          answer = typeof a.value === 'number' && q._values[a.value] != null ? q._values[a.value] : '';
+        } else {
+          answer = String(a.value || '') + (a.handwrittenPhoto && a.ocrText ? ' ' + a.ocrText : '');
+        }
       }
       await api.put('/attempts/' + ex._attemptId + '/answers', {
         question_id: q._qid,
@@ -1549,8 +1592,14 @@
       const a = answers.get(q._qid) || {};
       const f = full.get(q._qid) || {};
       const local = ex.answers[q.id] || {};
-      if (q.options) q.correctIndex = (q._values || []).findIndex((v) => String(v).toLowerCase() === String(f.correct_answer || '').toLowerCase());
-      q.modelAnswer = f.correct_answer || '';
+      if (q.multiTf) {
+        const expectedParts = String(f.correct_answer || '').toLowerCase().split('|').map((s) => s.trim());
+        q.correctParts = expectedParts;
+        q.modelAnswer = (q.statements || []).map((_, i) => String.fromCharCode(97 + i) + ') ' + formatTfVal(expectedParts[i])).join(' · ');
+      } else {
+        if (q.options) q.correctIndex = (q._values || []).findIndex((v) => String(v).toLowerCase() === String(f.correct_answer || '').toLowerCase());
+        q.modelAnswer = f.correct_answer || '';
+      }
       q.acceptedKeywords = String(f.correct_answer || '').toLowerCase().split('|');
       q.explanation = f.explanation || '';
       q.rubric = (f.rubric || []).map((r) => ({ label: r.name, weight: r.weight, keywords: [] }));
@@ -1559,7 +1608,14 @@
       let status = credit >= 0.999 ? 'correct' : credit > 0 ? 'partial' : 'wrong';
       if (certainty === 'dont-know') status = 'dont-know';
       let shown = a.answer || '';
-      if (q.type === 'MCQ' || q.type === 'True/False') shown = typeof local.value === 'number' ? q.options[local.value] || '' : '';
+      if (q.multiTf) {
+        const localParts = Array.isArray(local.value) ? local.value : [];
+        shown = localParts.some(Boolean)
+          ? (q.statements || []).map((_, i) => String.fromCharCode(97 + i) + ') ' + formatTfVal(localParts[i])).join(' · ')
+          : '';
+      } else if (q.type === 'MCQ' || q.type === 'True/False') {
+        shown = typeof local.value === 'number' ? q.options[local.value] || '' : '';
+      }
       return {
         q,
         certainty,
@@ -1611,7 +1667,7 @@
       pushedAssetTitle,
       pushedMissionTitle: weakTopic ? tr('Review Weak Topic: ', 'Ôn phần yếu: ') + weakTopic : null,
       reviewed,
-      completedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      completedAt: String(new Date().getHours()).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0'),
     };
   };
 
@@ -1634,12 +1690,17 @@
     const books = SM().state.books || [];
     const book = q ? books.find((b) => b.id === sid(q.book_id)) : null;
     const course = book ? (SM().state.courses || []).find((c) => c.id === book.courseId) : null;
-    const values = (q && q.options) || [];
+    const rawValues = (q && q.options) || [];
     const tf = q && q.type === 'true_false';
+    const multiTf = tf && !isSingleTfValues(rawValues);
+    const values = tf && !rawValues.length ? ['true', 'false'] : rawValues;
     const asset = book && q ? (book.assets || []).find((a) => a.id === sid(q.asset_id)) : null;
     return {
       id: q ? 'qz-' + q.id : 'qz-wait',
       _qid: q ? q.id : null,
+      type: q ? q.type : 'multiple_choice',
+      multiTf,
+      statements: multiTf ? values.slice() : undefined,
       bookId: book ? book.id : null,
       bookName: book ? book.title : '',
       courseId: book ? book.courseId : null,
@@ -1647,9 +1708,10 @@
       assetTitle: asset ? asset.title : '',
       passage: '',
       prompt: q ? q.text : tr('Preparing questions…', 'Đang chuẩn bị câu hỏi…'),
-      options: tf ? values.map((v) => (/^t/i.test(v) ? tr('True', 'Đúng') : tr('False', 'Sai'))) : values,
+      options: tf && !multiTf ? values.map((v) => (/^t/i.test(v) ? tr('True', 'Đúng') : tr('False', 'Sai'))) : values,
       _values: values,
       correctIndex: -1,
+      correctParts: multiTf ? [] : undefined,
     };
   }
 
@@ -1691,13 +1753,24 @@
 
   /** Check one answer; the server grades it and gives the stars. */
   api.quizAnswer = async function (q, optIndex, certainty) {
-    const answer = certainty === 'dont-know' || optIndex == null ? '' : q._values[optIndex] != null ? q._values[optIndex] : '';
+    let answer = '';
+    if (certainty !== 'dont-know' && optIndex != null) {
+      if (q.multiTf && Array.isArray(optIndex)) {
+        answer = (q.statements || []).map((_, i) => (optIndex[i] === 'true' || optIndex[i] === 'false' ? optIndex[i] : '')).join('|');
+      } else {
+        answer = q._values[optIndex] != null ? q._values[optIndex] : '';
+      }
+    }
     const fb = await api.post('/quiz/sessions/' + api._quiz.sessionId + '/answer', {
       question_id: q._qid,
       answer,
       certainty: CERTAINTY[certainty] || null,
     });
-    q.correctIndex = (q._values || []).findIndex((v) => String(v).toLowerCase() === String(fb.correct_answer).toLowerCase());
+    if (q.multiTf) {
+      q.correctParts = String(fb.correct_answer || '').toLowerCase().split('|').map((s) => s.trim());
+    } else {
+      q.correctIndex = (q._values || []).findIndex((v) => String(v).toLowerCase() === String(fb.correct_answer).toLowerCase());
+    }
     q.passage = fb.explanation || fb.correct_answer || '';
     if (fb.next_session_id) api._quiz.nextId = fb.next_session_id;
     api._quiz.finished = fb.finished;
@@ -1884,13 +1957,104 @@
     return { notes: notes.reverse(), highlighted };
   }
 
+  const BOOK_PLACEHOLDER_RE = /^_(?:Đang biên soạn nội dung chương bằng AI|Đang chờ đến lượt AI biên soạn|Chưa biên soạn chi tiết)/i;
+
+  function assetToMarkdown(asset) {
+    const c = (asset && asset._src) || {};
+    switch (asset && asset.format) {
+      case 'text': {
+        const md = String(c.markdown || '').trim();
+        if (!md || BOOK_PLACEHOLDER_RE.test(md)) return { md: '', placeholder: Boolean(md) };
+        return { md, placeholder: false };
+      }
+      case 'quiz': {
+        const items = (c.items || []).filter((it) => it && (it.question || it.answer));
+        if (!items.length) return { md: '', placeholder: false };
+        return {
+          md: items
+            .map((it, idx) => `- **Q${idx + 1}:** ${it.question || ''}${it.answer ? `\n  - **${tr('Answer', 'Đáp án')}:** ${it.answer}` : ''}`)
+            .join('\n\n'),
+          placeholder: false,
+        };
+      }
+      case 'flashcard': {
+        const cards = (c.cards || []).filter((x) => x && (x.front || x.back));
+        if (!cards.length) return { md: '', placeholder: false };
+        return {
+          md: cards.map((x) => `- **${x.front || ''}** — ${x.back || ''}`).join('\n'),
+          placeholder: false,
+        };
+      }
+      case 'comparison': {
+        const panels = (c.panels || []).filter((p) => p && (p.title || (p.details && p.details.length)));
+        if (!panels.length) return { md: '', placeholder: false };
+        return {
+          md: panels
+            .map((p) => {
+              const head = p.title ? `#### ${p.title}\n` : '';
+              const rows = (p.details || []).map((d) => `- ${d}`).join('\n');
+              return head + rows;
+            })
+            .join('\n\n'),
+          placeholder: false,
+        };
+      }
+      case 'image': {
+        const parts = [c.ocr_text].concat(c.diagram_lines || []).map((s) => String(s || '').trim()).filter(Boolean);
+        return { md: parts.join('\n\n'), placeholder: false };
+      }
+      case 'video':
+        return { md: c.url ? `- **Video:** ${c.url}` : '', placeholder: false };
+      case 'links': {
+        const links = (c.links || []).filter((l) => l && (l.title || l.url));
+        return {
+          md: links.map((l) => `- [${l.title || l.url}](${l.url || ''})`).join('\n'),
+          placeholder: false,
+        };
+      }
+      case 'file':
+        return { md: c.filename ? `**${tr('File', 'Tệp')}:** ${c.filename}` : '', placeholder: false };
+      default:
+        return { md: '', placeholder: false };
+    }
+  }
+
+  function buildBookLessonMarkdown(found) {
+    const sections = [];
+    let placeholderCount = 0;
+    found.forEach(({ asset }) => {
+      const res = assetToMarkdown(asset);
+      if (res.placeholder) placeholderCount += 1;
+      if (!res.md) return;
+      const startsWithHeading = /^\s*#{1,4}\s+/.test(res.md);
+      const needsTitle = found.length > 1 && asset.title && !startsWithHeading;
+      sections.push(needsTitle ? `### ${asset.title}\n\n${res.md}` : res.md);
+    });
+    return { markdown: sections.join('\n\n'), placeholderCount };
+  }
+
+  function applyLessonPayload(lesson, ls) {
+    const hasAi = Boolean(ls.content_markdown && String(ls.content_markdown).trim());
+    const hasSup = Boolean(ls.ai_supplement_markdown && String(ls.ai_supplement_markdown).trim());
+    const activeMd = hasAi
+      ? ls.content_markdown
+      : [lesson.bookContentMarkdown || '', hasSup ? ls.ai_supplement_markdown : ''].filter(Boolean).join('\n\n');
+    const blocks = activeMd ? markdownBlocks(activeMd, ls.id, ls.changed) : [];
+    const mapped = mapLessonNotes(ls, blocks);
+    lesson.contentMarkdown = hasAi ? ls.content_markdown : null;
+    lesson.aiSupplementMarkdown = hasSup ? ls.ai_supplement_markdown : null;
+    lesson.generatedAt = ls.generated_at || null;
+    lesson.changed = !!ls.changed;
+    lesson.assetType = hasAi ? 'ai_lesson' : hasSup ? 'ai_supplement' : 'reused';
+    lesson.paragraphs = blocks;
+    lesson.aiNotes = mapped.notes;
+    lesson.highlightedIds = mapped.highlighted;
+    return lesson;
+  }
+
   function mapLesson(ls, view) {
     const found = (ls.asset_ids || []).map(assetById).filter(Boolean);
-    const hasAi = Boolean(ls.content_markdown && String(ls.content_markdown).trim());
-    const paragraphs = hasAi ? markdownBlocks(ls.content_markdown, ls.id, ls.changed) : [];
-    const mappedNotes = mapLessonNotes(ls, paragraphs);
-    const notes = mappedNotes.notes;
-    const highlighted = mappedNotes.highlighted;
+    const bookSrc = buildBookLessonMarkdown(found);
 
     const sourceAssets = found.map(({ asset, book }) => ({
       id: asset.id,
@@ -1905,26 +2069,31 @@
     }));
 
     const minutes = found.reduce((s, x) => s + (x.asset.measuredMin || 0), 0);
-    return {
+    const lesson = {
       id: sid(ls.id),
       title: ls.title,
       objective: ls.objective || '',
       missingConcepts: Array.isArray(ls.missing_concepts) ? ls.missing_concepts.slice() : [],
-      contentMarkdown: hasAi ? ls.content_markdown : null,
+      contentMarkdown: null,
+      aiSupplementMarkdown: null,
+      bookContentMarkdown: bookSrc.markdown,
+      bookPlaceholderCount: bookSrc.placeholderCount,
       generatedAt: ls.generated_at || null,
       changed: !!ls.changed,
       done: ls.status === 'done',
-      assetType: hasAi ? 'ai_lesson' : 'reused',
+      assetType: 'reused',
       sourceBookId: found[0] ? found[0].book.id : null,
       sourceAssets,
       estMin: ls.estimated_minutes || (minutes > 0 ? Math.max(1, Math.round(minutes)) : 15),
-      paragraphs,
-      highlightedIds: highlighted,
-      aiNotes: notes,
+      paragraphs: [],
+      highlightedIds: [],
+      aiNotes: [],
       _assetIds: (ls.asset_ids || []).slice(),
       _generating: false,
+      _generatingMode: '',
       _aiRequired: false,
     };
+    return applyLessonPayload(lesson, ls);
   }
 
   function mapLecture(view) {
@@ -1938,6 +2107,7 @@
       title: l.title,
       shared: l.scope === 'shared',
       scheduled: !!l.schedule,
+      aiStructured: l.ai_structured !== false,
       outdated,
       changes,
       rebuiltNotice: outdated
@@ -1978,7 +2148,8 @@
         if (!oldLs) return ls;
         return refill(oldLs, ls, {
           _generating: !!oldLs._generating,
-          _aiRequired: !!oldLs._aiRequired && !ls.contentMarkdown,
+          _generatingMode: oldLs._generatingMode || '',
+          _aiRequired: !!oldLs._aiRequired && !ls.contentMarkdown && !ls.aiSupplementMarkdown,
         });
       });
       return refill(was, u, {
@@ -2031,13 +2202,14 @@
     return lec;
   }
 
-  /** "Create Lecture": AI builds a structured outline from the selected Books (A12, v2.20). */
+  /** "Create Lecture": AI outline (`useAi=true`) or flat Book text list (`useAi=false`). */
   api.createLecture = async function (draft) {
     if (draft) draft._error = '';
-    if (SM() && SM().state && SM().state.noAiMode) {
+    const useAi = !draft || draft.useAi !== false;
+    if (useAi && SM() && SM().state && SM().state.noAiMode) {
       const msg = tr(
-        'AI is turned off. Please enable AI in Settings to create a lecture.',
-        'AI đang tắt. Hãy bật AI trong Cài đặt để tạo bài giảng.'
+        'AI is turned off. Turn off "Use AI to organize" or enable AI in Settings.',
+        'AI đang tắt. Hãy tắt tùy chọn "Dùng AI xếp nhóm" hoặc bật AI trong Cài đặt.'
       );
       if (draft) draft._error = msg;
       toast(msg, false);
@@ -2046,16 +2218,22 @@
     const body = {
       book_ids: draft.bookIds.map(api.num).filter((x) => x !== null),
       title: (draft.title || '').trim() || null,
-      scope: draft.shared ? 'shared' : 'personal',
+      scope: 'personal',
+      use_ai: useAi,
     };
     try {
       const view = await api.post('/lectures', body);
       const lec = await reloadLecture(view.lecture.id);
       toast(
-        tr(
-          'Created lecture "' + lec.title + '" · Quiz Game is preparing in the background.',
-          'Đã tạo bài giảng "' + lec.title + '" · Đang chuẩn bị sẵn Đố vui ở nền.'
-        ),
+        useAi
+          ? tr(
+              'Created lecture "' + lec.title + '" · Quiz Game is preparing in the background.',
+              'Đã tạo bài giảng "' + lec.title + '" · Đang chuẩn bị sẵn Đố vui ở nền.'
+            )
+          : tr(
+              'Created lecture "' + lec.title + '" from your Book text cards.',
+              'Đã tạo bài giảng "' + lec.title + '" từ các thẻ text trong Sổ.'
+            ),
         false
       );
       api.reloadMissions().catch(() => null);
@@ -2067,8 +2245,8 @@
         const disabled = (err.details && err.details.reason === 'disabled') || (SM() && SM().state && SM().state.noAiMode);
         msg = disabled
           ? tr(
-              'AI is turned off. Please enable AI in Settings to create a lecture.',
-              'AI đang tắt. Hãy bật AI trong Cài đặt để tạo bài giảng.'
+              'AI is turned off. Please enable AI in Settings to create an AI-organized lecture.',
+              'AI đang tắt. Hãy bật AI trong Cài đặt để tạo bài giảng bằng AI.'
             )
           : tr(
               'AI timed out or is temporarily busy while creating the lecture. Please try again.',
@@ -2079,6 +2257,70 @@
       toast(msg, false);
       return null;
     }
+  };
+
+  /** Create a manual Group (Unit) on a lecture without AI. */
+  api.createLectureUnit = function (lecture, title) {
+    if (!lecture || !api.isReal(lecture.id)) return Promise.resolve(null);
+    const clean = String(title || '').trim();
+    if (!clean) return Promise.resolve(null);
+    return api.run(
+      api.post('/lectures/' + api.num(lecture.id) + '/units', { title: clean }).then((view) => {
+        const list = SM().state.lectures || [];
+        const i = list.findIndex((l) => l.id === sid(view.lecture.id));
+        const lec = mergeLecture(i >= 0 ? list[i] : null, mapLecture(view));
+        if (i >= 0) list[i] = lec;
+        rerender();
+        return lec;
+      })
+    );
+  };
+
+  /** Rename or reorder a Group (Unit) on a lecture. */
+  api.updateLectureUnit = function (lecture, unitId, patch) {
+    if (!lecture || !api.isReal(unitId)) return Promise.resolve(null);
+    return api.run(
+      api.patch('/units/' + api.num(unitId), patch).then((view) => {
+        const list = SM().state.lectures || [];
+        const i = list.findIndex((l) => l.id === sid(view.lecture.id));
+        const lec = mergeLecture(i >= 0 ? list[i] : null, mapLecture(view));
+        if (i >= 0) list[i] = lec;
+        api.reloadMissions().catch(() => null);
+        rerender();
+        return lec;
+      })
+    );
+  };
+
+  /** Delete a Group (Unit) and move its lessons to the first remaining group. */
+  api.deleteLectureUnit = function (lecture, unitId) {
+    if (!lecture || !api.isReal(unitId)) return Promise.resolve(null);
+    return api.run(
+      api.del('/units/' + api.num(unitId)).then((view) => {
+        const list = SM().state.lectures || [];
+        const i = list.findIndex((l) => l.id === sid(view.lecture.id));
+        const lec = mergeLecture(i >= 0 ? list[i] : null, mapLecture(view));
+        if (i >= 0) list[i] = lec;
+        api.reloadMissions().catch(() => null);
+        rerender();
+        return lec;
+      })
+    );
+  };
+
+  /** Move a lesson into another Group (Unit) or reorder/rename it. */
+  api.moveLectureLesson = function (lecture, lessonId, patch) {
+    if (!lecture || !api.isReal(lessonId)) return Promise.resolve(null);
+    const body = Object.assign({}, patch || {});
+    if (body.unit_id !== undefined && body.unit_id !== null) body.unit_id = api.num(body.unit_id);
+    return api.run(
+      api.patch('/lessons/' + api.num(lessonId), body).then(async () => {
+        const fresh = await reloadLecture(lecture.id);
+        api.reloadMissions().catch(() => null);
+        rerender();
+        return fresh;
+      })
+    );
   };
 
   /** Delete a lecture on the server (source Books and notes stay intact). */
@@ -2101,10 +2343,10 @@
     }
   };
 
-  /** Single Update button when source Books changed: rebuild outline with AI. */
+  /** Update when source Books changed: AI outline rebuild or zero-AI text-card sync. */
   api.rebuildLecture = function (lecture) {
     if (!lecture || !api.isReal(lecture.id) || lecture._rebuilding) return Promise.resolve(null);
-    if (SM() && SM().state && SM().state.noAiMode) {
+    if (lecture.aiStructured !== false && SM() && SM().state && SM().state.noAiMode) {
       toast(
         tr(
           'AI is turned off. Please enable AI in Settings to update this lecture.',
@@ -2132,41 +2374,39 @@
       });
   };
 
-  /** Step 2 (lazy): generate AI Markdown study content for one lesson and cache it on the server. */
-  api.generateLesson = function (lesson, force) {
+  /** Generate AI Markdown content (`mode='rewrite'`) or an AI supplement (`mode='supplement'`) for one lesson. */
+  api.generateLesson = function (lesson, force, mode) {
     if (!lesson || !api.isReal(lesson.id) || lesson._generating) return Promise.resolve(null);
+    const genMode = mode === 'supplement' ? 'supplement' : 'rewrite';
     if (SM() && SM().state && SM().state.noAiMode) {
       lesson._aiRequired = true;
-      if (force) {
-        toast(
-          tr(
-            'AI is turned off. Please enable AI in Settings to generate this lesson.',
-            'AI đang tắt. Hãy bật AI trong Cài đặt để soạn bài giảng này.'
-          ),
-          false
-        );
-      }
+      toast(
+        tr(
+          'AI is turned off. Please enable AI in Settings to use AI on this lesson.',
+          'AI đang tắt. Hãy bật AI trong Cài đặt để dùng AI cho bài giảng này.'
+        ),
+        false
+      );
       rerender();
       return Promise.resolve(null);
     }
     lesson._generating = true;
+    lesson._generatingMode = genMode;
     lesson._aiRequired = false;
     lesson._aiError = '';
     rerender();
     return api
-      .post('/lessons/' + api.num(lesson.id) + '/generate', { force: !!force })
+      .post('/lessons/' + api.num(lesson.id) + '/generate', { force: !!force, mode: genMode })
       .then((ls) => {
-        const blocks = markdownBlocks(ls.content_markdown, ls.id, ls.changed);
-        const mapped = mapLessonNotes(ls, blocks);
-        lesson.contentMarkdown = ls.content_markdown;
-        lesson.generatedAt = ls.generated_at || null;
-        lesson.changed = !!ls.changed;
-        lesson.assetType = 'ai_lesson';
-        lesson.paragraphs = blocks;
-        lesson.aiNotes = mapped.notes;
-        lesson.highlightedIds = mapped.highlighted;
+        applyLessonPayload(lesson, ls);
         lesson._aiRequired = false;
         lesson._aiError = '';
+        toast(
+          genMode === 'supplement'
+            ? tr('Added AI supplement below your Book notes.', 'Đã thêm phần bổ sung AI bên dưới nội dung Sổ.')
+            : tr('Lesson written with AI.', 'Đã biên soạn bài giảng bằng AI.'),
+          true
+        );
         return lesson;
       })
       .catch((err) => {
@@ -2180,7 +2420,7 @@
                 'AI đang tắt. Hãy bật AI trong Cài đặt để soạn bài giảng này.'
               )
             : tr(
-                'AI timed out or is temporarily busy while writing this lesson. Click Generate to retry.',
+                'AI timed out or is temporarily busy while writing this lesson. Click to retry.',
                 'AI phản hồi chậm hoặc đang bận khi soạn bài. Hãy bấm thử lại.'
               );
           lesson._aiError = disabled ? '' : msg;
@@ -2194,8 +2434,29 @@
       })
       .finally(() => {
         lesson._generating = false;
+        lesson._generatingMode = '';
         rerender();
       });
+  };
+
+  /** Reset AI-generated rewrite or supplement so the lesson falls back to its Book content. */
+  api.resetLessonAi = function (lesson, part) {
+    if (!lesson || !api.isReal(lesson.id)) return Promise.resolve(null);
+    const targetPart = part === 'supplement' || part === 'all' ? part : 'rewrite';
+    return api.run(
+      api.del('/lessons/' + api.num(lesson.id) + '/generated?part=' + encodeURIComponent(targetPart)).then((ls) => {
+        applyLessonPayload(lesson, ls);
+        lesson._aiError = '';
+        toast(
+          targetPart === 'supplement'
+            ? tr('Removed AI supplement.', 'Đã xóa phần bổ sung AI.')
+            : tr('Switched back to original Book content.', 'Đã quay lại nội dung gốc từ Sổ.'),
+          false
+        );
+        rerender();
+        return lesson;
+      })
+    );
   };
 
   const LECTURE_MIN_WORDS = 30; // star_rules.ASSET_MIN_LENGTH: shorter earns no stars either
@@ -2463,7 +2724,10 @@
     return {
       q: it.prompt,
       options: it.options,
+      multiTf: it.multiTf,
+      statements: it.statements,
       answer: -1,
+      correctParts: it.correctParts,
       source: [it.bookName, it.assetTitle].filter(Boolean).join(' · '),
       courseId: it.courseId,
       bookId: it.bookId,
@@ -2500,6 +2764,7 @@
     lq.shownAt = Date.now();
     mq.idx = q.number - 1;
     mq.selectedOpt = null;
+    mq.selectedTf = [];
     mq.certainty = 'sure';
     mq.revealed = false;
   }
@@ -2642,13 +2907,27 @@
     return api
       .run(
         (async () => {
+          let answerStr = '';
+          if (!skip) {
+            if (item.multiTf) {
+              const picked = Array.isArray(mq.selectedTf) ? mq.selectedTf : [];
+              const norm = (item.statements || []).map((_, i) => (picked[i] === 'true' || picked[i] === 'false' ? picked[i] : ''));
+              answerStr = norm.some(Boolean) ? norm.join('|') : '';
+            } else if (mq.selectedOpt !== null) {
+              answerStr = item._values[mq.selectedOpt] || '';
+            }
+          }
           const fb = await api.post('/quiz/sessions/' + lq.sessionId + '/answer', {
             question_id: item._qid,
-            answer: skip || mq.selectedOpt === null ? '' : item._values[mq.selectedOpt] || '',
+            answer: answerStr,
             certainty: LQ_CERT[cert] || null,
             time_ms: Math.max(0, Date.now() - lq.shownAt),
           });
-          item.answer = (item._values || []).findIndex((v) => String(v).toLowerCase() === String(fb.correct_answer).toLowerCase());
+          if (item.multiTf) {
+            item.correctParts = String(fb.correct_answer || '').toLowerCase().split('|').map((s) => s.trim());
+          } else {
+            item.answer = (item._values || []).findIndex((v) => String(v).toLowerCase() === String(fb.correct_answer).toLowerCase());
+          }
           if (fb.explanation) item.source = [item.source, fb.explanation].filter(Boolean).join(' — ');
           const right = !skip && fb.correct;
           mq.certainty = cert;
@@ -2820,7 +3099,9 @@
   // --- Butler (A20, ADR 0020): the server answers, plans and runs; v9 shows it ---------------
 
   function butlerMsg(chat, m) {
-    chat.messages.push(Object.assign({ id: 'm_' + Date.now() + Math.random().toString(36).slice(2, 6), role: 'butler', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), rating: null }, m));
+    const now = new Date();
+    const hhmm24 = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    chat.messages.push(Object.assign({ id: 'm_' + Date.now() + Math.random().toString(36).slice(2, 6), role: 'butler', time: hhmm24, rating: null }, m));
   }
 
   function cites(response) {
@@ -3110,37 +3391,105 @@
     if (!make) return Promise.resolve(null);
     return api.save.prefs(make(value), tr('Setting saved. The plan was fitted again.', 'Đã lưu cài đặt. Lịch đã được xếp lại.'));
   };
-  /** "+ Create" on the calendar: a class or busy slot (weekly), or a study session for a task. */
+  /** "+ Create" on the calendar: class or busy slot (weekly multi-day or one-off date), or study session. */
   api.calendarCreate = function (d) {
-    const body =
-      d.kind === 'session'
-        ? { task_id: api.num(d.taskId), on_date: d.date, start: d.start, end: d.end, locked: true }
-        : {
-            kind: d.kind === 'busy' ? 'busy' : 'class',
-            weekday: Number(d.weekday) || 0,
-            start: d.start,
-            end: d.end,
-            course_id: d.kind === 'class' && d.courseId ? api.num(d.courseId) : null,
-            label: (d.label || '').trim() || null,
-          };
-    const path = d.kind === 'session' ? '/sessions' : '/free-slots';
-    // B09: a class or busy time that overlaps another one is saved, but the student is told
-    const clash =
-      d.kind === 'session'
-        ? null
-        : (api._slots || []).find(
-            (s) => s.kind !== 'free' && s.weekday === body.weekday && String(s.start).slice(0, 5) < body.end && String(s.end).slice(0, 5) > body.start,
-          );
-    return api.run(api.post(path, body), async () => {
-      await api.refresh(api.reloadMissions);
-      if (clash) {
-        const what = clash.label || (SM().state.courses.find((c) => c.id === courseSid(clash.course_id)) || {}).code || '';
-        const when = String(clash.start).slice(0, 5) + '–' + String(clash.end).slice(0, 5);
-        toast(tr(`Added, but it overlaps ${what} ${when}.`, `Đã thêm, nhưng trùng giờ với ${what} ${when}.`).replace(/\s+/g, ' '), false);
-      } else {
-        toast(tr('Added to the calendar.', 'Đã thêm vào lịch.'), false);
-      }
+    if (d.kind === 'session') {
+      const body = { task_id: api.num(d.taskId), on_date: d.date, start: d.start, end: d.end, locked: true };
+      return api.run(api.post('/sessions', body), async () => {
+        await api.refresh(api.reloadMissions);
+        toast(tr('Added study session to the calendar.', 'Đã thêm giờ học vào lịch.'), false);
+      });
+    }
+    const kind = d.kind === 'busy' ? 'busy' : 'class';
+    const courseId = kind === 'class' && d.courseId ? api.num(d.courseId) : null;
+    const label = (d.label || '').trim() || null;
+    const isOnce = d.repeat === 'once';
+    const days = isOnce
+      ? [null]
+      : (Array.isArray(d.weekdays) && d.weekdays.length ? d.weekdays : [Number(d.weekday) || 0]).slice().sort((a, b) => a - b);
+    const payloads = days.map((wd) =>
+      isOnce
+        ? { kind, on_date: d.date, start: d.start, end: d.end, course_id: courseId, label }
+        : { kind, weekday: Number(wd) || 0, start: d.start, end: d.end, course_id: courseId, label }
+    );
+    const clashes = [];
+    payloads.forEach((body) => {
+      const clash = (api._slots || []).find((s) => {
+        if (s.kind === 'free') return false;
+        const sameWhen = body.on_date ? s.on_date === body.on_date : s.weekday === body.weekday;
+        return sameWhen && String(s.start).slice(0, 5) < body.end && String(s.end).slice(0, 5) > body.start;
+      });
+      if (clash) clashes.push(clash);
     });
+    return api.run(
+      (async () => {
+        const created = [];
+        for (const body of payloads) {
+          created.push(await api.post('/free-slots', body));
+        }
+        return created;
+      })(),
+      async () => {
+        await api.refresh(api.reloadMissions);
+        if (clashes.length) {
+          const clash = clashes[0];
+          const what = clash.label || (SM().state.courses.find((c) => c.id === courseSid(clash.course_id)) || {}).code || '';
+          const when = String(clash.start).slice(0, 5) + '–' + String(clash.end).slice(0, 5);
+          toast(tr(`Added, but it overlaps ${what} ${when}.`, `Đã thêm, nhưng trùng giờ với ${what} ${when}.`).replace(/\s+/g, ' '), false);
+        } else {
+          toast(
+            payloads.length > 1
+              ? tr(`Added ${payloads.length} slots to the calendar.`, `Đã thêm ${payloads.length} khung giờ vào lịch.`)
+              : tr('Added to the calendar.', 'Đã thêm vào lịch.'),
+            false
+          );
+        }
+      }
+    );
+  };
+  /** Edit an existing class or busy slot (PATCH course/label if same time, else replace slot). */
+  api.calendarUpdateSlot = function (slotId, d) {
+    const old = (api._slots || []).find((s) => s.id === slotId);
+    const kind = d.kind === 'busy' ? 'busy' : 'class';
+    const courseId = kind === 'class' && d.courseId ? api.num(d.courseId) : null;
+    const label = (d.label || '').trim() || null;
+    const isOnce = d.repeat === 'once';
+    const nextWd = isOnce ? null : Number(Array.isArray(d.weekdays) && d.weekdays.length ? d.weekdays[0] : d.weekday || 0);
+    const nextDate = isOnce ? d.date : null;
+    const sameTiming =
+      old &&
+      old.kind === kind &&
+      (old.weekday ?? null) === nextWd &&
+      (old.on_date || null) === nextDate &&
+      String(old.start).slice(0, 5) === d.start &&
+      String(old.end).slice(0, 5) === d.end;
+    if (sameTiming) {
+      return api.run(api.patch('/free-slots/' + slotId, { course_id: courseId, label }), async () => {
+        await api.refresh(api.reloadMissions);
+        toast(tr('Updated calendar slot.', 'Đã cập nhật khung giờ.'), false);
+      });
+    }
+    const days = isOnce
+      ? [null]
+      : (Array.isArray(d.weekdays) && d.weekdays.length ? d.weekdays : [Number(d.weekday) || 0]).slice().sort((a, b) => a - b);
+    const payloads = days.map((wd) =>
+      isOnce
+        ? { kind, on_date: d.date, start: d.start, end: d.end, course_id: courseId, label }
+        : { kind, weekday: Number(wd) || 0, start: d.start, end: d.end, course_id: courseId, label }
+    );
+    return api.run(
+      (async () => {
+        for (const body of payloads) {
+          await api.post('/free-slots', body);
+        }
+        await api.del('/free-slots/' + slotId);
+        return true;
+      })(),
+      async () => {
+        await api.refresh(api.reloadMissions);
+        toast(tr('Updated calendar slot.', 'Đã cập nhật khung giờ.'), false);
+      }
+    );
   };
   /** "Make plan": fill the free time with study sessions (SCH-04). */
   api.makePlan = function () {
@@ -3160,6 +3509,8 @@
   };
   api.deleteSlot = (slotId) => api.run(api.del('/free-slots/' + slotId), () => api.refresh(api.reloadMissions));
   api.deleteSession = (sessionId) => api.run(api.del('/sessions/' + sessionId), () => api.refresh(api.reloadMissions, api.reloadProgress));
+  api.toggleSessionLock = (sessionId, locked) =>
+    api.run(api.patch('/sessions/' + sessionId, { locked: !!locked }), () => api.refresh(api.reloadMissions));
 
   /** Reload, then draw again. */
   api.refresh = async function (...parts) {
