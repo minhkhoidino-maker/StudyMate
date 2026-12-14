@@ -3,6 +3,31 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.30, 2026-12-14: Exam distractor & sub-statement explanation budget
+
+No database table change: increases `ExamAiDraft.explanation` max length (`800` → `1400`) so AI-authored `multiple_choice` and `true_false` questions can concisely explain why the right answer holds and why distractors / false statements are incorrect.
+
+| Change | Why |
+|---|---|
+| `ExamAiDraft.explanation` (`max_length=1400`) | Allow concise explanations covering both the correct answer and incorrect distractors/statements |
+
+## v2.29, 2026-12-14: Expose essay rubric on QuestionPublic
+
+No database table change: exposes existing `QuestionRow.rubric` on `QuestionPublic` while keeping `correct_answer` and `explanation` hidden.
+
+| Change | Why |
+|---|---|
+| `QuestionPublic.rubric` | Students taking an `essay` exam question see its rubric criteria and weights in `GET /attempts/{id}/questions` instead of an empty rubric box |
+
+## v2.28, 2026-12-14: AI whiteboard supplement mode
+
+No database table change: supplemented cards are standard `AssetRow` rows appended without trashing existing cards.
+
+| Change | Why |
+|---|---|
+| `BookAiBuildRequest` | Optional `mode` (`"rebuild" \| "append"`) and `instruction` for `POST /books/{id}/ai-build` so students can either rebuild or supplement the whiteboard |
+| `BookSupplementCard`, `BookSupplementBatch` | Internal structured JSON schema for generating complementary `text`, `flashcard`, or `quiz` cards on the whiteboard |
+
 ## v2.27, 2026-12-14: Non-AI Lecture creation & manual groups (Units)
 
 Adds `lectures.ai_structured` (`BOOLEAN DEFAULT 1`, auto-migrated by `init_db`).

@@ -15,6 +15,7 @@ errors, so callers have exactly one failure type to turn into a fallback path.
 import io
 import itertools
 import json
+import re
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -242,7 +243,7 @@ class LLMClient:
                 self._log_call(False)
                 raise
             try:
-                result = schema.model_validate_json(_strip_fences(raw))
+                result = schema.model_validate_json(_fix_json_escapes(_strip_fences(raw)))
             except ValidationError as exc:
                 last_error = str(exc)[:300]
                 continue
@@ -267,7 +268,7 @@ class LLMClient:
                 self._log_call(False)
                 raise
             try:
-                result = schema.model_validate_json(_strip_fences(raw))
+                result = schema.model_validate_json(_fix_json_escapes(_strip_fences(raw)))
             except ValidationError as exc:
                 last_error = str(exc)[:300]
                 continue
@@ -281,6 +282,71 @@ class LLMClient:
         if not texts:
             return []
         return self._raw_embed(texts)
+
+
+_LATEX_ESCAPED_PREFIXES = {
+    "t": re.compile(r"^(?:ext|imes|heta|au|an|riangle|ilde|o|op)\b"),
+    "f": re.compile(r"^(?:rac|orall)\b"),
+    "b": re.compile(r"^(?:eta|inom|ar|egin)\b|^ig"),
+    "r": re.compile(r"^(?:ight|ho|angle)\b"),
+    "n": re.compile(r"^(?:abla|eq|e|otin|ewline|u)\b"),
+}
+_JSON_HEX4_RE = re.compile(r"^[0-9a-fA-F]{4}")
+
+
+def _fix_json_escapes(raw: str) -> str:
+    """Repair unescaped LaTeX backslashes (`\\text`, `\\times`, `\\frac`, `\\det`) inside JSON."""
+    if "\\" not in raw:
+        return raw
+    out: list[str] = []
+    in_str = False
+    i = 0
+    n = len(raw)
+    while i < n:
+        ch = raw[i]
+        if not in_str:
+            out.append(ch)
+            if ch == '"':
+                in_str = True
+            i += 1
+            continue
+        if ch == '"':
+            out.append(ch)
+            in_str = False
+            i += 1
+            continue
+        if ch != "\\":
+            out.append(ch)
+            i += 1
+            continue
+        if i + 1 >= n:
+            out.append("\\\\")
+            i += 1
+            continue
+        nxt = raw[i + 1]
+        if nxt in ('"', "\\", "/"):
+            out.append("\\" + nxt)
+            i += 2
+            continue
+        if nxt == "u":
+            if _JSON_HEX4_RE.match(raw[i + 2 : i + 6]):
+                out.append("\\u")
+            else:
+                out.append("\\\\u")
+            i += 2
+            continue
+        pat = _LATEX_ESCAPED_PREFIXES.get(nxt)
+        if pat is not None:
+            if pat.match(raw[i + 2 : i + 16]):
+                out.append("\\\\" + nxt)
+            else:
+                out.append("\\" + nxt)
+            i += 2
+            continue
+        # Any invalid JSON escape like `\det`, `\sum`, `\lambda`
+        out.append("\\\\" + nxt)
+        i += 2
+    return "".join(out)
 
 
 def _strip_fences(raw: str) -> str:

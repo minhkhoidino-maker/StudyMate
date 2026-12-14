@@ -251,6 +251,11 @@ def test_an_exam_from_a_book_uses_ai_with_ratios_and_order(signed_in: TestClient
         assert [order[t] for t in types] == sorted(order[t] for t in types)
         essay_rows = [r for r in rows if r.type == QuestionType.essay.value]
         assert essay_rows and sum(c["weight"] for c in essay_rows[0].rubric) == 100
+    att = signed_in.post(f"{API}/exams/{exam['id']}/attempts", json={"mode": "practice"}).json()
+    asked = signed_in.get(f"{API}/attempts/{att['id']}/questions").json()
+    essay_public = [q for q in asked if q["type"] == "essay"]
+    assert essay_public and sum(c["weight"] for c in essay_public[0]["rubric"]) == 100
+    assert "correct_answer" not in essay_public[0] and "explanation" not in essay_public[0]
     take(signed_in, exam, right=False)
     with Session(engine) as db:
         assert db.scalars(select(MasteryStateRow)).one().weak is True

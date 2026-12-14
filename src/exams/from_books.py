@@ -462,7 +462,7 @@ def _generate_with_ai(
             elif qtype == QuestionType.essay:
                 rubric = _normalize_rubric(item.rubric, target_lang == "vi")
 
-            expl = (item.explanation or "").strip()[:800]
+            expl = (item.explanation or "").strip()[:1400]
             if not checks.question_matches_language(
                 stem,
                 options,

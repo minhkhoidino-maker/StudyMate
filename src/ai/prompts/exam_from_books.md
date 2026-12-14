@@ -19,7 +19,8 @@ General rules:
      - `EXERCISE_HEAVY`: make ~85–100% of questions applied problem-solving, formula application, edge-case checks, or worked variations.
    - Respect any explicit `Target exercise/formula questions in this batch` count if given in the header.
    - Vary numbers, inputs, or boundary conditions relative to worked examples so students practice applying the formula/method rather than memorizing exact numbers.
-   - Format all mathematical formulas, fractions, integrals, matrices, and equations using clean LaTeX (`$...$` inline or `$$...$$` display), and format code snippets with Markdown fenced blocks.
+   - Format EVERY mathematical formula, symbol, vector, matrix, fraction, integral, or equation using clean LaTeX wrapped in `$...$` (inline) or `$$...$$` (display) across **all fields** (`text`, every item in `options`, `true_false` statements, `short_answer`, `essay`, `correct_answer`, and `explanation`). Never output bare LaTeX commands without `$...$` (write `$\det(A) = -2$`, NEVER `\det(A) = -2`), and ALWAYS double-escape backslashes in JSON (`"\\times"`, `"\\frac"`, `"\\text"`).
+   - Format programming code, function signatures, types, variables, and code snippets (`weight`, `distance`, `vector<Transport*>`) with Markdown inline backticks (`` `...` ``) or fenced code blocks (```` ```cpp ... ``` ````) — NEVER wrap programming identifiers/code inside `$...$`, `$$...$$`, or `\text{...}`.
 5. Match each concept to the format that fits it best:
    - `multiple_choice`: best for definitions, distinguishing closely related concepts, predicting short code/formula output, and common misconceptions.
    - `true_false`: best for testing precise conceptual claims, edge cases, or evaluating multiple related statements on one scenario.
@@ -30,7 +31,10 @@ General rules:
    - `medium`: mechanism understanding, example recognition, or connecting two ideas from the source.
    - `hard`: application to a new scenario, edge cases, trade-off analysis, or multi-step problem solving.
    - `mixed`: balanced mix across easy, medium, and hard.
-7. Set `asset_id` to the numeric `id` of the `<source id="...">` the question is grounded in. Include a concise `topic` (1–4 words) and a clear `explanation`.
+7. Set `asset_id` to the numeric `id` of the `<source id="...">` the question is grounded in. Include a concise `topic` (1–4 words) and a clear `explanation`:
+   - For `multiple_choice`: explain BOTH why the correct option is right AND concisely why each distractor option is wrong.
+   - For `true_false`: for multi-statement form, state briefly why each statement (`a, b, c...`) is True or False; for single-statement form, explain why the claim is True or False.
+   - For `short_answer` and `essay`: explain the key reasoning / common pitfalls.
 
 Format-specific rules:
 - `multiple_choice`:

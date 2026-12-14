@@ -73,6 +73,9 @@ class StubClient(LLMClient):
         if schema.__name__ == "BookOutlinePlan":
             self.calls += 1
             return self._stub_book_outline(user, schema)
+        if schema.__name__ == "BookSupplementBatch":
+            self.calls += 1
+            return self._stub_book_supplement(user, schema)
         self.calls += 1
         raise LLMError("LLM_UNAVAILABLE", f"stub has no fixture for {schema.__name__}")
 
@@ -401,9 +404,11 @@ class StubClient(LLMClient):
                             ),
                             "correct_answer": ans,
                             "explanation": (
-                                f"Dựa theo tài liệu {title}: {snippet[:120]}"
+                                f"Đúng: {ans} khớp với {title}. Các phương án khác sai vì "
+                                f"trái ngược đoạn {snippet[:70]}."
                                 if is_vi
-                                else f"From {title}: {snippet[:120]}"
+                                else f"Correct: {ans} matches {title}. Distractors invert or "
+                                f"contradict {snippet[:70]}."
                             ),
                             "topic": title[:120],
                             "asset_id": aid,
@@ -433,9 +438,11 @@ class StubClient(LLMClient):
                                 ),
                                 "correct_answer": "true|false|true|false",
                                 "explanation": (
-                                    f"Dựa theo tài liệu {title}: {snippet[:120]}"
+                                    f"a) Đúng theo {title[:30]}; b) Sai vì đảo điều kiện; "
+                                    "c) Đúng theo hệ quả; d) Sai vì ngoại lệ."
                                     if is_vi
-                                    else f"From {title}: {snippet[:120]}"
+                                    else f"a) True per {title[:30]}; b) False (inverted rule); "
+                                    "c) True consequence; d) False edge case."
                                 ),
                                 "topic": title[:120],
                                 "asset_id": aid,
@@ -450,9 +457,11 @@ class StubClient(LLMClient):
                                 "options": ["true", "false"],
                                 "correct_answer": "true",
                                 "explanation": (
-                                    f"Dựa theo tài liệu {title}: {snippet[:120]}"
+                                    f"a) Đúng theo {title[:30]}; b) Sai vì đảo điều kiện; "
+                                    "c) Đúng theo hệ quả; d) Sai vì ngoại lệ."
                                     if is_vi
-                                    else f"From {title}: {snippet[:120]}"
+                                    else f"a) True per {title[:30]}; b) False (inverted rule); "
+                                    "c) True consequence; d) False edge case."
                                 ),
                                 "topic": title[:120],
                                 "asset_id": aid,
@@ -552,3 +561,76 @@ class StubClient(LLMClient):
                 }
             ]
         return schema.model_validate({"chapters": chapters})
+
+    def _stub_book_supplement(self, user: str, schema):
+        """Deterministic offline supplement cards from existing cards / prompt."""
+        instr_match = re.search(r"Student supplement instruction:\s*(.+)", user)
+        instr = instr_match.group(1).strip() if instr_match else ""
+        if instr.startswith("(none"):
+            instr = ""
+        is_vi = ("Preferred language: vi" in user) or any(
+            ch in instr.lower() for ch in ("ă", "â", "đ", "ê", "ô", "ơ", "ư", "bổ sung", "bài tập")
+        )
+        low = instr.lower()
+        if "flashcard" in low or "thẻ ghi nhớ" in low:
+            front_txt = (
+                "Khái niệm trọng tâm cần nhớ" if is_vi else "Key concept to recall"
+            )
+            back_txt = instr or (
+                "Tóm tắt ý chính từ tài liệu." if is_vi else "Concise takeaway from notes."
+            )
+            cards = [
+                {
+                    "title": "Thẻ ghi nhớ bổ sung" if is_vi else "Supplementary Flashcards",
+                    "format": "flashcard",
+                    "cards": [
+                        {
+                            "front": front_txt,
+                            "back": back_txt,
+                        }
+                    ],
+                }
+            ]
+        elif "quiz" in low or "trắc nghiệm" in low or "câu hỏi" in low:
+            topic_txt = instr or ("chủ đề chính" if is_vi else "core topic")
+            q_txt = (
+                f"Câu hỏi vận dụng ({topic_txt}): Nêu điều kiện áp dụng."
+                if is_vi
+                else f"Practice check ({topic_txt}): State the key condition."
+            )
+            ans_txt = (
+                "Áp dụng theo định nghĩa và điều kiện biên."
+                if is_vi
+                else "Apply the core definition and boundary condition."
+            )
+            cards = [
+                {
+                    "title": "Câu hỏi ôn tập bổ sung" if is_vi else "Supplementary Review Quiz",
+                    "format": "quiz",
+                    "items": [{"question": q_txt, "answer": ans_txt}],
+                }
+            ]
+        else:
+            default_head = (
+                "Kiến thức & ví dụ bổ sung" if is_vi else "Supplementary Concepts & Practice"
+            )
+            heading = instr[:70] if instr else default_head
+            point_vi = instr or "Tổng hợp ý còn thiếu, công thức và lưu ý thường gặp."
+            point_en = instr or "Complementary summary, formulas, and exam pitfalls."
+            md = (
+                f"## {heading}\n\n"
+                f"- **Điểm bổ sung:** {point_vi}\n"
+                "- **Ví dụ minh họa:** Trình bày từng bước giải mẫu để dễ đối chiếu."
+                if is_vi
+                else f"## {heading}\n\n"
+                f"- **Key addition:** {point_en}\n"
+                "- **Worked example:** Step-by-step walkthrough complementing existing cards."
+            )
+            cards = [
+                {
+                    "title": f"Bổ sung: {heading}" if is_vi else f"Supplement: {heading}",
+                    "format": "text",
+                    "markdown": md,
+                }
+            ]
+        return schema.model_validate({"cards": cards})

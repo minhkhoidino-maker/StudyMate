@@ -282,6 +282,21 @@ async def read_answer_photo(
     )
 
 
+@router.post("/attempts/{attempt_id}/file", response_model=OcrResult)
+async def read_answer_file(
+    attempt_id: int,
+    question_id: int = Form(...),
+    file: UploadFile = File(...),
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> OcrResult:
+    """Extract text/code from an uploaded essay file (.md, .pdf, .docx, code...); saves nothing."""
+    data = await file.read(service.MAX_PHOTO_MB * 1024 * 1024 + 1)
+    return service.read_answer_file(
+        db, user, attempt_id, question_id, data, file.filename or ""
+    )
+
+
 @router.post("/attempts/{attempt_id}/submit", response_model=AttemptResult)
 def submit_attempt(
     attempt_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)

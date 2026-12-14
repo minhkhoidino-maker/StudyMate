@@ -4,7 +4,7 @@
 from fastapi.testclient import TestClient
 
 from src.ai.stub import StubClient
-from src.exams import grading
+from src.exams import grading, service
 from src.exams.checks import structure_problem
 from src.models.schemas import (
     EssayGrade,
@@ -135,3 +135,81 @@ def test_photo_rules(signed_in: TestClient):
     )
     assert _photo(signed_in, aid, other).status_code == 422
     assert _photo(signed_in, aid, qid).status_code == 503  # no OCR fixture: the AI is down
+
+
+def test_essay_file_upload_reads_md_code_and_pdf_without_ai(signed_in: TestClient):
+    import io
+
+    from pypdf import PdfWriter
+
+    exam_id, qid = _essay_exam(signed_in)
+    aid = start(signed_in, exam_id)["id"]
+    other = next(
+        q["id"] for q in signed_in.get(f"{API}/attempts/{aid}/questions").json() if q["id"] != qid
+    )
+
+    md_bytes = b"# Base Case\nRecursion stops when `n == 0`."
+    md_res = signed_in.post(
+        f"{API}/attempts/{aid}/file",
+        data={"question_id": str(qid)},
+        files={"file": ("solution.md", md_bytes, "text/markdown")},
+    )
+    assert md_res.status_code == 200, md_res.text
+    assert "Base Case" in md_res.json()["text"]
+
+    cpp_bytes = b"int fact(int n) { return n <= 1 ? 1 : n * fact(n-1); }"
+    cpp_res = signed_in.post(
+        f"{API}/attempts/{aid}/file",
+        data={"question_id": str(qid)},
+        files={"file": ("fact.cpp", cpp_bytes, "text/plain")},
+    )
+    assert cpp_res.status_code == 200, cpp_res.text
+    assert "```cpp" in cpp_res.json()["text"] and "**fact.cpp**" in cpp_res.json()["text"]
+
+    # Valid blank/text PDF parses cleanly via parsing.extract_pages without AI
+    buf = io.BytesIO()
+    PdfWriter().add_blank_page(width=200, height=200)
+    w = PdfWriter()
+    w.add_blank_page(width=200, height=200)
+    w.write(buf)
+    pdf_res = signed_in.post(
+        f"{API}/attempts/{aid}/file",
+        data={"question_id": str(qid)},
+        files={"file": ("notes.pdf", buf.getvalue(), "application/pdf")},
+    )
+    assert pdf_res.status_code == 200
+
+    # Validation / limits: non-essay (422), unsupported ext / binary (415), too large (413)
+    assert (
+        signed_in.post(
+            f"{API}/attempts/{aid}/file",
+            data={"question_id": str(other)},
+            files={"file": ("a.md", b"hello", "text/markdown")},
+        ).status_code
+        == 422
+    )
+    assert (
+        signed_in.post(
+            f"{API}/attempts/{aid}/file",
+            data={"question_id": str(qid)},
+            files={"file": ("bad.exe", b"MZ", "application/octet-stream")},
+        ).status_code
+        == 415
+    )
+    assert (
+        signed_in.post(
+            f"{API}/attempts/{aid}/file",
+            data={"question_id": str(qid)},
+            files={"file": ("bin.py", b"\x00\x01\x02", "text/plain")},
+        ).status_code
+        == 415
+    )
+    big = b"a" * (service.MAX_PHOTO_MB * 1024 * 1024 + 10)
+    assert (
+        signed_in.post(
+            f"{API}/attempts/{aid}/file",
+            data={"question_id": str(qid)},
+            files={"file": ("huge.md", big, "text/markdown")},
+        ).status_code
+        == 413
+    )

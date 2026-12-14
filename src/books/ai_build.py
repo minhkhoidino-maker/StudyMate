@@ -30,6 +30,7 @@ from src.models.schemas import (
     AssetSourceRef,
     BoardPosition,
     BookOutlinePlan,
+    BookSupplementBatch,
     ChangedBy,
     FileBlock,
     FileStructure,
@@ -535,3 +536,163 @@ def rewrite_asset_with_ai(db: Session, user: UserRow, asset_id: int) -> AssetRow
     db.commit()
     follow_plan(db, user, book, asset)
     return asset
+
+
+def supplement_book_with_ai(
+    db: Session,
+    user: UserRow,
+    book_id: int,
+    instruction: str = "",
+) -> list[AssetRow]:
+    """Generate complementary whiteboard cards without overwriting existing cards."""
+    book = get_book_for(db, user, book_id, "edit")
+    if not ai_available(user):
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI is turned off. Please enable AI in Settings to supplement this whiteboard.",
+            503,
+            {"reason": "disabled"},
+        )
+
+    existing_assets = db.scalars(
+        select(AssetRow)
+        .where(AssetRow.book_id == book.id, AssetRow.deleted_at.is_(None))
+        .order_by(AssetRow.id.asc())
+    ).all()
+
+    stored = db.scalars(
+        select(StoredFileRow)
+        .where(
+            StoredFileRow.book_id == book.id,
+            StoredFileRow.file_type.notin_([*IMAGE_FILE_TYPES, *VIDEO_FILE_TYPES]),
+        )
+        .order_by(StoredFileRow.id.desc())
+    ).first()
+
+    source_text = ""
+    if stored is not None and Path(stored.storage_path).is_file():
+        try:
+            structure, _ = read_structure(Path(stored.storage_path), stored.file_type)
+            if structure.blocks:
+                raw_text, _ = _blocks_text(structure.blocks)
+                outline = _outline_text(structure)
+                source_text = raw_text[:4500]
+                if len(raw_text) > 4500 and outline:
+                    source_text = f"{outline[:2500]}\n\n{raw_text[:3000]}"
+        except Exception:
+            source_text = ""
+
+    instr = (instruction or "").strip()
+    if not source_text.strip() and not existing_assets and not instr:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "This Book has no uploaded file, existing cards, or prompt for AI to supplement.",
+            422,
+        )
+
+    existing_lines: list[str] = []
+    used_chars = 0
+    for a in existing_assets:
+        txt = _strip_placeholders(asset_service.asset_text(a)).strip()
+        snippet = re.sub(r"\s+", " ", txt)[:500]
+        line = f"- [card id={a.id} format={a.format}] {a.title}: {snippet}"
+        if used_chars + len(line) > 3800:
+            break
+        existing_lines.append(line)
+        used_chars += len(line)
+
+    existing_xml = (
+        "<existing_cards>\n" + "\n".join(existing_lines) + "\n</existing_cards>"
+        if existing_lines
+        else "<existing_cards>\n(none)\n</existing_cards>"
+    )
+    source_xml = (
+        source_tag(source_text[:5500], id=stored.id, file=stored.name, page=1)
+        if stored is not None and source_text.strip()
+        else "(no uploaded document file — work from existing whiteboard cards and student prompt)"
+    )
+
+    learner_level = getattr(user, "learner_level", None) or "university"
+    language = user.language or "en"
+    instr_line = instr or "(none — fill important gaps, examples, or practice)"
+    prompt_body = (
+        f"Book title: {book.name}\n"
+        f"Student level: {learner_level}\n"
+        f"Preferred language: {language}\n"
+        f"Student supplement instruction: {instr_line}\n\n"
+        f"{existing_xml}\n\n"
+        f"Source document:\n{source_xml}"
+    )
+
+    try:
+        batch = _llm(db, user).generate_json(
+            load_prompt("book_supplement"),
+            prompt_body,
+            BookSupplementBatch,
+        )
+    except LLMError as exc:
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI timed out or is temporarily busy while supplementing this whiteboard.",
+            503,
+            {"reason": "error", "detail": str(exc)[:180]},
+        ) from exc
+
+    board = dict(book.board or {})
+    positions = dict(board.get("positions") or {})
+    active_ids = {str(a.id) for a in existing_assets}
+    max_bottom = 0.0
+    for aid_str in active_ids:
+        pos = positions.get(aid_str)
+        if isinstance(pos, dict):
+            max_bottom = max(
+                max_bottom,
+                float(pos.get("y", 40.0)) + float(pos.get("h", 160.0)),
+            )
+    if existing_assets and max_bottom == 0.0:
+        max_bottom = 40.0 + ((len(existing_assets) + 2) // 3) * 230.0 - 40.0
+    start_y = 40.0 if max_bottom == 0.0 else max_bottom + 40.0
+
+    src_ref = (
+        AssetSourceRef(file_id=stored.id, pages=[1], order=len(existing_assets), confidence=0.9)
+        if stored is not None
+        else None
+    )
+
+    created: list[AssetRow] = []
+    for idx, item in enumerate(batch.cards):
+        if item.format == "flashcard" and item.cards:
+            content: dict = {"format": "flashcard", "cards": [c.model_dump() for c in item.cards]}
+        elif item.format == "quiz" and item.items:
+            content = {"format": "quiz", "items": [q.model_dump() for q in item.items]}
+        else:
+            md = item.markdown.strip()
+            if not md and item.cards:
+                md = "\n\n".join(f"**{c.front}**\n{c.back}" for c in item.cards)
+            elif not md and item.items:
+                md = "\n\n".join(f"**{q.question}**\n{q.answer}" for q in item.items)
+            content = {"format": "text", "markdown": md or f"## {item.title}"}
+
+        card = asset_service.create_asset(
+            db,
+            user,
+            book.id,
+            AssetCreate(title=item.title[:200], content=content),
+            created_by=AssetOrigin.ai_chat,
+            source=src_ref,
+            changed_by=ChangedBy.ai,
+            commit=False,
+        )
+        positions[str(card.id)] = BoardPosition(
+            x=40.0 + (idx % 3) * 320.0,
+            y=start_y + (idx // 3) * 230.0,
+            w=240.0,
+            h=160.0,
+        ).model_dump()
+        created.append(card)
+
+    board["positions"] = positions
+    book.board = board
+    db.commit()
+    follow_plan(db, user, book)
+    return created

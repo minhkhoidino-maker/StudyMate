@@ -9,7 +9,8 @@ Rules for every question:
 3. SINGLE LANGUAGE THROUGHOUT: The header locks one `Target language` (`Vietnamese` or `English`). Write EVERY question stem, every option (except literal `"true"` / `"false"` keys), every multi-statement sub-item, topic, and explanation STRICTLY in that single `Target language` from start to finish — even if `<source>` mixes languages or contains quotes in another language. NEVER switch languages mid-quiz.
 4. PRACTICE & FORMULA FOCUS:
    - If `Material focus` is `LIGHT_EXERCISE` (~40–50%), `MIXED_WITH_EXERCISES` (~60–70%), or `EXERCISE_HEAVY` (~85–100%), prioritize quick calculations, applying formulas/methods (vary numbers/inputs from worked examples), identifying valid vs flawed solution steps, and formula edge cases grounded in `kind="exercise"` sources.
-   - Format math expressions/formulas cleanly with LaTeX (`$...$` inline or `$$...$$` display) and code snippets in Markdown code spans/blocks.
+   - Format EVERY mathematical expression, formula, vector, matrix, or equation with LaTeX wrapped in `$...$` (inline) or `$$...$$` (display) across **all fields** (`text`, every option in `options`, and `explanation`). Never output bare LaTeX commands without `$...$` (write `$\det(A) = -2$`, NEVER `\det(A) = -2`), and ALWAYS double-escape backslashes in JSON (`"\\times"`, `"\\frac"`, `"\\text"`).
+   - Format programming code, function signatures, types, variables, or code snippets with Markdown inline backticks (`` `...` ``) or fenced code blocks (```` ```cpp ... ``` ````) — NEVER put programming identifiers/code inside `$...$`, `$$...$$`, or `\text{...}`.
 5. Test understanding, NOT raw metadata:
    - NEVER ask about filenames, line numbers, raw headings, or metadata labels (e.g. NEVER write questions like "File/Hàm: Command.py L87 — Đúng/Sai").
    - Focus on concepts, how mechanisms work, cause-and-effect, comparisons, edge cases, and small applied scenarios grounded in the sources.

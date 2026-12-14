@@ -984,9 +984,12 @@
     }, delayMs);
   }
 
-  /** Build or rebuild a Book's whiteboard chapters from its stored document using 2-step AI. */
-  api.aiBuildBook = async function (book) {
+  /** Build/rebuild a Book's whiteboard chapters (mode='rebuild') or supplement cards (mode='append'). */
+  api.aiBuildBook = async function (book, opts) {
     if (!book || !api.isReal(book.id)) return { ok: false, error: '' };
+    const options = opts && typeof opts === 'object' ? opts : {};
+    const mode = options.mode === 'append' ? 'append' : 'rebuild';
+    const instruction = typeof options.instruction === 'string' ? options.instruction.trim() : '';
     book._aiBuildError = '';
     if (SM() && SM().state && SM().state.noAiMode) {
       const msg = tr(
@@ -998,19 +1001,35 @@
       return { ok: false, error: msg };
     }
     try {
-      const created = await api.post('/books/' + api.num(book.id) + '/ai-build', {});
+      if (mode === 'append' && typeof api.sync === 'function') {
+        await api.sync();
+      }
+      const payload = mode === 'append'
+        ? { mode: 'append', instruction: instruction }
+        : { mode: 'rebuild', instruction: '' };
+      const created = await api.post('/books/' + api.num(book.id) + '/ai-build', payload);
       await api.loadBook(book.id);
       book._aiBuildError = '';
       rerender();
-      toast(
-        tr(
-          'Planned ' + (created || []).length + ' chapter card(s) · AI is writing chapters one by one in the background (starting with Chapter 1).',
-          'Đã chia ' + (created || []).length + ' chương · AI đang viết lần lượt từng chương ở nền (bắt đầu từ Chương 1).'
-        ),
-        false
-      );
-      pollBookPending(book.id, 0);
-      return { ok: true, error: '' };
+      if (mode === 'append') {
+        toast(
+          tr(
+            'Added ' + (created || []).length + ' complementary AI card(s) to the whiteboard.',
+            'Đã bổ sung ' + (created || []).length + ' thẻ kiến thức mới bằng AI vào bảng trắng.'
+          ),
+          false
+        );
+      } else {
+        toast(
+          tr(
+            'Planned ' + (created || []).length + ' chapter card(s) · AI is writing chapters one by one in the background (starting with Chapter 1).',
+            'Đã chia ' + (created || []).length + ' chương · AI đang viết lần lượt từng chương ở nền (bắt đầu từ Chương 1).'
+          ),
+          false
+        );
+        pollBookPending(book.id, 0);
+      }
+      return { ok: true, error: '', created: created || [] };
     } catch (err) {
       if (err && err.message === 'signed out') return { ok: false, error: '' };
       let msg = (err && err.message) || tr('Could not build whiteboard with AI.', 'Không thể tạo bảng trắng bằng AI.');
@@ -1023,8 +1042,8 @@
               'AI đang tắt. Hãy bật AI trong Cài đặt để tạo nội dung bảng trắng.'
             )
           : tr(
-              'AI timed out or is rate-limited while planning chapters. Please try again in a moment.',
-              'AI bị giới hạn tốc độ hoặc quá tải khi chia chương. Hãy đợi một lát rồi thử lại.'
+              'AI timed out or is rate-limited. Please try again in a moment.',
+              'AI bị giới hạn tốc độ hoặc quá tải. Hãy đợi một lát rồi thử lại.'
             ) + detail;
       }
       book._aiBuildError = msg;
@@ -1477,7 +1496,9 @@
       acceptedKeywords: [],
       modelAnswer: '',
       explanation: '',
-      rubric: [],
+      rubric: Array.isArray(q.rubric)
+        ? q.rubric.map((r) => ({ label: r.name, weight: r.weight, keywords: [] }))
+        : [],
     };
   }
 
@@ -1561,6 +1582,54 @@
     };
   };
 
+  /** Read an uploaded handwritten photo or essay answer file into editable text. */
+  api.uploadExamPhoto = async function (attemptId, questionId, file) {
+    const body = new FormData();
+    body.append('question_id', String(questionId));
+    body.append('file', file);
+    try {
+      return await api.post('/attempts/' + api.num(attemptId) + '/photo', body);
+    } catch (err) {
+      if (err && err.code === 'AI_UNAVAILABLE') {
+        throw new Error(
+          tr(
+            'Reading handwriting from photos requires AI to be turned on in Settings.',
+            'Đọc chữ từ ảnh cần bật AI trong Cài đặt.'
+          )
+        );
+      }
+      if (err && err.code === 'FILE_TOO_LARGE') {
+        throw new Error(tr('Photo is too large (max 8 MB).', 'Ảnh quá lớn (tối đa 8 MB).'));
+      }
+      if (err && err.code === 'UNSUPPORTED_FILE') {
+        throw new Error(tr('Use a PNG, JPG, or WEBP image.', 'Hãy dùng ảnh PNG, JPG hoặc WEBP.'));
+      }
+      throw err;
+    }
+  };
+
+  api.uploadExamFile = async function (attemptId, questionId, file) {
+    const body = new FormData();
+    body.append('question_id', String(questionId));
+    body.append('file', file);
+    try {
+      return await api.post('/attempts/' + api.num(attemptId) + '/file', body);
+    } catch (err) {
+      if (err && err.code === 'FILE_TOO_LARGE') {
+        throw new Error(tr('File is too large (max 8 MB).', 'File quá lớn (tối đa 8 MB).'));
+      }
+      if (err && err.code === 'UNSUPPORTED_FILE') {
+        throw new Error(
+          tr(
+            'Unsupported or unreadable file format.',
+            'Định dạng file chưa hỗ trợ hoặc không đọc được.'
+          )
+        );
+      }
+      throw err;
+    }
+  };
+
   /** "Submit": send every answer, let the server grade (rules first, AI only for open answers). */
   api.gradeExam = async function (ex, settings) {
     const starsBefore = SM().state.starsToday || 0;
@@ -1576,7 +1645,8 @@
         } else if (q.type === 'MCQ' || q.type === 'True/False') {
           answer = typeof a.value === 'number' && q._values[a.value] != null ? q._values[a.value] : '';
         } else {
-          answer = String(a.value || '') + (a.handwrittenPhoto && a.ocrText ? ' ' + a.ocrText : '');
+          const combined = (String(a.value || '') + (a.handwrittenPhoto && a.ocrText ? '\n\n' + a.ocrText : '')).trim();
+          answer = combined.slice(0, 8000);
         }
       }
       await api.put('/attempts/' + ex._attemptId + '/answers', {
@@ -1608,6 +1678,12 @@
       let status = credit >= 0.999 ? 'correct' : credit > 0 ? 'partial' : 'wrong';
       if (certainty === 'dont-know') status = 'dont-know';
       let shown = a.answer || '';
+      const userIndex = (!q.multiTf && (q.type === 'MCQ' || q.type === 'True/False') && certainty !== 'dont-know' && typeof local.value === 'number')
+        ? local.value
+        : -1;
+      const userParts = (q.multiTf && certainty !== 'dont-know' && Array.isArray(local.value))
+        ? local.value.slice()
+        : [];
       if (q.multiTf) {
         const localParts = Array.isArray(local.value) ? local.value : [];
         shown = localParts.some(Boolean)
@@ -1619,6 +1695,8 @@
       return {
         q,
         certainty,
+        userIndex,
+        userParts,
         userDisplay: certainty === 'dont-know'
           ? tr("Marked 'Don't know' (no penalty — scheduled for review)", "Chọn 'Không biết' (không phạt — lên lịch ôn)")
           : shown || tr('No answer', 'Chưa trả lời'),
