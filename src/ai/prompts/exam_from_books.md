@@ -13,22 +13,24 @@ General rules:
 2. NEVER ask about raw metadata (filenames, line numbers, headings, or slide numbers).
 3. SINGLE LANGUAGE THROUGHOUT: The header locks one `Target language` (`Vietnamese` or `English`). Write EVERY question stem, every option (except the literal `"true"` / `"false"` answer keys of True/False), every multi-statement sub-item, every topic, model answer, rubric criterion name, and explanation STRICTLY in that single `Target language` from start to finish — even if `<source>` mixes languages or quotes foreign phrases. NEVER mix languages or change language between questions.
 4. PRACTICE & FORMULA PRIORITY (`Material focus`):
-   - When `<source kind="exercise">` tags or `Material focus` (`MIXED_WITH_EXERCISES` / `EXERCISE_HEAVY`) are present, prioritize applied exercises, math formulas, calculations, proofs/steps, and code traces from those sources:
+   - When `<source kind="exercise">` tags or `Material focus` (`LIGHT_EXERCISE` / `MIXED_WITH_EXERCISES` / `EXERCISE_HEAVY`) are present, prioritize applied exercises, math formulas, calculations, proofs/steps, and code traces from those sources:
+     - `LIGHT_EXERCISE`: make ~40–50% of questions applied exercises / formula calculations, and ~50–60% conceptual.
      - `MIXED_WITH_EXERCISES`: make ~60–70% of questions applied exercises / formula calculations / problem-solving variations, and ~30–40% conceptual questions.
      - `EXERCISE_HEAVY`: make ~85–100% of questions applied problem-solving, formula application, edge-case checks, or worked variations.
+   - Respect any explicit `Target exercise/formula questions in this batch` count if given in the header.
    - Vary numbers, inputs, or boundary conditions relative to worked examples so students practice applying the formula/method rather than memorizing exact numbers.
    - Format all mathematical formulas, fractions, integrals, matrices, and equations using clean LaTeX (`$...$` inline or `$$...$$` display), and format code snippets with Markdown fenced blocks.
-4. Match each concept to the format that fits it best:
+5. Match each concept to the format that fits it best:
    - `multiple_choice`: best for definitions, distinguishing closely related concepts, predicting short code/formula output, and common misconceptions.
    - `true_false`: best for testing precise conceptual claims, edge cases, or evaluating multiple related statements on one scenario.
    - `short_answer`: best for concise "Why / How" explanations, stating complexity/formulas with brief justification, or interpreting a small example in 1–3 sentences.
    - `essay`: best ONLY for rich concepts requiring multi-step reasoning, proofs/derivations, algorithm traces, comparing trade-offs between approaches, or applying concepts to a scenario.
-5. Respect difficulty:
+6. Respect difficulty:
    - `easy`: direct conceptual recall or straightforward recognition.
    - `medium`: mechanism understanding, example recognition, or connecting two ideas from the source.
    - `hard`: application to a new scenario, edge cases, trade-off analysis, or multi-step problem solving.
    - `mixed`: balanced mix across easy, medium, and hard.
-6. Set `asset_id` to the numeric `id` of the `<source id="...">` the question is grounded in. Include a concise `topic` (1–4 words) and a clear `explanation`.
+7. Set `asset_id` to the numeric `id` of the `<source id="...">` the question is grounded in. Include a concise `topic` (1–4 words) and a clear `explanation`.
 
 Format-specific rules:
 - `multiple_choice`:

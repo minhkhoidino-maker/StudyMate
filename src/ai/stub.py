@@ -118,10 +118,12 @@ class StubClient(LLMClient):
         is_vi = bool(re.search(r"Target language:\s*Vietnamese", user, re.IGNORECASE))
         heavy = "EXERCISE_HEAVY" in user
         mixed_ex = "MIXED_WITH_EXERCISES" in user
+        light_ex = "LIGHT_EXERCISE" in user
         ex_sources = [s for s in sources if 'kind="exercise"' in s[2]]
         th_sources = [s for s in sources if 'kind="exercise"' not in s[2]]
-        if ex_sources and (heavy or mixed_ex):
-            target_ex = limit if heavy else max(1, round(limit * 0.65))
+        if ex_sources and (heavy or mixed_ex or light_ex):
+            ratio = 1.0 if heavy else (0.65 if mixed_ex else 0.45)
+            target_ex = limit if heavy else max(1, round(limit * ratio))
             ordered_sources = (
                 [ex_sources[i % len(ex_sources)] for i in range(target_ex)]
                 + (
@@ -140,7 +142,7 @@ class StubClient(LLMClient):
                 aid = int(aid_str)
                 lines = [ln.strip() for ln in body.splitlines() if len(ln.strip()) >= 8]
                 idx = cursors.get((aid_str, title), 0)
-                if lines and idx >= len(lines) and (heavy or mixed_ex):
+                if lines and idx >= len(lines) and (heavy or mixed_ex or light_ex):
                     line = lines[idx % len(lines)]
                 elif lines:
                     line = lines[idx % len(lines)]
@@ -312,6 +314,7 @@ class StubClient(LLMClient):
         is_vi = bool(re.search(r"Target language:\s*Vietnamese", user, re.IGNORECASE))
         heavy = "EXERCISE_HEAVY" in user
         mixed_ex = "MIXED_WITH_EXERCISES" in user
+        light_ex = "LIGHT_EXERCISE" in user
         ex_sources = [s for s in sources if 'kind="exercise"' in s[2]]
         th_sources = [s for s in sources if 'kind="exercise"' not in s[2]]
         questions = []
@@ -320,7 +323,9 @@ class StubClient(LLMClient):
             for i in range(qty):
                 seq += 1
                 pick_ex = bool(ex_sources) and (
-                    heavy or (mixed_ex and (not th_sources or seq % 10 < 7))
+                    heavy
+                    or (mixed_ex and (not th_sources or seq % 10 < 7))
+                    or (light_ex and (not th_sources or seq % 10 < 5))
                 )
                 pool = ex_sources if pick_ex else (th_sources or sources)
                 aid_str, title, _, body = pool[(seq - 1) % len(pool)]

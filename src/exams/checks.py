@@ -90,19 +90,45 @@ def question_matches_language(
     return True
 
 
-_EX_FORMULA_RE = re.compile(
-    r"\$\$[\s\S]+?\$\$|\$[^$\n]+\$|\\\([^)]+\\\)|\\\[[\s\S]+?\\\]"
-    r"|\\(?:frac|int|sum|prod|lim|sqrt|sin|cos|tan|log|ln)\b",
+EXERCISE_THRESHOLD = 0.35
+
+_URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+_MD_LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]+\)")
+_BLOCK_LATEX_RE = re.compile(
+    r"\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\begin\{[^}]+\}[\s\S]+?\\end\{[^}]+\}",
 )
-_EX_MATH_OP_RE = re.compile(r"[=∑∫√≤≥≠≈×÷]|(?:\b[a-zA-Z]\s*\([^)\n]{1,12}\)\s*=)")
-_EX_CODE_RE = re.compile(r"```[\s\S]+?```|^\s*(?:def |for |while |if |return |class )\b", re.M)
+_INLINE_LATEX_RE = re.compile(r"(?<!\\)\$([^$\n]+?)(?<!\\)\$|\\\(([^)\n]+?)\\\)")
+_LATEX_CMD_RE = re.compile(
+    r"\\(?:frac|dfrac|int|iint|sum|prod|lim|sqrt|sin|cos|tan|log|ln|vec|matrix|det)\b",
+)
+_CURRENCY_INNER_RE = re.compile(
+    r"^\s*\d[\d,.\s]*(?:%|k|m|b|usd|vnd|eur)?\s*$|^\s*\d[\d,.\s]+\s+[a-zA-Z]{2,}",
+    re.IGNORECASE,
+)
+_MATH_SYM_RE = re.compile(r"[∑∫√≤≥≠≈×÷±∞∈∉∪∩∀∃⇒⇔]")
+_EQ_CAND_RE = re.compile(r"([^\n=]{1,35})\s*=\s*([^\n=]{1,60})")
+_PROSE_RHS_RE = re.compile(r"^\s*[A-Za-zÀ-ỹ]{3,}(?:\s+[A-Za-zÀ-ỹ]{2,}){1,}\s*$")
+_FENCE_RE = re.compile(r"```([a-zA-Z0-9_+.-]*)\n([\s\S]*?)```")
+_CODE_LANGS = {"py", "python", "js", "ts", "java", "c", "cpp", "c++", "cs", "go", "rs", "sql"}
+_CODE_LINE_RE = re.compile(
+    r"^\s*(?:def\s+\w+\s*\(|for\s+\w+\s+in\s+|for\s*\(|while\s*\(|class\s+\w+[:({]"
+    r"|return\s+[A-Za-z0-9_(\[\"\'-])",
+    re.MULTILINE,
+)
 _EX_LABEL_RE = re.compile(
-    r"\b(?:bài(?:\s+tập)?|ví\s+dụ|câu\s+\d+|exercise|problem|example|practice|homework)\b",
+    r"\b(?:bài\s+tập|bài\s+toán|phiếu\s+bài\s+tập|bài\s+thực\s+hành|"
+    r"câu\s+\d+|dạng\s+\d+|ví\s+dụ\s+\d+|"
+    r"exercise\s*\d*|problem\s*\d*|homework|practice\s+problem|example\s+\d+|lab\s*\d+)\b",
+    re.IGNORECASE,
+)
+_EX_TITLE_RE = re.compile(
+    r"\b(?:bài\s+tập|bài\s+toán|công\s+thức|thực\s+hành|luyện\s+tập|"
+    r"exercise|problem|formula|formulas|practice|homework|worksheet)\b",
     re.IGNORECASE,
 )
 _EX_VERB_RE = re.compile(
-    r"\b(?:tính|giải|chứng\s+minh|tìm|xác\s+định|rút\s+gọn|biến\s+đổi|áp\s+dụng|"
-    r"solve|calculate|compute|prove|find|determine|evaluate|derive|simplify|trace|implement)\b",
+    r"\b(?:tính|giải|chứng\s+minh|rút\s+gọn|biến\s+đổi|khảo\s+sát|biện\s+luận|"
+    r"solve|calculate|compute|prove|evaluate|derive|simplify|trace|implement|differentiate|integrate)\b",
     re.IGNORECASE,
 )
 _EX_STEP_RE = re.compile(
@@ -110,47 +136,189 @@ _EX_STEP_RE = re.compile(
 )
 
 
+def _clean_for_signal(text: str) -> str:
+    s = _strip_source_tags(text or "")
+    s = _MD_LINK_RE.sub(r"\1", s)
+    return _URL_RE.sub(" ", s)
+
+
+def _count_formulas(text: str) -> tuple[int, int]:
+    """Return (strong_formula_count, short_symbol_count), ignoring currency like $10."""
+    strong = len(_BLOCK_LATEX_RE.findall(text))
+    no_blocks = _BLOCK_LATEX_RE.sub(" ", text)
+    short = 0
+    for m in _INLINE_LATEX_RE.finditer(no_blocks):
+        inner = m.group(1) if m.group(1) is not None else (m.group(2) or "")
+        if m.group(1) is not None and inner != inner.strip():
+            continue
+        if _CURRENCY_INNER_RE.match(inner):
+            continue
+        if _LATEX_CMD_RE.search(inner) or re.search(r"[=+\-*/^_{}<>]", inner):
+            strong += 1
+        elif len(inner.strip()) <= 8:
+            short += 1
+        else:
+            strong += 1
+    strong += len(_LATEX_CMD_RE.findall(_INLINE_LATEX_RE.sub(" ", no_blocks)))
+    return strong, short
+
+
+def _count_math_ops(text: str) -> int:
+    """Count math operators/equations while skipping abbreviation pairs (CPU = Central...)."""
+    no_code = _FENCE_RE.sub(" ", text)
+    ops = len(_MATH_SYM_RE.findall(no_code))
+    for m in _EQ_CAND_RE.finditer(no_code):
+        lhs, rhs = m.group(1).strip(), m.group(2).strip()
+        if not lhs or not rhs:
+            continue
+        if _PROSE_RHS_RE.match(rhs) and not re.search(r"[\d+\-*/^\\∑∫√]", lhs):
+            continue
+        if re.search(r"[\d+\-*/^\\∑∫√()]", f"{lhs} {rhs}"):
+            ops += 1
+    return ops
+
+
+def _count_code(text: str) -> int:
+    """Count algorithmic code blocks/lines, ignoring prose-quote fences."""
+    blocks = 0
+    for m in _FENCE_RE.finditer(text):
+        lang, body = m.group(1).strip().lower(), m.group(2)
+        if lang in _CODE_LANGS:
+            blocks += 1
+        elif lang in ("", "text", "txt", "md", "markdown"):
+            if len(_CODE_LINE_RE.findall(body)) >= 2 or re.search(r"[;{}]|=>|->", body):
+                blocks += 1
+    no_fences = _FENCE_RE.sub(" ", text)
+    lines = len(_CODE_LINE_RE.findall(no_fences))
+    return blocks + (1 if lines >= 2 else 0)
+
+
 def exercise_signal(text: str, title: str = "", format_name: str = "") -> float:
     """Estimate [0.0, 1.0] how strongly a piece of material involves exercises or formulas."""
-    body = _strip_source_tags(text or "")
-    head = (title or "").strip()
+    del format_name  # keep signature compatible; never boost theory quizzes on format alone
+    body = _clean_for_signal(text)
+    head = _clean_for_signal(title).strip()
     combined = f"{head}\n{body}".strip()
     if not combined:
         return 0.0
 
-    formulas = len(_EX_FORMULA_RE.findall(combined))
-    math_ops = len(_EX_MATH_OP_RE.findall(combined))
-    codes = len(_EX_CODE_RE.findall(combined))
+    strong_formulas, short_symbols = _count_formulas(combined)
+    math_ops = _count_math_ops(combined)
+    codes = _count_code(body)
     labels = len(_EX_LABEL_RE.findall(combined))
+    title_ex = bool(_EX_TITLE_RE.search(head) or _EX_LABEL_RE.search(head))
     verbs = len(_EX_VERB_RE.findall(combined))
     steps = len(_EX_STEP_RE.findall(body))
 
+    hard_signal = (
+        strong_formulas >= 1 or math_ops >= 2 or codes >= 1 or labels >= 1 or title_ex
+    )
+
     score = 0.0
-    score += min(0.45, formulas * 0.14)
-    score += min(0.25, math_ops * 0.06)
-    score += min(0.25, codes * 0.15)
-    score += min(0.30, labels * 0.12)
-    score += min(0.25, verbs * 0.08)
-    if steps >= 2:
-        score += min(0.18, steps * 0.04)
-    if _EX_LABEL_RE.search(head) or _EX_VERB_RE.search(head):
-        score += 0.18
-    if format_name == "quiz":
-        score += 0.15
+    score += min(0.50, strong_formulas * 0.16)
+    score += min(0.10, short_symbols * 0.03)
+    score += min(0.28, math_ops * 0.08)
+    score += min(0.30, codes * 0.18)
+    score += min(0.35, labels * 0.14)
+    score += min(0.24, verbs * 0.08)
+    if title_ex:
+        score += 0.22
+    if hard_signal and verbs >= 1 and steps >= 2:
+        score += min(0.16, steps * 0.04)
+
+    words = len(_ALPHA_WORD.findall(body))
+    scale = max(1.0, words / 180.0)
+    if words > 180:
+        score = score / (scale**0.5)
+    if not hard_signal:
+        score = min(0.24, score)
     return min(1.0, round(score, 3))
 
 
-def exercise_profile(source_scores: list[float]) -> tuple[str, float]:
-    """Return ('none' | 'mixed_exercise' | 'heavy_exercise', weighted_exercise_share)."""
+def exercise_profile(
+    source_scores: list[tuple[int, float]] | list[float],
+) -> tuple[str, float]:
+    """Return ('none' | 'light_exercise' | 'mixed_exercise' | 'heavy_exercise', volume_share)."""
     if not source_scores:
         return "none", 0.0
-    ex_count = sum(1 for s in source_scores if s >= 0.25)
-    if ex_count == 0:
+    pairs: list[tuple[int, float]] = [
+        (max(1, int(item[0])), float(item[1]))
+        if isinstance(item, tuple)
+        else (1, float(item))
+        for item in source_scores
+    ]
+    total_w = sum(w for w, _ in pairs)
+    if total_w <= 0:
         return "none", 0.0
-    share = ex_count / len(source_scores)
-    if share >= 0.75:
-        return "heavy_exercise", round(share, 3)
-    return "mixed_exercise", round(share, 3)
+    ex_w = sum(w for w, s in pairs if s >= EXERCISE_THRESHOLD)
+    if ex_w == 0:
+        return "none", 0.0
+    share = ex_w / total_w
+    if share < 0.15:
+        return "none", round(share, 3)
+    if share < 0.45:
+        return "light_exercise", round(share, 3)
+    if share < 0.75:
+        return "mixed_exercise", round(share, 3)
+    return "heavy_exercise", round(share, 3)
+
+
+def smart_excerpt(text: str, max_chars: int) -> str:
+    """Keep intro context plus highest-exercise sections when `text` exceeds `max_chars`."""
+    raw = (text or "").strip()
+    if len(raw) <= max_chars or max_chars <= 0:
+        return raw
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", raw) if p.strip()]
+    if len(paragraphs) <= 1:
+        return raw[:max_chars]
+
+    # Merge bare markdown headings with their following paragraph so headings stay attached
+    blocks: list[str] = []
+    pending_head = ""
+    for p in paragraphs:
+        if re.match(r"^#{1,6}\s+\S", p) and "\n" not in p:
+            pending_head = f"{pending_head}\n{p}".strip() if pending_head else p
+            continue
+        blocks.append(f"{pending_head}\n{p}".strip() if pending_head else p)
+        pending_head = ""
+    if pending_head:
+        blocks.append(pending_head)
+    if len(blocks) <= 1:
+        return raw[:max_chars]
+
+    intro_cap = int(max_chars * 0.4)
+    chosen: dict[int, str] = {}
+    used = 0
+    for idx, blk in enumerate(blocks):
+        if used + len(blk) > intro_cap and chosen:
+            break
+        chosen[idx] = blk[:max_chars]
+        used += len(chosen[idx])
+
+    rest = [
+        (exercise_signal(blk), idx, blk)
+        for idx, blk in enumerate(blocks)
+        if idx not in chosen
+    ]
+    rest.sort(key=lambda item: (-item[0], item[1]))
+    for _, idx, blk in rest:
+        sep = 4 if chosen else 0
+        rem = max_chars - used - sep
+        if rem < 120:
+            break
+        piece = blk[:rem]
+        chosen[idx] = piece
+        used += len(piece) + sep
+
+    ordered_indices = sorted(chosen)
+    out: list[str] = []
+    prev_idx = None
+    for idx in ordered_indices:
+        if prev_idx is not None and idx > prev_idx + 1:
+            out.append("...")
+        out.append(chosen[idx])
+        prev_idx = idx
+    return "\n\n".join(out)[:max_chars]
 
 
 _TRUE_VALS = {"true", "dung", "yes", "t", "a"}

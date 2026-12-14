@@ -196,13 +196,22 @@ def _allocate_counts(total: int, types: list[QuestionType]) -> dict[QuestionType
 
 def _exam_sources(
     db: Session, assets: list[AssetRow], weak_ids: set[int]
-) -> tuple[list[str], dict[int, float], str]:
+) -> tuple[list[str], dict[int, float], str, set[int]]:
     """Build `<source>` blocks: weak & exercise/formula sources prioritized within budget."""
     ordered_assets = sorted(assets, key=lambda a: (0 if a.id in weak_ids else 1, a.id))
     book_ids = list({a.book_id for a in ordered_assets})
     asset_hard = {
         a.id: float((a.measure or {}).get("difficulty") or 0.5) for a in ordered_assets
     }
+    raw_asset_scores: dict[int, float] = {}
+    for a in ordered_assets:
+        raw_body = asset_text(a).strip()
+        fmt = str((a.content or {}).get("format") or "")
+        raw_asset_scores[a.id] = checks.exercise_signal(raw_body, a.title, fmt) if raw_body else 0.0
+    exercise_aids = {
+        aid for aid, score in raw_asset_scores.items() if score >= checks.EXERCISE_THRESHOLD
+    }
+
     candidates: list[tuple[int, int, str, str, float]] = []
     covered: set[int] = set()
 
@@ -228,48 +237,51 @@ def _exam_sources(
                     continue
                 body = ls.content_markdown.strip()
                 ex_score = checks.exercise_signal(body, ls.title)
-                candidates.append((len(candidates), matched_aids[0], ls.title, body, ex_score))
+                rep_aid = next(
+                    (aid for aid in matched_aids if aid in exercise_aids), matched_aids[0]
+                )
+                candidates.append((len(candidates), rep_aid, ls.title, body, ex_score))
                 covered.update(matched_aids)
 
     for a in ordered_assets:
         body = asset_text(a).strip()
         if not body:
             continue
-        fmt = str((a.content or {}).get("format") or "")
-        ex_score = checks.exercise_signal(body, a.title, fmt)
-        # Keep un-covered assets, plus exercise-rich raw assets not already included as high-signal
-        if a.id in covered and candidates and ex_score < 0.35:
+        ex_score = raw_asset_scores.get(a.id, 0.0)
+        # Keep un-covered assets, plus exercise-rich raw assets not already covered cleanly
+        if a.id in covered and candidates and ex_score < checks.EXERCISE_THRESHOLD:
             continue
         candidates.append((len(candidates), a.id, a.title, body, ex_score))
 
     candidates.sort(
         key=lambda item: (
             0 if item[1] in weak_ids else 1,
-            0 if item[4] >= 0.25 else 1,
+            0 if item[4] >= checks.EXERCISE_THRESHOLD else 1,
             -item[4],
             item[0],
         )
     )
     sources: list[str] = []
-    chosen_scores: list[float] = []
+    chosen_scores: list[tuple[int, float]] = []
     budget = EXAM_SOURCE_BUDGET
     for _, aid, title, body, ex_score in candidates:
-        chunk = body[: min(EXAM_PER_SOURCE_CHARS, max(350, budget))]
+        chunk = checks.smart_excerpt(body, min(EXAM_PER_SOURCE_CHARS, max(350, budget)))
         if not chunk:
             continue
+        chunk_score = max(ex_score, checks.exercise_signal(chunk, title))
         attrs: dict[str, object] = {"id": aid, "file": title, "page": 1}
-        if ex_score >= 0.25:
+        if chunk_score >= checks.EXERCISE_THRESHOLD:
             attrs["kind"] = "exercise"
         sources.append(source_tag(chunk, **attrs))
-        chosen_scores.append(ex_score)
+        chosen_scores.append((len(chunk), chunk_score))
         budget -= len(chunk)
         if budget <= 0:
             break
     focus_mode, _ = checks.exercise_profile(chosen_scores)
-    return sources, asset_hard, focus_mode
+    return sources, asset_hard, focus_mode, exercise_aids
 
 
-def _normalize_rubric(raw: list[RubricCriterion], stem: str) -> list[RubricCriterion]:
+def _normalize_rubric(raw: list[RubricCriterion], vietnamese: bool) -> list[RubricCriterion]:
     """Ensure essay rubric has 2–4 distinct criteria whose weights add up to 100."""
     clean: list[RubricCriterion] = []
     seen: set[str] = set()
@@ -280,13 +292,13 @@ def _normalize_rubric(raw: list[RubricCriterion], stem: str) -> list[RubricCrite
         seen.add(checks.normalize(name))
         clean.append(RubricCriterion(name=name[:120], weight=c.weight))
     if not (2 <= len(clean) <= 4):
-        return default_rubric(is_vietnamese(stem))
+        return default_rubric(vietnamese)
     total = sum(c.weight for c in clean)
     if total != 100:
         scaled = [max(1, round(c.weight * 100 / total)) for c in clean]
         scaled[0] += 100 - sum(scaled)
         if any(w <= 0 for w in scaled):
-            return default_rubric(is_vietnamese(stem))
+            return default_rubric(vietnamese)
         clean = [RubricCriterion(name=c.name, weight=w) for c, w in zip(clean, scaled, strict=True)]
     return clean
 
@@ -304,6 +316,7 @@ def _generate_with_ai(
     taken: list[str],
     target_lang: str,
     focus_mode: str = "none",
+    exercise_aids: set[int] | None = None,
 ) -> list[QuestionDraft]:
     """Generate personalized exam questions via AI in batches, keeping essays last."""
     if not ai_available(user):
@@ -333,6 +346,13 @@ def _generate_with_ai(
     collected: list[QuestionDraft] = []
     client = _llm(db, user)
     prompt_tmpl = load_prompt("exam_from_books")
+
+    ex_set = set(exercise_aids or ())
+    ex_share = {"heavy_exercise": 0.9, "mixed_exercise": 0.65, "light_exercise": 0.45}.get(
+        focus_mode, 0.0
+    )
+    desired_ex_total = round(total_wanted * ex_share) if ex_share > 0 else 0
+    collected_ex = 0
 
     for _round in range(5):
         left_total = sum(v for v in remaining.values() if v > 0)
@@ -370,6 +390,7 @@ def _generate_with_ai(
             f"Student level: {getattr(user, 'learner_level', None) or 'university'}",
             f"Target language: {lang_name}",
         ]
+        batch_total = sum(batch_counts.values())
         if focus_mode == "heavy_exercise":
             header.append(
                 "Material focus: EXERCISE_HEAVY — write ~85-100% applied problem-solving, "
@@ -379,6 +400,17 @@ def _generate_with_ai(
             header.append(
                 "Material focus: MIXED_WITH_EXERCISES — prioritize `kind=\"exercise\"` sources: "
                 "write ~60-70% applied exercise/formula questions and ~30-40% conceptual."
+            )
+        elif focus_mode == "light_exercise":
+            header.append(
+                "Material focus: LIGHT_EXERCISE — include `kind=\"exercise\"` sources cleanly: "
+                "write ~40-50% applied exercise/formula questions and ~50-60% conceptual."
+            )
+        if desired_ex_total > 0 and batch_total > 0:
+            rem_ex = max(0, desired_ex_total - collected_ex)
+            batch_ex = min(batch_total, max(rem_ex, round(batch_total * ex_share)))
+            header.append(
+                f"Target exercise/formula questions in this batch: {batch_ex} of {batch_total}"
             )
         if topic:
             header.append(f"Topic focus (must stay on this topic): {topic}")
@@ -462,6 +494,11 @@ def _generate_with_ai(
                 )
             )
             remaining[qtype] = max(0, remaining[qtype] - 1)
+            if (
+                asset.id in ex_set
+                or checks.exercise_signal(f"{stem}\n{correct}") >= checks.EXERCISE_THRESHOLD
+            ):
+                collected_ex += 1
             added_round += 1
             if len(collected) >= total_wanted:
                 break
@@ -514,7 +551,7 @@ def create(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
         weak = {state.asset_id for state in weak_topics(db, user)} & set(ids)
         again = past_mistakes(db, user, ids, types)[: int(wanted * PAST_SHARE)]
 
-    sources, asset_hard, focus_mode = _exam_sources(db, assets, weak)
+    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(db, assets, weak)
     plain_words = sum(len(s.split()) for s in sources)
     if not sources or plain_words < 15:
         raise AppError(
@@ -562,6 +599,7 @@ def create(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
             taken=[row.text for row in again],
             target_lang=target_lang,
             focus_mode=focus_mode,
+            exercise_aids=exercise_aids,
         )
         if needed > 0
         else []
@@ -609,7 +647,7 @@ def another(
     kind = QuestionType(row.type)
     if kind == QuestionType.fill_blank:
         kind = QuestionType.multiple_choice
-    sources, asset_hard, focus_mode = _exam_sources(db, [asset], set())
+    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(db, [asset], set())
     target_lang = checks.dominant_language(sources, fallback=user.language or "en")
     found = _generate_with_ai(
         db,
@@ -623,6 +661,7 @@ def another(
         taken=[other.text for other in others],
         target_lang=target_lang,
         focus_mode=focus_mode,
+        exercise_aids=exercise_aids,
     )
     if not found:
         raise AppError("NOT_ENOUGH_CONTENT", "This asset has no other question of this type", 422)

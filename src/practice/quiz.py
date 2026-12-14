@@ -216,9 +216,11 @@ def _pool(
 
     rows = found()
     desired_ex = 0
-    if exercise_aids and target > 0:
-        share = 0.9 if focus_mode == "heavy_exercise" else 0.65
-        desired_ex = min(target, max(1, round(target * share)))
+    if exercise_aids and target > 0 and focus_mode != "none":
+        share = {"heavy_exercise": 0.9, "mixed_exercise": 0.65, "light_exercise": 0.45}.get(
+            focus_mode, 0.0
+        )
+        desired_ex = min(target, max(1, round(target * share))) if share > 0 else 0
     ex_have = sum(1 for r in rows if r.asset_id in exercise_aids)
     need_topup = len(rows) < target or (desired_ex > 0 and ex_have < desired_ex)
     if allow_ai and target > 0 and (refresh or need_topup):
@@ -299,9 +301,17 @@ def _quiz_sources(
     db: Session, assets: list[AssetRow], lecture_id: int | None
 ) -> tuple[list[str], str, set[int]]:
     """Build `<source>` blocks, prioritizing exercise/formula content within budget."""
+    raw_asset_scores: dict[int, float] = {}
+    for a in assets:
+        raw_body = asset_text(a).strip()
+        fmt = str((a.content or {}).get("format") or "")
+        raw_asset_scores[a.id] = checks.exercise_signal(raw_body, a.title, fmt) if raw_body else 0.0
+    exercise_aids = {
+        aid for aid, score in raw_asset_scores.items() if score >= checks.EXERCISE_THRESHOLD
+    }
+
     candidates: list[tuple[int, int, str, str, float]] = []
     covered: set[int] = set()
-    exercise_aids: set[int] = set()
 
     if lecture_id is not None:
         lessons = db.scalars(
@@ -309,42 +319,45 @@ def _quiz_sources(
             .where(LectureLessonRow.lecture_id == lecture_id)
             .order_by(LectureLessonRow.id)
         ).all()
+        asset_ids_set = {a.id for a in assets}
         for ls in lessons:
             if not (ls.content_markdown and ls.content_markdown.strip()):
                 continue
-            aid = (ls.asset_ids or [assets[0].id])[0]
+            matched = [aid for aid in (ls.asset_ids or []) if aid in asset_ids_set]
+            rep_aid = next(
+                (aid for aid in matched if aid in exercise_aids),
+                matched[0] if matched else assets[0].id,
+            )
             body = ls.content_markdown.strip()
             ex_score = checks.exercise_signal(body, ls.title)
-            candidates.append((len(candidates), aid, ls.title, body, ex_score))
-            if ex_score >= 0.25:
-                exercise_aids.update(ls.asset_ids or [aid])
+            candidates.append((len(candidates), rep_aid, ls.title, body, ex_score))
             covered.update(ls.asset_ids or [])
 
     for a in assets:
         body = asset_text(a).strip()
         if not body:
             continue
-        fmt = str((a.content or {}).get("format") or "")
-        ex_score = checks.exercise_signal(body, a.title, fmt)
-        if ex_score >= 0.25:
-            exercise_aids.add(a.id)
-        if a.id in covered and candidates and ex_score < 0.35:
+        ex_score = raw_asset_scores.get(a.id, 0.0)
+        if a.id in covered and candidates and ex_score < checks.EXERCISE_THRESHOLD:
             continue
         candidates.append((len(candidates), a.id, a.title, body, ex_score))
 
-    candidates.sort(key=lambda item: (0 if item[4] >= 0.25 else 1, -item[4], item[0]))
+    candidates.sort(
+        key=lambda item: (0 if item[4] >= checks.EXERCISE_THRESHOLD else 1, -item[4], item[0])
+    )
     sources: list[str] = []
-    chosen_scores: list[float] = []
+    chosen_scores: list[tuple[int, float]] = []
     budget = QUIZ_SOURCE_BUDGET
     for _, aid, title, body, ex_score in candidates:
-        chunk = body[: min(QUIZ_PER_SOURCE_CHARS, max(350, budget))]
+        chunk = checks.smart_excerpt(body, min(QUIZ_PER_SOURCE_CHARS, max(350, budget)))
         if not chunk:
             continue
+        chunk_score = max(ex_score, checks.exercise_signal(chunk, title))
         attrs: dict[str, object] = {"id": aid, "file": title, "page": 1}
-        if ex_score >= 0.25:
+        if chunk_score >= checks.EXERCISE_THRESHOLD:
             attrs["kind"] = "exercise"
         sources.append(source_tag(chunk, **attrs))
-        chosen_scores.append(ex_score)
+        chosen_scores.append((len(chunk), chunk_score))
         budget -= len(chunk)
         if budget <= 0:
             break
@@ -395,6 +408,11 @@ def _generate_with_ai(
         header.append(
             "Material focus: MIXED_WITH_EXERCISES — prioritize `kind=\"exercise\"` sources: "
             "make ~60-70% quick problem-solving/formula questions and ~30-40% conceptual."
+        )
+    elif focus_mode == "light_exercise":
+        header.append(
+            "Material focus: LIGHT_EXERCISE — prioritize `kind=\"exercise\"` sources cleanly: "
+            "make ~40-50% quick problem-solving/formula questions and ~50-60% conceptual."
         )
     if lecture_id is not None:
         lec = db.get(LectureRow, lecture_id)

@@ -451,17 +451,65 @@ def test_exam_keeps_single_language_throughout(signed_in: TestClient, monkeypatc
         )
 
 
+def test_exercise_signal_avoids_false_positives_and_weights_volume() -> None:
+    from src.exams import checks
+
+    currency = "Chi phí $10 và giảm còn $5. Tổng hóa đơn là $1,250.50 mỗi tháng."
+    url_abbr = (
+        "Xem https://example.com/watch?v=abc&t=120&list=xyz để học.\n"
+        "CPU = Central Processing Unit\n"
+        "GDP = Gross Domestic Product\n"
+        "RAM = Random Access Memory\n"
+    )
+    prose_title_list = (
+        "1. Khái niệm cơ bản trong triết học.\n"
+        "2. Đặc điểm và vai trò trong đời sống.\n"
+        "3. Áp dụng thực tiễn qua ví dụ minh họa để tìm hiểu bản chất.\n"
+        "```\nfor example this is plain text\nreturn to earlier section\n```\n"
+    )
+    assert checks.exercise_signal(currency, "Kinh tế vi mô") < checks.EXERCISE_THRESHOLD
+    assert checks.exercise_signal(url_abbr, "Từ viết tắt") < checks.EXERCISE_THRESHOLD
+    assert (
+        checks.exercise_signal(prose_title_list, "Bài 1: Khái niệm cơ bản", "quiz")
+        < checks.EXERCISE_THRESHOLD
+    )
+
+    # Volume weighting: 2 short formula notes alongside a 2000-char lecture stay light, never heavy
+    mode, _ = checks.exercise_profile([(2000, 0.0), (150, 0.8), (150, 0.8)])
+    assert mode == "none"  # 300 / 2300 = 0.13 < 0.15
+    mode_light, _ = checks.exercise_profile([(600, 0.0), (200, 0.8), (200, 0.8)])
+    assert mode_light == "light_exercise"
+
+    # smart_excerpt retains intro context plus exercise blocks located at the end of a long lesson
+    long_doc = (
+        "# Chương 3: Mở đầu\n\nKhái niệm nền tảng cần nhớ trước khi giải bài.\n\n"
+        + "\n\n".join(f"Đoạn lý thuyết mở rộng thứ {i} giải thích thêm." for i in range(40))
+        + "\n\n## Bài tập cuối chương\n\n"
+        + "Bài tập 1: Tính $I = \\int_0^2 (3x^2 + 1)\\,dx = 10$ và giải $x^2 - 5x + 6 = 0$."
+    )
+    excerpt = checks.smart_excerpt(long_doc, 900)
+    assert "Khái niệm nền tảng" in excerpt and "\\int_0^2" in excerpt
+
+
 def test_exam_prioritizes_exercise_and_formula_materials(signed_in: TestClient) -> None:
     from src.exams import checks
 
     pure_theory = checks.exercise_signal(VI, "Chương 2: Lý thuyết")
-    math_ex = (
-        "# Bài tập Tích phân & Đạo hàm\n\n"
-        "Bài 1: Tính $I = \\int_0^1 x^2 \\, dx = \\frac{1}{3}$ và $x^2 - 5x + 6 = 0$.\n"
-        "Bài 2: Chứng minh $e^x \\ge 1 + x$ bằng đạo hàm $f'(x) = e^x - 1$.\n"
-        "Bài 3: Tính giới hạn $\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$.\n"
+    math_ex = "\n".join(
+        [
+            "# Bài tập Tích phân & Đạo hàm",
+            "Bài tập 1: Tính $I = \\int_0^1 x^2 \\, dx = \\frac{1}{3}$ và giải $x^2 - 5x + 6 = 0$.",
+            "Bài tập 2: Chứng minh $e^x \\ge 1 + x$ bằng đạo hàm $f'(x) = e^x - 1$.",
+            "Bài tập 3: Tính giới hạn $\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$.",
+            "Bài tập 4: Tính đạo hàm của hàm hợp $y = \\ln(x^2 + 1)$ tại điểm $x = 1$.",
+            "Bài tập 5: Giải bất phương trình $\\log_2(x - 1) \\le 3$ và tìm tập nghiệm.",
+            "Bài tập 6: Rút gọn biểu thức lượng giác $P = \\sin^2 x + \\cos^2 x + 2\\tan^2 x$.",
+            "Bài tập 7: Tính tổng $S = \\sum_{k=1}^{n} k^2 = \\frac{n(n+1)(2n+1)}{6}$.",
+            "Bài tập 8: Xác định cực trị hàm số $f(x) = x^3 - 3x + 2$ trên đoạn $[0, 2]$.",
+        ]
     )
-    assert pure_theory < 0.25 and checks.exercise_signal(math_ex, "Bài tập") >= 0.4
+    assert pure_theory < checks.EXERCISE_THRESHOLD
+    assert checks.exercise_signal(math_ex, "Bài tập") >= checks.EXERCISE_THRESHOLD
 
     book_id = signed_in.post(f"{API}/books", json={"name": "Giải tích 1"}).json()["id"]
     theory_res = signed_in.post(
@@ -491,4 +539,4 @@ def test_exam_prioritizes_exercise_and_formula_materials(signed_in: TestClient) 
         rows = db.scalars(select(QuestionRow).where(QuestionRow.exam_id == exam["id"])).all()
         assert len(rows) == 10
         ex_hits = sum(1 for r in rows if r.asset_id == ex_asset_id)
-        assert ex_hits >= 6
+        assert ex_hits >= 5

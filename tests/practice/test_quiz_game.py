@@ -573,3 +573,58 @@ def test_quiz_game_prioritizes_exercise_and_formula_sources(signed_in: TestClien
         assert len(rows) >= 4
         ex_hits = sum(1 for r in rows if r.asset_id == ex_asset_id)
         assert ex_hits >= round(len(rows) * 0.5)
+
+
+def test_quiz_sources_do_not_misclassify_theory_lesson_assets(signed_in: TestClient) -> None:
+    from src.models.tables import AssetRow, LectureLessonRow, LectureRow, LectureUnitRow
+    from src.practice import quiz
+
+    course = signed_in.post(f"{API}/courses", json={"code": "PHL", "name": "Philosophy"}).json()[
+        "id"
+    ]
+    book = signed_in.post(f"{API}/books", json={"name": "Foundations", "course_id": course}).json()[
+        "id"
+    ]
+    theory_prose = "\n".join(
+        [
+            "1. Khái niệm tồn tại và ý thức trong triết học.",
+            "2. Xem https://example.com/study?v=123&page=2 và giá sách $15.",
+            "3. CPU = Central Processing Unit (ví dụ viết tắt không phải toán).",
+        ]
+    )
+    math_prose = (
+        "Bài tập 1: Tính $I = \\int_0^1 x^2 \\, dx = \\frac{1}{3}$ và giải $x^2 - 4 = 0$."
+    )
+    th_id = signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={
+            "title": "Bài 1: Khái niệm cơ bản",
+            "content": {"format": "text", "markdown": theory_prose},
+        },
+    ).json()["id"]
+    ex_id = signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={"title": "Bài tập công thức", "content": {"format": "text", "markdown": math_prose}},
+    ).json()["id"]
+
+    with Session(engine) as db:
+        lec = LectureRow(user_id=1, course_id=course, book_ids=[book], title="L1")
+        db.add(lec)
+        db.flush()
+        unit = LectureUnitRow(lecture_id=lec.id, position=0, title="U1")
+        db.add(unit)
+        db.flush()
+        db.add(
+            LectureLessonRow(
+                lecture_id=lec.id,
+                unit_id=unit.id,
+                position=0,
+                title="Bài giảng tổng hợp",
+                asset_ids=[th_id, ex_id],
+                content_markdown=f"{theory_prose}\n\n{math_prose}",
+            )
+        )
+        db.commit()
+        assets = db.query(AssetRow).filter(AssetRow.id.in_([th_id, ex_id])).all()
+        _, _, ex_aids = quiz._quiz_sources(db, assets, lec.id)
+        assert ex_id in ex_aids and th_id not in ex_aids
