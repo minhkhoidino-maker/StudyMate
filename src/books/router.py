@@ -7,6 +7,7 @@ from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
 from src.books import (
     files,
+    link_preview,
     organize,
     service,
     task_link,  # noqa: F401  registers the A06 retry job
@@ -15,6 +16,7 @@ from src.books import upload as upload_service
 from src.db import get_db
 from src.models.schemas import (
     AiFeature,
+    Asset,
     BoardState,
     Book,
     BookCard,
@@ -29,7 +31,7 @@ from src.models.schemas import (
     ShelfLayoutUpdate,
     UploadMode,
 )
-from src.models.tables import BookRow, UserRow
+from src.models.tables import AssetRow, BookRow, UserRow
 
 router = APIRouter(tags=["books"])
 
@@ -40,6 +42,15 @@ def create_book(
 ) -> BookRow:
     """Create an empty Book; no Course → the Unsorted Course (BOOK)."""
     return service.create_book(db, user, body)
+
+
+@router.get("/books/link-preview")
+def preview_link(
+    url: str,
+    user: UserRow = Depends(current_user),
+) -> dict[str, str]:
+    """Fetch public OpenGraph metadata for a Whiteboard link card (SSRF-guarded)."""
+    return link_preview.fetch_link_preview(url)
 
 
 @router.post(
@@ -55,6 +66,7 @@ def upload_file(
     book_id: int | None = Form(None),
     asset_id: int | None = Form(None),
     course_id: int | None = Form(None),
+    ai_build: bool | None = Form(None),
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -62,11 +74,50 @@ def upload_file(
     name = file.filename or ""
     files.book_file_type(name)
     data = file.file.read(files.max_upload_bytes() + 1)  # never more than one byte past the limit
-    result = upload_service.upload(db, user, name, data, mode, book_id, asset_id, course_id)
+    result = upload_service.upload(
+        db, user, name, data, mode, book_id, asset_id, course_id, ai_build=ai_build
+    )
+    ai_jobs = result.pop("_ai_jobs", None)
+    if ai_jobs:
+        from src.books.ai_build import fill_chapters_background
+
+        background.add_task(fill_chapters_background, user.id, result["book"].id, ai_jobs)
     pictures = [a.id for a in result["assets"] if getattr(a, "format", None) == "image"]
     if pictures:  # read them right after the reply instead of waiting for the 2-minute job (A03)
         background.add_task(_read_pictures, db.get_bind(), user.id, pictures)
     return result
+
+
+@router.post("/books/{book_id}/files", response_model=Asset, status_code=201)
+def attach_book_file(
+    book_id: int,
+    file: UploadFile = File(...),
+    title: str | None = Form(None),
+    description: str = Form(""),
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> AssetRow:
+    """Attach a study document directly as one downloadable File card in a Book (v2.24)."""
+    name = file.filename or ""
+    files.doc_card_file_type(name)
+    data = file.file.read(files.max_upload_bytes() + 1)
+    return upload_service.attach_file(db, user, book_id, name, data, title, description)
+
+
+@router.post("/books/{book_id}/ai-build", response_model=list[Asset], status_code=201)
+def ai_build_book(
+    book_id: int,
+    background: BackgroundTasks,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> list[AssetRow]:
+    """Build or rebuild a Book's whiteboard chapters from its stored document using 2-step AI."""
+    from src.books.ai_build import fill_chapters_background, rebuild_book_from_files
+
+    created, ai_jobs = rebuild_book_from_files(db, user, book_id)
+    if ai_jobs:
+        background.add_task(fill_chapters_background, user.id, book_id, ai_jobs)
+    return created
 
 
 def _read_pictures(bind, user_id: int, asset_ids: list[int]) -> None:
@@ -197,10 +248,13 @@ def mark_book_done(
 
 @router.post("/books/{book_id}/organize", response_model=OrganizeResult)
 def organize_book(
-    book_id: int, user: UserRow = Depends(writable_user), db: Session = Depends(get_db)
+    book_id: int,
+    suggest_arrows: bool = True,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
 ) -> OrganizeResult:
-    """The Organize button: suggested arrows, groups and a layout, applied at once (A02, WP13)."""
-    return organize.organize(db, user, book_id)
+    """The Organize button: layout (and optional suggested arrows), applied at once (A02, WP13)."""
+    return organize.organize(db, user, book_id, suggest_arrows_flag=suggest_arrows)
 
 
 @router.post("/books/{book_id}/organize/undo", response_model=BoardState)

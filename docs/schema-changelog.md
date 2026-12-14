@@ -3,6 +3,22 @@
 Every change to `src/models/schemas.py` gets a row here, in the same PR (reviewed by the lead).
 Newest first.
 
+## v2.24, 2026-12-13: Study document File card format (`AssetFormat.file`)
+
+Additive union member in `AssetContent` (`FileContent`) stored inside existing `assets.content` JSON; no table change.
+
+| Change | Why |
+|---|---|
+| `DOC_CARD_FILE_TYPES`, `AssetFormat.file`, `FileContent`, `AssetContent \| FileContent` | Let students attach a study document directly as one downloadable whiteboard File card via `POST /books/{book_id}/files` without A13 chapter splitting |
+
+## v2.23, 2026-12-13: AI 2-step document-to-whiteboard chapter builder
+
+No table change: chapter cards are standard `AssetRow` (`format="text"`) rows linked to their `StoredFile`.
+
+| Change | Why |
+|---|---|
+| `BookChapterPlan`, `BookOutlinePlan` | Structured JSON schema for Step 1 AI chapter grouping of uploaded documents/slides (internal) |
+
 ## v2.22, 2026-12-13: AI-authored Quiz Game (MC/TF only) and lecture scope
 
 Migration `d9f3b5c7e210` adds `questions.by_ai` and `quiz_sessions.lecture_id`. Nothing is removed.

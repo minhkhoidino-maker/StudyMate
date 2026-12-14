@@ -40,9 +40,11 @@ from src.retrieval.search import STOPWORDS, _fold
 EDGE_MIN = 0.25  # similarity needed to suggest an arrow
 CLUSTER_MIN = 0.4  # similarity to put two assets in one group
 MAX_EDGES_PER_ASSET = 3  # no "hairball"
-CYCLE_SHARE_FOR_LAYERED = 0.1  # above this share of arrows in cycles: force-directed layout
-NODE_W, NODE_H = 240.0, 160.0
-NODE_GAP, LAYER_GAP = 80.0, 120.0
+CYCLE_SHARE_FOR_LAYERED = 0.35  # keep layered layout unless heavily cyclic
+NODE_W, NODE_H = 224.0, 152.0
+NODE_GAP, LAYER_GAP = 84.0, 104.0
+MARGIN_X, MARGIN_Y = 48.0, 48.0
+ISOLATED_COLS = 4
 KEY_TERMS = 8
 FORCE_STEPS = 120
 MAX_ASSETS = 300
@@ -279,35 +281,133 @@ def _cycle_share(ids: list[int], edges: list[tuple[int, int]]) -> float:
     return on_cycle / len(edges)
 
 
-def layered(items: list[Item], edges: list[tuple[int, int]]) -> dict[int, BoardPosition]:
-    """Prerequisites on top, later and harder assets lower (A02 step 5a)."""
+def layered(
+    items: list[Item],
+    edges: list[tuple[int, int]],
+    size_map: dict[int, tuple[float | None, float | None]] | None = None,
+) -> dict[int, BoardPosition]:
+    """Prerequisites on top, later assets lower, with barycenter crossing minimization,
+    custom card size preservation, and a clean grid for isolated assets (A02 step 5a)."""
     ids = [item[0] for item in items]
+    if not ids:
+        return {}
+    sizes = size_map or {}
+
+    def _wh(vid: int) -> tuple[float, float, float | None, float | None]:
+        cw, ch = sizes.get(vid, (None, None))
+        return (cw or NODE_W, ch or NODE_H, cw, ch)
+
     info = {item[0]: item for item in items}
-    into: dict[int, list[int]] = {i: [] for i in ids}
-    for a, b in edges:
-        if a in into and b in into and a != b:
+    id_set = set(ids)
+    valid_edges = [(a, b) for a, b in edges if a in id_set and b in id_set and a != b]
+    connected_set = {v for e in valid_edges for v in e}
+    connected_ids = [v for v in ids if v in connected_set]
+    isolated_ids = sorted(
+        [v for v in ids if v not in connected_set],
+        key=lambda v: (info[v][4], v),
+    )
+
+    positions: dict[int, BoardPosition] = {}
+    next_y = MARGIN_Y
+
+    if connected_ids:
+        into: dict[int, list[int]] = {i: [] for i in connected_ids}
+        out_of: dict[int, list[int]] = {i: [] for i in connected_ids}
+        for a, b in valid_edges:
             into[b].append(a)
-    layer: dict[int, int] = {}
+            out_of[a].append(b)
 
-    def depth(v: int, path: frozenset[int]) -> int:
-        if v in layer:
+        layer: dict[int, int] = {}
+
+        def depth(v: int, path: frozenset[int]) -> int:
+            if v in layer:
+                return layer[v]
+            found = [depth(u, path | {v}) + 1 for u in into[v] if u not in path]
+            layer[v] = max(found, default=0)
             return layer[v]
-        found = [depth(u, path | {v}) + 1 for u in into[v] if u not in path]
-        layer[v] = max(found, default=0)
-        return layer[v]
 
-    for v in ids:
-        depth(v, frozenset())
-    rows: dict[int, list[int]] = {}
-    for v in sorted(ids, key=lambda v: (layer[v], info[v][5], info[v][4], v)):
-        rows.setdefault(layer[v], []).append(v)
-    return {
-        v: BoardPosition(
-            x=n * (NODE_W + NODE_GAP), y=depth_ * (NODE_H + LAYER_GAP), w=NODE_W, h=NODE_H
-        )
-        for depth_, row in rows.items()
-        for n, v in enumerate(row)
-    }
+        for v in connected_ids:
+            depth(v, frozenset())
+
+        rows: dict[int, list[int]] = {}
+        for v in sorted(connected_ids, key=lambda v: (layer[v], info[v][4], info[v][5], v)):
+            rows.setdefault(layer[v], []).append(v)
+
+        layer_keys = sorted(rows)
+        # Barycenter sweeps to minimize edge crossings between adjacent layers
+        col_pos = {v: float(idx) for row in rows.values() for idx, v in enumerate(row)}
+        for _ in range(4):
+            for lk in layer_keys[1:]:
+                rows[lk].sort(
+                    key=lambda v: (
+                        sum(col_pos[u] for u in into[v]) / len(into[v])
+                        if into[v]
+                        else col_pos[v],
+                        info[v][4],
+                        v,
+                    )
+                )
+                for idx, v in enumerate(rows[lk]):
+                    col_pos[v] = float(idx)
+            for lk in reversed(layer_keys[:-1]):
+                rows[lk].sort(
+                    key=lambda v: (
+                        sum(col_pos[w] for w in out_of[v]) / len(out_of[v])
+                        if out_of[v]
+                        else col_pos[v],
+                        info[v][4],
+                        v,
+                    )
+                )
+                for idx, v in enumerate(rows[lk]):
+                    col_pos[v] = float(idx)
+
+        row_widths = [
+            sum(_wh(v)[0] for v in rows[lk]) + max(0, len(rows[lk]) - 1) * NODE_GAP
+            for lk in layer_keys
+        ]
+        total_w = max(row_widths) if row_widths else NODE_W
+        cur_y = MARGIN_Y
+        for r_idx, lk in enumerate(layer_keys):
+            row = rows[lk]
+            row_w = row_widths[r_idx]
+            cur_x = MARGIN_X + max(0.0, (total_w - row_w) / 2.0)
+            row_h = max(_wh(v)[1] for v in row)
+            for v in row:
+                vw, _, cw, ch = _wh(v)
+                positions[v] = BoardPosition(
+                    x=round(cur_x, 1),
+                    y=round(cur_y, 1),
+                    w=cw,
+                    h=ch,
+                )
+                cur_x += vw + NODE_GAP
+            cur_y += row_h + LAYER_GAP
+        next_y = cur_y
+
+    if isolated_ids:
+        cols = ISOLATED_COLS
+        col_widths = [NODE_W] * cols
+        for idx, v in enumerate(isolated_ids):
+            col_widths[idx % cols] = max(col_widths[idx % cols], _wh(v)[0])
+        col_xs = [MARGIN_X]
+        for c in range(1, cols):
+            col_xs.append(col_xs[-1] + col_widths[c - 1] + NODE_GAP)
+        cur_y = next_y
+        for start in range(0, len(isolated_ids), cols):
+            chunk = isolated_ids[start : start + cols]
+            row_h = max(_wh(v)[1] for v in chunk)
+            for c, v in enumerate(chunk):
+                _, _, cw, ch = _wh(v)
+                positions[v] = BoardPosition(
+                    x=round(col_xs[c], 1),
+                    y=round(cur_y, 1),
+                    w=cw,
+                    h=ch,
+                )
+            cur_y += row_h + LAYER_GAP * 0.75
+
+    return positions
 
 
 def force(items: list[Item], edges: list[tuple[int, int]]) -> dict[int, BoardPosition]:
@@ -405,14 +505,25 @@ def quality(positions: dict[int, BoardPosition], edges: list[tuple[int, int]]) -
     }
 
 
-def layout(items: list[Item], edges: list[tuple[int, int]]) -> tuple[dict[int, BoardPosition], str]:
+def layout(
+    items: list[Item],
+    edges: list[tuple[int, int]],
+    size_map: dict[int, tuple[float | None, float | None]] | None = None,
+) -> tuple[dict[int, BoardPosition], str]:
     """Layered when the arrows are mostly one way, force-directed otherwise (A02 step 5)."""
     if not items:
         return {}, "layered"
     ids = [item[0] for item in items]
     if _cycle_share(ids, edges) <= CYCLE_SHARE_FOR_LAYERED:
-        return layered(items, edges), "layered"
-    return force(items, edges), "force"
+        return layered(items, edges, size_map), "layered"
+    pos = force(items, edges)
+    if size_map:
+        for vid, bp in pos.items():
+            if vid in size_map:
+                cw, ch = size_map[vid]
+                bp.w = cw
+                bp.h = ch
+    return pos, "force"
 
 
 # --- The database ------------------------------------------------------------------------------
@@ -448,10 +559,16 @@ def _links(db: Session, book_id: int) -> list[AssetLinkRow]:
     return list(db.scalars(select(AssetLinkRow).where(AssetLinkRow.book_id == book_id)))
 
 
-def organize(db: Session, user: UserRow, book_id: int) -> OrganizeResult:
-    """The "Organize" button: new suggested arrows (added directly, `by` = algorithm), groups and
-    positions, applied at once; the old board and arrows are kept for Undo (A02 step 7). The
-    student's own arrows stay. Commits."""
+def organize(
+    db: Session,
+    user: UserRow,
+    book_id: int,
+    *,
+    suggest_arrows_flag: bool = True,
+) -> OrganizeResult:
+    """The "Organize" button: groups and positions, applied at once; optional suggested arrows
+    (`by` = algorithm). The old board and arrows are kept for Undo (A02 step 7). The student's
+    own arrows stay. Commits."""
     from src.books.service import get_book_for  # the service imports the planner
 
     book = get_book_for(db, user, book_id, "edit")
@@ -461,14 +578,19 @@ def organize(db: Session, user: UserRow, book_id: int) -> OrganizeResult:
     old_auto = [link for link in links if link.by == ChangedBy.algorithm.value]
     sims = similarities(items)
     taken = {frozenset((link.from_asset_id, link.to_asset_id)) for link in mine}
-    edges = suggest_arrows(items, sims, taken)
+    edges = suggest_arrows(items, sims, taken) if suggest_arrows_flag else []
     groups = clusters(items, sims)
     pairs = [(link.from_asset_id, link.to_asset_id) for link in mine]
     pairs += [(a, b) for a, b, *_ in edges]
-    positions, how = layout(items, pairs)
+    board = BoardState.model_validate(book.board or {})
+    size_map = {
+        int(k): (v.w, v.h)
+        for k, v in board.positions.items()
+        if str(k).isdigit() and (v.w is not None or v.h is not None)
+    }
+    positions, how = layout(items, pairs, size_map)
     numbers = quality(positions, pairs)
     terms = {item[0]: key_terms(f"{item[1]} {item[2]}", 3) for item in items}
-    board = BoardState.model_validate(book.board or {})
     previous = {
         "positions": {str(k): v.model_dump() for k, v in board.positions.items()},
         "clusters": [c.model_dump() for c in board.clusters],

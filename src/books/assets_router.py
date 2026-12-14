@@ -194,6 +194,28 @@ def accept_ai_note(
     return service.accept_note(db, user, asset_id, note_id)
 
 
+@router.post("/assets/{asset_id}/expand", response_model=Asset, status_code=201)
+def expand_asset(
+    asset_id: int,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> AssetRow:
+    """Expand a thin note or slide into a detailed AI study note card (keeps original)."""
+    return service.expand_asset(db, user, asset_id)
+
+
+@router.post("/assets/{asset_id}/ai-rewrite", response_model=Asset)
+def ai_rewrite_asset(
+    asset_id: int,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> AssetRow:
+    """Re-run AI formatting & enrichment for one chapter card from its source file pages."""
+    from src.books.ai_build import rewrite_asset_with_ai
+
+    return rewrite_asset_with_ai(db, user, asset_id)
+
+
 @router.get("/books/{book_id}/links", response_model=list[AssetLink])
 def list_links(
     book_id: int, user: UserRow = Depends(current_user), db: Session = Depends(get_db)
