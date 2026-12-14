@@ -56,6 +56,9 @@ VIDEO_FILE_TYPES = ("mp4", "webm")  # v2.4: uploaded video → Video asset (A13)
 BOOK_FILE_TYPES = (  # v2.4: what POST /books/upload reads (A13, Q1 "Special files")
     *ALLOWED_FILE_TYPES, "odt", "xlsx", "csv", "ipynb", *VIDEO_FILE_TYPES,
 )  # fmt: skip
+DOC_CARD_FILE_TYPES = (  # v2.24: study document attachments on a Book whiteboard File card
+    "pdf", "docx", "pptx", "odt", "odp", "xlsx", "csv", "ipynb", "txt", "md",
+)
 
 
 class Schema(BaseModel):
@@ -2245,6 +2248,7 @@ class AssetFormat(str, Enum):  # v2.0: the asset formats of docs/v2/02 Core obje
     image = "image"
     video = "video"
     links = "links"
+    file = "file"
 
 
 class AssetOrigin(str, Enum):  # v2.0: who or what created the asset (`created_by`)
@@ -2525,6 +2529,15 @@ class LinksContent(Schema):
     links: list[LinkItem] = Field(default_factory=list, max_length=200)
 
 
+class FileContent(Schema):  # v2.24: attached downloadable study document card
+    format: Literal["file"] = "file"
+    file_id: int | None = None
+    filename: str = Field("", max_length=255)
+    file_type: str = Field("", max_length=20)
+    size_bytes: int | None = Field(None, ge=0)
+    description: str = Field("", max_length=5000)
+
+
 AssetContent = Annotated[
     TextContent
     | QuizContent
@@ -2532,7 +2545,8 @@ AssetContent = Annotated[
     | FlashcardContent
     | ImageContent
     | VideoContent
-    | LinksContent,
+    | LinksContent
+    | FileContent,
     Field(discriminator="format"),
 ]
 
@@ -2845,6 +2859,18 @@ class SplitPiece(Schema):  # v2.4: A13 + A17, AI's version of one cut
 class SplitProposal(Schema):  # v2.4: A13 + A17, AI sees the outline, not the file
     pieces: list[SplitPiece] = Field(min_length=1, max_length=500)
     as_text: list[int] = []  # blocks the algorithm took for a quiz, cards … that are plain text
+
+
+class BookChapterPlan(Schema):  # v2.22: AI chapter grouping for uploaded documents (internal)
+    title: str = Field(min_length=1, max_length=200)
+    start_block: int = Field(ge=0)
+    end_block: int = Field(ge=0)
+    is_thin_slide: bool = False
+    summary: str = Field("", max_length=400)
+
+
+class BookOutlinePlan(Schema):  # v2.22: AI 2-step document-to-whiteboard chapter plan (internal)
+    chapters: list[BookChapterPlan] = Field(min_length=1, max_length=8)
 
 
 class BookUpload(Schema):  # v2.4: POST /books/upload and POST /books/from-course

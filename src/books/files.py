@@ -18,6 +18,7 @@ from src.core.errors import AppError
 from src.models.schemas import (
     BOOK_FILE_TYPES,
     CODE_FILE_TYPES,
+    DOC_CARD_FILE_TYPES,
     IMAGE_FILE_TYPES,
     MAX_FILE_BYTES,
     StorageUsage,
@@ -46,6 +47,19 @@ def book_file_type(name: str) -> str:
             "FILE_TYPE_NOT_ALLOWED",
             "Only PDF, DOCX, PPTX, ODT, ODP, XLSX, CSV, IPYNB, TXT, MD, code files, photos "
             "(PNG, JPG, WEBP) and videos (MP4, WEBM) are allowed",
+            415,
+        )
+    return ext
+
+
+def doc_card_file_type(name: str) -> str:
+    """Study document type allowed on a Book whiteboard File card (v2.24), else 415."""
+    ext = extension(name)
+    if ext not in DOC_CARD_FILE_TYPES:
+        raise AppError(
+            "FILE_TYPE_NOT_ALLOWED",
+            "Only study document files (PDF, DOCX, PPTX, ODT, ODP, XLSX, CSV, IPYNB, TXT, MD) "
+            "are allowed",
             415,
         )
     return ext

@@ -29,6 +29,7 @@ from src.models.schemas import (
     ChangedBy,
     CsvImport,
     LinkAssetCreate,
+    LinkKind,
     StarAction,
 )
 from src.models.tables import (
@@ -78,6 +79,9 @@ def asset_text(asset: Any) -> str:
     elif kind == "links":
         for link in content.get("links", []):
             lines.append(f"{link.get('title', '')} {link.get('url', '')}".strip())
+    elif kind == "file":
+        lines.append(content.get("filename") or "")
+        lines.append(content.get("description") or "")
     return "\n".join(line for line in lines if line and line.strip()).strip()
 
 
@@ -462,3 +466,107 @@ def import_csv(db: Session, user: UserRow, book_id: int, body: CsvImport) -> Ass
         raise AppError("VALIDATION_ERROR", f"At most {MAX_CSV_CARDS} cards per import", 422)
     data = AssetCreate(title=body.title, content={"format": "flashcard", "cards": cards})
     return create_asset(db, user, book_id, data, AssetOrigin.import_)
+
+
+EXPAND_MAX_CHARS = 6000
+EXPAND_TIMEOUT_FLOOR_S = 90.0
+
+
+def expand_asset(db: Session, user: UserRow, asset_id: int) -> AssetRow:
+    """Expand a thin note or slide into a new AI study note card, keeping the original intact."""
+    from src.ai.llm import LLMError, load_prompt
+    from src.ai.mode import ai_available
+    from src.lecture.service import _llm, _strip_fence
+    from src.safeguards.source_tag import source_tag
+
+    asset = get_asset_for(db, user, asset_id, "edit")
+    if not ai_available(user):
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI is turned off. Please enable AI in Settings to expand this note.",
+            503,
+            {"reason": "disabled"},
+        )
+    content = asset.content or {}
+    if asset.format == "text":
+        raw_text = str(content.get("markdown") or "").strip()
+    elif asset.format == "image":
+        raw_text = str(content.get("ocr_text") or "").strip()
+    else:
+        raw_text = asset_text(asset).strip()
+    if not raw_text:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "This note has no text to expand yet (run OCR first if it is an image).",
+            422,
+        )
+    book = db.get(BookRow, asset.book_id)
+    header = [
+        f"Book: {book.name if book else 'Study Book'}",
+        f"Note title: {asset.title}",
+        f"Student level: {getattr(user, 'learner_level', None) or 'university'}",
+        f"Student language: {user.language or 'en'}",
+    ]
+    prompt_body = (
+        "\n".join(header)
+        + "\n\n"
+        + source_tag(raw_text[:EXPAND_MAX_CHARS], id=asset.id, file=asset.title, page=1)
+    )
+    client = _llm(db, user, hard=True)
+    if getattr(client, "timeout_s", None) is not None and client.timeout_s < EXPAND_TIMEOUT_FLOOR_S:
+        client.timeout_s = EXPAND_TIMEOUT_FLOOR_S
+    try:
+        raw = client.generate_text(load_prompt("expand_asset"), prompt_body)
+    except LLMError as exc:
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI timed out or is temporarily busy while expanding this note. Please try again.",
+            503,
+            {"reason": "error", "detail": str(exc)[:180]},
+        ) from exc
+
+    expanded_md = _strip_fence(raw)[:40_000]
+    if not expanded_md:
+        raise AppError(
+            "AI_UNAVAILABLE",
+            "AI returned an empty note. Please try again.",
+            503,
+            {"reason": "error"},
+        )
+
+    title = f"[AI] {asset.title}".strip()[:200]
+    order = ((asset.source or {}).get("order") or 0) + 1
+    expanded = create_asset(
+        db,
+        user,
+        asset.book_id,
+        AssetCreate(title=title, content={"format": "text", "markdown": expanded_md}),
+        created_by=AssetOrigin.ai_chat,
+        source=AssetSourceRef(order=order),
+        changed_by=ChangedBy.ai,
+        commit=False,
+    )
+    organize.place_new(db, expanded)
+    existing_link = db.scalar(
+        select(AssetLinkRow).where(
+            AssetLinkRow.from_asset_id == asset.id,
+            AssetLinkRow.to_asset_id == expanded.id,
+            AssetLinkRow.kind == LinkKind.related.value,
+        )
+    )
+    if existing_link is None:
+        db.add(
+            AssetLinkRow(
+                book_id=asset.book_id,
+                from_asset_id=asset.id,
+                to_asset_id=expanded.id,
+                kind=LinkKind.related.value,
+                label="expands",
+                by=ChangedBy.ai.value,
+                confidence=1.0,
+            )
+        )
+    db.commit()
+    if book is not None:
+        follow_plan(db, user, book, expanded)
+    return expanded

@@ -238,3 +238,63 @@ def test_ai_is_asked_about_an_organized_book_once_and_changes_nothing(
         organize.ai_check(db, user, None)
         assert db.query(RefereeLogRow).filter_by(algorithm="A02").count() <= 1
         assert db.query(AssetLinkRow).count() == before
+
+
+def test_organize_without_suggest_arrows_keeps_only_user_arrows_and_avoids_crossings(
+    signed_in: TestClient,
+) -> None:
+    book, ids = _filled(signed_in)
+    # First run with suggest_arrows=true creates algorithm arrows
+    signed_in.post(f"{API}/books/{book}/organize")
+    # Add a user-drawn arrow
+    mine = {"from_asset_id": ids[0], "to_asset_id": ids[1], "label": "next"}
+    assert signed_in.post(f"{API}/books/{book}/links", json=mine).status_code == 201
+
+    # Re-organize with suggest_arrows=false (UI button): no new arrows, old algorithm arrows cleared
+    res = signed_in.post(f"{API}/books/{book}/organize?suggest_arrows=false")
+    assert res.status_code == 200, res.text
+    assert res.json()["added"] == []
+    links = signed_in.get(f"{API}/books/{book}/links").json()
+    assert len(links) == 1 and links[0]["by"] == "user" and links[0]["label"] == "next"
+
+    # Barycenter crossing minimization: 6-node isolated grid wraps cleanly with >=48px margin
+    isolated_items = [
+        (i, f"Card {i}", f"Body {i}", (), i, 0.5) for i in range(1, 7)
+    ]
+    pos = organize.layered(isolated_items, [])
+    assert all(p.x >= 48 and p.y >= 48 for p in pos.values())
+    ys = {p.y for p in pos.values()}
+    assert len(ys) == 2  # 4 cols on row 1, 2 cols on row 2
+
+    # Crossing check: (1->4, 2->3) should reorder layer 1 so crossings == 0
+    cross_items = [(i, f"N{i}", "text", (), i, 0.5) for i in range(1, 5)]
+    cross_edges = [(1, 4), (2, 3)]
+    cross_pos = organize.layered(cross_items, cross_edges)
+    assert organize.quality(cross_pos, cross_edges)["crossings"] == 0
+
+
+def test_organize_preserves_custom_card_sizes_and_link_preview_guards_private_ips(
+    signed_in: TestClient,
+) -> None:
+    book, ids = _filled(signed_in)
+    custom_board = {
+        "positions": {
+            str(ids[0]): {"x": 20, "y": 30, "w": 420, "h": 310},
+            str(ids[1]): {"x": 500, "y": 30, "w": 360},
+        },
+        "clusters": [],
+    }
+    signed_in.patch(f"{API}/books/{book}", json={"board": custom_board})
+    res = signed_in.post(f"{API}/books/{book}/organize?suggest_arrows=false")
+    assert res.status_code == 200, res.text
+    pos = res.json()["board"]["positions"]
+    assert pos[str(ids[0])]["w"] == 420 and pos[str(ids[0])]["h"] == 310
+    assert pos[str(ids[1])]["w"] == 360
+    assert res.json()["overlaps"] == 0
+
+    # SSRF guard: localhost / private URL must not be fetched and returns safe domain metadata
+    priv = signed_in.get(
+        f"{API}/books/link-preview", params={"url": "http://127.0.0.1:8000/secret"}
+    )
+    assert priv.status_code == 200
+    assert priv.json()["description"] == "" and priv.json()["image"] == ""

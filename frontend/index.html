@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js" crossorigin="anonymous"></script>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     :root {
@@ -1869,13 +1870,35 @@
             window.SM_MODULES.dashboard.render(document.getElementById("dashboardHudHost"), this);
           }
         } else {
+          const sameRoute = this._lastRenderedRoute === route;
+          const scrollSelectors = ["#smWbViewport", ".sm-wb-editor-main", ".sm-wb-ai-col-body", ".lm-panel-scroll", ".lm-reader-main", ".lm-tree", ".sm-crs-root"];
+          const savedScroll = sameRoute ? {
+            stageTop: stage.scrollTop,
+            stageLeft: stage.scrollLeft,
+            inner: scrollSelectors.map(sel => {
+              const el = stage.querySelector(sel);
+              return el ? [sel, el.scrollTop, el.scrollLeft] : null;
+            }).filter(Boolean)
+          } : null;
           const mod = window.SM_MODULES[route];
           if (mod && mod.render) {
             mod.render(stage, this);
           } else {
             stage.innerHTML = `<div class="p-6 text-sm text-[#825D42]">Module "${route}" not loaded.</div>`;
           }
+          if (savedScroll) {
+            stage.scrollTop = savedScroll.stageTop;
+            stage.scrollLeft = savedScroll.stageLeft;
+            savedScroll.inner.forEach(([sel, top, left]) => {
+              const el = stage.querySelector(sel);
+              if (el && el.dataset.resetScroll !== "1") {
+                el.scrollTop = top;
+                el.scrollLeft = left;
+              }
+            });
+          }
         }
+        this._lastRenderedRoute = route;
 
         if (window.SM_MODULES.butler_settings && window.SM_MODULES.butler_settings.updateGlobals) {
           window.SM_MODULES.butler_settings.updateGlobals(this);
@@ -3670,6 +3693,8 @@
     const formState = {
       tab: 'no_file', prevTab: 'no_file', useAi: false,
       fileKind: 'doc', fileName: '', fileMode: 'new_book',
+      fileUseAi: !Boolean(SM.state.noAiMode),
+      submitting: false, submitError: '',
       bookTitle: '', deadline: '2026-12-20',
       targetBookId: books[0] ? books[0].id : '',
       targetAssetId: (books[0] && books[0].assets && books[0].assets[0]) ? books[0].assets[0].id : '',
@@ -3678,7 +3703,7 @@
     };
     let isInitialOpen = true;
 
-    function close() { document.removeEventListener('keydown', onKeyDown); overlay.remove(); }
+    function close() { if (formState.submitting) return; document.removeEventListener('keydown', onKeyDown); overlay.remove(); }
     function onKeyDown(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', onKeyDown);
 
@@ -3796,6 +3821,13 @@
                 <div><label class="sm-label">${tr(SM, 'Book Title', 'Tên Sổ')}</label><input class="sm-input" type="text" data-bind="bookTitle" value="${esc(formState.bookTitle)}" placeholder="${esc((formState.fileName || 'New Study Book').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '))}" /></div>
                 <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label><input class="sm-input" type="date" data-bind="deadline" value="${esc(formState.deadline)}" /></div>
               </div>
+              <label class="sm-check-row" style="margin-top:4px;align-items:flex-start;">
+                <input type="checkbox" data-bind="fileUseAi" ${formState.fileUseAi ? 'checked' : ''} style="margin-top:2px;" />
+                <span>
+                  <strong>${tr(SM, 'Use AI to split chapters & format whiteboard cards', 'Dùng AI chia chương & tạo thẻ trên Bảng trắng')}</strong>
+                  <div class="sm-set-sub" style="margin-top:2px;">${tr(SM, 'AI organizes chapters, cleans Markdown/LaTeX, and enriches thin slides. If unchecked or AI is off, the file is still saved with an empty whiteboard.', 'AI sẽ chia theo chương, format Markdown/LaTeX và bổ sung giải thích nếu là slide mỏng. Nếu bỏ chọn hoặc tắt AI, tài liệu vẫn lưu vào Sổ với Bảng trắng trống.')}</div>
+                </span>
+              </label>
             ` : `
               <div class="sm-field"><label class="sm-label">${tr(SM, 'Target Book', 'Sổ đích')}</label><select class="sm-select" data-bind="targetBookId">${bookOptions}</select></div>
               ${formState.fileMode === 'merge_asset' ? `<div class="sm-field"><label class="sm-label">${tr(SM, 'Target Asset to Append/Merge', 'Tài nguyên đích để gộp')}</label><select class="sm-select" data-bind="targetAssetId">${assetOptions || '<option value="">(No assets yet)</option>'}</select></div>` : ''}
@@ -3855,30 +3887,51 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         `;
       }
 
-      const disableSubmit = formState.tab === 'no_file' && formState.useAi && Boolean(SM.state.noAiMode);
-      const submitLabel = formState.tab === 'no_file'
-        ? (formState.useAi ? tr(SM, 'Create with AI', 'Tạo bằng AI') : tr(SM, 'Create Empty Book', 'Tạo Sổ trống'))
-        : tr(SM, 'Import File', 'Nhập tài liệu');
+      const busy = Boolean(formState.submitting);
+      const disableSubmit = busy || (formState.tab === 'no_file' && formState.useAi && Boolean(SM.state.noAiMode));
+      const submitLabel = busy
+        ? (formState.tab === 'file' && (formState.fileKind || 'doc') === 'doc' && formState.fileMode === 'new_book' && formState.fileUseAi
+            ? tr(SM, 'Uploading & planning chapters…', 'Đang tải & AI chia chương…')
+            : tr(SM, 'Creating Book…', 'Đang tạo Sổ…'))
+        : (formState.tab === 'no_file'
+            ? (formState.useAi ? tr(SM, 'Create with AI', 'Tạo bằng AI') : tr(SM, 'Create Empty Book', 'Tạo Sổ trống'))
+            : tr(SM, 'Import File', 'Nhập tài liệu'));
 
       overlay.innerHTML = `
-        <div class="sm-ingest-modal ${isInitialOpen ? 'sm-panel-spring' : ''}" role="dialog" aria-modal="true" aria-label="Create Book">
+        <div class="sm-ingest-modal ${isInitialOpen ? 'sm-panel-spring' : ''}" role="dialog" aria-modal="true" aria-busy="${busy ? 'true' : 'false'}" aria-label="Create Book">
           <div class="sm-ingest-header">
             <div><h2 class="sm-ingest-title">${tr(SM, 'Create <em>Book</em>', 'Tạo <em>Sổ học tập</em>')}</h2><div class="sm-set-sub">${esc(posLabel)}</div></div>
-            <button type="button" class="sm-dash-icon-btn" data-action="close-ingest">${ICONS.close}</button>
+            <button type="button" class="sm-dash-icon-btn" data-action="close-ingest" ${busy ? 'disabled' : ''}>${ICONS.close}</button>
           </div>
           <div class="sm-ingest-tabs">
-            <button type="button" class="sm-ingest-tab ${formState.tab === 'no_file' ? 'is-active' : ''}" data-tab="no_file">${tr(SM, 'No File', 'Không tệp')}</button>
-            <button type="button" class="sm-ingest-tab ${formState.tab === 'file' ? 'is-active' : ''}" data-tab="file">${tr(SM, 'Has a File', 'Có tệp')}</button>
+            <button type="button" class="sm-ingest-tab ${formState.tab === 'no_file' ? 'is-active' : ''}" data-tab="no_file" ${busy ? 'disabled' : ''}>${tr(SM, 'No File', 'Không tệp')}</button>
+            <button type="button" class="sm-ingest-tab ${formState.tab === 'file' ? 'is-active' : ''}" data-tab="file" ${busy ? 'disabled' : ''}>${tr(SM, 'Has a File', 'Có tệp')}</button>
           </div>
+          ${busy ? `
+            <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#FFF6EA;border:1px solid #E8C7A2;color:#492510;font-size:12.5px;margin-bottom:10px;" role="status" aria-live="polite">
+              <div style="width:18px;height:18px;border-radius:999px;border:2.5px solid #ECC49B;border-top-color:#E86F24;animation:lmSpin 0.8s linear infinite;flex-shrink:0;"></div>
+              <div>
+                <div style="font-weight:700;">${esc(submitLabel)}</div>
+                <div style="font-size:11.5px;color:#7A5438;">${esc(tr(SM, 'Please keep this window open while StudyMate processes your Book.', 'Vui lòng giữ cửa sổ này trong lúc StudyMate xử lý Sổ của bạn.'))}</div>
+              </div>
+            </div>
+          ` : ''}
+          ${!busy && formState.submitError ? `
+            <div style="padding:9px 12px;border-radius:10px;background:#FEECE8;border:1px solid #E5A99B;color:#932B13;font-size:12.5px;margin-bottom:10px;" role="alert">
+              ${esc(formState.submitError)}
+            </div>
+          ` : ''}
           <form id="sm-ingest-form">
-            <div data-ingest-tab-body>${tabBody}</div>
+            <div data-ingest-tab-body style="${busy ? 'opacity:0.65;pointer-events:none;' : ''}">${tabBody}</div>
             ${!(formState.tab === 'file' && ['doc', 'image', 'video'].indexOf(formState.fileKind || 'doc') >= 0 && formState.fileMode !== 'new_book') ? `
-              <div class="sm-field"><label class="sm-label">${tr(SM, 'Course (defaults to Unsorted)', 'Môn học (mặc định Chưa phân loại)')}</label><select class="sm-select" data-bind="courseId">${courseOptions}</select></div>
-              <label class="sm-check-row"><input type="checkbox" data-bind="scheduled" ${formState.scheduled ? 'checked' : ''} /><span>${tr(SM, 'Add to schedule?', 'Thêm vào lịch học?')}</span></label>
+              <div class="sm-field" style="${busy ? 'opacity:0.65;pointer-events:none;' : ''}"><label class="sm-label">${tr(SM, 'Course (defaults to Unsorted)', 'Môn học (mặc định Chưa phân loại)')}</label><select class="sm-select" data-bind="courseId" ${busy ? 'disabled' : ''}>${courseOptions}</select></div>
+              <label class="sm-check-row" style="${busy ? 'opacity:0.65;pointer-events:none;' : ''}"><input type="checkbox" data-bind="scheduled" ${formState.scheduled ? 'checked' : ''} ${busy ? 'disabled' : ''} /><span>${tr(SM, 'Add to schedule?', 'Thêm vào lịch học?')}</span></label>
             ` : ''}
             <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
-              <button type="button" class="sm-btn-secondary" data-action="close-ingest">${tr(SM, 'Cancel', 'Hủy')}</button>
-              <button type="submit" class="sm-btn-primary" ${disableSubmit ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>${ICONS.plus} ${submitLabel}</button>
+              <button type="button" class="sm-btn-secondary" data-action="close-ingest" ${busy ? 'disabled' : ''}>${tr(SM, 'Cancel', 'Hủy')}</button>
+              <button type="submit" class="sm-btn-primary" ${disableSubmit ? 'disabled style="opacity:0.65;cursor:not-allowed;"' : ''}>
+                ${busy ? '<span style="display:inline-block;width:12px;height:12px;border-radius:999px;border:2px solid rgba(255,255,255,0.35);border-top-color:#FFF;animation:lmSpin 0.75s linear infinite;margin-right:4px;"></span>' : ICONS.plus} ${esc(submitLabel)}
+              </button>
             </div>
           </form>
         </div>
@@ -3934,10 +3987,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       });
       const schedCb = overlay.querySelector('[data-bind="scheduled"]');
       if (schedCb) schedCb.addEventListener('change', function () { formState.scheduled = schedCb.checked; });
+      const fileAiCb = overlay.querySelector('[data-bind="fileUseAi"]');
+      if (fileAiCb) fileAiCb.addEventListener('change', function () { formState.fileUseAi = fileAiCb.checked; });
 
       overlay.querySelector('#sm-ingest-form').addEventListener('submit', function (e) {
         e.preventDefault();
-        if (disableSubmit) return;
+        if (disableSubmit || formState.submitting) return;
         const targetDeck = (opts && opts.deck != null) ? Number(opts.deck) : (Number(SM.state.activeDeck) || 0);
         const pos = (bay != null && slot != null)
           ? { deck: targetDeck, bay: Number(bay), slot: Number(slot), isNewDeck: false }
@@ -3946,11 +4001,16 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         const course = getCourse(SM, formState.courseId || 'c_unsorted');
         let createdBookTitle = null;
         if (window.SMApi && window.SMApi.live) {
-          // Wired (ADR 0022): the server reads the file and makes the Book (A13)
-          const submitBtn = overlay.querySelector('#sm-ingest-form [type="submit"]');
-          if (submitBtn) submitBtn.disabled = true;
-          window.SMApi.run(window.SMApi.ingest(formState, pos, course.id)).then(function (title) {
-            if (!title) { if (submitBtn) submitBtn.disabled = false; return; }
+          formState.submitting = true;
+          formState.submitError = '';
+          renderModal();
+          window.SMApi.ingest(formState, pos, course.id).then(function (title) {
+            formState.submitting = false;
+            if (!title) {
+              formState.submitError = formState._error || tr(SM, 'Could not create Book. Please check your input and try again.', 'Không thể tạo Sổ. Vui lòng kiểm tra lại và thử lại.');
+              renderModal();
+              return;
+            }
             const added = formState.tab === 'file' && ['doc', 'image', 'video'].indexOf(formState.fileKind || 'doc') >= 0 && formState.fileMode !== 'new_book';
             safeNotify(SM, added ? tr(SM, 'Added to "' + title + '".', 'Đã thêm vào "' + title + '".') : tr(SM, 'Created "' + title + '".', 'Đã tạo "' + title + '".'), 'success');
             close();
@@ -4766,6 +4826,26 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
   window.SM_MODULES = window.SM_MODULES || {};
 
+  const WB_PREFS_KEY = 'sm.v9.wbPrefs';
+  const WB_CARD_HDR_KEY = 'sm.v9.cardHeaderPrefs';
+  function loadWbPrefs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(WB_PREFS_KEY) || '{}');
+      return (raw && typeof raw === 'object') ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function loadCardHeaderPrefs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(WB_CARD_HDR_KEY) || '{}');
+      return (raw && typeof raw === 'object') ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  const _savedWbPrefs = loadWbPrefs();
+
   const localState = {
     viewMode: 'whiteboard',
     prevViewMode: 'whiteboard',
@@ -4777,6 +4857,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     linkMode: false,
     linkFromId: null,
     selectedAssetId: null,
+    expandingAssetId: null,
+    buildingBookId: null,
+    rewritingAssetId: null,
     placingFormat: null,
     videoDraft: null,           // the video tool's link box (live: a video needs its link)
     trashOpen: false,
@@ -4786,16 +4869,30 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     organizeUndoMap: {},
     trashedAssetsByBook: {},
     quizRevealByAsset: {},
+    quizBoardRevealById: {},
+    flashcardFlippedById: {},
     comparisonGradesByAsset: {},
     ocrLowConfidenceSim: {},
     textAntiFarmAlert: {},
     graphHoverId: null,
+    nodeSizeById: {},
+    pendingScrollTopLeft: false,
+    showCardHeader: _savedWbPrefs.showCardHeader !== false,
+    cardHeaderById: loadCardHeaderPrefs(),
+    zoom: 1,
     settings: {
-      snapToGrid: true,
-      autoSuggestedArrows: false,
+      snapToGrid: _savedWbPrefs.snapToGrid !== false,
+      autoSuggestedArrows: !!_savedWbPrefs.autoSuggestedArrows,
+      showCardHeader: _savedWbPrefs.showCardHeader !== false,
       defaultAssetFormat: 'text'
     }
   };
+  function saveWbPrefs() {
+    try { localStorage.setItem(WB_PREFS_KEY, JSON.stringify(localState.settings)); } catch (e) {}
+  }
+  function saveCardHeaderPrefs() {
+    try { localStorage.setItem(WB_CARD_HDR_KEY, JSON.stringify(localState.cardHeaderById)); } catch (e) {}
+  }
 
   const SHORT_VI = { Text: 'Văn bản', Quiz: 'Câu hỏi', Compare: 'So sánh', Flashcard: 'Thẻ', Image: 'Ảnh', Video: 'Video', Links: 'Liên kết' }; // B08
   const FORMAT_META = {
@@ -4805,7 +4902,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     flashcard: { label: 'Flash Card', labelVi: 'Thẻ ghi nhớ', short: 'Flashcard', color: '#C4581A', bg: '#FFF1E2', border: '#E5B084', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="14" height="12" rx="2.2"/><path d="M3 8.5h14"/><path d="M6.5 12h7"/></svg>' },
     image: { label: 'Image Space', labelVi: 'Khung hình ảnh', short: 'Image', color: '#6B4226', bg: '#F2E7D9', border: '#DBC2A8', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13" rx="2.2"/><circle cx="7" cy="7.5" r="1.3"/><path d="M3.5 14l4-4 3 2.8 2.5-2.3 3.5 3.5"/></svg>' },
     video: { label: 'Video Space', labelVi: 'Khung video', short: 'Video', color: '#B91C1C', bg: '#FEE2E2', border: '#F5B5B5', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4" width="15" height="12" rx="2.2"/><path d="M8.5 7.8l4.5 2.2-4.5 2.2V7.8z" fill="currentColor" stroke="none"/></svg>' },
-    links: { label: 'Links', labelVi: 'Liên kết', short: 'Links', color: '#492510', bg: '#F3EADF', border: '#DBC2A8', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8.5 11.5l3-3"/><path d="M6.5 13.5l-1.2 1.2a2.5 2.5 0 01-3.5-3.5l2.2-2.2a2.5 2.5 0 013.5 0"/><path d="M13.5 6.5l1.2-1.2a2.5 2.5 0 013.5 3.5l-2.2 2.2a2.5 2.5 0 01-3.5 0"/></svg>' }
+    links: { label: 'Links', labelVi: 'Liên kết', short: 'Links', color: '#492510', bg: '#F3EADF', border: '#DBC2A8', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8.5 11.5l3-3"/><path d="M6.5 13.5l-1.2 1.2a2.5 2.5 0 01-3.5-3.5l2.2-2.2a2.5 2.5 0 013.5 0"/><path d="M13.5 6.5l1.2-1.2a2.5 2.5 0 013.5 3.5l-2.2 2.2a2.5 2.5 0 01-3.5 0"/></svg>' },
+    file: { label: 'File', labelVi: 'Tệp tài liệu', short: 'File', color: '#1D6348', bg: '#E6F4EE', border: '#9FD3BD', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2.5h5.5L15.5 6.5V16a1.5 1.5 0 01-1.5 1.5H6A1.5 1.5 0 014.5 16V4A1.5 1.5 0 016 2.5z"/><path d="M11.5 2.5V6.5h4"/><path d="M10 9.5v4.5M8 12l2 2 2-2"/></svg>' }
   };
 
   const ICONS = {
@@ -4827,6 +4925,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     history: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4.2 10a5.8 5.8 0 101.6-4L4 7.5"/><path d="M4 4.2v3.3h3.3M10 6.8V10l2.4 1.5"/></svg>',
     copy: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="9.5" height="9.5" rx="1.8"/><path d="M13 7V5a1.5 1.5 0 00-1.5-1.5H5A1.5 1.5 0 003.5 5v6.5A1.5 1.5 0 005 13h2"/></svg>',
     close: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l10 10M15 5L5 15"/></svg>',
+    openBox: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 4.5h4.5V9M15.5 4.5l-6 6"/><path d="M8.5 5.5H5.5a1.5 1.5 0 00-1.5 1.5v7.5A1.5 1.5 0 005.5 16H13a1.5 1.5 0 001.5-1.5v-3"/></svg>',
     check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
     eye: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z"/><circle cx="10" cy="10" r="2.2"/></svg>',
     eyeOff: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3l14 14M8.5 8.6a2.2 2.2 0 002.9 2.9M5.2 6.5C3.5 7.9 2.5 10 2.5 10s2.8 5 7.5 5c1.5 0 2.8-.4 3.9-1.1M9.2 5.1c.3 0 .5-.1.8-.1 4.7 0 7.5 5 7.5 5a12.5 12.5 0 01-2.2 2.9"/></svg>',
@@ -4887,17 +4986,214 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .sm-wb-viewport::-webkit-scrollbar { display: none; }
     .sm-wb-viewport.is-panning { cursor: grabbing; user-select: none; }
     .sm-wb-viewport { position: relative; flex: 1; min-height: 0; overflow: auto; background-color: #F3EADF; background-image: radial-gradient(#D4B99B 1.1px, transparent 1.1px); background-size: 22px 22px; }
-    .sm-wb-canvas { position: relative; min-width: 1180px; min-height: 700px; width: 100%; height: 100%; }
+    .sm-wb-zoom-stage { position: relative; min-width: 100%; min-height: 100%; }
+    .sm-wb-canvas { position: relative; min-width: 1180px; min-height: 700px; transform-origin: 0 0; }
+    .sm-wb-hud {
+      position: absolute; left: 16px; bottom: 14px; z-index: 22;
+      display: inline-flex; align-items: center; gap: 3px; padding: 4px 6px;
+      border-radius: 999px; background: rgba(255, 251, 246, 0.94);
+      border: 1px solid #DBC2A8; box-shadow: 0 6px 18px rgba(73, 37, 16, 0.14);
+      backdrop-filter: blur(6px);
+    }
+    .sm-wb-hud-btn {
+      border: none; background: transparent; color: #492510; border-radius: 999px;
+      padding: 4px 8px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; transition: background 0.12s;
+    }
+    .sm-wb-hud-btn:hover { background: #FFF1E2; color: #C4581A; }
+    .sm-wb-hud-btn.is-active { background: #492510; color: #FAF3EA; }
+    .sm-wb-node img, .sm-wb-node-img-wrap { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
+    .sm-wb-node-float-actions {
+      display: none; position: absolute; top: 5px; right: 5px; z-index: 12; gap: 1px;
+      padding: 2px 3px; border-radius: 999px; background: rgba(255, 251, 246, 0.9);
+      border: 1px solid #DBC2A8; box-shadow: 0 3px 10px rgba(73, 37, 16, 0.14);
+      backdrop-filter: blur(6px); opacity: 0; transition: opacity 0.14s; height: 24px;
+    }
+    .sm-wb-node-action-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 999px; border: none; background: transparent;
+      color: #825D42; cursor: pointer; padding: 0; transition: background 0.12s, color 0.12s;
+    }
+    .sm-wb-node-action-icon:hover { background: #FFF1E2; color: #C4581A; }
+    .sm-wb-node-action-icon.is-open-act { color: #C4581A; }
+    .sm-wb-node-action-icon.is-del-act:hover { background: #FEE2E2; color: #B91C1C; }
+    .sm-wb-node-drag-corner {
+      display: none; position: absolute; bottom: 5px; right: 19px; z-index: 12;
+      width: 20px; height: 20px; border-radius: 6px; border: 1px solid #DBC2A8;
+      background: rgba(255, 251, 246, 0.92); box-shadow: 0 2px 8px rgba(73, 37, 16, 0.14);
+      color: #825D42; cursor: grab; padding: 0; font-size: 11px; line-height: 1;
+      align-items: center; justify-content: center; opacity: 0; transition: opacity 0.14s, background 0.12s, color 0.12s;
+    }
+    .sm-wb-node-drag-corner:hover { background: #FFF1E2; border-color: #E86F24; color: #C4581A; }
+    .sm-wb-node-drag-corner:active { cursor: grabbing; }
+    .sm-wb-root.is-clean-cards .sm-wb-node-drag-corner,
+    .sm-wb-node.is-clean-card .sm-wb-node-drag-corner { display: inline-flex; }
+    .sm-wb-root.is-clean-cards .sm-wb-node:hover .sm-wb-node-drag-corner,
+    .sm-wb-root.is-clean-cards .sm-wb-node.selected .sm-wb-node-drag-corner,
+    .sm-wb-node.is-clean-card:hover .sm-wb-node-drag-corner,
+    .sm-wb-node.is-clean-card.selected .sm-wb-node-drag-corner { opacity: 1; }
+    .sm-wb-root.is-clean-cards .sm-wb-node-head,
+    .sm-wb-node.is-clean-card .sm-wb-node-head { display: none; }
+    .sm-wb-root.is-clean-cards .sm-wb-node,
+    .sm-wb-node.is-clean-card { padding: 0; border-radius: 10px; }
+    .sm-wb-root.is-clean-cards .sm-wb-node-body,
+    .sm-wb-node.is-clean-card .sm-wb-node-body { padding: 8px 10px; max-height: 250px; }
+    .sm-wb-root.is-clean-cards .sm-wb-node.has-custom-h .sm-wb-node-body,
+    .sm-wb-node.is-clean-card.has-custom-h .sm-wb-node-body { max-height: none; }
+    .sm-wb-root.is-clean-cards .sm-wb-node.is-image-node,
+    .sm-wb-node.is-clean-card.is-image-node { background: transparent; border-color: rgba(219, 194, 168, 0.72); }
+    .sm-wb-root.is-clean-cards .sm-wb-node.is-image-node .sm-wb-node-body,
+    .sm-wb-node.is-clean-card.is-image-node .sm-wb-node-body { padding: 0; gap: 0; max-height: none; }
+    .sm-wb-root.is-clean-cards .sm-wb-node.is-image-node .sm-wb-node-img-wrap,
+    .sm-wb-node.is-clean-card.is-image-node .sm-wb-node-img-wrap { border: none; background: transparent; border-radius: 9px; }
+    .sm-wb-root.is-clean-cards .sm-wb-node.is-image-node .sm-wb-node-img,
+    .sm-wb-node.is-clean-card.is-image-node .sm-wb-node-img { border-radius: 9px; }
+    .sm-wb-root.is-clean-cards .sm-wb-node.is-image-node .sm-wb-node-img-ocr,
+    .sm-wb-node.is-clean-card.is-image-node .sm-wb-node-img-ocr { display: none; }
+    .sm-wb-root.is-clean-cards .sm-wb-node.is-media-node .sm-wb-node-body,
+    .sm-wb-node.is-clean-card.is-media-node .sm-wb-node-body { padding: 0; border-radius: 9px; }
+    .sm-wb-root.is-clean-cards .sm-wb-node.is-media-node .sm-wb-link-preview,
+    .sm-wb-node.is-clean-card.is-media-node .sm-wb-link-preview { border: none; border-radius: 9px; }
+    .sm-wb-root.is-clean-cards .sm-wb-node.is-media-node .sm-wb-node-video-wrap,
+    .sm-wb-node.is-clean-card.is-media-node .sm-wb-node-video-wrap { border: none; border-radius: 9px; }
+    .sm-wb-root.is-clean-cards .sm-wb-node-float-actions,
+    .sm-wb-node.is-clean-card .sm-wb-node-float-actions { display: inline-flex; align-items: center; }
+    .sm-wb-root.is-clean-cards .sm-wb-node:hover .sm-wb-node-float-actions,
+    .sm-wb-root.is-clean-cards .sm-wb-node.selected .sm-wb-node-float-actions,
+    .sm-wb-node.is-clean-card:hover .sm-wb-node-float-actions,
+    .sm-wb-node.is-clean-card.selected .sm-wb-node-float-actions { opacity: 1; }
     .sm-wb-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
     .sm-wb-arrow-hit { pointer-events: stroke; cursor: pointer; }
     .sm-wb-arrow-label-g { pointer-events: all; cursor: pointer; }
     .sm-wb-arrow-label-g:hover rect { stroke: #E86F24; fill: #FFF1E2; }
     .sm-wb-banner { position: sticky; top: 10px; left: 50%; transform: translateX(-50%); width: fit-content; margin: 0 auto; padding: 6px 14px; border-radius: 999px; background: #492510; color: #FAF3EA; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 10px; z-index: 15; box-shadow: 0 6px 18px rgba(73,37,16,0.22); }
-    .sm-wb-node { position: absolute; width: 224px; background: rgba(255, 251, 246, 0.94); border: 1.5px solid #DBC2A8; border-radius: 12px; padding: 10px 11px; box-shadow: 0 4px 14px rgba(73, 37, 16, 0.08); cursor: grab; z-index: 5; transition: box-shadow 0.14s, border-color 0.14s; }
+    .sm-wb-node {
+      position: absolute; width: 264px; display: flex; flex-direction: column;
+      background: rgba(255, 251, 246, 0.96); border: 1.5px solid #DBC2A8; border-radius: 12px;
+      padding: 8px 10px 10px; box-shadow: 0 4px 14px rgba(73, 37, 16, 0.08);
+      cursor: grab; z-index: 5; transition: box-shadow 0.14s, border-color 0.14s;
+    }
     .sm-wb-node:hover { border-color: #C4581A; box-shadow: 0 8px 20px rgba(73, 37, 16, 0.13); }
     .sm-wb-node.selected { border-color: #E86F24; box-shadow: 0 0 0 3px rgba(232, 111, 36, 0.2), 0 8px 20px rgba(73, 37, 16, 0.14); }
     .sm-wb-node.link-source { border-color: #2E7D4F; box-shadow: 0 0 0 3px rgba(46, 125, 79, 0.28); }
-    .sm-wb-node.dragging { cursor: grabbing; z-index: 20; box-shadow: 0 14px 30px rgba(73, 37, 16, 0.22); }
+    .sm-wb-node.dragging, .sm-wb-node.resizing { cursor: grabbing; z-index: 20; box-shadow: 0 14px 30px rgba(73, 37, 16, 0.22); transition: none; }
+    .sm-wb-node-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; min-height: 20px; }
+    .sm-wb-node-head-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+    .sm-wb-node-title-inline { font-size: 12px; font-weight: 700; color: #492510; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sm-wb-node-actions { display: flex; align-items: center; gap: 3px; opacity: 0; transition: opacity 0.14s; flex-shrink: 0; }
+    .sm-wb-node:hover .sm-wb-node-actions, .sm-wb-node.selected .sm-wb-node-actions { opacity: 1; }
+    .sm-wb-node-icon-btn {
+      background: #FFF1E2; border: 1px solid #ECC49B; color: #C4581A;
+      border-radius: 6px; padding: 2px 7px; font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+    .sm-wb-node-icon-btn:hover { background: #E86F24; border-color: #C4581A; color: #FFFBF6; }
+    .sm-wb-node-body {
+      position: relative; flex: 1; min-height: 36px; max-height: 228px; overflow: hidden;
+      font-size: 12.5px; line-height: 1.5; color: #492510; user-select: text;
+    }
+    .sm-wb-node.has-custom-h .sm-wb-node-body { max-height: none; height: 100%; display: flex; flex-direction: column; }
+    .sm-wb-node.has-custom-h .sm-wb-node-md { flex: 1; min-height: 0; overflow: hidden; }
+    .sm-wb-node.is-image-node .sm-wb-node-body { max-height: none; display: flex; flex-direction: column; gap: 6px; }
+    /* Comparison node: horizontal scalable columns */
+    .sm-wb-node.is-cmp-node { background: #FFFDF9; }
+    .sm-wb-node.is-cmp-node .sm-wb-node-body { display: flex; flex-direction: column; }
+    .sm-wb-node-cmp-grid { display: grid; gap: 7px; flex: 1; min-height: 0; align-items: stretch; }
+    .sm-wb-node-cmp-col {
+      display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0;
+      padding: 7px 8px; border-radius: 8px; background: #FAF3EA; border: 1px solid #E5D3BE; overflow: hidden;
+    }
+    .sm-wb-node-cmp-col.is-ref { border-color: #2E7D4F; background: #F3FBF6; }
+    .sm-wb-node-cmp-head { display: flex; align-items: center; gap: 5px; justify-content: space-between; font-size: 12px; font-weight: 700; color: #492510; }
+    .sm-wb-node-cmp-ref-pill { font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 999px; background: #DCF2E4; color: #246840; flex-shrink: 0; }
+    .sm-wb-node-cmp-body { font-size: 11.5px; color: #6B4226; line-height: 1.45; overflow: hidden; flex: 1; min-height: 0; }
+    /* Quiz node: distinctive Q&A identity + quick answer reveal */
+    .sm-wb-node.is-quiz-node { border-left: 4px solid #B45309; background: #FFFCF7; }
+    .sm-wb-node.is-quiz-node .sm-wb-node-body { display: flex; flex-direction: column; gap: 7px; }
+    .sm-wb-quiz-q-row { display: flex; align-items: flex-start; gap: 7px; }
+    .sm-wb-quiz-badge {
+      flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 6px; font-size: 11px; font-weight: 800; margin-top: 1px;
+    }
+    .sm-wb-quiz-badge.is-q { background: #FEF3C7; color: #92400E; border: 1px solid #F2C97D; }
+    .sm-wb-quiz-badge.is-a { background: #DCF2E4; color: #246840; border: 1px solid #A7D7B8; }
+    .sm-wb-quiz-ans-btn {
+      width: 100%; margin-top: auto; padding: 5px 8px; border-radius: 7px;
+      border: 1px dashed #D8A75A; background: #FFF8EB; color: #92400E;
+      font-size: 11px; font-weight: 700; cursor: pointer; text-align: left;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .sm-wb-quiz-ans-btn:hover { background: #FEF3C7; border-color: #B45309; }
+    .sm-wb-quiz-ans-box {
+      margin-top: auto; padding: 6px 8px; border-radius: 8px;
+      background: #F1FAF4; border: 1px solid #B6DFC4; display: flex; flex-direction: column; gap: 4px;
+    }
+    /* Flashcard node: interactive 2-sided card */
+    .sm-wb-node.is-flash-node { background: #FFFBF4; border-color: #E2B488; }
+    .sm-wb-node.is-flash-node.is-flipped { background: #FFF4E1; border-color: #E86F24; }
+    .sm-wb-node.is-flash-node .sm-wb-node-body { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-height: 92px; }
+    .sm-wb-flash-side { flex: 1; display: flex; flex-direction: column; justify-content: center; cursor: pointer; min-height: 0; }
+    .sm-wb-flash-side.is-front { align-items: center; text-align: center; padding: 6px 4px; }
+    .sm-wb-flash-term { font-size: 14.5px; font-weight: 700; color: #492510; line-height: 1.35; }
+    .sm-wb-flash-side.is-back { justify-content: flex-start; overflow: hidden; }
+    .sm-wb-flash-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding-top: 5px; border-top: 1px dashed #E5D3BE; font-size: 10.5px; color: #9C6B43; font-weight: 600;
+    }
+    .sm-wb-flash-flip-btn {
+      border: 1px solid #E5C19B; background: #FFF5E8; color: #B45309; border-radius: 999px;
+      padding: 1px 8px; font-size: 10.5px; font-weight: 700; cursor: pointer; transition: background 0.12s;
+    }
+    .sm-wb-flash-flip-btn:hover { background: #E86F24; border-color: #E86F24; color: #FFFBF6; }
+    .sm-wb-node-body.is-clipped::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(255, 251, 246, 0), rgba(255, 251, 246, 0.96));
+    }
+    .sm-wb-node-md { font-size: 12.3px; line-height: 1.5; }
+    .sm-wb-node-md .lm-md-h1 { font-size: 15px; margin: 2px 0 4px; }
+    .sm-wb-node-md .lm-md-h2 { font-size: 14px; margin: 2px 0 4px; }
+    .sm-wb-node-md .lm-md-h3, .sm-wb-node-md .lm-md-h4 { font-size: 13px; margin: 2px 0 3px; }
+    .sm-wb-node-md .lm-md-p { margin: 3px 0; }
+    .sm-wb-node-md .lm-md-ul, .sm-wb-node-md .lm-md-ol { margin: 3px 0; padding-left: 16px; }
+    .sm-wb-node-md .lm-md-code { font-size: 11px; padding: 7px 9px; }
+    .sm-wb-node-img-wrap {
+      flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+      background: #F6EDE2; border: 1px solid #E5D3BE; border-radius: 8px; overflow: hidden;
+    }
+    .sm-wb-node-img { width: 100%; height: auto; max-height: 100%; object-fit: contain; display: block; border-radius: 7px; }
+    .sm-wb-node.has-custom-h .sm-wb-node-img { height: 100%; }
+    .sm-wb-node-video-wrap {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden;
+      background: #1C130E; border: 1px solid #DBC2A8;
+    }
+    .sm-wb-node.has-custom-h .sm-wb-node-video-wrap { aspect-ratio: auto; height: 100%; min-height: 110px; }
+    .sm-wb-node-video-wrap iframe, .sm-wb-node-video-wrap video { width: 100%; height: 100%; border: 0; display: block; }
+    .sm-wb-link-preview {
+      display: flex; flex-direction: column; border-radius: 8px; overflow: hidden;
+      border: 1px solid #E2CDB6; background: #FFFDF9; text-decoration: none; color: inherit;
+      transition: border-color 0.14s, background 0.14s;
+    }
+    .sm-wb-link-preview:hover { border-color: #E86F24; background: #FFF6EA; }
+    .sm-wb-link-thumb { width: 100%; height: 96px; object-fit: cover; display: block; border-bottom: 1px solid #EAD8C3; }
+    .sm-wb-link-meta { padding: 7px 9px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .sm-wb-link-dom { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: #825D42; font-weight: 600; }
+    .sm-wb-link-dom img { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; }
+    .sm-wb-link-title { font-size: 12px; font-weight: 700; color: #492510; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .sm-wb-link-desc { font-size: 11px; color: #7A5438; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .sm-wb-resize { position: absolute; z-index: 11; opacity: 0; transition: opacity 0.12s; }
+    .sm-wb-node:hover .sm-wb-resize, .sm-wb-node.selected .sm-wb-resize, .sm-wb-node.resizing .sm-wb-resize { opacity: 1; }
+    .sm-wb-resize-e { top: 10px; bottom: 14px; right: -4px; width: 8px; cursor: ew-resize; }
+    .sm-wb-resize-w { top: 10px; bottom: 14px; left: -4px; width: 8px; cursor: ew-resize; }
+    .sm-wb-resize-s { left: 10px; right: 14px; bottom: -4px; height: 8px; cursor: ns-resize; }
+    .sm-wb-resize-n { left: 10px; right: 14px; top: -4px; height: 8px; cursor: ns-resize; }
+    .sm-wb-resize-se {
+      right: 2px; bottom: 2px; width: 14px; height: 14px; cursor: nwse-resize;
+      display: flex; align-items: flex-end; justify-content: flex-end; padding: 2px;
+    }
+    .sm-wb-resize-se::after {
+      content: ""; width: 7px; height: 7px; border-right: 2px solid #C4581A; border-bottom: 2px solid #C4581A;
+      border-bottom-right-radius: 2px; opacity: 0.75;
+    }
     .sm-wb-port {
       position: absolute; width: 12px; height: 12px; border-radius: 50%;
       background: #FFFBF6; border: 2px solid #E86F24; box-shadow: 0 2px 6px rgba(73, 37, 16, 0.22);
@@ -5033,7 +5329,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
     if (fmt === 'comparison') {
       if (raw && typeof raw === 'object' && Array.isArray(raw.panels)) return raw;
-      return { referenceIndex: 0, panels: [{ title: '', diagram: '', details: '' }, { title: '', diagram: '', details: '' }] };
+      return { referenceIndex: null, referencePanel: null, panels: [{ title: '', diagram: '', details: '' }, { title: '', diagram: '', details: '' }] };
     }
     if (fmt === 'flashcard') {
       if (raw && typeof raw === 'object' && 'term' in raw) return raw;
@@ -5057,10 +5353,32 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       if (raw && typeof raw === 'object' && Array.isArray(raw.links)) return { items: raw.links.map((l, i) => ({ id: 'lnk_' + i, title: l.title, url: l.url, note: 'Reference' })) };
       return { items: [] };
     }
+    if (fmt === 'file') {
+      if (raw && typeof raw === 'object' && ('fileName' in raw || '_fileId' in raw)) return raw;
+      return { _fileId: null, fileName: '', fileType: '', sizeBytes: null, description: '' };
+    }
     return raw || '';
   }
 
-  function renderMarkdownPreview(md) {
+  function assetHasContent(asset) {
+    if (!asset) return false;
+    const fmt = asset.format || 'text';
+    const c = normalizeAssetContent(asset);
+    if (fmt === 'text') return Boolean(String(c || '').trim());
+    if (fmt === 'quiz') return Boolean(String((c && (c.question || (c.items && c.items[0] && c.items[0].question))) || '').trim());
+    if (fmt === 'flashcard') return Boolean(String((c && (c.term || c.front || c.explanation || c.back)) || '').trim());
+    if (fmt === 'comparison') return Boolean(c && Array.isArray(c.panels) && c.panels.some((p) => (p.title || '').trim() || (p.details || '').trim()));
+    if (fmt === 'image') return Boolean(c && (c._fileId || String(c.ocrText || '').trim() || (Array.isArray(c.diagramLines) && c.diagramLines.length)));
+    if (fmt === 'video') return Boolean(c && (c._fileId || String(c.url || '').trim() || String(c.notes || '').trim()));
+    if (fmt === 'links') return Boolean(c && Array.isArray(c.items) && c.items.some((it) => (it.url || '').trim()));
+    if (fmt === 'file') return Boolean(c && (c._fileId || String(c.fileName || '').trim()));
+    return Boolean(c);
+  }
+
+  function renderMarkdownPreview(md, SM) {
+    if (window.SM_MD && typeof window.SM_MD.renderDoc === 'function') {
+      return window.SM_MD.renderDoc(String(md || ''), [], SM || window.SM || null);
+    }
     const safe = esc(md || ''), blocks = [];
     let text = safe.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, function (_, lang, code) {
       const idx = blocks.length; blocks.push('<pre class="sm-wb-code-block"><code>' + code.trim() + '</code></pre>'); return '@@BLOCK_' + idx + '@@';
@@ -5098,9 +5416,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         if (!res) return;
         localState.organizeUndoMap[book.id] = true;
         localState.pendingFlipMap = before;
-        SM.notify(res.added
-          ? tr(SM, 'Organized: ' + res.added + ' arrow(s) added from the content.', 'Đã sắp xếp: thêm ' + res.added + ' mũi tên dựa trên nội dung.')
-          : tr(SM, 'Organized. No new links were found between these assets.', 'Đã sắp xếp. Không tìm thấy liên kết mới giữa các tài nguyên.'), 'info');
+        localState.pendingScrollTopLeft = true;
+        SM.notify(tr(SM, 'Organized whiteboard cleanly (your arrows are preserved).', 'Đã sắp xếp gọn bảng trắng (giữ nguyên các mũi tên của bạn).'), 'info');
         SM.rerender();
       });
       return;
@@ -5139,6 +5456,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       window.SMApi.addPicture(book);
       return;
     }
+    if (live && format === 'file' && window.SMApi.addFileCard) {
+      localState.placingFormat = null;
+      SM.rerender();
+      window.SMApi.addFileCard(book, coords);
+      return;
+    }
     if (live && format === 'video' && !(coords && coords.url)) {
       // the server keeps a video only with its link: ask for it first
       localState.placingFormat = null;
@@ -5170,22 +5493,242 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     SM.rerender();
   }
 
-  function getPortPoint(asset, side) {
-    const w = 224, h = 114;
-    if (side === 'top') return { x: asset.x + w / 2, y: asset.y, nx: 0, ny: -1 };
-    if (side === 'right') return { x: asset.x + w, y: asset.y + h / 2, nx: 1, ny: 0 };
-    if (side === 'bottom') return { x: asset.x + w / 2, y: asset.y + h, nx: 0, ny: 1 };
-    return { x: asset.x, y: asset.y + h / 2, nx: -1, ny: 0 };
+  function assetBoxSize(asset) {
+    const measured = asset && localState.nodeSizeById && localState.nodeSizeById[asset.id];
+    const defW = (asset && asset.w) ? Number(asset.w) : 264;
+    const defH = (asset && asset.h) ? Number(asset.h) : 168;
+    return {
+      w: (measured && measured.w) || defW,
+      h: (measured && measured.h) || defH
+    };
   }
 
-  function computeArrowGeometry(fromAsset, toAsset, fromSide, toSide) {
-    const w = 224, h = 114, x1 = fromAsset.x + w / 2, y1 = fromAsset.y + h / 2, x2 = toAsset.x + w / 2, y2 = toAsset.y + h / 2;
+  function parseVideoEmbed(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return null;
+    const yt = u.match(/(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    if (yt) return { kind: 'iframe', src: 'https://www.youtube.com/embed/' + yt[1] };
+    const vm = u.match(/vimeo\.com\/(?:video\/)?(\d{5,})/);
+    if (vm) return { kind: 'iframe', src: 'https://player.vimeo.com/video/' + vm[1] };
+    if (/\.(mp4|webm|ogg|mov|m4v)(?:$|[?#])/i.test(u)) return { kind: 'video', src: u };
+    return null;
+  }
+
+  function shortDomain(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); }
+    catch (e) { return String(url || '').replace(/^https?:\/\//i, '').split('/')[0] || ''; }
+  }
+
+  function formatFileSize(bytes) {
+    const n = Number(bytes);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+
+  function renderNodePreviewMarkup(asset, SM) {
+    const fmt = asset.format || 'text';
+    const c = asset.content;
+
+    if (fmt === 'image') {
+      const fid = c && c._fileId;
+      const ocr = (c && c.ocrText) ? String(c.ocrText).trim() : '';
+      const diag = (c && Array.isArray(c.diagramLines)) ? c.diagramLines.filter(Boolean) : [];
+      if (fid) {
+        return `
+          <div class="sm-wb-node-img-wrap">
+            <img class="sm-wb-node-img" draggable="false" src="/api/v1/files/${encodeURIComponent(fid)}/download" alt="${esc(asset.title || tr(SM, 'Image', 'Ảnh'))}" loading="lazy" />
+          </div>
+        `;
+      }
+      const fallbackText = diag.length ? diag.join('\n') : ocr;
+      return fallbackText
+        ? `<div class="sm-wb-node-md">${renderMarkdownPreview(fallbackText, SM)}</div>`
+        : `<div style="color:#9A7B5E;font-style:italic;font-size:11.5px;">${esc(tr(SM, 'Empty image card', 'Thẻ ảnh chưa có hình'))}</div>`;
+    }
+
+    if (fmt === 'video') {
+      const fid = c && c._fileId;
+      const url = (c && c.url) ? String(c.url).trim() : '';
+      const emb = fid ? { kind: 'video', src: '/api/v1/files/' + encodeURIComponent(fid) + '/download' } : parseVideoEmbed(url);
+      if (emb && emb.kind === 'iframe') {
+        return `<div class="sm-wb-node-video-wrap"><iframe src="${esc(emb.src)}" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+      }
+      if (emb && emb.kind === 'video') {
+        return `<div class="sm-wb-node-video-wrap"><video controls preload="metadata" src="${esc(emb.src)}"></video></div>`;
+      }
+      return url
+        ? `<a class="sm-wb-link-preview" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><div class="sm-wb-link-meta"><div class="sm-wb-link-title">${esc(asset.title || url)}</div><div class="sm-wb-link-dom">${esc(url)} ↗</div></div></a>`
+        : `<div style="color:#9A7B5E;font-style:italic;font-size:11.5px;">${esc(tr(SM, 'No video source yet.', 'Chưa có video.'))}</div>`;
+    }
+
+    if (fmt === 'links') {
+      const items = (c && (c.items || c.links)) || [];
+      const first = items[0];
+      if (!first || !first.url) {
+        return `<div style="color:#9A7B5E;font-style:italic;font-size:11.5px;">${esc(tr(SM, 'No link added yet.', 'Chưa có liên kết nào.'))}</div>`;
+      }
+      // If link points to a video (YouTube/Vimeo/mp4), replace card preview with an embedded video player
+      const vid = parseVideoEmbed(first.url);
+      if (vid) {
+        return vid.kind === 'iframe'
+          ? `<div class="sm-wb-node-video-wrap"><iframe src="${esc(vid.src)}" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
+          : `<div class="sm-wb-node-video-wrap"><video controls preload="metadata" src="${esc(vid.src)}"></video></div>`;
+      }
+      const meta = (window.SMApi && window.SMApi.live && window.SMApi.linkPreview) ? window.SMApi.linkPreview(first.url) : null;
+      const dom = (meta && meta.domain) || shortDomain(first.url);
+      const title = (meta && meta.title) || first.title || dom || first.url;
+      const desc = (meta && meta.description) || '';
+      const thumb = (meta && meta.image) || '';
+      const fav = (meta && meta.favicon) || '';
+      return `
+        <a class="sm-wb-link-preview" href="${esc(first.url)}" target="_blank" rel="noopener noreferrer">
+          ${thumb ? `<img class="sm-wb-link-thumb" draggable="false" src="${esc(thumb)}" alt="" loading="lazy" />` : ''}
+          <div class="sm-wb-link-meta">
+            <div class="sm-wb-link-dom">${fav ? `<img draggable="false" src="${esc(fav)}" alt="" loading="lazy" />` : ''}<span>${esc(dom || first.url)} ↗</span></div>
+            <div class="sm-wb-link-title">${esc(title)}</div>
+            ${desc ? `<div class="sm-wb-link-desc">${esc(desc)}</div>` : ''}
+          </div>
+        </a>
+        ${items.length > 1 ? `<div style="margin-top:4px;font-size:10.5px;color:#825D42;">+${items.length - 1} ${esc(tr(SM, 'more link(s)', 'liên kết khác'))}</div>` : ''}
+      `;
+    }
+
+    if (fmt === 'file') {
+      const fid = c && c._fileId;
+      const fname = (c && c.fileName) || asset.title || tr(SM, 'Document', 'Tài liệu');
+      const ext = ((c && c.fileType) || (String(fname).split('.').pop() || 'file')).toUpperCase();
+      const sizeStr = formatFileSize(c && c.sizeBytes);
+      const desc = (c && c.description) ? String(c.description).trim() : '';
+      return `
+        <div class="sm-wb-file-preview" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;align-items:center;gap:9px;">
+            <span style="flex-shrink:0;padding:4px 7px;border-radius:7px;font-size:10px;font-weight:800;letter-spacing:.04em;color:#1D6348;background:#E6F4EE;border:1px solid #9FD3BD;">${esc(ext)}</span>
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:700;font-size:12.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(fname)}">${esc(fname)}</div>
+              ${sizeStr ? `<div style="font-size:10.5px;color:#825D42;">${esc(sizeStr)}</div>` : ''}
+            </div>
+          </div>
+          ${desc ? `<div class="sm-wb-node-md" style="font-size:11.5px;opacity:.9;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${renderMarkdownPreview(desc, SM)}</div>` : ''}
+          ${!fid ? `<div style="color:#9A7B5E;font-style:italic;font-size:11px;">${esc(tr(SM, 'Sample file (offline preview)', 'Tệp mẫu (xem thử offline)'))}</div>` : ''}
+        </div>`;
+    }
+
+    if (fmt === 'flashcard') {
+      const term = (c && (c.front || c.term)) || '';
+      const expl = (c && (c.back || c.explanation)) || '';
+      const flipped = !!localState.flashcardFlippedById[asset.id];
+      if (!flipped) {
+        return `
+          <div class="sm-wb-flash-side is-front" data-flash-card="${esc(asset.id)}">
+            <div class="sm-wb-flash-term">${esc(term || asset.title || tr(SM, 'Empty term', 'Chưa có thuật ngữ'))}</div>
+          </div>
+          <div class="sm-wb-flash-foot">
+            <span>${esc(tr(SM, 'Front · Term', 'Mặt trước'))}</span>
+            <button type="button" class="sm-wb-flash-flip-btn" data-flash-flip-btn="${esc(asset.id)}">↻ ${esc(tr(SM, 'Flip', 'Lật'))}</button>
+          </div>
+        `;
+      }
+      return `
+        <div class="sm-wb-flash-side is-back" data-flash-card="${esc(asset.id)}">
+          ${expl
+            ? `<div class="sm-wb-node-md">${renderMarkdownPreview(expl, SM)}</div>`
+            : `<div style="color:#9A7B5E;font-style:italic;font-size:11.5px;">${esc(tr(SM, 'No explanation yet.', 'Chưa có giải thích.'))}</div>`}
+        </div>
+        <div class="sm-wb-flash-foot">
+          <span>${esc(tr(SM, 'Back · Answer', 'Mặt sau'))}</span>
+          <button type="button" class="sm-wb-flash-flip-btn" data-flash-flip-btn="${esc(asset.id)}">↻ ${esc(tr(SM, 'Flip back', 'Lật lại'))}</button>
+        </div>
+      `;
+    }
+
+    if (fmt === 'quiz') {
+      const qTxt = (c && (c.question || (c.items && c.items[0] && c.items[0].question))) || '';
+      const aTxt = (c && (c.answer || (c.items && c.items[0] && c.items[0].answer))) || '';
+      const rev = !!localState.quizBoardRevealById[asset.id];
+      return `
+        <div class="sm-wb-quiz-q-row">
+          <span class="sm-wb-quiz-badge is-q">Q</span>
+          <div style="flex:1;min-width:0;">
+            ${qTxt
+              ? `<div class="sm-wb-node-md" style="font-weight:600;">${renderMarkdownPreview(qTxt, SM)}</div>`
+              : `<div style="color:#9A7B5E;font-style:italic;font-size:11.5px;">${esc(tr(SM, 'No question yet.', 'Chưa có câu hỏi.'))}</div>`}
+          </div>
+        </div>
+        ${rev ? `
+          <div class="sm-wb-quiz-ans-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span class="sm-wb-quiz-badge is-a" style="width:auto;padding:0 6px;height:18px;font-size:10px;">A · ${esc(tr(SM, 'Answer', 'Đáp án'))}</span>
+              <button type="button" class="sm-wb-node-action-icon" data-wb-quiz-reveal="${esc(asset.id)}" title="${esc(tr(SM, 'Hide answer', 'Ẩn đáp án'))}" style="width:auto;padding:0 6px;font-size:10.5px;font-weight:700;">${esc(tr(SM, 'Hide', 'Ẩn'))}</button>
+            </div>
+            <div class="sm-wb-node-md" style="font-size:11.8px;">${aTxt ? renderMarkdownPreview(aTxt, SM) : `<span style="color:#825D42;font-style:italic;">${esc(tr(SM, 'No answer written.', 'Chưa có đáp án.'))}</span>`}</div>
+          </div>
+        ` : `
+          <button type="button" class="sm-wb-quiz-ans-btn" data-wb-quiz-reveal="${esc(asset.id)}">
+            <span>👁 ${esc(tr(SM, 'Reveal answer', 'Hiện đáp án'))}</span>
+            <span>▾</span>
+          </button>
+        `}
+      `;
+    }
+
+    if (fmt === 'comparison') {
+      const panels = (c && Array.isArray(c.panels)) ? c.panels : [];
+      const refIdx = (c && 'referenceIndex' in c)
+        ? (typeof c.referenceIndex === 'number' ? c.referenceIndex : null)
+        : (c && typeof c.referencePanel === 'number' ? c.referencePanel : null);
+      const shown = panels.slice(0, 4);
+      if (!shown.length) return '';
+      return `
+        <div class="sm-wb-node-cmp-grid" style="grid-template-columns:repeat(${shown.length}, minmax(0, 1fr));">
+          ${shown.map((p, idx) => {
+            const isRef = idx === refIdx;
+            return `
+              <div class="sm-wb-node-cmp-col ${isRef ? 'is-ref' : ''}">
+                <div class="sm-wb-node-cmp-head">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.title || ('#' + (idx + 1)))}</span>
+                  ${isRef ? `<span class="sm-wb-node-cmp-ref-pill">${esc(tr(SM, 'Ref', 'Chuẩn'))}</span>` : ''}
+                </div>
+                <div class="sm-wb-node-cmp-body sm-wb-node-md">${p.details ? renderMarkdownPreview(p.details, SM) : `<span style="color:#9A7B5E;font-style:italic;">—</span>`}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    const md = typeof c === 'string' ? c : (c && c.markdown) || '';
+    return String(md).trim()
+      ? `<div class="sm-wb-node-md">${renderMarkdownPreview(md, SM)}</div>`
+      : `<div style="color:#9A7B5E;font-style:italic;font-size:11.5px;">${esc(tr(SM, 'Empty note — double-click to edit', 'Ghi chú trống — nhấp đúp để viết'))}</div>`;
+  }
+
+  function getPortPoint(asset, side, slotOffset) {
+    const size = assetBoxSize(asset);
+    const w = size.w, h = size.h;
+    const off = Number(slotOffset) || 0;
+    if (side === 'top') return { x: asset.x + Math.max(24, Math.min(w - 24, w / 2 + off)), y: asset.y, nx: 0, ny: -1 };
+    if (side === 'right') return { x: asset.x + w, y: asset.y + Math.max(20, Math.min(h - 20, h / 2 + off)), nx: 1, ny: 0 };
+    if (side === 'bottom') return { x: asset.x + Math.max(24, Math.min(w - 24, w / 2 + off)), y: asset.y + h, nx: 0, ny: 1 };
+    return { x: asset.x, y: asset.y + Math.max(20, Math.min(h - 20, h / 2 + off)), nx: -1, ny: 0 };
+  }
+
+  function autoArrowSides(fromAsset, toAsset) {
+    const fs = assetBoxSize(fromAsset), ts = assetBoxSize(toAsset);
+    const x1 = fromAsset.x + fs.w / 2, y1 = fromAsset.y + fs.h / 2;
+    const x2 = toAsset.x + ts.w / 2, y2 = toAsset.y + ts.h / 2;
     const dx = x2 - x1, dy = y2 - y1;
-    const autoFrom = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'bottom' : 'top');
-    const autoTo = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'left' : 'right') : (dy >= 0 ? 'top' : 'bottom');
-    const s = getPortPoint(fromAsset, fromSide || autoFrom);
-    const t = getPortPoint(toAsset, toSide || autoTo);
-    const bend = Math.max(48, Math.hypot(t.x - s.x, t.y - s.y) * 0.36);
+    return {
+      fromSide: Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'bottom' : 'top'),
+      toSide: Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'left' : 'right') : (dy >= 0 ? 'top' : 'bottom')
+    };
+  }
+
+  function computeArrowGeometry(fromAsset, toAsset, fromSide, toSide, fromOffset, toOffset) {
+    const auto = autoArrowSides(fromAsset, toAsset);
+    const s = getPortPoint(fromAsset, fromSide || auto.fromSide, fromOffset);
+    const t = getPortPoint(toAsset, toSide || auto.toSide, toOffset);
+    const dist = Math.hypot(t.x - s.x, t.y - s.y);
+    const bend = Math.min(88, Math.max(28, dist * 0.22));
     const c1x = s.x + s.nx * bend, c1y = s.y + s.ny * bend;
     const c2x = t.x + t.nx * bend, c2y = t.y + t.ny * bend;
     return { d: `M ${s.x} ${s.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${t.x} ${t.y}`, mx: 0.125 * s.x + 0.375 * c1x + 0.375 * c2x + 0.125 * t.x, my: 0.125 * s.y + 0.375 * c1y + 0.375 * c2y + 0.125 * t.y };
@@ -5193,10 +5736,29 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
   function renderArrowsSvgMarkup(book) {
     const byId = {}; book.assets.forEach((a) => { byId[a.id] = a; });
-    let paths = `<defs><marker id="smWbArrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#825D42"/></marker><marker id="smWbArrowHeadAi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E86F24"/></marker></defs>`;
+    const portGroups = {};
+    const resolved = [];
     book.arrows.forEach((ar) => {
       const a = byId[ar.from], b = byId[ar.to]; if (!a || !b) return;
-      const g = computeArrowGeometry(a, b, ar.fromSide, ar.toSide), stroke = ar.byAi ? '#E86F24' : '#825D42', dash = ar.byAi ? '6 4' : '';
+      const auto = autoArrowSides(a, b);
+      const fs = ar.fromSide || auto.fromSide;
+      const ts = ar.toSide || auto.toSide;
+      const fk = ar.from + ':' + fs, tk = ar.to + ':' + ts;
+      (portGroups[fk] = portGroups[fk] || []).push(ar.id);
+      (portGroups[tk] = portGroups[tk] || []).push(ar.id);
+      resolved.push({ ar, a, b, fs, ts, fk, tk });
+    });
+    const slotOffset = (key, arrowId) => {
+      const grp = portGroups[key];
+      if (!grp || grp.length <= 1) return 0;
+      const idx = grp.indexOf(arrowId);
+      const step = Math.min(22, 64 / grp.length);
+      return (idx - (grp.length - 1) / 2) * step;
+    };
+    let paths = `<defs><marker id="smWbArrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="#825D42"/></marker><marker id="smWbArrowHeadAi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="#E86F24"/></marker></defs>`;
+    resolved.forEach(({ ar, a, b, fs, ts, fk, tk }) => {
+      const g = computeArrowGeometry(a, b, fs, ts, slotOffset(fk, ar.id), slotOffset(tk, ar.id));
+      const stroke = ar.byAi ? '#E86F24' : '#825D42', dash = ar.byAi ? '6 4' : '';
       const marker = ar.byAi ? 'url(#smWbArrowHeadAi)' : 'url(#smWbArrowHead)';
       const rawLabel = (ar.label || '').trim();
       const shown = rawLabel ? arrowLabel(window.SM, rawLabel) : ''; // B08: in the student's language
@@ -5237,26 +5799,64 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   }
 
   function splitMarkdownBlocks(md) {
-    const rawLines = String(md || '').split('\n');
+    const rawLines = String(md || '').replace(/\r\n/g, '\n').split('\n');
     const blocks = [];
+    const envOpenRe = /^\s*\\begin\{((?:b|p|v|V|B)?matrix|cases|align\*?|aligned|equation\*?|gather\*?|gathered)\}/;
+    const isTableSep = (ln) => {
+      const s = String(ln || '').trim();
+      return Boolean(s && s.includes('-') && s.includes('|') && /^\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(s));
+    };
     let i = 0;
     while (i < rawLines.length) {
       const line = rawLines[i];
-      if (line.trim().startsWith('```')) {
+      const trm = line.trim();
+      if (/^\s{0,3}(`{3,}|~{3,})/.test(line)) {
+        const fenceChar = trm.charAt(0);
+        const closeRe = new RegExp('^\\s{0,3}' + fenceChar + '{3,}\\s*$');
         const buf = [line];
         i++;
         while (i < rawLines.length) {
           buf.push(rawLines[i]);
-          if (rawLines[i].trim().startsWith('```')) { i++; break; }
+          if (closeRe.test(rawLines[i])) { i++; break; }
           i++;
         }
         blocks.push({ text: buf.join('\n'), multi: true });
-      } else if (line.trim().startsWith('$$') && (line.trim() === '$$' || !line.trim().endsWith('$$'))) {
+      } else if (trm.startsWith('$$') && (trm === '$$' || !trm.endsWith('$$'))) {
         const buf = [line];
         i++;
         while (i < rawLines.length) {
           buf.push(rawLines[i]);
           if (rawLines[i].trim().endsWith('$$')) { i++; break; }
+          i++;
+        }
+        blocks.push({ text: buf.join('\n'), multi: true });
+      } else if (trm.startsWith('\\[') && (trm === '\\[' || !trm.endsWith('\\]'))) {
+        const buf = [line];
+        i++;
+        while (i < rawLines.length) {
+          buf.push(rawLines[i]);
+          if (rawLines[i].trim().endsWith('\\]')) { i++; break; }
+          i++;
+        }
+        blocks.push({ text: buf.join('\n'), multi: true });
+      } else if (envOpenRe.test(line)) {
+        const envName = line.match(envOpenRe)[1].replace('*', '\\*');
+        const closeRe = new RegExp('\\\\end\\{' + envName + '\\}');
+        const buf = [line];
+        i++;
+        if (!closeRe.test(line)) {
+          while (i < rawLines.length) {
+            buf.push(rawLines[i]);
+            if (closeRe.test(rawLines[i])) { i++; break; }
+            i++;
+          }
+        }
+        blocks.push({ text: buf.join('\n'), multi: true });
+      } else if (line.includes('|') && i + 1 < rawLines.length && isTableSep(rawLines[i + 1])) {
+        const buf = [line, rawLines[i + 1]];
+        i += 2;
+        while (i < rawLines.length && rawLines[i].trim() && rawLines[i].includes('|')) {
+          buf.push(rawLines[i]);
           i++;
         }
         blocks.push({ text: buf.join('\n'), multi: true });
@@ -5268,28 +5868,76 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return blocks.length ? blocks : [{ text: '', multi: false }];
   }
 
-  function renderObsidianBlockHtml(block) {
+  function renderObsidianBlockHtml(block, SM) {
     if (!block || !block.text.trim()) return '<div style="min-height:20px;">&nbsp;</div>';
-    return renderMarkdownPreview(block.text);
+    return renderMarkdownPreview(block.text, SM);
   }
 
   function renderFormatEditor(asset, SM) {
     const fmt = asset.format || 'text', content = normalizeAssetContent(asset);
     asset.content = content;
     const isEdit = localState.studioMode === 'edit';
+    const noAi = !!(SM.state && SM.state.noAiMode);
 
     if (fmt === 'text') {
       const alert = localState.textAntiFarmAlert[asset.id];
-      const blocks = splitMarkdownBlocks(content);
+      const textStr = String(content || '');
+      const isPendingBg = textStr.indexOf('_Đang biên soạn nội dung chương bằng AI…_') >= 0;
+      const isQueuedBg = !isPendingBg && textStr.indexOf('_Đang chờ đến lượt AI biên soạn') >= 0;
+      const isRewriting = localState.rewritingAssetId === asset.id;
+      const isExpanding = localState.expandingAssetId === asset.id;
+      const isBusyAi = isPendingBg || isRewriting || isExpanding;
+      const isAiErr = !isBusyAi && !isQueuedBg && textStr.indexOf('Không thể biên soạn chương này bằng AI lúc này') >= 0;
+      const isOnDemand = !isBusyAi && !isQueuedBg && !isAiErr && textStr.indexOf('_Chưa biên soạn chi tiết') >= 0;
+      const busyTitle = isExpanding
+        ? tr(SM, 'AI is expanding this note into a new card…', 'AI đang mở rộng ghi chú này thành thẻ mới…')
+        : isRewriting
+          ? tr(SM, 'AI is rewriting this chapter from the source file…', 'AI đang biên soạn lại nội dung chương từ tài liệu gốc…')
+          : tr(SM, 'AI is writing this chapter in the background…', 'AI đang biên soạn nội dung chương này ở nền…');
+      const busySub = isPendingBg
+        ? tr(SM, 'This text frame will update automatically as soon as AI finishes.', 'Khung nội dung sẽ tự động cập nhật ngay khi AI viết xong.')
+        : tr(SM, 'Formatting Markdown/LaTeX and adding clear explanations (usually 5–15 seconds).', 'Đang format Markdown/LaTeX và bổ sung giải thích (thường mất 5–15 giây).');
+      const aiBannerHtml = isBusyAi ? `
+        <div style="display:flex;align-items:center;gap:11px;padding:11px 13px;margin-bottom:10px;border-radius:10px;background:#FFF6EA;border:1px solid #E8C7A2;color:#492510;font-size:12.5px;" role="status" aria-live="polite">
+          <div style="width:18px;height:18px;border-radius:999px;border:2.5px solid #ECC49B;border-top-color:#E86F24;animation:lmSpin 0.8s linear infinite;flex-shrink:0;"></div>
+          <div>
+            <div style="font-weight:700;">${esc(busyTitle)}</div>
+            <div style="font-size:11.5px;color:#7A5438;">${esc(busySub)}</div>
+          </div>
+        </div>` : (isQueuedBg ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 13px;margin-bottom:10px;border-radius:10px;background:#FFF6EA;border:1px solid #E8C7A2;color:#492510;font-size:12.5px;" role="status" aria-live="polite">
+          <div>
+            <div style="font-weight:700;">⏳ ${esc(tr(SM, 'Queued for sequential AI writing…', 'Đang chờ đến lượt AI biên soạn lần lượt…'))}</div>
+            <div style="font-size:11.5px;color:#7A5438;">${esc(tr(SM, 'AI will automatically write this chapter right after the previous chapter finishes, or you can write it now.', 'AI sẽ tự động viết chương này ngay sau khi xong chương trước, hoặc bạn có thể bấm viết ngay.'))}</div>
+          </div>
+          <button type="button" class="sm-btn-primary" data-action="ai-rewrite-asset" ${noAi ? 'disabled style="opacity:0.6;cursor:not-allowed;"' : ''}>✦ ${esc(tr(SM, 'Write now with AI', 'Viết ngay bằng AI'))}</button>
+        </div>` : (isAiErr ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px;border-radius:10px;background:#FEECE8;border:1px solid #E5A99B;color:#932B13;font-size:12.5px;" role="alert">
+          <span>⚠️ ${esc(tr(SM, 'AI could not finish writing this chapter earlier.', 'AI chưa biên soạn xong chương này ở lần trước.'))}</span>
+          <button type="button" class="sm-wb-btn" data-action="ai-rewrite-asset" ${noAi ? 'disabled style="opacity:0.6;cursor:not-allowed;"' : 'style="background:#FFFBF6;border-color:#E5A99B;color:#932B13;"'}>↻ ${esc(tr(SM, 'Retry with AI', 'Thử tạo lại bằng AI'))}</button>
+        </div>` : (isOnDemand ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 13px;margin-bottom:10px;border-radius:10px;background:#FFF6EA;border:1px solid #E8C7A2;color:#492510;font-size:12.5px;">
+          <div>
+            <div style="font-weight:700;">${esc(tr(SM, 'Chapter outline ready', 'Đã có khung chương'))}</div>
+            <div style="font-size:11.5px;color:#7A5438;">${esc(tr(SM, 'Click to let AI write and format this single card (saves tokens & avoids rate limits).', 'Bấm để AI viết và format riêng thẻ này (giúp tiết kiệm token & tránh quá tải).'))}</div>
+          </div>
+          <button type="button" class="sm-btn-primary" data-action="ai-rewrite-asset" ${noAi ? 'disabled style="opacity:0.6;cursor:not-allowed;"' : ''}>✦ ${esc(tr(SM, 'Write this card with AI', 'Viết nội dung thẻ này bằng AI'))}</button>
+        </div>` : '')));
+
       if (!isEdit) {
+        let displayBody = textStr;
+        if (isPendingBg) displayBody = textStr.replace('_Đang biên soạn nội dung chương bằng AI…_', '').trim();
+        else if (isQueuedBg) displayBody = textStr.replace(/_Đang chờ đến lượt AI biên soạn[\s\S]*$/m, '').trim();
+        else if (isOnDemand) displayBody = textStr.replace(/_Chưa biên soạn chi tiết[\s\S]*$/m, '').trim();
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
             <span class="sm-wb-view-hint">${esc(tr(SM, 'Reading view', 'Chế độ xem'))}</span>
           </div>
-          <div class="sm-wb-view-sheet">
-            ${String(content || '').trim()
-              ? blocks.map((b, idx) => `<div class="sm-wb-obs-line" data-view-line-idx="${idx}">${renderObsidianBlockHtml(b)}</div>`).join('')
-              : `<div style="color:#A08670;font-style:italic;">${esc(tr(SM, 'Empty for now. Press Edit to write your notes.', 'Chưa có nội dung. Bấm Chỉnh sửa để viết ghi chú.'))}</div>`}
+          ${aiBannerHtml}
+          <div class="sm-wb-view-sheet" style="${isBusyAi ? 'opacity:0.7;' : ''}">
+            ${String(displayBody || '').trim()
+              ? `<article class="lm-article">${renderMarkdownPreview(displayBody, SM)}</article>`
+              : (isBusyAi ? '' : `<div style="color:#A08670;font-style:italic;">${esc(tr(SM, 'Empty for now. Press Edit to write your notes.', 'Chưa có nội dung. Bấm Chỉnh sửa để viết ghi chú.'))}</div>`)}
           </div>`;
       }
       return `
@@ -5297,8 +5945,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           <div style="font-size:12px;color:#6B4226;">${esc(tr(SM, 'Live Preview (Obsidian): click any line to edit Markdown, other lines stay formatted', 'Chỉnh sửa trực tiếp kiểu Obsidian: bấm vào dòng nào hiện Markdown dòng đó'))} • <strong id="smWbObsCharCount">${(content || '').length}</strong> chars</div>
           <button class="sm-wb-btn primary" data-action="save-remeasure"><span class="sm-wb-icon">${ICONS.check}</span>${esc(tr(SM, 'Save & Re-measure (A01 + A21)', 'Lưu & Đo lại (A01 + A21)'))}</button>
         </div>
+        ${aiBannerHtml}
         ${alert ? `<div class="sm-wb-pill ${alert.type === 'warn' ? 'rust' : 'sage'}" style="margin-bottom:10px;border-radius:8px;padding:6px 10px;white-space:normal;">${esc(alert.msg)}</div>` : ''}
-        <div class="sm-wb-obs-editor" id="smWbObsEditor"></div>`;
+        <div class="sm-wb-obs-editor" id="smWbObsEditor" style="${isBusyAi ? 'opacity:0.65;pointer-events:none;' : ''}"></div>`;
     }
     if (fmt === 'quiz') {
       const revealed = localState.quizRevealByAsset[asset.id] !== false;
@@ -5328,29 +5977,36 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         </div>`;
     }
     if (fmt === 'comparison') {
-      const panels = content.panels || [], refIdx = typeof content.referenceIndex === 'number' ? content.referenceIndex : 0, grades = localState.comparisonGradesByAsset[asset.id] || {};
+      const panels = content.panels || [];
+      const refIdx = ('referenceIndex' in content)
+        ? (typeof content.referenceIndex === 'number' ? content.referenceIndex : null)
+        : (typeof content.referencePanel === 'number' ? content.referencePanel : null);
+      const grades = localState.comparisonGradesByAsset[asset.id] || {};
+      const hasRef = typeof refIdx === 'number' && refIdx >= 0 && refIdx < panels.length;
       if (!isEdit) {
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
             <span class="sm-wb-view-hint">${esc(tr(SM, 'Comparison view', 'Chế độ xem So sánh'))}</span>
-            <button class="sm-wb-btn primary" data-action="comp-grade"><span class="sm-wb-icon">${ICONS.sparkle}</span>${esc(tr(SM, 'Grade Panels vs Reference (A16)', 'Chấm điểm so với chuẩn (A16)'))}</button>
+            ${hasRef
+              ? `<button class="sm-wb-btn primary" data-action="comp-grade"><span class="sm-wb-icon">${ICONS.sparkle}</span>${esc(tr(SM, 'Grade Panels vs Reference (A16)', 'Chấm điểm so với chuẩn (A16)'))}</button>`
+              : `<span class="sm-wb-view-hint" style="font-size:11.5px;">${esc(tr(SM, 'No Reference column selected', 'Không bật cột Chuẩn'))}</span>`}
           </div>
           <div class="sm-wb-compare-grid" style="grid-template-columns:repeat(${panels.length}, minmax(0, 1fr));">
             ${panels.map((p, idx) => {
-              const isRef = idx === refIdx, gr = grades[idx];
+              const isRef = idx === refIdx, gr = hasRef ? grades[idx] : null;
               return `<div class="sm-wb-panel" style="background:#FFFBF6;${isRef ? 'border-color:#2E7D4F;box-shadow:0 0 0 2px rgba(46,125,79,0.14);' : ''}">${isRef ? `<span class="sm-wb-pill sage" style="align-self:flex-start;font-size:10.5px;">${esc(tr(SM, 'Reference', 'Chuẩn'))}</span>` : ''}<h4 style="margin:2px 0;font-size:14.5px;color:#492510;">${esc(p.title || '')}</h4>${(p.diagram || p.imageLabel) ? `<div style="font-size:11.5px;color:#825D42;background:#F3EADF;border-radius:6px;padding:4px 8px;text-align:center;">${esc(p.diagram || p.imageLabel)}</div>` : ''}<div style="font-size:13px;line-height:1.6;color:#492510;margin-top:4px;">${renderMarkdownPreview(p.details || '')}</div>${gr ? `<div style="background:${gr.score >= 70 ? '#EBF7EE' : '#FEF3C7'};border:1px solid ${gr.score >= 70 ? '#A7D7B8' : '#F2C97D'};border-radius:8px;padding:7px 8px;font-size:11px;margin-top:auto;"><div style="font-weight:700;color:#492510;">Coverage: ${gr.score}% (${gr.matched}/${gr.total})</div><div style="color:#6B4226;margin-top:2px;">${esc(gr.aiNote)}</div></div>` : ''}</div>`;
             }).join('')}
           </div>`;
       }
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:8px;"><span class="sm-wb-pill sage">${panels.length} / 4 Panels</span>${panels.length < 4 ? `<button class="sm-wb-btn" data-action="comp-add-panel"><span class="sm-wb-icon">${ICONS.plus}</span> Add Panel</button>` : ''}</div>
-          <button class="sm-wb-btn primary" data-action="comp-grade"><span class="sm-wb-icon">${ICONS.sparkle}</span>${esc(tr(SM, 'Grade Panels vs Reference (A16)', 'Chấm điểm so với chuẩn (A16)'))}</button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span class="sm-wb-pill sage">${panels.length} / 4 ${esc(tr(SM, 'Panels', 'Cột'))}</span>${panels.length < 4 ? `<button class="sm-wb-btn" data-action="comp-add-panel"><span class="sm-wb-icon">${ICONS.plus}</span> ${esc(tr(SM, 'Add Panel', 'Thêm cột'))}</button>` : ''}${hasRef ? `<button class="sm-wb-btn" data-action="comp-clear-ref" title="${esc(tr(SM, 'Hide Reference highlight from all panels', 'Tắt hiển thị Chuẩn trên mọi cột'))}">✕ ${esc(tr(SM, 'No Reference', 'Không dùng chuẩn'))}</button>` : `<span class="sm-wb-view-hint" style="font-size:11.5px;">${esc(tr(SM, 'Reference: Off', 'Chuẩn: Đang tắt'))}</span>`}</div>
+          ${hasRef ? `<button class="sm-wb-btn primary" data-action="comp-grade"><span class="sm-wb-icon">${ICONS.sparkle}</span>${esc(tr(SM, 'Grade Panels vs Reference (A16)', 'Chấm điểm so với chuẩn (A16)'))}</button>` : ''}
         </div>
         <div class="sm-wb-compare-grid" style="grid-template-columns:repeat(${panels.length}, minmax(0, 1fr));">
           ${panels.map((p, idx) => {
-            const isRef = idx === refIdx, gr = grades[idx];
-            return `<div class="sm-wb-panel" style="${isRef ? 'border-color:#2E7D4F;box-shadow:0 0 0 2px rgba(46,125,79,0.14);' : ''}"><div style="display:flex;align-items:center;justify-content:space-between;gap:4px;"><label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:${isRef ? '#2E7D4F' : '#825D42'};cursor:pointer;"><input type="radio" name="smWbCompRef" data-comp-ref="${idx}" ${isRef ? 'checked' : ''}/>${isRef ? 'Reference Panel' : 'Mark as Reference'}</label>${panels.length > 2 ? `<button class="sm-wb-node-del" data-comp-del="${idx}">✕</button>` : ''}</div><input class="sm-wb-input" data-comp-title="${idx}" value="${esc(p.title || '')}" style="font-weight:700;"/><input class="sm-wb-input" data-comp-diagram="${idx}" value="${esc(p.diagram || p.imageLabel || '')}" placeholder="Diagram caption..." style="font-size:11px;padding:4px 7px;text-align:center;"/><textarea class="sm-wb-textarea" data-comp-details="${idx}" style="min-height:130px;font-size:12px;line-height:1.45;">${esc(p.details || '')}</textarea>${gr ? `<div style="background:${gr.score >= 70 ? '#EBF7EE' : '#FEF3C7'};border:1px solid ${gr.score >= 70 ? '#A7D7B8' : '#F2C97D'};border-radius:8px;padding:7px 8px;font-size:11px;"><div style="font-weight:700;color:#492510;">Coverage: ${gr.score}% (${gr.matched}/${gr.total})</div><div style="color:#6B4226;margin-top:2px;">${esc(gr.aiNote)}</div></div>` : ''}</div>`;
+            const isRef = idx === refIdx, gr = hasRef ? grades[idx] : null;
+            return `<div class="sm-wb-panel" style="${isRef ? 'border-color:#2E7D4F;box-shadow:0 0 0 2px rgba(46,125,79,0.14);' : ''}"><div style="display:flex;align-items:center;justify-content:space-between;gap:4px;"><label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:${isRef ? '#2E7D4F' : '#825D42'};cursor:pointer;"><input type="checkbox" data-comp-ref="${idx}" ${isRef ? 'checked' : ''}/>${esc(isRef ? tr(SM, 'Reference Panel', 'Cột chuẩn') : tr(SM, 'Mark as Reference', 'Chọn làm chuẩn'))}</label>${panels.length > 2 ? `<button class="sm-wb-node-del" data-comp-del="${idx}">✕</button>` : ''}</div><input class="sm-wb-input" data-comp-title="${idx}" value="${esc(p.title || '')}" style="font-weight:700;"/><input class="sm-wb-input" data-comp-diagram="${idx}" value="${esc(p.diagram || p.imageLabel || '')}" placeholder="Diagram caption..." style="font-size:11px;padding:4px 7px;text-align:center;"/><textarea class="sm-wb-textarea" data-comp-details="${idx}" style="min-height:130px;font-size:12px;line-height:1.45;">${esc(p.details || '')}</textarea>${gr ? `<div style="background:${gr.score >= 70 ? '#EBF7EE' : '#FEF3C7'};border:1px solid ${gr.score >= 70 ? '#A7D7B8' : '#F2C97D'};border-radius:8px;padding:7px 8px;font-size:11px;"><div style="font-weight:700;color:#492510;">Coverage: ${gr.score}% (${gr.matched}/${gr.total})</div><div style="color:#6B4226;margin-top:2px;">${esc(gr.aiNote)}</div></div>` : ''}</div>`;
           }).join('')}
         </div>`;
     }
@@ -5368,15 +6024,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     if (fmt === 'image') {
       // the uploaded picture itself (A03); the drawn sample is only for the offline demo
       const realImg = content._fileId
-        ? `<img src="/api/v1/files/${encodeURIComponent(content._fileId)}/download?inline=true" alt="${esc(content.caption || asset.title || tr(SM, 'Picture', 'Hình ảnh'))}" loading="lazy" style="display:block;width:100%;max-height:360px;object-fit:contain;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;" />`
+        ? `<img src="/api/v1/files/${encodeURIComponent(content._fileId)}/download?inline=true" alt="${esc(content.caption || asset.title || tr(SM, 'Picture', 'Hình ảnh'))}" loading="lazy" style="display:block;width:100%;max-height:66vh;object-fit:contain;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;" />`
         : '';
       const lowConf = !!localState.ocrLowConfidenceSim[asset.id], conf = lowConf ? 44 : Math.round(content.ocrConfidence > 1 ? content.ocrConfidence : (content.ocrConfidence || 0.93) * 100);
       if (!isEdit) {
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Image view', 'Chế độ xem Hình ảnh'))}</span><span class="sm-wb-pill ${conf >= 70 ? 'sage' : 'rust'}">OCR • ${conf}%</span></div>
-          <div class="sm-wb-split-2">
-            <div class="sm-wb-panel" style="align-items:center;justify-content:center;background:#F2E7D9;"><div class="sm-wb-panel-label" style="width:100%;"><span>${esc(content.caption || tr(SM, 'Figure', 'Hình'))}</span></div>${realImg || `${realImg || `<svg viewBox="0 0 320 190" style="width:100%;max-width:340px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;padding:6px;${lowConf ? 'filter:blur(1.4px);opacity:0.75;' : ''}"><rect x="14" y="34" width="76" height="42" rx="8" fill="#FFF1E2" stroke="#E86F24" stroke-width="1.6"/><text x="52" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#492510">Input A</text><rect x="122" y="34" width="84" height="42" rx="8" fill="#EBF7EE" stroke="#2E7D4F" stroke-width="1.6"/><text x="164" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D4F">Transform B</text><rect x="236" y="34" width="70" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="271" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">Output C</text></svg>`}`}</div>
-            <div class="sm-wb-panel" style="background:#FFFBF6;"><div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Extracted OCR Text', 'Văn bản trích xuất'))}</span></div><div style="font-size:13.5px;line-height:1.65;color:#492510;">${renderMarkdownPreview(content.ocrText || '')}</div><div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;">${(content.diagramLines || []).map((line) => `<div style="background:#FFF1E2;border:1px solid #ECC49B;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:600;color:#492510;">${esc(line)}</div>`).join('')}</div></div>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="sm-wb-panel" style="align-items:center;justify-content:center;background:#F2E7D9;width:100%;"><div class="sm-wb-panel-label" style="width:100%;"><span>${esc(content.caption || tr(SM, 'Figure', 'Hình'))}</span></div>${realImg || `<svg viewBox="0 0 320 190" style="width:100%;max-width:480px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;padding:6px;${lowConf ? 'filter:blur(1.4px);opacity:0.75;' : ''}"><rect x="14" y="34" width="76" height="42" rx="8" fill="#FFF1E2" stroke="#E86F24" stroke-width="1.6"/><text x="52" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#492510">Input A</text><rect x="122" y="34" width="84" height="42" rx="8" fill="#EBF7EE" stroke="#2E7D4F" stroke-width="1.6"/><text x="164" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D4F">Transform B</text><rect x="236" y="34" width="70" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="271" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">Output C</text></svg>`}</div>
+            <div class="sm-wb-panel" style="background:#FFFBF6;width:100%;"><div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Extracted OCR Text', 'Văn bản trích xuất'))}</span></div><div style="font-size:13.5px;line-height:1.65;color:#492510;">${renderMarkdownPreview(content.ocrText || '')}</div><div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;">${(content.diagramLines || []).map((line) => `<div style="background:#FFF1E2;border:1px solid #ECC49B;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:600;color:#492510;">${esc(line)}</div>`).join('')}</div></div>
           </div>`;
       }
       return `
@@ -5421,6 +6077,49 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         <div class="sm-wb-panel" style="margin-bottom:10px;"><div class="sm-wb-panel-label"><span>Add @ link Reference</span></div><div style="display:grid;grid-template-columns:1fr 1.2fr auto;gap:8px;"><input class="sm-wb-input" id="smWbNewLinkTitle" placeholder="Reference title..."/><input class="sm-wb-input" id="smWbNewLinkUrl" placeholder="https://..."/><button class="sm-wb-btn primary" data-action="link-add"><span class="sm-wb-icon">${ICONS.plus}</span> Add Link</button></div></div>
         <div style="display:flex;flex-direction:column;gap:8px;">${items.map((item) => `<div class="sm-wb-list-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><div style="min-width:0;"><div style="font-weight:700;color:#492510;">${esc(item.title)}</div><div style="font-size:11.5px;color:#C4581A;word-break:break-all;">${esc(item.url)}</div></div><button class="sm-wb-btn ghost" data-link-del="${esc(item.id)}">✕</button></div>`).join('')}</div>`;
     }
+    if (fmt === 'file') {
+      const fid = content._fileId;
+      const fname = content.fileName || asset.title || tr(SM, 'Study Document', 'Tài liệu học tập');
+      const ext = (content.fileType || (String(fname).split('.').pop() || 'file')).toUpperCase();
+      const sizeStr = formatFileSize(content.sizeBytes);
+      const dlHref = fid ? `/api/v1/files/${encodeURIComponent(fid)}/download` : '';
+      const canInline = fid && /^(PDF|TXT|MD|CSV)$/i.test(ext);
+      if (!isEdit) {
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <span class="sm-wb-view-hint">${esc(tr(SM, 'Study File view', 'Chế độ xem Tệp tài liệu'))}</span>
+            <span class="sm-wb-pill sage">${esc(ext)}${sizeStr ? ' • ' + esc(sizeStr) : ''}</span>
+          </div>
+          <div class="sm-wb-view-sheet" style="display:flex;flex-direction:column;gap:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;background:#F6EFE6;border:1px solid #DBC2A8;">
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:700;font-size:14px;color:#492510;word-break:break-word;">${esc(fname)}</div>
+                <div style="font-size:12px;color:#825D42;margin-top:2px;">${esc(ext)}${sizeStr ? ' • ' + esc(sizeStr) : ''}</div>
+              </div>
+              ${fid ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${canInline ? `<a class="sm-wb-btn" href="${esc(dlHref)}?inline=true" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">${esc(tr(SM, 'Preview', 'Xem trước'))}</a>` : ''}
+                <a class="sm-wb-btn primary" href="${esc(dlHref)}" download="${esc(fname)}" style="text-decoration:none;">↓ ${esc(tr(SM, 'Download File', 'Tải tệp về'))}</a>
+              </div>` : ''}
+            </div>
+            <div>
+              <div style="font-size:11.5px;font-weight:700;color:#825D42;text-transform:uppercase;margin-bottom:6px;">${esc(tr(SM, 'Notes / Description', 'Mô tả / Ghi chú'))}</div>
+              <div>${content.description ? renderMarkdownPreview(content.description, SM) : `<span style="color:#825D42;">${esc(tr(SM, 'No description yet. Click Edit to add notes for this file.', 'Chưa có mô tả. Bấm Chỉnh sửa để ghi chú thêm cho tệp này.'))}</span>`}</div>
+            </div>
+          </div>`;
+      }
+      return `
+        <div class="sm-wb-panel" style="margin-bottom:10px;">
+          <div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Attached Document', 'Tệp đang đính kèm'))}</span><span>${esc(ext)}${sizeStr ? ' • ' + esc(sizeStr) : ''}</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <strong style="color:#492510;word-break:break-word;">${esc(fname)}</strong>
+            ${fid ? `<a class="sm-wb-btn" href="${esc(dlHref)}" download="${esc(fname)}" style="text-decoration:none;">↓ ${esc(tr(SM, 'Download', 'Tải về'))}</a>` : ''}
+          </div>
+        </div>
+        <div class="sm-wb-panel">
+          <div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Notes / Description (Markdown)', 'Mô tả / Ghi chú (Markdown)'))}</span></div>
+          <textarea class="sm-wb-textarea" data-field="file-desc" style="min-height:140px;font-size:13px;" placeholder="${esc(tr(SM, 'Short summary, key pages to read, deadline notes...', 'Tóm tắt ngắn, trang cần đọc, ghi chú...'))}">${esc(content.description || '')}</textarea>
+        </div>`;
+    }
     return '';
   }
 
@@ -5442,7 +6141,11 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     const totalTrash = ((SM.state && SM.state.trashedBooks) || []).length + (localState.trashedAssetsByBook[book.id] || []).length;
     const activeAsset = SM.state.activeAssetId ? book.assets.find((a) => a.id === SM.state.activeAssetId) : null;
     const studioJustOpened = !!(activeAsset && localState.prevStudioAssetId !== activeAsset.id);
-    if (studioJustOpened) { localState.studioMode = 'view'; localState.obsActiveBlock = null; }
+    if (studioJustOpened) {
+      const hasContent = assetHasContent(activeAsset);
+      localState.studioMode = hasContent ? 'view' : 'edit';
+      localState.obsActiveBlock = (!hasContent && (activeAsset.format || 'text') === 'text') ? 0 : null;
+    }
     localState.prevStudioAssetId = activeAsset ? activeAsset.id : null;
 
     const avatarColors = ['#C4581A', '#2E7D4F', '#6B4226', '#B45309'];
@@ -5454,22 +6157,81 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
     const nodesHtml = book.assets.map((asset) => {
       const meta = FORMAT_META[asset.format] || FORMAT_META.text, isSelected = localState.selectedAssetId === asset.id, isLinkSrc = localState.linkMode && localState.linkFromId === asset.id;
+      const c = asset.content;
+      const rawText = typeof c === 'string' ? c : (c && typeof c.markdown === 'string' ? c.markdown : '');
+      const isNodePending = rawText.indexOf('_Đang biên soạn nội dung chương bằng AI…_') >= 0 || localState.rewritingAssetId === asset.id || localState.expandingAssetId === asset.id;
+      const isNodeQueued = !isNodePending && rawText.indexOf('_Đang chờ đến lượt AI biên soạn') >= 0;
+      const isNodeErr = !isNodePending && !isNodeQueued && rawText.indexOf('Không thể biên soạn chương này bằng AI lúc này') >= 0;
+      const isNodeWaiting = !isNodePending && !isNodeQueued && !isNodeErr && rawText.indexOf('_Chưa biên soạn chi tiết') >= 0;
+      const firstLink = (asset.format === 'links' && c && Array.isArray(c.items) && c.items[0]) ? c.items[0].url : '';
+      const isEmbedVideo = asset.format === 'video' || (asset.format === 'links' && !!parseVideoEmbed(firstLink));
+      const isImageNode = asset.format === 'image' && c && c._fileId;
+      const isMediaNode = isEmbedVideo || asset.format === 'links';
+      const isCmpNode = asset.format === 'comparison';
+      const isQuizNode = asset.format === 'quiz';
+      const isFlashNode = asset.format === 'flashcard';
+      const isFlashFlipped = isFlashNode && !!localState.flashcardFlippedById[asset.id];
+      const hasCustomH = asset.h != null && Number.isFinite(Number(asset.h));
+      const defaultW = isEmbedVideo ? 'width:296px;' : (isCmpNode ? 'width:360px;' : '');
+      const styleWidth = asset.w != null && Number.isFinite(Number(asset.w)) ? 'width:' + Math.round(asset.w) + 'px;' : defaultW;
+      const styleHeight = hasCustomH ? 'height:' + Math.round(asset.h) + 'px;' : '';
+      const statusBadge = isNodePending
+        ? `<span style="display:inline-flex;align-items:center;gap:4px;color:#C4581A;font-size:10px;font-weight:700;flex-shrink:0;white-space:nowrap;"><span style="display:inline-block;width:9px;height:9px;border-radius:999px;border:2px solid #ECC49B;border-top-color:#E86F24;animation:lmSpin 0.8s linear infinite;"></span>${esc(tr(SM, 'AI…', 'AI…'))}</span>`
+        : (isNodeQueued
+          ? `<span style="display:inline-flex;align-items:center;gap:3px;color:#92400E;font-size:10px;font-weight:700;flex-shrink:0;white-space:nowrap;" title="${esc(tr(SM, 'Queued — AI will write after the previous chapter', 'Đang xếp hàng — AI sẽ tự viết sau khi xong chương trước'))}">⏳</span>`
+          : (isNodeErr ? `<span style="color:#B43C1A;font-size:10px;font-weight:700;flex-shrink:0;">⚠</span>` : (isNodeWaiting ? `<span style="color:#825D42;font-size:10px;flex-shrink:0;">✦</span>` : '')));
+      const isCleanCard = localState.cardHeaderById[asset.id] === false;
+      const showPerCardTitleToggle = !!localState.showCardHeader;
+      const isFileCard = asset.format === 'file';
+      const fileId = isFileCard && c ? c._fileId : null;
+      const fileName = (isFileCard && c && c.fileName) || asset.title || '';
+      const fileExt = isFileCard ? ((c && c.fileType) || (String(fileName).split('.').pop() || '')).toUpperCase() : '';
+      const fileDlHref = fileId ? `/api/v1/files/${encodeURIComponent(fileId)}/download` : '';
+      const fileCanInline = !!(fileId && /^(PDF|TXT|MD|CSV)$/i.test(fileExt));
+      const dlIconSvg = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5v9.5M6.5 9.5L10 13l3.5-3.5"/><path d="M4 15.5h12"/></svg>';
+      const fileActHtml = isFileCard
+        ? `${fileId ? `<a class="sm-wb-node-action-icon" data-file-dl href="${esc(fileDlHref)}" download="${esc(fileName)}" title="${esc(tr(SM, 'Download file', 'Tải về'))}" aria-label="${esc(tr(SM, 'Download file', 'Tải về'))}" style="text-decoration:none;"><span class="sm-wb-icon" style="width:12px;height:12px;">${dlIconSvg}</span></a>` : ''}${fileCanInline ? `<a class="sm-wb-node-action-icon is-open-act" data-file-dl href="${esc(fileDlHref)}?inline=true" target="_blank" rel="noopener noreferrer" title="${esc(tr(SM, 'View file', 'Xem tệp'))}" aria-label="${esc(tr(SM, 'View file', 'Xem tệp'))}" style="text-decoration:none;"><span class="sm-wb-icon" style="width:12px;height:12px;">${ICONS.openBox}</span></a>` : ''}`
+        : `<button type="button" class="sm-wb-node-action-icon is-open-act" data-open-asset="${esc(asset.id)}" title="${esc(tr(SM, 'Open Studio', 'Mở chi tiết'))}" aria-label="${esc(tr(SM, 'Open Studio', 'Mở chi tiết'))}"><span class="sm-wb-icon" style="width:12px;height:12px;">${ICONS.openBox}</span></button>`;
       return `
-        <div class="sm-wb-node ${isSelected ? 'selected' : ''} ${isLinkSrc ? 'link-source' : ''}" data-node-id="${esc(asset.id)}" style="left:${asset.x}px;top:${asset.y}px;">
+        <div class="sm-wb-node ${isSelected ? 'selected' : ''} ${isLinkSrc ? 'link-source' : ''} ${hasCustomH ? 'has-custom-h' : ''} ${isImageNode ? 'is-image-node' : ''} ${isMediaNode ? 'is-media-node' : ''} ${isCmpNode ? 'is-cmp-node' : ''} ${isQuizNode ? 'is-quiz-node' : ''} ${isFlashNode ? 'is-flash-node' : ''} ${isFlashFlipped ? 'is-flipped' : ''} ${isCleanCard ? 'is-clean-card' : ''}" data-node-id="${esc(asset.id)}" style="left:${asset.x}px;top:${asset.y}px;${styleWidth}${styleHeight}">
           <span class="sm-wb-port is-top" data-port-side="top" data-port-node="${esc(asset.id)}"></span>
           <span class="sm-wb-port is-right" data-port-side="right" data-port-node="${esc(asset.id)}"></span>
           <span class="sm-wb-port is-bottom" data-port-side="bottom" data-port-node="${esc(asset.id)}"></span>
           <span class="sm-wb-port is-left" data-port-side="left" data-port-node="${esc(asset.id)}"></span>
-          <div class="sm-wb-node-head"><span class="sm-wb-fmt-badge" style="color:${meta.color};background:${meta.bg};border-color:${meta.border};"><span class="sm-wb-icon" style="width:12px;height:12px;">${meta.icon}</span>${esc(tr(SM, meta.short, SHORT_VI[meta.short] || meta.short))}</span><div style="display:flex;align-items:center;gap:4px;">${asset.scheduled ? `<span class="sm-wb-icon" style="color:#2E7D4F;width:13px;height:13px;">${ICONS.calendar}</span>` : ''}${asset.protected ? `<span class="sm-wb-icon" style="color:#B45309;width:13px;height:13px;">${ICONS.lock}</span>` : ''}</div></div>
-          <div class="sm-wb-node-title">${esc(asset.title)}</div>
-          <div class="sm-wb-node-meta"><span>~${minLabel(asset.measuredMin)}m • L${computeBlendedLevel(asset)}</span>${(asset.aiNotes && asset.aiNotes.length) ? `<span style="color:#C4581A;font-weight:600;">✦ ${asset.aiNotes.length} AI</span>` : ''}</div>
-          <div class="sm-wb-node-foot"><button class="sm-wb-node-open" data-open-asset="${esc(asset.id)}">${esc(tr(SM, 'Open Asset', 'Mở tài nguyên'))}</button><button class="sm-wb-node-del" data-trash-asset="${esc(asset.id)}"><span class="sm-wb-icon" style="width:13px;height:13px;">${ICONS.trash}</span></button></div>
+          <span class="sm-wb-resize sm-wb-resize-n" data-resize-dir="n" data-resize-node="${esc(asset.id)}"></span>
+          <span class="sm-wb-resize sm-wb-resize-e" data-resize-dir="e" data-resize-node="${esc(asset.id)}"></span>
+          <span class="sm-wb-resize sm-wb-resize-s" data-resize-dir="s" data-resize-node="${esc(asset.id)}"></span>
+          <span class="sm-wb-resize sm-wb-resize-w" data-resize-dir="w" data-resize-node="${esc(asset.id)}"></span>
+          <span class="sm-wb-resize sm-wb-resize-se" data-resize-dir="se" data-resize-node="${esc(asset.id)}" title="${esc(tr(SM, 'Drag to resize · Double-click to reset', 'Kéo để đổi kích thước · Nhấp đúp để đặt lại'))}"></span>
+          ${isEmbedVideo ? `<button type="button" class="sm-wb-node-drag-corner" data-drag-handle title="${esc(tr(SM, 'Drag to move card', 'Kéo để di chuyển thẻ'))}" aria-label="${esc(tr(SM, 'Drag to move card', 'Kéo để di chuyển thẻ'))}">⋮⋮</button>` : ''}
+          <div class="sm-wb-node-float-actions">
+            ${fileActHtml}
+            ${showPerCardTitleToggle ? `<button type="button" class="sm-wb-node-action-icon" data-toggle-node-header="${esc(asset.id)}" title="${esc(tr(SM, 'Show title for this card', 'Hiện tiêu đề thẻ này'))}" aria-label="${esc(tr(SM, 'Show title for this card', 'Hiện tiêu đề thẻ này'))}"><span class="sm-wb-icon" style="width:12px;height:12px;">${ICONS.eye}</span></button>` : ''}
+            <button type="button" class="sm-wb-node-action-icon is-del-act" data-trash-asset="${esc(asset.id)}" title="${esc(tr(SM, 'Trash', 'Xóa'))}" aria-label="${esc(tr(SM, 'Trash', 'Xóa'))}"><span class="sm-wb-icon" style="width:12px;height:12px;">${ICONS.trash}</span></button>
+          </div>
+          <div class="sm-wb-node-head">
+            <div class="sm-wb-node-head-left">
+              <span class="sm-wb-fmt-badge" style="color:${meta.color};background:${meta.bg};border-color:${meta.border};padding:1px 5px;"><span class="sm-wb-icon" style="width:11px;height:11px;">${meta.icon}</span></span>
+              <span class="sm-wb-node-title-inline" title="${esc(asset.title)}">${esc(asset.title)}</span>
+              ${statusBadge}
+            </div>
+            <div class="sm-wb-node-actions">
+              ${fileActHtml}
+              <button type="button" class="sm-wb-node-action-icon" data-toggle-node-header="${esc(asset.id)}" title="${esc(tr(SM, 'Hide title for this card', 'Ẩn tiêu đề thẻ này'))}" aria-label="${esc(tr(SM, 'Hide title for this card', 'Ẩn tiêu đề thẻ này'))}"><span class="sm-wb-icon" style="width:12px;height:12px;">${ICONS.eyeOff}</span></button>
+              <button type="button" class="sm-wb-node-action-icon is-del-act" data-trash-asset="${esc(asset.id)}" title="${esc(tr(SM, 'Trash', 'Xóa'))}" aria-label="${esc(tr(SM, 'Trash', 'Xóa'))}"><span class="sm-wb-icon" style="width:12px;height:12px;">${ICONS.trash}</span></button>
+            </div>
+          </div>
+          <div class="sm-wb-node-body">${renderNodePreviewMarkup(asset, SM)}</div>
         </div>`;
     }).join('');
 
 
+    const z = localState.zoom || 1;
+    const zoomPct = Math.round(z * 100);
+    const cleanCards = !localState.showCardHeader;
+
     container.innerHTML = `
-      <div class="sm-wb-root">
+      <div class="sm-wb-root ${cleanCards ? 'is-clean-cards' : ''}">
         <div class="sm-wb-topbar">
           <div class="sm-wb-top-left">
             <button class="sm-wb-btn" data-action="back-shelf"><span class="sm-wb-icon">${ICONS.back}</span>${esc(tr(SM, 'Back to Shelf', 'Về kệ sách'))}</button>
@@ -5496,19 +6258,44 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             ${hasUndo ? `<button class="sm-wb-btn sage" data-action="undo-organize"><span class="sm-wb-icon">${ICONS.undo}</span>${esc(tr(SM, 'Undo Organize', 'Hoàn tác sắp xếp'))}</button>` : ''}
             <span class="sm-wb-divider"></span>
             <button class="sm-wb-btn" data-action="refine-ai" ${noAi ? 'disabled' : ''}><span class="sm-wb-icon" style="color:#E86F24;">${ICONS.sparkle}</span>${esc(noAi ? tr(SM, 'Refine by AI (AI off)', 'AI chỉnh sửa (đang tắt AI)') : tr(SM, 'Refine by AI', 'AI chỉnh sửa'))}</button>
+            ${book.sourceFile ? `<button class="sm-wb-btn" data-action="ai-build-book" ${(noAi || localState.buildingBookId === book.id) ? 'disabled' : ''} style="background:#FFF1E2;border-color:#E89B58;color:#A84308;"><span class="sm-wb-icon" style="color:#E86F24;">${ICONS.sparkle}</span>${esc(localState.buildingBookId === book.id ? tr(SM, 'Planning chapters…', 'Đang chia chương…') : tr(SM, 'Rebuild Board with AI', 'Tạo lại bảng bằng AI'))}</button>` : ''}
             <button class="sm-wb-btn" data-action="create-lecture"><span class="sm-wb-icon">${ICONS.lecture}</span>${esc(tr(SM, 'Create Lecture', 'Tạo Bài giảng'))}</button>
           </div>
           <div class="sm-wb-toolbar-group">
             <button class="sm-wb-btn ${localState.viewMode === 'graph' ? 'active' : ''}" data-action="toggle-view-mode"><span class="sm-wb-icon">${localState.viewMode === 'whiteboard' ? ICONS.graph : ICONS.board}</span>${esc(localState.viewMode === 'whiteboard' ? tr(SM, 'Show as graph', 'Xem dạng đồ thị') : tr(SM, 'Show as whiteboard', 'Xem dạng bảng trắng'))}</button>
+            <button class="sm-wb-btn ${cleanCards ? 'active' : ''}" data-action="toggle-card-headers" title="${esc(cleanCards ? tr(SM, 'Return to per-card title settings', 'Quay lại chế độ có tiêu đề (giữ cài đặt riêng từng thẻ)') : tr(SM, 'Content-only for all cards', 'Chỉ hiển thị nội dung cho tất cả thẻ'))}">${cleanCards ? esc(tr(SM, 'Content Only', 'Chỉ nội dung')) : esc(tr(SM, 'Card Titles', 'Tiêu đề thẻ'))}</button>
           </div>
         </div>
         <div class="sm-wb-viewport ${localState.placingFormat ? 'is-placing' : ''}" id="smWbViewport">
           ${localState.viewMode === 'graph' ? renderGraphViewMarkup(book, SM) : `
+            ${book._aiBuildError && book.assets && book.assets.length ? `<div class="sm-wb-banner sm-pop-in" style="background:#FEECE8;border-color:#E5A99B;color:#932B13;"><span>⚠️ ${esc(book._aiBuildError)}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="dismiss-build-error">✕</button></div>` : ''}
             ${localState.placingFormat ? `<div class="sm-wb-banner sm-pop-in"><span>${esc(tr(SM, 'Click anywhere on the board to place ' + (FORMAT_META[localState.placingFormat]?.label || 'Asset') + ' (Esc to cancel).', 'Nhấn lên bảng trắng để đặt ' + (FORMAT_META[localState.placingFormat]?.labelVi || 'tài nguyên') + ' (Esc để hủy).'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="cancel-place">${esc(tr(SM, 'Cancel', 'Hủy'))}</button></div>` : ''}
             ${localState.linkMode ? `<div class="sm-wb-banner sm-pop-in"><span>${localState.linkFromId ? esc(tr(SM, 'Source selected! Now click target Asset B.', 'Đã chọn nguồn! Nhấn vào Tài nguyên B.')) : esc(tr(SM, 'Link Mode: Click Asset A, then Asset B.', 'Chế độ nối: Nhấn Tài nguyên A, sau đó B.'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="toggle-link-mode">Done</button></div>` : ''}
-            <div class="sm-wb-canvas" id="smWbCanvas"><svg class="sm-wb-svg-layer" id="smWbArrowsSvg">${renderArrowsSvgMarkup(book)}</svg>${nodesHtml}</div>
+            <div class="sm-wb-zoom-stage" id="smWbZoomStage">
+              <div class="sm-wb-canvas" id="smWbCanvas" style="transform:scale(${z});">
+                <svg class="sm-wb-svg-layer" id="smWbArrowsSvg">${renderArrowsSvgMarkup(book)}</svg>
+                ${nodesHtml}
+                ${(!book.assets || !book.assets.length) && book.sourceFile ? `
+                  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:460px;width:90%;background:#FFFBF6;border:1px dashed #D7B48E;border-radius:14px;padding:22px 24px;text-align:center;box-shadow:0 8px 24px rgba(73,37,16,0.08);z-index:5;">
+                    <div style="font-size:15px;font-weight:700;color:#492510;margin-bottom:6px;">${esc(tr(SM, 'Whiteboard is empty', 'Bảng trắng đang trống'))}</div>
+                    <div style="font-size:12.5px;color:#7A5438;line-height:1.5;margin-bottom:14px;">${esc(tr(SM, 'Source file "' + book.sourceFile + '" is safely stored in this Book. Let AI organize it into chapter cards, format Markdown/LaTeX, and enrich thin slides.', 'Tài liệu gốc "' + book.sourceFile + '" đã được lưu trong Sổ này. Hãy để AI chia theo chương, format lại Markdown/LaTeX và bổ sung giải thích cho slide mỏng.'))}</div>
+                    ${book._aiBuildError ? `<div style="margin-bottom:12px;padding:9px 11px;border-radius:9px;background:#FEECE8;border:1px solid #E5A99B;color:#932B13;font-size:12px;text-align:left;line-height:1.45;word-break:break-word;" role="alert">⚠️ ${esc(book._aiBuildError)}</div>` : ''}
+                    <button type="button" class="sm-btn-primary" data-action="ai-build-book" ${(noAi || localState.buildingBookId === book.id) ? 'disabled style="opacity:0.6;cursor:not-allowed;"' : ''}>
+                      ✦ ${esc(localState.buildingBookId === book.id ? tr(SM, 'AI is planning chapters…', 'AI đang chia chương…') : (noAi ? tr(SM, 'Turn on AI in Settings to build', 'Bật AI trong Cài đặt để tạo') : (book._aiBuildError ? tr(SM, 'Retry Building with AI', 'Thử tạo lại bằng AI') : tr(SM, 'Build Whiteboard with AI', 'Tạo bảng từ tài liệu bằng AI'))))}
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
           `}
         </div>
+        ${localState.viewMode === 'whiteboard' ? `
+          <div class="sm-wb-hud" aria-label="${esc(tr(SM, 'Zoom controls', 'Thu phóng bảng trắng'))}">
+            <button type="button" class="sm-wb-hud-btn" data-action="wb-zoom-out" title="${esc(tr(SM, 'Zoom out', 'Thu nhỏ'))}">−</button>
+            <button type="button" class="sm-wb-hud-btn" data-action="wb-zoom-reset" title="${esc(tr(SM, 'Reset zoom to 100%', 'Đặt lại 100%'))}">${zoomPct}%</button>
+            <button type="button" class="sm-wb-hud-btn" data-action="wb-zoom-in" title="${esc(tr(SM, 'Zoom in', 'Phóng to'))}">+</button>
+          </div>
+        ` : ''}
         ${activeAsset ? renderAssetStudioMarkup(book, activeAsset, SM, studioJustOpened) : ''}
         ${localState.editingArrowId ? renderArrowEditModal(book, SM) : ''}
         ${localState.trashOpen ? renderTrashDrawer(book, SM) : ''}
@@ -5572,6 +6359,59 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       }
     }
 
+    if (localState.viewMode === 'whiteboard') {
+      const zoomStage = container.querySelector('#smWbZoomStage');
+      const canvasEl = container.querySelector('#smWbCanvas');
+      const svgEl = container.querySelector('#smWbArrowsSvg');
+      const syncBoardMetrics = () => {
+        const curZ = localState.zoom || 1;
+        let sizeChanged = false;
+        let maxRight = 1180, maxBottom = 700;
+        container.querySelectorAll('.sm-wb-node').forEach((el) => {
+          const nid = el.getAttribute('data-node-id');
+          const nw = el.offsetWidth || 264;
+          const nh = el.offsetHeight || 168;
+          const prev = localState.nodeSizeById[nid];
+          if (!prev || prev.w !== nw || prev.h !== nh) {
+            localState.nodeSizeById[nid] = { w: nw, h: nh };
+            sizeChanged = true;
+          }
+          const bodyEl = el.querySelector('.sm-wb-node-body');
+          if (bodyEl && !el.classList.contains('is-image-node')) {
+            bodyEl.classList.toggle('is-clipped', bodyEl.scrollHeight > bodyEl.clientHeight + 4);
+          }
+          const asset = book.assets.find((a) => a.id === nid);
+          if (asset) {
+            maxRight = Math.max(maxRight, (asset.x || 0) + nw + 120);
+            maxBottom = Math.max(maxBottom, (asset.y || 0) + nh + 120);
+          }
+        });
+        if (canvasEl) {
+          canvasEl.style.width = Math.round(maxRight) + 'px';
+          canvasEl.style.height = Math.round(maxBottom) + 'px';
+        }
+        if (zoomStage) {
+          zoomStage.style.width = Math.round(maxRight * curZ) + 'px';
+          zoomStage.style.height = Math.round(maxBottom * curZ) + 'px';
+        }
+        if (sizeChanged && svgEl) {
+          svgEl.innerHTML = renderArrowsSvgMarkup(book);
+        }
+      };
+      syncBoardMetrics();
+      container.querySelectorAll('.sm-wb-node img').forEach((img) => {
+        if (!img.complete) img.addEventListener('load', syncBoardMetrics, { once: true });
+      });
+      if (localState.pendingScrollTopLeft) {
+        localState.pendingScrollTopLeft = false;
+        const vpEl = container.querySelector('#smWbViewport');
+        if (vpEl) {
+          vpEl.dataset.resetScroll = '1';
+          if (vpEl.scrollTo) vpEl.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+        }
+      }
+    }
+
     bindEvents(container, book, activeAsset, SM);
   }
 
@@ -5596,6 +6436,25 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
                 <button type="button" class="sm-wb-mode-btn ${!isEdit ? 'is-active' : ''}" data-studio-mode="view"><span class="sm-wb-icon" style="width:13px;height:13px;">${ICONS.eye}</span>${esc(tr(SM, 'View', 'Xem'))}</button>
                 <button type="button" class="sm-wb-mode-btn ${isEdit ? 'is-active' : ''}" data-studio-mode="edit">✎ ${esc(tr(SM, 'Edit', 'Chỉnh sửa'))}</button>
               </div>
+              ${(asset.format === 'text' || asset.format === 'image') ? `
+                <button
+                  type="button"
+                  class="sm-wb-btn"
+                  data-action="expand-asset"
+                  ${(noAi || localState.expandingAssetId === asset.id) ? 'disabled' : ''}
+                  title="${esc(tr(SM, 'Create an expanded AI note card linked to this slide/note (keeps original)', 'Tạo thẻ ghi chú AI mở rộng nối với slide/ghi chú này (giữ nguyên bản gốc)'))}"
+                  style="background:#FFF1E2;border-color:#E89B58;color:#A84308;"
+                >✦ ${esc(localState.expandingAssetId === asset.id ? tr(SM, 'Expanding…', 'Đang mở rộng…') : tr(SM, 'Expand with AI', 'Mở rộng bằng AI'))}</button>
+              ` : ''}
+              ${asset.format === 'text' && book.sourceFile ? `
+                <button
+                  type="button"
+                  class="sm-wb-btn"
+                  data-action="ai-rewrite-asset"
+                  ${(noAi || localState.rewritingAssetId === asset.id) ? 'disabled' : ''}
+                  title="${esc(tr(SM, 'Re-run AI formatting & enrichment for this chapter card from the source file', 'Chạy lại AI format và bổ sung nội dung cho riêng thẻ chương này từ tài liệu gốc'))}"
+                >↻ ${esc(localState.rewritingAssetId === asset.id ? tr(SM, 'Rewriting…', 'Đang tạo lại…') : tr(SM, 'Retry Card with AI', 'Tạo lại thẻ này bằng AI'))}</button>
+              ` : ''}
               <button class="sm-wb-btn ${asset.protected ? 'amber' : ''}" data-action="toggle-asset-protected" style="${asset.protected ? 'background:#FEF3C7;border-color:#B45309;color:#B45309;' : ''}"><span class="sm-wb-icon">${asset.protected ? ICONS.lock : ICONS.unlock}</span>${asset.protected ? 'Protected' : 'Protect'}</button>
               <button class="sm-wb-btn ${asset.scheduled ? 'sage' : ''}" data-action="toggle-asset-schedule"><span class="sm-wb-icon">${ICONS.calendar}</span>${asset.scheduled ? 'Scheduled Alone' : 'Schedule Asset Alone'}</button>
               <button class="sm-wb-btn" data-action="toggle-versions"><span class="sm-wb-icon">${ICONS.history}</span>Versions (${(asset.versions || []).length})</button>
@@ -5614,7 +6473,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             <div class="sm-wb-ai-col">
               <div class="sm-wb-ai-col-head"><div><div style="font-weight:700;font-size:13px;color:#492510;">✦ ${esc(tr(SM, 'AI Margin Notes', 'Chỗ AI ghi'))}</div></div><button class="sm-wb-btn" style="padding:3px 7px;font-size:11px;" data-action="ai-add-note" ${noAi ? 'disabled' : ''}>+ Gap</button></div>
               <div class="sm-wb-ai-col-body">
-                ${(asset.aiNotes || []).length ? asset.aiNotes.map((note) => `<div class="sm-wb-ai-note"><div style="margin-bottom:4px;"><span class="sm-wb-pill" style="font-size:10px;padding:1px 6px;">${esc(note.source || 'AI Note')}</span></div><div style="color:#492510;margin-bottom:8px;">${esc(note.text)}</div><button class="sm-wb-btn sage" style="width:100%;justify-content:center;padding:4px 8px;font-size:11px;" data-accept-note="${esc(note.id)}">${ICONS.check} Accept into Content</button></div>`).join('') : '<div style="font-size:12px;color:#825D42;text-align:center;padding:24px 10px;">No pending AI notes.</div>'}
+                ${(asset.aiNotes || []).length ? asset.aiNotes.map((note) => `<div class="sm-wb-ai-note"><div style="margin-bottom:4px;"><span class="sm-wb-pill" style="font-size:10px;padding:1px 6px;">${esc(note.source || 'AI Note')}</span></div><div style="color:#492510;margin-bottom:8px;">${renderMarkdownPreview(note.text || '', SM)}</div><button class="sm-wb-btn sage" style="width:100%;justify-content:center;padding:4px 8px;font-size:11px;" data-accept-note="${esc(note.id)}">${ICONS.check} Accept into Content</button></div>`).join('') : '<div style="font-size:12px;color:#825D42;text-align:center;padding:24px 10px;">No pending AI notes.</div>'}
               </div>
             </div>
           </div>
@@ -5678,9 +6537,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             }
           }
           if (startedDrag && ghostEl && cEl) {
+            const z = localState.zoom || 1;
             const rect = cEl.getBoundingClientRect();
-            ghostEl.style.left = Math.max(12, ev.clientX - rect.left - 112) + 'px';
-            ghostEl.style.top = Math.max(12, ev.clientY - rect.top - 57) + 'px';
+            ghostEl.style.left = Math.max(12, (ev.clientX - rect.left) / z - 112) + 'px';
+            ghostEl.style.top = Math.max(12, (ev.clientY - rect.top) / z - 57) + 'px';
           }
         };
 
@@ -5693,8 +6553,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               const vpRect = vpEl.getBoundingClientRect();
               const inside = ev.clientX >= vpRect.left && ev.clientX <= vpRect.right && ev.clientY >= vpRect.top && ev.clientY <= vpRect.bottom;
               if (inside) {
+                const z = localState.zoom || 1;
                 const cRect = cEl.getBoundingClientRect();
-                createNewAsset(book, fmt, SM, { x: ev.clientX - cRect.left - 112, y: ev.clientY - cRect.top - 57 });
+                createNewAsset(book, fmt, SM, { x: (ev.clientX - cRect.left) / z - 112, y: (ev.clientY - cRect.top) / z - 57 });
                 return;
               }
             }
@@ -5712,15 +6573,51 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     if (wbCanvasEl && localState.placingFormat) {
       wbCanvasEl.addEventListener('click', (e) => {
         if (!localState.placingFormat || e.target.closest('.sm-wb-node, button, a, input, textarea, select, [data-action]')) return;
+        const z = localState.zoom || 1;
         const rect = wbCanvasEl.getBoundingClientRect();
-        createNewAsset(book, localState.placingFormat, SM, { x: e.clientX - rect.left - 112, y: e.clientY - rect.top - 57 });
+        createNewAsset(book, localState.placingFormat, SM, { x: (e.clientX - rect.left) / z - 112, y: (e.clientY - rect.top) / z - 57 });
       });
     }
     if (localState.placingFormat && !window._smWbPlaceEscBound) {
       window._smWbPlaceEscBound = true;
       window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && localState.placingFormat) { localState.placingFormat = null; SM.rerender(); }
+        if (e.key === 'Escape' && localState.placingFormat) {
+          localState.placingFormat = null;
+          SM.rerender();
+        }
       });
+    }
+    container.querySelectorAll('[data-action="toggle-card-headers"]').forEach((btn) => btn.addEventListener('click', () => {
+      localState.showCardHeader = !localState.showCardHeader;
+      localState.settings.showCardHeader = localState.showCardHeader;
+      saveWbPrefs();
+      localState.nodeSizeById = {};
+      SM.rerender();
+    }));
+    container.querySelectorAll('[data-toggle-node-header]').forEach((btn) => btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const aid = btn.getAttribute('data-toggle-node-header');
+      if (!aid) return;
+      const cur = localState.cardHeaderById[aid] !== false;
+      localState.cardHeaderById[aid] = !cur;
+      saveCardHeaderPrefs();
+      delete localState.nodeSizeById[aid];
+      SM.rerender();
+    }));
+    const setZoom = (next) => {
+      localState.zoom = Math.max(0.5, Math.min(1.6, Math.round(next * 20) / 20));
+      SM.rerender();
+    };
+    container.querySelector('[data-action="wb-zoom-out"]')?.addEventListener('click', () => setZoom((localState.zoom || 1) - 0.1));
+    container.querySelector('[data-action="wb-zoom-in"]')?.addEventListener('click', () => setZoom((localState.zoom || 1) + 0.1));
+    container.querySelector('[data-action="wb-zoom-reset"]')?.addEventListener('click', () => setZoom(1));
+    const vpWheelEl = container.querySelector('#smWbViewport');
+    if (vpWheelEl && localState.viewMode === 'whiteboard') {
+      vpWheelEl.addEventListener('wheel', (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        setZoom((localState.zoom || 1) + (e.deltaY < 0 ? 0.1 : -0.1));
+      }, { passive: false });
     }
     container.querySelectorAll('[data-action="toggle-link-mode"]').forEach((btn) => btn.addEventListener('click', () => { localState.linkMode = !localState.linkMode; localState.linkFromId = null; SM.rerender(); }));
     container.querySelector('[data-action="organize-a02"]')?.addEventListener('click', () => organizeBookAssets(book, SM));
@@ -5743,6 +6640,32 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         delete localState.organizeUndoMap[book.id]; SM.notify(tr(SM, 'Restored previous asset positions.', 'Đã trả các thẻ về vị trí cũ.'), 'info'); SM.rerender();
       }
     });
+    container.querySelector('[data-action="dismiss-build-error"]')?.addEventListener('click', () => {
+      book._aiBuildError = '';
+      SM.rerender();
+    });
+    container.querySelectorAll('[data-action="ai-build-book"]').forEach((btn) => btn.addEventListener('click', () => {
+      if ((SM.state && SM.state.noAiMode) || localState.buildingBookId === book.id) return;
+      if ((book.assets || []).length > 0) {
+        const ok = window.confirm(
+          tr(
+            SM,
+            'Rebuild this whiteboard from the uploaded file with AI?\n\nExisting unprotected cards will be moved to Trash (recoverable for 30 days).',
+            'Tạo lại toàn bộ bảng trắng từ tài liệu gốc bằng AI?\n\nCác thẻ hiện tại chưa khóa bảo vệ sẽ chuyển vào Thùng rác (có thể khôi phục trong 30 ngày).'
+          )
+        );
+        if (!ok) return;
+      }
+      if (window.SMApi && window.SMApi.live && window.SMApi.aiBuildBook) {
+        book._aiBuildError = '';
+        localState.buildingBookId = book.id;
+        SM.rerender();
+        window.SMApi.aiBuildBook(book).then(() => {
+          localState.buildingBookId = null;
+          SM.rerender();
+        });
+      }
+    }));
     container.querySelector('[data-action="refine-ai"]')?.addEventListener('click', () => {
       if (SM.state && SM.state.noAiMode) return;
       if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; }
@@ -5794,8 +6717,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     book.assets.forEach((a) => { assetById[a.id] = a; });
     const updateNearPorts = (clientX, clientY, excludeId) => {
       if (!canvasEl) return;
+      const z = localState.zoom || 1;
       const rect = canvasEl.getBoundingClientRect();
-      const mx = clientX - rect.left, my = clientY - rect.top;
+      const mx = (clientX - rect.left) / z, my = (clientY - rect.top) / z;
       allPortEls.forEach((pEl) => {
         const nid = pEl.getAttribute('data-port-node');
         if (excludeId && nid === excludeId) { pEl.classList.remove('is-near'); return; }
@@ -5863,8 +6787,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         };
 
         const onMove = (ev) => {
+          const z = localState.zoom || 1;
           const rect = canvasEl.getBoundingClientRect();
-          const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+          const mx = (ev.clientX - rect.left) / z, my = (ev.clientY - rect.top) / z;
           const bend = Math.max(40, Math.hypot(mx - startPt.x, my - startPt.y) * 0.35);
           const c1x = startPt.x + startPt.nx * bend, c1y = startPt.y + startPt.ny * bend;
           tempPath.setAttribute('d', `M ${startPt.x} ${startPt.y} C ${c1x} ${c1y}, ${mx} ${my}, ${mx} ${my}`);
@@ -5887,8 +6812,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           clearHover();
           clearNearPorts();
           tempPath.remove();
+          const z = localState.zoom || 1;
           const rect = canvasEl.getBoundingClientRect();
-          const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+          const mx = (ev.clientX - rect.left) / z, my = (ev.clientY - rect.top) / z;
           const el = document.elementFromPoint(ev.clientX, ev.clientY);
           const pTarget = (el && el.closest('.sm-wb-port')) || findSnapPort(mx, my);
           const nTarget = el && el.closest('.sm-wb-node');
@@ -5909,10 +6835,130 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       });
     });
 
+    container.querySelectorAll('[data-wb-quiz-reveal]').forEach((btn) => btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const qid = btn.getAttribute('data-wb-quiz-reveal');
+      if (!qid) return;
+      localState.quizBoardRevealById[qid] = !localState.quizBoardRevealById[qid];
+      delete localState.nodeSizeById[qid];
+      SM.rerender();
+    }));
+    container.querySelectorAll('[data-flash-flip-btn]').forEach((btn) => btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const fid = btn.getAttribute('data-flash-flip-btn');
+      if (!fid) return;
+      localState.flashcardFlippedById[fid] = !localState.flashcardFlippedById[fid];
+      delete localState.nodeSizeById[fid];
+      SM.rerender();
+    }));
     container.querySelectorAll('.sm-wb-node').forEach((nodeEl) => {
       const id = nodeEl.getAttribute('data-node-id'), asset = book.assets.find((a) => a.id === id); if (!asset) return;
+      nodeEl.addEventListener('dragstart', (ev) => ev.preventDefault());
+      nodeEl.querySelectorAll('.sm-wb-resize').forEach((handleEl) => {
+        const dir = handleEl.getAttribute('data-resize-dir') || 'se';
+        handleEl.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          asset.w = null;
+          asset.h = null;
+          delete localState.nodeSizeById[asset.id];
+          if (window.SMApi && window.SMApi.live) window.SMApi.later('wb-resize-' + asset.id, () => window.SMApi.sync(), 300);
+          SM.rerender();
+        });
+        handleEl.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const z = localState.zoom || 1;
+          const startX = e.clientX, startY = e.clientY;
+          const origX = asset.x || 0, origY = asset.y || 0;
+          const origW = nodeEl.offsetWidth || 264, origH = nodeEl.offsetHeight || 168;
+          const zoomStageEl = container.querySelector('#smWbZoomStage');
+          nodeEl.classList.add('resizing');
+          const onMove = (ev) => {
+            const dx = (ev.clientX - startX) / z, dy = (ev.clientY - startY) / z;
+            let nw = origW, nh = origH, nx = origX, ny = origY;
+            const modW = dir.includes('e') || dir.includes('w');
+            const modH = dir.includes('s') || dir.includes('n');
+            if (dir.includes('e')) nw = Math.max(180, Math.min(960, origW + dx));
+            if (dir.includes('s')) nh = Math.max(92, Math.min(900, origH + dy));
+            if (dir.includes('w')) {
+              const nextW = Math.max(180, Math.min(960, origW - dx));
+              nx = Math.max(12, origX + (origW - nextW));
+              nw = nextW;
+            }
+            if (dir.includes('n')) {
+              const nextH = Math.max(92, Math.min(900, origH - dy));
+              ny = Math.max(12, origY + (origH - nextH));
+              nh = nextH;
+            }
+            if (modW) {
+              asset.w = Math.round(nw);
+              nodeEl.style.width = asset.w + 'px';
+            }
+            if (modH) {
+              asset.h = Math.round(nh);
+              nodeEl.style.height = asset.h + 'px';
+              nodeEl.classList.add('has-custom-h');
+            }
+            if (dir.includes('w') || dir.includes('n')) {
+              asset.x = Math.round(nx); asset.y = Math.round(ny);
+              nodeEl.style.left = asset.x + 'px'; nodeEl.style.top = asset.y + 'px';
+            }
+            const realW = nodeEl.offsetWidth || nw, realH = nodeEl.offsetHeight || nh;
+            localState.nodeSizeById[asset.id] = { w: realW, h: realH };
+            const bodyEl = nodeEl.querySelector('.sm-wb-node-body');
+            if (bodyEl && !nodeEl.classList.contains('is-image-node')) {
+              bodyEl.classList.toggle('is-clipped', bodyEl.scrollHeight > bodyEl.clientHeight + 4);
+            }
+            if (canvasEl) {
+              const cw = Math.max(parseInt(canvasEl.style.width || '1180', 10), Math.round((asset.x || 0) + realW + 120));
+              const ch = Math.max(parseInt(canvasEl.style.height || '700', 10), Math.round((asset.y || 0) + realH + 120));
+              canvasEl.style.width = cw + 'px';
+              canvasEl.style.height = ch + 'px';
+              if (zoomStageEl) {
+                zoomStageEl.style.width = Math.round(cw * z) + 'px';
+                zoomStageEl.style.height = Math.round(ch * z) + 'px';
+              }
+            }
+            if (arrowsSvg) arrowsSvg.innerHTML = renderArrowsSvgMarkup(book);
+          };
+          const onUp = () => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+            nodeEl.classList.remove('resizing');
+            if (window.SMApi && window.SMApi.live) window.SMApi.later('wb-resize-' + asset.id, () => window.SMApi.sync(), 250);
+          };
+          window.addEventListener('mousemove', onMove);
+          window.addEventListener('mouseup', onUp);
+        });
+      });
+      let suppressNodeClickUntil = 0;
+      let flashFlipTimer = null;
+      nodeEl.addEventListener('click', (e) => {
+        if (Date.now() < suppressNodeClickUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        const flashSide = e.target.closest('[data-flash-card]');
+        if (flashSide && !localState.linkMode) {
+          clearTimeout(flashFlipTimer);
+          flashFlipTimer = setTimeout(() => {
+            localState.flashcardFlippedById[id] = !localState.flashcardFlippedById[id];
+            delete localState.nodeSizeById[id];
+            SM.rerender();
+          }, 180);
+        }
+      }, true);
+      nodeEl.addEventListener('dblclick', (e) => {
+        clearTimeout(flashFlipTimer);
+        if (asset.format === 'file' || e.target.closest('button, .sm-wb-resize, a, video, iframe') || localState.linkMode) return;
+        SM.state.activeAssetId = id;
+        SM.rerender();
+      });
       nodeEl.addEventListener('mousedown', (e) => {
-        if (e.target.closest('button, .sm-wb-port')) return;
+        const isGrabHandle = !!e.target.closest('[data-drag-handle]');
+        if (!isGrabHandle && e.target.closest('button, a[data-file-dl], .sm-wb-port, .sm-wb-resize, video, iframe, input, textarea')) return;
+        e.preventDefault(); // blocks native browser ghost-drag on images & links so dragging moves the card
         if (localState.linkMode) {
           if (!localState.linkFromId) { localState.linkFromId = id; SM.rerender(); }
           else if (localState.linkFromId !== id) {
@@ -5921,11 +6967,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           }
           return;
         }
+        const z = localState.zoom || 1;
         const startX = e.clientX, startY = e.clientY, origX = asset.x, origY = asset.y; let moved = false;
         nodeEl.classList.add('dragging');
         const onMove = (ev) => {
-          const dx = ev.clientX - startX, dy = ev.clientY - startY;
-          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+          const dx = (ev.clientX - startX) / z, dy = (ev.clientY - startY) / z;
+          if (Math.abs(ev.clientX - startX) > 4 || Math.abs(ev.clientY - startY) > 4) moved = true;
           let nx = Math.max(12, origX + dx), ny = Math.max(12, origY + dy);
           if (localState.settings.snapToGrid) { nx = Math.round(nx / 22) * 22; ny = Math.round(ny / 22) * 22; }
           asset.x = nx; asset.y = ny; nodeEl.style.left = nx + 'px'; nodeEl.style.top = ny + 'px';
@@ -5937,12 +6984,13 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             localState.selectedAssetId = id;
             container.querySelectorAll('.sm-wb-node.selected').forEach((n) => n.classList.remove('selected'));
             nodeEl.classList.add('selected');
+          } else {
+            suppressNodeClickUntil = Date.now() + 250;
+            container.querySelectorAll('[data-edit-arrow]').forEach((el) => el.addEventListener('click', (ev) => { ev.stopPropagation(); localState.editingArrowId = el.getAttribute('data-edit-arrow'); SM.rerender(); }));
           }
-          else container.querySelectorAll('[data-edit-arrow]').forEach((el) => el.addEventListener('click', (ev) => { ev.stopPropagation(); localState.editingArrowId = el.getAttribute('data-edit-arrow'); SM.rerender(); }));
         };
         window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
       });
-      nodeEl.addEventListener('dblclick', (e) => { if (e.target.closest('button') || localState.linkMode) return; SM.state.activeAssetId = id; SM.rerender(); });
     });
 
     if (localState.videoDraft) {
@@ -6160,6 +7208,17 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   }
 
   function bindStudioEvents(container, book, asset, SM) {
+    container.querySelectorAll('[data-action="copy-code"]').forEach((btn) => btn.addEventListener('click', () => {
+      const wrap = btn.closest('.lm-code-wrap');
+      const codeEl = wrap ? wrap.querySelector('pre code') : null;
+      if (codeEl && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(codeEl.textContent || '').then(() => {
+          const prev = btn.textContent;
+          btn.textContent = tr(SM, 'Copied!', 'Đã chép!');
+          setTimeout(() => { btn.textContent = prev; }, 1400);
+        }).catch(() => {});
+      }
+    }));
     container.querySelector('[data-action="close-studio"]')?.addEventListener('click', () => { SM.state.activeAssetId = null; localState.studioMode = 'view'; localState.obsActiveBlock = null; localState.versionDrawerOpen = false; localState.copyPopoverOpen = false; SM.rerender(); });
     container.querySelectorAll('[data-studio-mode]').forEach((btn) => btn.addEventListener('click', () => {
       const next = btn.getAttribute('data-studio-mode');
@@ -6181,6 +7240,52 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       const v = (asset.versions || []).find((x) => x.id === btn.getAttribute('data-restore-version'));
       if (v) { asset.versions.push({ id: uid('ver'), by: 'You (Restored)', time: nowTimeLabel(), summary: 'Restored: "' + v.summary + '"' }); SM.rerender(); }
     }));
+    container.querySelectorAll('[data-action="ai-rewrite-asset"]').forEach((btn) => btn.addEventListener('click', () => {
+      if ((SM.state && SM.state.noAiMode) || localState.rewritingAssetId === asset.id) return;
+      if (window.SMApi && window.SMApi.live && window.SMApi.aiRewriteAsset) {
+        localState.rewritingAssetId = asset.id;
+        SM.rerender();
+        window.SMApi.aiRewriteAsset(book, asset).then(() => {
+          localState.rewritingAssetId = null;
+          SM.rerender();
+        });
+      }
+    }));
+    container.querySelector('[data-action="expand-asset"]')?.addEventListener('click', () => {
+      if ((SM.state && SM.state.noAiMode) || localState.expandingAssetId === asset.id) return;
+      if (window.SMApi && window.SMApi.live && window.SMApi.expandAsset) {
+        localState.expandingAssetId = asset.id;
+        SM.rerender();
+        window.SMApi.expandAsset(book, asset).then((created) => {
+          localState.expandingAssetId = null;
+          if (created && created.id != null) {
+            localState.selectedAssetId = 'a_' + created.id;
+            localState.studioMode = 'view';
+          }
+          SM.rerender();
+        });
+        return;
+      }
+      const raw = typeof asset.content === 'string' ? asset.content : (asset.content && asset.content.ocrText) || '';
+      const newId = uid('ast');
+      const expanded = {
+        id: newId,
+        format: 'text',
+        title: '[AI] ' + asset.title,
+        x: (asset.x || 60) + 270,
+        y: asset.y || 60,
+        content: '## ' + asset.title + '\n\n' + (raw ? raw + '\n\n' : '') + '> **Kiến thức nền / Mở rộng (AI):** Giải thích chi tiết và ví dụ minh họa cho nội dung trên.',
+        aiNotes: [],
+        versions: [],
+      };
+      book.assets.push(expanded);
+      book.arrows = book.arrows || [];
+      book.arrows.push({ id: uid('arr'), fromId: asset.id, toId: newId, kind: 'related', label: 'expands', byAi: true });
+      localState.selectedAssetId = newId;
+      localState.studioMode = 'view';
+      SM.notify(tr(SM, 'Created expanded note next to the original.', 'Đã tạo ghi chú mở rộng bên cạnh bản gốc.'), 'success');
+      SM.rerender();
+    });
     container.querySelector('[data-action="ai-add-note"]')?.addEventListener('click', () => {
       if (SM.state && SM.state.noAiMode) return;
       if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; }
@@ -6205,13 +7310,46 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     container.querySelector('[data-field="quiz-a"]')?.addEventListener('input', (e) => { asset.content.answer = e.target.value; });
     container.querySelectorAll('[data-action="toggle-quiz-reveal"]').forEach((btn) => btn.addEventListener('click', () => { localState.quizRevealByAsset[asset.id] = localState.quizRevealByAsset[asset.id] === false ? true : false; localState.pendingEditorPop = true; SM.rerender(); }));
     container.querySelector('[data-action="comp-add-panel"]')?.addEventListener('click', () => { if (asset.content.panels.length < 4) { asset.content.panels.push({ title: 'Approach ' + String.fromCharCode(65 + asset.content.panels.length), diagram: 'Custom Diagram', details: 'Key trait 1\nKey trait 2' }); SM.rerender(); } });
-    container.querySelectorAll('[data-comp-del]').forEach((btn) => btn.addEventListener('click', () => { const idx = Number(btn.getAttribute('data-comp-del')); if (asset.content.panels.length > 2) { asset.content.panels.splice(idx, 1); if (asset.content.referenceIndex >= asset.content.panels.length) asset.content.referenceIndex = 0; SM.rerender(); } }));
-    container.querySelectorAll('[data-comp-ref]').forEach((rad) => rad.addEventListener('change', () => { asset.content.referenceIndex = Number(rad.getAttribute('data-comp-ref')); SM.rerender(); }));
+    container.querySelector('[data-action="comp-clear-ref"]')?.addEventListener('click', () => { asset.content.referenceIndex = null; asset.content.referencePanel = null; delete localState.comparisonGradesByAsset[asset.id]; SM.rerender(); });
+    container.querySelectorAll('[data-comp-del]').forEach((btn) => btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-comp-del'));
+      if (asset.content.panels.length > 2) {
+        const curRef = ('referenceIndex' in asset.content)
+          ? (typeof asset.content.referenceIndex === 'number' ? asset.content.referenceIndex : null)
+          : (typeof asset.content.referencePanel === 'number' ? asset.content.referencePanel : null);
+        asset.content.panels.splice(idx, 1);
+        let nextRef = curRef;
+        if (nextRef !== null) {
+          if (nextRef === idx) nextRef = null;
+          else if (nextRef > idx) nextRef -= 1;
+          if (nextRef !== null && nextRef >= asset.content.panels.length) nextRef = null;
+        }
+        asset.content.referenceIndex = nextRef;
+        asset.content.referencePanel = nextRef;
+        delete localState.comparisonGradesByAsset[asset.id];
+        SM.rerender();
+      }
+    }));
+    container.querySelectorAll('[data-comp-ref]').forEach((chk) => chk.addEventListener('change', () => {
+      const idx = Number(chk.getAttribute('data-comp-ref'));
+      const nextRef = chk.checked ? idx : null;
+      asset.content.referenceIndex = nextRef;
+      asset.content.referencePanel = nextRef;
+      if (nextRef === null) delete localState.comparisonGradesByAsset[asset.id];
+      SM.rerender();
+    }));
     container.querySelectorAll('[data-comp-title]').forEach((inp) => inp.addEventListener('input', () => { asset.content.panels[Number(inp.getAttribute('data-comp-title'))].title = inp.value; }));
     container.querySelectorAll('[data-comp-diagram]').forEach((inp) => inp.addEventListener('input', () => { asset.content.panels[Number(inp.getAttribute('data-comp-diagram'))].diagram = inp.value; }));
     container.querySelectorAll('[data-comp-details]').forEach((ta) => ta.addEventListener('input', () => { asset.content.panels[Number(ta.getAttribute('data-comp-details'))].details = ta.value; }));
     container.querySelector('[data-action="comp-grade"]')?.addEventListener('click', () => {
-      const panels = asset.content.panels || [], refIdx = asset.content.referenceIndex || 0;
+      const panels = asset.content.panels || [];
+      const refIdx = ('referenceIndex' in asset.content)
+        ? (typeof asset.content.referenceIndex === 'number' ? asset.content.referenceIndex : null)
+        : (typeof asset.content.referencePanel === 'number' ? asset.content.referencePanel : null);
+      if (refIdx === null || !panels[refIdx]) {
+        SM.notify(tr(SM, 'Select a Reference panel first to grade against.', 'Hãy chọn 1 cột Chuẩn trước để chấm điểm.'), 'info');
+        return;
+      }
       const keywords = Array.from(new Set((panels[refIdx]?.details || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4)));
       const result = {};
       panels.forEach((p, idx) => {
@@ -6236,16 +7374,28 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       if (!title || !url) return; asset.content.items.push({ id: uid('lnk'), title, url, note: 'Added reference' }); SM.rerender();
     });
     container.querySelectorAll('[data-link-del]').forEach((btn) => btn.addEventListener('click', () => { asset.content.items = (asset.content.items || []).filter((x) => x.id !== btn.getAttribute('data-link-del')); SM.rerender(); }));
+    container.querySelector('[data-field="file-desc"]')?.addEventListener('input', (e) => { asset.content.description = e.target.value; });
   }
 
   function renderSettings(drawerEl, SM) {
     const s = localState.settings;
     drawerEl.innerHTML = `
       <div style="font-weight:700;font-size:14.5px;color:#492510;margin-bottom:8px;">${esc(tr(SM, 'Whiteboard & Assets', 'Bảng trắng & Tài nguyên'))}</div>
-      <div class="sm-wb-setting-row"><div><div style="font-weight:600;">Snap-to-Grid</div><div style="font-size:11px;color:#825D42;">Align dragged cards to 22px dot grid</div></div><div class="sm-wb-switch-track ${s.snapToGrid ? 'on' : ''}" data-wb-set="snapToGrid" style="cursor:pointer;"><span class="sm-wb-switch-thumb"></span></div></div>
-      <div class="sm-wb-setting-row"><div><div style="font-weight:600;">Auto-add Suggested Arrows</div></div><div class="sm-wb-switch-track ${s.autoSuggestedArrows ? 'on' : ''}" data-wb-set="autoSuggestedArrows" style="cursor:pointer;"><span class="sm-wb-switch-thumb"></span></div></div>
+      <div class="sm-wb-setting-row"><div><div style="font-weight:600;">${esc(tr(SM, 'Show Card Title Bar', 'Hiển thị thanh tiêu đề thẻ'))}</div><div style="font-size:11px;color:#825D42;">${esc(tr(SM, 'Follow per-card title settings (off = content-only for all cards)', 'Theo cài đặt riêng từng thẻ (tắt = chỉ xem nội dung cho tất cả thẻ)'))}</div></div><div class="sm-wb-switch-track ${s.showCardHeader ? 'on' : ''}" data-wb-set="showCardHeader" style="cursor:pointer;"><span class="sm-wb-switch-thumb"></span></div></div>
+      <div class="sm-wb-setting-row"><div><div style="font-weight:600;">${esc(tr(SM, 'Snap-to-Grid', 'Bám lưới chấm (22px)'))}</div><div style="font-size:11px;color:#825D42;">${esc(tr(SM, 'Align dragged cards to 22px dot grid', 'Căn thẻ kéo thả theo lưới chấm 22px'))}</div></div><div class="sm-wb-switch-track ${s.snapToGrid ? 'on' : ''}" data-wb-set="snapToGrid" style="cursor:pointer;"><span class="sm-wb-switch-thumb"></span></div></div>
+      <div class="sm-wb-setting-row"><div><div style="font-weight:600;">${esc(tr(SM, 'Auto-add Suggested Arrows', 'Tự thêm mũi tên khi tạo thẻ'))}</div></div><div class="sm-wb-switch-track ${s.autoSuggestedArrows ? 'on' : ''}" data-wb-set="autoSuggestedArrows" style="cursor:pointer;"><span class="sm-wb-switch-thumb"></span></div></div>
     `;
-    drawerEl.querySelectorAll('[data-wb-set]').forEach((el) => el.addEventListener('click', () => { const key = el.getAttribute('data-wb-set'); s[key] = !s[key]; renderSettings(drawerEl, SM); SM.rerender(); }));
+    drawerEl.querySelectorAll('[data-wb-set]').forEach((el) => el.addEventListener('click', () => {
+      const key = el.getAttribute('data-wb-set');
+      s[key] = !s[key];
+      if (key === 'showCardHeader') {
+        localState.showCardHeader = !!s.showCardHeader;
+        localState.nodeSizeById = {};
+      }
+      saveWbPrefs();
+      renderSettings(drawerEl, SM);
+      SM.rerender();
+    }));
   }
 
   window.SM_MODULES.whiteboard = { css, render, renderSettings };
@@ -9730,6 +10880,42 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       margin: 0;
       white-space: pre;
     }
+    .lm-md-code code.hljs {
+      background: transparent;
+      padding: 0;
+      color: #F3EAD8;
+    }
+    .lm-md-code .hljs-comment,
+    .lm-md-code .hljs-quote { color: #9A8B7A; font-style: italic; }
+    .lm-md-code .hljs-keyword,
+    .lm-md-code .hljs-selector-tag,
+    .lm-md-code .hljs-subst { color: #F99157; font-weight: 600; }
+    .lm-md-code .hljs-type,
+    .lm-md-code .hljs-class .hljs-title,
+    .lm-md-code .hljs-title.class_ { color: #FAC863; }
+    .lm-md-code .hljs-title.function_,
+    .lm-md-code .hljs-function .hljs-title,
+    .lm-md-code .hljs-section { color: #66B2FF; }
+    .lm-md-code .hljs-string,
+    .lm-md-code .hljs-doctag,
+    .lm-md-code .hljs-regexp { color: #99C794; }
+    .lm-md-code .hljs-number,
+    .lm-md-code .hljs-literal,
+    .lm-md-code .hljs-variable,
+    .lm-md-code .hljs-template-variable,
+    .lm-md-code .hljs-symbol { color: #C594C5; }
+    .lm-md-code .hljs-built_in,
+    .lm-md-code .hljs-builtin-name { color: #5FB3B3; }
+    .lm-md-code .hljs-attr,
+    .lm-md-code .hljs-attribute,
+    .lm-md-code .hljs-property { color: #F9AE58; }
+    .lm-md-code .hljs-tag,
+    .lm-md-code .hljs-name { color: #EC5F67; }
+    .lm-md-code .hljs-meta,
+    .lm-md-code .hljs-meta .hljs-keyword { color: #E28743; }
+    .lm-md-code .hljs-params { color: #F3EAD8; }
+    .lm-md-code .hljs-addition { color: #99C794; background: rgba(153, 199, 148, 0.14); }
+    .lm-md-code .hljs-deletion { color: #EC5F67; background: rgba(236, 95, 103, 0.14); }
     .lm-md-inline-code {
       background: #F1E5D6;
       color: #8A3A10;
@@ -11110,6 +12296,36 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return html;
   }
 
+  var _HLJS_ALIAS = { py: 'python', js: 'javascript', ts: 'typescript', sh: 'bash', shell: 'bash', zsh: 'bash', 'c++': 'cpp', 'c#': 'csharp', cs: 'csharp', yml: 'yaml', md: 'markdown' };
+
+  function highlightCode(codeStr, lang) {
+    var src = String(codeStr || '');
+    if (typeof window !== 'undefined' && window.hljs && src.trim()) {
+      try {
+        var rawLang = String(lang || '').trim().toLowerCase();
+        var mapped = _HLJS_ALIAS[rawLang] || rawLang;
+        if (mapped && mapped !== 'text' && mapped !== 'plaintext' && mapped !== 'txt' && window.hljs.getLanguage && window.hljs.getLanguage(mapped)) {
+          return {
+            html: window.hljs.highlight(src, { language: mapped, ignoreIllegals: true }).value,
+            cls: 'hljs language-' + esc(mapped)
+          };
+        }
+        if ((!mapped || mapped === 'code') && window.hljs.highlightAuto) {
+          var auto = window.hljs.highlightAuto(src);
+          if (auto && auto.value) {
+            return {
+              html: auto.value,
+              cls: 'hljs' + (auto.language ? ' language-' + esc(auto.language) : '')
+            };
+          }
+        }
+      } catch (e) {
+        /* fallback below */
+      }
+    }
+    return { html: esc(src), cls: lang ? 'language-' + esc(lang.toLowerCase()) : '' };
+  }
+
   /** Full Markdown document renderer: headings H1-H6, code cards with copy, tables, nested lists, blockquotes, math, hr, links. */
   function renderMarkdownDoc(md, highlights, SM) {
     var lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
@@ -11138,6 +12354,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         }
         if (i < lines.length) i += 1; // skip closing fence
         var codeStr = codeLines.join('\n');
+        var hl = highlightCode(codeStr, lang);
         var copyLabel = SM ? t(SM, 'Copy', 'Sao chép') : 'Copy';
         out.push(
           '<div class="lm-code-wrap">' +
@@ -11145,7 +12362,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               '<span class="lm-code-lang">' + esc(lang || 'code') + '</span>' +
               '<button type="button" class="lm-code-copy" data-action="copy-code">' + esc(copyLabel) + '</button>' +
             '</div>' +
-            '<pre class="lm-md-code"><code>' + esc(codeStr) + '</code></pre>' +
+            '<pre class="lm-md-code"><code' + (hl.cls ? ' class="' + hl.cls + '"' : '') + '>' + hl.html + '</code></pre>' +
           '</div>'
         );
         continue;
@@ -12626,6 +13843,11 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     var lecture = sel.lecture;
     var unit = sel.unit;
     var lesson = sel.lesson;
+    var _keepScroll = (ui.mode === _lmMotion.mode && (!lesson || lesson.id === _lmMotion.lessonId));
+    var _savedLmScroll = _keepScroll ? ['.lm-reader-main', '.lm-panel-scroll', '.lm-tree'].map(function (s) {
+      var el = container.querySelector(s);
+      return el ? [s, el.scrollTop, el.scrollLeft] : null;
+    }).filter(Boolean) : [];
     // Share the currently open lecture/lesson with Butler's AI Notes tab
     if (SM && SM.state) {
       SM.state._activeLectureCtx = (lecture && lesson)
@@ -12650,6 +13872,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         </div>
       `;
       bindEvents(container, SM);
+    if (_savedLmScroll.length) {
+      _savedLmScroll.forEach(function (entry) {
+        var el = container.querySelector(entry[0]);
+        if (el) {
+          el.scrollTop = entry[1];
+          el.scrollLeft = entry[2];
+        }
+      });
+    }
       return;
     }
 
@@ -12742,6 +13973,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
 
     bindEvents(container, SM);
+    if (_savedLmScroll.length) {
+      _savedLmScroll.forEach(function (entry) {
+        var el = container.querySelector(entry[0]);
+        if (el) {
+          el.scrollTop = entry[1];
+          el.scrollLeft = entry[2];
+        }
+      });
+    }
   }
 
   function clearSelectionPopover() {
@@ -19071,8 +20311,17 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
     if (window.SMApi && window.SMApi.live) {
       // The server answers, plans and runs (A20); confirmation is in the student's own words
+      const attachedBook = usedAttachments.find((a) => a && a.bookId);
+      let pageCtx = st.activeRoute || null;
+      if (attachedBook) {
+        pageCtx = 'book:' + window.SMApi.num(attachedBook.bookId);
+      } else if (st.activeRoute === 'whiteboard' && st.activeBookId) {
+        pageCtx = 'book:' + window.SMApi.num(st.activeBookId);
+      } else if (st.activeRoute === 'lecture' && st._activeLectureCtx && st._activeLectureCtx.lectureId) {
+        pageCtx = 'lecture:' + window.SMApi.num(st._activeLectureCtx.lectureId);
+      }
       refreshButlerViews();
-      window.SMApi.run(window.SMApi.butler(chat, text, SM.state.activeRoute, refreshButlerViews));
+      window.SMApi.run(window.SMApi.butler(chat, text, pageCtx, refreshButlerViews));
       return;
     }
 
@@ -19306,6 +20555,14 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       }
 
       // Butler messages
+      if (m.kind === 'typing') {
+        return `
+          <div class="sm-bt-msg sm-bt-msg-butler">
+            <div class="sm-bt-bubble sm-bt-bubble-butler">
+              <span class="sm-bt-plan-hint">${esc(t(SM, 'Butler is thinking…', 'Butler đang trả lời…'))}</span>
+            </div>
+          </div>`;
+      }
       let extraHtml = '';
 
       if (m.kind === 'forbidden') {
@@ -19384,6 +20641,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
                 ${ICONS.book} ${esc(c.bookTitle)} • ${esc(c.assetTitle)}
               </button>`).join('')}</div>`
           : '';
+        const qrHtml = (m.quickReplies && m.quickReplies.length)
+          ? `<div class="sm-bt-cites">${m.quickReplies.map(q => `
+              <button type="button" class="sm-bt-btn-soft" data-bt-action="send-quick-reply" data-prompt="${esc(q)}">${esc(q)}</button>`).join('')}</div>`
+          : '';
         const nudgeHtml = m.learnNudge
           ? `<div class="sm-bt-nudge-bar">
               <span class="sm-bt-nudge-label">Learn Nudge • Logged "${esc(m.topicName)}" to Weak Topics</span>
@@ -19399,6 +20660,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             ${sourceBadge ? `<div class="sm-bt-source-row">${sourceBadge}</div>` : ''}
             <div class="sm-bt-text sm-bt-md">${renderButlerMd(m.text, SM)}</div>
             ${citesHtml}
+            ${qrHtml}
             ${nudgeHtml}
           </div>`;
       }
@@ -19569,6 +20831,11 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         inp.value = prompt;
         inp.focus();
       }
+      return true;
+    }
+    if (action === 'send-quick-reply') {
+      const prompt = btn.getAttribute('data-prompt') || '';
+      if (prompt) handleButlerSubmit(SM, prompt);
       return true;
     }
     if (action === 'use-proactive') {

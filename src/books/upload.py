@@ -48,6 +48,7 @@ from src.models.schemas import (
     BookSource,
     ChangedBy,
     CourseBookCreate,
+    FileContent,
     FileStatus,
     FileStructure,
     ImageContent,
@@ -325,6 +326,53 @@ def _compact_pieces(pieces: list[AssetPiece], limit: int = MAX_CONCISE_ASSETS) -
     return [*grouped, *other_pieces]
 
 
+def attach_file(
+    db: Session,
+    user: UserRow,
+    book_id: int,
+    name: str,
+    data: bytes,
+    title: str | None = None,
+    description: str = "",
+) -> AssetRow:
+    """Attach a study document directly as one downloadable File card (no A13 splitting)."""
+    book = get_book_for(db, user, book_id, "edit")
+    clean_name = Path(browser_name(name)).name or "document"
+    ext = files.doc_card_file_type(clean_name)
+    checked = files.checked_bytes(ext, data)
+    files.check_quota(db, user, len(checked))
+    path = files.write_bytes(user.id, ext, checked)
+    card_title = ((title or "").strip() or " ".join(Path(clean_name).stem.split()) or clean_name)[
+        :200
+    ]
+    try:
+        stored = _store_file(db, user, book, clean_name, ext, path, 1)
+        content = FileContent(
+            file_id=stored.id,
+            filename=clean_name[:255],
+            file_type=ext,
+            size_bytes=len(checked),
+            description=(description or "").strip()[:5000],
+        )
+        asset = asset_service.create_asset(
+            db,
+            user,
+            book.id,
+            AssetCreate(title=card_title, content=content.model_dump()),
+            AssetOrigin.file,
+            AssetSourceRef(file_id=stored.id, pages=[1], order=0, headings=[], confidence=1.0),
+            ChangedBy.user,
+            commit=False,
+        )
+        db.commit()
+        db.refresh(asset)
+        return asset
+    except Exception:
+        db.rollback()
+        files.unlink_all([path])
+        raise
+
+
 def upload(
     db: Session,
     user: UserRow,
@@ -334,9 +382,12 @@ def upload(
     book_id: int | None = None,
     asset_id: int | None = None,
     course_id: int | None = None,
+    ai_build: bool | None = None,
 ) -> dict:
     """Turn an uploaded file into a Book, into assets of a Book, or into more of one asset (A13).
-    Returns the fields of `BookUpload`."""
+    When `ai_build` is passed for a new document Book, algorithmic splitting is skipped: `False` or
+    unavailable/failing AI leaves an empty whiteboard with the file kept; `True` + AI runs 2-step
+    AI chapter building."""
     name = Path(browser_name(name)).name
     file_type = files.book_file_type(name)
     data = files.checked_bytes(file_type, data)
@@ -357,6 +408,68 @@ def upload(
     files.check_quota(db, user, len(data))
 
     paths = [files.write_bytes(user.id, file_type, data)]
+
+    # AI-first document upload path (v2.23): never auto-build cards with the algorithm
+    if (
+        ai_build is not None
+        and mode == UploadMode.new_book
+        and file_type not in IMAGE_FILE_TYPES
+        and file_type not in VIDEO_FILE_TYPES
+    ):
+        from src.ai.llm import LLMError
+        from src.ai.mode import ai_available
+        from src.books import ai_build as ai_builder
+
+        try:
+            try:
+                structure, _ = read_structure(paths[0], file_type)
+            except Exception as exc:  # noqa: BLE001
+                raise AppError(
+                    "VALIDATION_ERROR",
+                    "This file could not be read. It may be damaged or protected by a password",
+                    422,
+                ) from exc
+            if not structure.blocks:
+                raise AppError(
+                    "VALIDATION_ERROR", "No text or pictures were found in this file", 422
+                )
+            body = BookCreate(name=stem, course_id=course_id)
+            book = create_book(db, user, body, BookSource.file, commit=False)
+            original = _store_file(db, user, book, name, file_type, paths[0], structure.page_count)
+            # Flag prompt-injection attempts on the raw document text (LIB-03)
+            raw_joined = "\n".join((b.text or "") for b in structure.blocks)
+            if found_attack := rules_attack(raw_joined):
+                original.flagged = True
+                db.add(
+                    SafetyEventRow(
+                        user_id=user.id,
+                        kind=SafetyKind.injection_in_file.value,
+                        detail=f"file {original.id} {original.name}: {found_attack}"[:500],
+                    )
+                )
+            made: list[AssetRow] = []
+            ai_jobs: list[tuple[int, str, bool]] = []
+            confidence = 1.0
+            if ai_build and ai_available(user):
+                try:
+                    made, ai_jobs = ai_builder.create_chapter_skeletons(
+                        db, user, book, original, structure
+                    )
+                except LLMError:
+                    made, ai_jobs, confidence = [], [], 0.0
+            db.commit()
+        except Exception:
+            db.rollback()
+            files.unlink_all(paths)
+            raise
+        follow_plan(db, user, book)
+        return {
+            "book": book,
+            "file": original,
+            "assets": made,
+            "confidence": confidence,
+            "_ai_jobs": ai_jobs,
+        }
     try:
         pieces, pictures, pages, confidence = _read(db, user, paths[0], file_type, stem, data)
         files.check_quota(db, user, len(data) + sum(len(blob) for _, blob, _ in pictures))
