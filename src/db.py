@@ -58,11 +58,15 @@ if _is_sqlite:
         cursor.execute("PRAGMA busy_timeout=30000")
         cursor.close()
 else:
+    _pg_connect_args = (
+        {"prepare_threshold": None} if "pooler.supabase.com" in _settings.DATABASE_URL else {}
+    )
     engine = create_engine(
         _settings.DATABASE_URL,
         pool_pre_ping=True,
         pool_size=5,
         max_overflow=10,
+        connect_args=_pg_connect_args,
     )
 
 

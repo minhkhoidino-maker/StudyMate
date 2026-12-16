@@ -47,7 +47,8 @@ def run_migrations_online() -> None:
     if url.startswith("sqlite"):
         connectable = create_engine(url, connect_args={"check_same_thread": False})
     else:
-        connectable = create_engine(url)
+        pg_args = {"prepare_threshold": None} if "pooler.supabase.com" in url else {}
+        connectable = create_engine(url, connect_args=pg_args)
 
     with connectable.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)
