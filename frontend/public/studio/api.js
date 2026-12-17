@@ -240,10 +240,14 @@
         return { format: 'comparison', panels: panels.slice(0, 4), reference_panel: ref };
       }
       case 'flashcard': {
-        const cards = (c._cards || src.cards || []).slice();
-        const first = { front: c.term ?? c.front ?? ' ', back: c.explanation ?? c.back ?? '' };
-        if (cards.length) cards[0] = first;
-        else cards.push(first);
+        let cards = Array.isArray(c._cards)
+          ? c._cards.map((x) => ({ front: String((x && x.front) || ''), back: String((x && x.back) || '') }))
+          : (src.cards || []).slice();
+        if (!cards.length) {
+          cards = [{ front: c.term ?? c.front ?? ' ', back: c.explanation ?? c.back ?? '' }];
+        } else if (!c._cardsEdited && (c.term !== undefined || c.explanation !== undefined)) {
+          cards[0] = { front: c.term ?? cards[0].front ?? ' ', back: c.explanation ?? cards[0].back ?? '' };
+        }
         return { format: 'flashcard', cards: cards.filter((x) => String(x.front).trim()) };
       }
       case 'image':
@@ -1448,6 +1452,38 @@
   const Q_TYPE_IN = {};
   Object.keys(Q_TYPE_OUT).forEach((k) => (Q_TYPE_IN[Q_TYPE_OUT[k]] = k));
   const CERTAINTY = { sure: 'sure', 'not-sure': 'not_sure', 'dont-know': 'dont_know' };
+  const REV_CERTAINTY = { sure: 'sure', not_sure: 'not-sure', dont_know: 'dont-know' };
+
+  function buildExamAnswerStr(q, a) {
+    const certainty = (a && a.certainty) || 'dont-know';
+    if (certainty === 'dont-know' || !a) return '';
+    if (q.multiTf) {
+      const picked = Array.isArray(a.value) ? a.value : [];
+      const normalized = (q.statements || []).map((_, i) => (picked[i] === 'true' || picked[i] === 'false' ? picked[i] : ''));
+      return normalized.some(Boolean) ? normalized.join('|') : '';
+    }
+    if (q.type === 'MCQ' || q.type === 'True/False') {
+      return typeof a.value === 'number' && q._values[a.value] != null ? q._values[a.value] : '';
+    }
+    const combined = (String(a.value || '') + (a.handwrittenPhoto && a.ocrText ? '\n\n' + a.ocrText : '')).trim();
+    return combined.slice(0, 8000);
+  }
+
+  function decodeSavedAnswer(q, saved) {
+    if (!saved) return null;
+    const certainty = REV_CERTAINTY[saved.certainty] || 'sure';
+    const raw = String(saved.answer || '');
+    if (certainty === 'dont-know' && !raw) return { value: undefined, certainty: 'dont-know' };
+    if (q.multiTf) {
+      const parts = raw.split('|').map((s) => s.trim().toLowerCase());
+      return { value: (q.statements || []).map((_, i) => (parts[i] === 'true' || parts[i] === 'false' ? parts[i] : '')), certainty };
+    }
+    if (q.type === 'MCQ' || q.type === 'True/False') {
+      const idx = (q._values || []).findIndex((v) => String(v).toLowerCase() === raw.toLowerCase());
+      return { value: idx >= 0 ? idx : undefined, certainty };
+    }
+    return { value: raw, certainty };
+  }
 
   function isSingleTfValues(values) {
     return (
@@ -1565,6 +1601,7 @@
     const attempt = await api.post('/exams/' + exam.id + '/attempts', {});
     const questions = await api.get('/attempts/' + attempt.id + '/questions');
     if (!questions.length) throw new Error(tr('No questions could be made from these sources', 'Không tạo được câu hỏi từ nguồn này'));
+    api.reloadExams().catch(() => null);
     return {
       id: 'exm-' + exam.id,
       _examId: exam.id,
@@ -1636,19 +1673,7 @@
     for (const q of ex.questions) {
       const a = ex.answers[q.id] || {};
       const certainty = a.certainty || 'dont-know';
-      let answer = '';
-      if (certainty !== 'dont-know') {
-        if (q.multiTf) {
-          const picked = Array.isArray(a.value) ? a.value : [];
-          const normalized = (q.statements || []).map((_, i) => (picked[i] === 'true' || picked[i] === 'false' ? picked[i] : ''));
-          answer = normalized.some(Boolean) ? normalized.join('|') : '';
-        } else if (q.type === 'MCQ' || q.type === 'True/False') {
-          answer = typeof a.value === 'number' && q._values[a.value] != null ? q._values[a.value] : '';
-        } else {
-          const combined = (String(a.value || '') + (a.handwrittenPhoto && a.ocrText ? '\n\n' + a.ocrText : '')).trim();
-          answer = combined.slice(0, 8000);
-        }
-      }
+      const answer = buildExamAnswerStr(q, a);
       await api.put('/attempts/' + ex._attemptId + '/answers', {
         question_id: q._qid,
         answer,
@@ -1728,7 +1753,7 @@
         .catch(() => null);
       if (made) pushedAssetTitle = made.title;
     }
-    await Promise.all([api.reloadStars(), api.reloadProgress(), api.reloadQuizRecords(), api.reloadMissions()]);
+    await Promise.all([api.reloadStars(), api.reloadProgress(), api.reloadQuizRecords(), api.reloadMissions(), api.reloadExams()]);
     if (pushedAssetTitle) await api.reloadBooks();
     return {
       id: ex.id,
@@ -1746,6 +1771,207 @@
       pushedMissionTitle: weakTopic ? tr('Review Weak Topic: ', 'Ôn phần yếu: ') + weakTopic : null,
       reviewed,
       completedAt: String(new Date().getHours()).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0'),
+    };
+  };
+
+  api.saveExamAnswer = function (ex, q, a) {
+    if (!ex || !ex._attemptId || !q || !q._qid) return Promise.resolve(null);
+    const certainty = (a && a.certainty) || 'dont-know';
+    return api
+      .put('/attempts/' + ex._attemptId + '/answers', {
+        question_id: q._qid,
+        answer: buildExamAnswerStr(q, a),
+        certainty: CERTAINTY[certainty] || null,
+      })
+      .catch(() => null);
+  };
+
+  api.reloadExams = async function () {
+    const [exams, attempts] = await Promise.all([ok(api.get('/exams'), []), ok(api.get('/attempts'), [])]);
+    const examById = new Map((exams || []).map((e) => [e.id, e]));
+    SM().state.savedExams = (exams || [])
+      .slice()
+      .sort((a, b) => Number(b.id) - Number(a.id))
+      .map((e) => ({
+        id: e.id,
+        title: e.title,
+        status: e.status,
+        courseId: e.course_id ? courseSid(e.course_id) : null,
+        level: e.level || 3,
+        starValue: Math.round(e.star_value || 0),
+        numQuestions: (e.settings && e.settings.num_questions) || 10,
+        createdAt: day(e.created_at),
+        _raw: e,
+      }));
+    SM().state.examAttempts = (attempts || [])
+      .slice()
+      .sort((a, b) => Number(b.id) - Number(a.id))
+      .map((att) => {
+        const ex = examById.get(att.exam_id);
+        const rawScore = Number(att.score || 0);
+        const scorePct = Math.round(rawScore > 1 ? rawScore : rawScore * 100);
+        return {
+          id: att.id,
+          examId: att.exam_id,
+          title: ex ? ex.title : tr('Exam #', 'Đề #') + att.exam_id,
+          starValue: ex ? Math.round(ex.star_value || 0) : 0,
+          targetStars: ex && ex.level ? ex.level : 3,
+          submittedAt: att.submitted_at || null,
+          startedAt: att.started_at || null,
+          date: day(att.submitted_at || att.started_at),
+          scorePct: att.submitted_at ? scorePct : null,
+          answeredCount: Array.isArray(att.answers) ? att.answers.length : 0,
+          totalCount: Array.isArray(att.questions) ? att.questions.length : (ex && ex.settings && ex.settings.num_questions) || 0,
+          _raw: att,
+          _exam: ex || null,
+        };
+      });
+  };
+
+  api.resumeExamAttempt = async function (attEntry) {
+    const att = (attEntry && attEntry._raw) || attEntry;
+    if (!att || !att.id) return null;
+    const exam = (attEntry && attEntry._exam) || (await api.get('/exams/' + att.exam_id).catch(() => null)) || { id: att.exam_id, title: tr('Exam #', 'Đề #') + att.exam_id };
+    const questions = await api.get('/attempts/' + att.id + '/questions');
+    const mappedQs = (questions || []).map((q) => examQuestion(q, exam));
+    const savedMap = new Map(((att.answers) || []).map((a) => [a.question_id, a]));
+    const restored = {};
+    mappedQs.forEach((q) => {
+      const dec = decodeSavedAnswer(q, savedMap.get(q._qid));
+      if (dec) restored[q.id] = dec;
+    });
+    return {
+      id: 'exm-' + exam.id,
+      _examId: exam.id,
+      _attemptId: att.id,
+      title: exam.title,
+      scopeLabel: String(exam.title || '').split(' — ')[0],
+      difficulty: 'Mixed',
+      targetStars: exam.level || 3,
+      starValue: Math.round(exam.star_value || 0),
+      weakPersonalize: true,
+      configuredCount: mappedQs.length,
+      questions: mappedQs,
+      answers: restored,
+      startedAt: att.started_at ? new Date(att.started_at).getTime() : Date.now(),
+    };
+  };
+
+  api.previewExam = async function (examEntry) {
+    const exam = (examEntry && examEntry._raw) || examEntry;
+    if (!exam || !exam.id) return [];
+    const questions = await api.get('/exams/' + exam.id + '/questions');
+    return (questions || []).map((q) => examQuestion(q, exam));
+  };
+
+  api.retakeExam = async function (examEntry) {
+    const exam = (examEntry && examEntry._raw) || examEntry;
+    if (!exam || !exam.id) return null;
+    if (exam.status !== 'published') {
+      await api.post('/exams/' + exam.id + '/publish').catch(() => null);
+    }
+    const attempt = await api.post('/exams/' + exam.id + '/attempts', {});
+    const questions = await api.get('/attempts/' + attempt.id + '/questions');
+    if (!questions.length) throw new Error(tr('No questions found in this exam', 'Không có câu hỏi trong đề này'));
+    api.reloadExams().catch(() => null);
+    return {
+      id: 'exm-' + exam.id,
+      _examId: exam.id,
+      _attemptId: attempt.id,
+      title: exam.title,
+      scopeLabel: String(exam.title || '').split(' — ')[0],
+      difficulty: 'Mixed',
+      targetStars: exam.level || 3,
+      starValue: Math.round(exam.star_value || 0),
+      weakPersonalize: true,
+      configuredCount: questions.length,
+      questions: questions.map((q) => examQuestion(q, exam)),
+      answers: {},
+      startedAt: Date.now(),
+    };
+  };
+
+  api.loadExamResult = async function (attEntry) {
+    const attId = (attEntry && attEntry.id) || attEntry;
+    if (!attId) return null;
+    const result = await api.get('/attempts/' + attId + '/result');
+    const exam = (attEntry && attEntry._exam) || (await api.get('/exams/' + result.attempt.exam_id).catch(() => null)) || { id: result.attempt.exam_id, title: (attEntry && attEntry.title) || tr('Exam', 'Bài kiểm tra') };
+    const answers = new Map(((result.attempt && result.attempt.answers) || []).map((a) => [a.question_id, a]));
+    const full = new Map((result.questions || []).map((q) => [q.id, q]));
+    const reviewed = (result.questions || []).map((f) => {
+      const q = examQuestion(f, exam);
+      const a = answers.get(f.id) || {};
+      if (q.multiTf) {
+        const expectedParts = String(f.correct_answer || '').toLowerCase().split('|').map((s) => s.trim());
+        q.correctParts = expectedParts;
+        q.modelAnswer = (q.statements || []).map((_, i) => String.fromCharCode(97 + i) + ') ' + formatTfVal(expectedParts[i])).join(' · ');
+      } else {
+        if (q.options) q.correctIndex = (q._values || []).findIndex((v) => String(v).toLowerCase() === String(f.correct_answer || '').toLowerCase());
+        q.modelAnswer = f.correct_answer || '';
+      }
+      q.acceptedKeywords = String(f.correct_answer || '').toLowerCase().split('|');
+      q.explanation = f.explanation || '';
+      q.rubric = (f.rubric || []).map((r) => ({ label: r.name, weight: r.weight, keywords: [] }));
+      const credit = Number(a.credit || 0);
+      const certainty = REV_CERTAINTY[a.certainty] || 'dont-know';
+      let status = credit >= 0.999 ? 'correct' : credit > 0 ? 'partial' : 'wrong';
+      if (certainty === 'dont-know') status = 'dont-know';
+      const rawAns = String(a.answer || '');
+      let userIndex = -1;
+      let userParts = [];
+      let shown = rawAns;
+      if (q.multiTf && certainty !== 'dont-know') {
+        userParts = rawAns.split('|').map((s) => s.trim().toLowerCase());
+        shown = userParts.some(Boolean)
+          ? (q.statements || []).map((_, i) => String.fromCharCode(97 + i) + ') ' + formatTfVal(userParts[i])).join(' · ')
+          : '';
+      } else if ((q.type === 'MCQ' || q.type === 'True/False') && certainty !== 'dont-know') {
+        userIndex = (q._values || []).findIndex((v) => String(v).toLowerCase() === rawAns.toLowerCase());
+        shown = userIndex >= 0 ? (q.options[userIndex] || rawAns) : rawAns;
+      }
+      return {
+        q,
+        certainty,
+        userIndex,
+        userParts,
+        userDisplay: certainty === 'dont-know'
+          ? tr("Marked 'Don't know' (no penalty — scheduled for review)", "Chọn 'Không biết' (không phạt — lên lịch ôn)")
+          : shown || tr('No answer', 'Chưa trả lời'),
+        handwrittenUsed: false,
+        earnedRatio: credit,
+        status,
+        rubricResults: q.rubric.length
+          ? q.rubric.map((r, i) => {
+              const got = (a.rubric_scores || [])[i];
+              const earned = typeof got === 'number' ? got : got && typeof got.score === 'number' ? got.score : 0;
+              return { label: r.label, weight: r.weight, earned, met: earned >= r.weight * 0.5 };
+            })
+          : null,
+        disputed: false,
+        disputeReason: '',
+        _gradeReason: a.grade_reason || '',
+      };
+    });
+    const rawScore = Number((result.attempt && result.attempt.score) || 0);
+    const scorePct = Math.round(rawScore > 1 ? rawScore : rawScore * 100);
+    const weak = (result.topic_scores || []).slice().sort((x, y) => x.correct / x.total - y.correct / y.total)[0];
+    const weakTopic = weak && weak.correct < weak.total ? weak.topic : null;
+    return {
+      id: 'exm-' + exam.id,
+      _examId: exam.id,
+      _attemptId: attId,
+      title: exam.title,
+      scopeLabel: String(exam.title || '').split(' — ')[0],
+      targetStars: exam.level || 3,
+      starValue: Math.round(exam.star_value || 0),
+      scorePct,
+      starsEarned: 0,
+      feltDifficulty: exam.felt_level || null,
+      detectedWeakTopic: weakTopic || (reviewed[0] ? reviewed[0].q.topic : ''),
+      pushedAssetTitle: null,
+      pushedMissionTitle: null,
+      reviewed,
+      completedAt: day(result.attempt && result.attempt.submitted_at),
     };
   };
 
@@ -2162,6 +2388,7 @@
       assetType: 'reused',
       sourceBookId: found[0] ? found[0].book.id : null,
       sourceAssets,
+      bookAssets: found.map((x) => x.asset),
       estMin: ls.estimated_minutes || (minutes > 0 ? Math.max(1, Math.round(minutes)) : 15),
       paragraphs: [],
       highlightedIds: [],
@@ -2391,8 +2618,26 @@
     if (!lecture || !api.isReal(lessonId)) return Promise.resolve(null);
     const body = Object.assign({}, patch || {});
     if (body.unit_id !== undefined && body.unit_id !== null) body.unit_id = api.num(body.unit_id);
+    if (Array.isArray(body.asset_ids)) body.asset_ids = body.asset_ids.map((id) => api.num(id));
     return api.run(
       api.patch('/lessons/' + api.num(lessonId), body).then(async () => {
+        const fresh = await reloadLecture(lecture.id);
+        api.reloadMissions().catch(() => null);
+        rerender();
+        return fresh;
+      })
+    );
+  };
+
+  /** Move one Book card from one lesson to another within the same lecture. */
+  api.moveLessonAsset = function (lecture, lessonId, assetId, targetLessonId, position) {
+    if (!lecture || !api.isReal(lessonId) || !api.isReal(assetId) || !api.isReal(targetLessonId)) {
+      return Promise.resolve(null);
+    }
+    const body = { asset_id: api.num(assetId), target_lesson_id: api.num(targetLessonId) };
+    if (position != null) body.position = Number(position);
+    return api.run(
+      api.post('/lessons/' + api.num(lessonId) + '/move-asset', body).then(async () => {
         const fresh = await reloadLecture(lecture.id);
         api.reloadMissions().catch(() => null);
         rerender();
@@ -2807,6 +3052,7 @@
       answer: -1,
       correctParts: it.correctParts,
       source: [it.bookName, it.assetTitle].filter(Boolean).join(' · '),
+      explanation: '',
       courseId: it.courseId,
       bookId: it.bookId,
       num: q.number,
@@ -2815,12 +3061,18 @@
     };
   }
 
-  function lqPool(pool, lecture) {
-    if (pool === 'all') return { mode: 'all_books', book_id: null, lecture_id: null };
-    if (pool === 'lecture' && lecture && api.isReal(lecture.id)) {
-      return { mode: 'all_books', book_id: null, lecture_id: api.num(lecture.id) };
+  function lqPool(pool, lecture, unit, lesson) {
+    const lecId = lecture && api.isReal(lecture.id) ? api.num(lecture.id) : null;
+    if (pool === 'unit' && unit && api.isReal(unit.id)) {
+      return { mode: 'all_books', book_id: null, lecture_id: lecId, unit_id: api.num(unit.id), lesson_id: null };
     }
-    return { mode: 'one_book', book_id: api.num(pool), lecture_id: null };
+    if (lesson && api.isReal(lesson.id)) {
+      return { mode: 'all_books', book_id: null, lecture_id: lecId, unit_id: null, lesson_id: api.num(lesson.id) };
+    }
+    if (unit && api.isReal(unit.id)) {
+      return { mode: 'all_books', book_id: null, lecture_id: lecId, unit_id: api.num(unit.id), lesson_id: null };
+    }
+    return { mode: 'all_books', book_id: null, lecture_id: lecId, unit_id: null, lesson_id: null };
   }
 
   api.mqStatus = function () {
@@ -2845,13 +3097,14 @@
     mq.selectedTf = [];
     mq.certainty = 'sure';
     mq.revealed = false;
+    mq.showSource = false;
   }
 
   /** Explicitly start (or refresh) a Quiz Game session on user click. */
-  api.mqStart = function (mq, lecture, refresh) {
+  api.mqStart = function (mq, lecture, refresh, unit, lesson) {
     if (lq.loading) return Promise.resolve(null);
-    const pool = lqPool(mq.pool, lecture);
-    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id;
+    const pool = lqPool(mq.pool, lecture, unit, lesson);
+    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id + ':' + pool.unit_id + ':' + pool.lesson_id;
     const prevId = lq.sessionId;
     if (prevId) {
       api.post('/quiz/sessions/' + prevId + '/leave').catch(() => null);
@@ -2884,6 +3137,8 @@
         mode: pool.mode,
         book_id: pool.book_id,
         lecture_id: pool.lecture_id,
+        unit_id: pool.unit_id,
+        lesson_id: pool.lesson_id,
         timer: false,
         refresh: !!refresh,
       })
@@ -2920,9 +3175,9 @@
   };
 
   /** Check cached Quiz Game readiness (zero AI calls): auto-load if ready, poll if generating in background, else wait for click. */
-  api.mqBank = function (mq, lecture) {
-    const pool = lqPool(mq.pool, lecture);
-    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id;
+  api.mqBank = function (mq, lecture, unit, lesson) {
+    const pool = lqPool(mq.pool, lecture, unit, lesson);
+    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id + ':' + pool.unit_id + ':' + pool.lesson_id;
     if (lq.key !== key) {
       Object.assign(lq, {
         key,
@@ -2939,13 +3194,15 @@
       const qs = new URLSearchParams({ mode: pool.mode });
       if (pool.book_id != null) qs.set('book_id', String(pool.book_id));
       if (pool.lecture_id != null) qs.set('lecture_id', String(pool.lecture_id));
+      if (pool.unit_id != null) qs.set('unit_id', String(pool.unit_id));
+      if (pool.lesson_id != null) qs.set('lesson_id', String(pool.lesson_id));
       const checkReady = function (attempt) {
         api
           .get('/quiz/ready?' + qs.toString())
           .then((st) => {
             if (lq.key !== key || lq.started) return;
             if (st && st.ready) {
-              api.mqStart(mq, lecture, false);
+              api.mqStart(mq, lecture, false, unit, lesson);
               return;
             }
             if (st && st.generating && attempt < 20) {
@@ -3006,7 +3263,7 @@
           } else {
             item.answer = (item._values || []).findIndex((v) => String(v).toLowerCase() === String(fb.correct_answer).toLowerCase());
           }
-          if (fb.explanation) item.source = [item.source, fb.explanation].filter(Boolean).join(' — ');
+          item.explanation = fb.explanation || '';
           const right = !skip && fb.correct;
           mq.certainty = cert;
           mq.revealed = true;
@@ -3422,6 +3679,7 @@
       api.reloadLectures(),
       api.reloadStars(),
       api.reloadProgress(),
+      api.reloadExams(),
       api.reloadNotifications(),
       api.reloadQuizRecords(),
     ]);

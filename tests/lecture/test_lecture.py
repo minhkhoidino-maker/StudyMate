@@ -408,21 +408,21 @@ def test_manual_lecture_creation_no_ai_text_cards_only(signed_in: TestClient) ->
     book = _book(signed_in, course, name="Manual Book")
     t1 = _asset(signed_in, book, "Intro Note", "First written note.")
     t2 = _asset(signed_in, book, "AI Skeleton Card", ON_DEMAND_MARKER)
-    # Non-text cards must be skipped when creating without AI
-    signed_in.post(
+    # Small practice/resource cards (links, quiz, flashcard, file) are grouped into 1 lesson
+    l1 = signed_in.post(
         f"{API}/books/{book}/assets",
         json={
             "title": "Links Card",
             "content": {"format": "links", "links": [{"title": "Ref", "url": "https://x.com"}]},
         },
-    )
-    signed_in.post(
+    ).json()["id"]
+    q1 = signed_in.post(
         f"{API}/books/{book}/assets",
         json={
             "title": "Quiz Card",
-            "content": {"format": "quiz", "questions": []},
+            "content": {"format": "quiz", "items": []},
         },
-    )
+    ).json()["id"]
     empty_book = _book(signed_in, course, name="Zero Text Book")
 
     with Session(engine) as db:
@@ -436,8 +436,13 @@ def test_manual_lecture_creation_no_ai_text_cards_only(signed_in: TestClient) ->
     assert view["lecture"]["ai_structured"] is False
     assert len(view["units"]) == 1
     lessons = view["units"][0]["lessons"]
-    assert [ls["title"] for ls in lessons] == ["Intro Note", "AI Skeleton Card"]
-    assert _order(view) == [t1, t2]
+    assert [ls["title"] for ls in lessons] == [
+        "Intro Note",
+        "AI Skeleton Card",
+        "Practice & Resources",
+    ]
+    assert lessons[2]["asset_ids"] == [l1, q1]
+    assert _order(view) == [t1, t2, l1, q1]
 
     # Empty book (0 text cards) is still allowed when creating manually
     empty_res = signed_in.post(
@@ -506,5 +511,61 @@ def test_manual_units_move_lessons_and_sync_no_ai(signed_in: TestClient) -> None
     del_view = deleted.json()
     assert len(del_view["units"]) == 1
     assert len(del_view["units"][0]["lessons"]) == 3
+
+
+def test_reorder_and_move_lesson_assets(signed_in: TestClient) -> None:
+    course = _course(signed_in, "MVA")
+    book = _book(signed_in, course, name="Cards Book")
+    a1 = _asset(signed_in, book, "Note A", "Body A")
+    f1 = signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={
+            "title": "Flashcards",
+            "content": {"format": "flashcard", "cards": [{"front": "Q", "back": "A"}]},
+        },
+    ).json()["id"]
+    l1 = signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={
+            "title": "Links",
+            "content": {"format": "links", "links": [{"title": "Ref", "url": "https://x.com"}]},
+        },
+    ).json()["id"]
+
+    lec = signed_in.post(f"{API}/lectures", json={"book_ids": [book], "use_ai": False}).json()
+    lessons = lec["units"][0]["lessons"]
+    assert len(lessons) == 2
+    note_lesson_id = lessons[0]["id"]
+    grouped_lesson_id = lessons[1]["id"]
+    assert lessons[1]["asset_ids"] == [f1, l1]
+
+    # Reorder cards inside the grouped lesson
+    reord = signed_in.patch(
+        f"{API}/lessons/{grouped_lesson_id}", json={"asset_ids": [l1, f1]}
+    )
+    assert reord.status_code == 200, reord.text
+    assert reord.json()["asset_ids"] == [l1, f1]
+
+    # Move Links card into Note A lesson
+    mv1 = signed_in.post(
+        f"{API}/lessons/{grouped_lesson_id}/move-asset",
+        json={"asset_id": l1, "target_lesson_id": note_lesson_id},
+    )
+    assert mv1.status_code == 200, mv1.text
+    u1_lessons = mv1.json()["units"][0]["lessons"]
+    assert len(u1_lessons) == 2
+    assert u1_lessons[0]["asset_ids"] == [a1, l1]
+    assert u1_lessons[1]["asset_ids"] == [f1]
+
+    # Move last card (Flashcards) out of grouped lesson -> empty grouped lesson is cleaned up
+    mv2 = signed_in.post(
+        f"{API}/lessons/{grouped_lesson_id}/move-asset",
+        json={"asset_id": f1, "target_lesson_id": note_lesson_id, "position": 1},
+    )
+    assert mv2.status_code == 200, mv2.text
+    u1_after = mv2.json()["units"][0]["lessons"]
+    assert len(u1_after) == 1
+    assert u1_after[0]["asset_ids"] == [a1, f1, l1]
+
 
 

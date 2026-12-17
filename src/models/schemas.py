@@ -3474,8 +3474,15 @@ class LessonUpdate(Schema):  # v2.13 / v2.26: done/todo, rename, move between gr
     unit_id: int | None = None
     position: int | None = Field(None, ge=0)
     title: str | None = Field(None, min_length=1, max_length=200)
+    asset_ids: list[int] | None = None
 
     _no_null = field_validator("status", "unit_id", "position", "title")(_not_null)
+
+
+class LessonAssetMove(Schema):  # v2.31: POST /lessons/{id}/move-asset
+    asset_id: int
+    target_lesson_id: int
+    position: int | None = Field(None, ge=0)
 
 
 class LectureUnitView(Schema):  # v2.13
@@ -3549,6 +3556,8 @@ class QuizStart(Schema):  # v2.14: POST /quiz
     mode: QuizMode = QuizMode.all_books
     book_id: int | None = None  # one_book mode
     lecture_id: int | None = None  # v2.21: restrict to one Lecture's Books and lesson content
+    unit_id: int | None = None  # v2.22: restrict to one Unit's lessons and assets
+    lesson_id: int | None = None  # v2.22: restrict to one Lesson's content and assets
     timer: bool = False  # per-question timer, off by default
     refresh: bool = False  # v2.21: ask AI for a fresh batch of questions
 

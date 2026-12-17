@@ -372,8 +372,16 @@ def test_creating_lecture_pregenerates_quiz_and_ready_endpoint_reports_cached(
     before = signed_in.get(f"{API}/quiz/ready", params={"mode": "one_book", "book_id": book})
     assert before.status_code == 200 and before.json()["ready"] is False
 
-    # Creating the lecture triggers background Quiz Game pre-generation for that lecture
+    # Creating the lecture does not pre-generate Quiz Game questions (on-demand only to save tokens)
     lec = signed_in.post(f"{API}/lectures", json={"book_ids": [book]}).json()["lecture"]["id"]
+    before_start = signed_in.get(f"{API}/quiz/ready", params={"lecture_id": lec})
+    assert before_start.status_code == 200
+    assert before_start.json()["ready"] is False
+    assert before_start.json()["generating"] is False
+
+    # Once the user starts a quiz, questions are generated and cached for subsequent /ready checks
+    started = signed_in.post(f"{API}/quiz", json={"lecture_id": lec})
+    assert started.status_code == 201
     after = signed_in.get(f"{API}/quiz/ready", params={"lecture_id": lec})
     assert after.status_code == 200
     assert after.json()["ready"] is True

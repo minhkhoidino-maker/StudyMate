@@ -14,7 +14,15 @@ from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
 from src.ai.mode import ai_available
 from src.auth import ai_key
 from src.books import blend
-from src.books.assets import asset_text, create_asset, get_asset_for
+from src.books.assets import (
+    asset_for_ai,
+    asset_format,
+    asset_text,
+    create_asset,
+    ensure_image_read,
+    get_asset_for,
+    is_ai_content_asset,
+)
 from src.books.service import get_book_for, owned_course
 from src.core.errors import AppError
 from src.exams import checks, difficulty
@@ -195,7 +203,7 @@ def _allocate_counts(total: int, types: list[QuestionType]) -> dict[QuestionType
 
 
 def _exam_sources(
-    db: Session, assets: list[AssetRow], weak_ids: set[int]
+    db: Session, assets: list[AssetRow], weak_ids: set[int], user: UserRow | None = None
 ) -> tuple[list[str], dict[int, float], str, set[int]]:
     """Build `<source>` blocks: weak & exercise/formula sources prioritized within budget."""
     ordered_assets = sorted(assets, key=lambda a: (0 if a.id in weak_ids else 1, a.id))
@@ -212,7 +220,7 @@ def _exam_sources(
         aid for aid, score in raw_asset_scores.items() if score >= checks.EXERCISE_THRESHOLD
     }
 
-    candidates: list[tuple[int, int, str, str, float]] = []
+    candidates: list[tuple[int, int, str, str, float, str]] = []
     covered: set[int] = set()
 
     if book_ids and ordered_assets:
@@ -240,18 +248,21 @@ def _exam_sources(
                 rep_aid = next(
                     (aid for aid in matched_aids if aid in exercise_aids), matched_aids[0]
                 )
-                candidates.append((len(candidates), rep_aid, ls.title, body, ex_score))
+                candidates.append((len(candidates), rep_aid, ls.title, body, ex_score, "lesson"))
                 covered.update(matched_aids)
 
     for a in ordered_assets:
-        body = asset_text(a).strip()
+        a = ensure_image_read(db, user, a)
+        if not is_ai_content_asset(a, db=db):
+            continue
+        body = asset_for_ai(a, db=db).strip()
         if not body:
             continue
         ex_score = raw_asset_scores.get(a.id, 0.0)
         # Keep un-covered assets, plus exercise-rich raw assets not already covered cleanly
         if a.id in covered and candidates and ex_score < checks.EXERCISE_THRESHOLD:
             continue
-        candidates.append((len(candidates), a.id, a.title, body, ex_score))
+        candidates.append((len(candidates), a.id, a.title, body, ex_score, asset_format(a)))
 
     candidates.sort(
         key=lambda item: (
@@ -264,12 +275,12 @@ def _exam_sources(
     sources: list[str] = []
     chosen_scores: list[tuple[int, float]] = []
     budget = EXAM_SOURCE_BUDGET
-    for _, aid, title, body, ex_score in candidates:
+    for _, aid, title, body, ex_score, src_type in candidates:
         chunk = checks.smart_excerpt(body, min(EXAM_PER_SOURCE_CHARS, max(350, budget)))
         if not chunk:
             continue
         chunk_score = max(ex_score, checks.exercise_signal(chunk, title))
-        attrs: dict[str, object] = {"id": aid, "file": title, "page": 1}
+        attrs: dict[str, object] = {"id": aid, "file": title, "page": 1, "type": src_type}
         if chunk_score >= checks.EXERCISE_THRESHOLD:
             attrs["kind"] = "exercise"
         sources.append(source_tag(chunk, **attrs))
@@ -551,7 +562,7 @@ def create(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
         weak = {state.asset_id for state in weak_topics(db, user)} & set(ids)
         again = past_mistakes(db, user, ids, types)[: int(wanted * PAST_SHARE)]
 
-    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(db, assets, weak)
+    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(db, assets, weak, user=user)
     plain_words = sum(len(s.split()) for s in sources)
     if not sources or plain_words < 15:
         raise AppError(
@@ -647,7 +658,9 @@ def another(
     kind = QuestionType(row.type)
     if kind == QuestionType.fill_blank:
         kind = QuestionType.multiple_choice
-    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(db, [asset], set())
+    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(
+        db, [asset], set(), user=user
+    )
     target_lang = checks.dominant_language(sources, fallback=user.language or "en")
     found = _generate_with_ai(
         db,

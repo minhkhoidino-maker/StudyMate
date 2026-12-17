@@ -21,7 +21,13 @@ from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
 from src.ai.mode import ai_available
 from src.auth import ai_key
 from src.books.access import visible_book_ids
-from src.books.assets import asset_text
+from src.books.assets import (
+    asset_for_ai,
+    asset_format,
+    asset_text,
+    ensure_image_read,
+    is_ai_content_asset,
+)
 from src.core import jobs
 from src.core.errors import AppError
 from src.db import SessionLocal, utcnow
@@ -54,6 +60,7 @@ from src.models.tables import (
     CourseRow,
     LectureLessonRow,
     LectureRow,
+    LectureUnitRow,
     MasteryStateRow,
     QuestionRow,
     QuizSessionRow,
@@ -119,18 +126,75 @@ def _target_count(assets: list[AssetRow], sources: list[str]) -> int:
     return max(3, min(SESSION_SIZE, estimated))
 
 
+def _resolve_lecture_scope(
+    db: Session,
+    user: UserRow,
+    lecture_id: int | None,
+    unit_id: int | None,
+    lesson_id: int | None,
+) -> tuple[int | None, LectureUnitRow | None, LectureLessonRow | None]:
+    """Verify visibility and resolve lecture/unit/lesson rows when scoped."""
+    from src.lecture.service import _visible
+
+    if lesson_id is not None:
+        lesson = db.get(LectureLessonRow, lesson_id)
+        if lesson is None:
+            raise AppError("NOT_FOUND", "Lesson not found", 404)
+        _visible(db, user, lesson.lecture_id)
+        return lesson.lecture_id, None, lesson
+    if unit_id is not None:
+        unit = db.get(LectureUnitRow, unit_id)
+        if unit is None:
+            raise AppError("NOT_FOUND", "Unit not found", 404)
+        _visible(db, user, unit.lecture_id)
+        return unit.lecture_id, unit, None
+    if lecture_id is not None:
+        _visible(db, user, lecture_id)
+    return lecture_id, None, None
+
+
 def _assets(
     db: Session,
     user: UserRow,
     mode: QuizMode,
     book_id: int | None,
     lecture_id: int | None = None,
+    *,
+    unit_id: int | None = None,
+    lesson_id: int | None = None,
 ) -> list[AssetRow]:
-    """The assets questions may come from: one Lecture, one Book, or every open Book."""
-    if lecture_id is not None:
+    """The assets questions may come from (lesson, unit, lecture, one book, or all books)."""
+    if lesson_id is not None or unit_id is not None or lecture_id is not None:
         from src.lecture.service import _placeholder, _visible
 
-        lec = _visible(db, user, lecture_id)
+        lec_id, unit, lesson = _resolve_lecture_scope(db, user, lecture_id, unit_id, lesson_id)
+        lec = _visible(db, user, lec_id)
+        scoped_aids: list[int] = []
+        if lesson is not None:
+            scoped_aids = list(lesson.asset_ids or [])
+        elif unit is not None:
+            unit_lessons = db.scalars(
+                select(LectureLessonRow).where(LectureLessonRow.unit_id == unit.id)
+            ).all()
+            seen: set[int] = set()
+            for aid in [
+                *(unit.asset_ids or []),
+                *(a for ls in unit_lessons for a in (ls.asset_ids or [])),
+            ]:
+                if aid not in seen:
+                    seen.add(aid)
+                    scoped_aids.append(aid)
+        if scoped_aids:
+            rows = db.scalars(
+                select(AssetRow)
+                .where(AssetRow.id.in_(scoped_aids), AssetRow.deleted_at.is_(None))
+                .order_by(AssetRow.book_id, AssetRow.id)
+            ).all()
+            filtered = [r for r in rows if not _placeholder(r)]
+            if filtered:
+                return filtered
+        if not lec.book_ids:
+            return []
         rows = db.scalars(
             select(AssetRow)
             .where(AssetRow.book_id.in_(lec.book_ids), AssetRow.deleted_at.is_(None))
@@ -178,6 +242,8 @@ def _pool(
     assets: list[AssetRow],
     *,
     lecture_id: int | None = None,
+    unit_id: int | None = None,
+    lesson_id: int | None = None,
     refresh: bool = False,
     allow_ai: bool = True,
 ) -> tuple[list[QuestionRow], int]:
@@ -186,7 +252,9 @@ def _pool(
     if not ids:
         return [], 0
 
-    sources, focus_mode, exercise_aids = _quiz_sources(db, assets, lecture_id)
+    sources, focus_mode, exercise_aids = _quiz_sources(
+        db, assets, lecture_id, unit_id=unit_id, lesson_id=lesson_id, user=user
+    )
     target = _target_count(assets, sources) if sources else 0
     target_lang = checks.dominant_language(sources, fallback=user.language or "en")
 
@@ -221,10 +289,9 @@ def _pool(
             focus_mode, 0.0
         )
         desired_ex = min(target, max(1, round(target * share))) if share > 0 else 0
-    ex_have = sum(1 for r in rows if r.asset_id in exercise_aids)
-    need_topup = len(rows) < target or (desired_ex > 0 and ex_have < desired_ex)
+    need_topup = len(rows) < target
     if allow_ai and target > 0 and (refresh or need_topup):
-        wanted = target if refresh else max(target - len(rows), desired_ex - ex_have, 1)
+        wanted = target if refresh else max(target - len(rows), 1)
         _generate_with_ai(
             db,
             user,
@@ -254,18 +321,26 @@ def ready_status(
     mode: QuizMode = QuizMode.all_books,
     book_id: int | None = None,
     lecture_id: int | None = None,
+    unit_id: int | None = None,
+    lesson_id: int | None = None,
 ) -> dict[str, int | bool]:
     """Check cached Quiz Game readiness without calling AI."""
-    if lecture_id is not None:
-        from src.lecture.service import _visible
-
-        _visible(db, user, lecture_id)
+    if lesson_id is not None or unit_id is not None or lecture_id is not None:
+        lecture_id, _, _ = _resolve_lecture_scope(db, user, lecture_id, unit_id, lesson_id)
     elif mode == QuizMode.one_book and book_id is not None:
         from src.books.service import get_book_for
 
         get_book_for(db, user, book_id)
-    assets = _assets(db, user, mode, book_id, lecture_id)
-    rows, _ = _pool(db, user, assets, lecture_id=lecture_id, allow_ai=False)
+    assets = _assets(db, user, mode, book_id, lecture_id, unit_id=unit_id, lesson_id=lesson_id)
+    rows, _ = _pool(
+        db,
+        user,
+        assets,
+        lecture_id=lecture_id,
+        unit_id=unit_id,
+        lesson_id=lesson_id,
+        allow_ai=False,
+    )
     generating = lecture_id is not None and lecture_id in _PREGEN_INFLIGHT
     return {"ready": len(rows) > 0, "count": len(rows), "generating": generating}
 
@@ -298,7 +373,13 @@ def _norm(text: str) -> str:
 
 
 def _quiz_sources(
-    db: Session, assets: list[AssetRow], lecture_id: int | None
+    db: Session,
+    assets: list[AssetRow],
+    lecture_id: int | None,
+    *,
+    unit_id: int | None = None,
+    lesson_id: int | None = None,
+    user: UserRow | None = None,
 ) -> tuple[list[str], str, set[int]]:
     """Build `<source>` blocks, prioritizing exercise/formula content within budget."""
     raw_asset_scores: dict[int, float] = {}
@@ -310,15 +391,36 @@ def _quiz_sources(
         aid for aid, score in raw_asset_scores.items() if score >= checks.EXERCISE_THRESHOLD
     }
 
-    candidates: list[tuple[int, int, str, str, float]] = []
+    candidates: list[tuple[int, int, str, str, float, str]] = []
     covered: set[int] = set()
+    allowed_asset_ids: set[int] | None = None
 
-    if lecture_id is not None:
+    if lesson_id is not None:
+        lessons = db.scalars(
+            select(LectureLessonRow).where(LectureLessonRow.id == lesson_id)
+        ).all()
+        allowed_asset_ids = {
+            aid for ls in lessons for aid in (ls.asset_ids or [])
+        }
+    elif unit_id is not None:
+        lessons = db.scalars(
+            select(LectureLessonRow)
+            .where(LectureLessonRow.unit_id == unit_id)
+            .order_by(LectureLessonRow.position, LectureLessonRow.id)
+        ).all()
+        unit = db.get(LectureUnitRow, unit_id)
+        allowed_asset_ids = set(unit.asset_ids or []) if unit else set()
+        allowed_asset_ids.update(aid for ls in lessons for aid in (ls.asset_ids or []))
+    elif lecture_id is not None:
         lessons = db.scalars(
             select(LectureLessonRow)
             .where(LectureLessonRow.lecture_id == lecture_id)
             .order_by(LectureLessonRow.id)
         ).all()
+    else:
+        lessons = []
+
+    if lessons:
         asset_ids_set = {a.id for a in assets}
         for ls in lessons:
             if not (ls.content_markdown and ls.content_markdown.strip()):
@@ -330,17 +432,24 @@ def _quiz_sources(
             )
             body = ls.content_markdown.strip()
             ex_score = checks.exercise_signal(body, ls.title)
-            candidates.append((len(candidates), rep_aid, ls.title, body, ex_score))
+            candidates.append((len(candidates), rep_aid, ls.title, body, ex_score, "lesson"))
             covered.update(ls.asset_ids or [])
 
     for a in assets:
-        body = asset_text(a).strip()
+        if allowed_asset_ids is not None and allowed_asset_ids and a.id not in allowed_asset_ids:
+            continue
+        if allowed_asset_ids is not None and not allowed_asset_ids and candidates:
+            continue
+        a = ensure_image_read(db, user, a)
+        if not is_ai_content_asset(a, db=db):
+            continue
+        body = asset_for_ai(a, db=db).strip()
         if not body:
             continue
         ex_score = raw_asset_scores.get(a.id, 0.0)
         if a.id in covered and candidates and ex_score < checks.EXERCISE_THRESHOLD:
             continue
-        candidates.append((len(candidates), a.id, a.title, body, ex_score))
+        candidates.append((len(candidates), a.id, a.title, body, ex_score, asset_format(a)))
 
     candidates.sort(
         key=lambda item: (0 if item[4] >= checks.EXERCISE_THRESHOLD else 1, -item[4], item[0])
@@ -348,12 +457,12 @@ def _quiz_sources(
     sources: list[str] = []
     chosen_scores: list[tuple[int, float]] = []
     budget = QUIZ_SOURCE_BUDGET
-    for _, aid, title, body, ex_score in candidates:
+    for _, aid, title, body, ex_score, src_type in candidates:
         chunk = checks.smart_excerpt(body, min(QUIZ_PER_SOURCE_CHARS, max(350, budget)))
         if not chunk:
             continue
         chunk_score = max(ex_score, checks.exercise_signal(chunk, title))
-        attrs: dict[str, object] = {"id": aid, "file": title, "page": 1}
+        attrs: dict[str, object] = {"id": aid, "file": title, "page": 1, "type": src_type}
         if chunk_score >= checks.EXERCISE_THRESHOLD:
             attrs["kind"] = "exercise"
         sources.append(source_tag(chunk, **attrs))
@@ -538,14 +647,25 @@ def _fill(
     row: QuizSessionRow,
     avoid: list[int],
     *,
+    unit_id: int | None = None,
+    lesson_id: int | None = None,
     refresh: bool = False,
     allow_ai: bool = True,
 ) -> None:
     """Pick the session's questions now (A14), sized to match available content."""
     mode = QuizMode(row.mode)
-    assets = _assets(db, user, mode, row.book_id, row.lecture_id)
+    assets = _assets(
+        db, user, mode, row.book_id, row.lecture_id, unit_id=unit_id, lesson_id=lesson_id
+    )
     rows, target = _pool(
-        db, user, assets, lecture_id=row.lecture_id, refresh=refresh, allow_ai=allow_ai
+        db,
+        user,
+        assets,
+        lecture_id=row.lecture_id,
+        unit_id=unit_id,
+        lesson_id=lesson_id,
+        refresh=refresh,
+        allow_ai=allow_ai,
     )
     now = utcnow()
     candidates = [c for c in _candidates(db, user, rows, now) if c[0] not in avoid]
@@ -573,10 +693,11 @@ def _owned(db: Session, user: UserRow, session_id: int) -> QuizSessionRow:
 
 def start(db: Session, user: UserRow, body: QuizStart) -> QuizSessionView:
     """A new sitting: the first session starts at once, the next one is prepared meanwhile."""
-    if body.lecture_id is not None:
-        from src.lecture.service import _visible
-
-        _visible(db, user, body.lecture_id)
+    scoped_lecture_id = body.lecture_id
+    if body.lesson_id is not None or body.unit_id is not None or body.lecture_id is not None:
+        scoped_lecture_id, _, _ = _resolve_lecture_scope(
+            db, user, body.lecture_id, body.unit_id, body.lesson_id
+        )
     elif body.mode == QuizMode.one_book:
         from src.books.service import get_book_for
 
@@ -584,13 +705,15 @@ def start(db: Session, user: UserRow, body: QuizStart) -> QuizSessionView:
             raise AppError("VALIDATION_ERROR", "Choose a Book for one-Book mode", 422)
         get_book_for(db, user, body.book_id)
     scoped_book = (
-        body.book_id if body.mode == QuizMode.one_book and body.lecture_id is None else None
+        body.book_id
+        if body.mode == QuizMode.one_book and scoped_lecture_id is None
+        else None
     )
     row = QuizSessionRow(
         user_id=user.id,
         mode=body.mode.value,
         book_id=scoped_book,
-        lecture_id=body.lecture_id,
+        lecture_id=scoped_lecture_id,
         number=1,
         status=QuizSessionStatus.active.value,
         wrong_streak_limit=SURVIVAL_WRONG if body.mode == QuizMode.survival else None,
@@ -599,7 +722,15 @@ def start(db: Session, user: UserRow, body: QuizStart) -> QuizSessionView:
     )
     db.add(row)
     db.flush()
-    _fill(db, user, row, [], refresh=body.refresh)
+    _fill(
+        db,
+        user,
+        row,
+        [],
+        unit_id=body.unit_id,
+        lesson_id=body.lesson_id,
+        refresh=body.refresh,
+    )
     if not row.question_ids:
         db.rollback()
         raise AppError("NOT_ENOUGH_CONTENT", "No questions yet: add notes to your Books", 422)

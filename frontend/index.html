@@ -5007,18 +5007,22 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       animation: smGrowRight 280ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
     }
     .sm-crs-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
-    .sm-crs-book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 14px; }
+    .sm-crs-book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
     .sm-book-card {
-      background: #FAF3EA; border: 1px solid #DBC2A8; border-left: 5px solid #E86F24; border-radius: 14px; padding: 15px 16px;
+      background: #FAF3EA; border: 1px solid #DBC2A8; border-radius: 14px; padding: 15px 16px;
       cursor: pointer; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 18px rgba(73, 37, 16, 0.06);
       transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease, border-color 160ms ease;
     }
     .sm-book-card:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(73, 37, 16, 0.12); border-color: #E86F24; }
     .sm-book-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .sm-book-card-top .sm-dash-pill { white-space: nowrap; flex-shrink: 0; }
     .sm-book-card-title { font-size: 16px; line-height: 1.25; margin: 0 0 4px 0; color: #492510; }
     .sm-book-card-desc { font-size: 12px; color: #6B4226; line-height: 1.45; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .sm-book-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #F2E7D9; border-radius: 10px; padding: 8px 10px; font-size: 11.5px; color: #6B4226; }
-    .sm-book-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 4px; font-size: 11.5px; }
+    .sm-book-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 11.5px; color: #825D42; }
+    .sm-book-card-meta strong { color: #492510; font-weight: 600; }
+    .sm-book-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 6px; border-top: 1px solid rgba(176, 134, 98, 0.22); font-size: 11.5px; }
+    .sm-book-card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .sm-book-card-actions .sm-dash-btn-sm { white-space: nowrap; }
     .sm-task-form { background: #FAF3EA; border: 1px solid #DBC2A8; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
     .sm-task-list { display: flex; flex-direction: column; gap: 10px; }
     .sm-task-row { background: rgba(255, 251, 246, 0.88); border: 1px solid rgba(176, 134, 98, 0.34); border-radius: 13px; padding: 12px 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
@@ -5155,31 +5159,35 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       const cardsHTML = courseBooks.map(function (b) {
         const statusMeta = b.status === 'done' ? { label: tr(SM, 'Done', 'Xong'), cls: 'sage' } : b.status === 'late' ? { label: tr(SM, 'Late', 'Trễ hạn'), cls: 'rust' } : { label: tr(SM, 'In Progress', 'Đang học'), cls: 'amber' };
         const aCount = Array.isArray(b.assets) ? b.assets.length : 0;
+        const dueLabel = b.deadline ? `${tr(SM, 'Due', 'Hạn')}: <strong>${esc(formatDate(b.deadline))}</strong>` : `${tr(SM, 'Created', 'Tạo')}: <strong>${esc(formatDate(b.createdAt))}</strong>`;
         return `
-          <div class="sm-book-card" style="border-left-color:${esc(activeCourse.color || '#E86F24')};" data-open-wb="${esc(b.id)}">
-            <div class="sm-book-card-top"><div><h3 class="sm-book-card-title">${esc(b.title)}</h3><p class="sm-book-card-desc">${esc(b.desc || tr(SM, 'Closed Description Paper card. Click to enter whiteboard.', 'Thẻ mô tả sổ học tập. Nhấn để mở bảng trắng.'))}</p></div><span class="sm-dash-pill ${statusMeta.cls}">${statusMeta.label}</span></div>
-            <div class="sm-book-card-grid">
-              <div><span style="color:#825D42;">${tr(SM, 'Created', 'Tạo')}:</span> <strong>${esc(formatDate(b.createdAt))}</strong></div>
-              <div><span style="color:#825D42;">${tr(SM, 'Due', 'Hạn')}:</span> <strong>${esc(formatDate(b.deadline))}</strong></div>
-              <div><span style="color:#825D42;">${tr(SM, 'Assets', 'Tài nguyên')}:</span> <strong>${aCount}</strong></div>
-              <div><span style="color:#825D42;">${tr(SM, 'Est.', 'Dự kiến')}:</span> <strong>${esc(formatMinutes(b.estMinutes))}</strong></div>
+          <div class="sm-book-card" data-open-wb="${esc(b.id)}">
+            <div class="sm-book-card-top">
+              <div style="min-width:0;flex:1;">
+                <h3 class="sm-book-card-title">${esc(b.title)}</h3>
+                ${b.desc ? `<p class="sm-book-card-desc">${esc(b.desc)}</p>` : ''}
+              </div>
+              <span class="sm-dash-pill ${statusMeta.cls}">${statusMeta.label}</span>
+            </div>
+            <div class="sm-book-card-meta">
+              <span><strong>${aCount}</strong> ${tr(SM, 'assets', 'tài nguyên')} · <strong>${esc(formatMinutes(b.estMinutes))}</strong></span>
+              <span>${dueLabel}</span>
             </div>
             <div class="sm-book-card-foot">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="sm-dash-pill">${ICONS.star} ${Number(b.starsTotal) || 0}</span>${b.scheduled ? `<span class="sm-dash-pill sage">${ICONS.calendar} ${tr(SM, 'Scheduled', 'Đã xếp lịch')}</span>` : ''}</div>
-              <div style="display:flex;gap:6px;"><button type="button" class="sm-dash-btn-sm" data-open-spread="${esc(b.id)}">${tr(SM, 'Details', 'Chi tiết')}</button><button type="button" class="sm-dash-btn-sm" data-book-delete="${esc(b.id)}" style="color:#A33A1A;" aria-label="${esc(tr(SM, 'Delete this Book', 'Xóa Sổ này'))}" title="${esc(tr(SM, 'Delete this Book', 'Xóa Sổ này'))}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button></div>
-            </div>
-            <div style="margin-top:10px;display:flex;align-items:center;gap:8px;">
-              <span style="font-size:12px;color:#825D42;white-space:nowrap;">${tr(SM, 'Course', 'Môn')}:</span>
-              <select class="sm-dash-btn-sm" data-book-course="${esc(b.id)}" aria-label="${esc(tr(SM, 'Move this Book to a course', 'Chuyển Sổ sang môn khác'))}" title="${esc(tr(SM, 'Move to another course', 'Chuyển sang môn khác'))}" style="width:100%;cursor:pointer;text-align:left;">
-                  ${(SM.state.courses || []).filter(function (c) { return !c.archived || c.id === b.courseId; }).map(function (c) { return `<option value="${esc(c.id)}" ${c.id === (b.courseId || 'c_unsorted') ? 'selected' : ''}>${esc(c.id === 'c_unsorted' ? tr(SM, 'No course', 'Chưa xếp môn') : (c.code ? c.code + ' · ' : '') + (c.name || ''))}</option>`; }).join('')}
-                </select>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">
+                <span class="sm-dash-pill" style="white-space:nowrap;">${ICONS.star} ${Number(b.starsTotal) || 0}</span>
+                ${b.scheduled ? `<span class="sm-dash-pill sage" style="white-space:nowrap;">${ICONS.calendar} ${tr(SM, 'Scheduled', 'Đã xếp lịch')}</span>` : ''}
+              </div>
+              <div class="sm-book-card-actions">
+                <button type="button" class="sm-dash-btn-sm" data-open-spread="${esc(b.id)}">${tr(SM, 'Details', 'Chi tiết')}</button>
+                <button type="button" class="sm-dash-btn-sm" data-book-delete="${esc(b.id)}" style="color:#A33A1A;" aria-label="${esc(tr(SM, 'Delete this Book', 'Xóa Sổ này'))}" title="${esc(tr(SM, 'Delete this Book', 'Xóa Sổ này'))}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>
+              </div>
             </div>
           </div>`;
       }).join('');
-      tabContentHTML = `
-        <div class="sm-crs-toolbar" style="justify-content:flex-end;"><button type="button" class="sm-btn-primary" style="padding:8px 14px; font-size:12px;" data-crs-add-book>${ICONS.plus} ${tr(SM, 'Add Book', 'Thêm Sổ')}</button></div>
-        ${courseBooks.length ? `<div class="sm-crs-book-grid">${cardsHTML}</div>` : `<div class="sm-crs-panel" style="text-align:center; padding:30px;"><div style="font-size:17px; margin-bottom:6px;">${tr(SM, 'No Books in this Course yet', 'Chưa có Sổ nào trong môn này')}</div><button type="button" class="sm-btn-primary" data-crs-add-book>${ICONS.plus} ${tr(SM, 'Add Book', 'Thêm Sổ')}</button></div>`}
-      `;
+      tabContentHTML = courseBooks.length
+        ? `<div class="sm-crs-book-grid">${cardsHTML}</div>`
+        : `<div class="sm-crs-panel" style="text-align:center; padding:30px;"><div style="font-size:17px; margin-bottom:6px;">${tr(SM, 'No Books in this Course yet', 'Chưa có Sổ nào trong môn này')}</div><button type="button" class="sm-btn-primary" data-crs-add-book>${ICONS.plus} ${tr(SM, 'Add Book', 'Thêm Sổ')}</button></div>`;
     } else if (uiState.activeCourseTab === 'tasks') {
       const bookSelectOpts = function (selectedId) {
         const opts = [`<option value="">${tr(SM, '— Unlinked —', '— Chưa liên kết —')}</option>`];
@@ -5306,11 +5314,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
                 <button type="button" class="sm-dash-btn-sm" data-crs-delete style="color:#A33A1A;" title="${esc(tr(SM, 'Delete this course', 'Xóa môn này'))}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg> ${tr(SM, 'Delete', 'Xóa môn')}</button>` : ''}
               </div>
             </div>
-            <div class="sm-crs-tabs" role="tablist">
+            <div class="sm-crs-tabs" role="tablist" style="align-items:center;">
               <button type="button" class="sm-crs-tab ${uiState.activeCourseTab === 'books' ? 'is-active' : ''}" data-crs-tab="books">${ICONS.book} ${tr(SM, 'Books', 'Sổ học tập')}</button>
               <button type="button" class="sm-crs-tab ${uiState.activeCourseTab === 'tasks' ? 'is-active' : ''}" data-crs-tab="tasks">${ICONS.check} ${tr(SM, 'Tasks', 'Bài tập')}</button>
               <button type="button" class="sm-crs-tab ${uiState.activeCourseTab === 'exams' ? 'is-active' : ''}" data-crs-tab="exams">${ICONS.sparkles} ${tr(SM, 'Exams', 'Kỳ thi')}</button>
               <button type="button" class="sm-crs-tab ${uiState.activeCourseTab === 'schedule' ? 'is-active' : ''}" data-crs-tab="schedule">${ICONS.calendar} ${tr(SM, 'Schedule', 'Lịch học')}</button>
+              ${uiState.activeCourseTab === 'books' && courseBooks.length ? `<button type="button" class="sm-btn-primary" style="margin-left:auto;margin-bottom:6px;padding:7px 13px;font-size:12px;" data-crs-add-book>${ICONS.plus} ${tr(SM, 'Add Book', 'Thêm Sổ')}</button>` : ''}
             </div>
             <div data-crs-tab-body>${tabContentHTML}</div>
           ` : ''}
@@ -5561,6 +5570,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     quizRevealByAsset: {},
     quizBoardRevealById: {},
     flashcardFlippedById: {},
+    flashcardIndexById: {},
     comparisonGradesByAsset: {},
     ocrLowConfidenceSim: {},
     textAntiFarmAlert: {},
@@ -6256,6 +6266,17 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   }
 
+  function getWbFlashCards(c) {
+    if (!c) return [{ front: '', back: '' }];
+    if (Array.isArray(c._cards) && c._cards.length) {
+      return c._cards.map((x) => ({ front: String((x && x.front) || ''), back: String((x && x.back) || '') }));
+    }
+    if (Array.isArray(c.cards) && c.cards.length) {
+      return c.cards.map((x) => ({ front: String((x && x.front) || ''), back: String((x && x.back) || '') }));
+    }
+    return [{ front: String(c.front || c.term || ''), back: String(c.back || c.explanation || '') }];
+  }
+
   function renderNodePreviewMarkup(asset, SM) {
     const fmt = asset.format || 'text';
     const c = asset.content;
@@ -6367,17 +6388,29 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
 
     if (fmt === 'flashcard') {
-      const term = (c && (c.front || c.term)) || '';
-      const expl = (c && (c.back || c.explanation)) || '';
+      const cards = getWbFlashCards(c);
+      const curIdx = Math.max(0, Math.min(cards.length - 1, Number(localState.flashcardIndexById[asset.id] || 0)));
+      localState.flashcardIndexById[asset.id] = curIdx;
+      const curCard = cards[curIdx] || { front: '', back: '' };
+      const term = curCard.front || '';
+      const expl = curCard.back || '';
       const flipped = !!localState.flashcardFlippedById[asset.id];
+      const navHtml = cards.length > 1 ? `
+        <span style="display:inline-flex;align-items:center;gap:4px;">
+          <button type="button" class="sm-wb-flash-flip-btn" data-flash-step="${esc(asset.id)}" data-dir="-1" ${curIdx === 0 ? 'disabled style="opacity:0.4;cursor:default;"' : ''}>←</button>
+          <span>${curIdx + 1}/${cards.length}</span>
+          <button type="button" class="sm-wb-flash-flip-btn" data-flash-step="${esc(asset.id)}" data-dir="1" ${curIdx >= cards.length - 1 ? 'disabled style="opacity:0.4;cursor:default;"' : ''}>→</button>
+        </span>
+      ` : '';
       if (!flipped) {
         return `
           <div class="sm-wb-flash-side is-front" data-flash-card="${esc(asset.id)}">
             <div class="sm-wb-flash-term">${renderRichInlinePreview(term || asset.title || tr(SM, 'Empty term', 'Chưa có thuật ngữ'), SM)}</div>
           </div>
           <div class="sm-wb-flash-foot">
-            <span>${esc(tr(SM, 'Front · Term', 'Mặt trước'))}</span>
-            <button type="button" class="sm-wb-flash-flip-btn" data-flash-flip-btn="${esc(asset.id)}">↻ ${esc(tr(SM, 'Flip', 'Lật'))}</button>
+            <span>${esc(tr(SM, 'Front', 'Mặt trước'))}</span>
+            ${navHtml}
+            <button type="button" class="sm-wb-flash-flip-btn" data-flash-flip-btn="${esc(asset.id)}">${esc(tr(SM, 'Flip', 'Lật'))}</button>
           </div>
         `;
       }
@@ -6388,8 +6421,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             : `<div style="color:#9A7B5E;font-style:italic;font-size:11.5px;">${esc(tr(SM, 'No explanation yet.', 'Chưa có giải thích.'))}</div>`}
         </div>
         <div class="sm-wb-flash-foot">
-          <span>${esc(tr(SM, 'Back · Answer', 'Mặt sau'))}</span>
-          <button type="button" class="sm-wb-flash-flip-btn" data-flash-flip-btn="${esc(asset.id)}">↻ ${esc(tr(SM, 'Flip back', 'Lật lại'))}</button>
+          <span>${esc(tr(SM, 'Back', 'Mặt sau'))}</span>
+          ${navHtml}
+          <button type="button" class="sm-wb-flash-flip-btn" data-flash-flip-btn="${esc(asset.id)}">${esc(tr(SM, 'Flip back', 'Lật lại'))}</button>
         </div>
       `;
     }
@@ -6764,15 +6798,42 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         </div>`;
     }
     if (fmt === 'flashcard') {
+      const cards = getWbFlashCards(content);
       if (!isEdit) {
+        const curIdx = Math.max(0, Math.min(cards.length - 1, Number(localState.flashcardIndexById[asset.id] || 0)));
+        const curCard = cards[curIdx] || { front: '', back: '' };
         return `
-          <div style="margin-bottom:10px;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Flashcard view', 'Chế độ xem Thẻ ghi nhớ'))}</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <span class="sm-wb-view-hint">${esc(tr(SM, 'Flashcard view', 'Chế độ xem Thẻ ghi nhớ'))} (${curIdx + 1}/${cards.length})</span>
+            ${cards.length > 1 ? `
+              <div style="display:inline-flex;align-items:center;gap:6px;">
+                <button type="button" class="sm-wb-btn ghost" data-action="wb-editor-fc-step" data-dir="-1" ${curIdx === 0 ? 'disabled' : ''}>← ${esc(tr(SM, 'Prev', 'Trước'))}</button>
+                <button type="button" class="sm-wb-btn ghost" data-action="wb-editor-fc-step" data-dir="1" ${curIdx >= cards.length - 1 ? 'disabled' : ''}>${esc(tr(SM, 'Next', 'Sau'))} →</button>
+              </div>
+            ` : ''}
+          </div>
           <div class="sm-wb-flashcard-box">
-            <div class="sm-wb-flash-top"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>${esc(tr(SM, 'Term / Front', 'Thuật ngữ / Mặt trước'))}</span></div><div style="font-size:18px;font-weight:700;color:#492510;">${renderRichInlinePreview(content.term || '', SM)}</div></div>
-            <div class="sm-wb-flash-bottom"><div class="sm-wb-panel-label" style="margin-bottom:8px;"><span>${esc(tr(SM, 'Explanation / Back', 'Giải thích / Mặt sau'))}</span></div><div style="font-size:14px;line-height:1.65;color:#492510;">${renderMarkdownPreview(content.explanation || '')}</div></div>
+            <div class="sm-wb-flash-top"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>${esc(tr(SM, 'Term / Front', 'Thuật ngữ / Mặt trước'))}</span></div><div style="font-size:18px;font-weight:700;color:#492510;">${renderRichInlinePreview(curCard.front || '', SM)}</div></div>
+            <div class="sm-wb-flash-bottom"><div class="sm-wb-panel-label" style="margin-bottom:8px;"><span>${esc(tr(SM, 'Explanation / Back', 'Giải thích / Mặt sau'))}</span></div><div style="font-size:14px;line-height:1.65;color:#492510;">${renderMarkdownPreview(curCard.back || '')}</div></div>
           </div>`;
       }
-      return `<div class="sm-wb-flashcard-box"><div style="display:flex;align-items:center;justify-content:center;"><span class="sm-wb-pill" style="background:#FFF1E2;border-color:#E86F24;color:#C4581A;">✦ Data Asset — feeds Exam & Quiz Game questions</span></div><div class="sm-wb-flash-top"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>Top 1/3 • Term / Definition</span><span>Front Prompt</span></div><input class="sm-wb-input" data-field="flash-term" value="${esc(content.term || '')}" style="font-size:16px;font-weight:700;"/></div><div class="sm-wb-flash-bottom"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>Bottom 2/3 • Explanation / Answer</span><span>Back Reference</span></div><textarea class="sm-wb-textarea" data-field="flash-expl" style="min-height:185px;font-size:13px;line-height:1.55;">${esc(content.explanation || '')}</textarea></div></div>`;
+      return `
+        <div class="sm-wb-flashcard-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span class="sm-wb-pill" style="background:#FFF1E2;border-color:#E86F24;color:#C4581A;">✦ ${esc(tr(SM, 'Flashcards (' + cards.length + ') — feeds Exam & Quiz Game', 'Thẻ ghi nhớ (' + cards.length + ') — dùng cho Kiểm tra & Đố vui'))}</span>
+            <button type="button" class="sm-wb-btn" data-action="wb-flash-add">+ ${esc(tr(SM, 'Add card', 'Thêm thẻ'))}</button>
+          </div>
+          ${cards.map((fc, idx) => `
+            <div class="sm-wb-panel" style="gap:8px;background:#FFFBF6;">
+              <div class="sm-wb-panel-label">
+                <span>${esc(tr(SM, 'Card #' + (idx + 1), 'Thẻ #' + (idx + 1)))}</span>
+                ${cards.length > 1 ? `<button type="button" class="sm-wb-btn ghost" data-wb-flash-del="${idx}" style="padding:2px 8px;font-size:11px;color:#B91C1C;">${esc(tr(SM, 'Delete', 'Xóa'))}</button>` : ''}
+              </div>
+              <input class="sm-wb-input" data-wb-flash-front="${idx}" value="${esc(fc.front || '')}" placeholder="${esc(tr(SM, 'Front / Term', 'Mặt trước / Thuật ngữ'))}" style="font-size:14px;font-weight:700;"/>
+              <textarea class="sm-wb-textarea" data-wb-flash-back="${idx}" placeholder="${esc(tr(SM, 'Back / Explanation', 'Mặt sau / Giải thích'))}" style="min-height:90px;font-size:13px;line-height:1.5;">${esc(fc.back || '')}</textarea>
+            </div>
+          `).join('')}
+        </div>`;
     }
     if (fmt === 'image') {
       // the uploaded picture itself (A03); the drawn sample is only for the offline demo
@@ -7716,22 +7777,50 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       });
     });
 
-    container.querySelectorAll('[data-wb-quiz-reveal]').forEach((btn) => btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const qid = btn.getAttribute('data-wb-quiz-reveal');
-      if (!qid) return;
-      localState.quizBoardRevealById[qid] = !localState.quizBoardRevealById[qid];
-      delete localState.nodeSizeById[qid];
-      SM.rerender();
-    }));
-    container.querySelectorAll('[data-flash-flip-btn]').forEach((btn) => btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const fid = btn.getAttribute('data-flash-flip-btn');
-      if (!fid) return;
-      localState.flashcardFlippedById[fid] = !localState.flashcardFlippedById[fid];
-      delete localState.nodeSizeById[fid];
-      SM.rerender();
-    }));
+    function bindWbNodeInteractive(rootEl) {
+      rootEl.querySelectorAll('[data-wb-quiz-reveal]').forEach((btn) => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const qid = btn.getAttribute('data-wb-quiz-reveal');
+        if (!qid) return;
+        localState.quizBoardRevealById[qid] = !localState.quizBoardRevealById[qid];
+        delete localState.nodeSizeById[qid];
+        if (!rerenderWbNodeBodyInPlace(qid)) SM.rerender();
+      }));
+      rootEl.querySelectorAll('[data-flash-flip-btn]').forEach((btn) => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const fid = btn.getAttribute('data-flash-flip-btn');
+        if (!fid) return;
+        localState.flashcardFlippedById[fid] = !localState.flashcardFlippedById[fid];
+        delete localState.nodeSizeById[fid];
+        if (!rerenderWbNodeBodyInPlace(fid)) SM.rerender();
+      }));
+      rootEl.querySelectorAll('[data-flash-step]').forEach((btn) => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const fid = btn.getAttribute('data-flash-step');
+        const dir = Number(btn.getAttribute('data-dir') || 0);
+        const targetAsset = fid ? book.assets.find((a) => a.id === fid) : null;
+        if (!targetAsset) return;
+        const cards = getWbFlashCards(targetAsset.content);
+        const nextIdx = Math.max(0, Math.min(cards.length - 1, Number(localState.flashcardIndexById[fid] || 0) + dir));
+        if (nextIdx === localState.flashcardIndexById[fid]) return;
+        localState.flashcardIndexById[fid] = nextIdx;
+        localState.flashcardFlippedById[fid] = false;
+        delete localState.nodeSizeById[fid];
+        if (!rerenderWbNodeBodyInPlace(fid)) SM.rerender();
+      }));
+    }
+
+    function rerenderWbNodeBodyInPlace(assetId) {
+      const nodeEl = container.querySelector('.sm-wb-node[data-node-id="' + assetId + '"]');
+      const bodyEl = nodeEl ? nodeEl.querySelector('.sm-wb-node-body') : null;
+      const targetAsset = book.assets.find((a) => a.id === assetId);
+      if (!bodyEl || !targetAsset) return false;
+      bodyEl.innerHTML = renderNodePreviewMarkup(targetAsset, SM);
+      bindWbNodeInteractive(bodyEl);
+      return true;
+    }
+
+    bindWbNodeInteractive(container);
     container.querySelectorAll('.sm-wb-node').forEach((nodeEl) => {
       const id = nodeEl.getAttribute('data-node-id'), asset = book.assets.find((a) => a.id === id); if (!asset) return;
       nodeEl.addEventListener('dragstart', (ev) => ev.preventDefault());
@@ -7814,8 +7903,35 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       });
       let suppressNodeClickUntil = 0;
       let flashFlipTimer = null;
+      let flashSwipeStart = null;
+      let flashJustSwiped = false;
+      nodeEl.addEventListener('pointerdown', (e) => {
+        const flashSide = e.target.closest('[data-flash-card]');
+        if (!flashSide || localState.linkMode) { flashSwipeStart = null; return; }
+        flashSwipeStart = { x: e.clientX, y: e.clientY };
+      }, true);
+      nodeEl.addEventListener('pointerup', (e) => {
+        if (!flashSwipeStart) return;
+        const s = flashSwipeStart;
+        flashSwipeStart = null;
+        const dx = e.clientX - s.x;
+        const dy = e.clientY - s.y;
+        if (Math.abs(dx) < 32 || Math.abs(dx) < Math.abs(dy)) return;
+        const cards = getWbFlashCards(asset.content);
+        if (cards.length <= 1) return;
+        flashJustSwiped = true;
+        setTimeout(() => { flashJustSwiped = false; }, 120);
+        const dir = dx < 0 ? 1 : -1;
+        const nextIdx = Math.max(0, Math.min(cards.length - 1, Number(localState.flashcardIndexById[id] || 0) + dir));
+        if (nextIdx !== localState.flashcardIndexById[id]) {
+          localState.flashcardIndexById[id] = nextIdx;
+          localState.flashcardFlippedById[id] = false;
+          delete localState.nodeSizeById[id];
+          if (!rerenderWbNodeBodyInPlace(id)) SM.rerender();
+        }
+      }, true);
       nodeEl.addEventListener('click', (e) => {
-        if (Date.now() < suppressNodeClickUntil) {
+        if (Date.now() < suppressNodeClickUntil || flashJustSwiped) {
           e.preventDefault();
           e.stopPropagation();
           return;
@@ -7826,7 +7942,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           flashFlipTimer = setTimeout(() => {
             localState.flashcardFlippedById[id] = !localState.flashcardFlippedById[id];
             delete localState.nodeSizeById[id];
-            SM.rerender();
+            if (!rerenderWbNodeBodyInPlace(id)) SM.rerender();
           }, 180);
         }
       }, true);
@@ -8241,8 +8357,51 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       });
       localState.comparisonGradesByAsset[asset.id] = result; SM.rerender();
     });
-    container.querySelector('[data-field="flash-term"]')?.addEventListener('input', (e) => { asset.content.term = e.target.value; });
-    container.querySelector('[data-field="flash-expl"]')?.addEventListener('input', (e) => { asset.content.explanation = e.target.value; });
+    function syncWbFlashCards(cards) {
+      asset.content._cards = cards;
+      asset.content._cardsEdited = true;
+      const first = cards[0] || { front: '', back: '' };
+      asset.content.front = first.front;
+      asset.content.term = first.front;
+      asset.content.back = first.back;
+      asset.content.explanation = first.back;
+    }
+    container.querySelectorAll('[data-action="wb-editor-fc-step"]').forEach((btn) => btn.addEventListener('click', () => {
+      const cards = getWbFlashCards(asset.content);
+      const dir = Number(btn.getAttribute('data-dir') || 0);
+      const nextIdx = Math.max(0, Math.min(cards.length - 1, Number(localState.flashcardIndexById[asset.id] || 0) + dir));
+      localState.flashcardIndexById[asset.id] = nextIdx;
+      SM.rerender();
+    }));
+    container.querySelector('[data-action="wb-flash-add"]')?.addEventListener('click', () => {
+      const cards = getWbFlashCards(asset.content);
+      cards.push({ front: '', back: '' });
+      syncWbFlashCards(cards);
+      SM.rerender();
+    });
+    container.querySelectorAll('[data-wb-flash-del]').forEach((btn) => btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-wb-flash-del'));
+      const cards = getWbFlashCards(asset.content);
+      if (cards.length <= 1) return;
+      cards.splice(idx, 1);
+      syncWbFlashCards(cards);
+      localState.flashcardIndexById[asset.id] = Math.max(0, Math.min(cards.length - 1, Number(localState.flashcardIndexById[asset.id] || 0)));
+      SM.rerender();
+    }));
+    container.querySelectorAll('[data-wb-flash-front]').forEach((inp) => inp.addEventListener('input', (e) => {
+      const idx = Number(inp.getAttribute('data-wb-flash-front'));
+      const cards = getWbFlashCards(asset.content);
+      if (!cards[idx]) cards[idx] = { front: '', back: '' };
+      cards[idx].front = e.target.value;
+      syncWbFlashCards(cards);
+    }));
+    container.querySelectorAll('[data-wb-flash-back]').forEach((ta) => ta.addEventListener('input', (e) => {
+      const idx = Number(ta.getAttribute('data-wb-flash-back'));
+      const cards = getWbFlashCards(asset.content);
+      if (!cards[idx]) cards[idx] = { front: '', back: '' };
+      cards[idx].back = e.target.value;
+      syncWbFlashCards(cards);
+    }));
     container.querySelector('[data-field="img-ocr"]')?.addEventListener('input', (e) => { asset.content.ocrText = e.target.value; });
     container.querySelector('[data-action="ocr-run"]')?.addEventListener('click', () => { SM.notify('A03 Local OCR completed.', 'success'); SM.rerender(); });
     container.querySelector('[data-action="ocr-toggle-sim"]')?.addEventListener('click', () => { localState.ocrLowConfidenceSim[asset.id] = !localState.ocrLowConfidenceSim[asset.id]; SM.rerender(); });
@@ -11361,7 +11520,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
     /* Sidebar — minimal & airy outline */
     .lm-sidebar {
-      width: 240px;
+      width: 264px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
@@ -11760,12 +11919,14 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .lm-unit-actions {
       display: inline-flex;
       align-items: center;
-      gap: 2px;
+      gap: 0;
       flex-shrink: 0;
     }
     .lm-unit-icon-btn {
-      width: 20px;
+      width: 0;
       height: 20px;
+      margin-left: 0;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -11775,8 +11936,24 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       color: #825D42;
       cursor: pointer;
       padding: 0;
-      opacity: 0.72;
-      transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+      opacity: 0;
+      pointer-events: none;
+      transition: width 0.14s ease, margin-left 0.14s ease, background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+    }
+    .lm-unit-head:hover .lm-unit-icon-btn,
+    .lm-unit-head:focus-within .lm-unit-icon-btn {
+      width: 20px;
+      margin-left: 2px;
+      opacity: 0.78;
+      pointer-events: auto;
+    }
+    @media (hover: none) {
+      .lm-unit-icon-btn {
+        width: 20px;
+        margin-left: 2px;
+        opacity: 0.78;
+        pointer-events: auto;
+      }
     }
     .lm-unit-icon-btn:hover {
       background: #E7D5C1;
@@ -11853,7 +12030,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
     .lm-lesson-item.active {
       background: #FFF1E2;
-      border-color: #ECC49B;
+      border-color: transparent;
+      box-shadow: inset 3px 0 0 #E86F24;
     }
     .lm-lesson-check {
       width: 16px;
@@ -11890,8 +12068,22 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       align-items: center;
       flex-wrap: wrap;
       gap: 5px;
-      font-size: 10px;
+      font-size: 10.5px;
       color: #825D42;
+    }
+    .lm-lesson-sub .lm-badge-sage,
+    .lm-lesson-sub .lm-badge-amber,
+    .lm-lesson-sub .lm-badge-terra,
+    .lm-lesson-sub .lm-badge-rust {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 0;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .lm-lesson-sub-sep {
+      opacity: 0.55;
     }
 
     .lm-lesson-row-wrap {
@@ -11900,34 +12092,194 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       gap: 3px;
     }
     .lm-lesson-row {
+      position: relative;
       display: flex;
       align-items: center;
+      gap: 0;
+    }
+    .lm-lesson-row[draggable="true"] {
+      cursor: grab;
+    }
+    .lm-lesson-row.dragging {
+      opacity: 0.45;
+      cursor: grabbing;
+    }
+    .lm-lesson-row.drag-over-before::before,
+    .lm-lesson-row.drag-over-after::after {
+      content: '';
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      height: 2px;
+      border-radius: 2px;
+      background: #E86F24;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .lm-lesson-row.drag-over-before::before {
+      top: -2px;
+    }
+    .lm-lesson-row.drag-over-after::after {
+      bottom: -2px;
+    }
+    .lm-lesson-list.drag-over-empty {
+      background: #FFF1E2;
+      outline: 1.5px dashed #E86F24;
+      outline-offset: -3px;
+      border-radius: 8px;
+    }
+    .lm-lesson-row.drag-over-card {
+      background: #FFF1E2;
+      outline: 1.5px solid #E86F24;
+      border-radius: 8px;
+    }
+    .lm-card-slot {
+      position: relative;
+    }
+    .lm-card-controls {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
       gap: 3px;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .lm-card-slot:hover .lm-card-controls,
+    .lm-card-slot:focus-within .lm-card-controls {
+      opacity: 1;
+    }
+    .lm-card-move-btn {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      border: 1px solid #DBC2A8;
+      background: rgba(255, 251, 246, 0.94);
+      color: #825D42;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+    }
+    .lm-card-move-btn:hover:not(:disabled) {
+      border-color: #C4581A;
+      color: #C4581A;
+      background: #FFF1E2;
+    }
+    .lm-card-move-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .lm-card-grip {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      border: 1px solid #DBC2A8;
+      background: rgba(255, 251, 246, 0.94);
+      color: #825D42;
+      font-size: 11px;
+      line-height: 1;
+      cursor: grab;
+      user-select: none;
+      transition: border-color 0.12s ease, color 0.12s ease;
+    }
+    .lm-card-grip:hover {
+      border-color: #C4581A;
+      color: #C4581A;
+    }
+    @media (hover: none) {
+      .lm-card-controls {
+        opacity: 0.85;
+      }
+    }
+    .lm-book-flow.is-dragging-card .lm-card-slot {
+      max-height: 46px;
+      overflow: hidden;
+      border-radius: 10px;
+      background: #FAF3EA;
+      border: 1px dashed #DBC2A8;
+      padding: 6px 10px;
+    }
+    .lm-book-flow.is-dragging-card .lm-card-slot > :not(.lm-card-controls) {
+      pointer-events: none;
+    }
+    .lm-card-slot.dragging {
+      opacity: 0.45;
+    }
+    .lm-card-slot.drag-over-before,
+    .lm-card-slot.drag-over-after {
+      outline: 1.5px dashed rgba(232, 111, 36, 0.55);
+      outline-offset: 2px;
+      border-radius: 12px;
+    }
+    .lm-card-slot.drag-over-before::before,
+    .lm-card-slot.drag-over-after::after {
+      content: '';
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      height: 3.5px;
+      border-radius: 3px;
+      background: #E86F24;
+      box-shadow: 0 0 6px rgba(232, 111, 36, 0.45);
+      pointer-events: none;
+      z-index: 4;
+    }
+    .lm-card-slot.drag-over-before::before {
+      top: -9px;
+    }
+    .lm-card-slot.drag-over-after::after {
+      bottom: -9px;
     }
     .lm-lesson-row .lm-lesson-item {
       flex: 1;
       min-width: 0;
     }
     .lm-lesson-move-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
       width: 22px;
-      height: 24px;
-      flex-shrink: 0;
+      height: 22px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       border-radius: 6px;
-      border: 1px solid transparent;
-      background: transparent;
+      border: 1px solid #E5D4C1;
+      background: #FFFBF6;
+      box-shadow: 0 1px 3px rgba(73, 37, 16, 0.08);
       color: #8A6A4E;
       cursor: pointer;
-      opacity: 0.6;
+      opacity: 0;
+      pointer-events: none;
       padding: 0;
-      transition: all 0.12s ease;
+      transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
     }
     .lm-lesson-row:hover .lm-lesson-move-btn,
+    .lm-lesson-row:focus-within .lm-lesson-move-btn,
     .lm-lesson-move-btn:focus-visible,
     .lm-lesson-move-btn.active {
       opacity: 1;
+      pointer-events: auto;
+    }
+    @media (hover: none) {
+      .lm-lesson-row .lm-lesson-item {
+        padding-right: 30px;
+      }
+      .lm-lesson-move-btn {
+        opacity: 0.78;
+        pointer-events: auto;
+      }
     }
     .lm-lesson-move-btn:hover,
     .lm-lesson-move-btn.active {
@@ -12033,23 +12385,28 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      margin: 2px 6px 6px 6px;
-      padding: 6px 9px;
-      border-radius: 8px;
-      background: #FFFBF6;
-      border: 1px dashed #DBC2A8;
+      margin: 0;
+      padding: 7px 10px;
+      border-radius: 0;
+      background: rgba(255, 251, 246, 0.55);
+      border: none;
+      border-top: 1px solid #EAD9C6;
       color: #6B4226;
       font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
-      width: calc(100% - 12px);
-      transition: all 0.12s ease;
+      width: 100%;
+      transition: background 0.12s ease, color 0.12s ease;
     }
     .lm-unit-quiz-btn:hover, .lm-unit-quiz-btn.active {
       background: #FFF1E2;
-      border-style: solid;
-      border-color: #E86F24;
       color: #C4581A;
+    }
+    .lm-unit-quiz-hint {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #C4581A;
+      white-space: nowrap;
     }
 
     /* Lecture-level tools */
@@ -12177,17 +12534,20 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: #FFF1E2;
-      color: #C4581A;
-      border: 1px solid #ECC49B;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: #FFFBF6;
+      color: #B44D12;
+      border: 1px solid #D97736;
       cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
     .lm-open-book-btn:hover {
-      background: #FDE5CC;
+      background: #FFF1E2;
+      border-color: #9A3B08;
+      color: #9A3B08;
     }
     .lm-ai-menu-wrap {
       position: relative;
@@ -12301,6 +12661,301 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
     .lm-article > *:first-child {
       margin-top: 0;
+    }
+
+    /* Dedicated non-text Book card blocks inside Lecture Reader */
+    .lm-book-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .lm-asset-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #FFFBF6;
+      border: 1px solid #DBC2A8;
+    }
+    .lm-asset-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .lm-asset-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #492510;
+      margin: 0;
+    }
+    .lm-card-slot .lm-asset-head {
+      padding-right: 84px;
+      flex-wrap: wrap;
+    }
+    .lm-fc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 8px;
+    }
+    .lm-fc-card {
+      position: relative;
+      text-align: center;
+      padding: 24px 14px 16px;
+      min-height: 92px;
+      border-radius: 10px;
+      border: 1px solid #DBC2A8;
+      background: #FAF3EA;
+      color: #492510;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+    }
+    .lm-fc-card:hover {
+      border-color: #C4581A;
+    }
+    .lm-fc-card:active {
+      transform: scale(0.985);
+    }
+    .lm-fc-card.flipped {
+      background: #FFF1E2;
+      border-color: #E86F24;
+    }
+    .lm-fc-tag {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #825D42;
+      opacity: 0.78;
+      pointer-events: none;
+    }
+    .lm-fc-card.flipped .lm-fc-tag,
+    .lm-fc-deck-card.flipped .lm-fc-tag {
+      color: #C4581A;
+      opacity: 0.9;
+    }
+    .lm-fc-body {
+      font-size: 13px;
+      line-height: 1.45;
+      font-weight: 500;
+    }
+    .lm-fc-deck-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .lm-fc-deck-stage {
+      touch-action: pan-y;
+      user-select: none;
+    }
+    .lm-fc-deck-card {
+      position: relative;
+      width: 100%;
+      min-height: 150px;
+      padding: 28px 18px 20px;
+      border-radius: 12px;
+      border: 1.5px solid #DBC2A8;
+      background: #FAF3EA;
+      color: #492510;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 8px;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+    }
+    .lm-fc-deck-card:hover {
+      border-color: #C4581A;
+    }
+    .lm-fc-deck-card.flipped {
+      background: #FFF1E2;
+      border-color: #E86F24;
+    }
+    .lm-fc-deck-card .lm-fc-body {
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+    .lm-fc-deck-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .lm-fc-deck-counter {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #825D42;
+    }
+    .lm-cmp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    .lm-cmp-col {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: #FAF3EA;
+      border: 1px solid #DBC2A8;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lm-cmp-col.ref {
+      background: #FFF1E2;
+      border-color: #ECC49B;
+    }
+    .lm-cmp-col-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #492510;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .lm-cmp-col ul {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+      color: #3D1F0E;
+      line-height: 1.45;
+    }
+    .lm-cmp-col img,
+    .lm-img-wrap img {
+      max-width: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      margin: 0 auto;
+      border-radius: 8px;
+      border: 1px solid #EAD9C6;
+      display: block;
+    }
+    .lm-img-wrap img {
+      max-height: 60vh;
+    }
+    .lm-cmp-col img {
+      max-height: 220px;
+    }
+    .lm-bq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .lm-bq-item {
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: #FAF3EA;
+      border: 1px solid #EAD9C6;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lm-bq-q {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #492510;
+      line-height: 1.45;
+    }
+    .lm-bq-ans {
+      padding: 6px 9px;
+      border-radius: 7px;
+      background: #EBF7EE;
+      border: 1px solid #B7E0C4;
+      color: #1F5B38;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .lm-video-frame {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 9px;
+      overflow: hidden;
+      border: 1px solid #DBC2A8;
+      background: #1C110A;
+    }
+    .lm-video-frame iframe,
+    .lm-video-frame video {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+    .lm-links-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .lm-link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #FAF3EA;
+      border: 1px solid #DBC2A8;
+      text-decoration: none;
+      color: #492510;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .lm-link-card:hover {
+      background: #FFF1E2;
+      border-color: #C4581A;
+    }
+    .lm-link-card-title {
+      font-size: 12px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .lm-link-card-dom {
+      font-size: 10.5px;
+      color: #825D42;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .lm-file-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 0;
+      background: transparent;
+      flex-wrap: wrap;
+    }
+      border: 1px solid #DBC2A8;
+      flex-wrap: wrap;
+    }
+    .lm-file-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .lm-file-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #492510;
+      word-break: break-word;
+    }
+    .lm-file-sub {
+      font-size: 11px;
+      color: #825D42;
     }
     .lm-md-p {
       margin: 0;
@@ -12469,13 +13124,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .lm-md-code .hljs-addition { color: #99C794; background: rgba(153, 199, 148, 0.14); }
     .lm-md-code .hljs-deletion { color: #EC5F67; background: rgba(236, 95, 103, 0.14); }
     .lm-md-inline-code {
-      background: #F1E5D6;
-      color: #8A3A10;
-      padding: 1px 6px;
-      border-radius: 5px;
-      border: 1px solid #E5D4C1;
+      background: rgba(138, 58, 16, 0.08);
+      border: none;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #7C330D;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12.2px;
+      font-size: 0.92em;
+      font-weight: 500;
+      white-space: nowrap;
     }
     .lm-md-math-block {
       display: block;
@@ -12861,7 +13518,24 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .lm-mq-scope {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .lm-mq-scope-label {
+      font-size: 11.5px;
+      color: #825D42;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
     }
     .lm-mq-select {
       flex: 1;
@@ -13079,6 +13753,48 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .lm-mq-fb.ok { background: #EBF7EE; color: #1F5B38; border: 1px solid #B7E0C4; }
     .lm-mq-fb.bad { background: #FEE2E2; color: #991B1B; border: 1px solid #F5B5B5; }
     .lm-mq-fb.skip { background: #F2E7D9; color: #6B4226; border: 1px solid #DBC2A8; }
+    .lm-mq-fb-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .lm-mq-fb-exp {
+      margin-top: 4px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #492510;
+    }
+    .lm-mq-src-btn {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.55);
+      color: currentColor;
+      opacity: 0.78;
+      cursor: pointer;
+      padding: 0;
+      transition: opacity 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+    .lm-mq-src-btn:hover,
+    .lm-mq-src-btn.active {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.9);
+      border-color: rgba(130, 93, 66, 0.35);
+    }
+    .lm-mq-src-box {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px dashed rgba(130, 93, 66, 0.28);
+      font-size: 10.5px;
+      color: #6B4226;
+      opacity: 0.9;
+    }
     .lm-mq-foot {
       display: flex;
       align-items: center;
@@ -13571,15 +14287,18 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     quizState: {},   // { [unitId]: { answers: {}, certainty: {}, submitted: false, score: 0, total: 0 } }
     cramState: {},   // { [lectureId]: { examTarget: '', idx: 0, answers: {}, certainty: {}, revealed: {}, finished: false } }
     celebratedUnits: {},
+    bookCardReveal: {},
+    fcView: {},
     rightPanelOpen: false,
     rightTab: 'notes', // 'notes'
     miniQuiz: {
-      pool: 'lecture', // 'lecture' | 'all' | <bookId>
+      pool: 'lesson', // 'lesson' | 'unit'
       idx: 0,
       selectedOpt: null,
       selectedTf: [],
       certainty: 'sure', // 'sure' | 'unsure' | 'idk'
       revealed: false,
+      showSource: false,
       combo: 0,
       stars: 0,
       answered: [],
@@ -14807,13 +15526,14 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         }).join('');
         return `
           <div class="lm-lesson-row-wrap">
-            <div class="lm-lesson-row">
+            <div class="lm-lesson-row" draggable="true" data-drag-lesson="${esc(ls.id)}" data-drag-unit="${esc(u.id)}">
               <button type="button" class="lm-lesson-item ${isActive ? 'active' : ''}" data-action="select-lesson" data-unit-id="${esc(u.id)}" data-lesson-id="${esc(ls.id)}">
                 <span class="lm-lesson-check ${ls.done ? 'done' : ''}">${ls.done ? ICONS.check : ''}</span>
                 <span class="lm-lesson-info">
                   <span class="lm-lesson-name">${esc(ls.title)}</span>
                   <span class="lm-lesson-sub">
                     <span class="${badge.cls}">${esc(badge.short)}</span>
+                    <span class="lm-lesson-sub-sep">·</span>
                     <span>~${esc(ls.estMin || 15)}m</span>
                   </span>
                 </span>
@@ -14876,18 +15596,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             </div>
           </div>
           ${collapsed ? '' : `
-            <div class="lm-lesson-list">
-              ${lessonsHtml || `<div style="font-size:11px;color:#8A6A4E;padding:6px 8px;">${esc(t(SM, 'Empty group — use ⇄ on any lesson to move it here.', 'Nhóm trống — bấm ⇄ ở bài học để chuyển vào đây.'))}</div>`}
+            <div class="lm-lesson-list" data-drop-unit="${esc(u.id)}">
+              ${lessonsHtml || `<div style="font-size:11px;color:#8A6A4E;padding:6px 8px;">${esc(t(SM, 'Empty group — drag a lesson here or use ⇄.', 'Nhóm trống — kéo bài học vào đây hoặc bấm ⇄.'))}</div>`}
             </div>
-            ${uTotal > 0 ? `
-              <button type="button" class="lm-unit-quiz-btn ${quizActive ? 'active' : ''}" data-action="open-quiz" data-unit-id="${esc(u.id)}">
-                <span style="display:inline-flex;align-items:center;gap:6px;">
-                  ${ICONS.quiz}
-                  <span>${esc(t(SM, 'Unit Quiz', 'Kiểm tra Unit'))}</span>
-                </span>
-                <span class="${(qState && qState.submitted) ? 'lm-badge-sage' : 'lm-badge-terra'}">${esc(quizBadgeText)}</span>
-              </button>
-            ` : ''}
           `}
         </div>
       `;
@@ -14939,6 +15650,298 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         </div>
       </aside>
     `;
+  }
+
+  function formatLmBytes(bytes) {
+    var n = Number(bytes);
+    if (!isFinite(n) || n <= 0) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1).replace(/\.0$/, '') + ' KB';
+    return (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, '') + ' MB';
+  }
+
+  function parseLmVideoEmbed(url) {
+    var raw = String(url || '').trim();
+    if (!raw) return null;
+    try {
+      var u = new URL(raw);
+      var host = u.hostname.replace(/^www\./, '');
+      if (host === 'youtu.be') {
+        var id = u.pathname.replace(/^\/+/, '').split('/')[0];
+        if (id) return { kind: 'iframe', src: 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) };
+      }
+      if (host === 'youtube.com' || host === 'm.youtube.com') {
+        var v = u.searchParams.get('v');
+        if (!v && u.pathname.indexOf('/embed/') === 0) v = u.pathname.split('/')[2];
+        if (!v && u.pathname.indexOf('/shorts/') === 0) v = u.pathname.split('/')[2];
+        if (v) return { kind: 'iframe', src: 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v) };
+      }
+      if (host === 'vimeo.com') {
+        var vid = u.pathname.replace(/^\/+/, '').split('/')[0];
+        if (/^\d+$/.test(vid)) return { kind: 'iframe', src: 'https://player.vimeo.com/video/' + vid };
+      }
+    } catch (_e) {}
+    return null;
+  }
+
+  function renderBookAssetBlock(SM, asset, showTitle) {
+    var c = (asset && asset.content) || {};
+    var fmt = asset && asset.format;
+    var aid = String((asset && asset.id) || 'a');
+    var rev = ui.bookCardReveal || {};
+    var headHtml = showTitle && asset.title
+      ? `<div class="lm-asset-head"><h3 class="lm-asset-title">${esc(asset.title)}</h3></div>`
+      : '';
+
+    if (fmt === 'flashcard') {
+      var rawCards = Array.isArray(c._cards) ? c._cards : (Array.isArray(c.cards) ? c.cards : ((c.front || c.back) ? [{ front: c.front, back: c.back }] : []));
+      var cards = rawCards.filter(function (x) { return x && (x.front || x.back); });
+      if (!cards.length) return '';
+      if (!ui.fcView[aid]) ui.fcView[aid] = { mode: 'grid', idx: 0 };
+      var fv = ui.fcView[aid];
+      var fcMode = fv.mode === 'deck' ? 'deck' : 'grid';
+      var curIdx = Math.max(0, Math.min(cards.length - 1, Number(fv.idx || 0)));
+      fv.idx = curIdx;
+      var allFlipped = cards.every(function (_, idx) { return !!rev[aid + ':fc:' + idx]; });
+      var headControls = `
+        <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          ${fcMode === 'grid' ? `
+            <button type="button" class="lm-link-btn" data-action="toggle-fc-all" data-asset-id="${esc(aid)}" data-count="${cards.length}">
+              ${esc(allFlipped ? t(SM, 'Hide all', 'Ẩn tất cả') : t(SM, 'Flip all', 'Lật tất cả'))}
+            </button>
+          ` : ''}
+          <div class="lm-seg" role="tablist" aria-label="${esc(t(SM, 'Flashcard view', 'Chế độ thẻ'))}">
+            <button type="button" class="lm-seg-btn ${fcMode === 'grid' ? 'active' : ''}" data-action="fc-mode" data-asset-id="${esc(aid)}" data-fc-mode="grid">${esc(t(SM, 'Grid', 'Lưới'))}</button>
+            <button type="button" class="lm-seg-btn ${fcMode === 'deck' ? 'active' : ''}" data-action="fc-mode" data-asset-id="${esc(aid)}" data-fc-mode="deck">${esc(t(SM, 'Deck', 'Từng thẻ'))}</button>
+          </div>
+        </div>
+      `;
+      var bodyHtml = '';
+      if (fcMode === 'deck') {
+        var dCard = cards[curIdx];
+        var dFlipped = !!rev[aid + ':fc:' + curIdx];
+        bodyHtml = `
+          <div class="lm-fc-deck-wrap">
+            <div class="lm-fc-deck-stage" data-fc-swipe="${esc(aid)}" data-count="${cards.length}">
+              <button type="button" class="lm-fc-deck-card ${dFlipped ? 'flipped' : ''}" data-action="toggle-fc-card" data-asset-id="${esc(aid)}" data-idx="${curIdx}">
+                <span class="lm-fc-tag">${esc(dFlipped ? t(SM, 'Back', 'Mặt sau') : t(SM, 'Front', 'Mặt trước'))}</span>
+                <span class="lm-fc-body">${renderRichMd(dFlipped ? (dCard.back || '') : (dCard.front || ''), SM)}</span>
+              </button>
+            </div>
+            <div class="lm-fc-deck-nav">
+              <button type="button" class="lm-btn-ghost" data-action="fc-step" data-asset-id="${esc(aid)}" data-dir="-1" data-count="${cards.length}" ${curIdx === 0 ? 'disabled' : ''}>
+                ← ${esc(t(SM, 'Prev', 'Trước'))}
+              </button>
+              <span class="lm-fc-deck-counter">${curIdx + 1} / ${cards.length}</span>
+              <button type="button" class="lm-btn-ghost" data-action="fc-step" data-asset-id="${esc(aid)}" data-dir="1" data-count="${cards.length}" ${curIdx >= cards.length - 1 ? 'disabled' : ''}>
+                ${esc(t(SM, 'Next', 'Sau'))} →
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="lm-fc-grid">
+            ${cards.map(function (card, idx) {
+              var flipped = !!rev[aid + ':fc:' + idx];
+              return `
+                <button type="button" class="lm-fc-card ${flipped ? 'flipped' : ''}" data-action="toggle-fc-card" data-asset-id="${esc(aid)}" data-idx="${idx}">
+                  <span class="lm-fc-tag">${esc(flipped ? t(SM, 'Back', 'Mặt sau') : t(SM, 'Front', 'Mặt trước'))}</span>
+                  <span class="lm-fc-body">${renderRichMd(flipped ? (card.back || '') : (card.front || ''), SM)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+      return `
+        <div class="lm-asset-block" data-asset-block="${esc(aid)}">
+          <div class="lm-asset-head">
+            <h3 class="lm-asset-title">${esc((showTitle && asset.title) ? asset.title : t(SM, 'Flashcards', 'Thẻ ghi nhớ'))} (${cards.length})</h3>
+            ${headControls}
+          </div>
+          ${bodyHtml}
+        </div>
+      `;
+    }
+
+    if (fmt === 'comparison') {
+      var panels = (Array.isArray(c.panels) ? c.panels : []).filter(function (p) { return p && (p.title || (p.details && p.details.length)); });
+      if (!panels.length) return '';
+      var refIdx = typeof c.reference_panel === 'number' ? c.reference_panel : (typeof c.referencePanel === 'number' ? c.referencePanel : null);
+      return `
+        <div class="lm-asset-block">
+          ${headHtml}
+          <div class="lm-cmp-grid">
+            ${panels.map(function (p, idx) {
+              var imgId = p._fileId || p.image_file_id || p.imageFileId;
+              var isRef = refIdx === idx;
+              var detailList = Array.isArray(p.details)
+                ? p.details
+                : String(p.details || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+              return `
+                <div class="lm-cmp-col ${isRef ? 'ref' : ''}">
+                  <div class="lm-cmp-col-title">
+                    <span>${esc(p.title || ('#' + (idx + 1)))}</span>
+                    ${isRef ? `<span class="lm-badge-terra">${esc(t(SM, 'Reference', 'Chuẩn'))}</span>` : ''}
+                  </div>
+                  ${imgId ? `<img src="/api/v1/files/${encodeURIComponent(imgId)}/download?inline=true" alt="${esc(p.title || '')}" loading="lazy" />` : ''}
+                  ${detailList.length ? `
+                    <ul>${detailList.map(function (d) { return `<li>${renderRichMd(d, SM)}</li>`; }).join('')}</ul>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    if (fmt === 'quiz') {
+      var items = (Array.isArray(c.items) ? c.items : []).filter(function (it) { return it && it.question; });
+      if (!items.length) return '';
+      return `
+        <div class="lm-asset-block" data-asset-block="${esc(aid)}">
+          ${headHtml}
+          <div class="lm-bq-list">
+            ${items.map(function (it, idx) {
+              var shown = !!rev[aid + ':qz:' + idx];
+              return `
+                <div class="lm-bq-item">
+                  <div class="lm-bq-q">${idx + 1}. ${renderRichMd(it.question, SM)}</div>
+                  ${it.answer ? `
+                    <div>
+                      <button type="button" class="lm-link-btn" data-action="toggle-bq-ans" data-asset-id="${esc(aid)}" data-idx="${idx}">
+                        ${esc(shown ? t(SM, 'Hide answer', 'Ẩn đáp án') : t(SM, 'Show answer', 'Hiện đáp án'))}
+                      </button>
+                    </div>
+                    ${shown ? `<div class="lm-bq-ans"><strong>${esc(t(SM, 'Answer:', 'Đáp án:'))}</strong> ${renderRichMd(it.answer, SM)}</div>` : ''}
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    if (fmt === 'image') {
+      var imgFid = c.file_id || c._fileId;
+      var ocrParts = [c.ocr_text || c.ocrText].concat(c.diagram_lines || c.diagramLines || []).map(function (s) { return String(s || '').trim(); }).filter(Boolean);
+      if (!imgFid && !ocrParts.length) return '';
+      return `
+        <div class="lm-asset-block lm-img-wrap">
+          ${headHtml}
+          ${imgFid ? `<img src="/api/v1/files/${encodeURIComponent(imgFid)}/download?inline=true" alt="${esc(asset.title || 'Image')}" loading="lazy" />` : ''}
+          ${ocrParts.length ? `
+            <details class="lm-sources-details" style="margin-top:4px;">
+              <summary>${esc(t(SM, 'Recognized text (OCR)', 'Chữ nhận diện từ ảnh (OCR)'))}</summary>
+              <div style="margin-top:6px;font-size:12px;color:#492510;white-space:pre-line;">${esc(ocrParts.join('\n'))}</div>
+            </details>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    if (fmt === 'video') {
+      var vidFid = c.file_id || c._fileId;
+      var vUrl = c.url ? String(c.url).trim() : '';
+      var durMin = c.durationMin ? Number(c.durationMin) : ((c.duration_s || c.durationS) ? Math.max(1, Math.round(Number(c.duration_s || c.durationS) / 60)) : 0);
+      var emb = vidFid
+        ? { kind: 'video', src: '/api/v1/files/' + encodeURIComponent(vidFid) + '/download' }
+        : parseLmVideoEmbed(vUrl);
+      if (!emb && !vUrl) return '';
+      return `
+        <div class="lm-asset-block">
+          <div class="lm-asset-head">
+            <h3 class="lm-asset-title">${esc((showTitle && asset.title) ? asset.title : 'Video')}</h3>
+            ${durMin ? `<span class="lm-meta-pill">${esc(durMin)}m</span>` : ''}
+          </div>
+          ${emb && emb.kind === 'iframe' ? `
+            <div class="lm-video-frame"><iframe src="${esc(emb.src)}" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+          ` : emb && emb.kind === 'video' ? `
+            <div class="lm-video-frame"><video controls preload="metadata" src="${esc(emb.src)}"></video></div>
+          ` : `
+            <a class="lm-link-card" href="${esc(vUrl)}" target="_blank" rel="noopener noreferrer">
+              <span class="lm-link-card-title">${esc(vUrl)}</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          `}
+        </div>
+      `;
+    }
+
+    if (fmt === 'links') {
+      var links = (Array.isArray(c.links) ? c.links : (Array.isArray(c.items) ? c.items : [])).filter(function (l) { return l && (l.title || l.url); });
+      if (!links.length) return '';
+      return `
+        <div class="lm-asset-block">
+          ${headHtml}
+          <div class="lm-links-grid">
+            ${links.map(function (l) {
+              var dom = '';
+              try { dom = new URL(l.url).hostname.replace(/^www\./, ''); } catch (_e) { dom = l.url || ''; }
+              return `
+                <a class="lm-link-card" href="${esc(l.url || '#')}" target="_blank" rel="noopener noreferrer">
+                  <span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;">
+                    <span class="lm-link-card-title">${esc(l.title || dom)}</span>
+                    ${dom ? `<span class="lm-link-card-dom">${esc(dom)}</span>` : ''}
+                  </span>
+                  <span aria-hidden="true" style="color:#C4581A;font-weight:700;">↗</span>
+                </a>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    if (fmt === 'file') {
+      var fileFid = c.file_id || c._fileId;
+      var rawFname = c.fileName || c.filename || '';
+      var fname = rawFname || asset.title || t(SM, 'Attachment', 'Tệp đính kèm');
+      var ftype = (c.fileType || c.file_type || '').toUpperCase();
+      var fsize = formatLmBytes(c.sizeBytes != null ? c.sizeBytes : c.size_bytes);
+      var fdesc = c.description || '';
+      var dlUrl = fileFid ? ('/api/v1/files/' + encodeURIComponent(fileFid) + '/download') : '';
+      var inlineUrl = dlUrl ? (dlUrl + '?inline=true') : '';
+      var showFileNameRow = rawFname && (!showTitle || rawFname !== asset.title);
+      var selBook = resolveSelection(SM);
+      var curLec = selBook && selBook.lecture;
+      var curLs = selBook && selBook.lesson;
+      var fileBookId = (curLs && curLs.sourceBookId) || (curLec && curLec.bookIds && curLec.bookIds[0]) || '';
+      return `
+        <div class="lm-asset-block">
+          ${headHtml}
+          <div class="lm-file-card">
+            <div class="lm-file-meta">
+              ${showFileNameRow ? `<div class="lm-file-name">${esc(rawFname)}</div>` : ''}
+              ${(ftype || fsize) ? `<div class="lm-file-sub"><span class="lm-badge-terra" style="margin-right:4px;">${esc(ftype || 'FILE')}</span>${fsize ? esc(fsize) : ''}</div>` : ''}
+              ${fdesc ? `<div style="font-size:12px;color:#3D1F0E;margin-top:2px;">${renderRichMd(fdesc, SM)}</div>` : ''}
+            </div>
+            <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              ${dlUrl ? `
+                <a class="lm-btn-ghost" href="${esc(inlineUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;padding:5px 10px;">
+                  ${esc(t(SM, 'Preview', 'Xem nhanh'))}
+                </a>
+                <a class="lm-btn-soft" href="${esc(dlUrl)}" target="_blank" rel="noopener noreferrer" download="${esc(fname)}" style="text-decoration:none;">
+                  ${esc(t(SM, 'Download', 'Tải xuống'))}
+                </a>
+              ` : `
+                <span class="lm-badge-amber">${esc(t(SM, 'No file attached', 'Chưa đính kèm tệp'))}</span>
+                ${fileBookId ? `
+                  <button type="button" class="lm-btn-soft" data-action="open-book" data-book-id="${esc(fileBookId)}" style="padding:4px 9px;font-size:11px;">
+                    ${esc(t(SM, 'Attach in Book ↗', 'Gắn tệp bên Sổ ↗'))}
+                  </button>
+                ` : ''}
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return '';
   }
 
   function renderLessonReader(SM, lecture, unit, lesson) {
@@ -15025,6 +16028,40 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           ${renderMarkdownDoc(String(lesson.contentMarkdown), highlights, SM)}
         </article>
       `;
+    } else if (Array.isArray(lesson.bookAssets) && lesson.bookAssets.length > 0) {
+      var showAssetTitles = lesson.bookAssets.length > 1;
+      var blocksHtml = lesson.bookAssets.map(function (ba, baIdx) {
+        if (!ba) return '';
+        var inner = '';
+        if (ba.format === 'text') {
+          var md = (ba.content && ba.content.markdown) ? String(ba.content.markdown).trim() : '';
+          if (!md) return '';
+          var headingPrefix = (showAssetTitles && ba.title && !/^\s*#{1,4}\s+/.test(md)) ? ('### ' + ba.title + '\n\n') : '';
+          inner = `<article class="lm-article" data-role="lesson-content">${renderMarkdownDoc(headingPrefix + md, highlights, SM)}</article>`;
+        } else {
+          inner = renderBookAssetBlock(SM, ba, showAssetTitles);
+        }
+        if (!inner) return '';
+        var gripTitle = esc(t(SM, 'Drag to reorder or drop onto another lesson', 'Kéo để đổi vị trí hoặc thả sang bài học khác'));
+        return `
+          <div class="lm-card-slot" data-card-asset="${esc(ba.id)}" data-card-lesson="${esc(lesson.id)}">
+            <div class="lm-card-controls">
+              ${lesson.bookAssets.length > 1 ? `
+                <button type="button" class="lm-card-move-btn" data-action="move-card-dir" data-card-asset="${esc(ba.id)}" data-card-lesson="${esc(lesson.id)}" data-dir="up" ${baIdx === 0 ? 'disabled' : ''} title="${esc(t(SM, 'Move card up', 'Đẩy thẻ lên'))}" aria-label="${esc(t(SM, 'Move card up', 'Đẩy thẻ lên'))}">↑</button>
+                <button type="button" class="lm-card-move-btn" data-action="move-card-dir" data-card-asset="${esc(ba.id)}" data-card-lesson="${esc(lesson.id)}" data-dir="down" ${baIdx === lesson.bookAssets.length - 1 ? 'disabled' : ''} title="${esc(t(SM, 'Move card down', 'Đẩy thẻ xuống'))}" aria-label="${esc(t(SM, 'Move card down', 'Đẩy thẻ xuống'))}">↓</button>
+              ` : ''}
+              <span class="lm-card-grip" draggable="true" data-drag-card="${esc(ba.id)}" data-drag-card-lesson="${esc(lesson.id)}" title="${gripTitle}" aria-label="${gripTitle}">⋮⋮</span>
+            </div>
+            ${inner}
+          </div>
+        `;
+      }).filter(Boolean).join('');
+      if (blocksHtml) {
+        bodyContentHtml = `
+          <div class="lm-sel-hint">${ICONS.spark} <span>${esc(t(SM, 'Showing content from your Book. Highlight any text to ask AI, or use AI Options above.', 'Đang hiển thị nội dung từ Sổ. Bôi đen chữ để hỏi AI hoặc bấm Tùy chọn AI ở trên.'))}</span></div>
+          <div class="lm-book-flow">${blocksHtml}</div>
+        `;
+      }
     } else if (bookMd) {
       bodyContentHtml = `
         <div class="lm-sel-hint">${ICONS.spark} <span>${esc(t(SM, 'Showing content from your Book. Highlight any text to ask AI, or use AI Options above.', 'Đang hiển thị nội dung từ Sổ. Bôi đen chữ để hỏi AI hoặc bấm Tùy chọn AI ở trên.'))}</span></div>
@@ -15032,7 +16069,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           ${renderMarkdownDoc(bookMd, highlights, SM)}
         </article>
       `;
-    } else {
+    }
+    if (!lesson._generating && !bodyContentHtml) {
       bodyContentHtml = `
         <div class="lm-ai-off-card">
           <div style="color:#C4581A;">${lesson._aiError ? ICONS.alert : ICONS.book}</div>
@@ -15137,9 +16175,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             <h2 class="lm-lesson-title lm-serif">${esc(lesson.title)}</h2>
             <div class="lm-lesson-meta-bar">
               ${sourceBook ? `
-                <button type="button" class="lm-open-book-btn" data-action="open-book" data-book-id="${esc(sourceBook.id)}">
+                <button type="button" class="lm-open-book-btn" data-action="open-book" data-book-id="${esc(sourceBook.id)}" title="${esc(t(SM, 'Jump to source Book', 'Chuyển nhanh sang Sổ nguồn'))}">
                   ${ICONS.book}
-                  <span>${esc(sourceBook.title)}</span>
+                  <span>${esc(t(SM, 'Open Book: ', 'Mở Sổ: '))}${esc(sourceBook.title)}</span>
+                  <span aria-hidden="true" style="font-size:11px;line-height:1;">↗</span>
                 </button>
               ` : ''}
               <span class="lm-meta-pill">
@@ -15209,33 +16248,24 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   // =========================================================================
   // Embedded Minimal Quiz Game + Notes Companion Panel
   // =========================================================================
-  function buildMiniQuizBank(SM, lecture) {
+  function buildMiniQuizBank(SM, lecture, unit, lesson) {
     var books = getBooks(SM);
-    var pool = ui.miniQuiz.pool || 'lecture';
+    var scope = ui.miniQuiz.pool === 'unit' ? 'unit' : 'lesson';
     var items = [];
 
-    // 1. Pull from current lecture units & cram questions
-    if (pool === 'lecture' && lecture) {
-      (lecture.units || []).forEach(function (u) {
+    // 1. Pull from current unit (or active lesson's unit)
+    var targetUnits = (scope === 'unit' && unit) ? [unit] : (unit ? [unit] : ((lecture && lecture.units) || []));
+    if (lecture) {
+      targetUnits.forEach(function (u) {
         (u.quiz || []).forEach(function (q) {
           items.push({
             q: q.q,
             options: q.options || [],
             answer: getCorrectIndex(q),
-            source: u.title || lecture.title,
+            source: (scope === 'lesson' && lesson) ? lesson.title : (u.title || lecture.title),
             courseId: lecture.courseId || 'c1',
             bookId: (lecture.bookIds && lecture.bookIds[0]) || (books[0] && books[0].id) || 'b1'
           });
-        });
-      });
-      (lecture.cramQuestions || []).forEach(function (q) {
-        items.push({
-          q: q.q,
-          options: q.options || [],
-          answer: getCorrectIndex(q),
-          source: lecture.title,
-          courseId: lecture.courseId || 'c1',
-          bookId: (lecture.bookIds && lecture.bookIds[0]) || (books[0] && books[0].id) || 'b1'
         });
       });
     }
@@ -15336,11 +16366,11 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return out;
   }
 
-  function renderMiniQuiz(SM, lecture) {
+  function renderMiniQuiz(SM, lecture, unit, lesson) {
     var settings = ensureSettings(SM);
     var mq = ui.miniQuiz;
-    var books = getBooks(SM);
-    var bank = (window.SMApi && window.SMApi.live) ? window.SMApi.mqBank(ui.miniQuiz, lecture) : buildMiniQuizBank(SM, lecture);
+    var scope = mq.pool === 'unit' ? 'unit' : 'lesson';
+    var bank = (window.SMApi && window.SMApi.live) ? window.SMApi.mqBank(ui.miniQuiz, lecture, unit, lesson) : buildMiniQuizBank(SM, lecture, unit, lesson);
     var mqSt = (window.SMApi && window.SMApi.live && window.SMApi.mqStatus) ? window.SMApi.mqStatus() : { started: true, loading: false, error: '', errorKind: '' };
     var total = bank.length;
     var q = bank[Math.min(mq.idx, total - 1)];
@@ -15348,18 +16378,23 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     var letters = ['A', 'B', 'C', 'D'];
     var glowCls = (settings.quizCalmGlow && mq.combo >= 2) ? (mq.combo >= 4 ? 'glow-2' : 'glow-1') : '';
 
-    var poolOpts = `<option value="lecture" ${mq.pool === 'lecture' ? 'selected' : ''}>${esc(t(SM, 'This Lecture', 'Bài giảng này'))}</option>` +
-      `<option value="all" ${mq.pool === 'all' ? 'selected' : ''}>${esc(t(SM, 'All Books', 'Tất cả Sách'))}</option>` +
-      books.slice(0, 6).map(function (b) {
-        return `<option value="${esc(b.id)}" ${mq.pool === b.id ? 'selected' : ''}>${esc(b.title)}</option>`;
-      }).join('');
+    var scopeTitle = scope === 'unit'
+      ? (unit ? unit.title : (lecture ? lecture.title : ''))
+      : (lesson ? lesson.title : (unit ? unit.title : ''));
+    var scopeBarHtml = `
+      <div class="lm-mq-scope">
+        <div class="lm-seg" role="tablist" aria-label="${esc(t(SM, 'Quiz scope', 'Phạm vi đố vui'))}">
+          <button type="button" class="lm-seg-btn ${scope === 'lesson' ? 'active' : ''}" data-action="mq-scope" data-scope="lesson">${esc(t(SM, 'This lesson', 'Bài này'))}</button>
+          <button type="button" class="lm-seg-btn ${scope === 'unit' ? 'active' : ''}" data-action="mq-scope" data-scope="unit">${esc(t(SM, 'Whole Unit', 'Cả Unit'))}</button>
+        </div>
+        ${scopeTitle ? `<span class="lm-mq-scope-label" title="${esc(scopeTitle)}">${esc(scopeTitle)}</span>` : ''}
+      </div>
+    `;
 
     if (window.SMApi && window.SMApi.live && !mqSt.started && !mqSt.loading && !mqSt.error) {
       var noAi = !!(SM && SM.state && SM.state.noAiMode);
       return `
-        <div class="lm-mq-top">
-          <select class="lm-mq-select" data-action="mq-pool" aria-label="Quiz pool">${poolOpts}</select>
-        </div>
+        <div class="lm-mq-top">${scopeBarHtml}</div>
         <div class="lm-ai-off-card">
           <div style="color:#C4581A;">${noAi ? ICONS.alert : ICONS.spark}</div>
           <strong>${esc(noAi
@@ -15367,7 +16402,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             : t(SM, 'Ready to play Quiz Game', 'Sẵn sàng chơi Đố vui'))}</strong>
           <div style="font-size:12.5px;max-width:440px;">${esc(noAi
             ? t(SM, 'AI is currently off in Settings. You can still read lessons, organize groups, and check off Unit progress without AI.', 'AI hiện đang tắt trong Cài đặt. Bạn vẫn có thể đọc bài giảng, chia nhóm thủ công và theo dõi tiến độ mà không cần AI.')
-            : t(SM, 'Choose a source above and click Start to load or generate conceptual multiple-choice and True/False questions.', 'Chọn nguồn tài liệu ở trên rồi bấm Bắt đầu để tải hoặc tạo câu hỏi trắc nghiệm và Đúng/Sai bằng AI.'))}</div>
+            : t(SM, 'Choose "This lesson" or "Whole Unit" above, then click Start to generate multiple-choice and True/False questions.', 'Chọn "Bài này" hoặc "Cả Unit" ở trên rồi bấm Bắt đầu để tạo câu hỏi trắc nghiệm và Đúng/Sai bằng AI.'))}</div>
           <button type="button" class="lm-btn-primary" data-action="mq-start" ${noAi ? 'disabled' : ''}>
             ${ICONS.spark}
             <span>${esc(t(SM, 'Start Quiz Game', 'Bắt đầu Đố vui'))}</span>
@@ -15378,9 +16413,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
     if (mqSt.loading) {
       return `
-        <div class="lm-mq-top">
-          <select class="lm-mq-select" data-action="mq-pool" aria-label="Quiz pool">${poolOpts}</select>
-        </div>
+        <div class="lm-mq-top">${scopeBarHtml}</div>
         <div class="lm-gen-loading">
           <div class="lm-gen-spinner"></div>
           <strong>${esc(t(SM, 'AI is creating quiz questions…', 'AI đang tạo câu hỏi đố vui…'))}</strong>
@@ -15391,9 +16424,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
     if (mqSt.error && (!q || !q.options || !q.options.length)) {
       return `
-        <div class="lm-mq-top">
-          <select class="lm-mq-select" data-action="mq-pool" aria-label="Quiz pool">${poolOpts}</select>
-        </div>
+        <div class="lm-mq-top">${scopeBarHtml}</div>
         <div class="lm-ai-off-card">
           <div style="color:#C4581A;">${ICONS.alert}</div>
           <strong>${esc(mqSt.errorKind === 'disabled'
@@ -15414,8 +16445,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         <div class="lm-mq-card" style="text-align:center;padding:18px 14px;">
           <span class="lm-badge-sage" style="align-self:center;">${esc(t(SM, 'Session Complete', 'Hoàn thành phiên'))}</span>
           <div style="font-size:16px;font-weight:700;color:#492510;">${rightCnt}/${total} ${esc(t(SM, 'correct', 'đúng'))} · +${mq.stars} ★</div>
-          <div style="display:flex;justify-content:center;gap:8px;margin-top:4px;">
-            <button type="button" class="lm-btn-primary" data-action="mq-reset">${esc(t(SM, 'Play Again', 'Chơi lại'))}</button>
+          <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:4px;">
+            <button type="button" class="lm-btn-primary" data-action="mq-redo">${esc(t(SM, 'Redo', 'Làm lại'))}</button>
+            <button type="button" class="lm-btn-soft" data-action="mq-reset" ${(SM && SM.state && SM.state.noAiMode) ? 'disabled' : ''}>${esc(t(SM, 'New questions', 'Tạo câu mới'))}</button>
             <button type="button" class="lm-btn-ghost" data-action="mq-save">${esc(t(SM, 'Save', 'Lưu điểm'))}</button>
           </div>
         </div>
@@ -15443,7 +16475,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
     return `
       <div class="lm-mq-top">
-        <select class="lm-mq-select" data-action="mq-pool" aria-label="Quiz pool">${poolOpts}</select>
+        ${scopeBarHtml}
         <div class="lm-mq-stats">
           ${mq.combo >= 2 ? `<span class="lm-badge-amber">×${mq.combo}</span>` : ''}
           <span>+${mq.stars} ★</span>
@@ -15512,14 +16544,27 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
         ${mq.revealed ? `
           <div class="lm-mq-fb ${isRight ? 'ok' : (isSkip ? 'skip' : 'bad')}">
-            <strong>${isRight
-              ? esc(t(SM, 'Correct · +2 ★', 'Chính xác · +2 ★'))
-              : isSkip
-                ? esc(t(SM, 'Skipped — no penalty', 'Đã bỏ qua — không phạt'))
-                : isMultiTf
-                  ? esc(t(SM, 'Matched ' + tfMatched + '/' + q.statements.length + ' · Answer: ' + tfAnswerSummary, 'Đúng ' + tfMatched + '/' + q.statements.length + ' ý · Đáp án: ' + tfAnswerSummary))
-                  : esc(t(SM, 'Answer: ', 'Đáp án: ')) + renderRichMd(q.options[q.answer] || '', SM)}</strong>
-            ${settings.quizShowSource && q.source ? `<div style="margin-top:3px;font-size:11px;opacity:0.9;">${renderRichMd(q.source, SM)}</div>` : ''}
+            <div class="lm-mq-fb-head">
+              <strong>${isRight
+                ? esc(t(SM, 'Correct · +2 ★', 'Chính xác · +2 ★'))
+                : isSkip
+                  ? esc(t(SM, 'Skipped — no penalty', 'Đã bỏ qua — không phạt'))
+                  : isMultiTf
+                    ? esc(t(SM, 'Matched ' + tfMatched + '/' + q.statements.length + ' · Answer: ' + tfAnswerSummary, 'Đúng ' + tfMatched + '/' + q.statements.length + ' ý · Đáp án: ' + tfAnswerSummary))
+                    : esc(t(SM, 'Answer: ', 'Đáp án: ')) + renderRichMd(q.options[q.answer] || '', SM)}</strong>
+              ${settings.quizShowSource && q.source ? `
+                <button
+                  type="button"
+                  class="lm-mq-src-btn ${mq.showSource ? 'active' : ''}"
+                  data-action="mq-toggle-source"
+                  aria-expanded="${mq.showSource ? 'true' : 'false'}"
+                  title="${esc(t(SM, 'Show source', 'Xem nguồn'))}"
+                  aria-label="${esc(t(SM, 'Show source', 'Xem nguồn'))}"
+                >${ICONS.book}</button>
+              ` : ''}
+            </div>
+            ${q.explanation ? `<div class="lm-mq-fb-exp">${renderRichMd(q.explanation, SM)}</div>` : ''}
+            ${settings.quizShowSource && q.source && mq.showSource ? `<div class="lm-mq-src-box">${esc(t(SM, 'Source: ', 'Nguồn: '))}${renderRichMd(q.source, SM)}</div>` : ''}
           </div>
           <div style="display:flex;justify-content:flex-end;">
             <button type="button" class="lm-btn-primary" data-action="mq-next" style="padding:6px 12px;">
@@ -15547,7 +16592,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     `;
   }
 
-  function renderQuizGameTab(SM, lecture) {
+  function renderQuizGameTab(SM, lecture, unit, lesson) {
     return `
       <div class="lm-panel-scroll">
         <div class="lm-mq-tab-wrap">
@@ -15556,7 +16601,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               <h2 class="lm-serif lm-panel-title">${esc(t(SM, 'Quiz Game', 'Đố vui'))}</h2>
             </div>
           </div>
-          ${renderMiniQuiz(SM, lecture)}
+          ${renderMiniQuiz(SM, lecture, unit, lesson)}
         </div>
       </div>
     `;
@@ -15974,6 +17019,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         ui.miniQuiz.selectedOpt = null;
         ui.miniQuiz.selectedTf = [];
         ui.miniQuiz.revealed = false;
+        ui.miniQuiz.showSource = false;
         ui.miniQuiz.finished = false;
       }
     }
@@ -16054,7 +17100,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     if (ui.mode === 'quiz') {
       stageBodyHtml = renderUnitQuiz(SM, lecture, unit);
     } else if (ui.mode === 'quiz_game') {
-      stageBodyHtml = renderQuizGameTab(SM, lecture);
+      stageBodyHtml = renderQuizGameTab(SM, lecture, unit, lesson);
     } else if (ui.mode === 'cram') {
       stageBodyHtml = renderCramDrill(SM, lecture);
     } else {
@@ -16267,7 +17313,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         if (!defaultBooks.length) defaultBooks = books;
         ui.createDraft = {
           courseId: defaultCourseId,
-          bookIds: defaultBooks[0] ? [defaultBooks[0].id] : [],
+          bookIds: [],
           title: '',
           useAi: !SM.state.noAiMode
         };
@@ -16549,7 +17595,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       }
 
       if (action === 'mq-check') {
-        var curBank = (window.SMApi && window.SMApi.live) ? window.SMApi.mqBank(ui.miniQuiz, lecture) : buildMiniQuizBank(SM, lecture);
+        var curBank = (window.SMApi && window.SMApi.live) ? window.SMApi.mqBank(ui.miniQuiz, lecture, unit, lesson) : buildMiniQuizBank(SM, lecture, unit, lesson);
         var curQ = curBank[Math.min(ui.miniQuiz.idx, curBank.length - 1)];
         var curMulti = !!(curQ && curQ.multiTf && Array.isArray(curQ.statements) && curQ.statements.length >= 2);
         var curTf = Array.isArray(ui.miniQuiz.selectedTf) ? ui.miniQuiz.selectedTf : [];
@@ -16575,9 +17621,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return;
       }
 
+      if (action === 'mq-toggle-source') {
+        ui.miniQuiz.showSource = !ui.miniQuiz.showSource;
+        render(container, SM);
+        return;
+      }
+
       if (action === 'mq-next') {
         if (window.SMApi && window.SMApi.live) { window.SMApi.mqNext(ui.miniQuiz).then(function () { render(container, SM); }); return; }
-        var bankNext = buildMiniQuizBank(SM, lecture);
+        var bankNext = buildMiniQuizBank(SM, lecture, unit, lesson);
         if (ui.miniQuiz.idx + 1 >= bankNext.length) {
           ui.miniQuiz.finished = true;
         } else {
@@ -16586,6 +17638,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           ui.miniQuiz.selectedTf = [];
           ui.miniQuiz.certainty = 'sure';
           ui.miniQuiz.revealed = false;
+          ui.miniQuiz.showSource = false;
         }
         render(container, SM);
         return;
@@ -16618,18 +17671,36 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return;
       }
 
-      if (action === 'mq-start' || action === 'mq-reset' || action === 'mq-retry') {
+      if (action === 'mq-scope') {
+        var nextScope = target.getAttribute('data-scope');
+        if (nextScope !== 'lesson' && nextScope !== 'unit') return;
+        if (ui.miniQuiz.pool === nextScope) return;
+        if (window.SMApi && window.SMApi.live && window.SMApi.mqReset) window.SMApi.mqReset();
+        ui.miniQuiz.pool = nextScope;
         ui.miniQuiz.idx = 0;
         ui.miniQuiz.selectedOpt = null;
         ui.miniQuiz.selectedTf = [];
         ui.miniQuiz.certainty = 'sure';
         ui.miniQuiz.revealed = false;
+        ui.miniQuiz.showSource = false;
+        ui.miniQuiz.finished = false;
+        render(container, SM);
+        return;
+      }
+
+      if (action === 'mq-start' || action === 'mq-redo' || action === 'mq-reset' || action === 'mq-retry') {
+        ui.miniQuiz.idx = 0;
+        ui.miniQuiz.selectedOpt = null;
+        ui.miniQuiz.selectedTf = [];
+        ui.miniQuiz.certainty = 'sure';
+        ui.miniQuiz.revealed = false;
+        ui.miniQuiz.showSource = false;
         ui.miniQuiz.combo = 0;
         ui.miniQuiz.stars = 0;
         ui.miniQuiz.answered = [];
         ui.miniQuiz.finished = false;
         if (window.SMApi && window.SMApi.live && window.SMApi.mqStart) {
-          window.SMApi.mqStart(ui.miniQuiz, lecture, action === 'mq-reset');
+          window.SMApi.mqStart(ui.miniQuiz, lecture, action === 'mq-reset', unit, lesson);
           return;
         }
         render(container, SM);
@@ -16912,6 +17983,36 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return;
       }
 
+      if (action === 'move-card-dir') {
+        var mcAssetId = target.getAttribute('data-card-asset');
+        var mcLessonId = target.getAttribute('data-card-lesson');
+        var mcDir = target.getAttribute('data-dir');
+        var mcLesson = null;
+        (lecture.units || []).forEach(function (u) {
+          var found = (u.lessons || []).find(function (ls) { return ls.id === mcLessonId; });
+          if (found) mcLesson = found;
+        });
+        if (!mcLesson || !Array.isArray(mcLesson.bookAssets)) return;
+        var mcIdx = mcLesson.bookAssets.findIndex(function (a) { return String(a.id) === String(mcAssetId); });
+        if (mcIdx < 0) return;
+        var mcSwap = mcDir === 'up' ? mcIdx - 1 : mcIdx + 1;
+        if (mcSwap < 0 || mcSwap >= mcLesson.bookAssets.length) return;
+        var nextAssets = mcLesson.bookAssets.slice();
+        var tmpAsset = nextAssets[mcIdx];
+        nextAssets[mcIdx] = nextAssets[mcSwap];
+        nextAssets[mcSwap] = tmpAsset;
+        var nextAssetIds = nextAssets.map(function (a) { return a.id; });
+        mcLesson.bookAssets = nextAssets;
+        if (window.SMApi && window.SMApi.live) {
+          window.SMApi.moveLectureLesson(lecture, mcLesson.id, { asset_ids: nextAssetIds }).then(function () {
+            render(container, SM);
+          });
+          return;
+        }
+        render(container, SM);
+        return;
+      }
+
       if (action === 'move-lesson-dir') {
         var mUid = target.getAttribute('data-unit-id');
         var mLid = target.getAttribute('data-lesson-id');
@@ -16967,6 +18068,71 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       if (action === 'open-quiz-game') {
         ui.mode = 'quiz_game';
         render(container, SM);
+        return;
+      }
+
+      function rerenderAssetBlockInPlace(aid) {
+        var blockEl = container.querySelector('.lm-asset-block[data-asset-block="' + aid + '"]');
+        if (!blockEl || !lesson || !Array.isArray(lesson.bookAssets)) return false;
+        var foundBa = lesson.bookAssets.find(function (b) { return b && String(b.id) === String(aid); });
+        if (!foundBa) return false;
+        var nextHtml = renderBookAssetBlock(SM, foundBa, lesson.bookAssets.length > 1);
+        if (!nextHtml) return false;
+        blockEl.outerHTML = nextHtml;
+        return true;
+      }
+
+      if (action === 'toggle-fc-card') {
+        if (ui._fcJustSwiped) { ui._fcJustSwiped = false; return; }
+        var fcAid = target.getAttribute('data-asset-id');
+        var fcIdx = target.getAttribute('data-idx');
+        var fcKey = fcAid + ':fc:' + fcIdx;
+        ui.bookCardReveal[fcKey] = !ui.bookCardReveal[fcKey];
+        if (!rerenderAssetBlockInPlace(fcAid)) render(container, SM);
+        return;
+      }
+
+      if (action === 'toggle-fc-all') {
+        var fcaAid = target.getAttribute('data-asset-id');
+        var fcaCnt = Number(target.getAttribute('data-count') || 0);
+        var allOn = true;
+        for (var fi = 0; fi < fcaCnt; fi++) {
+          if (!ui.bookCardReveal[fcaAid + ':fc:' + fi]) { allOn = false; break; }
+        }
+        for (var fj = 0; fj < fcaCnt; fj++) {
+          ui.bookCardReveal[fcaAid + ':fc:' + fj] = !allOn;
+        }
+        if (!rerenderAssetBlockInPlace(fcaAid)) render(container, SM);
+        return;
+      }
+
+      if (action === 'fc-mode') {
+        var fmAid = target.getAttribute('data-asset-id');
+        var fmNext = target.getAttribute('data-fc-mode') === 'deck' ? 'deck' : 'grid';
+        if (!ui.fcView[fmAid]) ui.fcView[fmAid] = { mode: 'grid', idx: 0 };
+        ui.fcView[fmAid].mode = fmNext;
+        if (!rerenderAssetBlockInPlace(fmAid)) render(container, SM);
+        return;
+      }
+
+      if (action === 'fc-step') {
+        var fsAid = target.getAttribute('data-asset-id');
+        var fsDir = Number(target.getAttribute('data-dir') || 0);
+        var fsCnt = Number(target.getAttribute('data-count') || 1);
+        if (!ui.fcView[fsAid]) ui.fcView[fsAid] = { mode: 'deck', idx: 0 };
+        var nextIdx = Math.max(0, Math.min(fsCnt - 1, Number(ui.fcView[fsAid].idx || 0) + fsDir));
+        if (nextIdx === ui.fcView[fsAid].idx) return;
+        ui.fcView[fsAid].idx = nextIdx;
+        if (!rerenderAssetBlockInPlace(fsAid)) render(container, SM);
+        return;
+      }
+
+      if (action === 'toggle-bq-ans') {
+        var bqAid = target.getAttribute('data-asset-id');
+        var bqIdx = target.getAttribute('data-idx');
+        var bqKey = bqAid + ':qz:' + bqIdx;
+        ui.bookCardReveal[bqKey] = !ui.bookCardReveal[bqKey];
+        if (!rerenderAssetBlockInPlace(bqAid)) render(container, SM);
         return;
       }
 
@@ -17261,6 +18427,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         ui.miniQuiz.selectedTf = [];
         ui.miniQuiz.certainty = 'sure';
         ui.miniQuiz.revealed = false;
+        ui.miniQuiz.showSource = false;
         ui.miniQuiz.finished = false;
         render(container, SM);
         return;
@@ -17321,8 +18488,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       if (action === 'draft-course') {
         if (ui.creatingLecture) return;
         ui.createDraft.courseId = target.value;
-        var books = getBooks(SM).filter(function (b) { return !b.courseId || b.courseId === target.value; });
-        ui.createDraft.bookIds = books[0] ? [books[0].id] : [];
+        ui.createDraft.bookIds = [];
         ui.createError = '';
         render(container, SM);
         return;
@@ -17341,6 +18507,367 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           render(container, SM);
         }
       }
+    };
+
+    var dragState = null;
+    var dragCardState = null;
+    var dragAutoScroll = { el: null, vy: 0, raf: 0 };
+    function stopDragAutoScroll() {
+      if (dragAutoScroll.raf) cancelAnimationFrame(dragAutoScroll.raf);
+      dragAutoScroll.el = null;
+      dragAutoScroll.vy = 0;
+      dragAutoScroll.raf = 0;
+    }
+    function runDragAutoScroll() {
+      if (!dragAutoScroll.el || !dragAutoScroll.vy) {
+        dragAutoScroll.raf = 0;
+        return;
+      }
+      dragAutoScroll.el.scrollTop += dragAutoScroll.vy;
+      dragAutoScroll.raf = requestAnimationFrame(runDragAutoScroll);
+    }
+    function updateDragAutoScroll(e) {
+      var targetScroll = null;
+      var zone = 72;
+      var reader = container.querySelector('.lm-reader-main');
+      var sidebar = container.querySelector('.lm-sidebar');
+      if (sidebar) {
+        var sbRect = sidebar.getBoundingClientRect();
+        if (e.clientX >= sbRect.left && e.clientX <= sbRect.right) targetScroll = sidebar;
+      }
+      if (!targetScroll && reader) {
+        targetScroll = reader;
+      }
+      if (!targetScroll) {
+        stopDragAutoScroll();
+        return;
+      }
+      var r = targetScroll.getBoundingClientRect();
+      var vy = 0;
+      if (e.clientY < r.top + zone && e.clientY >= r.top - 64) {
+        var distTop = Math.max(0, (r.top + zone) - e.clientY);
+        vy = -Math.min(18, Math.max(4, Math.round(distTop / 5)));
+      } else if (e.clientY > r.bottom - zone && e.clientY <= r.bottom + 48) {
+        var distBot = Math.max(0, e.clientY - (r.bottom - zone));
+        vy = Math.min(18, Math.max(4, Math.round(distBot / 5)));
+      }
+      if (!vy) {
+        stopDragAutoScroll();
+        return;
+      }
+      dragAutoScroll.el = targetScroll;
+      dragAutoScroll.vy = vy;
+      if (!dragAutoScroll.raf) dragAutoScroll.raf = requestAnimationFrame(runDragAutoScroll);
+    }
+
+    function clearDragMarkers() {
+      stopDragAutoScroll();
+      container.querySelectorAll('.lm-book-flow.is-dragging-card').forEach(function (el) {
+        el.classList.remove('is-dragging-card');
+      });
+      container.querySelectorAll('.dragging, .drag-over-before, .drag-over-after, .drag-over-empty, .drag-over-card').forEach(function (el) {
+        el.classList.remove('dragging', 'drag-over-before', 'drag-over-after', 'drag-over-empty', 'drag-over-card');
+      });
+    }
+
+    container.ondragstart = function (e) {
+      var gripEl = e.target && e.target.closest ? e.target.closest('.lm-card-grip[data-drag-card]') : null;
+      if (gripEl) {
+        dragCardState = {
+          assetId: gripEl.getAttribute('data-drag-card'),
+          lessonId: gripEl.getAttribute('data-drag-card-lesson')
+        };
+        var slotEl = gripEl.closest('.lm-card-slot');
+        if (slotEl) slotEl.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', dragCardState.assetId);
+        }
+        setTimeout(function () {
+          if (!dragCardState) return;
+          var flow = container.querySelector('.lm-book-flow');
+          if (flow) flow.classList.add('is-dragging-card');
+        }, 0);
+        return;
+      }
+      var rowEl = e.target && e.target.closest ? e.target.closest('.lm-lesson-row[data-drag-lesson]') : null;
+      if (!rowEl) return;
+      dragState = {
+        lessonId: rowEl.getAttribute('data-drag-lesson'),
+        unitId: rowEl.getAttribute('data-drag-unit')
+      };
+      rowEl.classList.add('dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragState.lessonId);
+      }
+    };
+
+    container.ondragover = function (e) {
+      if (dragCardState) {
+        updateDragAutoScroll(e);
+        var slotEl = e.target && e.target.closest ? e.target.closest('.lm-card-slot[data-card-asset]') : null;
+        var targetRow = !slotEl && e.target && e.target.closest ? e.target.closest('.lm-lesson-row[data-drag-lesson]') : null;
+        if (!slotEl && !targetRow && e.target && e.target.closest && e.target.closest('.lm-book-flow')) {
+          var slots = Array.from(container.querySelectorAll('.lm-book-flow .lm-card-slot[data-card-asset]'));
+          var bestDist = Infinity;
+          slots.forEach(function (s) {
+            var r = s.getBoundingClientRect();
+            var cy = (r.top + r.bottom) / 2;
+            var dist = Math.abs(e.clientY - cy);
+            if (dist < bestDist) { bestDist = dist; slotEl = s; }
+          });
+        }
+        if (!slotEl && !targetRow) {
+          if (e.target && e.target.closest && e.target.closest('.lm-reader-main, .lm-stage-topbar')) {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          }
+          return;
+        }
+        if (targetRow && targetRow.getAttribute('data-drag-lesson') === dragCardState.lessonId) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        container.querySelectorAll('.drag-over-before, .drag-over-after, .drag-over-card').forEach(function (el) {
+          if (el !== slotEl && el !== targetRow) {
+            el.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-card');
+          }
+        });
+        if (slotEl) {
+          if (slotEl.getAttribute('data-card-asset') === dragCardState.assetId) {
+            slotEl.classList.remove('drag-over-before', 'drag-over-after');
+            return;
+          }
+          var sRect = slotEl.getBoundingClientRect();
+          var sAfter = (e.clientY - sRect.top) > sRect.height / 2;
+          slotEl.classList.toggle('drag-over-before', !sAfter);
+          slotEl.classList.toggle('drag-over-after', sAfter);
+        } else if (targetRow) {
+          targetRow.classList.add('drag-over-card');
+        }
+        return;
+      }
+      if (!dragState) return;
+      updateDragAutoScroll(e);
+      var rowEl = e.target && e.target.closest ? e.target.closest('.lm-lesson-row[data-drag-lesson]') : null;
+      var listEl = !rowEl && e.target && e.target.closest ? e.target.closest('.lm-lesson-list[data-drop-unit]') : null;
+      if (!rowEl && !listEl) {
+        if (e.target && e.target.closest && e.target.closest('.lm-sidebar')) {
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        }
+        return;
+      }
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      container.querySelectorAll('.drag-over-before, .drag-over-after, .drag-over-empty').forEach(function (el) {
+        if (el !== rowEl && el !== listEl) {
+          el.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-empty');
+        }
+      });
+      if (rowEl) {
+        if (rowEl.getAttribute('data-drag-lesson') === dragState.lessonId) {
+          rowEl.classList.remove('drag-over-before', 'drag-over-after');
+          return;
+        }
+        var rect = rowEl.getBoundingClientRect();
+        var isAfter = (e.clientY - rect.top) > rect.height / 2;
+        rowEl.classList.toggle('drag-over-before', !isAfter);
+        rowEl.classList.toggle('drag-over-after', isAfter);
+      } else if (listEl) {
+        listEl.classList.add('drag-over-empty');
+      }
+    };
+
+    container.ondrop = function (e) {
+      if (dragCardState) {
+        var slotEl = e.target && e.target.closest ? e.target.closest('.lm-card-slot[data-card-asset]') : null;
+        var targetRow = !slotEl && e.target && e.target.closest ? e.target.closest('.lm-lesson-row[data-drag-lesson]') : null;
+        if (!slotEl && !targetRow) {
+          slotEl = container.querySelector('.lm-card-slot.drag-over-before, .lm-card-slot.drag-over-after');
+        }
+        var cardSrc = dragCardState;
+        dragCardState = null;
+        var cAfter = slotEl ? slotEl.classList.contains('drag-over-after') : false;
+        clearDragMarkers();
+        if (!slotEl && !targetRow) return;
+        e.preventDefault();
+
+        var selCard = resolveSelection(SM);
+        var cardLec = selCard.lecture;
+        if (!cardLec) return;
+        var srcLesson = null;
+        (cardLec.units || []).forEach(function (u) {
+          var f = (u.lessons || []).find(function (ls) { return ls.id === cardSrc.lessonId; });
+          if (f) srcLesson = f;
+        });
+        if (!srcLesson) return;
+
+        if (slotEl) {
+          var overAssetId = slotEl.getAttribute('data-card-asset');
+          if (overAssetId === cardSrc.assetId) return;
+          var assets = Array.isArray(srcLesson.bookAssets) ? srcLesson.bookAssets.slice() : [];
+          var dIdx = assets.findIndex(function (a) { return String(a.id) === String(cardSrc.assetId); });
+          var oIdx = assets.findIndex(function (a) { return String(a.id) === String(overAssetId); });
+          if (dIdx < 0 || oIdx < 0) return;
+          var newPos = dIdx < oIdx ? (cAfter ? oIdx : oIdx - 1) : (cAfter ? oIdx + 1 : oIdx);
+          if (newPos === dIdx) return;
+          var movedAsset = assets.splice(dIdx, 1)[0];
+          assets.splice(newPos, 0, movedAsset);
+          var nextIds = assets.map(function (a) { return a.id; });
+          srcLesson.bookAssets = assets;
+          if (window.SMApi && window.SMApi.live) {
+            window.SMApi.moveLectureLesson(cardLec, srcLesson.id, { asset_ids: nextIds }).then(function () {
+              render(container, SM);
+            });
+            return;
+          }
+          render(container, SM);
+          return;
+        }
+
+        if (targetRow) {
+          var dstLessonId = targetRow.getAttribute('data-drag-lesson');
+          var dstUnitId = targetRow.getAttribute('data-drag-unit');
+          if (!dstLessonId || dstLessonId === cardSrc.lessonId) return;
+          var hadSingleCard = Array.isArray(srcLesson.bookAssets) && srcLesson.bookAssets.length <= 1;
+          if (window.SMApi && window.SMApi.live) {
+            window.SMApi.moveLessonAsset(cardLec, cardSrc.lessonId, cardSrc.assetId, dstLessonId).then(function () {
+              if (hadSingleCard) {
+                ui.selectedUnitId = dstUnitId;
+                ui.selectedLessonId = dstLessonId;
+              }
+              render(container, SM);
+            });
+            return;
+          }
+          var dstLesson = null;
+          (cardLec.units || []).forEach(function (u) {
+            var f = (u.lessons || []).find(function (ls) { return ls.id === dstLessonId; });
+            if (f) dstLesson = f;
+          });
+          if (dstLesson && Array.isArray(srcLesson.bookAssets)) {
+            var rmIdx = srcLesson.bookAssets.findIndex(function (a) { return String(a.id) === String(cardSrc.assetId); });
+            if (rmIdx >= 0) {
+              var popped = srcLesson.bookAssets.splice(rmIdx, 1)[0];
+              dstLesson.bookAssets = Array.isArray(dstLesson.bookAssets) ? dstLesson.bookAssets : [];
+              dstLesson.bookAssets.push(popped);
+              if (hadSingleCard) {
+                ui.selectedUnitId = dstUnitId;
+                ui.selectedLessonId = dstLessonId;
+              }
+            }
+          }
+          render(container, SM);
+          return;
+        }
+        return;
+      }
+      if (!dragState) return;
+      var rowEl = e.target && e.target.closest ? e.target.closest('.lm-lesson-row[data-drag-lesson]') : null;
+      var listEl = !rowEl && e.target && e.target.closest ? e.target.closest('.lm-lesson-list[data-drop-unit]') : null;
+      if (!rowEl && !listEl) {
+        clearDragMarkers();
+        dragState = null;
+        return;
+      }
+      e.preventDefault();
+      var src = dragState;
+      dragState = null;
+      var isAfter = rowEl ? rowEl.classList.contains('drag-over-after') : false;
+      clearDragMarkers();
+
+      var selDrop = resolveSelection(SM);
+      var dropLec = selDrop.lecture;
+      if (!dropLec) return;
+
+      var targetUnitId = rowEl ? rowEl.getAttribute('data-drag-unit') : listEl.getAttribute('data-drop-unit');
+      var targetLessonId = rowEl ? rowEl.getAttribute('data-drag-lesson') : null;
+      if (targetLessonId === src.lessonId) return;
+
+      var srcUnit = (dropLec.units || []).find(function (u) { return u.id === src.unitId; });
+      var dstUnit = (dropLec.units || []).find(function (u) { return u.id === targetUnitId; });
+      if (!srcUnit || !dstUnit) return;
+
+      var srcList = Array.isArray(srcUnit.lessons) ? srcUnit.lessons : [];
+      var dstList = Array.isArray(dstUnit.lessons) ? dstUnit.lessons : [];
+      var dragIdx = srcList.findIndex(function (ls) { return ls.id === src.lessonId; });
+      if (dragIdx < 0) return;
+
+      var targetPos = dstList.length;
+      if (targetLessonId) {
+        var overIdx = dstList.findIndex(function (ls) { return ls.id === targetLessonId; });
+        if (overIdx >= 0) {
+          if (srcUnit.id === dstUnit.id) {
+            if (dragIdx < overIdx) targetPos = isAfter ? overIdx : overIdx - 1;
+            else targetPos = isAfter ? overIdx + 1 : overIdx;
+          } else {
+            targetPos = isAfter ? overIdx + 1 : overIdx;
+          }
+        }
+      } else {
+        targetPos = dstList.length;
+      }
+      if (srcUnit.id === dstUnit.id && targetPos === dragIdx) return;
+
+      if (window.SMApi && window.SMApi.live) {
+        var patch = { position: targetPos };
+        if (srcUnit.id !== dstUnit.id) patch.unit_id = targetUnitId;
+        window.SMApi.moveLectureLesson(dropLec, src.lessonId, patch).then(function () {
+          ui.collapsedUnits[targetUnitId] = false;
+          render(container, SM);
+        });
+        return;
+      }
+      var moved = srcList.splice(dragIdx, 1)[0];
+      dstUnit.lessons = dstList;
+      dstList.splice(Math.max(0, Math.min(dstList.length, targetPos)), 0, moved);
+      ui.collapsedUnits[targetUnitId] = false;
+      render(container, SM);
+    };
+
+    container.ondragend = function () {
+      clearDragMarkers();
+      dragState = null;
+      dragCardState = null;
+    };
+
+    var fcSwipeStart = null;
+    container.onpointerdown = function (e) {
+      var stage = e.target && e.target.closest ? e.target.closest('.lm-fc-deck-stage[data-fc-swipe]') : null;
+      if (!stage) { fcSwipeStart = null; return; }
+      fcSwipeStart = {
+        x: e.clientX,
+        y: e.clientY,
+        aid: stage.getAttribute('data-fc-swipe'),
+        count: Number(stage.getAttribute('data-count') || 1)
+      };
+    };
+    container.onpointerup = function (e) {
+      if (!fcSwipeStart) return;
+      var s = fcSwipeStart;
+      fcSwipeStart = null;
+      var dx = e.clientX - s.x;
+      var dy = e.clientY - s.y;
+      if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy)) return;
+      ui._fcJustSwiped = true;
+      setTimeout(function () { ui._fcJustSwiped = false; }, 80);
+      var dir = dx < 0 ? 1 : -1;
+      if (!ui.fcView[s.aid]) ui.fcView[s.aid] = { mode: 'deck', idx: 0 };
+      var nextIdx = Math.max(0, Math.min(s.count - 1, Number(ui.fcView[s.aid].idx || 0) + dir));
+      if (nextIdx === ui.fcView[s.aid].idx) return;
+      ui.fcView[s.aid].idx = nextIdx;
+      var blockEl = container.querySelector('.lm-asset-block[data-asset-block="' + s.aid + '"]');
+      var selNow = resolveSelection(SM);
+      var lsNow = selNow && selNow.lesson;
+      var baNow = blockEl && lsNow && Array.isArray(lsNow.bookAssets)
+        ? lsNow.bookAssets.find(function (b) { return b && String(b.id) === String(s.aid); })
+        : null;
+      if (blockEl && baNow) {
+        var nextHtml = renderBookAssetBlock(SM, baNow, lsNow.bookAssets.length > 1);
+        if (nextHtml) { blockEl.outerHTML = nextHtml; return; }
+      }
+      render(container, SM);
     };
 
     container.onmouseup = function (e) {
@@ -18580,6 +20107,11 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     const courses = getCourses(SM);
     const contradiction = checkDifficultyContradiction(examState.difficulty, examState.targetStars);
     const starValue = computeExamStarValue(examState.questionCount, examState.targetStars, examState.types);
+    const savedExams = (SM && SM.state && Array.isArray(SM.state.savedExams)) ? SM.state.savedExams : [];
+    const pendingAttempts = (SM && SM.state && Array.isArray(SM.state.examAttempts))
+      ? SM.state.examAttempts.filter(a => !a.submittedAt)
+      : [];
+    const latestPending = pendingAttempts[0] || null;
 
     let sourcePickerHtml = '';
     if (examState.sourceMode === 'one-book') {
@@ -18639,6 +20171,18 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       (examState.sourceMode === 'assets' && examState.selectedAssetIds.length > 0);
 
     return `
+      ${latestPending ? `
+        <div class="sm-exam-card" style="background:#FFF1E2;border-color:#ECC49B;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:#C4581A;text-transform:uppercase;letter-spacing:0.04em;">${esc(t(SM, 'In-progress exam', 'Bài kiểm tra đang làm dở'))}</div>
+            <div style="font-size:14px;font-weight:700;color:#492510;margin-top:2px;">${esc(latestPending.title)}</div>
+            <div class="sm-exam-muted">${esc(t(SM, 'Saved answers: ', 'Đã lưu: '))}${latestPending.answeredCount}/${latestPending.totalCount} • ${esc(latestPending.date || '')}</div>
+          </div>
+          <button type="button" class="sm-exam-btn" data-resume-attempt="${esc(latestPending.id)}">
+            ${esc(t(SM, 'Resume Exam', 'Tiếp tục làm bài'))}
+          </button>
+        </div>
+      ` : ''}
       <div class="sm-exam-grid">
         <div class="sm-exam-card">
           <h2 class="sm-exam-h2 serif-display" style="margin-bottom:12px;">${esc(t(SM, 'Build Personalized Exam', 'Tạo Đề Kiểm Tra Cá Nhân Hóa'))}</h2>
@@ -18725,6 +20269,27 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </div>
         </div>
       </div>
+      ${savedExams.length ? `
+        <div class="sm-exam-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <h3 class="sm-exam-h3 serif-display" style="margin:0;">${esc(t(SM, 'Saved Exams', 'Đề Đã Tạo'))}</h3>
+            <span class="sm-exam-muted">${savedExams.length}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${savedExams.slice(0, 10).map(ex => `
+              <div class="sm-exam-checkrow" data-preview-exam="${esc(ex.id)}" style="cursor:pointer;">
+                <div style="min-width:0;flex:1;">
+                  <strong style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ex.title)}</strong>
+                  <span class="sm-exam-muted">${ex.numQuestions} ${esc(t(SM, 'questions', 'câu'))} • ${ex.level}★ • ${esc(ex.createdAt || '')}</span>
+                </div>
+                <button type="button" class="sm-exam-pill" data-retake-exam="${esc(ex.id)}" style="cursor:pointer;background:#FFF1E2;color:#C4581A;border-color:#ECC49B;font-weight:700;flex-shrink:0;">
+                  ${esc(t(SM, 'Retake', 'Làm lại'))}
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
     `;
   }
 
@@ -18932,7 +20497,39 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
   function renderResultsTab(SM) {
     const res = examState.latestResult;
+    const serverAttempts = (SM && SM.state && Array.isArray(SM.state.examAttempts))
+      ? SM.state.examAttempts.filter(a => !!a.submittedAt)
+      : [];
+    const historyListHtml = serverAttempts.length ? `
+      <div class="sm-exam-card">
+        <h3 class="sm-exam-h3 serif-display">${esc(t(SM, 'Exam History', 'Lịch Sử Kiểm Tra'))}</h3>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${serverAttempts.map(a => `
+            <button type="button" class="sm-exam-checkrow" data-attempt-id="${esc(a.id)}" style="text-align:left;width:100%;">
+              <span><strong>${esc(a.title)}</strong> <span class="sm-exam-muted">• ${esc(a.date || '')}</span></span>
+              <span class="sm-exam-pill ${(a.scorePct || 0) >= 70 ? 'sage' : 'amber'}">${a.scorePct != null ? a.scorePct + '%' : '—'}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    ` : (examState.history.length > 0 ? `
+      <div class="sm-exam-card">
+        <h3 class="sm-exam-h3 serif-display">${esc(t(SM, 'Exam History', 'Lịch Sử Kiểm Tra'))}</h3>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${examState.history.map((h, i) => `
+            <button type="button" class="sm-exam-checkrow" data-hist-idx="${i}" style="text-align:left;width:100%;">
+              <span><strong>${esc(h.title)}</strong> <span class="sm-exam-muted">• ${esc(h.completedAt)}</span></span>
+              <span class="sm-exam-pill ${h.scorePct >= 70 ? 'sage' : 'amber'}">${h.scorePct}% • +${h.starsEarned}★</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    ` : '');
+
     if (!res) {
+      if (historyListHtml) {
+        return historyListHtml;
+      }
       return `
         <div class="sm-exam-card" style="text-align:center;padding:30px 18px;">
           <h3 class="sm-exam-h3 serif-display">${esc(t(SM, 'No Completed Exams Yet', 'Chưa có kết quả bài kiểm tra'))}</h3>
@@ -19179,19 +20776,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         })()}
       </div>
 
-      ${examState.history.length > 1 ? `
-        <div class="sm-exam-card">
-          <h3 class="sm-exam-h3 serif-display">${esc(t(SM, 'Exam History', 'Lịch Sử Kiểm Tra'))}</h3>
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            ${examState.history.map((h, i) => `
-              <button type="button" class="sm-exam-checkrow" data-hist-idx="${i}" style="text-align:left;width:100%;">
-                <span><strong>${esc(h.title)}</strong> <span class="sm-exam-muted">• ${esc(h.completedAt)}</span></span>
-                <span class="sm-exam-pill ${h.scorePct >= 70 ? 'sage' : 'amber'}">${h.scorePct}% • +${h.starsEarned}★</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      ` : ''}
+      ${(serverAttempts.length > 1 || (!serverAttempts.length && examState.history.length > 1)) ? historyListHtml : ''}
     `;
   }
 
@@ -19268,7 +20853,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             </button>
             <button type="button" class="sm-exam-tab ${examState.subTab === 'results' ? 'active' : ''}" data-subtab="results">
               ${ICONS.check} ${esc(t(SM, 'Results & History', 'Kết Quả & Lịch Sử'))}
-              ${examState.history.length ? `<span class="sm-exam-badge">${examState.history.length}</span>` : ''}
+              ${(() => {
+                const cnt = (SM && SM.state && Array.isArray(SM.state.examAttempts))
+                  ? SM.state.examAttempts.filter(a => !!a.submittedAt).length
+                  : examState.history.length;
+                return cnt ? `<span class="sm-exam-badge">${cnt}</span>` : '';
+              })()}
             </button>
           </div>
         </div>
@@ -19433,6 +21023,153 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       });
     }
 
+    container.querySelectorAll('[data-resume-attempt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const attId = btn.getAttribute('data-resume-attempt');
+        const att = (SM && SM.state && Array.isArray(SM.state.examAttempts))
+          ? SM.state.examAttempts.find(a => String(a.id) === String(attId))
+          : null;
+        if (!att || !window.SMApi || !window.SMApi.resumeExamAttempt) return;
+        btn.disabled = true;
+        window.SMApi.resumeExamAttempt(att).then(resumed => {
+          btn.disabled = false;
+          if (!resumed) return;
+          examState.activeExam = resumed;
+          examState.currentQIdx = 0;
+          examState.subTab = 'active';
+          rerenderSelf();
+        });
+      });
+    });
+
+    function openExamPreviewModal(saved) {
+      if (!saved) return;
+      const existing = document.getElementById('sm-exam-preview-modal');
+      if (existing) existing.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'sm-exam-preview-modal';
+      overlay.className = 'sm-modal-backdrop';
+      function close() {
+        document.removeEventListener('keydown', onKeyDown);
+        overlay.remove();
+      }
+      function onKeyDown(ev) {
+        if (ev.key === 'Escape') close();
+      }
+      document.addEventListener('keydown', onKeyDown);
+      overlay.addEventListener('click', ev => {
+        if (ev.target === overlay) close();
+      });
+
+      const letters = ['A', 'B', 'C', 'D', 'E'];
+      function renderModalBody(questions, errMsg) {
+        if (errMsg) {
+          return `<div class="sm-exam-muted" style="text-align:center;padding:24px;color:#B91C1C;">${esc(errMsg)}</div>`;
+        }
+        if (!questions || !questions.length) {
+          return `<div class="sm-exam-muted" style="text-align:center;padding:24px;">${esc(t(SM, 'No questions in this exam.', 'Đề này chưa có câu hỏi nào.'))}</div>`;
+        }
+        return questions.map((q, idx) => {
+          let detailHtml = '';
+          if (q.multiTf && Array.isArray(q.statements)) {
+            detailHtml = `<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px;">${q.statements.map((st, sIdx) => `<div style="font-size:12.5px;color:#492510;padding:4px 8px;background:#FFFBF6;border:1px solid #EAD9C6;border-radius:7px;"><strong style="color:#C4581A;">${String.fromCharCode(97 + sIdx)})</strong> ${examRich(SM, st)}</div>`).join('')}</div>`;
+          } else if (Array.isArray(q.options) && q.options.length) {
+            detailHtml = `<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${q.options.map((opt, oIdx) => `<div style="font-size:12.5px;color:#492510;padding:6px 10px;background:#FFFBF6;border:1px solid #EAD9C6;border-radius:7px;display:flex;gap:6px;align-items:flex-start;"><strong style="color:#C4581A;">${letters[oIdx] || (oIdx + 1)}.</strong><span style="min-width:0;flex:1;">${examRich(SM, opt)}</span></div>`).join('')}</div>`;
+          } else {
+            detailHtml = `<div class="sm-exam-muted" style="margin-top:4px;font-style:italic;">${esc(q.type === 'essay' ? t(SM, 'Essay / Constructed response', 'Tự luận') : t(SM, 'Fill in the blank / Short answer', 'Điền khuyết / Trả lời ngắn'))}</div>`;
+          }
+          return `
+            <div style="background:#FAF3EA;border:1px solid #DBC2A8;border-radius:11px;padding:10px 12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+                <strong style="font-size:12px;color:#C4581A;">${esc(t(SM, 'Question', 'Câu'))} ${idx + 1}</strong>
+                <span class="sm-exam-pill" style="font-size:10px;">${esc(q.type || 'mcq')}</span>
+              </div>
+              <div style="font-size:13px;color:#492510;line-height:1.45;">${examRich(SM, q.prompt || q.text || '')}</div>
+              ${detailHtml}
+            </div>
+          `;
+        }).join('');
+      }
+
+      overlay.innerHTML = `
+        <div style="width:100%;max-width:740px;max-height:85vh;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:16px;box-shadow:0 20px 44px rgba(54,28,12,0.28);display:flex;flex-direction:column;overflow:hidden;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 18px;background:#F2E7D9;border-bottom:1px solid #DBC2A8;">
+            <div style="min-width:0;flex:1;">
+              <h3 class="sm-exam-h3 serif-display" style="margin:0 0 3px 0;">${esc(saved.title)}</h3>
+              <div class="sm-exam-muted">${saved.numQuestions} ${esc(t(SM, 'questions', 'câu'))} • ${saved.level}★ • ${esc(saved.createdAt || '')}</div>
+            </div>
+            <button type="button" class="sm-exam-pill" data-preview-close style="cursor:pointer;font-weight:700;" aria-label="${esc(t(SM, 'Close', 'Đóng'))}">✕</button>
+          </div>
+          <div data-preview-body style="padding:14px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;">
+            <div class="sm-exam-muted" style="text-align:center;padding:26px;">${esc(t(SM, 'Loading questions…', 'Đang tải danh sách câu hỏi…'))}</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #DBC2A8;background:#FAF3EA;">
+            <button type="button" class="sm-exam-btn secondary" data-preview-close>${esc(t(SM, 'Close', 'Đóng'))}</button>
+            <button type="button" class="sm-exam-btn" data-preview-retake>${esc(t(SM, 'Retake this exam', 'Làm lại đề này'))}</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      overlay.querySelectorAll('[data-preview-close]').forEach(b => b.addEventListener('click', close));
+      const retakeModalBtn = overlay.querySelector('[data-preview-retake]');
+      if (retakeModalBtn) {
+        retakeModalBtn.addEventListener('click', () => {
+          if (!window.SMApi || !window.SMApi.retakeExam) return;
+          retakeModalBtn.disabled = true;
+          window.SMApi.retakeExam(saved).then(started => {
+            close();
+            if (!started) return;
+            examState.activeExam = started;
+            examState.currentQIdx = 0;
+            examState.subTab = 'active';
+            rerenderSelf();
+          }).catch(() => { retakeModalBtn.disabled = false; });
+        });
+      }
+
+      const bodyEl = overlay.querySelector('[data-preview-body]');
+      if (window.SMApi && window.SMApi.live && window.SMApi.previewExam) {
+        window.SMApi.previewExam(saved).then(qs => {
+          if (bodyEl) bodyEl.innerHTML = renderModalBody(qs, '');
+        }).catch(err => {
+          if (bodyEl) bodyEl.innerHTML = renderModalBody([], (err && err.message) || t(SM, 'Could not load questions.', 'Không tải được câu hỏi.'));
+        });
+      } else {
+        if (bodyEl) bodyEl.innerHTML = renderModalBody(saved.questions || [], '');
+      }
+    }
+
+    container.querySelectorAll('[data-preview-exam]').forEach(row => {
+      row.addEventListener('click', e => {
+        if (e.target && e.target.closest && e.target.closest('[data-retake-exam]')) return;
+        const exId = row.getAttribute('data-preview-exam');
+        const saved = (SM && SM.state && Array.isArray(SM.state.savedExams))
+          ? SM.state.savedExams.find(item => String(item.id) === String(exId))
+          : null;
+        if (saved) openExamPreviewModal(saved);
+      });
+    });
+
+    container.querySelectorAll('[data-retake-exam]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const exId = btn.getAttribute('data-retake-exam');
+        const saved = (SM && SM.state && Array.isArray(SM.state.savedExams))
+          ? SM.state.savedExams.find(e => String(e.id) === String(exId))
+          : null;
+        if (!saved || !window.SMApi || !window.SMApi.retakeExam) return;
+        btn.disabled = true;
+        window.SMApi.retakeExam(saved).then(started => {
+          btn.disabled = false;
+          if (!started) return;
+          examState.activeExam = started;
+          examState.currentQIdx = 0;
+          examState.subTab = 'active';
+          rerenderSelf();
+        });
+      });
+    });
+
     // Active Exam listeners
     if (examState.subTab === 'active' && examState.activeExam) {
       const ex = examState.activeExam;
@@ -19449,9 +21186,16 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         });
       });
 
+      const autosaveCurrent = () => {
+        if (window.SMApi && window.SMApi.live && window.SMApi.saveExamAnswer) {
+          window.SMApi.saveExamAnswer(ex, q, ensureAns());
+        }
+      };
+
       container.querySelectorAll('[data-opt-idx]').forEach(el => {
         el.addEventListener('click', () => {
           ensureAns().value = parseInt(el.getAttribute('data-opt-idx'), 10);
+          autosaveCurrent();
           rerenderSelf();
         });
       });
@@ -19462,14 +21206,18 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           if (!Array.isArray(a.value)) a.value = [];
           const idx = parseInt(btn.getAttribute('data-mtf-idx'), 10);
           a.value[idx] = btn.getAttribute('data-mtf-val');
+          autosaveCurrent();
           rerenderSelf();
         });
       });
 
       const txtAns = container.querySelector('#sm-exam-text-ans');
       if (txtAns) {
+        let txtTimer = null;
         txtAns.addEventListener('input', e => {
           ensureAns().value = e.target.value;
+          clearTimeout(txtTimer);
+          txtTimer = setTimeout(autosaveCurrent, 500);
         });
       }
 
@@ -19627,6 +21375,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       container.querySelectorAll('[data-cert]').forEach(btn => {
         btn.addEventListener('click', () => {
           ensureAns().certainty = btn.getAttribute('data-cert');
+          autosaveCurrent();
           rerenderSelf();
         });
       });
@@ -19751,6 +21500,24 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       btn.addEventListener('click', () => {
         examState.modal = { type: 'dispute', qId: btn.getAttribute('data-open-dispute') };
         rerenderSelf();
+      });
+    });
+
+    container.querySelectorAll('[data-attempt-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const attId = btn.getAttribute('data-attempt-id');
+        const att = (SM && SM.state && Array.isArray(SM.state.examAttempts))
+          ? SM.state.examAttempts.find(a => String(a.id) === String(attId))
+          : null;
+        if (!att || !window.SMApi || !window.SMApi.loadExamResult) return;
+        btn.disabled = true;
+        window.SMApi.loadExamResult(att).then(loaded => {
+          btn.disabled = false;
+          if (!loaded) return;
+          examState.latestResult = loaded;
+          examState.expandedReviewIds = {};
+          rerenderSelf();
+        });
       });
     });
 

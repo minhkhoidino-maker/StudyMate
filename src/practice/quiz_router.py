@@ -25,11 +25,21 @@ def ready(
     mode: QuizMode = QuizMode.all_books,
     book_id: int | None = None,
     lecture_id: int | None = None,
+    unit_id: int | None = None,
+    lesson_id: int | None = None,
     user: UserRow = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, int | bool]:
     """Check whether cached Quiz Game questions exist for this pool (zero AI calls)."""
-    return quiz.ready_status(db, user, mode=mode, book_id=book_id, lecture_id=lecture_id)
+    return quiz.ready_status(
+        db,
+        user,
+        mode=mode,
+        book_id=book_id,
+        lecture_id=lecture_id,
+        unit_id=unit_id,
+        lesson_id=lesson_id,
+    )
 
 
 @router.post("/quiz", response_model=QuizSessionView, status_code=201)
