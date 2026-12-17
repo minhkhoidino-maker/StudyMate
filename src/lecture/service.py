@@ -174,9 +174,35 @@ def _assets(db: Session, book_ids: list[int]) -> list[AssetRow]:
 
 
 def _placeholder(row: AssetRow) -> bool:
-    """A Text box still holding the whiteboard's starter text (B19)."""
-    markdown = (row.content or {}).get("markdown") if row.format == "text" else None
-    return markdown is not None and re.findall(r"\w+", markdown.lower()) == PLACEHOLDER_WORDS
+    """Empty or starter-placeholder cards that should not be pulled into lectures (B19)."""
+    content = row.content or {}
+    fmt = row.format
+    if fmt == "text":
+        markdown = str(content.get("markdown") or "")
+        if not markdown.strip():
+            return True
+        return re.findall(r"\w+", markdown.lower()) == PLACEHOLDER_WORDS
+    if fmt == "flashcard":
+        return not content.get("cards")
+    if fmt == "quiz":
+        return not content.get("items")
+    if fmt == "comparison":
+        return not content.get("panels")
+    if fmt == "image":
+        has_ocr = bool(str(content.get("ocr_text") or "").strip())
+        has_diag = any(str(x).strip() for x in (content.get("diagram_lines") or []))
+        return not content.get("file_id") and not has_ocr and not has_diag
+    if fmt == "video":
+        return not content.get("file_id") and not str(content.get("url") or "").strip()
+    if fmt == "links":
+        return not content.get("links")
+    if fmt == "file":
+        return (
+            not content.get("file_id")
+            and not str(content.get("filename") or "").strip()
+            and not str(content.get("description") or "").strip()
+        )
+    return False
 
 
 def _spelled(term: str, texts: list[str]) -> str:

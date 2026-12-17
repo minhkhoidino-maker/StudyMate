@@ -3560,6 +3560,7 @@ class QuizStart(Schema):  # v2.14: POST /quiz
     lesson_id: int | None = None  # v2.22: restrict to one Lesson's content and assets
     timer: bool = False  # per-question timer, off by default
     refresh: bool = False  # v2.21: ask AI for a fresh batch of questions
+    reuse_cached: bool = False  # v2.22: redo existing cached questions without calling AI
 
 
 class QuizGameDraft(Schema):  # v2.21: AI-authored Quiz Game question (internal, MC / TF only)

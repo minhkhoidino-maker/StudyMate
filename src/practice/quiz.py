@@ -118,11 +118,9 @@ def _target_count(assets: list[AssetRow], sources: list[str]) -> int:
         len((a.content or {}).get("cards") or []) + len((a.content or {}).get("items") or [])
         for a in assets
     )
-    if body_words < 30 and card_items < 2:
+    if body_words < 25 and card_items < 2:
         return max(1, min(2, card_items or 1))
-    if body_words < 80 and card_items < 3:
-        return max(2, min(3, card_items or 2))
-    estimated = max(round(body_words / 65), card_items)
+    estimated = max(round(body_words / 50), card_items, 3)
     return max(3, min(SESSION_SIZE, estimated))
 
 
@@ -245,6 +243,7 @@ def _pool(
     unit_id: int | None = None,
     lesson_id: int | None = None,
     refresh: bool = False,
+    reuse_cached: bool = False,
     allow_ai: bool = True,
 ) -> tuple[list[QuestionRow], int]:
     """AI-authored MC/TF questions for these assets, scaled to actual content size."""
@@ -289,7 +288,7 @@ def _pool(
             focus_mode, 0.0
         )
         desired_ex = min(target, max(1, round(target * share))) if share > 0 else 0
-    need_topup = len(rows) < target
+    need_topup = (len(rows) == 0) if reuse_cached else (len(rows) < target)
     if allow_ai and target > 0 and (refresh or need_topup):
         wanted = target if refresh else max(target - len(rows), 1)
         _generate_with_ai(
@@ -650,6 +649,7 @@ def _fill(
     unit_id: int | None = None,
     lesson_id: int | None = None,
     refresh: bool = False,
+    reuse_cached: bool = False,
     allow_ai: bool = True,
 ) -> None:
     """Pick the session's questions now (A14), sized to match available content."""
@@ -665,19 +665,30 @@ def _fill(
         unit_id=unit_id,
         lesson_id=lesson_id,
         refresh=refresh,
+        reuse_cached=reuse_cached,
         allow_ai=allow_ai,
     )
     now = utcnow()
     candidates = [c for c in _candidates(db, user, rows, now) if c[0] not in avoid]
     if not candidates and rows:
         candidates = _candidates(db, user, rows, now)
-    row.question_ids = picker.pick(
+    recent = [] if reuse_cached else _recent(db, user)
+    picked = picker.pick(
         candidates,
         min(SESSION_SIZE, target or SESSION_SIZE),
-        _recent(db, user),
+        recent,
         seed=random.randrange(2**31),
         mix_courses=mode != QuizMode.one_book and row.lecture_id is None,
     )
+    if not picked and candidates and recent:
+        picked = picker.pick(
+            candidates,
+            min(SESSION_SIZE, target or SESSION_SIZE),
+            [],
+            seed=random.randrange(2**31),
+            mix_courses=mode != QuizMode.one_book and row.lecture_id is None,
+        )
+    row.question_ids = picked
     row.prepared_at = now
 
 
@@ -730,6 +741,7 @@ def start(db: Session, user: UserRow, body: QuizStart) -> QuizSessionView:
         unit_id=body.unit_id,
         lesson_id=body.lesson_id,
         refresh=body.refresh,
+        reuse_cached=body.reuse_cached,
     )
     if not row.question_ids:
         db.rollback()

@@ -647,6 +647,7 @@
     placeBooks(books, serverShelf);
     SM().state.books = books;
     if (typeof SM().syncWingSwitcherDOM === 'function') SM().syncWingSwitcherDOM();
+    if (typeof SM().refreshShelfViews === 'function') SM().refreshShelfViews();
     books.forEach((b) => remember(b));
     SM().state.trashedBooks = (trash || [])
       .filter((b) => b.deleted_at)
@@ -3101,7 +3102,7 @@
   }
 
   /** Explicitly start (or refresh) a Quiz Game session on user click. */
-  api.mqStart = function (mq, lecture, refresh, unit, lesson) {
+  api.mqStart = function (mq, lecture, refresh, unit, lesson, reuseCached) {
     if (lq.loading) return Promise.resolve(null);
     const pool = lqPool(mq.pool, lecture, unit, lesson);
     const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id + ':' + pool.unit_id + ':' + pool.lesson_id;
@@ -3121,7 +3122,7 @@
       finished: false,
       pendingRefresh: false,
     });
-    if (SM() && SM().state && SM().state.noAiMode) {
+    if (!reuseCached && SM() && SM().state && SM().state.noAiMode) {
       lq.loading = false;
       lq.errorKind = 'disabled';
       lq.error = tr(
@@ -3141,6 +3142,7 @@
         lesson_id: pool.lesson_id,
         timer: false,
         refresh: !!refresh,
+        reuse_cached: !!reuseCached,
       })
       .then((view) => {
         if (lq.key !== key) return null;
@@ -4585,6 +4587,7 @@
     await api.reloadAll();
     await api.reloadButlerActions();
     api.live = true;
+    if (typeof SM().refreshShelfViews === 'function') SM().refreshShelfViews();
     // leaving the Lecture page closes an open Quiz game session, so its answers are kept (WP15)
     const navigate = SM().navigate.bind(SM());
     // Each page is a step in the browser history, so Back returns to the previous page instead

@@ -687,6 +687,265 @@
       transform: translateY(-1px) scale(1.04);
     }
 
+    /* Shelf View Mode Toggle (3D vs Flat Horizontal), Bay Pop-out Tray & Hover Tooltip */
+    .shelf-mode-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(255, 250, 244, 0.78);
+      border: 1px solid rgba(176, 134, 98, 0.38);
+      backdrop-filter: blur(8px);
+      margin-left: 4px;
+    }
+    .shelf-mode-btn {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: #7A5033;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease;
+    }
+    .shelf-mode-btn:hover { color: #BA4E14; }
+    .shelf-mode-btn.active {
+      background: #492510;
+      color: #FFFBF6;
+      box-shadow: 0 2px 8px rgba(73, 37, 16, 0.24);
+    }
+    .flat-shelf-overlay {
+      position: absolute;
+      inset: 64px 24px 86px 24px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-y: auto;
+      padding: 12px 6px 20px;
+      animation: smTrayPopIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .flat-shelf-overlay[hidden] { display: none !important; }
+    .flat-shelf-inner {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .flat-shelf-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .flat-shelf-filters {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .flat-shelf-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .bay-tray {
+      width: min(740px, calc(100vw - 44px));
+      background: rgba(255, 251, 246, 0.96);
+      border: 1px solid #DBC2A8;
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 18px 40px rgba(54, 28, 12, 0.22);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      animation: smTrayPopIn 240ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+      transform-origin: bottom center;
+    }
+    .bay-tray[hidden] { display: none !important; }
+    @keyframes smTrayPopIn {
+      0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.95); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    .bay-tray-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .bay-tray-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #492510;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bay-tray-close {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid #E5D4C1;
+      background: #FAF3EA;
+      color: #825D42;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .bay-tray-close:hover { background: #FFF1E2; color: #C4581A; border-color: #E86F24; }
+    .bay-tray-cards {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 720px) {
+      .bay-tray-cards { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+    }
+    .bay-tray-card {
+      text-align: left;
+      padding: 0;
+      min-height: 102px;
+      border-radius: 7px 7px 9px 9px;
+      border: 1.5px solid #492510;
+      background: #C46822;
+      color: #FFFBF6;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 6px 14px rgba(54, 28, 12, 0.18), inset 0 -2px 0 rgba(36, 16, 6, 0.22);
+      animation: smTrayCardIn 260ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+      animation-delay: calc(var(--i, 0) * 32ms);
+      transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 140ms ease, filter 140ms ease;
+    }
+    @keyframes smTrayCardIn {
+      0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.94); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    .bay-tray-card:hover {
+      transform: translateY(-5px) scale(1.02);
+      box-shadow: 0 12px 22px rgba(54, 28, 12, 0.26);
+      filter: brightness(1.04);
+    }
+    .bay-tray-card.is-empty {
+      border: 1.5px dashed #C49A74;
+      background: rgba(250, 243, 234, 0.65);
+      color: #825D42;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      box-shadow: none;
+      padding: 10px;
+      gap: 4px;
+    }
+    .bay-tray-card.is-empty:hover {
+      border-color: #E86F24;
+      background: #FFFBF6;
+      color: #C4581A;
+      filter: none;
+    }
+    .bay-tray-book-pages {
+      height: 11px;
+      width: 100%;
+      background: repeating-linear-gradient(
+        to bottom,
+        #FAF3EA 0px,
+        #FAF3EA 2px,
+        #E2D2BE 2px,
+        #E2D2BE 3px
+      );
+      border-bottom: 1.5px solid #492510;
+      flex-shrink: 0;
+    }
+    .bay-tray-book-ribbon {
+      position: absolute;
+      top: 9px;
+      right: 10px;
+      width: 10px;
+      height: 16px;
+      background: #F59E42;
+      border: 1px solid #492510;
+      border-top: none;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+      pointer-events: none;
+    }
+    .bay-tray-book-body {
+      padding: 8px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+    }
+    .bay-tray-card-name {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.28;
+      color: #FFFBF6;
+      text-shadow: 0 1px 2px rgba(36, 16, 6, 0.28);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      padding-right: 14px;
+    }
+    .bay-tray-card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #FFFBF6;
+    }
+    .bay-tray-code-pill {
+      background: #FFFBF6;
+      color: #492510;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      max-width: 74px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      box-shadow: 0 1px 2px rgba(36, 16, 6, 0.16);
+    }
+    #shelfHoverTip {
+      position: fixed;
+      z-index: 40;
+      pointer-events: none;
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(54, 28, 12, 0.94);
+      color: #FFFBF6;
+      border: 1px solid rgba(236, 196, 155, 0.4);
+      box-shadow: 0 10px 24px rgba(36, 16, 6, 0.28);
+      font-size: 11.5px;
+      max-width: 260px;
+      transform: translate(0, -100%);
+      transition: opacity 120ms ease;
+    }
+    #shelfHoverTip[hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      .bay-tray, .bay-tray-card, .flat-shelf-overlay {
+        animation: none !important;
+        transition: opacity 120ms ease !important;
+      }
+    }
+
     /* Toast container — positioned strictly inside the 52px top-mid header band so it never hides content below */
     #smToastHost {
       position: absolute;
@@ -951,8 +1210,15 @@
     <!-- Main Module Content Stage -->
     <main id="moduleStage"></main>
 
-    <!-- Dashboard 3D Shelf Console: Progressive-Disclosure Bronze Wing Switcher + Bay Focus Pills -->
+    <!-- Flat Horizontal Bookshelf Overlay (reusing 3D book cover cards) -->
+    <section class="flat-shelf-overlay" id="flatShelfOverlay" hidden aria-label="Horizontal bookshelf view"></section>
+
+    <!-- 3D Shelf Hover Tooltip -->
+    <div id="shelfHoverTip" hidden role="status" aria-live="polite"></div>
+
+    <!-- Dashboard 3D Shelf Console: Bay Pop-out Tray + Bronze Wing Switcher + Bay Focus Pills -->
     <div class="bay-chips" id="bayChips" aria-label="Focus bookshelf wing and bay">
+      <div class="bay-tray" id="bayTray" hidden aria-label="Bay books"></div>
       <div class="wing-switcher" id="wingSwitcher" hidden aria-label="Gallery wings">
         <button type="button" class="wing-nav-btn" id="wingPrevBtn" title="Previous Wing (←)" aria-label="Previous Wing">‹</button>
         <div class="wing-pills-track" id="wingPillsTrack"></div>
@@ -966,6 +1232,10 @@
         <button class="bay-chip" data-bay="2">03</button>
         <button class="bay-chip" data-bay="3">04</button>
         <button class="bay-chip" data-bay="4">05</button>
+        <div class="shelf-mode-seg" role="tablist" aria-label="Shelf display mode">
+          <button type="button" class="shelf-mode-btn active" data-shelf-mode="3d" data-en="3D Shelf" data-vi="Kệ 3D">Kệ 3D</button>
+          <button type="button" class="shelf-mode-btn" data-shelf-mode="flat" data-en="Horizontal" data-vi="Dàn ngang">Dàn ngang</button>
+        </div>
       </div>
     </div>
 
@@ -1181,6 +1451,7 @@
         noAiMode: false,
         goldenMood: false,
         parallaxEnabled: true,
+        shelfViewMode: (function () { try { return localStorage.getItem("sm.shelfViewMode") === "flat" ? "flat" : "3d"; } catch (_) { return "3d"; } })(),
         shellHeight: "auto",
         hudOpen: false,
         isRestDay: false,
@@ -1858,6 +2129,7 @@
         const dtEl = document.getElementById("dashboardTicker");
         if (dtEl) dtEl.style.display = "flex";
         document.getElementById("bayChips").style.display = isDash ? "flex" : "none";
+        if (typeof this.refreshShelfViews === "function") this.refreshShelfViews();
 
         const stage = document.getElementById("moduleStage");
         stage.style.display = isDash ? "none" : (isWb ? "flex" : "block");
@@ -1956,8 +2228,8 @@
         return { anim: slotAnimByDeck[d], centers: slotCentersByDeck[d] };
       }
 
-      const cam = { yaw: -0.14, pitch: 0.34, targetYaw: -0.14, targetPitch: 0.34, panX: 0, targetPanX: 0, zoom: 1, targetZoom: 1, lightX: 0.5, lightY: 0.45 };
-      let focusedBay = -1, hoveredHit = null, hitPolygons = [];
+      const cam = { yaw: -0.08, pitch: 0.48, targetYaw: -0.08, targetPitch: 0.48, panX: 0, targetPanX: 0, zoom: 1.08, targetZoom: 1.08, lightX: 0.5, lightY: 0.45 };
+      let focusedBay = -1, hoveredHit = null, hitPolygons = [], lastShelfBox = null;
 
       function wingOriginX(deck) { return (Number(deck) || 0) * WING_STRIDE; }
       function bayCenterLocalX(bIdx) { return -HALF_W + 14 + BAY_W / 2 + bIdx * (BAY_W + BAY_GAP); }
@@ -2008,9 +2280,9 @@
           document.querySelectorAll(".bay-chip").forEach(c => c.classList.toggle("active", Number(c.dataset.bay) === -1));
         }
         cam.targetPanX = wingOriginX(d) + (focusedBay === -1 ? 0 : bayCenterLocalX(focusedBay) * 0.72);
-        cam.targetZoom = focusedBay === -1 ? 1 : 1.24;
-        cam.targetPitch = focusedBay === -1 ? 0.34 : 0.37;
-        cam.targetYaw = focusedBay === -1 ? -0.14 : -0.06;
+        cam.targetZoom = focusedBay === -1 ? 1.08 : 1.24;
+        cam.targetPitch = focusedBay === -1 ? 0.48 : 0.52;
+        cam.targetYaw = focusedBay === -1 ? -0.08 : -0.04;
 
         if (window.SM.motion && window.SM.motion.prefersReduced()) {
           cam.panX = cam.targetPanX;
@@ -2033,6 +2305,7 @@
             if (na) { na.drop = 54; na.glow = 1.35; }
           }
         }
+        if (typeof window.SM.refreshShelfViews === "function") window.SM.refreshShelfViews();
       };
 
       const drag = {
@@ -2080,7 +2353,7 @@
         const availH = Math.max(300, viewH - 124);
         const dollyDist = Math.abs(cam.targetPanX - cam.panX);
         const dollyBreath = 1 - 0.035 * Math.min(1, dollyDist / 380);
-        const responsiveScale = Math.min(bounds.width / 705, availH / 500, 1.06) * cam.zoom * dollyBreath;
+        const responsiveScale = Math.min(bounds.width / 705, availH / 500, 1.18) * cam.zoom * dollyBreath;
         const s = (980 / (940 - z2)) * responsiveScale;
         return { x: bounds.centerX + x1 * s, y: viewH * 0.55 - y2 * s, s, depth: z2 };
       }
@@ -2645,10 +2918,12 @@
 
         for (let bIdx = 0; bIdx < BAY_COUNT; bIdx++) {
           if (bayCenterX(deck, bIdx) >= camWorldX) continue;
+          const firstEmpty = [0, 1, 2, 3, 4].find(s => !getBookAt(deck, bIdx, s));
+          const isDragBay = drag.active && drag.targetDeck === deck && drag.targetBay === bIdx;
           for (let sIdx = 4; sIdx >= 0; sIdx--) {
             const bk = getBookAt(deck, bIdx, sIdx);
             if (bk) drawBook3D(deck, bIdx, sIdx, bk, camWorldX, isFocusedWing);
-            else if (isFocusedWing) drawEmptySlot3D(deck, bIdx, sIdx);
+            else if (isFocusedWing && (isDragBay || sIdx === firstEmpty)) drawEmptySlot3D(deck, bIdx, sIdx);
           }
           if (bIdx < BAY_COUNT - 1) {
             const divX = bayCenterX(deck, bIdx) + BAY_W / 2 + BAY_GAP / 2;
@@ -2658,10 +2933,12 @@
 
         for (let bIdx = BAY_COUNT - 1; bIdx >= 0; bIdx--) {
           if (bayCenterX(deck, bIdx) < camWorldX) continue;
+          const firstEmpty = [0, 1, 2, 3, 4].find(s => !getBookAt(deck, bIdx, s));
+          const isDragBay = drag.active && drag.targetDeck === deck && drag.targetBay === bIdx;
           for (let sIdx = 4; sIdx >= 0; sIdx--) {
             const bk = getBookAt(deck, bIdx, sIdx);
             if (bk) drawBook3D(deck, bIdx, sIdx, bk, camWorldX, isFocusedWing);
-            else if (isFocusedWing) drawEmptySlot3D(deck, bIdx, sIdx);
+            else if (isFocusedWing && (isDragBay || sIdx === firstEmpty)) drawEmptySlot3D(deck, bIdx, sIdx);
           }
           if (bIdx > 0) {
             const divX = bayCenterX(deck, bIdx) - BAY_W / 2 - BAY_GAP / 2;
@@ -2865,7 +3142,7 @@
           }
         }
 
-        if (window.SM.state.activeRoute === "dashboard") {
+        if (window.SM.state.activeRoute === "dashboard" && window.SM.state.shelfViewMode !== "flat") {
           const bounds = getStageBounds();
           if (bayChipsEl) bayChipsEl.style.left = Math.round(bounds.centerX) + "px";
 
@@ -2922,8 +3199,8 @@
               for (let s = 0; s < 5; s++) {
                 const a = anim[b][s];
                 const isT = bayHov && activeSlot === s;
-                const tLift = drag.active ? (isT ? 10 : 0) : (isT ? 26 : 0);
-                const tZ = isT ? (drag.active ? 0 : 6) : (bayHov ? (s < activeSlot ? 9 : -8) : 0);
+                const tLift = drag.active ? (isT ? 10 : 0) : (isT ? 6 : 0);
+                const tZ = isT ? (drag.active ? 0 : 3) : 0;
                 const tGlow = isT ? 1 : 0;
                 a.lift += (tLift - a.lift) * 0.18;
                 a.zPush += (tZ - a.zPush) * 0.18;
@@ -2958,6 +3235,19 @@
           }
 
           drawWing3D(curActiveDeck, camWorldX, true);
+          const oxActive = wingOriginX(curActiveDeck);
+          const cPts = [
+            project(oxActive - HALF_W, BOOK_H + 10, -HALF_D),
+            project(oxActive + HALF_W, BOOK_H + 10, -HALF_D),
+            project(oxActive - HALF_W, -16, HALF_D),
+            project(oxActive + HALF_W, -16, HALF_D),
+          ];
+          lastShelfBox = {
+            minX: Math.min(...cPts.map(p => p.x)),
+            maxX: Math.max(...cPts.map(p => p.x)),
+            minY: Math.min(...cPts.map(p => p.y)),
+            maxY: Math.max(...cPts.map(p => p.y)),
+          };
           drawWingPeekTooltip(bounds);
           drawEdgePortalHalo(bounds, nowPerf);
           drawFloatingDraggedBook();
@@ -2990,15 +3280,200 @@
         return best;
       }
 
+      const bayTrayEl = document.getElementById("bayTray");
+      const flatShelfEl = document.getElementById("flatShelfOverlay");
+      const hoverTipEl = document.getElementById("shelfHoverTip");
+      let shelfViewMode = window.SM.state.shelfViewMode === "flat" ? "flat" : "3d";
+      let flatCourseFilter = "all";
+
+      function escShelf(v) {
+        return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function openShelfBook(book) {
+        if (!book) return;
+        if (window.SM_MODULES.dashboard && window.SM_MODULES.dashboard.openBookSpread) {
+          window.SM_MODULES.dashboard.openBookSpread(book, window.SM);
+        } else {
+          window.SM.openWhiteboard(book.id);
+        }
+      }
+
+      function renderBookCoverCard(bk, idx, courses, extraAttr) {
+        const crs = courses.find(c => c.id === bk.courseId);
+        const pal = BOOK_PALETTES[(bk.theme || 0) % BOOK_PALETTES.length];
+        const code = (crs && crs.code) || "";
+        const stars = Number(bk.starsTotal) || 0;
+        return `
+          <button type="button" class="bay-tray-card" ${extraAttr}="${escShelf(bk.id)}" style="--i:${idx};background:${escShelf(pal.cssGrad)};color:${escShelf(pal.text || '#FFFDF9')};">
+            <span class="bay-tray-book-pages" aria-hidden="true"></span>
+            <span class="bay-tray-book-ribbon" aria-hidden="true"></span>
+            <div class="bay-tray-book-body">
+              <div class="bay-tray-card-name">${escShelf(bk.title)}</div>
+              <div class="bay-tray-card-meta">
+                <span class="bay-tray-code-pill">${escShelf(code || (window.SM.t ? window.SM.t("Book", "Sổ") : "Sổ"))}</span>
+                <span>★${stars}</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }
+
+      function renderBayTray() {
+        if (!bayTrayEl) return;
+        const isDash = window.SM.state.activeRoute === "dashboard";
+        if (!isDash || shelfViewMode !== "3d" || focusedBay < 0) {
+          bayTrayEl.hidden = true;
+          bayTrayEl.innerHTML = "";
+          return;
+        }
+        const deck = getActiveDeck();
+        const wingLabel = window.SM.romanWing ? window.SM.romanWing(deck) : String(deck + 1);
+        const bayLabel = String(focusedBay + 1).padStart(2, "0");
+        const courses = window.SM.state.courses || [];
+        let cardsHtml = "";
+        for (let s = 0; s < 5; s++) {
+          const bk = getBookAt(deck, focusedBay, s);
+          if (bk) {
+            cardsHtml += renderBookCoverCard(bk, s, courses, "data-tray-book");
+          } else {
+            cardsHtml += `
+              <button type="button" class="bay-tray-card is-empty" data-tray-add-bay="${focusedBay}" data-tray-add-slot="${s}" style="--i:${s};">
+                <span style="font-size:16px;line-height:1;">+</span>
+                <span>${escShelf(window.SM.t ? window.SM.t("Add Book", "Thêm Sổ") : "Thêm Sổ")}</span>
+              </button>
+            `;
+          }
+        }
+        bayTrayEl.innerHTML = `
+          <div class="bay-tray-head">
+            <span class="bay-tray-title">${escShelf(window.SM.t ? window.SM.t(`Wing ${wingLabel} · Bay ${bayLabel}`, `Khu ${wingLabel} · Ngăn ${bayLabel}`) : `Ngăn ${bayLabel}`)}</span>
+            <button type="button" class="bay-tray-close" data-tray-close aria-label="Close">✕</button>
+          </div>
+          <div class="bay-tray-cards">${cardsHtml}</div>
+        `;
+        bayTrayEl.hidden = false;
+        const closeBtn = bayTrayEl.querySelector("[data-tray-close]");
+        if (closeBtn) closeBtn.addEventListener("click", () => {
+          focusedBay = -1;
+          document.querySelectorAll(".bay-chip").forEach(c => c.classList.toggle("active", Number(c.dataset.bay) === -1));
+          const ox = wingOriginX(getActiveDeck());
+          cam.targetPanX = ox; cam.targetZoom = 1.08; cam.targetPitch = 0.48; cam.targetYaw = -0.08;
+          renderBayTray();
+        });
+        bayTrayEl.querySelectorAll("[data-tray-book]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const bid = btn.getAttribute("data-tray-book");
+            const bk = (window.SM.state.books || []).find(x => String(x.id) === String(bid));
+            openShelfBook(bk);
+          });
+        });
+        bayTrayEl.querySelectorAll("[data-tray-add-slot]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const b = Number(btn.getAttribute("data-tray-add-bay"));
+            const s = Number(btn.getAttribute("data-tray-add-slot"));
+            window.SM.openCreateMaterialModal(b, s, deck);
+          });
+        });
+      }
+
+      function renderFlatShelf() {
+        if (!flatShelfEl) return;
+        const isDash = window.SM.state.activeRoute === "dashboard";
+        const isFlat = isDash && shelfViewMode === "flat";
+        canvas.style.opacity = isFlat ? "0" : "1";
+        canvas.style.visibility = isFlat ? "hidden" : "visible";
+        canvas.style.pointerEvents = isFlat ? "none" : "auto";
+        const wingSwitcherEl = document.getElementById("wingSwitcher");
+        if (wingSwitcherEl) wingSwitcherEl.style.display = isFlat ? "none" : "";
+        if (hoverTipEl && isFlat) hoverTipEl.hidden = true;
+        document.querySelectorAll(".bay-chip").forEach(c => { c.style.display = isFlat ? "none" : ""; });
+        document.querySelectorAll(".shelf-mode-btn").forEach(b => b.classList.toggle("active", b.getAttribute("data-shelf-mode") === shelfViewMode));
+        if (!isFlat) {
+          flatShelfEl.hidden = true;
+          flatShelfEl.innerHTML = "";
+          return;
+        }
+        if (window.SMApi && !window.SMApi.live) {
+          flatShelfEl.innerHTML = `<div class="flat-shelf-inner"><div style="text-align:center;padding:48px 16px;color:#825D42;font-size:13px;">${escShelf(window.SM.t ? window.SM.t("Loading your Books…", "Đang tải Sổ học tập…") : "Đang tải…")}</div></div>`;
+          flatShelfEl.hidden = false;
+          return;
+        }
+        const courses = (window.SM.state.courses || []).filter(c => !c.archived);
+        const allBooks = (window.SM.state.books || []).slice();
+        const filtered = flatCourseFilter === "all"
+          ? allBooks
+          : allBooks.filter(b => String(b.courseId) === String(flatCourseFilter));
+        const filterChips = `<button type="button" class="bay-chip ${flatCourseFilter === "all" ? "active" : ""}" data-flat-course="all">${escShelf(window.SM.t ? window.SM.t("All", "Tất cả") : "Tất cả")} (${allBooks.length})</button>` +
+          courses.map(c => {
+            const cnt = allBooks.filter(b => b.courseId === c.id).length;
+            if (!cnt) return "";
+            return `<button type="button" class="bay-chip ${String(flatCourseFilter) === String(c.id) ? "active" : ""}" data-flat-course="${escShelf(c.id)}">${escShelf(c.code || c.name)} (${cnt})</button>`;
+          }).join("");
+        const cards = filtered.map((bk, idx) => renderBookCoverCard(bk, Math.min(idx, 12), window.SM.state.courses || [], "data-flat-book")).join("");
+        flatShelfEl.innerHTML = `
+          <div class="flat-shelf-inner">
+            <div class="flat-shelf-bar">
+              <div class="flat-shelf-filters">${filterChips}</div>
+              <button type="button" class="sm-btn-primary" style="padding:7px 14px;font-size:12px;" data-flat-add>+ ${escShelf(window.SM.t ? window.SM.t("Add Book", "Thêm Sổ") : "Thêm Sổ")}</button>
+            </div>
+            <div class="flat-shelf-grid">
+              ${cards || `<div style="grid-column:1/-1;text-align:center;padding:30px;color:#825D42;">${escShelf(window.SM.t ? window.SM.t("No books match this filter.", "Chưa có Sổ nào trong mục này.") : "Chưa có Sổ nào.")}</div>`}
+            </div>
+          </div>
+        `;
+        flatShelfEl.hidden = false;
+        flatShelfEl.querySelectorAll("[data-flat-course]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            flatCourseFilter = btn.getAttribute("data-flat-course");
+            renderFlatShelf();
+          });
+        });
+        flatShelfEl.querySelectorAll("[data-flat-book]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const bid = btn.getAttribute("data-flat-book");
+            const bk = (window.SM.state.books || []).find(x => String(x.id) === String(bid));
+            openShelfBook(bk);
+          });
+        });
+        const addBtn = flatShelfEl.querySelector("[data-flat-add]");
+        if (addBtn) addBtn.addEventListener("click", () => {
+          const next = window.SM.nextAvailableShelfPos ? window.SM.nextAvailableShelfPos(getActiveDeck()) : { bay: 0, slot: 0, deck: getActiveDeck() };
+          window.SM.openCreateMaterialModal(next.bay, next.slot, next.deck);
+        });
+      }
+
+      window.SM.refreshShelfViews = function () {
+        renderBayTray();
+        renderFlatShelf();
+      };
+
+      window.SM.setShelfViewMode = function (m) {
+        if (m !== "3d" && m !== "flat") return;
+        shelfViewMode = m;
+        window.SM.state.shelfViewMode = m;
+        try { localStorage.setItem("sm.shelfViewMode", m); } catch (_) {}
+        if (m === "flat" && hoverTipEl) hoverTipEl.hidden = true;
+        renderBayTray();
+        renderFlatShelf();
+      };
+
+      document.querySelectorAll(".shelf-mode-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          window.SM.setShelfViewMode(btn.getAttribute("data-shelf-mode"));
+        });
+      });
+
       document.querySelectorAll(".bay-chip").forEach(chip => {
         chip.addEventListener("click", () => {
           const b = Number(chip.dataset.bay);
           focusedBay = (focusedBay === b && b !== -1) ? -1 : b;
           document.querySelectorAll(".bay-chip").forEach(c => c.classList.toggle("active", Number(c.dataset.bay) === focusedBay));
           const ox = wingOriginX(getActiveDeck());
-          if (focusedBay === -1) { cam.targetPanX = ox; cam.targetZoom = 1; cam.targetPitch = 0.34; cam.targetYaw = -0.14; }
-          else { cam.targetPanX = ox + bayCenterLocalX(focusedBay) * 0.72; cam.targetZoom = 1.24; cam.targetPitch = 0.37; cam.targetYaw = -0.06; }
+          if (focusedBay === -1) { cam.targetPanX = ox; cam.targetZoom = 1.08; cam.targetPitch = 0.48; cam.targetYaw = -0.08; }
+          else { cam.targetPanX = ox + bayCenterLocalX(focusedBay) * 0.72; cam.targetZoom = 1.24; cam.targetPitch = 0.52; cam.targetYaw = -0.04; }
           if (typeof window.SM.triggerBayHop === "function") window.SM.triggerBayHop(focusedBay);
+          renderBayTray();
         });
       });
 
@@ -3144,20 +3619,59 @@
 
       canvas.addEventListener("mousemove", (e) => {
         if (window.SM.state.activeRoute !== "dashboard") return;
-        if (drag.active) return;
+        if (drag.active || shelfViewMode === "flat") return;
         const rect = canvas.getBoundingClientRect();
-        const nx = (e.clientX - rect.left) / rect.width, ny = (e.clientY - rect.top) / rect.height;
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        const nx = mx / rect.width, ny = my / rect.height;
         cam.lightX = nx; cam.lightY = ny;
-        if (window.SM.state.parallaxEnabled) {
-          cam.targetYaw = (focusedBay === -1 ? -0.14 : -0.06) + (nx - 0.5) * 0.22;
-          cam.targetPitch = (focusedBay === -1 ? 0.34 : 0.37) + (ny - 0.5) * 0.1;
-        }
+
         const hit = hitTest(e.clientX, e.clientY);
+        let easeT = (hit && !hit.isWingPeek) ? 1 : 0;
+        if (!easeT && lastShelfBox) {
+          const dx = Math.max(lastShelfBox.minX - mx, 0, mx - lastShelfBox.maxX);
+          const dy = Math.max(lastShelfBox.minY - my, 0, my - lastShelfBox.maxY);
+          const dist = Math.hypot(dx, dy);
+          const rawT = Math.max(0, Math.min(1, 1 - dist / 260));
+          easeT = rawT * rawT * (3 - 2 * rawT);
+        }
+
+        const basePitch = focusedBay === -1 ? 0.48 : 0.52;
+        const baseYaw = focusedBay === -1 ? -0.08 : -0.04;
+        const baseZoom = focusedBay === -1 ? 1.08 : 1.24;
+        const hoverPitch = 0.54;
+        const hoverYaw = -0.04;
+        const parX = window.SM.state.parallaxEnabled ? (nx - 0.5) * 0.12 * (1 - easeT) : 0;
+        const parY = window.SM.state.parallaxEnabled ? (ny - 0.5) * 0.04 * (1 - easeT) : 0;
+        cam.targetPitch = basePitch + (hoverPitch - basePitch) * easeT + parY;
+        cam.targetYaw = baseYaw + (hoverYaw - baseYaw) * easeT + parX;
+        cam.targetZoom = baseZoom;
+
         hoveredHit = hit;
         canvas.style.cursor = hit ? (hit.isWingPeek ? "pointer" : (hit.isBook ? "grab" : "pointer")) : "default";
+        if (hoverTipEl) {
+          if (hit && hit.isBook && hit.book) {
+            const crs = (window.SM.state.courses || []).find(c => c.id === hit.book.courseId);
+            const code = crs && crs.code ? crs.code + " · " : "";
+            hoverTipEl.innerHTML = `<strong>${escShelf(hit.book.title)}</strong><div style="font-size:10.5px;opacity:0.85;">${escShelf(code)}★ ${Number(hit.book.starsTotal) || 0}</div>`;
+            hoverTipEl.style.left = Math.round(e.clientX + 14) + "px";
+            hoverTipEl.style.top = Math.round(e.clientY - 22) + "px";
+            hoverTipEl.hidden = false;
+          } else {
+            hoverTipEl.hidden = true;
+          }
+        }
       });
 
-      canvas.addEventListener("mouseleave", () => { if (!drag.active) { hoveredHit = null; canvas.style.cursor = "default"; } });
+      canvas.addEventListener("mouseleave", () => {
+        if (!drag.active) {
+          hoveredHit = null;
+          canvas.style.cursor = "default";
+          cam.targetPitch = focusedBay === -1 ? 0.48 : 0.52;
+          cam.targetYaw = focusedBay === -1 ? -0.08 : -0.04;
+          cam.targetZoom = focusedBay === -1 ? 1.08 : 1.24;
+          if (hoverTipEl) hoverTipEl.hidden = true;
+        }
+      });
 
       canvas.addEventListener("click", (e) => {
         if (window.SM.state.activeRoute !== "dashboard") return;
@@ -3179,6 +3693,7 @@
         }
       });
 
+      window.SM.refreshShelfViews();
       requestAnimationFrame(renderFrame);
     })();
   </script>
@@ -4909,6 +5424,13 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           <div class="sm-set-row"><div class="sm-set-title">${tr(SM, '3D Orbit & Parallax', 'Xoay 3D & Thị sai')}</div><button type="button" class="sm-switch ${st.parallaxEnabled ? 'is-on' : ''}" data-set-toggle="parallaxEnabled"></button></div>
         </div>
         <div class="sm-set-card">
+          <div class="sm-set-title">${tr(SM, 'Bookshelf View Mode', 'Chế độ hiển thị kệ sách')}</div>
+          <div class="sm-set-seg">
+            <button type="button" class="${st.shelfViewMode !== 'flat' ? 'is-active' : ''}" data-set-shelf="3d">${tr(SM, '3D Shelf', 'Kệ 3D')}</button>
+            <button type="button" class="${st.shelfViewMode === 'flat' ? 'is-active' : ''}" data-set-shelf="flat">${tr(SM, 'Horizontal', 'Dàn ngang')}</button>
+          </div>
+        </div>
+        <div class="sm-set-card">
           <div class="sm-set-title">${tr(SM, 'AI Mode / No-AI Mode', 'Chế độ AI / Không AI')}</div>
           <div class="sm-set-seg">
             <button type="button" class="${!st.noAiMode ? 'is-active' : ''}" data-set-ai="claude">Claude AI</button>
@@ -4953,6 +5475,14 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       btn.addEventListener('click', function () {
         st.noAiMode = btn.getAttribute('data-set-ai') === 'noai';
         safeRerender(SM); renderDashboardSettings(drawerEl, SM);
+      });
+    });
+    drawerEl.querySelectorAll('[data-set-shelf]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const m = btn.getAttribute('data-set-shelf') === 'flat' ? 'flat' : '3d';
+        if (typeof SM.setShelfViewMode === 'function') SM.setShelfViewMode(m);
+        else { st.shelfViewMode = m; try { localStorage.setItem('sm.shelfViewMode', m); } catch (_) {} }
+        renderDashboardSettings(drawerEl, SM);
       });
     });
     drawerEl.querySelectorAll('[data-set-toggle]').forEach(function (btn) {
@@ -5705,26 +6235,65 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .sm-wb-node img, .sm-wb-node-img-wrap { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
     .sm-wb-node-float-actions {
       display: none; position: absolute; top: 5px; right: 5px; z-index: 12; gap: 1px;
-      padding: 2px 3px; border-radius: 999px; background: rgba(255, 251, 246, 0.9);
-      border: 1px solid #DBC2A8; box-shadow: 0 3px 10px rgba(73, 37, 16, 0.14);
-      backdrop-filter: blur(6px); opacity: 0; transition: opacity 0.14s; height: 24px;
+      padding: 2px 3px; border-radius: 999px; background: transparent;
+      border: 1px solid transparent; box-shadow: none;
+      opacity: 0; transition: opacity 0.14s, background 0.12s, border-color 0.12s; height: 24px;
     }
     .sm-wb-node-action-icon {
       display: inline-flex; align-items: center; justify-content: center;
       width: 20px; height: 20px; border-radius: 999px; border: none; background: transparent;
       color: #825D42; cursor: pointer; padding: 0; transition: background 0.12s, color 0.12s;
     }
-    .sm-wb-node-action-icon:hover { background: #FFF1E2; color: #C4581A; }
+    .sm-wb-node-action-icon:hover { background: rgba(255, 241, 226, 0.78); color: #C4581A; }
     .sm-wb-node-action-icon.is-open-act { color: #C4581A; }
-    .sm-wb-node-action-icon.is-del-act:hover { background: #FEE2E2; color: #B91C1C; }
+    .sm-wb-node-action-icon.is-del-act:hover { background: rgba(254, 226, 226, 0.88); color: #B91C1C; }
     .sm-wb-node-drag-corner {
       display: none; position: absolute; bottom: 5px; right: 19px; z-index: 12;
-      width: 20px; height: 20px; border-radius: 6px; border: 1px solid #DBC2A8;
-      background: rgba(255, 251, 246, 0.92); box-shadow: 0 2px 8px rgba(73, 37, 16, 0.14);
+      width: 20px; height: 20px; border-radius: 6px; border: 1px solid transparent;
+      background: transparent; box-shadow: none;
       color: #825D42; cursor: grab; padding: 0; font-size: 11px; line-height: 1;
-      align-items: center; justify-content: center; opacity: 0; transition: opacity 0.14s, background 0.12s, color 0.12s;
+      align-items: center; justify-content: center; opacity: 0; transition: opacity 0.14s, background 0.12s, border-color 0.12s, color 0.12s;
     }
-    .sm-wb-node-drag-corner:hover { background: #FFF1E2; border-color: #E86F24; color: #C4581A; }
+    .sm-wb-node-drag-corner:hover { background: rgba(255, 241, 226, 0.78); border-color: #E86F24; color: #C4581A; }
+    .sm-wb-node.is-media-node .sm-wb-node-float-actions,
+    .sm-wb-node.is-image-node .sm-wb-node-float-actions {
+      background: rgba(24, 16, 12, 0.52);
+      border-color: rgba(255, 251, 246, 0.18);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .sm-wb-node.is-media-node .sm-wb-node-float-actions .sm-wb-node-action-icon,
+    .sm-wb-node.is-image-node .sm-wb-node-float-actions .sm-wb-node-action-icon,
+    .sm-wb-node.is-media-node .sm-wb-node-float-actions .sm-wb-node-action-icon.is-open-act,
+    .sm-wb-node.is-image-node .sm-wb-node-float-actions .sm-wb-node-action-icon.is-open-act {
+      color: rgba(255, 251, 246, 0.92);
+    }
+    .sm-wb-node.is-media-node .sm-wb-node-float-actions .sm-wb-node-action-icon:hover,
+    .sm-wb-node.is-image-node .sm-wb-node-float-actions .sm-wb-node-action-icon:hover {
+      background: rgba(255, 251, 246, 0.18);
+      color: #FFFBF6;
+    }
+    .sm-wb-node.is-media-node .sm-wb-node-float-actions .sm-wb-node-action-icon.is-del-act:hover,
+    .sm-wb-node.is-image-node .sm-wb-node-float-actions .sm-wb-node-action-icon.is-del-act:hover {
+      background: rgba(220, 38, 38, 0.85);
+      color: #FFFBF6;
+    }
+    .sm-wb-node.is-media-node .sm-wb-node-drag-corner,
+    .sm-wb-node.is-image-node .sm-wb-node-drag-corner {
+      background: rgba(24, 16, 12, 0.52);
+      border-color: rgba(255, 251, 246, 0.2);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: rgba(255, 251, 246, 0.92);
+    }
+    .sm-wb-node.is-media-node .sm-wb-node-drag-corner:hover,
+    .sm-wb-node.is-image-node .sm-wb-node-drag-corner:hover {
+      background: rgba(24, 16, 12, 0.72);
+      border-color: rgba(255, 251, 246, 0.45);
+      color: #FFFBF6;
+    }
     .sm-wb-node-drag-corner:active { cursor: grabbing; }
     .sm-wb-root.is-clean-cards .sm-wb-node-drag-corner,
     .sm-wb-node.is-clean-card .sm-wb-node-drag-corner { display: inline-flex; }
@@ -12502,56 +13071,61 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .lm-lesson-header {
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      padding-bottom: 12px;
+      gap: 6px;
+      padding-bottom: 10px;
       border-bottom: 1px solid #E5D4C1;
     }
+    .lm-lesson-title-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
     .lm-lesson-title {
-      font-size: 21px;
+      font-size: 20px;
       line-height: 1.25;
       margin: 0;
       color: #492510;
+      flex: 1;
+      min-width: 0;
     }
     .lm-lesson-meta-bar {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #825D42;
     }
-    .lm-meta-pill {
+    .lm-meta-sep {
+      opacity: 0.45;
+    }
+    .lm-meta-inline {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: #F2E7D9;
-      color: #6B4226;
-      border: 1px solid #DBC2A8;
+      gap: 4px;
+      font-weight: 500;
     }
     .lm-open-book-btn {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       font-size: 11.5px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 7px;
-      background: #FFFBF6;
+      font-weight: 600;
+      padding: 0;
+      border: none;
+      background: transparent;
       color: #B44D12;
-      border: 1px solid #D97736;
       cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      transition: color 0.12s ease;
     }
     .lm-open-book-btn:hover {
-      background: #FFF1E2;
-      border-color: #9A3B08;
-      color: #9A3B08;
+      color: #8A3A10;
+      text-decoration: underline;
     }
     .lm-ai-menu-wrap {
       position: relative;
-      margin-left: auto;
+      flex-shrink: 0;
     }
     .lm-ai-trigger-btn {
       display: inline-flex;
@@ -13217,9 +13791,37 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       background: #FFF1E2;
       border: 1px solid #ECC49B;
       color: #B44D12;
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 10.5px;
+      font-weight: 700;
       vertical-align: baseline;
+    }
+    .lm-md-cite-ref {
+      font-size: 10.5px;
+      line-height: 0;
+      vertical-align: super;
+      margin-left: 1px;
+    }
+    .lm-md-cite-btn {
+      border: none;
+      background: transparent;
+      color: #C4581A;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 0 2px;
+      border-radius: 4px;
+      cursor: pointer;
+      line-height: 1.2;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .lm-md-cite-btn:hover {
+      background: #FFF1E2;
+      color: #8A3A10;
+      text-decoration: underline;
+    }
+    .lm-source-card.is-pulse {
+      border-color: #E86F24;
+      background: #FFF1E2;
+      transition: background 0.25s ease, border-color 0.25s ease;
     }
     .lm-inline-hl {
       background: #FDE68A;
@@ -13247,22 +13849,20 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       font-size: 11.5px;
       padding: 8px 10px;
     }
-    .lm-objective-box {
-      padding: 9px 12px;
-      border-radius: 10px;
-      background: #FFF6EA;
-      border: 1px solid #ECC49B;
-      color: #6B3A18;
-      font-size: 12.5px;
-      line-height: 1.5;
-    }
-    .lm-missing-bar {
+    .lm-lesson-sub-meta {
       display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      font-size: 11.5px;
-      color: #825D42;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 2px;
+      padding-left: 10px;
+      border-left: 2px solid #E5D4C1;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #6B4226;
+    }
+    .lm-lesson-sub-meta strong {
+      color: #492510;
+      font-weight: 600;
     }
     .lm-sel-hint {
       font-size: 11.5px;
@@ -14291,6 +14891,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     fcView: {},
     rightPanelOpen: false,
     rightTab: 'notes', // 'notes'
+    lessonView: {},  // { [lessonId]: 'ai' | 'original' }
     miniQuiz: {
       pool: 'lesson', // 'lesson' | 'unit'
       idx: 0,
@@ -14679,6 +15280,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       .replace(/\r(?=(?:ight|ho|angle)\b)/g, '\\r');
   }
 
+  var _activeCiteCtx = null;
+
   function formatInlineMd(rawText, highlights) {
     var tokens = [];
     function hold(fragment) {
@@ -14754,10 +15357,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     // 5. Escape all remaining raw HTML
     s = esc(s);
 
-    // 6. Citation chips [Asset #12]
-    s = s.replace(/\[Asset\s*#(\d+)\]/gi, function (_, id) {
-      return hold('<span class="lm-md-cite">Asset #' + id + '</span>');
-    });
+    // 6. Strip legacy [Asset #12] citation refs
+    s = s.replace(/\s*\[Asset\s*#(\d+)\]/gi, '');
 
     // 7. Bold+Italic, Bold, Strikethrough, Italic (word-boundary safe for underscores so snake_case is preserved)
     s = s.replace(/\*\*\*([^\s*](?:[^*]*?[^\s*])?)\*\*\*/g, '<strong><em>$1</em></strong>');
@@ -14932,8 +15533,11 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   }
 
   /** Full Markdown document renderer: headings H1-H6, code cards with copy, tables, nested lists, blockquotes, math, hr, links. */
-  function renderMarkdownDoc(md, highlights, SM) {
-    var lines = repairControlLatex(md).replace(/\r\n/g, '\n').split('\n');
+  function renderMarkdownDoc(md, highlights, SM, citeCtx) {
+    var prevCiteCtx = _activeCiteCtx;
+    if (citeCtx !== undefined) _activeCiteCtx = citeCtx;
+    try {
+      var lines = repairControlLatex(md).replace(/\r\n/g, '\n').split('\n');
     var out = [];
     var i = 0;
 
@@ -15270,6 +15874,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       );
     }
     return out.join('');
+    } finally {
+      _activeCiteCtx = prevCiteCtx;
+    }
   }
 
   function renderRichMd(rawText, SM) {
@@ -16007,7 +16614,16 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       ? String(lesson.bookContentMarkdown)
       : (!lesson.contentMarkdown && paragraphs.length ? paragraphs.map(function (p) { return p.markdown || p.text; }).join('\n\n') : '');
     var supplementMd = lesson.aiSupplementMarkdown ? String(lesson.aiSupplementMarkdown) : '';
-    var usingAiRewrite = !!(lesson.contentMarkdown && String(lesson.contentMarkdown).trim());
+    var hasAiRewrite = !!(lesson.contentMarkdown && String(lesson.contentMarkdown).trim());
+    var curViewPref = ui.lessonView[lesson.id] || 'ai';
+    var usingAiRewrite = hasAiRewrite && curViewPref !== 'original';
+
+    var sourceAssets = Array.isArray(lesson.sourceAssets) ? lesson.sourceAssets : [];
+    var citeCtx = { order: [], nums: {}, titles: {} };
+    sourceAssets.forEach(function (sa) {
+      var key = String(sa.id);
+      citeCtx.titles[key] = sa.title + (sa.bookTitle ? ' · ' + sa.bookTitle : '');
+    });
 
     var bodyContentHtml = '';
     if (lesson._generating) {
@@ -16023,9 +16639,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       `;
     } else if (usingAiRewrite) {
       bodyContentHtml = `
-        <div class="lm-sel-hint">${ICONS.spark} <span>${esc(t(SM, 'Showing AI-written lesson. Highlight any text below to ask AI for an explanation.', 'Đang xem bản bài giảng AI biên soạn. Bôi đen đoạn chữ bất kỳ bên dưới để hỏi AI giải thích.'))}</span></div>
         <article class="lm-article" data-role="lesson-content">
-          ${renderMarkdownDoc(String(lesson.contentMarkdown), highlights, SM)}
+          ${renderMarkdownDoc(String(lesson.contentMarkdown), highlights, SM, citeCtx)}
         </article>
       `;
     } else if (Array.isArray(lesson.bookAssets) && lesson.bookAssets.length > 0) {
@@ -16057,14 +16672,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         `;
       }).filter(Boolean).join('');
       if (blocksHtml) {
-        bodyContentHtml = `
-          <div class="lm-sel-hint">${ICONS.spark} <span>${esc(t(SM, 'Showing content from your Book. Highlight any text to ask AI, or use AI Options above.', 'Đang hiển thị nội dung từ Sổ. Bôi đen chữ để hỏi AI hoặc bấm Tùy chọn AI ở trên.'))}</span></div>
-          <div class="lm-book-flow">${blocksHtml}</div>
-        `;
+        bodyContentHtml = `<div class="lm-book-flow">${blocksHtml}</div>`;
       }
     } else if (bookMd) {
       bodyContentHtml = `
-        <div class="lm-sel-hint">${ICONS.spark} <span>${esc(t(SM, 'Showing content from your Book. Highlight any text to ask AI, or use AI Options above.', 'Đang hiển thị nội dung từ Sổ. Bôi đen chữ để hỏi AI hoặc bấm Tùy chọn AI ở trên.'))}</span></div>
         <article class="lm-article" data-role="lesson-content">
           ${renderMarkdownDoc(bookMd, highlights, SM)}
         </article>
@@ -16149,51 +16760,46 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       </div>
     `;
 
-    var sourceAssets = Array.isArray(lesson.sourceAssets) ? lesson.sourceAssets : [];
-    var sourcesHtml = (usingAiRewrite && sourceAssets.length > 0) ? `
-      <details class="lm-sources-details">
-        <summary>${esc(t(SM, 'Source Book Notes (' + sourceAssets.length + ')', 'Tài liệu nguồn trong Sách (' + sourceAssets.length + ')'))}</summary>
-        <div class="lm-source-list">
-          ${sourceAssets.map(function (sa) {
-            return `
-              <div class="lm-source-card">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">
-                  <strong>${esc(sa.title)} <span class="lm-md-cite">Asset #${esc(sa.id)}</span></strong>
-                  <button type="button" class="lm-link-btn" data-action="open-book" data-book-id="${esc(sa.bookId)}">${esc(sa.bookTitle || t(SM, 'Open Book', 'Mở Sách'))}</button>
-                </div>
-                ${sa.excerpt ? `<div style="font-size:11.5px;color:#7A5438;white-space:pre-line;">${esc(sa.excerpt)}</div>` : ''}
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </details>
+    var viewToggleHtml = hasAiRewrite ? `
+      <div class="lm-seg" role="tablist" aria-label="${esc(t(SM, 'Lesson view mode', 'Chế độ xem bài học'))}" style="flex-shrink:0;">
+        <button type="button" class="lm-seg-btn ${usingAiRewrite ? 'active' : ''}" data-action="lesson-view-mode" data-view-mode="ai">${esc(t(SM, 'AI', 'AI'))}</button>
+        <button type="button" class="lm-seg-btn ${!usingAiRewrite ? 'active' : ''}" data-action="lesson-view-mode" data-view-mode="original">${esc(t(SM, 'Original', 'Gốc'))}</button>
+      </div>
     ` : '';
 
+    var sourcesHtml = '';
+
+    var hasSubMeta = !!(lesson.objective || (Array.isArray(lesson.missingConcepts) && lesson.missingConcepts.length));
     return `
       <div class="lm-reader-main">
           <div class="lm-lesson-header">
-            <h2 class="lm-lesson-title lm-serif">${esc(lesson.title)}</h2>
+            <div class="lm-lesson-title-row">
+              <h2 class="lm-lesson-title lm-serif">${esc(lesson.title)}</h2>
+              <div style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;">
+                ${viewToggleHtml}
+                ${aiMenuHtml}
+              </div>
+            </div>
             <div class="lm-lesson-meta-bar">
               ${sourceBook ? `
                 <button type="button" class="lm-open-book-btn" data-action="open-book" data-book-id="${esc(sourceBook.id)}" title="${esc(t(SM, 'Jump to source Book', 'Chuyển nhanh sang Sổ nguồn'))}">
                   ${ICONS.book}
-                  <span>${esc(t(SM, 'Open Book: ', 'Mở Sổ: '))}${esc(sourceBook.title)}</span>
+                  <span>${esc(sourceBook.title)}</span>
                   <span aria-hidden="true" style="font-size:11px;line-height:1;">↗</span>
                 </button>
+                <span class="lm-meta-sep">·</span>
               ` : ''}
-              <span class="lm-meta-pill">
+              <span class="lm-meta-inline">
                 ${ICONS.clock}
                 <span>~${esc(estMin)}m</span>
               </span>
-              ${usingAiRewrite ? `<span class="lm-badge-terra">${esc(t(SM, 'AI Lesson', 'Bài giảng AI'))}</span>` : ''}
+              ${usingAiRewrite ? `<span class="lm-meta-sep">·</span><span class="lm-meta-inline" style="color:#C4581A;font-weight:600;">${esc(t(SM, 'AI Lesson', 'Bài giảng AI'))}</span>` : ''}
               ${lesson.changed ? `<span class="lm-badge-amber">${esc(t(SM, 'Book Updated', 'Sách đã đổi'))}</span>` : ''}
-              ${aiMenuHtml}
             </div>
-            ${lesson.objective ? `<div class="lm-objective-box"><strong>${esc(t(SM, 'Objective:', 'Mục tiêu:'))}</strong> ${esc(lesson.objective)}</div>` : ''}
-            ${Array.isArray(lesson.missingConcepts) && lesson.missingConcepts.length ? `
-              <div class="lm-missing-bar">
-                <span>${esc(t(SM, 'Background concepts covered:', 'Kiến thức nền bổ sung:'))}</span>
-                ${lesson.missingConcepts.map(function (mc) { return `<span class="lm-badge-amber">${esc(mc)}</span>`; }).join('')}
+            ${hasSubMeta ? `
+              <div class="lm-lesson-sub-meta">
+                ${lesson.objective ? `<div><strong>${esc(t(SM, 'Objective:', 'Mục tiêu:'))}</strong> ${esc(lesson.objective)}</div>` : ''}
+                ${Array.isArray(lesson.missingConcepts) && lesson.missingConcepts.length ? `<div><strong>${esc(t(SM, 'Background:', 'Kiến thức nền:'))}</strong> ${esc(lesson.missingConcepts.join(', '))}</div>` : ''}
               </div>
             ` : ''}
           </div>
@@ -17700,7 +18306,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         ui.miniQuiz.answered = [];
         ui.miniQuiz.finished = false;
         if (window.SMApi && window.SMApi.live && window.SMApi.mqStart) {
-          window.SMApi.mqStart(ui.miniQuiz, lecture, action === 'mq-reset', unit, lesson);
+          window.SMApi.mqStart(ui.miniQuiz, lecture, action === 'mq-reset', unit, lesson, action === 'mq-redo');
           return;
         }
         render(container, SM);
@@ -17777,7 +18383,17 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return;
       }
 
+      if (action === 'lesson-view-mode' && lesson) {
+        var nextViewMode = target.getAttribute('data-view-mode');
+        if (nextViewMode === 'ai' || nextViewMode === 'original') {
+          ui.lessonView[lesson.id] = nextViewMode;
+          render(container, SM);
+        }
+        return;
+      }
+
       if ((action === 'generate-lesson' || action === 'lesson-ai-rewrite') && lesson) {
+        ui.lessonView[lesson.id] = 'ai';
         ui.aiMenuOpen = false;
         var rwLesson = lesson;
         var runRewrite = function () {
@@ -18133,6 +18749,19 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         var bqKey = bqAid + ':qz:' + bqIdx;
         ui.bookCardReveal[bqKey] = !ui.bookCardReveal[bqKey];
         if (!rerenderAssetBlockInPlace(bqAid)) render(container, SM);
+        return;
+      }
+
+      if (action === 'focus-source') {
+        var srcId = target.getAttribute('data-source-id');
+        var detailsEl = container.querySelector('.lm-sources-details');
+        if (detailsEl) detailsEl.open = true;
+        var cardEl = srcId ? container.querySelector('.lm-source-card[data-source-card="' + srcId + '"]') : null;
+        if (cardEl) {
+          cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          cardEl.classList.add('is-pulse');
+          setTimeout(function () { cardEl.classList.remove('is-pulse'); }, 1400);
+        }
         return;
       }
 

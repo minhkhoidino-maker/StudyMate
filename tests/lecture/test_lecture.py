@@ -420,9 +420,14 @@ def test_manual_lecture_creation_no_ai_text_cards_only(signed_in: TestClient) ->
         f"{API}/books/{book}/assets",
         json={
             "title": "Quiz Card",
-            "content": {"format": "quiz", "items": []},
+            "content": {"format": "quiz", "items": [{"question": "Q1", "answer": "A1"}]},
         },
     ).json()["id"]
+    # Empty cards are skipped when building a lecture
+    signed_in.post(
+        f"{API}/books/{book}/assets",
+        json={"title": "Empty Flashcard", "content": {"format": "flashcard", "cards": []}},
+    )
     empty_book = _book(signed_in, course, name="Zero Text Book")
 
     with Session(engine) as db:
