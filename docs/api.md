@@ -222,6 +222,7 @@ Questions until the student leaves, in sessions of up to 15. No lives, no penalt
 | POST | /quiz/sessions/{id}/leave | → QuizSummary (the card after a session: `score` %, results per Course, `next_session_id`). The minutes count as study time (`quiz_game`, gaps over 10 min cut) | A14, A22 | ✅ |
 | POST | /quiz/sessions/{id}/start | → QuizSessionView: start the prepared session. Before the bar is full → `409 QUIZ_NOT_READY` with `details.seconds` | A14 | ✅ |
 | GET | /quiz/records?course_id= | → list[QuizRecord]: one per finished session and Course, newest first; in all-Books mode every answer counts for its own Course | Quiz game | ✅ |
+| GET | /quiz/records/{session_id}?course_id= | → QuizRecordDetail: per-question answers, correctness, correct answers and explanations for one finished session (optionally filtered by Course) | Quiz game | ✅ |
 
 Cards due by tomorrow in Books (or assets) chosen for scheduling come back as one short review mission per Book (15–30 min, kind `review`) even when the game is not opened.
 

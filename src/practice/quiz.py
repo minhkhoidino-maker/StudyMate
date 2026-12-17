@@ -46,6 +46,8 @@ from src.models.schemas import (
     QuizMode,
     QuizQuestion,
     QuizRecord,
+    QuizRecordDetail,
+    QuizRecordItem,
     QuizSession,
     QuizSessionStatus,
     QuizSessionView,
@@ -1062,6 +1064,56 @@ def records(db: Session, user: UserRow, course_id: int | None = None) -> list[Qu
                 )
             )
     return found
+
+
+def record_detail(
+    db: Session, user: UserRow, session_id: int, course_id: int | None = None
+) -> QuizRecordDetail:
+    """Detailed per-question review of a Quiz Game session (Quiz game)."""
+    row = _owned(db, user, session_id)
+    logs = _answered(db, row)
+    if course_id is not None:
+        logs = [lg for lg in logs if lg.course_id == course_id]
+    q_ids = [lg.question_id for lg in logs if lg.question_id is not None]
+    q_map: dict[int, QuestionRow] = {}
+    if q_ids:
+        q_map = {
+            q.id: q
+            for q in db.scalars(select(QuestionRow).where(QuestionRow.id.in_(q_ids))).all()
+        }
+    items: list[QuizRecordItem] = []
+    for lg in logs:
+        if lg.question_id is None:
+            continue
+        q = q_map.get(lg.question_id)
+        if q is None:
+            continue
+        items.append(
+            QuizRecordItem(
+                question_id=q.id,
+                type=q.type,
+                text=q.text,
+                options=list(q.options or []),
+                student_answer=lg.answer or "",
+                correct_answer=q.correct_answer or "",
+                explanation=q.explanation or "",
+                credit=round(lg.credit, 3),
+                right=lg.credit >= 0.5,
+                course_id=lg.course_id,
+            )
+        )
+    answered = len(logs)
+    correct = round(sum(lg.credit for lg in logs), 3)
+    score = round(100 * correct / answered, 1) if answered else 0.0
+    return QuizRecordDetail(
+        session_id=row.id,
+        mode=row.mode,
+        finished_at=row.finished_at,
+        answered=answered,
+        correct=correct,
+        score=score,
+        items=items,
+    )
 
 
 # --- Due cards → review missions (A05) ---------------------------------------------------------

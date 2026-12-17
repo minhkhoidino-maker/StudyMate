@@ -938,13 +938,21 @@ class ExamCreate(Schema):  # v1.1: EXM-01, EXM-02, EXM-15
     source_file_ids: list[int] = []  # Library files, or (v2.7) the three Book sources below
     source_book_ids: list[int] = Field(default_factory=list, max_length=50)  # v2.7
     source_asset_ids: list[int] = Field(default_factory=list, max_length=200)  # v2.7
+    source_lecture_id: int | None = None
+    source_unit_ids: list[int] = Field(default_factory=list, max_length=100)
+    source_lesson_ids: list[int] = Field(default_factory=list, max_length=300)
     whole_course: bool = False  # v2.7: every Book of `course_id`
     topic: str | None = Field(None, max_length=120)
     settings: ExamSettings = ExamSettings()
 
     @model_validator(mode="after")
     def has_sources(self) -> "ExamCreate":
-        books = bool(self.source_book_ids or self.source_asset_ids or self.whole_course)
+        books = bool(
+            self.source_book_ids
+            or self.source_asset_ids
+            or self.whole_course
+            or self.source_lecture_id
+        )
         if not books and not self.source_file_ids:
             raise ValueError("choose at least one file, Book, asset or a whole Course")
         if books and self.source_file_ids:
@@ -3639,6 +3647,29 @@ class QuizRecord(Schema):  # v2.14: GET /quiz/records, a quiz result under its C
     answered: int = Field(ge=0)
     correct: float = Field(ge=0)
     score: float = Field(ge=0, le=100)
+
+
+class QuizRecordItem(Schema):  # v2.14: one answered question in GET /quiz/records/{session_id}
+    question_id: int
+    type: str
+    text: str
+    options: list[str] = []
+    student_answer: str = ""
+    correct_answer: str = ""
+    explanation: str = ""
+    credit: float = Field(ge=0, le=1)
+    right: bool
+    course_id: int | None = None
+
+
+class QuizRecordDetail(Schema):  # v2.14: GET /quiz/records/{session_id}
+    session_id: int
+    mode: QuizMode
+    finished_at: datetime | None = None
+    answered: int = Field(ge=0)
+    correct: float = Field(ge=0)
+    score: float = Field(ge=0, le=100)
+    items: list[QuizRecordItem] = []
 
 
 

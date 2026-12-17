@@ -10,6 +10,7 @@ from src.models.schemas import (
     QuizFeedback,
     QuizMode,
     QuizRecord,
+    QuizRecordDetail,
     QuizSessionView,
     QuizStart,
     QuizSummary,
@@ -58,6 +59,17 @@ def records(
 ) -> list[QuizRecord]:
     """Quiz records, one per finished session and Course, newest first (Quiz game)."""
     return quiz.records(db, user, course_id)
+
+
+@router.get("/quiz/records/{session_id}", response_model=QuizRecordDetail)
+def record_detail(
+    session_id: int,
+    course_id: int | None = None,
+    user: UserRow = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> QuizRecordDetail:
+    """Detailed per-question review of a Quiz Game session (Quiz game)."""
+    return quiz.record_detail(db, user, session_id, course_id)
 
 
 @router.get("/quiz/sessions/{session_id}", response_model=QuizSessionView)

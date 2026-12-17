@@ -32,6 +32,56 @@
       font-family: var(--sm-font);
     }
 
+    /* Warm Architectural Checkboxes — unified across all pages & modals */
+    input[type="checkbox"]:not(.sm-switch) {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      margin: 0;
+      border-radius: 5.5px;
+      border: 1.5px solid #C5A88D;
+      background: #FFFBF6;
+      display: inline-grid;
+      place-items: center;
+      vertical-align: middle;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease;
+    }
+    input[type="checkbox"]:not(.sm-switch):hover:not(:disabled):not(:checked) {
+      border-color: #C4581A;
+      background: #FFF1E2;
+    }
+    input[type="checkbox"]:not(.sm-switch):focus-visible {
+      outline: none;
+      border-color: #E86F24;
+      box-shadow: 0 0 0 3px rgba(232, 111, 36, 0.22);
+    }
+    input[type="checkbox"]:not(.sm-switch):active:not(:disabled) {
+      transform: scale(0.93);
+    }
+    input[type="checkbox"]:not(.sm-switch):checked {
+      background: #E86F24;
+      border-color: #E86F24;
+    }
+    input[type="checkbox"]:not(.sm-switch):checked:hover:not(:disabled) {
+      background: #D45E17;
+      border-color: #D45E17;
+    }
+    input[type="checkbox"]:not(.sm-switch):checked::after {
+      content: "";
+      width: 4.5px;
+      height: 8.5px;
+      border-right: 2px solid #FFFBF6;
+      border-bottom: 2px solid #FFFBF6;
+      transform: rotate(42deg) translate(-0.5px, -1px);
+    }
+    input[type="checkbox"]:not(.sm-switch):disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
     /* Warm Architectural Scrollbars — unified across all modules, drawers & modals */
     *::-webkit-scrollbar {
       width: 9px;
@@ -1039,9 +1089,9 @@
       100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
     @keyframes smPanelSpring {
-      0%   { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.92); filter: blur(2px); }
-      68%  { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.012); filter: blur(0); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+      0%   { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.92); }
+      68%  { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.012); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
     @keyframes smCardCascade {
       0%   { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.975); }
@@ -5623,10 +5673,14 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .sm-task-form { background: #FAF3EA; border: 1px solid #DBC2A8; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
     .sm-task-list { display: flex; flex-direction: column; gap: 10px; }
     .sm-task-row { background: rgba(255, 251, 246, 0.88); border: 1px solid rgba(176, 134, 98, 0.34); border-radius: 13px; padding: 12px 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-    .sm-task-row.is-done { opacity: 0.68; }
+    .sm-task-row.is-done { opacity: 0.72; background: #F5ECE0; border-color: rgba(176, 134, 98, 0.28); }
     .sm-task-main { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 220px; }
-    .sm-task-check { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #C49A74; background: #FFFBF6; color: #FFFBF6; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; margin-top: 2px; }
-    .sm-task-check.is-checked { background: #2E7D4F; border-color: #2E7D4F; }
+    .sm-task-check { width: 18px; height: 18px; border-radius: 5.5px; border: 1.5px solid #C5A88D; background: #FFFBF6; color: #FFFBF6; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; margin-top: 2px; padding: 0; transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease; }
+    .sm-task-check:hover:not(.is-checked) { border-color: #C4581A; background: #FFF1E2; }
+    .sm-task-check:focus-visible { outline: none; border-color: #E86F24; box-shadow: 0 0 0 3px rgba(232, 111, 36, 0.22); }
+    .sm-task-check:active { transform: scale(0.93); }
+    .sm-task-check.is-checked { background: #E86F24; border-color: #E86F24; }
+    .sm-task-check.is-checked:hover { background: #D45E17; border-color: #D45E17; }
     .sm-task-relink { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 210px; }
     .sm-task-relink select { font-size: 11.5px; padding: 5px 8px; border-radius: 8px; border: 1px solid #DBC2A8; background: #FAF3EA; color: #492510; max-width: 220px; }
     .sm-crs-panel { background: rgba(255, 251, 246, 0.88); border: 1px solid rgba(176, 134, 98, 0.34); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
@@ -5794,7 +5848,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         });
         return opts.join('');
       };
-      const tasksHTML = courseTasks.map(function (t) {
+      const sortedTasks = courseTasks.slice().sort(function (a, b) {
+        return (a.done ? 1 : 0) - (b.done ? 1 : 0);
+      });
+      const tasksHTML = sortedTasks.map(function (t) {
         const linkedBook = allBooks.find(function (b) { return b.id === t.linkedBookId; });
         const isUnlinked = Boolean(t.unlinked) || !linkedBook;
         return `
@@ -5802,7 +5859,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             <div class="sm-task-main">
               <button type="button" class="sm-task-check ${t.done ? 'is-checked' : ''}" data-toggle-task="${esc(t.id)}">${t.done ? ICONS.check : ''}</button>
               <div>
-                <div style="font-size:13.5px; font-weight:700; ${t.done ? 'text-decoration:line-through;' : ''}">${esc(t.title)}</div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:13.5px; font-weight:700; ${t.done ? 'color:#7A5438;' : ''}">${esc(t.title)}</span>
+                  ${t.done ? `<span class="sm-dash-pill sage" style="font-size:10px;padding:1px 7px;">${tr(SM, 'Done', 'Đã xong')}</span>` : ''}
+                </div>
                 ${t.desc ? `<div class="sm-set-sub" style="margin-bottom:6px;">${esc(t.desc)}</div>` : ''}
                 <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-top:5px;">
                   <span class="sm-dash-pill" style="background:#F2E7D9;border-color:#DBC2A8;color:#6B4226;">${ICONS.clock} ${Number(t.hoursLeft) || 1}h</span>
@@ -5844,7 +5904,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       const readiness = Math.max(0, Math.min(100, Number(activeCourse.readiness) || 0));
       const quizRows = courseQuizzes.map(function (q) {
         const scoreStr = q.score != null && q.total != null ? (q.score + '/' + q.total) : (q.score != null ? q.score + '%' : '—');
-        return `<div class="sm-crs-list-row"><div><div style="font-weight:700; font-size:13px;">${esc(q.bookTitle || q.title || q.mode || tr(SM, 'Quiz Session', 'Lượt Quiz'))}</div><div class="sm-set-sub">${esc(q.date || q.playedAt || '')}</div></div><span class="sm-dash-pill sage">${esc(scoreStr)}</span></div>`;
+        const sidAttr = q.sessionId ? `data-quiz-record-sid="${esc(q.sessionId)}" data-quiz-record-cid="${esc(q.courseId || '')}" data-quiz-record-title="${esc(q.bookTitle || q.title || q.mode || tr(SM, 'Quiz Session', 'Lượt Quiz'))}" data-quiz-record-date="${esc(q.date || q.playedAt || '')}" style="cursor:pointer;"` : '';
+        return `<div class="sm-crs-list-row" ${sidAttr}><div><div style="font-weight:700; font-size:13px;">${esc(q.bookTitle || q.title || q.mode || tr(SM, 'Quiz Session', 'Lượt Quiz'))}</div><div class="sm-set-sub">${esc(q.date || q.playedAt || '')}${q.count ? ' · ' + q.count + ' ' + tr(SM, 'questions', 'câu') : ''}</div></div><div style="display:flex;align-items:center;gap:8px;"><span class="sm-dash-pill sage">${esc(scoreStr)}</span>${q.sessionId ? `<span style="font-size:11.5px;color:#825D42;font-weight:600;">${tr(SM, 'Details →', 'Chi tiết →')}</span>` : ''}</div></div>`;
       }).join('');
       tabContentHTML = `
         <div class="sm-crs-panel">
@@ -6155,6 +6216,62 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
     container.querySelector('[data-crs-build-exam]')?.addEventListener('click', function () { if (typeof SM.navigate === 'function') SM.navigate('exam', { courseId: activeCourse ? activeCourse.id : undefined }); });
     container.querySelector('[data-crs-open-schedule]')?.addEventListener('click', function () { if (typeof SM.navigate === 'function') SM.navigate('schedule'); });
+    container.querySelectorAll('[data-quiz-record-sid]').forEach(function (rowEl) {
+      rowEl.addEventListener('click', async function () {
+        const sid = rowEl.getAttribute('data-quiz-record-sid');
+        const cid = rowEl.getAttribute('data-quiz-record-cid');
+        const title = rowEl.getAttribute('data-quiz-record-title') || tr(SM, 'Quiz Session', 'Lượt Quiz');
+        const dateStr = rowEl.getAttribute('data-quiz-record-date') || '';
+        const oldModal = document.getElementById('sm-crs-quiz-detail-modal');
+        if (oldModal) oldModal.remove();
+        const modal = document.createElement('div');
+        modal.id = 'sm-crs-quiz-detail-modal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(44,24,16,0.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+        modal.innerHTML = `<div style="width:min(720px,100%);max-height:85vh;display:flex;flex-direction:column;background:#FFFBF6;border:1px solid #E6D5C3;border-radius:16px;box-shadow:0 20px 50px rgba(44,24,16,0.22);overflow:hidden;">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #E6D5C3;background:#FFF6EC;">
+            <div><div style="font-weight:700;font-size:15px;color:#3B2314;">${esc(title)}</div><div class="sm-set-sub">${esc(dateStr)}</div></div>
+            <button type="button" id="sm-crs-qd-close" style="border:none;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#6B4226;padding:4px 8px;">×</button>
+          </div>
+          <div id="sm-crs-qd-body" style="padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;">
+            <div class="sm-set-sub">${tr(SM, 'Loading quiz details...', 'Đang tải chi tiết lượt Quiz...')}</div>
+          </div>
+        </div>`;
+        document.body.appendChild(modal);
+        const closeModal = function () { modal.remove(); };
+        modal.querySelector('#sm-crs-qd-close')?.addEventListener('click', closeModal);
+        modal.addEventListener('click', function (ev) { if (ev.target === modal) closeModal(); });
+        const bodyEl = modal.querySelector('#sm-crs-qd-body');
+        const detail = (SM.api && typeof SM.api.getQuizRecordDetail === 'function')
+          ? await SM.api.getQuizRecordDetail(sid, cid)
+          : null;
+        if (!document.getElementById('sm-crs-quiz-detail-modal') || !bodyEl) return;
+        if (!detail || !Array.isArray(detail.items) || !detail.items.length) {
+          bodyEl.innerHTML = `<div class="sm-set-sub">${tr(SM, 'No question details found for this quiz session.', 'Không tìm thấy chi tiết câu hỏi cho lượt Quiz này.')}</div>`;
+          return;
+        }
+        const sumBar = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:#FFF6EC;border:1px solid #EAD7C3;margin-bottom:4px;">
+          <span style="font-size:13px;font-weight:600;color:#4A2C1A;">${tr(SM, 'Answered', 'Đã trả lời')}: <strong>${detail.correct}/${detail.answered}</strong></span>
+          <span class="sm-dash-pill sage">${Math.round(detail.score)}%</span>
+        </div>`;
+        const itemsHtml = detail.items.map(function (it, idx) {
+          const ok = Boolean(it.right);
+          const badgeStyle = ok ? 'background:#E8F5EC;color:#1F6A3B;border:1px solid #B7E1C4;' : 'background:#FDECEC;color:#A62B2B;border:1px solid #F3BDBD;';
+          const badgeText = ok ? tr(SM, '✓ Correct', '✓ Đúng') : tr(SM, '✗ Wrong', '✗ Sai');
+          return `<div style="padding:12px;border:1px solid #E6D5C3;border-radius:12px;background:#FFFFFF;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px;">
+              <div style="font-weight:700;font-size:13.5px;color:#2C1810;">${idx + 1}. ${esc(it.text || '')}</div>
+              <span style="flex-shrink:0;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;${badgeStyle}">${badgeText}</span>
+            </div>
+            <div style="font-size:12.5px;color:#5A3E2B;display:flex;flex-direction:column;gap:3px;">
+              <div><strong>${tr(SM, 'Your answer', 'Bạn chọn')}:</strong> ${esc(it.student_answer || '—')}</div>
+              ${!ok ? `<div><strong>${tr(SM, 'Correct answer', 'Đáp án đúng')}:</strong> <span style="color:#1F6A3B;font-weight:600;">${esc(it.correct_answer || '—')}</span></div>` : ''}
+              ${it.explanation ? `<div style="margin-top:4px;padding:7px 9px;border-radius:8px;background:#FAF3EA;color:#6B4226;"><strong>${tr(SM, 'Explanation', 'Giải thích')}:</strong> ${esc(it.explanation)}</div>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+        bodyEl.innerHTML = sumBar + itemsHtml;
+      });
+    });
   }
 
   function renderCourseSettings(drawerEl, SM) {
@@ -6375,6 +6492,13 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
     .sm-wb-hud-btn:hover { background: #FFF1E2; color: #C4581A; }
     .sm-wb-hud-btn.is-active { background: #492510; color: #FAF3EA; }
+    .sm-wb-quick-bar {
+      position: absolute; z-index: 35;
+      display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px; padding: 4px 8px;
+      border-radius: 999px; background: rgba(255, 251, 246, 0.97);
+      border: 1px solid #DBC2A8; box-shadow: 0 10px 28px rgba(73, 37, 16, 0.16);
+      backdrop-filter: blur(8px);
+    }
     .sm-wb-node img, .sm-wb-node-img-wrap { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
     .sm-wb-node-float-actions {
       display: none; position: absolute; top: 5px; right: 5px; z-index: 12; gap: 1px;
@@ -6478,9 +6602,13 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .sm-wb-arrow-hit { pointer-events: stroke; cursor: pointer; }
     .sm-wb-arrow-label-g { pointer-events: all; cursor: pointer; }
     .sm-wb-arrow-label-g:hover rect { stroke: #E86F24; fill: #FFF1E2; }
+    .sm-wb-root.is-link-mode .sm-wb-node { cursor: crosshair; }
+    .sm-wb-root.is-link-mode .sm-wb-node-body,
+    .sm-wb-root.is-link-mode .sm-wb-node-body * { pointer-events: none !important; }
+    .sm-wb-node.is-link-src { outline: 2.5px solid #E86F24; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(232, 111, 36, 0.16); }
     .sm-wb-banner { position: sticky; top: 10px; left: 50%; transform: translateX(-50%); width: fit-content; margin: 0 auto; padding: 6px 14px; border-radius: 999px; background: #492510; color: #FAF3EA; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 10px; z-index: 15; box-shadow: 0 6px 18px rgba(73,37,16,0.22); }
     .sm-wb-node {
-      position: absolute; width: 264px; display: flex; flex-direction: column;
+      position: absolute; width: 264px; min-width: 180px; min-height: 76px; display: flex; flex-direction: column;
       background: rgba(255, 251, 246, 0.96); border: 1.5px solid #DBC2A8; border-radius: 12px;
       padding: 8px 10px 10px; box-shadow: 0 4px 14px rgba(73, 37, 16, 0.08);
       cursor: grab; z-index: 5; transition: box-shadow 0.14s, border-color 0.14s;
@@ -6923,11 +7051,22 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
     localState.selectedAssetId = newAsset.id; localState.placingFormat = null;
     SM.notify(tr(SM, 'Created ' + meta.label + ' asset on whiteboard.', 'Đã tạo tài nguyên ' + meta.labelVi + '.'), 'success');
-    SM.rerender();
+    if (typeof localState._appendNodeToBoard === 'function' && localState._appendNodeBookId === book.id) {
+      localState._appendNodeToBoard(newAsset);
+    } else {
+      SM.rerender();
+    }
   }
 
   function assetBoxSize(asset) {
-    const measured = asset && localState.nodeSizeById && localState.nodeSizeById[asset.id];
+    let measured = asset && localState.nodeSizeById && localState.nodeSizeById[asset.id];
+    if ((!measured || !measured.w || !measured.h) && asset && asset.id && typeof document !== 'undefined') {
+      const domEl = document.querySelector('#smWbCanvas .sm-wb-node[data-node-id="' + asset.id + '"]');
+      if (domEl && domEl.offsetWidth && domEl.offsetHeight) {
+        measured = { w: domEl.offsetWidth, h: domEl.offsetHeight };
+        localState.nodeSizeById[asset.id] = measured;
+      }
+    }
     const defW = (asset && asset.w) ? Number(asset.w) : 264;
     const defH = (asset && asset.h) ? Number(asset.h) : 168;
     return {
@@ -7674,6 +7813,25 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
     localState.prevStudioAssetId = activeAsset ? activeAsset.id : null;
 
+    const existingRoot = container.querySelector('.sm-wb-root');
+    const existingHost = existingRoot && existingRoot.getAttribute('data-book-id') === String(book.id)
+      ? existingRoot.querySelector('#sm-wb-studio-host')
+      : null;
+    if (existingHost && (localState._studioOnlyRerender || activeAsset || localState._studioClosedAssetId)) {
+      localState._studioOnlyRerender = false;
+      existingHost.innerHTML = activeAsset ? renderAssetStudioMarkup(book, activeAsset, SM, studioJustOpened) : '';
+      if (activeAsset) {
+        bindStudioEvents(existingHost, book, activeAsset, SM);
+      } else if (localState._studioClosedAssetId) {
+        const closedId = localState._studioClosedAssetId;
+        localState._studioClosedAssetId = null;
+        if (typeof localState._refreshNodeInPlace === 'function') localState._refreshNodeInPlace(closedId);
+      }
+      return;
+    }
+    localState._studioOnlyRerender = false;
+    localState._studioClosedAssetId = null;
+
     const avatarColors = ['#C4581A', '#2E7D4F', '#6B4226', '#B45309'];
     const paletteIconsHtml = Object.keys(FORMAT_META).map((key) => {
       const m = FORMAT_META[key], armed = localState.placingFormat === key;
@@ -7681,7 +7839,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       return `<button type="button" class="sm-wb-tool-icon ${armed ? 'is-armed' : ''}" data-tool-format="${key}" aria-label="${esc(tip)}" style="color:${armed ? '#FFFBF6' : m.color};"><span class="sm-wb-icon" style="width:16px;height:16px;">${m.icon}</span><span class="sm-wb-tool-tip">${esc(tip)}</span></button>`;
     }).join('');
 
-    const nodesHtml = book.assets.map((asset) => {
+    const renderSingleNodeHtml = (asset) => {
       const meta = FORMAT_META[asset.format] || FORMAT_META.text, isSelected = localState.selectedAssetId === asset.id, isLinkSrc = localState.linkMode && localState.linkFromId === asset.id;
       const c = asset.content;
       const rawText = typeof c === 'string' ? c : (c && typeof c.markdown === 'string' ? c.markdown : '');
@@ -7749,7 +7907,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </div>
           <div class="sm-wb-node-body">${renderNodePreviewMarkup(asset, SM)}</div>
         </div>`;
-    }).join('');
+    };
+    const nodesHtml = book.assets.map(renderSingleNodeHtml).join('');
+    localState._renderSingleNodeHtml = renderSingleNodeHtml;
 
 
     const z = localState.zoom || 1;
@@ -7757,7 +7917,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     const cleanCards = !localState.showCardHeader;
 
     container.innerHTML = `
-      <div class="sm-wb-root ${cleanCards ? 'is-clean-cards' : ''}">
+      <div class="sm-wb-root ${cleanCards ? 'is-clean-cards' : ''} ${localState.linkMode ? 'is-link-mode' : ''}" data-book-id="${esc(book.id)}">
         <div class="sm-wb-topbar">
           <div class="sm-wb-top-left">
             <button class="sm-wb-btn" data-action="back-shelf"><span class="sm-wb-icon">${ICONS.back}</span>${esc(tr(SM, 'Back to Shelf', 'Về kệ sách'))}</button>
@@ -7792,8 +7952,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         </div>
         <div class="sm-wb-viewport ${localState.placingFormat ? 'is-placing' : ''}" id="smWbViewport">
           ${book._aiBuildError && book.assets && book.assets.length ? `<div class="sm-wb-banner sm-pop-in" style="background:#FEECE8;border-color:#E5A99B;color:#932B13;"><span>⚠️ ${esc(book._aiBuildError)}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="dismiss-build-error">✕</button></div>` : ''}
-            ${localState.placingFormat ? `<div class="sm-wb-banner sm-pop-in"><span>${esc(tr(SM, 'Click anywhere on the board to place ' + (FORMAT_META[localState.placingFormat]?.label || 'Asset') + ' (Esc to cancel).', 'Nhấn lên bảng trắng để đặt ' + (FORMAT_META[localState.placingFormat]?.labelVi || 'tài nguyên') + ' (Esc để hủy).'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="cancel-place">${esc(tr(SM, 'Cancel', 'Hủy'))}</button></div>` : ''}
-            ${localState.linkMode ? `<div class="sm-wb-banner sm-pop-in"><span>${localState.linkFromId ? esc(tr(SM, 'Source selected! Now click target Asset B.', 'Đã chọn nguồn! Nhấn vào Tài nguyên B.')) : esc(tr(SM, 'Link Mode: Click Asset A, then Asset B.', 'Chế độ nối: Nhấn Tài nguyên A, sau đó B.'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="toggle-link-mode">Done</button></div>` : ''}
+            ${localState.placingFormat ? `<div class="sm-wb-banner sm-pop-in" id="sm-wb-place-banner"><span>${esc(tr(SM, 'Click anywhere on the board to place ' + (FORMAT_META[localState.placingFormat]?.label || 'Asset') + ' (Esc to cancel).', 'Nhấn lên bảng trắng để đặt ' + (FORMAT_META[localState.placingFormat]?.labelVi || 'tài nguyên') + ' (Esc để hủy).'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="cancel-place">${esc(tr(SM, 'Cancel', 'Hủy'))}</button></div>` : ''}
+            ${localState.linkMode ? `<div class="sm-wb-banner sm-pop-in" id="sm-wb-link-banner"><span>${localState.linkFromId ? esc(tr(SM, 'Source selected! Now click target Asset B.', 'Đã chọn nguồn! Nhấn vào Tài nguyên B.')) : esc(tr(SM, 'Link Mode: Click Asset A, then Asset B.', 'Chế độ nối: Nhấn Tài nguyên A, sau đó B.'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="toggle-link-mode">Done</button></div>` : ''}
             <div class="sm-wb-zoom-stage" id="smWbZoomStage">
               <div class="sm-wb-canvas" id="smWbCanvas" style="transform:scale(${z});">
                 <svg class="sm-wb-svg-layer" id="smWbArrowsSvg">${renderArrowsSvgMarkup(book)}</svg>
@@ -7818,7 +7978,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             <button type="button" class="sm-wb-hud-btn" data-action="wb-zoom-in" title="${esc(tr(SM, 'Zoom in', 'Phóng to'))}">+</button>
           </div>
         ` : ''}
-        ${activeAsset ? renderAssetStudioMarkup(book, activeAsset, SM, studioJustOpened) : ''}
+        <div id="sm-wb-studio-host">${activeAsset ? renderAssetStudioMarkup(book, activeAsset, SM, studioJustOpened) : ''}</div>
         ${localState.editingArrowId ? renderArrowEditModal(book, SM) : ''}
         ${localState.trashOpen ? renderTrashDrawer(book, SM) : ''}
         ${localState.videoDraft ? renderVideoDraftModal(SM) : ''}
@@ -7886,8 +8046,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       const zoomStage = container.querySelector('#smWbZoomStage');
       const canvasEl = container.querySelector('#smWbCanvas');
       const svgEl = container.querySelector('#smWbArrowsSvg');
+      const vpElForMetrics = container.querySelector('#smWbViewport');
       const syncBoardMetrics = () => {
         const curZ = localState.zoom || 1;
+        const { padX, padY } = getBoardOverscrollPad(vpElForMetrics, curZ);
         let sizeChanged = false;
         let maxRight = 1180, maxBottom = 700;
         container.querySelectorAll('.sm-wb-node').forEach((el) => {
@@ -7905,8 +8067,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           }
           const asset = book.assets.find((a) => a.id === nid);
           if (asset) {
-            maxRight = Math.max(maxRight, (asset.x || 0) + nw + 120);
-            maxBottom = Math.max(maxBottom, (asset.y || 0) + nh + 120);
+            maxRight = Math.max(maxRight, (asset.x || 0) + nw + padX);
+            maxBottom = Math.max(maxBottom, (asset.y || 0) + nh + padY);
           }
         });
         if (canvasEl) {
@@ -7936,6 +8098,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
 
     bindEvents(container, book, activeAsset, SM);
+    container.querySelector('.sm-wb-studio.sm-panel-spring')?.addEventListener('animationend', (e) => {
+      if (e.animationName === 'smPanelSpring') e.currentTarget.classList.remove('sm-panel-spring');
+    }, { once: true });
   }
 
   function renderAssetStudioMarkup(book, asset, SM, studioJustOpened) {
@@ -7993,12 +8158,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </div>
           <div class="sm-wb-studio-body">
             <div class="sm-wb-editor-main">${renderFormatEditor(asset, SM)}</div>
-            <div class="sm-wb-ai-col">
-              <div class="sm-wb-ai-col-head"><div><div style="font-weight:700;font-size:13px;color:#492510;">✦ ${esc(tr(SM, 'AI Margin Notes', 'Chỗ AI ghi'))}</div></div><button class="sm-wb-btn" style="padding:3px 7px;font-size:11px;" data-action="ai-add-note" ${noAi ? 'disabled' : ''}>+ Gap</button></div>
+            ${(asset.aiNotes || []).length ? `<div class="sm-wb-ai-col">
+              <div class="sm-wb-ai-col-head"><div><div style="font-weight:700;font-size:13px;color:#492510;">✦ ${esc(tr(SM, 'AI Margin Notes', 'Chỗ AI ghi'))}</div></div></div>
               <div class="sm-wb-ai-col-body">
-                ${(asset.aiNotes || []).length ? asset.aiNotes.map((note) => `<div class="sm-wb-ai-note"><div style="margin-bottom:4px;"><span class="sm-wb-pill" style="font-size:10px;padding:1px 6px;">${esc(note.source || 'AI Note')}</span></div><div style="color:#492510;margin-bottom:8px;">${renderMarkdownPreview(note.text || '', SM)}</div><button class="sm-wb-btn sage" style="width:100%;justify-content:center;padding:4px 8px;font-size:11px;" data-accept-note="${esc(note.id)}">${ICONS.check} Accept into Content</button></div>`).join('') : '<div style="font-size:12px;color:#825D42;text-align:center;padding:24px 10px;">No pending AI notes.</div>'}
+                ${asset.aiNotes.map((note) => `<div class="sm-wb-ai-note"><div style="margin-bottom:4px;"><span class="sm-wb-pill" style="font-size:10px;padding:1px 6px;">${esc(note.source || 'AI Note')}</span></div><div style="color:#492510;margin-bottom:8px;">${renderMarkdownPreview(note.text || '', SM)}</div><button class="sm-wb-btn sage" style="width:100%;justify-content:center;padding:4px 8px;font-size:11px;" data-accept-note="${esc(note.id)}">${ICONS.check} Accept into Content</button></div>`).join('')}
               </div>
-            </div>
+            </div>` : ''}
           </div>
           ${localState.versionDrawerOpen ? `<div class="sm-wb-drawer sm-pane-right"><div class="sm-wb-drawer-head"><div style="font-weight:700;font-size:14px;">Version History (30d)</div><button class="sm-wb-btn ghost" data-action="toggle-versions">✕</button></div><div class="sm-wb-drawer-body">${(asset.versions || []).slice().reverse().map((v) => `<div class="sm-wb-list-card"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="sm-wb-pill neutral" style="font-size:10.5px;">${esc(v.by)}</span><span style="font-size:10.5px;color:#825D42;">${esc(v.time)}</span></div><div style="font-size:12px;margin-bottom:7px;">${esc(v.summary)}</div><button class="sm-wb-btn" style="padding:3px 8px;font-size:11px;" data-restore-version="${esc(v.id)}">Restore</button></div>`).join('')}</div></div>` : ''}
         </div>
@@ -8081,6 +8246,28 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return `<div class="sm-wb-drawer sm-pane-right"><div class="sm-wb-drawer-head"><div><div style="font-weight:700;font-size:14px;">Trash (30-day retention)</div></div><button class="sm-wb-btn ghost" data-action="close-trash">✕</button></div><div class="sm-wb-drawer-body"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#825D42;">Trashed Assets</div>${trashedAssets.length ? trashedAssets.map((item) => `<div class="sm-wb-list-card" style="display:flex;justify-content:space-between;align-items:center;"><div><div style="font-weight:700;">${esc(item.asset.title)}</div><div style="font-size:11px;color:#825D42;">Deleted ${esc(item.deletedAt)}</div></div><button class="sm-wb-btn sage" style="padding:4px 8px;font-size:11px;" data-restore-asset="${esc(item.asset.id)}">Restore</button></div>`).join('') : '<div style="font-size:12px;color:#825D42;">No trashed assets.</div>'}<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#825D42;margin-top:8px;">Trashed Books</div>${trashedBooks.length ? trashedBooks.map((tb) => `<div class="sm-wb-list-card" style="display:flex;justify-content:space-between;align-items:center;"><div><div style="font-weight:700;">${esc(tb.title)}</div></div><button class="sm-wb-btn sage" style="padding:4px 8px;font-size:11px;" data-restore-book="${esc(tb.id)}">Restore</button></div>`).join('') : '<div style="font-size:12px;color:#825D42;">No trashed Books.</div>'}</div></div>`;
   }
 
+  function getBoardOverscrollPad(vpEl, zoom) {
+    const z = zoom || 1;
+    return {
+      padX: Math.max(520, Math.round(((vpEl && vpEl.clientWidth) || 0) * 0.45 / z)),
+      padY: Math.max(420, Math.round(((vpEl && vpEl.clientHeight) || 0) * 0.45 / z)),
+    };
+  }
+
+  function expandBoardBounds(canvasEl, zoomStageEl, vpEl, zoom, right, bottom) {
+    if (!canvasEl) return;
+    const z = zoom || 1;
+    const { padX, padY } = getBoardOverscrollPad(vpEl, z);
+    const cw = Math.max(parseInt(canvasEl.style.width || '1180', 10), Math.round(right + padX));
+    const ch = Math.max(parseInt(canvasEl.style.height || '700', 10), Math.round(bottom + padY));
+    canvasEl.style.width = cw + 'px';
+    canvasEl.style.height = ch + 'px';
+    if (zoomStageEl) {
+      zoomStageEl.style.width = Math.round(cw * z) + 'px';
+      zoomStageEl.style.height = Math.round(ch * z) + 'px';
+    }
+  }
+
   function bindEvents(container, book, activeAsset, SM) {
     container.querySelector('[data-action="back-shelf"]')?.addEventListener('click', () => { SM.state.activeAssetId = null; SM.navigate('dashboard'); });
     container.querySelector('[data-action="toggle-book-schedule"]')?.addEventListener('click', () => { book.scheduled = !book.scheduled; SM.notify(book.scheduled ? 'Book added to study schedule.' : 'Book removed from schedule.', 'info'); SM.rerender(); });
@@ -8091,7 +8278,67 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     });
     container.querySelector('[data-action="download-source"]')?.addEventListener('click', () => (window.SMApi && window.SMApi.live) ? window.SMApi.downloadSource(book.id) : SM.notify('Downloading ' + (book.sourceFile || 'Source_Notes.pdf') + '...', 'info'));
     container.querySelector('[data-action="open-trash"]')?.addEventListener('click', () => { localState.trashOpen = !localState.trashOpen; SM.rerender(); });
-    container.querySelector('[data-action="cancel-place"]')?.addEventListener('click', () => { localState.placingFormat = null; SM.rerender(); });
+    const syncPlacingUi = () => {
+      const vp = container.querySelector('#smWbViewport');
+      if (vp) vp.classList.toggle('is-placing', !!localState.placingFormat);
+      container.querySelectorAll('[data-tool-format]').forEach((b) => {
+        const f = b.getAttribute('data-tool-format');
+        const armed = localState.placingFormat === f;
+        b.classList.toggle('is-armed', armed);
+        b.style.color = armed ? '#FFFBF6' : (FORMAT_META[f]?.color || '#492510');
+      });
+      const oldBanner = container.querySelector('#sm-wb-place-banner');
+      if (oldBanner) oldBanner.remove();
+      if (localState.placingFormat && vp) {
+        const banner = document.createElement('div');
+        banner.className = 'sm-wb-banner sm-pop-in';
+        banner.id = 'sm-wb-place-banner';
+        banner.innerHTML = `<span>${esc(tr(SM, 'Click anywhere on the board to place ' + (FORMAT_META[localState.placingFormat]?.label || 'Asset') + ' (Esc to cancel).', 'Nhấn lên bảng trắng để đặt ' + (FORMAT_META[localState.placingFormat]?.labelVi || 'tài nguyên') + ' (Esc để hủy).'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="cancel-place">${esc(tr(SM, 'Cancel', 'Hủy'))}</button>`;
+        vp.insertBefore(banner, vp.firstChild);
+        banner.querySelector('[data-action="cancel-place"]')?.addEventListener('click', () => {
+          localState.placingFormat = null;
+          syncPlacingUi();
+        });
+      }
+    };
+    const syncLinkModeUi = () => {
+      container.querySelector('.sm-wb-root')?.classList.toggle('is-link-mode', !!localState.linkMode);
+      container.querySelectorAll('.sm-wb-toolbar [data-action="toggle-link-mode"]').forEach((btn) => {
+        btn.classList.toggle('active', !!localState.linkMode);
+        const iconSpan = btn.querySelector('.sm-wb-icon');
+        const iconHtml = iconSpan ? iconSpan.outerHTML : `<span class="sm-wb-icon">${ICONS.arrow}</span>`;
+        btn.innerHTML = iconHtml + esc(localState.linkMode ? tr(SM, 'Linking: Click A → B', 'Đang nối: Chọn A → B') : tr(SM, 'Link Arrow', 'Nối mũi tên'));
+      });
+      container.querySelectorAll('.sm-wb-node').forEach((n) => {
+        const nid = n.getAttribute('data-node-id');
+        n.classList.toggle('is-link-src', Boolean(localState.linkMode && localState.linkFromId === nid));
+      });
+      const vp = container.querySelector('#smWbViewport');
+      const existingBanner = container.querySelector('#sm-wb-link-banner');
+      if (!localState.linkMode) {
+        if (existingBanner) existingBanner.remove();
+        return;
+      }
+      const msgText = localState.linkFromId
+        ? tr(SM, 'Source selected! Now click target Asset B.', 'Đã chọn nguồn! Nhấn vào Tài nguyên B.')
+        : tr(SM, 'Link Mode: Click Asset A, then Asset B.', 'Chế độ nối: Nhấn Tài nguyên A, sau đó B.');
+      if (existingBanner) {
+        const spanEl = existingBanner.querySelector('span');
+        if (spanEl) spanEl.textContent = msgText;
+      } else if (vp) {
+        const banner = document.createElement('div');
+        banner.className = 'sm-wb-banner sm-pop-in';
+        banner.id = 'sm-wb-link-banner';
+        banner.innerHTML = `<span>${esc(msgText)}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="toggle-link-mode">Done</button>`;
+        vp.insertBefore(banner, vp.firstChild);
+        banner.querySelector('[data-action="toggle-link-mode"]')?.addEventListener('click', () => {
+          localState.linkMode = false;
+          localState.linkFromId = null;
+          syncLinkModeUi();
+        });
+      }
+    };
+    container.querySelector('[data-action="cancel-place"]')?.addEventListener('click', () => { localState.placingFormat = null; syncPlacingUi(); });
     container.querySelectorAll('[data-tool-format]').forEach((btn) => {
       const fmt = btn.getAttribute('data-tool-format');
       const meta = FORMAT_META[fmt] || FORMAT_META.text;
@@ -8140,7 +8387,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           } else {
             localState.placingFormat = localState.placingFormat === fmt ? null : fmt;
             localState.linkMode = false; localState.linkFromId = null;
-            SM.rerender();
+            syncLinkModeUi();
+            syncPlacingUi();
           }
         };
         window.addEventListener('mousemove', onMove);
@@ -8148,7 +8396,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       });
     });
     const wbCanvasEl = container.querySelector('#smWbCanvas');
-    if (wbCanvasEl && localState.placingFormat) {
+    if (wbCanvasEl) {
       wbCanvasEl.addEventListener('click', (e) => {
         if (!localState.placingFormat || e.target.closest('.sm-wb-node, button, a, input, textarea, select, [data-action]')) return;
         const z = localState.zoom || 1;
@@ -8156,12 +8404,65 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         createNewAsset(book, localState.placingFormat, SM, { x: (e.clientX - rect.left) / z - 112, y: (e.clientY - rect.top) / z - 57 });
       });
     }
+    const wbRootEl = container.querySelector('.sm-wb-root');
+    const wbVpEl = container.querySelector('#smWbViewport');
+    if (wbVpEl && wbCanvasEl && wbRootEl) {
+      wbVpEl.addEventListener('dblclick', (e) => {
+        if (localState.linkMode || localState.placingFormat) return;
+        if (e.target.closest('.sm-wb-node, button, a, input, textarea, select, path, text, [data-action], .sm-wb-quick-bar')) return;
+        const oldBar = wbRootEl.querySelector('.sm-wb-quick-bar');
+        if (oldBar) oldBar.remove();
+        const z = localState.zoom || 1;
+        const cRect = wbCanvasEl.getBoundingClientRect();
+        const canvasX = Math.max(12, (e.clientX - cRect.left) / z - 112);
+        const canvasY = Math.max(12, (e.clientY - cRect.top) / z - 57);
+        const bar = document.createElement('div');
+        bar.className = 'sm-wb-quick-bar sm-pop-in';
+        bar.innerHTML = Object.keys(FORMAT_META).map((key) => {
+          const m = FORMAT_META[key];
+          const tip = tr(SM, m.label, m.labelVi);
+          return `<button type="button" class="sm-wb-tool-icon" data-quick-fmt="${esc(key)}" aria-label="${esc(tip)}" style="color:${m.color};"><span class="sm-wb-icon" style="width:16px;height:16px;">${m.icon}</span><span class="sm-wb-tool-tip">${esc(tip)}</span></button>`;
+        }).join('');
+        wbRootEl.appendChild(bar);
+        const rRect = wbRootEl.getBoundingClientRect();
+        const bRect = bar.getBoundingClientRect();
+        const left = Math.max(12, Math.min(e.clientX - rRect.left - 18, rRect.width - bRect.width - 12));
+        const top = Math.max(12, Math.min(e.clientY - rRect.top + 8, rRect.height - bRect.height - 12));
+        bar.style.left = left + 'px';
+        bar.style.top = top + 'px';
+        const closeBar = () => {
+          bar.remove();
+          document.removeEventListener('mousedown', onDocDown);
+          document.removeEventListener('keydown', onEsc);
+          wbVpEl.removeEventListener('scroll', closeBar);
+          wbVpEl.removeEventListener('wheel', closeBar);
+        };
+        const onDocDown = (ev) => {
+          if (!bar.contains(ev.target)) closeBar();
+        };
+        const onEsc = (ev) => {
+          if (ev.key === 'Escape') closeBar();
+        };
+        document.addEventListener('mousedown', onDocDown);
+        document.addEventListener('keydown', onEsc);
+        wbVpEl.addEventListener('scroll', closeBar, { once: true });
+        wbVpEl.addEventListener('wheel', closeBar, { once: true });
+        bar.querySelector('.sm-wb-quick-close')?.addEventListener('click', closeBar);
+        bar.querySelectorAll('[data-quick-fmt]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const fmt = btn.getAttribute('data-quick-fmt');
+            closeBar();
+            if (fmt) createNewAsset(book, fmt, SM, { x: canvasX, y: canvasY });
+          });
+        });
+      });
+    }
     if (localState.placingFormat && !window._smWbPlaceEscBound) {
       window._smWbPlaceEscBound = true;
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && localState.placingFormat) {
           localState.placingFormat = null;
-          SM.rerender();
+          syncPlacingUi();
         }
       });
     }
@@ -8184,7 +8485,17 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }));
     const setZoom = (next) => {
       localState.zoom = Math.max(0.5, Math.min(1.6, Math.round(next * 20) / 20));
-      SM.rerender();
+      const zNow = localState.zoom;
+      const cEl = container.querySelector('#smWbCanvas');
+      if (cEl) cEl.style.transform = `scale(${zNow})`;
+      const resetBtn = container.querySelector('[data-action="wb-zoom-reset"]');
+      if (resetBtn) resetBtn.textContent = Math.round(zNow * 100) + '%';
+      expandBoardBounds(
+        cEl,
+        container.querySelector('#smWbZoomStage'),
+        container.querySelector('#smWbViewport'),
+        zNow
+      );
     };
     container.querySelector('[data-action="wb-zoom-out"]')?.addEventListener('click', () => setZoom((localState.zoom || 1) - 0.1));
     container.querySelector('[data-action="wb-zoom-in"]')?.addEventListener('click', () => setZoom((localState.zoom || 1) + 0.1));
@@ -8197,7 +8508,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         setZoom((localState.zoom || 1) + (e.deltaY < 0 ? 0.1 : -0.1));
       }, { passive: false });
     }
-    container.querySelectorAll('[data-action="toggle-link-mode"]').forEach((btn) => btn.addEventListener('click', () => { localState.linkMode = !localState.linkMode; localState.linkFromId = null; SM.rerender(); }));
+    container.querySelectorAll('[data-action="toggle-link-mode"]').forEach((btn) => btn.addEventListener('click', () => {
+      localState.linkMode = !localState.linkMode;
+      localState.linkFromId = null;
+      if (localState.linkMode && localState.placingFormat) {
+        localState.placingFormat = null;
+        syncPlacingUi();
+      }
+      syncLinkModeUi();
+    }));
     container.querySelector('[data-action="organize-a02"]')?.addEventListener('click', () => organizeBookAssets(book, SM));
     container.querySelector('[data-action="undo-organize"]')?.addEventListener('click', () => {
       const prev = localState.organizeUndoMap[book.id];
@@ -8349,20 +8668,119 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       });
     });
 
-    container.querySelectorAll('[data-edit-arrow]').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); localState.editingArrowId = el.getAttribute('data-edit-arrow'); SM.rerender(); }));
-    container.querySelectorAll('[data-open-asset]').forEach((btn) => btn.addEventListener('click', (e) => { e.stopPropagation(); SM.state.activeAssetId = btn.getAttribute('data-open-asset'); localState.selectedAssetId = SM.state.activeAssetId; localState.versionDrawerOpen = false; localState.copyPopoverOpen = false; SM.rerender(); }));
-    container.querySelectorAll('[data-trash-asset]').forEach((btn) => btn.addEventListener('click', (e) => {
-      e.stopPropagation(); const id = btn.getAttribute('data-trash-asset'), idx = book.assets.findIndex((a) => a.id === id);
-      if (idx >= 0) {
-        const [removed] = book.assets.splice(idx, 1);
-        if (!localState.trashedAssetsByBook[book.id]) localState.trashedAssetsByBook[book.id] = [];
-        localState.trashedAssetsByBook[book.id].unshift({ asset: removed, deletedAt: nowTimeLabel() });
-        book.arrows = book.arrows.filter((ar) => ar.from !== id && ar.to !== id);
-        SM.notify('Moved "' + removed.title + '" to 30-day Trash.', 'info'); SM.rerender();
-      }
-    }));
-
     const arrowsSvg = container.querySelector('#smWbArrowsSvg');
+    const syncSoonQuiet = () => {
+      if (window.SMApi && typeof window.SMApi.syncSoon === 'function') window.SMApi.syncSoon();
+    };
+    const openArrowEditModalInPlace = (arrowId) => {
+      localState.editingArrowId = arrowId;
+      const rootEl = container.querySelector('.sm-wb-root');
+      if (!rootEl) return;
+      rootEl.querySelector('#sm-wb-arrow-modal-wrap')?.remove();
+      const wrap = document.createElement('div');
+      wrap.id = 'sm-wb-arrow-modal-wrap';
+      wrap.innerHTML = renderArrowEditModal(book, SM);
+      rootEl.appendChild(wrap);
+      const ar = book.arrows.find((x) => x.id === localState.editingArrowId);
+      const input = wrap.querySelector('#smWbArrowLabelInput');
+      const closeModal = () => {
+        localState.editingArrowId = null;
+        wrap.remove();
+      };
+      wrap.querySelectorAll('[data-arrow-preset]').forEach((b) => b.addEventListener('click', () => {
+        if (input) input.value = b.getAttribute('data-arrow-preset');
+      }));
+      wrap.querySelector('[data-action="save-arrow"]')?.addEventListener('click', () => {
+        if (ar && input) { ar.label = input.value.trim(); ar.byAi = false; }
+        closeModal();
+        syncArrowsAndEditHandlers(true);
+      });
+      wrap.querySelector('[data-action="delete-arrow"]')?.addEventListener('click', () => {
+        book.arrows = book.arrows.filter((x) => x.id !== localState.editingArrowId);
+        closeModal();
+        syncArrowsAndEditHandlers(true);
+      });
+      wrap.querySelector('[data-action="close-arrow-modal"]')?.addEventListener('click', closeModal);
+    };
+    const bindArrowEditHandlers = (scopeEl) => {
+      (scopeEl || container).querySelectorAll('[data-edit-arrow]').forEach((el) => el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openArrowEditModalInPlace(el.getAttribute('data-edit-arrow'));
+      }));
+    };
+    const syncArrowsAndEditHandlers = (shouldSync) => {
+      if (arrowsSvg) {
+        arrowsSvg.innerHTML = renderArrowsSvgMarkup(book);
+        bindArrowEditHandlers(arrowsSvg);
+      }
+      if (shouldSync) syncSoonQuiet();
+    };
+    SM._onWbArrowIdSynced = () => {
+      syncArrowsAndEditHandlers(false);
+    };
+    SM._onWbAssetIdSynced = (oldId, newId) => {
+      if (!oldId || !newId || oldId === newId) return;
+      const nodeEl = container.querySelector('.sm-wb-node[data-node-id="' + oldId + '"]');
+      if (nodeEl) {
+        nodeEl.setAttribute('data-node-id', newId);
+        nodeEl.querySelectorAll('[data-open-asset]').forEach((el) => el.setAttribute('data-open-asset', newId));
+        nodeEl.querySelectorAll('[data-trash-asset]').forEach((el) => el.setAttribute('data-trash-asset', newId));
+        nodeEl.querySelectorAll('[data-toggle-node-header]').forEach((el) => el.setAttribute('data-toggle-node-header', newId));
+        nodeEl.querySelectorAll('[data-resize-node]').forEach((el) => el.setAttribute('data-resize-node', newId));
+        nodeEl.querySelectorAll('[data-port-node]').forEach((el) => el.setAttribute('data-port-node', newId));
+      }
+      if (assetById[oldId]) {
+        assetById[newId] = assetById[oldId];
+        delete assetById[oldId];
+      }
+      if (localState.nodeSizeById[oldId]) {
+        localState.nodeSizeById[newId] = localState.nodeSizeById[oldId];
+        delete localState.nodeSizeById[oldId];
+      }
+      if (localState.selectedAssetId === oldId) localState.selectedAssetId = newId;
+      if (localState.linkFromId === oldId) localState.linkFromId = newId;
+    };
+    bindArrowEditHandlers(container);
+    const updateTrashBadgeInPlace = () => {
+      const trashBtn = container.querySelector('[data-action="open-trash"]');
+      if (!trashBtn) return;
+      const cnt = ((SM.state && SM.state.trashedBooks) || []).length + (localState.trashedAssetsByBook[book.id] || []).length;
+      const spans = trashBtn.querySelectorAll('span');
+      const labelSpan = spans[spans.length - 1];
+      if (labelSpan) labelSpan.textContent = tr(SM, 'Trash (30 days)', 'Thùng rác (30 ngày)') + (cnt ? ' · ' + cnt : '');
+    };
+    const bindNodeActionButtons = (scopeEl) => {
+      (scopeEl || container).querySelectorAll('[data-open-asset], [data-trash-asset], [data-toggle-node-header]').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => { e.stopPropagation(); });
+      });
+      (scopeEl || container).querySelectorAll('[data-open-asset]').forEach((btn) => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        localState._studioOnlyRerender = true;
+        SM.state.activeAssetId = btn.getAttribute('data-open-asset');
+        localState.selectedAssetId = SM.state.activeAssetId;
+        localState.versionDrawerOpen = false;
+        localState.copyPopoverOpen = false;
+        SM.rerender();
+      }));
+      (scopeEl || container).querySelectorAll('[data-trash-asset]').forEach((btn) => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-trash-asset');
+        const idx = book.assets.findIndex((a) => a.id === id);
+        if (idx >= 0) {
+          const [removed] = book.assets.splice(idx, 1);
+          if (!localState.trashedAssetsByBook[book.id]) localState.trashedAssetsByBook[book.id] = [];
+          localState.trashedAssetsByBook[book.id].unshift({ asset: removed, deletedAt: nowTimeLabel() });
+          book.arrows = book.arrows.filter((ar) => ar.from !== id && ar.to !== id);
+          delete assetById[id];
+          container.querySelector('.sm-wb-node[data-node-id="' + id + '"]')?.remove();
+          syncArrowsAndEditHandlers(true);
+          updateTrashBadgeInPlace();
+          SM.notify('Moved "' + removed.title + '" to 30-day Trash.', 'info');
+        }
+      }));
+    };
+    bindNodeActionButtons(container);
+
     const canvasEl = container.querySelector('#smWbCanvas');
     const PORT_REVEAL_RADIUS = 36;
     const PORT_SNAP_RADIUS = 22;
@@ -8393,7 +8811,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       });
     }
 
-    allPortEls.forEach((portEl) => {
+    const bindPortEl = (portEl) => {
       portEl.addEventListener('mousedown', (e) => {
         e.stopPropagation(); e.preventDefault();
         const fromId = portEl.getAttribute('data-port-node');
@@ -8480,14 +8898,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
                 ? pTarget.getAttribute('data-port-side')
                 : closestSide(toAsset, mx, my);
               book.arrows.push({ id: uid('arr'), from: fromId, to: toId, fromSide, toSide, label: '', byAi: false });
-              SM.rerender();
+              syncArrowsAndEditHandlers(true);
             }
           }
         };
         window.addEventListener('mousemove', onMove);
         window.addEventListener('mouseup', onUp);
       });
-    });
+    };
+    allPortEls.forEach(bindPortEl);
 
     function bindWbNodeInteractive(rootEl) {
       rootEl.querySelectorAll('[data-wb-quiz-reveal]').forEach((btn) => btn.addEventListener('click', (e) => {
@@ -8533,8 +8952,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
 
     bindWbNodeInteractive(container);
-    container.querySelectorAll('.sm-wb-node').forEach((nodeEl) => {
-      const id = nodeEl.getAttribute('data-node-id'), asset = book.assets.find((a) => a.id === id); if (!asset) return;
+    const bindSingleNode = (nodeEl) => {
+      const initId = nodeEl.getAttribute('data-node-id'), asset = book.assets.find((a) => a.id === initId); if (!asset) return;
+      const getId = () => asset.id;
       nodeEl.addEventListener('dragstart', (ev) => ev.preventDefault());
       nodeEl.querySelectorAll('.sm-wb-resize').forEach((handleEl) => {
         const dir = handleEl.getAttribute('data-resize-dir') || 'se';
@@ -8591,16 +9011,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             if (bodyEl && !nodeEl.classList.contains('is-image-node')) {
               bodyEl.classList.toggle('is-clipped', bodyEl.scrollHeight > bodyEl.clientHeight + 4);
             }
-            if (canvasEl) {
-              const cw = Math.max(parseInt(canvasEl.style.width || '1180', 10), Math.round((asset.x || 0) + realW + 120));
-              const ch = Math.max(parseInt(canvasEl.style.height || '700', 10), Math.round((asset.y || 0) + realH + 120));
-              canvasEl.style.width = cw + 'px';
-              canvasEl.style.height = ch + 'px';
-              if (zoomStageEl) {
-                zoomStageEl.style.width = Math.round(cw * z) + 'px';
-                zoomStageEl.style.height = Math.round(ch * z) + 'px';
-              }
-            }
+            expandBoardBounds(canvasEl, zoomStageEl, container.querySelector('#smWbViewport'), z, (asset.x || 0) + realW, (asset.y || 0) + realH);
             if (arrowsSvg) arrowsSvg.innerHTML = renderArrowsSvgMarkup(book);
           };
           const onUp = () => {
@@ -8633,6 +9044,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         if (cards.length <= 1) return;
         flashJustSwiped = true;
         setTimeout(() => { flashJustSwiped = false; }, 120);
+        const id = getId();
         const dir = dx < 0 ? 1 : -1;
         const nextIdx = Math.max(0, Math.min(cards.length - 1, Number(localState.flashcardIndexById[id] || 0) + dir));
         if (nextIdx !== localState.flashcardIndexById[id]) {
@@ -8650,6 +9062,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         }
         const flashSide = e.target.closest('[data-flash-card]');
         if (flashSide && !localState.linkMode) {
+          const id = getId();
           clearTimeout(flashFlipTimer);
           flashFlipTimer = setTimeout(() => {
             localState.flashcardFlippedById[id] = !localState.flashcardFlippedById[id];
@@ -8661,21 +9074,35 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       nodeEl.addEventListener('dblclick', (e) => {
         clearTimeout(flashFlipTimer);
         if (asset.format === 'file' || e.target.closest('button, .sm-wb-resize, a, video, iframe') || localState.linkMode) return;
-        SM.state.activeAssetId = id;
+        localState._studioOnlyRerender = true;
+        SM.state.activeAssetId = getId();
         SM.rerender();
       });
       nodeEl.addEventListener('mousedown', (e) => {
-        const isGrabHandle = !!e.target.closest('[data-drag-handle]');
-        if (!isGrabHandle && e.target.closest('button, a[data-file-dl], .sm-wb-port, .sm-wb-resize, video, iframe, input, textarea')) return;
-        e.preventDefault(); // blocks native browser ghost-drag on images & links so dragging moves the card
+        if (e.button !== 0) return;
+        const id = getId();
         if (localState.linkMode) {
-          if (!localState.linkFromId) { localState.linkFromId = id; SM.rerender(); }
-          else if (localState.linkFromId !== id) {
+          if (e.target.closest('.sm-wb-port, .sm-wb-resize, [data-trash-asset], [data-open-asset], [data-toggle-node-header]')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (!localState.linkFromId) {
+            localState.linkFromId = id;
+            syncLinkModeUi();
+          } else if (localState.linkFromId === id) {
+            localState.linkFromId = null;
+            syncLinkModeUi();
+          } else {
             const newArrow = { id: uid('arr'), from: localState.linkFromId, to: id, label: '', byAi: false };
-            book.arrows.push(newArrow); localState.linkFromId = null; SM.rerender();
+            book.arrows.push(newArrow);
+            localState.linkFromId = null;
+            syncLinkModeUi();
+            syncArrowsAndEditHandlers(true);
           }
           return;
         }
+        const isGrabHandle = !!e.target.closest('[data-drag-handle]');
+        if (!isGrabHandle && e.target.closest('button, a[data-file-dl], .sm-wb-port, .sm-wb-resize, video, iframe, input, textarea')) return;
+        e.preventDefault(); // blocks native browser ghost-drag on images & links so dragging moves the card
         const z = localState.zoom || 1;
         const startX = e.clientX, startY = e.clientY, origX = asset.x, origY = asset.y; let moved = false;
         nodeEl.classList.add('dragging');
@@ -8685,6 +9112,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           let nx = Math.max(12, origX + dx), ny = Math.max(12, origY + dy);
           if (localState.settings.snapToGrid) { nx = Math.round(nx / 22) * 22; ny = Math.round(ny / 22) * 22; }
           asset.x = nx; asset.y = ny; nodeEl.style.left = nx + 'px'; nodeEl.style.top = ny + 'px';
+          expandBoardBounds(canvasEl, container.querySelector('#smWbZoomStage'), container.querySelector('#smWbViewport'), z, nx + (nodeEl.offsetWidth || 264), ny + (nodeEl.offsetHeight || 168));
           if (arrowsSvg) arrowsSvg.innerHTML = renderArrowsSvgMarkup(book);
         };
         const onUp = () => {
@@ -8695,12 +9123,42 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             nodeEl.classList.add('selected');
           } else {
             suppressNodeClickUntil = Date.now() + 250;
-            container.querySelectorAll('[data-edit-arrow]').forEach((el) => el.addEventListener('click', (ev) => { ev.stopPropagation(); localState.editingArrowId = el.getAttribute('data-edit-arrow'); SM.rerender(); }));
+            bindArrowEditHandlers(arrowsSvg);
           }
         };
         window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
       });
-    });
+    };
+    container.querySelectorAll('.sm-wb-node').forEach(bindSingleNode);
+    localState._refreshNodeInPlace = (assetId) => rerenderWbNodeBodyInPlace(assetId);
+    localState._appendNodeBookId = book.id;
+    localState._appendNodeToBoard = (newAsset) => {
+      if (!canvasEl || typeof localState._renderSingleNodeHtml !== 'function') { SM.rerender(); return; }
+      assetById[newAsset.id] = newAsset;
+      canvasEl.insertAdjacentHTML('beforeend', localState._renderSingleNodeHtml(newAsset));
+      const newNodeEl = canvasEl.querySelector('.sm-wb-node[data-node-id="' + newAsset.id + '"]');
+      if (newNodeEl) {
+        if (newNodeEl.offsetWidth && newNodeEl.offsetHeight) {
+          localState.nodeSizeById[newAsset.id] = { w: newNodeEl.offsetWidth, h: newNodeEl.offsetHeight };
+        }
+        bindSingleNode(newNodeEl);
+        bindWbNodeInteractive(newNodeEl);
+        bindNodeActionButtons(newNodeEl);
+        newNodeEl.querySelectorAll('.sm-wb-port').forEach((p) => { allPortEls.push(p); bindPortEl(p); });
+        container.querySelectorAll('.sm-wb-node.selected').forEach((n) => n.classList.remove('selected'));
+        newNodeEl.classList.add('selected');
+        expandBoardBounds(
+          canvasEl,
+          container.querySelector('#smWbZoomStage'),
+          container.querySelector('#smWbViewport'),
+          localState.zoom || 1,
+          (newAsset.x || 0) + (newNodeEl.offsetWidth || 264),
+          (newAsset.y || 0) + (newNodeEl.offsetHeight || 168)
+        );
+      }
+      syncPlacingUi();
+      syncArrowsAndEditHandlers(true);
+    };
 
     if (localState.videoDraft) {
       const form = container.querySelector('[data-video-draft]');
@@ -8928,10 +9386,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         }).catch(() => {});
       }
     }));
-    container.querySelector('[data-action="close-studio"]')?.addEventListener('click', () => { SM.state.activeAssetId = null; localState.studioMode = 'view'; localState.obsActiveBlock = null; localState.versionDrawerOpen = false; localState.copyPopoverOpen = false; SM.rerender(); });
+    container.querySelector('[data-action="close-studio"]')?.addEventListener('click', () => { localState._studioClosedAssetId = asset.id; localState._studioOnlyRerender = true; SM.state.activeAssetId = null; localState.studioMode = 'view'; localState.obsActiveBlock = null; localState.versionDrawerOpen = false; localState.copyPopoverOpen = false; SM.rerender(); });
     container.querySelectorAll('[data-studio-mode]').forEach((btn) => btn.addEventListener('click', () => {
       const next = btn.getAttribute('data-studio-mode');
-      if (localState.studioMode !== next) { localState.studioMode = next; localState.obsActiveBlock = null; SM.rerender(); }
+      if (localState.studioMode !== next) { localState._studioOnlyRerender = true; localState.studioMode = next; localState.obsActiveBlock = null; SM.rerender(); }
     }));
     const obsEl = container.querySelector('#smWbObsEditor');
     if (obsEl) mountObsidianEditor(obsEl, asset);
@@ -8994,11 +9452,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       localState.studioMode = 'view';
       SM.notify(tr(SM, 'Created expanded note next to the original.', 'Đã tạo ghi chú mở rộng bên cạnh bản gốc.'), 'success');
       SM.rerender();
-    });
-    container.querySelector('[data-action="ai-add-note"]')?.addEventListener('click', () => {
-      if (SM.state && SM.state.noAiMode) return;
-      if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; }
-      asset.aiNotes.unshift({ id: uid('ain'), source: 'Lecture Highlight', text: 'Key exam check: state boundary conditions clearly.' }); SM.rerender();
     });
     container.querySelectorAll('[data-accept-note]').forEach((btn) => btn.addEventListener('click', () => {
       const idx = (asset.aiNotes || []).findIndex((n) => n.id === btn.getAttribute('data-accept-note')); if (idx < 0) return;
@@ -9174,6 +9627,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     calDayIdx: 2,               // 0=Mon .. 6=Sun (default Wed)
     weekOffset: 0,              // weeks from this one shown in Week and Day view
     showRescueDetails: false,
+    hideShortfallBanner: false,
     importModalOpen: false,
     restModalOpen: false,
     restDraft: null,
@@ -9756,8 +10210,19 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       border-radius: 10px;
       margin-bottom: 8px;
     }
-    .sm-sch-due-item.is-done { opacity: 0.55; }
-    .sm-sch-due-item.is-done .sm-sch-due-title { text-decoration: line-through; }
+    .sm-sch-due-item.is-done { opacity: 0.72; background: #F5ECE0; border-color: rgba(176, 134, 98, 0.28); }
+    .sm-sch-due-item.is-done .sm-sch-due-title { color: #7A5438; }
+    .sm-sch-due-check {
+      width: 18px; height: 18px; border-radius: 5.5px; border: 1.5px solid #C5A88D;
+      background: #FFFBF6; color: #FFFBF6; display: inline-flex; align-items: center;
+      justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease;
+    }
+    .sm-sch-due-check:hover:not(.is-checked) { border-color: #C4581A; background: #FFF1E2; }
+    .sm-sch-due-check:focus-visible { outline: none; border-color: #E86F24; box-shadow: 0 0 0 3px rgba(232, 111, 36, 0.22); }
+    .sm-sch-due-check:active { transform: scale(0.93); }
+    .sm-sch-due-check.is-checked { background: #E86F24; border-color: #E86F24; }
+    .sm-sch-due-check.is-checked:hover { background: #D45E17; border-color: #D45E17; }
     .sm-sch-due-title {
       font-weight: 600;
       color: #492510;
@@ -10636,14 +11101,31 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   /** Work the last plan could not fit before its deadline (SCH-05, B10): stays on screen. */
   function renderShortfallBanner(SM) {
     const short = (SM.state && SM.state.planShortfalls) || [];
-    if (!short.length) return '';
-    const items = short
-      .map((s) => '“' + esc(s.title) + '” ' + esc(t(SM, 'is ' + s.hours + ' h short', 'thiếu ' + s.hours + ' giờ')))
-      .join(' · ');
-    return `<div class="sm-sch-card" role="alert" style="margin-bottom:12px;padding:12px 14px;border:1px solid #E8B04A;background:#FFF6E0;color:#7A4A00;">
-        <strong>${esc(t(SM, 'Not enough time before the deadline:', 'Không kịp hạn:'))}</strong> ${items}.
-        <div class="sm-sch-sub" style="margin-top:4px;color:#7A4A00;">${esc(t(SM, 'Add free time, drop a rest day, lower the hours, or open "Deadline rescue".', 'Thêm giờ rảnh, bớt ngày nghỉ, giảm số giờ của bài, hoặc bấm "Cứu Deadline".'))}</div>
-      </div>`;
+    if (!short.length || ui.hideShortfallBanner) return '';
+    const warnIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><path d="M10.3 3.8L1.8 18.2A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.8L13.7 3.8a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    const rowsHtml = short
+      .map((s) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 8px;border-radius:7px;background:rgba(255,251,246,0.65);font-size:12px;">
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;">${esc(s.title)}</span>
+        <span style="flex-shrink:0;font-weight:700;color:#B45309;font-size:11.5px;">${esc(t(SM, 'short ' + s.hours + 'h', 'thiếu ' + s.hours + ' giờ'))}</span>
+      </div>`)
+      .join('');
+    return `<details class="sm-sch-card" role="alert" style="margin-bottom:12px;padding:9px 13px;border:1px solid #E8B04A;background:#FFF6E0;color:#7A4A00;">
+        <summary style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;font-size:12.5px;">
+          <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;">
+            ${warnIcon}
+            <strong>${short.length} ${esc(t(SM, 'items may miss their deadline', 'mục có nguy cơ không kịp hạn'))}</strong>
+          </span>
+          <span style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;">
+            <span style="font-size:11.5px;font-weight:600;text-decoration:underline;">${esc(t(SM, 'Details', 'Xem chi tiết'))}</span>
+            <button type="button" class="sm-sch-btn sm amber" data-act="toggle-rescue">${esc(t(SM, 'Deadline Rescue', 'Cứu Deadline'))}</button>
+            <button type="button" class="sm-sch-btn sm" data-act="hide-shortfall" title="${esc(t(SM, 'Hide temporarily', 'Ẩn tạm thời'))}" aria-label="${esc(t(SM, 'Hide temporarily', 'Ẩn tạm thời'))}">✕</button>
+          </span>
+        </summary>
+        <div style="margin-top:9px;display:flex;flex-direction:column;gap:4px;max-height:190px;overflow-y:auto;">
+          ${rowsHtml}
+        </div>
+        <div class="sm-sch-sub" style="margin-top:7px;color:#7A4A00;">${esc(t(SM, 'Add free time, drop a rest day, lower the hours, or open "Deadline Rescue".', 'Thêm giờ rảnh, bớt ngày nghỉ, giảm số giờ của bài, hoặc bấm "Cứu Deadline".'))}</div>
+      </details>`;
   }
 
   function renderTodayTab(SM) {
@@ -10788,23 +11270,28 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               <h3 class="sm-sch-heading" style="font-size:15.5px;">${esc(t(SM, 'Tasks & Books Due Today', 'Bài tập & Sách đến hạn'))}</h3>
               <span class="sm-sch-sub">${tasks.filter((tk) => !tk.done).length} ${esc(t(SM, 'left', 'còn lại'))}</span>
             </div>
-            ${tasks.length ? tasks.map((tk) => {
+            ${tasks.length ? tasks.slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map((tk) => {
               const risk = getRiskInfo(tk.hoursLeft, SM);
               const course = getCourse(SM, tk.courseId);
               return `
                 <div class="sm-sch-due-item ${tk.done ? 'is-done' : ''}">
-                  <div style="min-width:0;">
-                    <div class="sm-sch-due-title">${esc(tk.title)}</div>
-                    <div class="sm-sch-due-meta">
-                      <span class="sm-sch-dot" style="background:${esc(course.color || '#E86F24')}"></span>
-                      <span>${esc(course.name)}</span>
-                      <span>• ${esc(tk.hoursLeft)}h</span>
-                      <span class="sm-sch-chip ${risk.cls}">${esc(risk.label)}</span>
+                  <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;">
+                    <button type="button" class="sm-sch-due-check ${tk.done ? 'is-checked' : ''}" style="margin-top:2px;" data-act="due-done" data-id="${esc(tk.id)}" aria-label="${esc(t(SM, 'Toggle done', 'Đánh dấu hoàn thành'))}">${tk.done ? ICONS.check : ''}</button>
+                    <div style="min-width:0;flex:1;">
+                      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:3px;">
+                        <div class="sm-sch-due-title" style="margin-bottom:0;">${esc(tk.title)}</div>
+                        ${tk.done ? `<span class="sm-sch-chip sage" style="font-size:10px;padding:1px 7px;">${esc(t(SM, 'Done', 'Đã xong'))}</span>` : ''}
+                      </div>
+                      <div class="sm-sch-due-meta">
+                        <span class="sm-sch-dot" style="background:${esc(course.color || '#E86F24')}"></span>
+                        <span>${esc(course.name)}</span>
+                        <span>• ${esc(tk.hoursLeft)}h</span>
+                        <span class="sm-sch-chip ${risk.cls}">${esc(risk.label)}</span>
+                      </div>
                     </div>
                   </div>
                   <div style="display:flex;gap:5px;flex-shrink:0;">
-                    <button class="sm-sch-btn sm ${tk.done ? 'sage' : ''}" data-act="due-done" data-id="${esc(tk.id)}">${ICONS.check}</button>
-                    <button class="sm-sch-btn sm" data-act="due-open" data-id="${esc(tk.id)}">${ICONS.open}</button>
+                    <button class="sm-sch-btn sm" data-act="due-open" data-id="${esc(tk.id)}" aria-label="${esc(t(SM, 'Open', 'Mở'))}">${ICONS.open}</button>
                   </div>
                 </div>
               `;
@@ -11612,7 +12099,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         SM.rerender();
         return;
       }
+      if (act === 'hide-shortfall') {
+        e.preventDefault();
+        ui.hideShortfallBanner = true;
+        render(container, SM);
+        return;
+      }
+
       if (act === 'toggle-rescue') {
+        e.preventDefault();
         ui.showRescueDetails = !ui.showRescueDetails;
         render(container, SM);
         return;
@@ -15847,7 +16342,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           quoteLines.push(lines[i].replace(/^\s{0,3}>\s?/, ''));
           i += 1;
         }
-        out.push('<blockquote class="lm-md-quote">' + renderMarkdownDoc(quoteLines.join('\n'), highlights, SM) + '</blockquote>');
+        var quoteLabel = t(SM, 'Supplement:', 'Bổ sung:');
+        var quoteText = quoteLines.join('\n').replace(
+          /^(\s*(?:\*\*|__)?)?(?:AI\s*Note|Bổ\s*sung\s*từ\s*AI|Kiến\s*thức\s*nền\s*\/\s*Mở\s*rộng\s*\(AI\)|Background\s*\/\s*AI\s*Note)\s*:(?:\*\*|__)?/i,
+          '**' + quoteLabel + '**'
+        );
+        out.push('<blockquote class="lm-md-quote">' + renderMarkdownDoc(quoteText, highlights, SM) + '</blockquote>');
         continue;
       }
 
@@ -17161,12 +17661,17 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }
 
     if (mqSt.loading) {
+      const isCacheLoad = mqSt.loadingKind === 'cache';
       return `
         <div class="lm-mq-top">${scopeBarHtml}</div>
         <div class="lm-gen-loading">
           <div class="lm-gen-spinner"></div>
-          <strong>${esc(t(SM, 'AI is creating quiz questions…', 'AI đang tạo câu hỏi đố vui…'))}</strong>
-          <div style="font-size:12px;color:#825D42;">${esc(t(SM, 'Crafting conceptual multiple-choice and True/False questions from your study materials.', 'Đang soạn câu hỏi trắc nghiệm và Đúng/Sai từ tài liệu học của bạn.'))}</div>
+          <strong>${esc(isCacheLoad
+            ? t(SM, 'Loading quiz questions…', 'Đang tải câu hỏi đố vui…')
+            : t(SM, 'AI is creating quiz questions…', 'AI đang tạo câu hỏi đố vui…'))}</strong>
+          <div style="font-size:12px;color:#825D42;">${esc(isCacheLoad
+            ? t(SM, 'Restoring your saved questions.', 'Đang mở lại bộ câu hỏi đã lưu.')
+            : t(SM, 'Crafting conceptual multiple-choice and True/False questions from your study materials.', 'Đang soạn câu hỏi trắc nghiệm và Đúng/Sai từ tài liệu học của bạn.'))}</div>
         </div>
       `;
     }
@@ -18424,15 +18929,16 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         var nextScope = target.getAttribute('data-scope');
         if (nextScope !== 'lesson' && nextScope !== 'unit') return;
         if (ui.miniQuiz.pool === nextScope) return;
-        if (window.SMApi && window.SMApi.live && window.SMApi.mqReset) window.SMApi.mqReset();
         ui.miniQuiz.pool = nextScope;
-        ui.miniQuiz.idx = 0;
-        ui.miniQuiz.selectedOpt = null;
-        ui.miniQuiz.selectedTf = [];
-        ui.miniQuiz.certainty = 'sure';
-        ui.miniQuiz.revealed = false;
-        ui.miniQuiz.showSource = false;
-        ui.miniQuiz.finished = false;
+        if (!(window.SMApi && window.SMApi.live)) {
+          ui.miniQuiz.idx = 0;
+          ui.miniQuiz.selectedOpt = null;
+          ui.miniQuiz.selectedTf = [];
+          ui.miniQuiz.certainty = 'sure';
+          ui.miniQuiz.revealed = false;
+          ui.miniQuiz.showSource = false;
+          ui.miniQuiz.finished = false;
+        }
         render(container, SM);
         return;
       }
@@ -19824,6 +20330,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return list;
   }
 
+  function getLectures(SM) {
+    return (SM && SM.state && Array.isArray(SM.state.lectures)) ? SM.state.lectures : [];
+  }
+
   function getBooks(SM) {
     const list = (SM && SM.state && Array.isArray(SM.state.books) && SM.state.books.length)
       ? SM.state.books
@@ -20060,7 +20570,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   // --------------------------------------------------------------------------
   const examState = {
     subTab: 'build', // 'build' | 'active' | 'results'
-    sourceMode: 'one-book', // 'one-book' | 'multi-book' | 'course' | 'assets'
+    sourceMode: 'lecture', // 'lecture' | 'one-book' | 'multi-book' | 'course' | 'assets'
+    selectedLectureId: null,
+    selectedUnitIds: [],
+    selectedLessonIds: [],
+    lessonDropdownOpen: false,
+    _lecInitId: null,
     selectedBookId: null,
     selectedBookIds: [],
     selectedCourseId: null,
@@ -20111,9 +20626,30 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return Math.max(4, base + (hasEssay ? 3 : 0) + (hasShort ? 1 : 0));
   }
 
+  function allLectureLessonIds(lec) {
+    if (!lec || !Array.isArray(lec.units)) return [];
+    const ids = [];
+    lec.units.forEach(u => {
+      (Array.isArray(u.lessons) ? u.lessons : []).forEach(ls => {
+        if (ls && ls.id !== undefined && ls.id !== null) ids.push(ls.id);
+      });
+    });
+    return ids;
+  }
+
   function initExamDefaults(SM) {
     const books = getBooks(SM);
     const courses = getCourses(SM);
+    const lectures = getLectures(SM);
+    if (!examState.selectedLectureId && lectures[0]) examState.selectedLectureId = lectures[0].id;
+    if (!examState._lecInitId && lectures[0]) {
+      const targetLec = lectures.find(l => l.id === examState.selectedLectureId) || lectures[0];
+      examState._lecInitId = targetLec.id;
+      examState.selectedLessonIds = allLectureLessonIds(targetLec);
+    }
+    if (examState.sourceMode === 'lecture' && !lectures.length && books.length) {
+      examState.sourceMode = 'one-book';
+    }
     if (!examState.selectedBookId && books[0]) examState.selectedBookId = books[0].id;
     if (!examState.selectedBookIds.length && books.length) {
       examState.selectedBookIds = books.slice(0, Math.min(2, books.length)).map(b => b.id);
@@ -20131,8 +20667,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
     const books = getBooks(SM);
     const courses = getCourses(SM);
+    const lectures = getLectures(SM);
     let scopeLabel = '';
-    if (examState.sourceMode === 'one-book') {
+    if (examState.sourceMode === 'lecture') {
+      const lec = lectures.find(x => x.id === examState.selectedLectureId) || lectures[0];
+      scopeLabel = lec ? (lec.title || 'Lecture') : 'Lecture';
+      if (examState.selectedLessonIds.length) {
+        scopeLabel += ' (' + examState.selectedLessonIds.length + ')';
+      }
+    } else if (examState.sourceMode === 'one-book') {
       const b = books.find(x => x.id === examState.selectedBookId) || books[0];
       scopeLabel = bookTitle(b);
     } else if (examState.sourceMode === 'multi-book') {
@@ -20885,8 +21428,67 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       : [];
     const latestPending = pendingAttempts[0] || null;
 
+    const lectures = getLectures(SM);
+    const activeLec = lectures.find(l => l.id === examState.selectedLectureId) || lectures[0] || null;
+    const activeLecLessons = [];
+    if (activeLec && Array.isArray(activeLec.units)) {
+      activeLec.units.forEach(u => {
+        (Array.isArray(u.lessons) ? u.lessons : []).forEach(ls => {
+          activeLecLessons.push({ id: ls.id, title: ls.title, unitTitle: u.title || '' });
+        });
+      });
+    }
+    if (activeLec && examState._lecInitId !== activeLec.id) {
+      examState._lecInitId = activeLec.id;
+      examState.selectedLessonIds = activeLecLessons.map(ls => ls.id);
+    }
+
     let sourcePickerHtml = '';
-    if (examState.sourceMode === 'one-book') {
+    if (examState.sourceMode === 'lecture') {
+      if (!lectures.length) {
+        sourcePickerHtml = `<div class="sm-exam-inset"><span class="sm-exam-muted">${esc(t(SM, 'No lectures yet. Create a lecture from a Book first, or choose another source.', 'Chưa có bài giảng nào. Hãy tạo bài giảng từ Sổ trước, hoặc chọn nguồn khác.'))}</span></div>`;
+      } else {
+        const totalLessons = activeLecLessons.length;
+        const selectedCount = activeLecLessons.filter(ls => examState.selectedLessonIds.includes(ls.id)).length;
+        const summaryText = selectedCount === totalLessons
+          ? t(SM, 'Lessons: All (' + totalLessons + '/' + totalLessons + ')', 'Bài học áp dụng: Tất cả (' + totalLessons + '/' + totalLessons + ' bài)')
+          : t(SM, 'Lessons: ' + selectedCount + '/' + totalLessons + ' selected', 'Bài học áp dụng: Đã chọn ' + selectedCount + '/' + totalLessons + ' bài');
+        sourcePickerHtml = `
+          <select class="sm-exam-select" id="sm-exam-lecture-sel" style="margin-bottom:8px;">
+            ${lectures.map(l => `<option value="${esc(l.id)}" ${l.id === (activeLec && activeLec.id) ? 'selected' : ''}>${esc(l.title || t(SM, 'Untitled Lecture', 'Bài giảng chưa đặt tên'))}</option>`).join('')}
+          </select>
+          ${totalLessons ? `
+            <div>
+              <button type="button" class="sm-exam-select" id="sm-exam-lesson-toggle" style="display:flex;align-items:center;justify-content:space-between;text-align:left;cursor:pointer;">
+                <span id="sm-exam-lesson-summary">${esc(summaryText)}</span>
+                <span style="font-size:11px;opacity:0.75;">${examState.lessonDropdownOpen ? '▴' : '▾'}</span>
+              </button>
+              ${examState.lessonDropdownOpen ? `
+                <div style="margin-top:6px;padding:8px;border:1px solid #E6D5C3;border-radius:10px;background:#FFFDF9;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;">
+                    <span class="sm-exam-muted">${esc(t(SM, 'Uncheck lessons you want to exclude:', 'Bỏ tick các bài học muốn loại trừ:'))}</span>
+                    <div style="display:flex;gap:6px;">
+                      <button type="button" class="sm-exam-qtick" id="sm-exam-lesson-all">${esc(t(SM, 'Select all', 'Chọn tất cả'))}</button>
+                      <button type="button" class="sm-exam-qtick" id="sm-exam-lesson-none">${esc(t(SM, 'Clear', 'Bỏ chọn'))}</button>
+                    </div>
+                  </div>
+                  <div class="sm-exam-checklist">
+                    ${activeLecLessons.map(ls => {
+                      const checked = examState.selectedLessonIds.includes(ls.id);
+                      return `
+                        <label class="sm-exam-checkrow">
+                          <span style="display:flex;align-items:center;gap:8px;">
+                            <input type="checkbox" class="sm-exam-lesson-cb" value="${esc(ls.id)}" ${checked ? 'checked' : ''} />
+                            <span>${esc(ls.title || '')}</span>
+                          </span>
+                          <span class="sm-exam-muted">${esc(ls.unitTitle)}</span>
+                        </label>`;
+                    }).join('')}
+                  </div>
+                </div>` : ''}
+            </div>` : ''}`;
+      }
+    } else if (examState.sourceMode === 'one-book') {
       sourcePickerHtml = `
         <select class="sm-exam-select" id="sm-exam-one-book">
           ${books.map(b => `<option value="${esc(b.id)}" ${b.id === examState.selectedBookId ? 'selected' : ''}>${esc(bookTitle(b))} (${esc(courseLabel(SM, b.courseId))})</option>`).join('')}
@@ -20937,6 +21539,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     const qTypes = ['MCQ', 'True/False', 'Short Answer', 'Essay w/ Rubric'];
     const diffs = ['Easy', 'Medium', 'Hard', 'Mixed'];
     const hasValidSource =
+      (examState.sourceMode === 'lecture' && !!activeLec && (!activeLecLessons.length || examState.selectedLessonIds.length > 0)) ||
       (examState.sourceMode === 'one-book' && !!examState.selectedBookId) ||
       (examState.sourceMode === 'multi-book' && examState.selectedBookIds.length > 0) ||
       (examState.sourceMode === 'course' && !!examState.selectedCourseId) ||
@@ -20962,6 +21565,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           <span class="sm-exam-label">${esc(t(SM, '1. Source Scope', '1. Phạm vi học liệu'))}</span>
           <div class="sm-exam-pills" style="margin-bottom:10px;">
             ${[
+              ['lecture', t(SM, 'Lecture', 'Bài giảng')],
               ['one-book', t(SM, 'One Book', 'Một Sách')],
               ['multi-book', t(SM, 'Multiple Books (cross-Course)', 'Nhiều Sách (liên Khóa)')],
               ['course', t(SM, 'Whole Course', 'Toàn Khóa Học')],
@@ -21679,6 +22283,61 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       btn.addEventListener('click', () => {
         examState.sourceMode = btn.getAttribute('data-source-mode');
         rerenderSelf();
+      });
+    });
+
+    const lecSel = container.querySelector('#sm-exam-lecture-sel');
+    if (lecSel) lecSel.addEventListener('change', e => {
+      examState.selectedLectureId = e.target.value;
+      examState.selectedUnitIds = [];
+      const newLec = getLectures(SM).find(l => l.id === e.target.value) || null;
+      examState._lecInitId = newLec ? newLec.id : null;
+      examState.selectedLessonIds = allLectureLessonIds(newLec);
+      examState.lessonDropdownOpen = false;
+      rerenderSelf();
+    });
+
+    const lessonToggle = container.querySelector('#sm-exam-lesson-toggle');
+    if (lessonToggle) lessonToggle.addEventListener('click', () => {
+      examState.lessonDropdownOpen = !examState.lessonDropdownOpen;
+      rerenderSelf();
+    });
+
+    const lessonAllBtn = container.querySelector('#sm-exam-lesson-all');
+    if (lessonAllBtn) lessonAllBtn.addEventListener('click', () => {
+      const curLec = getLectures(SM).find(l => l.id === examState.selectedLectureId) || getLectures(SM)[0];
+      examState.selectedLessonIds = allLectureLessonIds(curLec);
+      rerenderSelf();
+    });
+
+    const lessonNoneBtn = container.querySelector('#sm-exam-lesson-none');
+    if (lessonNoneBtn) lessonNoneBtn.addEventListener('click', () => {
+      examState.selectedLessonIds = [];
+      rerenderSelf();
+    });
+
+    container.querySelectorAll('.sm-exam-lesson-cb').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const val = cb.value;
+        if (cb.checked) {
+          if (!examState.selectedLessonIds.includes(val)) examState.selectedLessonIds.push(val);
+        } else {
+          examState.selectedLessonIds = examState.selectedLessonIds.filter(x => x !== val);
+        }
+        const curLec = getLectures(SM).find(l => l.id === examState.selectedLectureId) || getLectures(SM)[0];
+        const total = allLectureLessonIds(curLec).length;
+        const cnt = examState.selectedLessonIds.length;
+        const sumEl = container.querySelector('#sm-exam-lesson-summary');
+        if (sumEl) {
+          sumEl.textContent = cnt === total
+            ? t(SM, 'Lessons: All (' + total + '/' + total + ')', 'Bài học áp dụng: Tất cả (' + total + '/' + total + ' bài)')
+            : t(SM, 'Lessons: ' + cnt + '/' + total + ' selected', 'Bài học áp dụng: Đã chọn ' + cnt + '/' + total + ' bài');
+        }
+        const startEl = container.querySelector('#sm-exam-start-btn');
+        if (startEl) {
+          const contra = checkDifficultyContradiction(examState.difficulty, examState.targetStars);
+          startEl.disabled = contra.blocked || (total > 0 && cnt === 0);
+        }
       });
     });
 

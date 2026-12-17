@@ -636,3 +636,49 @@ def test_quiz_sources_do_not_misclassify_theory_lesson_assets(signed_in: TestCli
         assets = db.query(AssetRow).filter(AssetRow.id.in_([th_id, ex_id])).all()
         _, _, ex_aids = quiz._quiz_sources(db, assets, lec.id)
         assert ex_id in ex_aids and th_id not in ex_aids
+
+
+def test_quiz_record_detail_returns_answered_items(signed_in: TestClient) -> None:
+    book = _book(signed_in)
+    started = signed_in.post(f"{API}/quiz", json={"mode": "one_book", "book_id": book})
+    assert started.status_code == 201, started.text
+    view = started.json()
+    sess_id = view["session"]["id"]
+    q1 = view["question"]
+
+    # Answer Q1 correctly
+    with Session(engine) as db:
+        q1_row = db.get(QuestionRow, q1["id"])
+        assert q1_row is not None
+        right_ans = q1_row.correct_answer
+
+    res1 = signed_in.post(
+        f"{API}/quiz/sessions/{sess_id}/answer",
+        json={"question_id": q1["id"], "answer": right_ans, "certainty": "sure"},
+    )
+    assert res1.status_code == 200, res1.text
+
+    # Answer Q2 wrongly (if there is a second question)
+    view2 = signed_in.get(f"{API}/quiz/sessions/{sess_id}").json()
+    if view2.get("question"):
+        q2 = view2["question"]
+        signed_in.post(
+            f"{API}/quiz/sessions/{sess_id}/answer",
+            json={"question_id": q2["id"], "answer": "__wrong_choice__", "certainty": "guess"},
+        )
+
+    signed_in.post(f"{API}/quiz/sessions/{sess_id}/leave")
+
+    detail = signed_in.get(f"{API}/quiz/records/{sess_id}")
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    assert body["session_id"] == sess_id
+    assert body["answered"] >= 1
+    assert len(body["items"]) == body["answered"]
+    assert body["items"][0]["question_id"] == q1["id"]
+    assert body["items"][0]["student_answer"] == right_ans
+    assert body["items"][0]["right"] is True
+    if len(body["items"]) >= 2:
+        assert body["items"][1]["student_answer"] == "__wrong_choice__"
+        assert body["items"][1]["right"] is False
+        assert body["items"][1]["correct_answer"]

@@ -826,6 +826,7 @@
         a._version = made.version;
         ids.set(old, a.id);
         if (SM().state.activeAssetId === old) SM().state.activeAssetId = a.id;
+        if (typeof SM()._onWbAssetIdSynced === 'function') SM()._onWbAssetIdSynced(old, a.id);
         s.assets.add(a.id);
         snaps.assets.set(a.id, JSON.stringify(assetBody(a)));
         continue;
@@ -876,10 +877,12 @@
         label: (r.label || '').slice(0, 60) || null,
         kind: /prereq|trước/i.test(r.label || '') ? 'prerequisite' : 'related',
       });
+      const oldArrowId = r.id;
       r.id = sid(made.id);
       r.byAi = false;
       s.arrows.add(r.id);
       snaps.arrows.set(r.id, key);
+      if (typeof SM()._onWbArrowIdSynced === 'function') SM()._onWbArrowIdSynced(oldArrowId, r.id);
     }
     // Where the cards sit on the board
     const pos = positionsOf(b);
@@ -1545,6 +1548,9 @@
       title: '',
       source_book_ids: [],
       source_asset_ids: [],
+      source_lecture_id: null,
+      source_unit_ids: [],
+      source_lesson_ids: [],
       whole_course: false,
       settings: {
         num_questions: Math.max(1, Math.min(50, Number(ex.questionCount) || 10)),
@@ -1555,7 +1561,20 @@
       },
     };
     const books = SM().state.books || [];
-    if (ex.sourceMode === 'one-book') body.source_book_ids = [api.num(ex.selectedBookId || (books[0] || {}).id)];
+    const lectures = SM().state.lectures || [];
+    if (ex.sourceMode === 'lecture') {
+      const lec = lectures.find((l) => l.id === ex.selectedLectureId) || lectures[0];
+      const allIds = [];
+      ((lec && lec.units) || []).forEach((u) => {
+        ((u && u.lessons) || []).forEach((ls) => {
+          if (ls && ls.id !== undefined && ls.id !== null) allIds.push(api.num(ls.id));
+        });
+      });
+      const picked = (ex.selectedLessonIds || []).map(api.num).filter((x) => x !== null);
+      body.source_lecture_id = api.num(lec ? lec.id : ex.selectedLectureId);
+      body.source_unit_ids = (ex.selectedUnitIds || []).map(api.num).filter((x) => x !== null);
+      body.source_lesson_ids = allIds.length && picked.length >= allIds.length ? [] : picked;
+    } else if (ex.sourceMode === 'one-book') body.source_book_ids = [api.num(ex.selectedBookId || (books[0] || {}).id)];
     else if (ex.sourceMode === 'multi-book') body.source_book_ids = (ex.selectedBookIds || []).map(api.num);
     else if (ex.sourceMode === 'course') {
       body.whole_course = true;
@@ -1564,9 +1583,10 @@
     body.source_book_ids = body.source_book_ids.filter((x) => x !== null);
     body.source_asset_ids = body.source_asset_ids.filter((x) => x !== null);
     if (!body.settings.types.length) body.settings.types = ['multiple_choice'];
+    const lecObj = body.source_lecture_id ? lectures.find((l) => api.num(l.id) === body.source_lecture_id) : null;
     const first = books.find((b) => b.id === sid(body.source_book_ids[0]));
     const course = (SM().state.courses || []).find((c) => c.id === courseSid(body.course_id));
-    body.title = (first ? first.title : course ? course.name : tr('Selected assets', 'Tài nguyên đã chọn')) + ' — ' + (ex.targetStars || 3) + '★';
+    body.title = (lecObj ? lecObj.title : first ? first.title : course ? course.name : tr('Selected assets', 'Tài nguyên đã chọn')) + ' — ' + (ex.targetStars || 3) + '★';
     let exam;
     try {
       exam = await api.post('/exams', body);
@@ -3034,6 +3054,7 @@
 
   // The quiz game in the Lecture tab ("Luyện liên tục", A14, v2.21): AI-authored MC/TF only.
   // Starts only when the student explicitly clicks Start / Refresh (never auto-calls AI on tab open).
+  const lqCache = Object.create(null);
   const lq = {
     key: null,
     sessionId: null,
@@ -3041,6 +3062,7 @@
     items: [],
     started: false,
     loading: false,
+    loadingKind: 'ai',
     error: '',
     errorKind: '',
     finished: false,
@@ -3048,6 +3070,68 @@
     shownAt: 0,
     pendingRefresh: false,
   };
+
+  function lqSaveToCache(mq) {
+    if (!lq.key || !lq.started || !lq.items.length || lq.error) return;
+    lqCache[lq.key] = {
+      lq: {
+        key: lq.key,
+        sessionId: lq.sessionId,
+        total: lq.total,
+        items: lq.items.slice(),
+        started: lq.started,
+        finished: lq.finished,
+        shownAt: lq.shownAt,
+      },
+      mq: mq ? {
+        idx: mq.idx,
+        selectedOpt: mq.selectedOpt,
+        selectedTf: Array.isArray(mq.selectedTf) ? mq.selectedTf.slice() : [],
+        certainty: mq.certainty,
+        revealed: mq.revealed,
+        showSource: mq.showSource,
+        combo: mq.combo,
+        stars: mq.stars,
+        answered: Array.isArray(mq.answered) ? mq.answered.slice() : [],
+        finished: mq.finished,
+      } : null,
+    };
+  }
+
+  function lqRestoreFromCache(key, mq) {
+    const snap = lqCache[key];
+    if (!snap || !snap.lq || !snap.lq.started || !snap.lq.items.length) return false;
+    Object.assign(lq, {
+      key: snap.lq.key,
+      sessionId: snap.lq.sessionId,
+      total: snap.lq.total,
+      items: snap.lq.items.slice(),
+      started: true,
+      loading: false,
+      loadingKind: 'cache',
+      error: '',
+      errorKind: '',
+      finished: snap.lq.finished,
+      busy: false,
+      shownAt: snap.lq.shownAt || Date.now(),
+      pendingRefresh: false,
+    });
+    if (mq && snap.mq) {
+      Object.assign(mq, {
+        idx: snap.mq.idx,
+        selectedOpt: snap.mq.selectedOpt,
+        selectedTf: Array.isArray(snap.mq.selectedTf) ? snap.mq.selectedTf.slice() : [],
+        certainty: snap.mq.certainty,
+        revealed: snap.mq.revealed,
+        showSource: snap.mq.showSource,
+        combo: snap.mq.combo,
+        stars: snap.mq.stars,
+        answered: Array.isArray(snap.mq.answered) ? snap.mq.answered.slice() : [],
+        finished: snap.mq.finished,
+      });
+    }
+    return true;
+  }
 
   function lqWait(text) {
     return { q: text || tr('Preparing questions…', 'Đang chuẩn bị câu hỏi…'), options: [], answer: -1, source: '', num: 1 };
@@ -3087,7 +3171,13 @@
   }
 
   api.mqStatus = function () {
-    return { started: !!lq.started, loading: lq.loading, error: lq.error, errorKind: lq.errorKind };
+    return {
+      started: !!lq.started,
+      loading: lq.loading,
+      loadingKind: lq.loadingKind || 'ai',
+      error: lq.error,
+      errorKind: lq.errorKind,
+    };
   };
 
   function lqFill(mq, view) {
@@ -3112,14 +3202,15 @@
   }
 
   /** Explicitly start (or refresh) a Quiz Game session on user click. */
-  api.mqStart = function (mq, lecture, refresh, unit, lesson, reuseCached) {
+  api.mqStart = function (mq, lecture, refresh, unit, lesson, reuseCached, loadingKind) {
     if (lq.loading) return Promise.resolve(null);
     const pool = lqPool(mq.pool, lecture, unit, lesson);
     const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id + ':' + pool.unit_id + ':' + pool.lesson_id;
-    const prevId = lq.sessionId;
+    const prevId = lq.key === key ? lq.sessionId : null;
     if (prevId) {
       api.post('/quiz/sessions/' + prevId + '/leave').catch(() => null);
     }
+    delete lqCache[key];
     Object.assign(lq, {
       key,
       sessionId: null,
@@ -3127,6 +3218,7 @@
       items: [],
       started: true,
       loading: true,
+      loadingKind: loadingKind || (reuseCached ? 'cache' : 'ai'),
       error: '',
       errorKind: '',
       finished: false,
@@ -3157,6 +3249,7 @@
       .then((view) => {
         if (lq.key !== key) return null;
         lqFill(mq, view);
+        lqSaveToCache(mq);
         return view;
       })
       .catch((err) => {
@@ -3191,6 +3284,10 @@
     const pool = lqPool(mq.pool, lecture, unit, lesson);
     const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id + ':' + pool.unit_id + ':' + pool.lesson_id;
     if (lq.key !== key) {
+      lqSaveToCache(mq);
+      if (lqRestoreFromCache(key, mq)) {
+        return lq.items;
+      }
       Object.assign(lq, {
         key,
         sessionId: null,
@@ -3198,6 +3295,7 @@
         items: [],
         started: false,
         loading: false,
+        loadingKind: 'cache',
         error: '',
         errorKind: '',
         finished: false,
@@ -3214,7 +3312,7 @@
           .then((st) => {
             if (lq.key !== key || lq.started) return;
             if (st && st.ready) {
-              api.mqStart(mq, lecture, false, unit, lesson);
+              api.mqStart(mq, lecture, false, unit, lesson, false, 'cache');
               return;
             }
             if (st && st.generating && attempt < 20) {
@@ -3671,6 +3769,7 @@
       const course = courses.find((c) => c.id === courseSid(r.course_id));
       return {
         id: 'qr' + r.session_id,
+        sessionId: r.session_id,
         courseId: courseSid(r.course_id),
         bookTitle: course ? course.name : tr('Quiz game', 'Quiz game'),
         score: Math.round(r.score),
@@ -3679,6 +3778,14 @@
         stars: 0,
       };
     });
+  };
+
+  api.getQuizRecordDetail = async function (sessionId, courseId) {
+    const sidNum = api.num(sessionId);
+    if (!sidNum) return null;
+    const cidNum = api.num(courseId);
+    const qs = cidNum ? ('?course_id=' + cidNum) : '';
+    return ok(api.get('/quiz/records/' + sidNum + qs), null);
   };
 
   /** Everything the pages show. */
