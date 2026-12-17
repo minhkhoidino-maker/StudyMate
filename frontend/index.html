@@ -4489,13 +4489,44 @@
       min-height: 440px; transform-style: preserve-3d;
     }
     .sm-spread-spine {
-      position: absolute; top: 0; bottom: 0; left: 50%; width: 24px; transform: translateX(-50%);
-      background: linear-gradient(90deg, rgba(130, 93, 66, 0.14), rgba(255, 251, 246, 0.2) 50%, rgba(130, 93, 66, 0.14));
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 32px;
+      transform: translateX(-50%) translateZ(2px);
+      background: linear-gradient(90deg, transparent 0%, rgba(110, 74, 48, 0.06) 40%, rgba(73, 37, 16, 0.13) 50%, rgba(110, 74, 48, 0.06) 60%, transparent 100%);
       pointer-events: none; z-index: 2;
     }
+    .sm-spread-book.is-opening .sm-spread-spine {
+      animation: smSpreadSpineIn 460ms ease-out both;
+    }
+    @keyframes smSpreadSpineIn {
+      0%   { opacity: 0; }
+      60%  { opacity: 0.4; }
+      100% { opacity: 1; }
+    }
     .sm-spread-page { padding: 26px 28px; display: flex; flex-direction: column; position: relative; z-index: 1; }
-    .sm-spread-page-left { border-right: 1px solid rgba(176, 134, 98, 0.26); background: linear-gradient(180deg, #FCF7F0 0%, #FAF3EA 100%); border-radius: 16px 0 0 16px; }
-    .sm-spread-page-right { background: linear-gradient(180deg, #FAF3EA 0%, #F5ECE0 100%); border-radius: 0 16px 16px 0; justify-content: space-between; }
+    .sm-spread-page-left { background: linear-gradient(180deg, #FCF7F0 0%, #FAF3EA 100%); border-radius: 16px 0 0 16px; }
+    .sm-spread-page-right { background: linear-gradient(180deg, #FCF7F0 0%, #FAF3EA 100%); border-radius: 0 16px 16px 0; justify-content: space-between; }
+    .sm-spread-book.is-opening .sm-spread-page-left {
+      transform-origin: right center;
+      animation: smSpreadPageLeft 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .sm-spread-book.is-opening .sm-spread-page-right {
+      transform-origin: left center;
+      animation: smSpreadPageRight 460ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both;
+    }
+    @keyframes smSpreadPageLeft {
+      0%   { opacity: 0; transform: perspective(1250px) rotateY(38deg); }
+      100% { opacity: 1; transform: perspective(1250px) rotateY(0deg); }
+    }
+    @keyframes smSpreadPageRight {
+      0%   { opacity: 0; transform: perspective(1250px) rotateY(-44deg); }
+      100% { opacity: 1; transform: perspective(1250px) rotateY(0deg); }
+    }
+    @media (max-width: 720px), (prefers-reduced-motion: reduce) {
+      .sm-spread-book.is-opening .sm-spread-page-left,
+      .sm-spread-book.is-opening .sm-spread-page-right {
+        animation: none !important;
+      }
+    }
     .sm-spread-cover {
       position: absolute; top: -1px; bottom: -1px; left: 50%; width: 50%; transform-origin: left center;
       transform-style: preserve-3d; transform: rotateY(0deg); transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1); z-index: 10; pointer-events: none;
@@ -4722,6 +4753,7 @@
 
     let coverOpen = false;
     let firstRender = true;
+    let editingBook = false;
 
     function close() { document.removeEventListener('keydown', onKeyDown); overlay.remove(); }
     function onKeyDown(e) { if (e.key === 'Escape') close(); }
@@ -4739,40 +4771,69 @@
 
       overlay.innerHTML = `
         <div class="sm-spread-stage ${firstRender ? 'sm-panel-spring' : ''}" role="dialog" aria-modal="true" aria-label="${esc(book.title)}">
-          <div class="sm-spread-topbar">
-            <span>${tr(SM, 'Description Paper · 3D Book Spread', 'Trang Mô Tả · Mở Sách 3D')}</span>
+          <div class="sm-spread-topbar" style="justify-content:flex-end;">
             <div class="sm-spread-top-actions">
-              <button type="button" class="sm-spread-ghost-btn" data-action="toggle-cover">
-                ${coverOpen ? tr(SM, 'Close Cover', 'Đóng bìa') : tr(SM, 'Swing Cover', 'Mở bìa')}
-              </button>
+              <button type="button" class="sm-spread-ghost-btn" data-action="toggle-edit-book">${editingBook ? tr(SM, 'Cancel Edit', 'Hủy sửa') : tr(SM, 'Edit Info', 'Sửa thông tin')}</button>
               <button type="button" class="sm-spread-ghost-btn" data-action="close-spread">${ICONS.close} ${tr(SM, 'Close', 'Đóng')}</button>
             </div>
           </div>
 
-          <div class="sm-spread-book">
+          <div class="sm-spread-book ${firstRender ? 'is-opening' : ''}">
             <div class="sm-spread-spine"></div>
 
             <div class="sm-spread-page sm-spread-page-left">
-              <div class="sm-spread-course-badge">
-                <span class="sm-spread-dot" style="background:${esc(course.color || '#E86F24')}"></span>
-                <span>${esc(course.code || 'COURSE')} · ${esc(course.name)}</span>
-              </div>
-              <h2 class="sm-spread-title">${esc(book.title)}</h2>
-              <p class="sm-spread-desc">${esc(book.desc || tr(SM, 'Structured study book containing extracted concepts, assets, and linked whiteboard nodes.', 'Sổ học tập gồm các tài nguyên, khái niệm và bảng trắng liên kết.'))}</p>
-              <div style="margin-bottom: 14px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span class="sm-dash-pill ${statusMeta.cls}">${statusMeta.label}</span>
-                ${book.scheduled ? `<span class="sm-dash-pill">${ICONS.calendar} ${tr(SM, 'Scheduled', 'Đã lên lịch')}</span>` : ''}
-                <span class="sm-dash-pill" style="background:#F2E7D9;border-color:#DBC2A8;color:#6B4226;">${tr(SM, 'Wing', 'Khu')} ${typeof SM.romanWing === 'function' ? SM.romanWing(book.deck || 0) : ((Number(book.deck) || 0) + 1)} · ${tr(SM, 'Bay', 'Ngăn')} 0${(Number(book.bay) || 0) + 1} · #${(Number(book.slot) || 0) + 1}</span>
-                ${book.sourceFile ? `<span class="sm-dash-pill" style="background:#F2E7D9;border-color:#DBC2A8;color:#6B4226;">${esc(book.sourceFile)}</span>` : ''}
-              </div>
-              <div class="sm-spread-meta-grid">
-                <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Date Created', 'Ngày tạo')}</div><div class="sm-spread-meta-v">${esc(formatDate(book.createdAt))}</div></div>
-                <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Deadline', 'Hạn chót')}</div><div class="sm-spread-meta-v">${esc(formatDate(book.deadline))}</div></div>
-                <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Asset Count', 'Số tài nguyên')}</div><div class="sm-spread-meta-v">${ICONS.layers} ${assetsCount}</div></div>
-                <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Estimated Time', 'Thời lượng dự kiến')}</div><div class="sm-spread-meta-v">${ICONS.clock} ${esc(formatMinutes(book.estMinutes))}</div></div>
-                <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Flag Star Total', 'Tổng sao Flag')}</div><div class="sm-spread-meta-v" style="color:#C4581A;">${ICONS.star} ${Number(book.starsTotal) || 0}</div></div>
-                <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Linked Tasks', 'Bài tập liên kết')}</div><div class="sm-spread-meta-v">${linkedTasksCount} ${tr(SM, 'tasks', 'mục')}</div></div>
-              </div>
+              ${editingBook ? `
+                <div style="display:flex;flex-direction:column;gap:9px;">
+                  <div class="sm-dash-card-title">${tr(SM, 'Edit Book Info', 'Sửa thông tin Sổ')}</div>
+                  <div>
+                    <label class="sm-label" style="font-size:11px;">${tr(SM, 'Book Title', 'Tên Sổ')}</label>
+                    <input type="text" class="sm-input" data-spread-field="title" value="${esc(book.title || '')}" maxlength="120" />
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div>
+                      <label class="sm-label" style="font-size:11px;">${tr(SM, 'Course', 'Môn học')}</label>
+                      <select class="sm-input" data-spread-field="courseId">
+                        ${(SM.state.courses || []).filter(function (c) { return !c.archived || c.id === book.courseId; }).map(function (c) {
+                          return `<option value="${esc(c.id)}" ${c.id === (book.courseId || 'c_unsorted') ? 'selected' : ''}>${esc(c.id === 'c_unsorted' ? tr(SM, 'No course', 'Chưa xếp môn') : (c.code ? c.code + ' · ' : '') + (c.name || ''))}</option>`;
+                        }).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="sm-label" style="font-size:11px;">${tr(SM, 'Deadline', 'Hạn chót')}</label>
+                      <input type="date" class="sm-input" data-spread-field="deadline" value="${esc(book.deadline ? String(book.deadline).slice(0, 10) : '')}" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="sm-label" style="font-size:11px;">${tr(SM, 'Description', 'Mô tả')}</label>
+                    <textarea class="sm-input" data-spread-field="desc" rows="3" maxlength="2000" style="resize:vertical;">${esc(book.desc || '')}</textarea>
+                  </div>
+                  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+                    <button type="button" class="sm-btn-secondary" data-action="cancel-edit-book">${tr(SM, 'Cancel', 'Hủy')}</button>
+                    <button type="button" class="sm-btn-primary" data-action="save-book-info">${tr(SM, 'Save', 'Lưu')}</button>
+                  </div>
+                </div>
+              ` : `
+                <div class="sm-spread-course-badge">
+                  <span class="sm-spread-dot" style="background:${esc(course.color || '#E86F24')}"></span>
+                  <span>${esc(course.code || 'COURSE')} · ${esc(course.name)}</span>
+                </div>
+                <h2 class="sm-spread-title">${esc(book.title)}</h2>
+                ${book.desc ? `<p class="sm-spread-desc">${esc(book.desc)}</p>` : ''}
+                <div style="margin-bottom: 14px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="sm-dash-pill ${statusMeta.cls}">${statusMeta.label}</span>
+                  ${book.scheduled ? `<span class="sm-dash-pill">${ICONS.calendar} ${tr(SM, 'Scheduled', 'Đã lên lịch')}</span>` : ''}
+                  <span class="sm-dash-pill" style="background:#F2E7D9;border-color:#DBC2A8;color:#6B4226;">${tr(SM, 'Wing', 'Khu')} ${typeof SM.romanWing === 'function' ? SM.romanWing(book.deck || 0) : ((Number(book.deck) || 0) + 1)} · ${tr(SM, 'Bay', 'Ngăn')} 0${(Number(book.bay) || 0) + 1} · #${(Number(book.slot) || 0) + 1}</span>
+                  ${book.sourceFile ? `<span class="sm-dash-pill" style="background:#F2E7D9;border-color:#DBC2A8;color:#6B4226;">${esc(book.sourceFile)}</span>` : ''}
+                </div>
+                <div class="sm-spread-meta-grid">
+                  <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Date Created', 'Ngày tạo')}</div><div class="sm-spread-meta-v">${esc(formatDate(book.createdAt))}</div></div>
+                  <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Deadline', 'Hạn chót')}</div><div class="sm-spread-meta-v">${esc(formatDate(book.deadline))}</div></div>
+                  <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Asset Count', 'Số tài nguyên')}</div><div class="sm-spread-meta-v">${ICONS.layers} ${assetsCount}</div></div>
+                  <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Estimated Time', 'Thời lượng dự kiến')}</div><div class="sm-spread-meta-v">${ICONS.clock} ${esc(formatMinutes(book.estMinutes))}</div></div>
+                  <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Flag Star Total', 'Tổng sao Flag')}</div><div class="sm-spread-meta-v" style="color:#C4581A;">${ICONS.star} ${Number(book.starsTotal) || 0}</div></div>
+                  <div class="sm-spread-meta-cell"><div class="sm-spread-meta-k">${tr(SM, 'Linked Tasks', 'Bài tập liên kết')}</div><div class="sm-spread-meta-v">${linkedTasksCount} ${tr(SM, 'tasks', 'mục')}</div></div>
+                </div>
+              `}
             </div>
 
             <div class="sm-spread-page sm-spread-page-right">
@@ -4790,7 +4851,7 @@
                 <div class="sm-spread-action-box">
                   <div class="sm-set-title" style="margin-bottom:6px;">${tr(SM, 'Completion Flag', 'Cờ hoàn thành')}</div>
                   <button type="button" class="sm-btn-sage" style="width:100%;" data-action="mark-done">
-                    ${ICONS.flag} ${book.status === 'done' ? tr(SM, 'Completed · Stars Totaled', 'Đã hoàn thành · Đã cộng sao') : tr(SM, 'Flag: Mark Book Done', 'Flag: Đánh dấu hoàn thành')}
+                    ${ICONS.flag} ${book.status === 'done' ? tr(SM, 'Completed · Stars Totaled', 'Đã hoàn thành · Đã cộng sao') : tr(SM, 'Mark Book Done', 'Đánh dấu hoàn thành')}
                   </button>
                   <div class="sm-note-muted">${tr(SM, 'Totals all asset Flag stars into your daily progress. Late completion carries zero penalty.', 'Tổng hợp toàn bộ sao Flag vào tiến độ ngày. Hoàn thành trễ không bị trừ điểm.')}</div>
                 </div>
@@ -4800,31 +4861,46 @@
                 <button type="button" class="sm-btn-secondary" data-action="create-lecture">${ICONS.presentation} ${tr(SM, 'Create Lecture', 'Tạo Bài giảng')}</button>
               </div>
             </div>
-
-            <div class="sm-spread-cover ${coverOpen ? 'is-open' : ''}">
-              <div class="sm-spread-cover-front" style="border-left: 6px solid ${esc(course.color || '#E86F24')};">
-                <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; opacity:0.8;">${esc(course.code || 'BOOK')}</div>
-                <div>
-                  <div style="font-size:24px; line-height:1.2; margin-bottom:8px;">${esc(book.title)}</div>
-                  <div style="font-size:12px; opacity:0.82;">${assetsCount} ${tr(SM, 'assets', 'tài nguyên')} · ${esc(formatMinutes(book.estMinutes))}</div>
-                </div>
-                <div style="font-size:11px; opacity:0.7;">StudyMate · Studio Edition</div>
-              </div>
-              <div class="sm-spread-cover-back"></div>
-            </div>
           </div>
         </div>
       `;
       firstRender = false;
 
       overlay.querySelector('[data-action="close-spread"]').addEventListener('click', close);
-      overlay.querySelector('[data-action="toggle-cover"]').addEventListener('click', function () {
-        coverOpen = !coverOpen;
-        const coverEl = overlay.querySelector('.sm-spread-cover');
-        if (coverEl) coverEl.classList.toggle('is-open', coverOpen);
-        const btn = overlay.querySelector('[data-action="toggle-cover"]');
-        if (btn) btn.textContent = coverOpen ? tr(SM, 'Close Cover', 'Đóng bìa') : tr(SM, 'Swing Cover', 'Mở bìa');
+      overlay.querySelector('[data-action="toggle-edit-book"]').addEventListener('click', function () {
+        editingBook = !editingBook;
+        renderSpreadContent();
       });
+      const cancelEditBtn = overlay.querySelector('[data-action="cancel-edit-book"]');
+      if (cancelEditBtn) cancelEditBtn.addEventListener('click', function () { editingBook = false; renderSpreadContent(); });
+      const saveBookBtn = overlay.querySelector('[data-action="save-book-info"]');
+      if (saveBookBtn) {
+        saveBookBtn.addEventListener('click', function () {
+          const nextTitle = (overlay.querySelector('[data-spread-field="title"]')?.value || '').trim();
+          const nextCourseId = overlay.querySelector('[data-spread-field="courseId"]')?.value || 'c_unsorted';
+          const nextDeadline = (overlay.querySelector('[data-spread-field="deadline"]')?.value || '').trim();
+          const nextDesc = (overlay.querySelector('[data-spread-field="desc"]')?.value || '').trim();
+          if (!nextTitle) {
+            safeNotify(SM, tr(SM, 'Book title cannot be empty.', 'Tên Sổ không được để trống.'), 'warn');
+            return;
+          }
+          book.title = nextTitle;
+          book.courseId = nextCourseId;
+          book.deadline = nextDeadline || '';
+          book.desc = nextDesc;
+          if (window.SMApi && window.SMApi.live) {
+            const patch = { name: nextTitle, description: nextDesc };
+            if (nextCourseId !== 'c_unsorted') patch.course_id = window.SMApi.num(nextCourseId);
+            if (nextDeadline) patch.deadline = nextDeadline + 'T23:59:59Z';
+            else patch.deadline = null;
+            window.SMApi.save.book(book.id, patch);
+          }
+          editingBook = false;
+          safeNotify(SM, tr(SM, 'Updated Book info.', 'Đã cập nhật thông tin Sổ.'), 'success');
+          safeRerender(SM);
+          renderSpreadContent();
+        });
+      }
       overlay.querySelector('[data-action="toggle-schedule"]').addEventListener('click', function () {
         book.scheduled = !book.scheduled;
         if (window.SMApi && window.SMApi.live) window.SMApi.save.book(book.id, { schedule: book.scheduled });
@@ -4853,15 +4929,6 @@
     overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
     renderSpreadContent();
     document.body.appendChild(overlay);
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        coverOpen = true;
-        const coverEl = overlay.querySelector('.sm-spread-cover');
-        if (coverEl) coverEl.classList.add('is-open');
-        const btn = overlay.querySelector('[data-action="toggle-cover"]');
-        if (btn) btn.textContent = tr(SM, 'Close Cover', 'Đóng bìa');
-      });
-    });
   }
 
   function openIngestModal(bay, slot, SM, opts) {
@@ -5840,7 +5907,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <span class="sm-dash-pill">${ICONS.book} ${courseBooks.length} ${tr(SM, 'Books', 'Sổ')}</span>
                 <span class="sm-dash-pill amber">${courseTasks.filter(function (t) { return !t.done; }).length} ${tr(SM, 'Open Tasks', 'Bài tập mở')}</span>
-                ${activeCourse.id !== 'c_unsorted' ? `<button type="button" class="sm-dash-btn-sm" data-crs-archive title="${esc(tr(SM, 'Hide this course; Show Archived brings it back', 'Cất môn này đi; bấm Hiện đã lưu trữ để xem lại'))}">${ICONS.archive} ${activeCourse.archived ? tr(SM, 'Unarchive', 'Bỏ lưu trữ') : tr(SM, 'Archive', 'Lưu trữ')}</button>
+                ${activeCourse.id !== 'c_unsorted' ? `<button type="button" class="sm-dash-btn-sm" data-crs-edit title="${esc(tr(SM, 'Edit course name, code, credits, and color', 'Sửa tên, mã, tín chỉ và màu môn'))}">${tr(SM, 'Edit', 'Sửa môn')}</button>
+                <button type="button" class="sm-dash-btn-sm" data-crs-archive title="${esc(tr(SM, 'Hide this course; Show Archived brings it back', 'Cất môn này đi; bấm Hiện đã lưu trữ để xem lại'))}">${ICONS.archive} ${activeCourse.archived ? tr(SM, 'Unarchive', 'Bỏ lưu trữ') : tr(SM, 'Archive', 'Lưu trữ')}</button>
                 <button type="button" class="sm-dash-btn-sm" data-crs-delete style="color:#A33A1A;" title="${esc(tr(SM, 'Delete this course', 'Xóa môn này'))}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg> ${tr(SM, 'Delete', 'Xóa môn')}</button>` : ''}
               </div>
             </div>
@@ -5876,6 +5944,81 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       btn.addEventListener('click', function () { SM.state.activeCourseId = btn.getAttribute('data-select-course'); safeRerender(SM); });
     });
     container.querySelector('[data-crs-toggle-archived]')?.addEventListener('click', function () { uiState.showArchived = !uiState.showArchived; renderCourses(container, SM); });
+    container.querySelector('[data-crs-edit]')?.addEventListener('click', function () {
+      if (!activeCourse) return;
+      const crs = activeCourse;
+      const colors = ['#1E40AF', '#E86F24', '#2E7D4F', '#7C3AED', '#B91C1C', '#0F766E', '#B45309', '#492510'];
+      let pickedColor = crs.color || colors[0];
+      const existing = document.getElementById('sm-crs-edit-modal');
+      if (existing) existing.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'sm-crs-edit-modal';
+      overlay.className = 'sm-modal-backdrop';
+      function closeCrsModal() { document.removeEventListener('keydown', onEsc); overlay.remove(); }
+      function onEsc(ev) { if (ev.key === 'Escape') closeCrsModal(); }
+      document.addEventListener('keydown', onEsc);
+      overlay.addEventListener('click', function (ev) { if (ev.target === overlay) closeCrsModal(); });
+      overlay.innerHTML = `
+        <div style="width:100%;max-width:440px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:16px;box-shadow:0 20px 44px rgba(54,28,12,0.28);overflow:hidden;">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;background:#F2E7D9;border-bottom:1px solid #DBC2A8;">
+            <strong style="font-size:15px;color:#492510;">${tr(SM, 'Edit Course', 'Chỉnh sửa môn học')}</strong>
+            <button type="button" class="sm-dash-btn-sm" data-crs-modal-close aria-label="${esc(tr(SM, 'Close', 'Đóng'))}">✕</button>
+          </div>
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <label class="sm-label" style="font-size:11.5px;">${tr(SM, 'Course Name', 'Tên môn học')}</label>
+              <input type="text" class="sm-input" data-crs-field="name" value="${esc(crs.name || '')}" maxlength="120" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 110px;gap:10px;">
+              <div>
+                <label class="sm-label" style="font-size:11.5px;">${tr(SM, 'Course Code', 'Mã môn')}</label>
+                <input type="text" class="sm-input" data-crs-field="code" value="${esc(crs.code || '')}" maxlength="24" />
+              </div>
+              <div>
+                <label class="sm-label" style="font-size:11.5px;">${tr(SM, 'Credits', 'Tín chỉ')}</label>
+                <input type="number" class="sm-input" data-crs-field="credits" value="${Number(crs.credits) || 0}" min="0" max="20" />
+              </div>
+            </div>
+            <div>
+              <label class="sm-label" style="font-size:11.5px;">${tr(SM, 'Color', 'Màu sắc')}</label>
+              <div class="sm-swatch-grid">
+                ${colors.map(function (c) {
+                  return `<button type="button" class="sm-color-dot ${c.toLowerCase() === String(pickedColor).toLowerCase() ? 'is-active' : ''}" data-crs-color="${c}" style="background:${c};" aria-label="${c}"></button>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;background:#FAF3EA;border-top:1px solid #DBC2A8;">
+            <button type="button" class="sm-btn-secondary" data-crs-modal-close>${tr(SM, 'Cancel', 'Hủy')}</button>
+            <button type="button" class="sm-btn-primary" data-crs-modal-save>${tr(SM, 'Save', 'Lưu')}</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      overlay.querySelectorAll('[data-crs-modal-close]').forEach(function (b) { b.addEventListener('click', closeCrsModal); });
+      overlay.querySelectorAll('[data-crs-color]').forEach(function (dot) {
+        dot.addEventListener('click', function () {
+          pickedColor = dot.getAttribute('data-crs-color');
+          overlay.querySelectorAll('[data-crs-color]').forEach(function (d) { d.classList.toggle('is-active', d === dot); });
+        });
+      });
+      overlay.querySelector('[data-crs-modal-save]').addEventListener('click', function () {
+        const nextName = (overlay.querySelector('[data-crs-field="name"]')?.value || '').trim();
+        const nextCode = (overlay.querySelector('[data-crs-field="code"]')?.value || '').trim();
+        const nextCredits = Math.max(0, Math.min(20, Number(overlay.querySelector('[data-crs-field="credits"]')?.value || 0)));
+        if (!nextName) { safeNotify(SM, tr(SM, 'Course name cannot be empty.', 'Tên môn không được để trống.'), 'warn'); return; }
+        crs.name = nextName;
+        crs.code = nextCode;
+        crs.credits = nextCredits;
+        crs.color = pickedColor;
+        if (window.SMApi && window.SMApi.live) {
+          window.SMApi.save.courseUpdate(crs.id, { name: nextName, code: nextCode, credits: nextCredits, color: pickedColor });
+        }
+        closeCrsModal();
+        safeNotify(SM, tr(SM, 'Updated course info.', 'Đã cập nhật thông tin môn học.'), 'success');
+        safeRerender(SM);
+      });
+    });
     container.querySelector('[data-crs-archive]')?.addEventListener('click', function () {
       if (!activeCourse) return;
       activeCourse.archived = !activeCourse.archived;
@@ -21724,7 +21867,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         <div style="width:100%;max-width:740px;max-height:85vh;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:16px;box-shadow:0 20px 44px rgba(54,28,12,0.28);display:flex;flex-direction:column;overflow:hidden;">
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 18px;background:#F2E7D9;border-bottom:1px solid #DBC2A8;">
             <div style="min-width:0;flex:1;">
-              <h3 class="sm-exam-h3 serif-display" style="margin:0 0 3px 0;">${esc(saved.title)}</h3>
+              <div data-preview-title-view style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">
+                <h3 class="sm-exam-h3 serif-display" data-preview-title-text style="margin:0;">${esc(saved.title)}</h3>
+                <button type="button" class="sm-exam-pill" data-preview-rename style="cursor:pointer;font-size:11px;padding:2px 8px;">${esc(t(SM, 'Rename', 'Đổi tên'))}</button>
+              </div>
+              <div data-preview-title-edit style="display:none;align-items:center;gap:6px;margin-bottom:5px;">
+                <input type="text" data-preview-title-input value="${esc(saved.title)}" maxlength="200" style="flex:1;min-width:0;padding:5px 9px;border-radius:8px;border:1px solid #DBC2A8;background:#FFFBF6;color:#492510;font-size:13.5px;font-weight:600;" />
+                <button type="button" class="sm-exam-btn" data-preview-title-save style="padding:5px 11px;font-size:12px;">${esc(t(SM, 'Save', 'Lưu'))}</button>
+                <button type="button" class="sm-exam-btn secondary" data-preview-title-cancel style="padding:5px 10px;font-size:12px;">${esc(t(SM, 'Cancel', 'Hủy'))}</button>
+              </div>
               <div class="sm-exam-muted">${saved.numQuestions} ${esc(t(SM, 'questions', 'câu'))} • ${saved.level}★ • ${esc(saved.createdAt || '')}</div>
             </div>
             <button type="button" class="sm-exam-pill" data-preview-close style="cursor:pointer;font-weight:700;" aria-label="${esc(t(SM, 'Close', 'Đóng'))}">✕</button>
@@ -21740,6 +21891,49 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       `;
       document.body.appendChild(overlay);
       overlay.querySelectorAll('[data-preview-close]').forEach(b => b.addEventListener('click', close));
+      const titleView = overlay.querySelector('[data-preview-title-view]');
+      const titleEdit = overlay.querySelector('[data-preview-title-edit]');
+      const titleTextEl = overlay.querySelector('[data-preview-title-text]');
+      const titleInput = overlay.querySelector('[data-preview-title-input]');
+      const renameBtn = overlay.querySelector('[data-preview-rename]');
+      const saveTitleBtn = overlay.querySelector('[data-preview-title-save]');
+      const cancelTitleBtn = overlay.querySelector('[data-preview-title-cancel]');
+      if (renameBtn && titleView && titleEdit && titleInput) {
+        renameBtn.addEventListener('click', () => {
+          titleInput.value = saved.title || '';
+          titleView.style.display = 'none';
+          titleEdit.style.display = 'flex';
+          titleInput.focus();
+          titleInput.select();
+        });
+      }
+      if (cancelTitleBtn && titleView && titleEdit) {
+        cancelTitleBtn.addEventListener('click', () => {
+          titleEdit.style.display = 'none';
+          titleView.style.display = 'flex';
+        });
+      }
+      if (saveTitleBtn && titleInput && titleTextEl && titleView && titleEdit) {
+        const commitRename = () => {
+          const nextTitle = (titleInput.value || '').trim();
+          if (!nextTitle) return;
+          saved.title = nextTitle;
+          titleTextEl.textContent = nextTitle;
+          titleEdit.style.display = 'none';
+          titleView.style.display = 'flex';
+          if (window.SMApi && window.SMApi.live && window.SMApi.renameExam) {
+            saveTitleBtn.disabled = true;
+            window.SMApi.renameExam(saved, nextTitle).finally(() => {
+              saveTitleBtn.disabled = false;
+              rerenderSelf();
+            });
+          } else {
+            rerenderSelf();
+          }
+        };
+        saveTitleBtn.addEventListener('click', commitRename);
+        titleInput.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); commitRename(); } });
+      }
       const retakeModalBtn = overlay.querySelector('[data-preview-retake]');
       if (retakeModalBtn) {
         retakeModalBtn.addEventListener('click', () => {

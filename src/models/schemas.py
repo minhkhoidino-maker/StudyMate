@@ -1003,6 +1003,10 @@ class Exam(Schema):
         return value or []
 
 
+class ExamUpdate(Schema):
+    title: str = Field(min_length=1, max_length=200)
+
+
 class Certainty(str, Enum):  # v2.0: A21 Sure / Not sure / Don't know
     sure = "sure"
     not_sure = "not_sure"

@@ -45,6 +45,7 @@ from src.models.schemas import (
     EssayGrade,
     ExamCreate,
     ExamStatus,
+    ExamUpdate,
     FileStatus,
     GeneratedQuestion,
     GeneratedQuestionBatch,
@@ -352,6 +353,18 @@ def list_exams(db: Session, user: UserRow) -> list[ExamRow]:
     """All exams, newest first (EXM-12, LIB-10)."""
     query = select(ExamRow).where(ExamRow.user_id == user.id)
     return list(db.scalars(query.order_by(ExamRow.created_at.desc(), ExamRow.id.desc())))
+
+
+def update_exam(db: Session, user: UserRow, exam_id: int, body: ExamUpdate) -> ExamRow:
+    """Rename an exam (EXM-04)."""
+    exam = owned_exam(db, user, exam_id)
+    title = body.title.strip()
+    if not title:
+        raise AppError("VALIDATION_ERROR", "Exam title cannot be empty", 422)
+    exam.title = title[:200]
+    db.commit()
+    db.refresh(exam)
+    return exam
 
 
 def delete_exam(db: Session, user: UserRow, exam_id: int) -> None:

@@ -19,6 +19,7 @@ from src.models.schemas import (
     AttemptResult,
     Exam,
     ExamCreate,
+    ExamUpdate,
     FeltLevel,
     OcrResult,
     Question,
@@ -72,6 +73,17 @@ def get_exam(
 ) -> ExamRow:
     """One exam (EXM-04)."""
     return service.owned_exam(db, user, exam_id)
+
+
+@router.patch("/exams/{exam_id}", response_model=Exam)
+def update_exam(
+    exam_id: int,
+    body: ExamUpdate,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> ExamRow:
+    """Rename an exam (EXM-04)."""
+    return service.update_exam(db, user, exam_id, body)
 
 
 @router.delete("/exams/{exam_id}", status_code=204)

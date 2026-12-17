@@ -1858,6 +1858,16 @@
     };
   };
 
+  api.renameExam = async function (examEntry, title) {
+    const exam = (examEntry && examEntry._raw) || examEntry;
+    if (!exam || !exam.id) return null;
+    const updated = await api.patch('/exams/' + exam.id, { title: String(title || '').trim() });
+    if (examEntry && examEntry._raw) examEntry._raw.title = updated.title;
+    if (examEntry) examEntry.title = updated.title;
+    await api.refresh(api.reloadExams);
+    return updated;
+  };
+
   api.previewExam = async function (examEntry) {
     const exam = (examEntry && examEntry._raw) || examEntry;
     if (!exam || !exam.id) return [];
