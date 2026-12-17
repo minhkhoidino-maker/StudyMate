@@ -25299,8 +25299,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
                 <input type="text" name="studyStyle" value="${esc(prof.studyStyle)}" />
               </label>
             </div>
-            <div class="sm-ac-actions">
-              <button type="submit" class="sm-ac-btn-primary">Save Student Profile</button>
+            <div class="sm-ac-actions" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+              <button type="submit" class="sm-ac-btn-primary">${t(SM, 'Save Student Profile', 'Lưu hồ sơ')}</button>
+              <button type="button" class="sm-ac-btn-secondary" data-ac-action="sign-out">${t(SM, 'Sign out', 'Đăng xuất')}</button>
             </div>
           </form>
         </div>
@@ -25639,6 +25640,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         runtime.deleteConfirmText = '';
         safeNotify(SM, 'Prototype preview: Account deletion request verified and safely simulated.', 'deadline');
         renderAccountPage(container, SM);
+      } else if (act === 'sign-out') {
+        if (window.SMApi && typeof window.SMApi.signOut === 'function') {
+          window.SMApi.run(window.SMApi.signOut());
+          return;
+        }
+        safeNotify(SM, t(SM, 'Prototype preview: Sign out is only active with the backend connected.', 'Bản xem trước: Đăng xuất chỉ hoạt động khi kết nối backend.'), 'butler');
       }
     };
   }

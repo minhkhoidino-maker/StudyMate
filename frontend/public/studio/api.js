@@ -4142,14 +4142,28 @@
   }
   let prefSnap = null;
 
+  function readResetToken() {
+    const search = new URLSearchParams(location.search);
+    if (location.pathname.replace(/\/+$/, '') === '/reset-password' && search.get('token')) {
+      return (search.get('token') || '').trim();
+    }
+    const h = location.hash || '';
+    const m = h.match(/^#\/?reset-password\?(.+)$/);
+    if (m) {
+      return (new URLSearchParams(m[1]).get('token') || '').trim();
+    }
+    return '';
+  }
+
   let signInEl = null;
-  function showSignIn() {
+  function showSignIn(initialMode, initialResetToken) {
     if (signInEl) return;
     // B01: before sign-in the app does not know the student's language yet; unless the
     // last session on this browser was in Vietnamese, English is shown.
     const lastLang = localStorage.getItem('sm-lang') || 'en';
     const vi = lastLang === 'vi';
     const t = (en, v) => (vi ? v : en);
+    let resetToken = initialResetToken || readResetToken();
     signInEl = document.createElement('div');
     signInEl.className = 'sm-ac-modal-backdrop';
     signInEl.style.zIndex = '9999';
@@ -4159,12 +4173,16 @@
         <p class="sm-ac-muted" data-role="hint">${t('Sign in to your study studio.', 'Đăng nhập vào góc học tập của bạn.')}</p>
         <label class="sm-ac-field" data-only="signup" style="display:none"><span>${t('Name', 'Tên')}</span>
           <input class="sm-ac-del-inp" name="name" autocomplete="name" /></label>
-        <label class="sm-ac-field"><span>Email</span>
+        <label class="sm-ac-field" data-only="email"><span>Email</span>
           <input class="sm-ac-del-inp" name="email" type="email" autocomplete="email" required /></label>
-        <label class="sm-ac-field"><span>${t('Password', 'Mật khẩu')}</span>
+        <label class="sm-ac-field" data-only="password"><span data-role="pw-label">${t('Password', 'Mật khẩu')}</span>
           <input class="sm-ac-del-inp" name="password" type="password" autocomplete="current-password" required /></label>
-        <label class="sm-ac-field" data-only="signup" style="display:none"><span>${t('Confirm password', 'Nhập lại mật khẩu')}</span>
+        <label class="sm-ac-field" data-only="confirm" style="display:none"><span>${t('Confirm password', 'Nhập lại mật khẩu')}</span>
           <input class="sm-ac-del-inp" name="confirm" type="password" autocomplete="new-password" /></label>
+        <div data-only="forgot-link" style="display:flex;justify-content:flex-end;margin-top:-4px">
+          <button type="button" data-role="forgot" style="background:none;border:0;padding:0;font:inherit;font-size:12px;color:var(--accent,#2563EB);cursor:pointer;text-decoration:underline">${t('Forgot password?', 'Quên mật khẩu?')}</button>
+        </div>
+        <p class="sm-ac-muted" data-role="info" role="status" style="color:#15803D"></p>
         <p class="sm-ac-muted" data-role="error" role="alert" style="color:#B3261E"></p>
         <div class="sm-ac-modal-foot">
           <button type="button" class="sm-ac-btn-secondary" data-role="switch">${t('Create an account', 'Tạo tài khoản')}</button>
@@ -4174,42 +4192,109 @@
     document.body.appendChild(signInEl);
     const form = signInEl.querySelector('form');
     const err = form.querySelector('[data-role="error"]');
-    form.querySelector('[data-role="switch"]').addEventListener('click', () => {
-      const up = form.dataset.mode === 'signin';
-      form.dataset.mode = up ? 'signup' : 'signin';
-      form.querySelectorAll('[data-only="signup"]').forEach((el) => (el.style.display = up ? '' : 'none'));
-      form.querySelector('[data-role="switch"]').textContent = up ? t('I have an account', 'Tôi đã có tài khoản') : t('Create an account', 'Tạo tài khoản');
-      form.querySelector('[data-role="go"]').textContent = up ? t('Create account', 'Tạo tài khoản') : t('Sign in', 'Đăng nhập');
-      form.querySelector('[data-role="hint"]').textContent = up
-        ? t('Create your study studio. The password needs at least 8 characters.', 'Tạo góc học tập của bạn. Mật khẩu cần ít nhất 8 ký tự.')
-        : t('Sign in to your study studio.', 'Đăng nhập vào góc học tập của bạn.');
+    const info = form.querySelector('[data-role="info"]');
+    const goBtn = form.querySelector('[data-role="go"]');
+    const switchBtn = form.querySelector('[data-role="switch"]');
+    const hintEl = form.querySelector('[data-role="hint"]');
+    const pwLabel = form.querySelector('[data-role="pw-label"]');
+    const setVisible = (sel, show) =>
+      form.querySelectorAll(sel).forEach((el) => (el.style.display = show ? '' : 'none'));
+
+    function setMode(mode, keepInfo) {
+      form.dataset.mode = mode;
+      setVisible('[data-only="signup"]', mode === 'signup');
+      setVisible('[data-only="email"]', mode !== 'reset');
+      setVisible('[data-only="password"]', mode !== 'forgot');
+      setVisible('[data-only="confirm"]', mode === 'signup' || mode === 'reset');
+      setVisible('[data-only="forgot-link"]', mode === 'signin');
+      form.elements.password.autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+      pwLabel.textContent = mode === 'reset' ? t('New password', 'Mật khẩu mới') : t('Password', 'Mật khẩu');
+      if (mode === 'signin') {
+        switchBtn.textContent = t('Create an account', 'Tạo tài khoản');
+        goBtn.textContent = t('Sign in', 'Đăng nhập');
+        hintEl.textContent = t('Sign in to your study studio.', 'Đăng nhập vào góc học tập của bạn.');
+      } else if (mode === 'signup') {
+        switchBtn.textContent = t('I have an account', 'Tôi đã có tài khoản');
+        goBtn.textContent = t('Create account', 'Tạo tài khoản');
+        hintEl.textContent = t('Create your study studio. The password needs at least 8 characters.', 'Tạo góc học tập của bạn. Mật khẩu cần ít nhất 8 ký tự.');
+      } else if (mode === 'forgot') {
+        switchBtn.textContent = t('Back to sign in', 'Quay lại đăng nhập');
+        goBtn.textContent = t('Send reset link', 'Gửi liên kết đặt lại');
+        hintEl.textContent = t('Enter your email and we will send a password reset link.', 'Nhập email của bạn để nhận liên kết đặt lại mật khẩu.');
+      } else if (mode === 'reset') {
+        switchBtn.textContent = t('Back to sign in', 'Quay lại đăng nhập');
+        goBtn.textContent = t('Reset password', 'Đặt lại mật khẩu');
+        hintEl.textContent = t('Choose a new password (at least 8 characters).', 'Nhập mật khẩu mới (ít nhất 8 ký tự).');
+      }
       err.textContent = '';
+      if (!keepInfo) info.textContent = '';
+    }
+
+    switchBtn.addEventListener('click', () => {
+      const m = form.dataset.mode;
+      if (m === 'reset') {
+        resetToken = '';
+        history.replaceState(null, '', '/');
+      }
+      setMode(m === 'signin' ? 'signup' : 'signin');
     });
+    form.querySelector('[data-role="forgot"]').addEventListener('click', () => setMode('forgot'));
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       err.textContent = '';
+      info.textContent = '';
       const f = form.elements;
+      const mode = form.dataset.mode;
       // B01: say which field is wrong instead of the server's "Invalid input"
       const problem = (() => {
-        const email = f.email.value.trim();
-        if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return t('Enter a valid email.', 'Hãy nhập email hợp lệ.');
+        if (mode !== 'reset') {
+          const email = f.email.value.trim();
+          if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return t('Enter a valid email.', 'Hãy nhập email hợp lệ.');
+        }
+        if (mode === 'forgot') return '';
         if (!f.password.value) return t('Enter your password.', 'Hãy nhập mật khẩu.');
-        if (form.dataset.mode === 'signin') return '';
-        const name = f.name.value.trim();
-        if (!name) return t('Enter your name.', 'Hãy nhập tên của bạn.');
-        if (name.length > 80) return t('The name can have at most 80 characters.', 'Tên dài tối đa 80 ký tự.');
+        if (mode === 'signin') return '';
+        if (mode === 'signup') {
+          const name = f.name.value.trim();
+          if (!name) return t('Enter your name.', 'Hãy nhập tên của bạn.');
+          if (name.length > 80) return t('The name can have at most 80 characters.', 'Tên dài tối đa 80 ký tự.');
+        }
         if (f.password.value.length < 8) return t('The password needs at least 8 characters.', 'Mật khẩu cần ít nhất 8 ký tự.');
         if (f.password.value.length > 128) return t('The password can have at most 128 characters.', 'Mật khẩu dài tối đa 128 ký tự.');
         if (f.password.value !== f.confirm.value) return t('The two passwords are not the same.', 'Hai mật khẩu không giống nhau.');
+        if (mode === 'reset' && !resetToken) return t('This link is invalid or has expired.', 'Liên kết này không hợp lệ hoặc đã hết hạn.');
         return '';
       })();
       if (problem) {
         err.textContent = problem;
         return;
       }
+      goBtn.disabled = true;
       try {
+        if (mode === 'forgot') {
+          await req('POST', '/auth/password/forgot', { email: f.email.value.trim() }, { quiet401: true });
+          info.textContent = t(
+            'If this email has an account, a reset link was sent. Check your inbox.',
+            'Nếu email này có tài khoản, liên kết đặt lại mật khẩu đã được gửi. Hãy kiểm tra hộp thư.'
+          );
+          return;
+        }
+        if (mode === 'reset') {
+          await req('POST', '/auth/password/reset', { token: resetToken, password: f.password.value }, { quiet401: true });
+          resetToken = '';
+          f.password.value = '';
+          f.confirm.value = '';
+          history.replaceState(null, '', '/');
+          info.textContent = t(
+            'Password updated. Sign in with your new password.',
+            'Đã cập nhật mật khẩu. Hãy đăng nhập bằng mật khẩu mới.'
+          );
+          setMode('signin', true);
+          return;
+        }
         const user =
-          form.dataset.mode === 'signin'
+          mode === 'signin'
             ? await req('POST', '/auth/signin', { email: f.email.value, password: f.password.value, remember_me: true }, { quiet401: true })
             : await req('POST', '/auth/signup', { name: f.name.value, email: f.email.value, password: f.password.value, confirm_password: f.confirm.value }, { quiet401: true });
         localStorage.setItem('sm-lang', user && user.language === 'en' ? 'en' : 'vi');
@@ -4218,12 +4303,17 @@
       } catch (ex) {
         const known = {
           EMAIL_TAKEN: t('This email already has an account. Sign in instead.', 'Email này đã có tài khoản. Hãy đăng nhập.'),
+          INVALID_TOKEN: t('This link is invalid or has expired.', 'Liên kết này không hợp lệ hoặc đã hết hạn.'),
           RATE_LIMITED: t('Too many tries. Wait a minute and try again.', 'Thử quá nhiều lần. Đợi một phút rồi thử lại.'),
         };
         err.textContent = ex.status === 401 ? t('Wrong email or password.', 'Sai email hoặc mật khẩu.') : known[ex.code] || ex.message;
+      } finally {
+        goBtn.disabled = false;
       }
     });
-    setTimeout(() => form.elements.email.focus(), 50);
+
+    setMode(initialMode === 'reset' && resetToken ? 'reset' : 'signin');
+    setTimeout(() => (form.dataset.mode === 'reset' ? form.elements.password : form.elements.email).focus(), 50);
   }
 
   api.signOut = async function () {
@@ -4312,6 +4402,13 @@
 
   /** Called by the v9 bootstrap instead of its first render. */
   api.boot = async function () {
+    const resetToken = readResetToken();
+    if (resetToken) {
+      clearDemo();
+      rerender();
+      showSignIn('reset', resetToken);
+      return;
+    }
     try {
       const user = await req('GET', '/auth/me', undefined, { quiet401: true });
       await start(user);
