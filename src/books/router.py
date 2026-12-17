@@ -19,6 +19,7 @@ from src.models.schemas import (
     Asset,
     BoardState,
     Book,
+    BookAiBuildRequest,
     BookCard,
     BookCreate,
     BookGraph,
@@ -108,12 +109,20 @@ def attach_book_file(
 def ai_build_book(
     book_id: int,
     background: BackgroundTasks,
+    body: BookAiBuildRequest | None = None,
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
 ) -> list[AssetRow]:
-    """Build or rebuild a Book's whiteboard chapters from its stored document using 2-step AI."""
-    from src.books.ai_build import fill_chapters_background, rebuild_book_from_files
+    """Build/rebuild a Book's whiteboard from file, or supplement (append) cards with AI."""
+    from src.books.ai_build import (
+        fill_chapters_background,
+        rebuild_book_from_files,
+        supplement_book_with_ai,
+    )
 
+    req = body or BookAiBuildRequest()
+    if req.mode == "append":
+        return supplement_book_with_ai(db, user, book_id, req.instruction)
     created, ai_jobs = rebuild_book_from_files(db, user, book_id)
     if ai_jobs:
         background.add_task(fill_chapters_background, user.id, book_id, ai_jobs)

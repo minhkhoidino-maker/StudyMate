@@ -1682,6 +1682,13 @@
             ts: Date.now()
           };
         }
+        if (opts.openCreateModal) {
+          this.state.lectureOpenCreateModal = {
+            bookId: opts.bookId || null,
+            courseId: opts.courseId || null,
+            ts: Date.now()
+          };
+        }
         if (opts.bookId) this.state.activeBookId = opts.bookId;
         if (opts.courseId) this.state.activeCourseId = opts.courseId;
         if (opts.assetId !== undefined) this.state.activeAssetId = opts.assetId;
@@ -4325,7 +4332,7 @@
         safeRerender(SM); renderSpreadContent();
       });
       overlay.querySelector('[data-action="enter-whiteboard"]').addEventListener('click', function () { close(); if (typeof SM.openWhiteboard === 'function') SM.openWhiteboard(book.id); });
-      overlay.querySelector('[data-action="create-lecture"]').addEventListener('click', function () { close(); if (typeof SM.navigate === 'function') SM.navigate('lecture', { bookId: book.id }); });
+      overlay.querySelector('[data-action="create-lecture"]').addEventListener('click', function () { close(); if (typeof SM.navigate === 'function') SM.navigate('lecture', { bookId: book.id, courseId: book.courseId || undefined, openCreateModal: true }); });
     }
 
     overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
@@ -5541,6 +5548,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     selectedAssetId: null,
     expandingAssetId: null,
     buildingBookId: null,
+    aiEditModal: null,
     rewritingAssetId: null,
     placingFormat: null,
     videoDraft: null,           // the video tool's link box (live: a video needs its link)
@@ -6092,6 +6100,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return text;
   }
 
+  function renderRichInlinePreview(text, SM) {
+    const s = String(text == null ? '' : text);
+    if (!s) return '';
+    if (window.SM_MD && typeof window.SM_MD.renderRich === 'function') {
+      return window.SM_MD.renderRich(s, SM || window.SM || null);
+    }
+    return renderMarkdownPreview(s, SM);
+  }
+
   function checkAntiFarmingAndMeasure(text) {
     const cleaned = (text || '').trim();
     if (cleaned.length < 18) return { ok: false, reason: 'A21: Content too short to measure reliably.' };
@@ -6356,7 +6373,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       if (!flipped) {
         return `
           <div class="sm-wb-flash-side is-front" data-flash-card="${esc(asset.id)}">
-            <div class="sm-wb-flash-term">${esc(term || asset.title || tr(SM, 'Empty term', 'Chưa có thuật ngữ'))}</div>
+            <div class="sm-wb-flash-term">${renderRichInlinePreview(term || asset.title || tr(SM, 'Empty term', 'Chưa có thuật ngữ'), SM)}</div>
           </div>
           <div class="sm-wb-flash-foot">
             <span>${esc(tr(SM, 'Front · Term', 'Mặt trước'))}</span>
@@ -6421,7 +6438,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             return `
               <div class="sm-wb-node-cmp-col ${isRef ? 'is-ref' : ''}">
                 <div class="sm-wb-node-cmp-head">
-                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.title || ('#' + (idx + 1)))}</span>
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${renderRichInlinePreview(p.title || ('#' + (idx + 1)), SM)}</span>
                   ${isRef ? `<span class="sm-wb-node-cmp-ref-pill">${esc(tr(SM, 'Ref', 'Chuẩn'))}</span>` : ''}
                 </div>
                 <div class="sm-wb-node-cmp-body sm-wb-node-md">${p.details ? renderMarkdownPreview(p.details, SM) : `<span style="color:#9A7B5E;font-style:italic;">—</span>`}</div>
@@ -6730,7 +6747,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           <div class="sm-wb-compare-grid" style="grid-template-columns:repeat(${panels.length}, minmax(0, 1fr));">
             ${panels.map((p, idx) => {
               const isRef = idx === refIdx, gr = hasRef ? grades[idx] : null;
-              return `<div class="sm-wb-panel" style="background:#FFFBF6;${isRef ? 'border-color:#2E7D4F;box-shadow:0 0 0 2px rgba(46,125,79,0.14);' : ''}">${isRef ? `<span class="sm-wb-pill sage" style="align-self:flex-start;font-size:10.5px;">${esc(tr(SM, 'Reference', 'Chuẩn'))}</span>` : ''}<h4 style="margin:2px 0;font-size:14.5px;color:#492510;">${esc(p.title || '')}</h4>${(p.diagram || p.imageLabel) ? `<div style="font-size:11.5px;color:#825D42;background:#F3EADF;border-radius:6px;padding:4px 8px;text-align:center;">${esc(p.diagram || p.imageLabel)}</div>` : ''}<div style="font-size:13px;line-height:1.6;color:#492510;margin-top:4px;">${renderMarkdownPreview(p.details || '')}</div>${gr ? `<div style="background:${gr.score >= 70 ? '#EBF7EE' : '#FEF3C7'};border:1px solid ${gr.score >= 70 ? '#A7D7B8' : '#F2C97D'};border-radius:8px;padding:7px 8px;font-size:11px;margin-top:auto;"><div style="font-weight:700;color:#492510;">Coverage: ${gr.score}% (${gr.matched}/${gr.total})</div><div style="color:#6B4226;margin-top:2px;">${esc(gr.aiNote)}</div></div>` : ''}</div>`;
+              return `<div class="sm-wb-panel" style="background:#FFFBF6;${isRef ? 'border-color:#2E7D4F;box-shadow:0 0 0 2px rgba(46,125,79,0.14);' : ''}">${isRef ? `<span class="sm-wb-pill sage" style="align-self:flex-start;font-size:10.5px;">${esc(tr(SM, 'Reference', 'Chuẩn'))}</span>` : ''}<h4 style="margin:2px 0;font-size:14.5px;color:#492510;">${renderRichInlinePreview(p.title || '', SM)}</h4>${(p.diagram || p.imageLabel) ? `<div style="font-size:11.5px;color:#825D42;background:#F3EADF;border-radius:6px;padding:4px 8px;text-align:center;">${esc(p.diagram || p.imageLabel)}</div>` : ''}<div style="font-size:13px;line-height:1.6;color:#492510;margin-top:4px;">${renderMarkdownPreview(p.details || '')}</div>${gr ? `<div style="background:${gr.score >= 70 ? '#EBF7EE' : '#FEF3C7'};border:1px solid ${gr.score >= 70 ? '#A7D7B8' : '#F2C97D'};border-radius:8px;padding:7px 8px;font-size:11px;margin-top:auto;"><div style="font-weight:700;color:#492510;">Coverage: ${gr.score}% (${gr.matched}/${gr.total})</div><div style="color:#6B4226;margin-top:2px;">${renderRichInlinePreview(gr.aiNote, SM)}</div></div>` : ''}</div>`;
             }).join('')}
           </div>`;
       }
@@ -6742,7 +6759,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         <div class="sm-wb-compare-grid" style="grid-template-columns:repeat(${panels.length}, minmax(0, 1fr));">
           ${panels.map((p, idx) => {
             const isRef = idx === refIdx, gr = hasRef ? grades[idx] : null;
-            return `<div class="sm-wb-panel" style="${isRef ? 'border-color:#2E7D4F;box-shadow:0 0 0 2px rgba(46,125,79,0.14);' : ''}"><div style="display:flex;align-items:center;justify-content:space-between;gap:4px;"><label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:${isRef ? '#2E7D4F' : '#825D42'};cursor:pointer;"><input type="checkbox" data-comp-ref="${idx}" ${isRef ? 'checked' : ''}/>${esc(isRef ? tr(SM, 'Reference Panel', 'Cột chuẩn') : tr(SM, 'Mark as Reference', 'Chọn làm chuẩn'))}</label>${panels.length > 2 ? `<button class="sm-wb-node-del" data-comp-del="${idx}">✕</button>` : ''}</div><input class="sm-wb-input" data-comp-title="${idx}" value="${esc(p.title || '')}" style="font-weight:700;"/><input class="sm-wb-input" data-comp-diagram="${idx}" value="${esc(p.diagram || p.imageLabel || '')}" placeholder="Diagram caption..." style="font-size:11px;padding:4px 7px;text-align:center;"/><textarea class="sm-wb-textarea" data-comp-details="${idx}" style="min-height:130px;font-size:12px;line-height:1.45;">${esc(p.details || '')}</textarea>${gr ? `<div style="background:${gr.score >= 70 ? '#EBF7EE' : '#FEF3C7'};border:1px solid ${gr.score >= 70 ? '#A7D7B8' : '#F2C97D'};border-radius:8px;padding:7px 8px;font-size:11px;"><div style="font-weight:700;color:#492510;">Coverage: ${gr.score}% (${gr.matched}/${gr.total})</div><div style="color:#6B4226;margin-top:2px;">${esc(gr.aiNote)}</div></div>` : ''}</div>`;
+            return `<div class="sm-wb-panel" style="${isRef ? 'border-color:#2E7D4F;box-shadow:0 0 0 2px rgba(46,125,79,0.14);' : ''}"><div style="display:flex;align-items:center;justify-content:space-between;gap:4px;"><label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:${isRef ? '#2E7D4F' : '#825D42'};cursor:pointer;"><input type="checkbox" data-comp-ref="${idx}" ${isRef ? 'checked' : ''}/>${esc(isRef ? tr(SM, 'Reference Panel', 'Cột chuẩn') : tr(SM, 'Mark as Reference', 'Chọn làm chuẩn'))}</label>${panels.length > 2 ? `<button class="sm-wb-node-del" data-comp-del="${idx}">✕</button>` : ''}</div><input class="sm-wb-input" data-comp-title="${idx}" value="${esc(p.title || '')}" style="font-weight:700;"/><input class="sm-wb-input" data-comp-diagram="${idx}" value="${esc(p.diagram || p.imageLabel || '')}" placeholder="Diagram caption..." style="font-size:11px;padding:4px 7px;text-align:center;"/><textarea class="sm-wb-textarea" data-comp-details="${idx}" style="min-height:130px;font-size:12px;line-height:1.45;">${esc(p.details || '')}</textarea>${gr ? `<div style="background:${gr.score >= 70 ? '#EBF7EE' : '#FEF3C7'};border:1px solid ${gr.score >= 70 ? '#A7D7B8' : '#F2C97D'};border-radius:8px;padding:7px 8px;font-size:11px;"><div style="font-weight:700;color:#492510;">Coverage: ${gr.score}% (${gr.matched}/${gr.total})</div><div style="color:#6B4226;margin-top:2px;">${renderRichInlinePreview(gr.aiNote, SM)}</div></div>` : ''}</div>`;
           }).join('')}
         </div>`;
     }
@@ -6751,7 +6768,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return `
           <div style="margin-bottom:10px;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Flashcard view', 'Chế độ xem Thẻ ghi nhớ'))}</span></div>
           <div class="sm-wb-flashcard-box">
-            <div class="sm-wb-flash-top"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>${esc(tr(SM, 'Term / Front', 'Thuật ngữ / Mặt trước'))}</span></div><div style="font-size:18px;font-weight:700;color:#492510;">${esc(content.term || '')}</div></div>
+            <div class="sm-wb-flash-top"><div class="sm-wb-panel-label" style="margin-bottom:6px;"><span>${esc(tr(SM, 'Term / Front', 'Thuật ngữ / Mặt trước'))}</span></div><div style="font-size:18px;font-weight:700;color:#492510;">${renderRichInlinePreview(content.term || '', SM)}</div></div>
             <div class="sm-wb-flash-bottom"><div class="sm-wb-panel-label" style="margin-bottom:8px;"><span>${esc(tr(SM, 'Explanation / Back', 'Giải thích / Mặt sau'))}</span></div><div style="font-size:14px;line-height:1.65;color:#492510;">${renderMarkdownPreview(content.explanation || '')}</div></div>
           </div>`;
       }
@@ -6993,18 +7010,15 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             <button class="sm-wb-btn" data-action="organize-a02"><span class="sm-wb-icon">${ICONS.organize}</span>${esc(tr(SM, 'Organize', 'Sắp xếp'))}</button>
             ${hasUndo ? `<button class="sm-wb-btn sage" data-action="undo-organize"><span class="sm-wb-icon">${ICONS.undo}</span>${esc(tr(SM, 'Undo Organize', 'Hoàn tác sắp xếp'))}</button>` : ''}
             <span class="sm-wb-divider"></span>
-            <button class="sm-wb-btn" data-action="refine-ai" ${noAi ? 'disabled' : ''}><span class="sm-wb-icon" style="color:#E86F24;">${ICONS.sparkle}</span>${esc(noAi ? tr(SM, 'Refine by AI (AI off)', 'AI chỉnh sửa (đang tắt AI)') : tr(SM, 'Refine by AI', 'AI chỉnh sửa'))}</button>
-            ${book.sourceFile ? `<button class="sm-wb-btn" data-action="ai-build-book" ${(noAi || localState.buildingBookId === book.id) ? 'disabled' : ''} style="background:#FFF1E2;border-color:#E89B58;color:#A84308;"><span class="sm-wb-icon" style="color:#E86F24;">${ICONS.sparkle}</span>${esc(localState.buildingBookId === book.id ? tr(SM, 'Planning chapters…', 'Đang chia chương…') : tr(SM, 'Rebuild Board with AI', 'Tạo lại bảng bằng AI'))}</button>` : ''}
+            <button class="sm-wb-btn" data-action="refine-ai" ${(noAi || localState.buildingBookId === book.id) ? 'disabled' : ''} style="${book.sourceFile ? 'background:#FFF1E2;border-color:#E89B58;color:#A84308;' : ''}"><span class="sm-wb-icon" style="color:#E86F24;">${ICONS.sparkle}</span>${esc(localState.buildingBookId === book.id ? tr(SM, 'AI working…', 'AI đang xử lý…') : (noAi ? tr(SM, 'Refine by AI (AI off)', 'AI chỉnh sửa (đang tắt AI)') : tr(SM, 'Refine by AI', 'AI chỉnh sửa')))}</button>
             <button class="sm-wb-btn" data-action="create-lecture"><span class="sm-wb-icon">${ICONS.lecture}</span>${esc(tr(SM, 'Create Lecture', 'Tạo Bài giảng'))}</button>
           </div>
           <div class="sm-wb-toolbar-group">
-            <button class="sm-wb-btn ${localState.viewMode === 'graph' ? 'active' : ''}" data-action="toggle-view-mode"><span class="sm-wb-icon">${localState.viewMode === 'whiteboard' ? ICONS.graph : ICONS.board}</span>${esc(localState.viewMode === 'whiteboard' ? tr(SM, 'Show as graph', 'Xem dạng đồ thị') : tr(SM, 'Show as whiteboard', 'Xem dạng bảng trắng'))}</button>
             <button class="sm-wb-btn ${cleanCards ? 'active' : ''}" data-action="toggle-card-headers" title="${esc(cleanCards ? tr(SM, 'Return to per-card title settings', 'Quay lại chế độ có tiêu đề (giữ cài đặt riêng từng thẻ)') : tr(SM, 'Content-only for all cards', 'Chỉ hiển thị nội dung cho tất cả thẻ'))}">${cleanCards ? esc(tr(SM, 'Content Only', 'Chỉ nội dung')) : esc(tr(SM, 'Card Titles', 'Tiêu đề thẻ'))}</button>
           </div>
         </div>
         <div class="sm-wb-viewport ${localState.placingFormat ? 'is-placing' : ''}" id="smWbViewport">
-          ${localState.viewMode === 'graph' ? renderGraphViewMarkup(book, SM) : `
-            ${book._aiBuildError && book.assets && book.assets.length ? `<div class="sm-wb-banner sm-pop-in" style="background:#FEECE8;border-color:#E5A99B;color:#932B13;"><span>⚠️ ${esc(book._aiBuildError)}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="dismiss-build-error">✕</button></div>` : ''}
+          ${book._aiBuildError && book.assets && book.assets.length ? `<div class="sm-wb-banner sm-pop-in" style="background:#FEECE8;border-color:#E5A99B;color:#932B13;"><span>⚠️ ${esc(book._aiBuildError)}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="dismiss-build-error">✕</button></div>` : ''}
             ${localState.placingFormat ? `<div class="sm-wb-banner sm-pop-in"><span>${esc(tr(SM, 'Click anywhere on the board to place ' + (FORMAT_META[localState.placingFormat]?.label || 'Asset') + ' (Esc to cancel).', 'Nhấn lên bảng trắng để đặt ' + (FORMAT_META[localState.placingFormat]?.labelVi || 'tài nguyên') + ' (Esc để hủy).'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="cancel-place">${esc(tr(SM, 'Cancel', 'Hủy'))}</button></div>` : ''}
             ${localState.linkMode ? `<div class="sm-wb-banner sm-pop-in"><span>${localState.linkFromId ? esc(tr(SM, 'Source selected! Now click target Asset B.', 'Đã chọn nguồn! Nhấn vào Tài nguyên B.')) : esc(tr(SM, 'Link Mode: Click Asset A, then Asset B.', 'Chế độ nối: Nhấn Tài nguyên A, sau đó B.'))}</span><button class="sm-wb-btn" style="padding:2px 8px;font-size:11px;" data-action="toggle-link-mode">Done</button></div>` : ''}
             <div class="sm-wb-zoom-stage" id="smWbZoomStage">
@@ -7023,7 +7037,6 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
                 ` : ''}
               </div>
             </div>
-          `}
         </div>
         ${localState.viewMode === 'whiteboard' ? `
           <div class="sm-wb-hud" aria-label="${esc(tr(SM, 'Zoom controls', 'Thu phóng bảng trắng'))}">
@@ -7036,6 +7049,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         ${localState.editingArrowId ? renderArrowEditModal(book, SM) : ''}
         ${localState.trashOpen ? renderTrashDrawer(book, SM) : ''}
         ${localState.videoDraft ? renderVideoDraftModal(SM) : ''}
+        ${localState.aiEditModal ? renderAiEditModal(book, SM) : ''}
       </div>
     `;
 
@@ -7234,6 +7248,61 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return `<div class="sm-wb-popover-backdrop"><form class="sm-wb-modal-card sm-panel-spring" style="width:400px;" data-video-draft role="dialog" aria-modal="true" aria-label="${esc(tr(SM, 'Add a video', 'Thêm video'))}"><div class="sm-wb-modal-title"><span>${esc(tr(SM, 'Add a video', 'Thêm video'))}</span><button type="button" class="sm-wb-btn ghost" data-action="close-video-draft" aria-label="${esc(tr(SM, 'Close', 'Đóng'))}">✕</button></div><div style="display:flex;gap:6px;margin-bottom:10px;" role="radiogroup" aria-label="${esc(tr(SM, 'Video source', 'Nguồn video'))}"><button type="button" class="sm-wb-btn ${d.source !== 'file' ? 'active' : ''}" data-video-source="link" role="radio" aria-checked="${d.source !== 'file'}">${esc(tr(SM, 'Link', 'Đường dẫn'))}</button><button type="button" class="sm-wb-btn ${d.source === 'file' ? 'active' : ''}" data-video-source="file" role="radio" aria-checked="${d.source === 'file'}">${esc(tr(SM, 'Video file', 'Tệp video'))}</button></div>${d.source === 'file' ? `<label class="sm-wb-panel-label" style="margin-bottom:4px;display:block;">${esc(tr(SM, 'Video file (MP4 or WEBM, up to 20 MB)', 'Tệp video (MP4 hoặc WEBM, tối đa 20 MB)'))}</label><div style="display:flex;align-items:center;gap:8px;"><button type="button" class="sm-wb-btn" data-action="pick-video-file">${esc(tr(SM, 'Choose video file', 'Chọn tệp video'))}</button><span id="smWbVideoFileName" style="font-size:12px;color:#825D42;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${esc(tr(SM, 'No file chosen', 'Chưa chọn tệp'))}</span></div><input id="smWbVideoFile" type="file" accept="video/mp4,video/webm,.mp4,.webm" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;"/>` : `<label class="sm-wb-panel-label" for="smWbVideoUrl" style="margin-bottom:4px;display:block;">${esc(tr(SM, 'Video link', 'Đường dẫn video'))}</label><input class="sm-wb-input" id="smWbVideoUrl" type="url" inputmode="url" required placeholder="https://www.youtube.com/watch?v=..." value="${esc(d.url)}"/>`}<label class="sm-wb-panel-label" for="smWbVideoTitle" style="margin:10px 0 4px;display:block;">${esc(tr(SM, 'Name (optional)', 'Tên (không bắt buộc)'))}</label><input class="sm-wb-input" id="smWbVideoTitle" type="text" value="${esc(d.title)}"/><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button type="button" class="sm-wb-btn" data-action="close-video-draft">${esc(tr(SM, 'Cancel', 'Hủy'))}</button><button type="submit" class="sm-wb-btn primary">${esc(tr(SM, 'Add video', 'Thêm video'))}</button></div></form></div>`;
   }
 
+  function renderAiEditModal(book, SM) {
+    const modal = localState.aiEditModal || {};
+    const busy = localState.buildingBookId === book.id;
+    const selectedAsset = (book.assets || []).find((a) => String(a.id) === String(localState.selectedAssetId));
+    const hasContext = !!(book.sourceFile || (book.assets || []).length > 0);
+    return `
+      <div class="sm-wb-popover-backdrop" data-action="close-ai-edit-backdrop">
+        <div class="sm-wb-modal-card sm-panel-spring" style="width:460px;max-width:94vw;" role="dialog" aria-modal="true" aria-label="${esc(tr(SM, 'Edit Whiteboard with AI', 'AI chỉnh sửa bảng trắng'))}">
+          <div class="sm-wb-modal-title">
+            <span style="display:flex;align-items:center;gap:6px;"><span style="color:#E86F24;">${ICONS.sparkle}</span>${esc(tr(SM, 'Edit Whiteboard with AI', 'AI chỉnh sửa bảng trắng'))}</span>
+            <button type="button" class="sm-wb-btn ghost" data-action="close-ai-edit" ${busy ? 'disabled' : ''} aria-label="${esc(tr(SM, 'Close', 'Đóng'))}">✕</button>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:#FFF8F0;border:1px solid #EAD7C2;margin-bottom:12px;">
+            <div style="font-size:13px;font-weight:700;color:#492510;margin-bottom:4px;">${esc(tr(SM, 'Supplement with AI (keeps existing cards)', 'Bổ sung thẻ bằng AI (giữ nguyên bảng hiện tại)'))}</div>
+            <div style="font-size:12px;color:#7A5438;line-height:1.45;margin-bottom:8px;">${esc(tr(
+              SM,
+              'AI reads your existing cards' + (book.sourceFile ? ' and uploaded file' : '') + ' and adds complementary cards below without touching existing ones.',
+              'AI sẽ đọc ' + (book.sourceFile ? 'tài liệu gốc và ' : '') + 'các thẻ hiện có rồi tạo thêm thẻ mới ở bên dưới — không xóa hay ghi đè thẻ cũ.'
+            ))}</div>
+            <label class="sm-wb-panel-label" for="smWbAiSupplementPrompt" style="display:block;margin-bottom:4px;">${esc(tr(SM, 'What should AI add? (optional)', 'Yêu cầu bổ sung cụ thể (không bắt buộc)'))}</label>
+            <textarea class="sm-wb-input" id="smWbAiSupplementPrompt" rows="3" style="width:100%;resize:vertical;font-family:inherit;line-height:1.45;" ${busy ? 'disabled' : ''} placeholder="${esc(tr(
+              SM,
+              'E.g., Add practice exercises for Chapter 2, formula cheat sheet, or leave blank so AI fills gaps automatically…',
+              'Vd: Bổ sung bài tập vận dụng chương 2, bảng tóm tắt công thức, flashcard... Hoặc để trống để AI tự rà và bổ sung phần còn thiếu.'
+            ))}">${esc(modal.prompt || '')}</textarea>
+            ${!hasContext ? `<div style="font-size:11.5px;color:#9A5B25;margin-top:5px;">${esc(tr(SM, 'This Book has no file or cards yet — enter a prompt above so AI knows what to generate.', 'Sổ chưa có tài liệu hoặc thẻ nào — hãy nhập yêu cầu ở trên để AI có ngữ cảnh tạo thẻ.'))}</div>` : ''}
+            <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+              <button type="button" class="sm-wb-btn primary" data-action="ai-supplement-submit" ${busy ? 'disabled' : ''}>
+                ✦ ${esc(busy ? tr(SM, 'AI is generating…', 'AI đang bổ sung…') : tr(SM, 'Supplement with AI', 'Bổ sung bằng AI'))}
+              </button>
+            </div>
+          </div>
+          ${selectedAsset && selectedAsset.format === 'text' ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:10px;border:1px solid #EAD7C2;background:#FFFDF9;margin-bottom:${book.sourceFile ? '10px' : '0'};">
+              <div style="min-width:0;">
+                <div style="font-size:12.5px;font-weight:700;color:#492510;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(tr(SM, 'Selected card: ', 'Thẻ đang chọn: ') + (selectedAsset.title || 'Card'))}</div>
+                <div style="font-size:11.5px;color:#7A5438;">${esc(tr(SM, 'Re-format & enrich just this card.', 'Định dạng & viết lại riêng thẻ này.'))}</div>
+              </div>
+              <button type="button" class="sm-wb-btn" data-action="ai-rewrite-selected" ${busy ? 'disabled' : ''} style="flex-shrink:0;">${esc(tr(SM, 'Rewrite Card', 'Viết lại thẻ'))}</button>
+            </div>
+          ` : ''}
+          ${book.sourceFile ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid #F0C49E;background:#FFF4EA;">
+              <div style="min-width:0;">
+                <div style="font-size:12.5px;font-weight:700;color:#8B3706;">${esc(tr(SM, 'Rebuild entire board from file', 'Tạo lại toàn bộ bảng từ tài liệu'))}</div>
+                <div style="font-size:11.5px;color:#7A5438;">${esc(tr(SM, 'Re-plans chapters from "' + book.sourceFile + '". Unprotected cards go to 30-day Trash.', 'Chia lại chương từ "' + book.sourceFile + '". Thẻ chưa khóa được giữ 30 ngày trong Thùng rác.'))}</div>
+              </div>
+              <button type="button" class="sm-wb-btn" data-action="ai-build-book" ${busy ? 'disabled' : ''} style="flex-shrink:0;background:#FFF1E2;border-color:#E89B58;color:#A84308;">✦ ${esc(tr(SM, 'Rebuild Board', 'Tạo lại bảng'))}</button>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }
+
   function renderTrashDrawer(book, SM) {
     const trashedBooks = (SM.state && SM.state.trashedBooks) || [], trashedAssets = localState.trashedAssetsByBook[book.id] || [];
     return `<div class="sm-wb-drawer sm-pane-right"><div class="sm-wb-drawer-head"><div><div style="font-weight:700;font-size:14px;">Trash (30-day retention)</div></div><button class="sm-wb-btn ghost" data-action="close-trash">✕</button></div><div class="sm-wb-drawer-body"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#825D42;">Trashed Assets</div>${trashedAssets.length ? trashedAssets.map((item) => `<div class="sm-wb-list-card" style="display:flex;justify-content:space-between;align-items:center;"><div><div style="font-weight:700;">${esc(item.asset.title)}</div><div style="font-size:11px;color:#825D42;">Deleted ${esc(item.deletedAt)}</div></div><button class="sm-wb-btn sage" style="padding:4px 8px;font-size:11px;" data-restore-asset="${esc(item.asset.id)}">Restore</button></div>`).join('') : '<div style="font-size:12px;color:#825D42;">No trashed assets.</div>'}<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#825D42;margin-top:8px;">Trashed Books</div>${trashedBooks.length ? trashedBooks.map((tb) => `<div class="sm-wb-list-card" style="display:flex;justify-content:space-between;align-items:center;"><div><div style="font-weight:700;">${esc(tb.title)}</div></div><button class="sm-wb-btn sage" style="padding:4px 8px;font-size:11px;" data-restore-book="${esc(tb.id)}">Restore</button></div>`).join('') : '<div style="font-size:12px;color:#825D42;">No trashed Books.</div>'}</div></div>`;
@@ -7396,11 +7465,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         });
         if (!ok) return;
       }
+      localState.aiEditModal = null;
       if (window.SMApi && window.SMApi.live && window.SMApi.aiBuildBook) {
         book._aiBuildError = '';
         localState.buildingBookId = book.id;
         SM.rerender();
-        window.SMApi.aiBuildBook(book).then(() => {
+        window.SMApi.aiBuildBook(book, { mode: 'rebuild' }).then(() => {
           localState.buildingBookId = null;
           SM.rerender();
         });
@@ -7408,20 +7478,91 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     }));
     container.querySelector('[data-action="refine-ai"]')?.addEventListener('click', () => {
       if (SM.state && SM.state.noAiMode) return;
-      if (window.SMApi && window.SMApi.live) { window.SMApi.notSupported(); return; }
-      const target = book.assets.find((a) => a.id === localState.selectedAssetId) || book.assets[0]; if (!target) return;
-      if (target.protected) {
-        const copy = JSON.parse(JSON.stringify(target)); copy.id = uid('ast'); copy.title = target.title + ' (Refined Copy)'; copy.protected = false; copy.x = target.x + 42; copy.y = target.y + 42;
-        book.assets.push(copy); book.arrows.push({ id: uid('arr'), from: target.id, to: copy.id, label: 'refined copy', byAi: true }); localState.selectedAssetId = copy.id;
-        SM.notify('"' + target.title + '" is Protected — created Refined Copy instead.', 'info');
-      } else {
-        target.aiNotes.unshift({ id: uid('ain'), source: 'AI Refinement', text: 'Tightened structure and clarified key prerequisite terms.' });
-        SM.notify('Refined "' + target.title + '".', 'success');
-      }
+      localState.aiEditModal = { bookId: book.id, prompt: '' };
       SM.rerender();
     });
-    container.querySelector('[data-action="create-lecture"]')?.addEventListener('click', () => SM.navigate('lecture'));
-    container.querySelector('[data-action="toggle-view-mode"]')?.addEventListener('click', () => { localState.viewMode = localState.viewMode === 'whiteboard' ? 'graph' : 'whiteboard'; localState.graphHoverId = null; SM.rerender(); });
+    container.querySelector('[data-action="close-ai-edit"]')?.addEventListener('click', () => {
+      if (localState.buildingBookId === book.id) return;
+      localState.aiEditModal = null;
+      SM.rerender();
+    });
+    container.querySelector('[data-action="close-ai-edit-backdrop"]')?.addEventListener('click', (e) => {
+      if (e.target !== e.currentTarget || localState.buildingBookId === book.id) return;
+      localState.aiEditModal = null;
+      SM.rerender();
+    });
+    const aiPromptEl = container.querySelector('#smWbAiSupplementPrompt');
+    if (aiPromptEl) {
+      aiPromptEl.addEventListener('input', () => {
+        if (localState.aiEditModal) localState.aiEditModal.prompt = aiPromptEl.value;
+      });
+    }
+    container.querySelector('[data-action="ai-supplement-submit"]')?.addEventListener('click', () => {
+      if ((SM.state && SM.state.noAiMode) || localState.buildingBookId === book.id) return;
+      const promptEl = container.querySelector('#smWbAiSupplementPrompt');
+      const instruction = (promptEl ? promptEl.value : (localState.aiEditModal && localState.aiEditModal.prompt) || '').trim();
+      if (!book.sourceFile && !(book.assets || []).length && !instruction) {
+        SM.notify(tr(
+          SM,
+          'Please add a note, upload a file, or write what you want AI to add.',
+          'Hãy thêm ghi chú, tải lên tài liệu hoặc nhập yêu cầu để AI có ngữ cảnh bổ sung.'
+        ), 'info');
+        if (promptEl) promptEl.focus();
+        return;
+      }
+      if (window.SMApi && window.SMApi.live && window.SMApi.aiBuildBook) {
+        book._aiBuildError = '';
+        localState.buildingBookId = book.id;
+        SM.rerender();
+        window.SMApi.aiBuildBook(book, { mode: 'append', instruction: instruction }).then((res) => {
+          localState.buildingBookId = null;
+          if (res && res.ok) localState.aiEditModal = null;
+          SM.rerender();
+        });
+        return;
+      }
+      // Static demo fallback
+      const existing = book.assets || [];
+      const maxBottom = existing.reduce((m, a) => Math.max(m, Number(a.y || 40) + Number(a.h || 160)), 0);
+      const added = {
+        id: uid('ast'),
+        title: instruction ? instruction.slice(0, 60) : tr(SM, 'AI Supplement', 'Kiến thức bổ sung (AI)'),
+        format: 'text',
+        x: 40,
+        y: maxBottom ? maxBottom + 40 : 40,
+        w: 240,
+        h: 160,
+        markdown: '## ' + (instruction || tr(SM, 'Supplementary Notes', 'Nội dung bổ sung')) + '\n\n' + tr(SM, '- Complementary summary and worked example added cleanly below existing cards.', '- Tóm tắt và ví dụ minh họa bổ sung bên dưới các thẻ hiện có.'),
+        aiNotes: []
+      };
+      book.assets.push(added);
+      localState.selectedAssetId = added.id;
+      localState.aiEditModal = null;
+      SM.notify(tr(SM, 'Added 1 complementary AI card.', 'Đã bổ sung 1 thẻ mới bằng AI.'), 'success');
+      SM.rerender();
+    });
+    container.querySelector('[data-action="ai-rewrite-selected"]')?.addEventListener('click', () => {
+      if (SM.state && SM.state.noAiMode) return;
+      const target = (book.assets || []).find((a) => String(a.id) === String(localState.selectedAssetId));
+      if (!target) return;
+      localState.aiEditModal = null;
+      if (window.SMApi && window.SMApi.live && window.SMApi.aiRewriteAsset) {
+        localState.rewritingAssetId = target.id;
+        SM.rerender();
+        window.SMApi.aiRewriteAsset(book, target).then(() => {
+          localState.rewritingAssetId = null;
+          SM.rerender();
+        });
+      } else {
+        target.aiNotes = target.aiNotes || [];
+        target.aiNotes.unshift({ id: uid('ain'), source: 'AI Refinement', text: 'Tightened structure and clarified key prerequisite terms.' });
+        SM.notify(tr(SM, 'Rewrote "' + target.title + '".', 'Đã viết lại "' + target.title + '".'), 'success');
+        SM.rerender();
+      }
+    });
+    container.querySelector('[data-action="create-lecture"]')?.addEventListener('click', () => {
+      SM.navigate('lecture', { bookId: book.id, courseId: book.courseId || undefined, openCreateModal: true });
+    });
 
     container.querySelectorAll('[data-graph-node]').forEach((el) => {
       const id = el.getAttribute('data-graph-node');
@@ -12256,12 +12397,16 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       user-select: none;
     }
     .lm-code-lang {
+      color: #F5E6D3;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 10.5px;
+      font-weight: 700;
     }
     .lm-code-copy {
+      margin-left: auto;
+      flex-shrink: 0;
       background: rgba(255, 244, 230, 0.1);
       color: #FFF4E6;
       border: 1px solid rgba(255, 244, 230, 0.18);
@@ -12890,6 +13035,14 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     .sm-md-inline-doc .lm-md-ul, .sm-md-inline-doc .lm-md-ol { margin: 4px 0 6px 18px; }
     .sm-md-inline-doc .lm-md-table-wrap { margin: 6px 0; }
     .sm-md-inline-doc .lm-md-blockquote { margin: 6px 0; }
+    .sm-exam-opt .lm-md-math-block,
+    .lm-mq-opt .lm-md-math-block,
+    .lm-opt-btn .lm-md-math-block,
+    .sm-quiz-opt .lm-md-math-block { margin: 2px 0; text-align: left; }
+    .sm-exam-opt .lm-md-math-block .katex-display,
+    .lm-mq-opt .lm-md-math-block .katex-display,
+    .lm-opt-btn .lm-md-math-block .katex-display,
+    .sm-quiz-opt .lm-md-math-block .katex-display { margin: 0.25em 0; text-align: left; }
     .lm-mq-bar {
       display: flex;
       align-items: center;
@@ -13550,9 +13703,81 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     return parts.join('');
   }
 
+  function _isSingleTextWrapper(raw) {
+    var src = String(raw || '').trim();
+    if (!/^\\text\{/.test(src)) return false;
+    var depth = 0;
+    for (var i = 5; i < src.length; i += 1) {
+      var ch = src.charAt(i);
+      if (ch === '\\' && i + 1 < src.length) { i += 1; continue; }
+      if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) return i === src.length - 1;
+      }
+    }
+    return false;
+  }
+
+  function _unwrapTextLatex(raw) {
+    var str = String(raw || '');
+    var out = '';
+    var i = 0;
+    while (i < str.length) {
+      var idx = str.indexOf('\\text{', i);
+      if (idx < 0) {
+        out += str.slice(i);
+        break;
+      }
+      out += str.slice(i, idx);
+      var depth = 0;
+      var end = -1;
+      for (var j = idx + 5; j < str.length; j += 1) {
+        var ch = str.charAt(j);
+        if (ch === '\\' && j + 1 < str.length) { j += 1; continue; }
+        if (ch === '{') depth += 1;
+        else if (ch === '}') {
+          depth -= 1;
+          if (depth === 0) {
+            end = j;
+            break;
+          }
+        }
+      }
+      if (end > idx + 5) {
+        out += str.slice(idx + 6, end);
+        i = end + 1;
+      } else {
+        out += str.slice(idx, idx + 6);
+        i = idx + 6;
+      }
+    }
+    return out.replace(/\\([_&{}%$#])/g, '$1').trim();
+  }
+
+  function _looksLikeCodeSnippet(s) {
+    if (/::|->|\*>|&\s*\w+|\w+<[^>]+>\s*&?|\([^)]*\)\s*;/.test(s)) return true;
+    if (/(?:^|\b)(?:void|int|char|bool|float|double|virtual|template|typename|def|async|function|SELECT|INSERT|CREATE)\b/.test(s)) return true;
+    if (/(?:^|\b)(?:public|private|protected)\s*(?::|(?:void|int|char|bool|float|double|virtual|static|const|class|struct|override)\b)/.test(s)) return true;
+    if (/^\s*(?:class|struct|import|from)\s+[A-Za-z_]\w*\s*[{:;]/.test(s)) return true;
+    return false;
+  }
+
+  function _renderCodeFallback(rawText, displayMode, inlineContext) {
+    var clean = _unwrapTextLatex(rawText);
+    if (!displayMode || inlineContext) {
+      return '<code class="lm-md-inline-code">' + esc(clean) + '</code>';
+    }
+    var hl = highlightCode(clean, '');
+    return '<pre class="lm-md-code" style="margin:6px 0;"><code' + (hl.cls ? ' class="' + hl.cls + '"' : '') + '>' + hl.html + '</code></pre>';
+  }
+
   function renderLatex(expr, displayMode, inlineContext) {
     var src = String(expr || '').trim();
     if (!src) return '';
+    if (_isSingleTextWrapper(src) && _looksLikeCodeSnippet(_unwrapTextLatex(src))) {
+      return _renderCodeFallback(src, displayMode, inlineContext);
+    }
     var blockTag = inlineContext ? 'span' : 'div';
     if (typeof window !== 'undefined' && window.katex && typeof window.katex.renderToString === 'function') {
       try {
@@ -13561,6 +13786,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           throwOnError: false,
           strict: 'ignore'
         });
+        if (rendered.indexOf('katex-error') >= 0) {
+          return _renderCodeFallback(src, displayMode, inlineContext);
+        }
         return displayMode
           ? '<' + blockTag + ' class="lm-md-math-block">' + rendered + '</' + blockTag + '>'
           : '<span class="lm-md-math-inline">' + rendered + '</span>';
@@ -13573,6 +13801,165 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       : '<span class="lm-md-math-inline is-raw">' + esc(src) + '</span>';
   }
 
+  var _BARE_LATEX_CMDS = {
+    det: 1, ker: 1, dim: 1, rank: 1, tr: 1, gcd: 1, lcm: 1, lim: 1, sup: 1, inf: 1,
+    max: 1, min: 1, argmax: 1, argmin: 1, sin: 1, cos: 1, tan: 1, cot: 1, sec: 1, csc: 1,
+    arcsin: 1, arccos: 1, arctan: 1, sinh: 1, cosh: 1, tanh: 1, log: 1, ln: 1, exp: 1, mod: 1,
+    mathbf: 1, mathbb: 1, mathcal: 1, mathrm: 1, mathit: 1, mathsf: 1,
+    vec: 1, hat: 1, bar: 1, tilde: 1, overline: 1, underline: 1, frac: 1, dfrac: 1, tfrac: 1, sqrt: 1,
+    sum: 1, prod: 1, int: 1, iint: 1, iiint: 1, oint: 1, cdot: 1, times: 1, div: 1, pm: 1, mp: 1,
+    leq: 1, le: 1, geq: 1, ge: 1, neq: 1, ne: 1, approx: 1, equiv: 1, sim: 1, propto: 1, infty: 1,
+    partial: 1, nabla: 1, forall: 1, exists: 1, nexists: 1, in: 1, notin: 1,
+    subset: 1, subseteq: 1, supset: 1, supseteq: 1, cup: 1, cap: 1, setminus: 1, emptyset: 1, varnothing: 1,
+    to: 1, rightarrow: 1, leftarrow: 1, Rightarrow: 1, Leftarrow: 1, leftrightarrow: 1, Leftrightarrow: 1, mapsto: 1,
+    circ: 1, angle: 1, perp: 1, parallel: 1,
+    alpha: 1, beta: 1, gamma: 1, delta: 1, epsilon: 1, varepsilon: 1, zeta: 1, eta: 1, theta: 1, vartheta: 1,
+    iota: 1, kappa: 1, lambda: 1, mu: 1, nu: 1, xi: 1, pi: 1, varpi: 1, rho: 1, sigma: 1, tau: 1, upsilon: 1,
+    phi: 1, varphi: 1, chi: 1, psi: 1, omega: 1, Gamma: 1, Delta: 1, Theta: 1, Lambda: 1, Xi: 1, Pi: 1,
+    Sigma: 1, Upsilon: 1, Phi: 1, Psi: 1, Omega: 1, left: 1, right: 1, text: 1, binom: 1, choose: 1
+  };
+
+  function consumeBalancedGroup(str, idx, openCh, closeCh) {
+    if (str.charAt(idx) !== openCh) return -1;
+    var depth = 0;
+    var j = idx;
+    while (j < str.length) {
+      var ch = str.charAt(j);
+      if (ch === '\u0000' || ch === '\n') return -1;
+      if (ch === '\\' && j + 1 < str.length) { j += 2; continue; }
+      if (ch === openCh) depth += 1;
+      else if (ch === closeCh) {
+        depth -= 1;
+        if (depth === 0) return j + 1;
+      }
+      j += 1;
+    }
+    return -1;
+  }
+
+  function protectBareLatex(input, holdFn) {
+    var out = '';
+    var pos = 0;
+    var cmdSearch = /\\([A-Za-z]+)(?![A-Za-z])/g;
+    while (pos < input.length) {
+      cmdSearch.lastIndex = pos;
+      var m = cmdSearch.exec(input);
+      if (!m) {
+        out += input.slice(pos);
+        break;
+      }
+      var idx = m.index;
+      var cmd = m[1];
+      var prefixWindow = input.slice(Math.max(pos, idx - 2), idx);
+      if (!Object.prototype.hasOwnProperty.call(_BARE_LATEX_CMDS, cmd) || /[:\/\\]/.test(prefixWindow)) {
+        out += input.slice(pos, idx + m[0].length);
+        pos = idx + m[0].length;
+        continue;
+      }
+      // Check tightly attached left-hand math prefix like "A = " or "f(x) = " or "2"
+      var beforeSeg = input.slice(pos, idx);
+      var exprStart = idx;
+      var lhsM = beforeSeg.match(/(?:^|[\s(\[,;])([A-Za-z](?:_[A-Za-z0-9]+|\([^)\n]{1,12}\))?\s*[=<>≤≥≠≈+\-*/^]\s*)$/);
+      if (lhsM) {
+        exprStart = idx - lhsM[1].length;
+      } else {
+        var numPre = beforeSeg.match(/(?:^|[^A-Za-zÀ-ỹ0-9_])(-?\d+(?:[.,]\d+)?)$/);
+        if (numPre) exprStart = idx - numPre[1].length;
+      }
+
+      var p = idx + m[0].length;
+      var lastGood = p;
+      while (p < input.length) {
+        var ch = input.charAt(p);
+        if (ch === '\u0000' || ch === '\n') break;
+        if (ch === '\\') {
+          if (p + 1 < input.length && ',;!: '.indexOf(input.charAt(p + 1)) >= 0) {
+            p += 2;
+            lastGood = p;
+            continue;
+          }
+          var cm = input.slice(p).match(/^\\([A-Za-z]+)(?![A-Za-z])/);
+          if (cm && (Object.prototype.hasOwnProperty.call(_BARE_LATEX_CMDS, cm[1]) || cm[1] === 'quad' || cm[1] === 'qquad')) {
+            p += cm[0].length;
+            lastGood = p;
+            continue;
+          }
+          break;
+        }
+        if (ch === '{' || ch === '(' || ch === '[') {
+          var closeCh = ch === '{' ? '}' : (ch === '(' ? ')' : ']');
+          var nxt = consumeBalancedGroup(input, p, ch, closeCh);
+          if (nxt > p) {
+            p = nxt;
+            lastGood = p;
+            continue;
+          }
+          break;
+        }
+        if (ch === '^' || ch === '_') {
+          p += 1;
+          if (input.charAt(p) === '{') {
+            var nb = consumeBalancedGroup(input, p, '{', '}');
+            if (nb > p) { p = nb; lastGood = p; continue; }
+          } else if (/[A-Za-z0-9*]/.test(input.charAt(p))) {
+            p += 1;
+            lastGood = p;
+            continue;
+          }
+          break;
+        }
+        if (/^[0-9]+(?:[.,][0-9]+)?/.test(input.slice(p))) {
+          var nm = input.slice(p).match(/^[0-9]+(?:[.,][0-9]+)?/);
+          p += nm[0].length;
+          lastGood = p;
+          continue;
+        }
+        if (/^[-+](?=[0-9\\(\[{A-Za-z])/.test(input.slice(p))) {
+          p += 1;
+          continue;
+        }
+        if (/^[A-Za-z](?![A-Za-zÀ-ỹ])/.test(input.slice(p))) {
+          p += 1;
+          lastGood = p;
+          continue;
+        }
+        var opM = input.slice(p).match(/^\s*(?:[=+\-*/<>|±≤≥≠≈]|&&?)\s*/);
+        if (opM && opM[0].trim()) {
+          var afterOp = p + opM[0].length;
+          var afterSlice = input.slice(afterOp);
+          if (afterSlice && afterSlice.charAt(0) !== '\u0000' && /^(?:\\|[({[\-0-9]|[A-Za-z](?![A-Za-zÀ-ỹ]))/.test(afterSlice)) {
+            p = afterOp;
+            continue;
+          }
+          break;
+        }
+        var spM = input.slice(p).match(/^\s+/);
+        if (spM) {
+          var afterSp = p + spM[0].length;
+          var restSlice = input.slice(afterSp);
+          if (/^(?:\\|[=+\-*/<>^_±≤≥≠≈|]|[({[])/.test(restSlice) || /^[A-Za-z](?=\s*(?:$|[.,;:?!=+\-*/<>^_)\]\\]))/.test(restSlice)) {
+            p = afterSp;
+            continue;
+          }
+          break;
+        }
+        break;
+      }
+
+      out += input.slice(pos, exprStart) + holdFn(renderLatex(input.slice(exprStart, lastGood), false, true));
+      pos = lastGood;
+    }
+    return out;
+  }
+
+  function repairControlLatex(rawText) {
+    return String(rawText || '')
+      .replace(/\t(?=(?:ext|imes|heta|au|an|riangle|ilde|o|op)\b)/g, '\\t')
+      .replace(/\f(?=(?:rac|orall)\b)/g, '\\f')
+      .replace(/\x08(?=(?:eta|inom|ar|egin)\b|ig)/g, '\\b')
+      .replace(/\r(?=(?:ight|ho|angle)\b)/g, '\\r');
+  }
+
   function formatInlineMd(rawText, highlights) {
     var tokens = [];
     function hold(fragment) {
@@ -13581,7 +13968,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       return '\u0000TK' + idx + '\u0000';
     }
 
-    var s = String(rawText || '');
+    var s = repairControlLatex(rawText);
 
     // 1. Protect inline code spans first (double-backtick then single-backtick) so _, *, |, $, URLs inside code stay untouched
     s = s.replace(/``([^`]+?)``/g, function (_, code) {
@@ -13591,19 +13978,30 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       return hold('<code class="lm-md-inline-code">' + esc(code) + '</code>');
     });
 
-    // 2. Protect LaTeX math: \(...\), inline \[...\], $$...$$, and $...$ (avoiding plain currency like $100)
+    // 2. Protect LaTeX math: \(...\), \[...\], $$...$$, $...$, and inline \begin{...}...\end{...}
     s = s.replace(/\\\(([\s\S]*?)\\\)/g, function (_, expr) {
       return hold(renderLatex(expr, false, true));
     });
     s = s.replace(/\\\[([\s\S]*?)\\\]/g, function (_, expr) {
       return hold(renderLatex(expr, true, true));
     });
-    s = s.replace(/\$\$([^$\n]+?)\$\$/g, function (_, expr) {
+    s = s.replace(/\$\$([^$]+?)\$\$/g, function (_, expr) {
       return hold(renderLatex(expr, true, true));
     });
-    s = s.replace(/\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$/g, function (match, expr) {
-      if (/^\d+(?:[.,]\d+)?$/.test(expr.trim())) return match;
+    s = s.replace(/\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$/g, function (match, expr, offset, fullStr) {
+      var trimmed = expr.trim();
+      var nextCh = fullStr.charAt(offset + match.length);
+      if (
+        /^\d+(?:[.,]\d+)?\s+[A-Za-zÀ-ỹ]{2,}/.test(trimmed) &&
+        !/[\\=+\-*\/^_<>|{}]/.test(trimmed) &&
+        /\d/.test(nextCh)
+      ) {
+        return match;
+      }
       return hold(renderLatex(expr, false, true));
+    });
+    s = s.replace(/\\begin\{((?:b|p|v|V|B)?matrix|cases|align\*?|aligned|equation\*?|gather\*?|gathered)\}([\s\S]*?)\\end\{\1\}/g, function (match) {
+      return hold(renderLatex(match, false, true));
     });
 
     // 3. Protect Markdown links [label](url) (safe schemes only)
@@ -13630,6 +14028,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           esc(cleanUrl) + '</a>'
       ) + trail;
     });
+
+    // 4b. Auto-detect & render bare inline LaTeX commands (e.g. \det(A) = -2, \mathbf{x}\cdot\mathbf{y}) safely after code/URL protection
+    s = protectBareLatex(s, hold);
 
     // 5. Escape all remaining raw HTML
     s = esc(s);
@@ -13813,7 +14214,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
   /** Full Markdown document renderer: headings H1-H6, code cards with copy, tables, nested lists, blockquotes, math, hr, links. */
   function renderMarkdownDoc(md, highlights, SM) {
-    var lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+    var lines = repairControlLatex(md).replace(/\r\n/g, '\n').split('\n');
     var out = [];
     var i = 0;
 
@@ -15231,7 +15632,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return `
           <button type="button" class="${cls}" ${qs.submitted ? 'disabled' : ''} data-action="quiz-pick" data-unit-id="${esc(unit.id)}" data-q-idx="${idx}" data-opt-idx="${oIdx}">
             <span class="lm-opt-letter">${letters[oIdx] || (oIdx + 1)}</span>
-            <span>${esc(opt)}</span>
+            <span style="min-width:0;flex:1;">${renderRichMd(opt, SM)}</span>
           </button>
         `;
       }).join('');
@@ -15244,13 +15645,13 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         } else if (isRight) {
           feedbackHtml = `<div class="lm-feedback-box warn"><strong>${esc(t(SM, 'Correct, but marked uncertain.', 'Đúng, nhưng chưa thật chắc chắn.'))}</strong> ${esc(t(SM, 'Consider a quick review so recall feels effortless.', 'Nên ôn nhanh lại để phản xạ tự tin hơn.'))}</div>`;
         } else {
-          feedbackHtml = `<div class="lm-feedback-box bad"><strong>${esc(t(SM, 'Logged to Weak Topics.', 'Đã ghi vào Chủ đề yếu.'))}</strong> ${esc(t(SM, 'Correct answer: ', 'Đáp án đúng: '))}${esc((q.options || [])[correctIdx] || '')}</div>`;
+          feedbackHtml = `<div class="lm-feedback-box bad"><strong>${esc(t(SM, 'Logged to Weak Topics.', 'Đã ghi vào Chủ đề yếu.'))}</strong> ${esc(t(SM, 'Correct answer: ', 'Đáp án đúng: '))}${renderRichMd((q.options || [])[correctIdx] || '', SM)}</div>`;
         }
       }
 
       return `
         <div class="lm-q-card">
-          <div class="lm-q-text">${idx + 1}. ${esc(q.q)}</div>
+          <div class="lm-q-text">${idx + 1}. ${renderRichMd(q.q, SM)}</div>
           <div class="lm-opt-grid">${optsHtml}</div>
           <div class="lm-cert-row">
             <span class="lm-cert-label">${esc(t(SM, 'How certain are you?', 'Mức độ chắc chắn của bạn?'))}</span>
@@ -15363,7 +15764,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return `
           <button type="button" class="${cls}" ${isRevealed ? 'disabled' : ''} data-action="cram-pick" data-q-idx="${curIdx}" data-opt-idx="${oIdx}">
             <span class="lm-opt-letter">${letters[oIdx] || (oIdx + 1)}</span>
-            <span>${esc(opt)}</span>
+            <span style="min-width:0;flex:1;">${renderRichMd(opt, SM)}</span>
           </button>
         `;
       }).join('');
@@ -15374,7 +15775,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             <span class="lm-badge-terra">${esc(t(SM, 'Card', 'Thẻ'))} ${curIdx + 1} / ${questions.length}</span>
             ${q.topic ? `<span class="lm-badge-amber">${esc(q.topic)}</span>` : ''}
           </div>
-          <div class="lm-q-text">${esc(q.q)}</div>
+          <div class="lm-q-text">${renderRichMd(q.q, SM)}</div>
           <div class="lm-cert-row" style="border-top:none;padding-top:0;">
             <span class="lm-cert-label">${esc(t(SM, 'Certainty before reveal:', 'Độ chắc chắn trước khi mở đáp án:'))}</span>
             <div class="lm-cert-chips">
@@ -15390,7 +15791,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
               <strong>${esc((chosen === correctIdx && cert !== 'idk')
                 ? t(SM, 'Instant Reveal: Correct (+2 ★)', 'Mở nhanh: Chính xác (+2 ★)')
                 : t(SM, 'Instant Reveal: Logged to Weak Topics', 'Mở nhanh: Đã lưu vào Chủ đề yếu'))}</strong>
-              <div style="margin-top:4px;">${esc(q.explanation || (t(SM, 'Correct answer: ', 'Đáp án đúng: ') + ((q.options || [])[correctIdx] || '')))}</div>
+              <div style="margin-top:4px;">${renderRichMd(q.explanation || (t(SM, 'Correct answer: ', 'Đáp án đúng: ') + ((q.options || [])[correctIdx] || '')), SM)}</div>
             </div>
             <div style="display:flex;justify-content:flex-end;">
               <button type="button" class="lm-btn-primary" data-action="cram-next">
@@ -15447,7 +15848,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     var books = getBooks(SM);
     var draft = ui.createDraft;
     var courseBooks = draft.courseId
-      ? books.filter(function (b) { return !b.courseId || b.courseId === draft.courseId; })
+      ? books.filter(function (b) {
+          return !b.courseId || String(b.courseId) === String(draft.courseId) || (draft.bookIds || []).some(function (id) { return String(id) === String(b.id); });
+        })
       : books;
     if (courseBooks.length === 0) courseBooks = books;
 
@@ -15573,6 +15976,29 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         ui.miniQuiz.revealed = false;
         ui.miniQuiz.finished = false;
       }
+    }
+    if (SM && SM.state && SM.state.lectureOpenCreateModal) {
+      var createReq = SM.state.lectureOpenCreateModal;
+      delete SM.state.lectureOpenCreateModal;
+      var coursesList = getCourses(SM);
+      var booksList = getBooks(SM);
+      var targetBook = createReq.bookId
+        ? booksList.find(function (b) { return String(b.id) === String(createReq.bookId); })
+        : null;
+      var targetCourseId = createReq.courseId || (targetBook && targetBook.courseId) || (coursesList[0] ? coursesList[0].id : 'general');
+      if (targetCourseId && coursesList.length && !coursesList.some(function (c) { return String(c.id) === String(targetCourseId); })) {
+        targetCourseId = coursesList[0].id;
+      }
+      var matchedCourse = coursesList.find(function (c) { return String(c.id) === String(targetCourseId); });
+      ui.createDraft = {
+        courseId: matchedCourse ? matchedCourse.id : targetCourseId,
+        bookIds: targetBook ? [targetBook.id] : (createReq.bookId ? [createReq.bookId] : []),
+        title: '',
+        useAi: !SM.state.noAiMode
+      };
+      ui.creatingLecture = false;
+      ui.createError = '';
+      ui.showCreateModal = true;
     }
     var sel = resolveSelection(SM);
     var lecture = sel.lecture;
@@ -17350,6 +17776,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     latestResult: null,
     history: [],
     modal: null, // { type: 'source' | 'dispute', qId: ... }
+    reviewFilter: 'all', // 'all' | 'review' | 'correct'
+    expandedReviewIds: {},
+    reviewInitId: null,
     settings: {
       defaultLength: 10,
       defaultTimeLimit: 'none',
@@ -17486,10 +17915,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           status = 'partial';
         }
       } else if (q.type === 'Essay w/ Rubric') {
-        const combined = (String(ans.value || '') + ' ' + (ans.handwrittenPhoto ? String(ans.ocrText || '') : '')).trim();
-        userDisplay = ans.handwrittenPhoto
-          ? (ans.value ? ans.value + ' + [Handwritten Photo EXM-25]' : '[Handwritten Photo Answer — EXM-25 OCR]')
-          : (combined || t(SM, 'No response', 'Chưa trả lời'));
+        const baseVal = String(ans.value || '').trim();
+        const extraOcr = ans.handwrittenPhoto && ans.ocrText ? String(ans.ocrText).trim() : '';
+        const combined = baseVal && extraOcr ? baseVal + '\n\n' + extraOcr : baseVal || extraOcr;
+        userDisplay = combined || (ans.handwrittenPhoto ? '[' + (ans.photoName || 'Photo attached') + ']' : t(SM, 'No response', 'Chưa trả lời'));
         const lower = combined.toLowerCase();
         let pts = 0;
         rubricResults = q.rubric.map(r => {
@@ -17504,6 +17933,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       return {
         q: q,
         certainty: certainty,
+        userIndex: (!q.multiTf && (q.type === 'MCQ' || q.type === 'True/False') && certainty !== 'dont-know' && typeof ans.value === 'number')
+          ? ans.value
+          : -1,
+        userParts: (q.multiTf && certainty !== 'dont-know' && Array.isArray(ans.value))
+          ? ans.value.slice()
+          : [],
         userDisplay: userDisplay,
         handwrittenUsed: !!ans.handwrittenPhoto,
         earnedRatio: earnedRatio,
@@ -17921,6 +18356,129 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       gap: 12px;
       flex-wrap: wrap;
     }
+    .sm-exam-rev-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .sm-exam-rev-item {
+      border: 1px solid #DBC2A8;
+      border-radius: 12px;
+      background: #FAF3EA;
+      overflow: hidden;
+    }
+    .sm-exam-rev-head {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      padding: 10px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      color: #492510;
+      transition: background 0.14s ease;
+    }
+    .sm-exam-rev-head:hover { background: #F5EADE; }
+    .sm-exam-rev-head-main {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .sm-exam-rev-snippet {
+      font-size: 12.5px;
+      color: #6B4226;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 440px;
+      flex: 1 1 180px;
+    }
+    .sm-exam-rev-body {
+      padding: 12px 14px;
+      border-top: 1px solid #E5D4C1;
+      background: #FFFBF6;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sm-exam-rev-body .lm-md-code {
+      max-height: 220px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      padding: 9px 11px;
+    }
+    .sm-exam-rev-body .lm-code-head {
+      padding: 4px 10px;
+    }
+    .sm-exam-rev-opts {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sm-exam-rev-opt {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid #E5D4C1;
+      background: #FAF3EA;
+      font-size: 12.5px;
+      color: #492510;
+    }
+    .sm-exam-rev-opt.is-right {
+      background: #EBF7EE;
+      border-color: #2E7D4F;
+      color: #1F5B38;
+      font-weight: 600;
+    }
+    .sm-exam-rev-opt.is-wrong {
+      background: #FEE2E2;
+      border-color: #DC2626;
+      color: #991B1B;
+    }
+    .sm-exam-rev-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .sm-exam-rev-box {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid #E5D4C1;
+      background: #FAF3EA;
+      font-size: 12px;
+      color: #492510;
+    }
+    .sm-exam-rev-box.is-right { background: #EBF7EE; border-color: #B7DFC2; }
+    .sm-exam-rev-box.is-wrong { background: #FEE2E2; border-color: #F4B6B6; }
+    .sm-exam-rev-explain {
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: #F4E9DB;
+      border-left: 3px solid #C4581A;
+      font-size: 12px;
+      color: #492510;
+      line-height: 1.5;
+    }
+    .sm-exam-rev-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
     .sm-exam-modal-backdrop {
       position: fixed;
       inset: 0;
@@ -18227,33 +18785,81 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         <input type="text" class="sm-exam-input" id="sm-exam-text-ans" placeholder="${esc(t(SM, 'Type your concise answer here...', 'Nhập câu trả lời ngắn gọn tại đây...'))}" value="${esc(ans.value || '')}" />
       `;
     } else if (q.type === 'Essay w/ Rubric') {
+      const rubricItems = Array.isArray(q.rubric) ? q.rubric : [];
+      const attachedFiles = Array.isArray(ans.attachedFiles) ? ans.attachedFiles : [];
+      const hasEssayContent = !!String(ans.value || '').trim();
       inputHtml = `
-        <textarea class="sm-exam-textarea" id="sm-exam-text-ans" rows="4" placeholder="${esc(t(SM, 'Write your structured response addressing the rubric criteria...', 'Viết câu trả lời có cấu trúc theo tiêu chí chấm điểm...'))}">${esc(ans.value || '')}</textarea>
-        <div class="sm-exam-inset" style="margin-top:8px;">
-          <strong style="font-size:11.5px;color:#6B4226;">${esc(t(SM, 'Scoring Rubric:', 'Tiêu chí chấm điểm:'))}</strong>
-          <ul style="margin:5px 0 0 16px;padding:0;font-size:11.5px;color:#6B4226;">
-            ${q.rubric.map(r => `<li>${examRich(SM, r.label)} (${r.weight}%)</li>`).join('')}
-          </ul>
-        </div>
-        <div class="sm-exam-photo-box">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:7px;">
-              ${ICONS.camera}
-              <div>
-                <strong style="font-size:12px;color:#492510;">${esc(t(SM, 'Upload Handwritten Photo Answer (EXM-25 — Approved AI-Only Exception)', 'Tải Ảnh Bài Viết Tay (EXM-25 — Ngoại Lệ AI Được Phê Duyệt)'))}</strong>
-                <div class="sm-exam-muted">${esc(isNoAi ? t(SM, 'No-AI Mode is active: photo attaches for manual self-rubric review.', 'Đang bật chế độ Không AI: ảnh đính kèm để tự đối chiếu tiêu chí.') : t(SM, 'Captures handwritten sketch/work and extracts key rubric terms.', 'Nhận diện bài viết tay/phác thảo để đối chiếu tiêu chí.'))}</div>
-              </div>
-            </div>
-            <button type="button" class="sm-exam-btn secondary" id="sm-exam-photo-toggle">
-              ${ans.handwrittenPhoto ? esc(t(SM, 'Remove Demo Photo', 'Gỡ Ảnh Demo')) : esc(t(SM, 'Attach Demo Handwritten Photo', 'Đính Kèm Ảnh Viết Tay Demo'))}
+        ${hasEssayContent ? `
+          <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+            <button type="button" class="sm-exam-pill ${ans.previewMd ? 'active' : ''}" id="sm-exam-preview-toggle">
+              ${ans.previewMd ? esc(t(SM, 'Edit answer', 'Soạn bài')) : esc(t(SM, 'Preview Markdown / Code', 'Xem trước Markdown / Code'))}
             </button>
           </div>
-          ${ans.handwrittenPhoto ? `
-            <div style="margin-top:9px;padding:8px 10px;background:#FAF3EA;border:1px solid #DBC2A8;border-radius:9px;font-size:11.5px;">
-              <div style="display:flex;align-items:center;gap:6px;color:#2E7D4F;font-weight:700;margin-bottom:4px;">
-                ${ICONS.check} ${esc(t(SM, 'handwritten_sketch_bauhaus.jpg attached • EXM-25 OCR preview:', 'handwritten_sketch_bauhaus.jpg đã đính kèm • Bản đọc OCR EXM-25:'))}
+        ` : ''}
+        ${ans.previewMd && hasEssayContent ? `
+          <div class="sm-exam-inset" style="background:#FFFBF6;min-height:110px;margin-bottom:8px;">
+            ${examRich(SM, ans.value)}
+          </div>
+        ` : `
+          <textarea class="sm-exam-textarea" id="sm-exam-text-ans" rows="5" placeholder="${esc(t(SM, 'Write your answer here...', 'Viết bài làm của bạn tại đây...'))}">${esc(ans.value || '')}</textarea>
+        `}
+        ${rubricItems.length ? `
+          <div class="sm-exam-inset" style="margin-top:8px;">
+            <strong style="font-size:11.5px;color:#6B4226;">${esc(t(SM, 'Scoring Rubric:', 'Tiêu chí chấm điểm:'))}</strong>
+            <ul style="margin:5px 0 0 16px;padding:0;font-size:11.5px;color:#6B4226;">
+              ${rubricItems.map(r => `<li>${examRich(SM, r.label)} (${r.weight}%)</li>`).join('')}
+            </ul>
+          </div>
+        ` : ''}
+        <div class="sm-exam-photo-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+              ${ICONS.camera}
+              <div>
+                <strong style="font-size:12px;color:#492510;">${esc(t(SM, 'Attach photo or file', 'Đính kèm ảnh hoặc file bài làm'))}</strong>
+                <div class="sm-exam-muted">${esc(t(SM, 'Upload a photo (PNG, JPG, WEBP up to 8 MB) or a file (PDF, DOCX, PPTX, TXT, MD, code...) to extract content into your answer.', 'Tải ảnh (PNG, JPG, WEBP tối đa 8 MB) hoặc tải file (.pdf, .docx, .pptx, .txt, .md, code...) để trích nội dung vào bài làm.'))}</div>
               </div>
-              <em style="color:#6B4226;">"${esc(ans.ocrText)}"</em>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="sm-exam-btn secondary" id="sm-exam-photo-pick" ${ans.ocrLoading ? 'disabled' : ''}>
+                ${ICONS.camera} ${esc(ans.ocrLoading ? t(SM, 'Reading photo...', 'Đang đọc ảnh...') : t(SM, 'Upload image', 'Tải ảnh'))}
+              </button>
+              <button type="button" class="sm-exam-btn secondary" id="sm-exam-code-pick" ${ans.fileLoading ? 'disabled' : ''}>
+                ${ICONS.fileText} ${esc(ans.fileLoading ? t(SM, 'Reading file...', 'Đang đọc file...') : t(SM, 'Upload file', 'Tải file'))}
+              </button>
+            </div>
+            <input type="file" id="sm-exam-photo-input" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" style="display:none;" />
+            <input type="file" id="sm-exam-code-input" accept=".pdf,.docx,.pptx,.odt,.odp,.xlsx,.csv,.ipynb,.md,.markdown,.txt,.log,.tex,.py,.cpp,.cc,.cxx,.c,.h,.hpp,.js,.ts,.tsx,.jsx,.java,.cs,.go,.rs,.kt,.php,.rb,.sh,.sql,.html,.css,.json,.yaml,.yml" style="display:none;" />
+          </div>
+          ${attachedFiles.length ? `
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;">
+              ${attachedFiles.map(f => `<span class="sm-exam-pill sage">${ICONS.check} ${esc(f.name)}</span>`).join('')}
+            </div>
+          ` : ''}
+          ${ans.handwrittenPhoto ? `
+            <div style="margin-top:9px;padding:9px 10px;background:#FAF3EA;border:1px solid #DBC2A8;border-radius:9px;font-size:11.5px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <span style="display:inline-flex;align-items:center;gap:6px;color:#2E7D4F;font-weight:700;">
+                  ${ICONS.check} ${esc(ans.photoName || 'photo.jpg')}
+                </span>
+                <div style="display:flex;gap:6px;">
+                  ${ans.ocrText ? `<button type="button" class="sm-exam-pill" id="sm-exam-ocr-merge">${esc(t(SM, 'Insert text into answer box', 'Chèn vào ô bài làm'))}</button>` : ''}
+                  <button type="button" class="sm-exam-pill rust" id="sm-exam-photo-clear">${ICONS.x} ${esc(t(SM, 'Remove Photo', 'Gỡ Ảnh'))}</button>
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;">
+                ${ans.photoPreviewUrl ? `<img src="${esc(ans.photoPreviewUrl)}" alt="${esc(ans.photoName || 'Uploaded photo')}" style="max-width:140px;max-height:110px;border-radius:7px;border:1px solid #DBC2A8;object-fit:cover;background:#FFFBF6;" />` : ''}
+                <div style="flex:1;min-width:200px;">
+                  ${ans.ocrLoading
+                    ? `<div class="sm-exam-muted">${esc(t(SM, 'Extracting handwriting / diagram text...', 'Đang nhận diện nội dung từ ảnh...'))}</div>`
+                    : ans.ocrError
+                      ? `<div style="color:#B45309;font-weight:600;margin-bottom:4px;">${esc(ans.ocrError)}</div>`
+                      : `
+                        <label class="sm-exam-muted" for="sm-exam-ocr-edit" style="display:block;margin-bottom:4px;font-weight:600;">${esc(t(SM, 'Extracted text from photo (editable before submitting):', 'Nội dung đọc từ ảnh (có thể chỉnh sửa trước khi nộp):'))}</label>
+                        <textarea class="sm-exam-textarea" id="sm-exam-ocr-edit" rows="3" style="font-size:12px;" placeholder="${esc(t(SM, 'Extracted photo text appears here...', 'Văn bản đọc từ ảnh sẽ hiển thị tại đây...'))}">${esc(ans.ocrText || '')}</textarea>
+                      `}
+                </div>
+              </div>
             </div>
           ` : ''}
         </div>
@@ -18395,58 +19001,182 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       </div>
 
       <div class="sm-exam-card">
-        <h3 class="sm-exam-h3 serif-display">${esc(t(SM, 'Per-Question Review & Source Cross-Reference', 'Xem Lại Từng Câu & Đối Chiếu Nguồn'))}</h3>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          ${res.reviewed.map((item, idx) => {
-            const badgeCls = item.status === 'correct' ? 'sage' : (item.status === 'partial' || item.status === 'dont-know' ? 'amber' : 'rust');
-            const badgeText = item.status === 'correct'
-              ? t(SM, 'Correct', 'Đúng')
-              : item.status === 'partial'
-                ? t(SM, 'Partial (' + Math.round(item.earnedRatio * 100) + '%)', 'Đúng một phần')
-                : item.status === 'dont-know'
-                  ? t(SM, "Don't know (Review scheduled)", 'Không biết (Đã lên lịch ôn)')
-                  : t(SM, 'Needs Review', 'Cần ôn lại');
-            const expectedText = item.q.multiTf
-              ? (item.q.statements || []).map((_, sIdx) => {
-                  const p = (item.q.correctParts || [])[sIdx] || '';
-                  return String.fromCharCode(97 + sIdx) + ') ' + (/^t/i.test(p) ? t(SM, 'True', 'Đúng') : t(SM, 'False', 'Sai'));
-                }).join(' · ')
-              : (item.q.options && typeof item.q.correctIndex === 'number')
-                ? item.q.options[item.q.correctIndex]
-                : item.q.modelAnswer;
-            return `
-              <div class="sm-exam-inset" style="background:#FAF3EA;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <strong>Q${idx + 1}.</strong>
-                    <span class="sm-exam-pill ${badgeCls}">${esc(badgeText)}</span>
-                    <span class="sm-exam-pill">${esc(examTypeLabel(SM, item.q.type))}</span>
-                    ${item.disputed ? `<span class="sm-exam-pill rust">${ICONS.flag} ${esc(t(SM, 'Disputed', 'Đã khiếu nại'))}</span>` : ''}
-                  </div>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button type="button" class="sm-exam-pill" data-open-source="${esc(item.q.id)}">${ICONS.fileText} ${esc(t(SM, 'Open Source Asset Passage', 'Mở Trích Đoạn Nguồn'))}</button>
-                    <button type="button" class="sm-exam-pill" data-open-dispute="${esc(item.q.id)}">${ICONS.flag} ${esc(t(SM, 'Dispute / Report Grade', 'Khiếu Nại Điểm'))}</button>
-                  </div>
+        ${(() => {
+          const allItems = res.reviewed || [];
+          const resKey = res.id || String(res.completedAt || '') + ':' + allItems.length;
+          if (examState.reviewInitId !== resKey) {
+            examState.reviewInitId = resKey;
+            examState.expandedReviewIds = {};
+            const firstOpen = allItems.find(it => it.status === 'wrong' || it.status === 'partial') || allItems[0];
+            if (firstOpen) examState.expandedReviewIds[firstOpen.q.id] = true;
+          }
+          const reviewNeedCnt = allItems.filter(it => it.status !== 'correct').length;
+          const reviewOkCnt = allItems.filter(it => it.status === 'correct').length;
+          const visibleItems = allItems
+            .map((item, idx) => ({ item, idx }))
+            .filter(({ item }) => {
+              if (examState.reviewFilter === 'review') return item.status !== 'correct';
+              if (examState.reviewFilter === 'correct') return item.status === 'correct';
+              return true;
+            });
+          const reviewSnippet = (raw) => {
+            const cleaned = String(raw || '')
+              .replace(/```[\s\S]*?```/g, ' [code] ')
+              .replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, ' [math] ')
+              .replace(/[*_`>#]/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            return cleaned.length > 105 ? cleaned.slice(0, 102) + '…' : cleaned;
+          };
+          return `
+            <div class="sm-exam-rev-toolbar">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 class="sm-exam-h3 serif-display" style="margin:0;">${esc(t(SM, 'Per-Question Review', 'Xem Lại Từng Câu'))}</h3>
+                <div class="sm-exam-pills">
+                  <button type="button" class="sm-exam-pill ${examState.reviewFilter === 'all' ? 'active' : ''}" data-rev-filter="all">${esc(t(SM, 'All', 'Tất cả'))} (${allItems.length})</button>
+                  <button type="button" class="sm-exam-pill ${examState.reviewFilter === 'review' ? 'active' : ''}" data-rev-filter="review">${esc(t(SM, 'Needs Review', 'Cần ôn'))} (${reviewNeedCnt})</button>
+                  <button type="button" class="sm-exam-pill ${examState.reviewFilter === 'correct' ? 'active' : ''}" data-rev-filter="correct">${esc(t(SM, 'Correct', 'Đúng'))} (${reviewOkCnt})</button>
                 </div>
-                <div style="font-weight:600;margin-bottom:4px;">${examRich(SM, item.q.prompt)}</div>
-                <div class="sm-exam-muted"><strong>${esc(t(SM, 'Your answer:', 'Bài làm:'))}</strong> ${examRich(SM, item.userDisplay)}</div>
-                <div class="sm-exam-muted"><strong>${esc(t(SM, 'Expected:', 'Đáp án chuẩn:'))}</strong> ${examRich(SM, expectedText)}</div>
-                ${item.q.explanation ? `<div class="sm-exam-muted" style="margin-top:4px;"><strong>${esc(t(SM, 'Explanation:', 'Giải thích:'))}</strong> ${examRich(SM, item.q.explanation)}</div>` : ''}
-                ${item.rubricResults ? `
-                  <div style="margin-top:7px;padding:7px 9px;background:#F2E7D9;border-radius:8px;font-size:11.5px;">
-                    <strong>${esc(t(SM, 'Rubric Breakdown:', 'Chi tiết tiêu chí:'))}</strong>
-                    ${item.rubricResults.map(r => `
-                      <div style="display:flex;justify-content:space-between;color:${r.met ? '#2E7D4F' : '#825D42'};">
-                        <span>${r.met ? '✓' : '○'} ${examRich(SM, r.label)}</span>
-                        <strong>${r.earned}/${r.weight}%</strong>
-                      </div>
-                    `).join('')}
-                  </div>
-                ` : ''}
               </div>
-            `;
-          }).join('')}
-        </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="sm-exam-pill" id="sm-exam-rev-expand-all">${esc(t(SM, 'Expand all', 'Mở tất cả'))}</button>
+                <button type="button" class="sm-exam-pill" id="sm-exam-rev-collapse-all">${esc(t(SM, 'Collapse all', 'Thu gọn'))}</button>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${visibleItems.length ? visibleItems.map(({ item, idx }) => {
+                const isOpen = !!examState.expandedReviewIds[item.q.id];
+                const badgeCls = item.status === 'correct' ? 'sage' : (item.status === 'partial' || item.status === 'dont-know' ? 'amber' : 'rust');
+                const badgeText = item.status === 'correct'
+                  ? t(SM, 'Correct', 'Đúng')
+                  : item.status === 'partial'
+                    ? t(SM, 'Partial (' + Math.round(item.earnedRatio * 100) + '%)', 'Đúng một phần (' + Math.round(item.earnedRatio * 100) + '%)')
+                    : item.status === 'dont-know'
+                      ? t(SM, "Don't know", 'Không biết')
+                      : t(SM, 'Needs Review', 'Sai / Cần ôn');
+                const expectedText = item.q.multiTf
+                  ? (item.q.statements || []).map((_, sIdx) => {
+                      const p = (item.q.correctParts || [])[sIdx] || '';
+                      return String.fromCharCode(97 + sIdx) + ') ' + (/^t/i.test(p) ? t(SM, 'True', 'Đúng') : t(SM, 'False', 'Sai'));
+                    }).join(' · ')
+                  : (item.q.options && typeof item.q.correctIndex === 'number' && item.q.correctIndex >= 0)
+                    ? item.q.options[item.q.correctIndex]
+                    : item.q.modelAnswer;
+                const pickedIdx = typeof item.userIndex === 'number' ? item.userIndex : -1;
+                const pickedParts = Array.isArray(item.userParts) ? item.userParts : [];
+                let breakdownHtml = '';
+                if (item.q.multiTf && Array.isArray(item.q.statements)) {
+                  breakdownHtml = `
+                    <div class="lm-mtf-list">
+                      ${item.q.statements.map((stmt, sIdx) => {
+                        const expVal = (item.q.correctParts || [])[sIdx] || '';
+                        const usrVal = pickedParts[sIdx] || '';
+                        const expLbl = /^t/i.test(expVal) ? t(SM, 'True', 'Đúng') : t(SM, 'False', 'Sai');
+                        const usrLbl = usrVal === 'true' ? t(SM, 'True', 'Đúng') : usrVal === 'false' ? t(SM, 'False', 'Sai') : t(SM, 'Skipped', 'Chưa chọn');
+                        const rowRight = usrVal && usrVal === expVal;
+                        const rowCls = item.status === 'dont-know' || !usrVal ? '' : (rowRight ? 'is-right' : 'is-wrong');
+                        return `
+                          <div class="sm-exam-rev-opt ${rowCls}" style="align-items:flex-start;">
+                            <div style="flex:1;min-width:0;">
+                              <strong style="color:#C4581A;">${String.fromCharCode(97 + sIdx)})</strong>
+                              <span>${examRich(SM, stmt)}</span>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+                              <span class="sm-exam-pill sage">${ICONS.check} ${esc(expLbl)}</span>
+                              ${item.status !== 'dont-know' && usrVal && !rowRight ? `<span class="sm-exam-pill rust">${ICONS.x} ${esc(t(SM, 'You:', 'Chọn:'))} ${esc(usrLbl)}</span>` : ''}
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  `;
+                } else if ((item.q.type === 'MCQ' || item.q.type === 'True/False') && Array.isArray(item.q.options) && item.q.options.length) {
+                  breakdownHtml = `
+                    <div class="sm-exam-rev-opts">
+                      ${item.q.options.map((opt, oIdx) => {
+                        const isRightOpt = oIdx === item.q.correctIndex;
+                        const isPickedOpt = item.status !== 'dont-know' && oIdx === pickedIdx;
+                        const optCls = isRightOpt ? 'is-right' : (isPickedOpt ? 'is-wrong' : '');
+                        return `
+                          <div class="sm-exam-rev-opt ${optCls}">
+                            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                              <strong style="flex-shrink:0;">${String.fromCharCode(65 + oIdx)}.</strong>
+                              <div style="min-width:0;flex:1;">${examRich(SM, opt)}</div>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                              ${isRightOpt ? `<span class="sm-exam-pill sage">${ICONS.check} ${esc(t(SM, 'Correct', 'Đáp án đúng'))}</span>` : ''}
+                              ${isPickedOpt && !isRightOpt ? `<span class="sm-exam-pill rust">${ICONS.x} ${esc(t(SM, 'Your pick', 'Bạn chọn'))}</span>` : ''}
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  `;
+                } else {
+                  const ansCls = item.status === 'correct' ? 'is-right' : (item.status === 'dont-know' ? '' : 'is-wrong');
+                  breakdownHtml = `
+                    <div class="sm-exam-rev-grid">
+                      ${item.status !== 'dont-know' ? `
+                        <div class="sm-exam-rev-box ${ansCls}">
+                          <div style="font-weight:700;margin-bottom:3px;">${esc(t(SM, 'Your answer', 'Bài làm'))}</div>
+                          <div>${examRich(SM, item.userDisplay)}</div>
+                        </div>
+                      ` : ''}
+                      ${expectedText ? `
+                        <div class="sm-exam-rev-box is-right">
+                          <div style="font-weight:700;margin-bottom:3px;">${esc(t(SM, 'Expected answer', 'Đáp án chuẩn'))}</div>
+                          <div>${examRich(SM, expectedText)}</div>
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                }
+                return `
+                  <div class="sm-exam-rev-item">
+                    <button type="button" class="sm-exam-rev-head" data-rev-toggle="${esc(item.q.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+                      <div class="sm-exam-rev-head-main">
+                        <strong>Q${idx + 1}.</strong>
+                        <span class="sm-exam-pill ${badgeCls}">${esc(badgeText)}</span>
+                        <span class="sm-exam-pill">${esc(examTypeLabel(SM, item.q.type))}</span>
+                        ${item.disputed ? `<span class="sm-exam-pill rust">${ICONS.flag} ${esc(t(SM, 'Disputed', 'Đã khiếu nại'))}</span>` : ''}
+                        <span class="sm-exam-rev-snippet">${esc(reviewSnippet(item.q.prompt))}</span>
+                      </div>
+                      <span style="font-size:12px;color:#825D42;flex-shrink:0;">${isOpen ? '▾' : '▸'}</span>
+                    </button>
+                    ${isOpen ? `
+                      <div class="sm-exam-rev-body">
+                        <div style="font-weight:600;color:#492510;">${examRich(SM, item.q.prompt)}</div>
+                        ${breakdownHtml}
+                        ${item.rubricResults ? `
+                          <div style="padding:8px 10px;background:#F2E7D9;border-radius:8px;font-size:11.5px;">
+                            <strong>${esc(t(SM, 'Rubric Breakdown:', 'Chi tiết tiêu chí:'))}</strong>
+                            ${item.rubricResults.map(r => `
+                              <div style="display:flex;justify-content:space-between;color:${r.met ? '#2E7D4F' : '#825D42'};">
+                                <span>${r.met ? '✓' : '○'} ${examRich(SM, r.label)}</span>
+                                <strong>${r.earned}/${r.weight}%</strong>
+                              </div>
+                            `).join('')}
+                          </div>
+                        ` : ''}
+                        ${item.q.explanation ? `
+                          <div class="sm-exam-rev-explain">
+                            <strong>${esc(t(SM, 'Explanation:', 'Giải thích:'))}</strong> ${examRich(SM, item.q.explanation)}
+                          </div>
+                        ` : ''}
+                        <div class="sm-exam-rev-foot">
+                          <button type="button" class="sm-exam-pill" data-open-source="${esc(item.q.id)}">${ICONS.fileText} ${esc(t(SM, 'Source', 'Nguồn'))}</button>
+                          <button type="button" class="sm-exam-pill" data-open-dispute="${esc(item.q.id)}">${ICONS.flag} ${esc(t(SM, 'Dispute', 'Khiếu nại'))}</button>
+                        </div>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('') : `
+                <div class="sm-exam-muted" style="text-align:center;padding:14px 8px;">${esc(t(SM, 'No questions in this filter.', 'Không có câu hỏi nào trong mục lọc này.'))}</div>
+              `}
+            </div>
+          `;
+        })()}
       </div>
 
       ${examState.history.length > 1 ? `
@@ -18501,7 +19231,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             <h3 class="sm-exam-h3 serif-display" style="margin:0;">${esc(t(SM, 'Dispute / Report Grade', 'Khiếu Nại / Báo Lỗi Chấm Điểm'))}</h3>
             <button type="button" class="sm-exam-pill" id="sm-exam-modal-close">${ICONS.x}</button>
           </div>
-          <p class="sm-exam-muted" style="margin:0 0 10px 0;">${esc(item.q.prompt)}</p>
+          <div class="sm-exam-muted" style="margin:0 0 10px 0;">${examRich(SM, item.q.prompt)}</div>
           <span class="sm-exam-label">${esc(t(SM, 'Reason', 'Lý do'))}</span>
           <select class="sm-exam-select" id="sm-exam-dispute-reason" style="margin-bottom:10px;">
             <option value="Equivalent phrasing / synonym">${esc(t(SM, 'Equivalent phrasing / synonym', 'Diễn đạt tương đương / từ đồng nghĩa'))}</option>
@@ -18743,14 +19473,153 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         });
       }
 
-      const photoBtn = container.querySelector('#sm-exam-photo-toggle');
-      if (photoBtn) {
-        photoBtn.addEventListener('click', () => {
+      const previewBtn = container.querySelector('#sm-exam-preview-toggle');
+      if (previewBtn) {
+        previewBtn.addEventListener('click', () => {
           const a = ensureAns();
-          a.handwrittenPhoto = !a.handwrittenPhoto;
-          if (a.handwrittenPhoto) {
-            a.ocrText = 'Exposed steel frame + Dessau glass curtain wall demonstrates truth to materials and modular workshop craft.';
+          a.previewMd = !a.previewMd;
+          rerenderSelf();
+        });
+      }
+
+      const ocrEdit = container.querySelector('#sm-exam-ocr-edit');
+      if (ocrEdit) {
+        ocrEdit.addEventListener('input', e => {
+          ensureAns().ocrText = e.target.value;
+        });
+      }
+
+      const ocrMergeBtn = container.querySelector('#sm-exam-ocr-merge');
+      if (ocrMergeBtn) {
+        ocrMergeBtn.addEventListener('click', () => {
+          const a = ensureAns();
+          const txt = String(a.ocrText || '').trim();
+          if (txt) {
+            a.value = a.value && String(a.value).trim() ? String(a.value).trimEnd() + '\n\n' + txt : txt;
+            a.ocrText = '';
+            rerenderSelf();
           }
+        });
+      }
+
+      const photoPick = container.querySelector('#sm-exam-photo-pick');
+      const photoInput = container.querySelector('#sm-exam-photo-input');
+      if (photoPick && photoInput) {
+        photoPick.addEventListener('click', () => photoInput.click());
+        photoInput.addEventListener('change', async e => {
+          const file = e.target.files && e.target.files[0];
+          photoInput.value = '';
+          if (!file) return;
+          if (file.size > 8 * 1024 * 1024) {
+            if (SM && SM.notify) SM.notify(t(SM, 'Photo is too large (max 8 MB).', 'Ảnh quá lớn (tối đa 8 MB).'), 'error');
+            return;
+          }
+          const a = ensureAns();
+          if (a.photoPreviewUrl) { try { URL.revokeObjectURL(a.photoPreviewUrl); } catch (_) {} }
+          a.handwrittenPhoto = true;
+          a.photoName = file.name;
+          a.photoPreviewUrl = URL.createObjectURL(file);
+          a.ocrText = '';
+          a.ocrError = '';
+          if (window.SMApi && window.SMApi.live && ex._attemptId && q._qid) {
+            a.ocrLoading = true;
+            rerenderSelf();
+            try {
+              const res = await window.SMApi.uploadExamPhoto(ex._attemptId, q._qid, file);
+              a.ocrLoading = false;
+              a.ocrText = (res && res.text) ? String(res.text) : '';
+              if (!a.ocrText) {
+                a.ocrError = t(SM, 'No readable text detected in photo; you can type your answer directly above.', 'Không đọc được chữ rõ từ ảnh; bạn có thể nhập trực tiếp vào ô bên trên.');
+              }
+            } catch (err) {
+              a.ocrLoading = false;
+              a.ocrError = (err && err.message) || t(SM, 'Could not read text from photo.', 'Không thể đọc chữ từ ảnh.');
+            }
+            rerenderSelf();
+          } else {
+            a.ocrLoading = false;
+            a.ocrText = t(SM, 'Offline preview (' + file.name + '): edit your answer text here or above.', 'Xem trước offline (' + file.name + '): nhập hoặc sửa nội dung bài làm tại đây.');
+            rerenderSelf();
+          }
+        });
+      }
+
+      const photoClearBtn = container.querySelector('#sm-exam-photo-clear');
+      if (photoClearBtn) {
+        photoClearBtn.addEventListener('click', () => {
+          const a = ensureAns();
+          if (a.photoPreviewUrl) { try { URL.revokeObjectURL(a.photoPreviewUrl); } catch (_) {} }
+          a.handwrittenPhoto = false;
+          a.photoName = '';
+          a.photoPreviewUrl = '';
+          a.ocrText = '';
+          a.ocrError = '';
+          a.ocrLoading = false;
+          rerenderSelf();
+        });
+      }
+
+      const codePick = container.querySelector('#sm-exam-code-pick');
+      const codeInput = container.querySelector('#sm-exam-code-input');
+      if (codePick && codeInput) {
+        codePick.addEventListener('click', () => codeInput.click());
+        codeInput.addEventListener('change', async e => {
+          const file = e.target.files && e.target.files[0];
+          codeInput.value = '';
+          if (!file) return;
+          if (file.size > 8 * 1024 * 1024) {
+            if (SM && SM.notify) SM.notify(t(SM, 'File is too large (max 8 MB).', 'File quá lớn (tối đa 8 MB).'), 'error');
+            return;
+          }
+          const extMatch = file.name.toLowerCase().match(/\.([a-z0-9]+)$/);
+          const ext = extMatch ? extMatch[1] : '';
+          const docExts = new Set(['pdf', 'docx', 'pptx', 'odt', 'odp', 'xlsx', 'csv', 'ipynb']);
+          const a = ensureAns();
+          let extracted = '';
+          if (window.SMApi && window.SMApi.live && ex._attemptId && q._qid) {
+            a.fileLoading = true;
+            rerenderSelf();
+            try {
+              const res = await window.SMApi.uploadExamFile(ex._attemptId, q._qid, file);
+              extracted = (res && res.text) ? String(res.text).trim() : '';
+            } catch (err) {
+              a.fileLoading = false;
+              rerenderSelf();
+              if (SM && SM.notify) SM.notify((err && err.message) || t(SM, 'Could not read this file.', 'Không thể đọc file này.'), 'error');
+              return;
+            }
+            a.fileLoading = false;
+          } else {
+            if (docExts.has(ext)) {
+              if (SM && SM.notify) SM.notify(t(SM, 'Document parsing (PDF/DOCX/PPTX) requires connecting to the backend.', 'Đọc file PDF/DOCX/PPTX cần kết nối máy chủ.'), 'error');
+              return;
+            }
+            const raw = await file.text();
+            if (raw.indexOf('\u0000') >= 0) {
+              if (SM && SM.notify) SM.notify(t(SM, 'Binary files without document parser are not supported.', 'Không hỗ trợ file nhị phân định dạng này.'), 'error');
+              return;
+            }
+            const langMap = {
+              py: 'python', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', c: 'c', h: 'cpp', hpp: 'cpp',
+              js: 'javascript', ts: 'typescript', tsx: 'tsx', jsx: 'jsx', java: 'java',
+              cs: 'csharp', go: 'go', rs: 'rust', kt: 'kotlin', php: 'php', rb: 'ruby',
+              sh: 'bash', sql: 'sql', html: 'html', css: 'css', json: 'json', yaml: 'yaml', yml: 'yaml'
+            };
+            const lang = langMap[ext] || '';
+            const isPlain = ext === 'md' || ext === 'markdown' || ext === 'txt' || ext === 'log';
+            extracted = (!isPlain && lang)
+              ? ('**' + file.name + '**\n```' + lang + '\n' + raw.replace(/\r\n/g, '\n').trimEnd() + '\n```')
+              : raw.trim();
+          }
+          if (!extracted) {
+            rerenderSelf();
+            if (SM && SM.notify) SM.notify(t(SM, 'No readable text found in ' + file.name + '.', 'Không tìm thấy nội dung chữ trong ' + file.name + '.'), 'error');
+            return;
+          }
+          a.value = a.value && String(a.value).trim() ? String(a.value).trimEnd() + '\n\n' + extracted : extracted;
+          if (!Array.isArray(a.attachedFiles)) a.attachedFiles = [];
+          if (!a.attachedFiles.some(x => x.name === file.name)) a.attachedFiles.push({ name: file.name });
+          if (SM && SM.notify) SM.notify(t(SM, 'Inserted content from ' + file.name + ' into your answer.', 'Đã chèn nội dung từ ' + file.name + ' vào bài làm.'), 'success');
           rerenderSelf();
         });
       }
@@ -18802,7 +19671,56 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       }
     }
 
+    // Copy-code buttons inside Exam questions & review cards
+    container.querySelectorAll('[data-action="copy-code"]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const wrap = btn.closest('.lm-code-wrap');
+        const codeEl = wrap ? wrap.querySelector('pre code') : null;
+        if (codeEl && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(codeEl.textContent || '').then(() => {
+            const prev = btn.textContent;
+            btn.textContent = t(SM, 'Copied!', 'Đã chép!');
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          }).catch(() => {});
+        }
+      });
+    });
+
     // Results listeners
+    container.querySelectorAll('[data-rev-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        examState.reviewFilter = btn.getAttribute('data-rev-filter') || 'all';
+        rerenderSelf();
+      });
+    });
+
+    container.querySelectorAll('[data-rev-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const qid = btn.getAttribute('data-rev-toggle');
+        if (!examState.expandedReviewIds) examState.expandedReviewIds = {};
+        examState.expandedReviewIds[qid] = !examState.expandedReviewIds[qid];
+        rerenderSelf();
+      });
+    });
+
+    const revExpandAll = container.querySelector('#sm-exam-rev-expand-all');
+    if (revExpandAll && examState.latestResult) {
+      revExpandAll.addEventListener('click', () => {
+        examState.expandedReviewIds = {};
+        (examState.latestResult.reviewed || []).forEach(it => { examState.expandedReviewIds[it.q.id] = true; });
+        rerenderSelf();
+      });
+    }
+
+    const revCollapseAll = container.querySelector('#sm-exam-rev-collapse-all');
+    if (revCollapseAll) {
+      revCollapseAll.addEventListener('click', () => {
+        examState.expandedReviewIds = {};
+        rerenderSelf();
+      });
+    }
+
     container.querySelectorAll('[data-felt]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (examState.latestResult) {

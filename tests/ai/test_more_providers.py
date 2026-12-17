@@ -118,6 +118,23 @@ def test_github_models_reads_the_catalog_and_picks_the_strongest(monkeypatch) ->
     assert seen[-1][0] == "https://models.github.ai/inference/chat/completions"
 
 
+def test_fix_json_escapes_preserves_latex_and_valid_escapes() -> None:
+    from src.ai.llm import _fix_json_escapes
+    from src.models.schemas import QuizGameBatch
+
+    raw_bad = (
+        r'{"questions": [{"type": "multiple_choice", '
+        r'"text": "Line 1\nCompute $\text{weight} \times \frac{1}{2} + \det(A) \beta$:", '
+        r'"options": ["A", "B", "C", "D"], "correct_answer": "A", '
+        r'"explanation": "\\text{already escaped}\t and real tab"}]}'
+    )
+    fixed = _fix_json_escapes(raw_bad)
+    parsed = QuizGameBatch.model_validate_json(fixed)
+    q = parsed.questions[0]
+    assert q.text == "Line 1\nCompute $\\text{weight} \\times \\frac{1}{2} + \\det(A) \\beta$:"
+    assert q.explanation == "\\text{already escaped}\t and real tab"
+
+
 def test_github_uses_known_models_when_the_catalog_is_unreadable(monkeypatch) -> None:
     """On 2026-11-23 the catalog URL answered a plain "OK" instead of JSON."""
     openai_compat.reset_picks()

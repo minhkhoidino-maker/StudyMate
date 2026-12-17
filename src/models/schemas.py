@@ -922,7 +922,7 @@ class ExamAiDraft(Schema):  # v2.25: AI-authored Exam question (MC / TF / Short 
     text: str = Field(min_length=8, max_length=1200)
     options: list[str] = []
     correct_answer: str = Field(min_length=1, max_length=2500)
-    explanation: str = Field("", max_length=800)
+    explanation: str = Field("", max_length=1400)
     topic: str = Field("", max_length=120)
     asset_id: int | None = None
     rubric: list["RubricCriterion"] = []
@@ -1390,6 +1390,7 @@ class QuestionPublic(Schema):  # a question while taking an exam: NO answer, NO 
     text: str
     options: list[str] = []
     topic: str = ""
+    rubric: list["RubricCriterion"] = []
 
 
 class QuestionUpdate(Schema):  # EXM-04
@@ -2897,6 +2898,23 @@ class BookChapterPlan(Schema):  # v2.22: AI chapter grouping for uploaded docume
 
 class BookOutlinePlan(Schema):  # v2.22: AI 2-step document-to-whiteboard chapter plan (internal)
     chapters: list[BookChapterPlan] = Field(min_length=1, max_length=8)
+
+
+class BookAiBuildRequest(Schema):  # v2.28: POST /books/{id}/ai-build optional mode & prompt
+    mode: Literal["rebuild", "append"] = "rebuild"
+    instruction: str = Field("", max_length=2000)
+
+
+class BookSupplementCard(Schema):  # v2.28: internal AI supplement card draft
+    title: str = Field(min_length=1, max_length=200)
+    format: Literal["text", "flashcard", "quiz"] = "text"
+    markdown: str = Field("", max_length=20_000)
+    cards: list[FlashCard] = Field(default_factory=list, max_length=30)
+    items: list[QuizAssetItem] = Field(default_factory=list, max_length=30)
+
+
+class BookSupplementBatch(Schema):  # v2.28: internal AI supplement batch output
+    cards: list[BookSupplementCard] = Field(min_length=1, max_length=6)
 
 
 class BookUpload(Schema):  # v2.4: POST /books/upload and POST /books/from-course

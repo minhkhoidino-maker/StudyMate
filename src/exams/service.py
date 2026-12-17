@@ -12,6 +12,7 @@ Every attempt keeps its own copy of the questions, so later edits never change a
 import math
 import random
 import re
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMError, get_llm, load_prompt
+from src.books import parsing
 from src.books.assets import asset_text, get_asset_for
 from src.books.files import looks_like_image
 from src.core.config import get_settings
@@ -1114,6 +1116,36 @@ def check_answer(db: Session, user: UserRow, attempt_id: int, body: AnswerSubmit
 
 PHOTO_TYPES = {"image/png", "image/jpeg", "image/webp"}
 MAX_PHOTO_MB = 8
+MAX_FILE_ANSWER_CHARS = 7500
+_DOC_ANSWER_TYPES = {"pdf", "docx", "pptx", "odt", "odp", "xlsx", "csv", "ipynb"}
+_PLAIN_ANSWER_TYPES = {"txt", "md", "markdown", "log", "tex"}
+_CODE_ANSWER_LANGS = {
+    "py": "python",
+    "cpp": "cpp",
+    "cc": "cpp",
+    "cxx": "cpp",
+    "c": "c",
+    "h": "cpp",
+    "hpp": "cpp",
+    "js": "javascript",
+    "ts": "typescript",
+    "tsx": "tsx",
+    "jsx": "jsx",
+    "java": "java",
+    "cs": "csharp",
+    "go": "go",
+    "rs": "rust",
+    "kt": "kotlin",
+    "php": "php",
+    "rb": "ruby",
+    "sh": "bash",
+    "sql": "sql",
+    "html": "html",
+    "css": "css",
+    "json": "json",
+    "yaml": "yaml",
+    "yml": "yaml",
+}
 
 
 def read_answer_photo(
@@ -1127,17 +1159,73 @@ def read_answer_photo(
         raise AppError("NOT_FOUND", "Question not found", 404)
     if question.type != QuestionType.essay:
         raise AppError("VALIDATION_ERROR", "Photos are for essay questions", 422)
-    if mime_type not in PHOTO_TYPES or not looks_like_image(data):
+    clean_mime = "image/jpeg" if mime_type == "image/jpg" else mime_type
+    if clean_mime not in PHOTO_TYPES or not looks_like_image(data):
         raise AppError("UNSUPPORTED_FILE", "Use a PNG, JPG or WEBP photo", 415)
     if len(data) > MAX_PHOTO_MB * 1024 * 1024:
         raise AppError("FILE_TOO_LARGE", f"Photos up to {MAX_PHOTO_MB} MB", 413)
     try:
         reader = get_llm(vision=True)  # Gemini, then the hard tier when configured (LIB-15)
-        return reader.read_image(load_prompt("read_handwriting"), data, mime_type, OcrResult)
+        return reader.read_image(load_prompt("read_handwriting"), data, clean_mime, OcrResult)
     except LLMError as exc:
         raise AppError(
             "AI_UNAVAILABLE", "Reading a photo needs the AI; type the answer", 503
         ) from exc
+
+
+def read_answer_file(
+    db: Session, user: UserRow, attempt_id: int, question_id: int, data: bytes, filename: str
+) -> OcrResult:
+    """Extract editable text/code from an uploaded essay answer file; saves nothing."""
+    attempt = _open_attempt(db, user, attempt_id)
+    question = next((q for q in _asked_questions(db, attempt) if q.id == question_id), None)
+    if question is None:
+        raise AppError("NOT_FOUND", "Question not found", 404)
+    if question.type != QuestionType.essay:
+        raise AppError("VALIDATION_ERROR", "File uploads are for essay questions", 422)
+    if len(data) > MAX_PHOTO_MB * 1024 * 1024:
+        raise AppError("FILE_TOO_LARGE", f"Files up to {MAX_PHOTO_MB} MB", 413)
+
+    safe_name = Path(filename or "").name or "answer.txt"
+    ext = Path(safe_name).suffix.lower().lstrip(".")
+    supported = _DOC_ANSWER_TYPES | _PLAIN_ANSWER_TYPES | set(_CODE_ANSWER_LANGS)
+    if ext not in supported:
+        raise AppError("UNSUPPORTED_FILE", f"Unsupported answer file type: .{ext or '?'}", 415)
+
+    text = ""
+    if ext in _DOC_ANSWER_TYPES:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir) / safe_name
+            tmp_path.write_bytes(data)
+            try:
+                if ext == "ipynb":
+                    lang, cells = parsing.notebook_cells(tmp_path)
+                    blocks = [
+                        f"```{lang}\n{src}\n```" if kind == "code" else src
+                        for kind, src in cells
+                    ]
+                    text = "\n\n".join(blocks)
+                else:
+                    pages = parsing.extract_pages(tmp_path, ext)
+                    text = "\n\n".join(p.strip() for p in pages if p and p.strip())
+            except Exception as exc:
+                raise AppError("UNSUPPORTED_FILE", f"Could not read .{ext} file", 415) from exc
+    else:
+        if b"\x00" in data:
+            raise AppError("UNSUPPORTED_FILE", "Binary content is not allowed in text files", 415)
+        raw = data.decode("utf-8", errors="replace").replace("\r\n", "\n").strip()
+        lang = _CODE_ANSWER_LANGS.get(ext)
+        if lang and raw:
+            text = f"**{safe_name}**\n```{lang}\n{raw}\n```"
+        else:
+            text = raw
+
+    text = text.strip()
+    if len(text) > MAX_FILE_ANSWER_CHARS:
+        text = text[:MAX_FILE_ANSWER_CHARS].rstrip()
+        if text.count("```") % 2 == 1:
+            text += "\n```"
+    return OcrResult(text=text, confidence=1.0 if text else 0.0)
 
 
 def submit_attempt(db: Session, user: UserRow, attempt_id: int) -> AttemptResult:

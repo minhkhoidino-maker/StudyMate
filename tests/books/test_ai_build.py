@@ -203,3 +203,89 @@ def test_rebuild_empty_book_and_rewrite_single_card(signed_in: TestClient) -> No
         db.commit()
     assert signed_in.post(f"{API}/books/{book_id}/ai-build").status_code == 503
     assert signed_in.post(f"{API}/assets/{first['id']}/ai-rewrite").status_code == 503
+
+
+def test_ai_build_append_with_file_keeps_existing_and_places_below(signed_in: TestClient) -> None:
+    up = _upload(signed_in, "algebra.md", DOC_MD, mode="new_book", ai_build="true").json()
+    book_id = up["book"]["id"]
+    before_assets = signed_in.get(f"{API}/books/{book_id}/assets").json()
+    before_ids = {a["id"] for a in before_assets}
+    before_board = signed_in.get(f"{API}/books/{book_id}").json().get("board") or {}
+    before_pos = before_board.get("positions") or {}
+    max_bottom = max(
+        float(before_pos[str(a["id"])]["y"]) + float(before_pos[str(a["id"])]["h"])
+        for a in before_assets
+        if str(a["id"]) in before_pos
+    )
+
+    sup = signed_in.post(
+        f"{API}/books/{book_id}/ai-build",
+        json={"mode": "append", "instruction": "Bổ sung bài tập chương 2"},
+    )
+    assert sup.status_code == 201, sup.text
+    added = sup.json()
+    assert len(added) >= 1
+    assert added[0]["created_by"] == "ai_chat"
+
+    after_assets = signed_in.get(f"{API}/books/{book_id}/assets").json()
+    assert len(after_assets) == len(before_assets) + len(added)
+    assert before_ids.issubset({a["id"] for a in after_assets})
+
+    after_board = signed_in.get(f"{API}/books/{book_id}").json().get("board") or {}
+    after_pos = after_board.get("positions") or {}
+    for new_card in added:
+        pos = after_pos.get(str(new_card["id"]))
+        assert pos is not None
+        assert float(pos["y"]) >= max_bottom
+
+
+def test_ai_build_append_manual_book_without_file(signed_in: TestClient) -> None:
+    book = signed_in.post(f"{API}/books", json={"name": "Sổ ghi chú thủ công"}).json()
+    book_id = book["id"]
+
+    # Completely empty manual book + empty prompt -> 422
+    empty_res = signed_in.post(
+        f"{API}/books/{book_id}/ai-build",
+        json={"mode": "append", "instruction": ""},
+    )
+    assert empty_res.status_code == 422
+
+    # Add a manual card (no uploaded file), then supplement with empty prompt -> 201
+    manual = signed_in.post(
+        f"{API}/books/{book_id}/assets",
+        json={
+            "title": "Định nghĩa đạo hàm",
+            "content": {"format": "text", "markdown": "f'(x) = lim (f(x+h)-f(x))/h"},
+        },
+    ).json()
+
+    sup = signed_in.post(
+        f"{API}/books/{book_id}/ai-build",
+        json={"mode": "append", "instruction": ""},
+    )
+    assert sup.status_code == 201, sup.text
+    added = sup.json()
+    assert len(added) >= 1
+
+    # Prompting for flashcards also creates valid flashcard asset without touching manual card
+    fc_res = signed_in.post(
+        f"{API}/books/{book_id}/ai-build",
+        json={"mode": "append", "instruction": "Bổ sung flashcard công thức đạo hàm"},
+    )
+    assert fc_res.status_code == 201, fc_res.text
+    assert fc_res.json()[0]["format"] == "flashcard"
+
+    assets = signed_in.get(f"{API}/books/{book_id}/assets").json()
+    assert any(a["id"] == manual["id"] for a in assets)
+
+    with Session(engine) as db:
+        user = db.query(UserRow).one()
+        user.ai_enabled = False
+        db.commit()
+    assert (
+        signed_in.post(
+            f"{API}/books/{book_id}/ai-build",
+            json={"mode": "append", "instruction": "Thêm ví dụ"},
+        ).status_code
+        == 503
+    )

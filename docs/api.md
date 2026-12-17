@@ -176,7 +176,7 @@ the levels blended with `user_rating` (A10; a new rating blends at once) and `ef
 | POST | /assets/{id}/ai-notes/{note_id}/accept | → Asset: the AI-column note moves into a Text box's content as a new version (`changed_by` ai); other formats → `422 VALIDATION_ERROR`; unknown note → `404` | AST (WP04) | ✅ |
 | POST | /assets/{id}/expand | → Asset 201: expand a thin note or slide into a new `[AI]` Text card linked to the original (`related`, `"expands"`), keeping the original untouched. Empty note → `422`; AI off or failing → `503 AI_UNAVAILABLE` | AST | ✅ |
 | POST | /assets/{id}/ai-rewrite | → Asset: re-run Step 2 AI formatting & slide enrichment on one chapter card from its source file pages (e.g. to retry after a background error). AI off or failing → `503 AI_UNAVAILABLE` | AST | ✅ |
-| POST | /books/{id}/ai-build | → list[Asset] 201: build or rebuild a Book's whiteboard chapters from its stored document file using 2-step AI (outline now, chapter formatting/enrichment in background). No document file → `422`; AI off or failing → `503 AI_UNAVAILABLE` | AST | ✅ |
+| POST | /books/{id}/ai-build | `BookAiBuildRequest?` (`mode: "rebuild" \| "append"`, `instruction`) → list[Asset] 201: `rebuild` (default) rebuilds chapters from stored document file using 2-step AI; `append` supplements the whiteboard with complementary AI cards without trashing existing cards (works with file and/or existing notes/prompt). Missing context → `422`; AI off or failing → `503 AI_UNAVAILABLE` | AST | ✅ |
 | GET | /books/{id}/links | → list[AssetLink] (arrows to trashed assets left out) | AST (WP04) | ✅ |
 | POST | /books/{id}/links | AssetLinkCreate → AssetLink 201: both assets in that Book else `404`; the same two assets and kind again updates the label | AST (WP04) | ✅ |
 | DELETE | /links/{id} | → 204 | AST (WP04) | ✅ |
@@ -327,6 +327,7 @@ session start no replan.
 | PUT | /attempts/{id}/answers | AnswerSubmit → AttemptPublic (autosave one answer and its `sure` mark; v2: `certainty` sure / not_sure / dont_know wins over `sure`, `time_ms` = time taken; "dont_know" is graded as wrong; `ANSWER_LOCKED` once checked) | EXM-06, EXM-07, EXM-19 | ✅ |
 | POST | /attempts/{id}/check | AnswerSubmit → AnswerFeedback (practice and survival: grades and locks one answer, returns the full question; the question becomes verified; survival closes itself at the third wrong answer) | EXM-16, EXM-23 | ✅ |
 | POST | /attempts/{id}/photo | multipart `question_id`, `file` (PNG/JPG/WEBP ≤ 8 MB) → OcrResult (an essay answer read from a photo, for the student to check; nothing saved; `UNSUPPORTED_FILE` 415, `FILE_TOO_LARGE` 413, `AI_UNAVAILABLE` 503) | EXM-25 | ✅ |
+| POST | /attempts/{id}/file | multipart `question_id`, `file` (.md/.pdf/.docx/.pptx/code ≤ 8 MB) → OcrResult (extracts text or fenced code for the student to edit in the essay box; nothing saved; `UNSUPPORTED_FILE` 415, `FILE_TOO_LARGE` 413) | EXM-24 | ✅ |
 | POST | /attempts/{id}/submit | – → AttemptResult (grades what is not graded yet; `attempt.reward` = coins paid) | EXM-08, PRG-06 | ✅ |
 | POST | /attempts/{id}/retry | – → Exam 201 (missed questions, shuffled) | EXM-11 | ✅ |
 | POST | /attempts/{id}/mistakes | WrongAnswersAsset → Asset 201: the wrong answers as a quiz or flash-card asset, in the Book most of them come from or `book_id`; nothing wrong → `409 EXAM_EMPTY` | WP08 | ✅ |
