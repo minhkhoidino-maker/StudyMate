@@ -1,7 +1,7 @@
 # Bàn giao của Khoa (cập nhật 2026-12-13)
 
 File này dành cho người làm tiếp phần việc của Khoa: Khoa ở một phiên Claude mới, hoặc Khôi trên máy và tài khoản khác.
-Đọc file này trước, rồi đọc các dòng LOGBOOK 218–228.
+Đọc file này trước, rồi đọc các dòng LOGBOOK 220–234.
 
 ## 1. Bắt đầu thế nào
 
