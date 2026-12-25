@@ -3,7 +3,7 @@ Contract: docs/api.md "Lectures"."""
 
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends
+from fastapi import APIRouter, Body, Depends
 from sqlalchemy.orm import Session
 
 from src.auth.deps import current_user, writable_user
@@ -22,6 +22,7 @@ from src.models.schemas import (
     LectureUnitUpdate,
     LectureUpdate,
     LectureView,
+    LessonAssetMove,
     LessonExplainRequest,
     LessonGenerateRequest,
     LessonUpdate,
@@ -34,16 +35,11 @@ router = APIRouter(tags=["lectures"])
 @router.post("/lectures", response_model=LectureView, status_code=201)
 def create_lecture(
     body: LectureCreate,
-    background_tasks: BackgroundTasks,
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
 ) -> LectureView:
     """Make an AI-structured lecture from Books of one Course (Lecture, A12)."""
-    view = service.create(db, user, body)
-    from src.practice.quiz import pregenerate_for_lecture
-
-    background_tasks.add_task(pregenerate_for_lecture, user.id, view.lecture.id)
-    return view
+    return service.create(db, user, body)
 
 
 @router.get("/lectures", response_model=list[Lecture])
@@ -152,8 +148,19 @@ def update_lesson(
     user: UserRow = Depends(writable_user),
     db: Session = Depends(get_db),
 ) -> LectureLesson:
-    """Mark a lesson done/todo, rename it, or move it to another group (A12, A15)."""
+    """Mark a lesson done/todo, rename it, reorder its cards, or move it to another group."""
     return service.update_lesson(db, user, lesson_id, body)
+
+
+@router.post("/lessons/{lesson_id}/move-asset", response_model=LectureView)
+def move_lesson_asset(
+    lesson_id: int,
+    body: LessonAssetMove,
+    user: UserRow = Depends(writable_user),
+    db: Session = Depends(get_db),
+) -> LectureView:
+    """Move a Book card from one lesson to another within the same lecture."""
+    return service.move_lesson_asset(db, user, lesson_id, body)
 
 
 @router.post("/lessons/{lesson_id}/generate", response_model=LectureLesson)

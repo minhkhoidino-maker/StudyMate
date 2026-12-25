@@ -351,3 +351,133 @@ def test_attach_study_file_card_and_download(signed_in: TestClient, client: Test
         ).status_code
         == 404
     )
+
+
+def test_asset_for_ai_preserves_card_type_structure() -> None:
+    from types import SimpleNamespace
+
+    from src.books.assets import asset_for_ai, asset_format
+
+    cmp_asset = SimpleNamespace(
+        title="BFS vs DFS",
+        content={
+            "format": "comparison",
+            "reference_panel": 0,
+            "panels": [
+                {"title": "BFS", "details": ["Queue"]},
+                {"title": "DFS", "details": ["Stack"]},
+            ],
+        },
+    )
+    assert asset_format(cmp_asset) == "comparison"
+    cmp_text = asset_for_ai(cmp_asset)
+    assert "[Comparison]" in cmp_text
+    assert "- Column: BFS [Reference]" in cmp_text
+    assert "- Column: DFS" in cmp_text
+
+    fc_asset = SimpleNamespace(
+        title="Terms",
+        content={"format": "flashcard", "cards": [{"front": "LIFO", "back": "Stack"}]},
+    )
+    assert asset_format(fc_asset) == "flashcard"
+    assert "[Flashcards]" in asset_for_ai(fc_asset)
+    assert "- Front: LIFO | Back: Stack" in asset_for_ai(fc_asset)
+
+    qz_asset = SimpleNamespace(
+        title="Quick Check",
+        content={"format": "quiz", "items": [{"question": "2+2?", "answer": "4"}]},
+    )
+    assert "[Practice Q&A]" in asset_for_ai(qz_asset)
+    assert "- Q: 2+2? | A: 4" in asset_for_ai(qz_asset)
+
+    img_asset = SimpleNamespace(
+        title="Diagram",
+        content={
+            "format": "image",
+            "image_type": "diagram",
+            "ocr_text": "Call stack",
+            "diagram_lines": ["main -> fact"],
+        },
+    )
+    img_text = asset_for_ai(img_asset)
+    assert "[Image / OCR (diagram)]" in img_text
+    assert "- main -> fact" in img_text
+
+    vid_asset = SimpleNamespace(
+        title="Video",
+        content={"format": "video", "url": "https://example.com/v"},
+    )
+    assert "[Video]" in asset_for_ai(vid_asset)
+    assert "URL: https://example.com/v" in asset_for_ai(vid_asset)
+
+    file_asset = SimpleNamespace(
+        title="Slides",
+        content={"format": "file", "filename": "w4.pdf", "description": "Recursion"},
+    )
+    file_text = asset_for_ai(file_asset)
+    assert "[Attached File]" in file_text
+    assert "Filename: w4.pdf" in file_text
+    assert "Description: Recursion" in file_text
+
+
+def test_is_ai_content_asset_excludes_reference_only_cards() -> None:
+    from types import SimpleNamespace
+
+    from src.books.assets import is_ai_content_asset
+
+    def _card(content: dict) -> SimpleNamespace:
+        return SimpleNamespace(content=content)
+
+    assert is_ai_content_asset(_card({"format": "text", "markdown": "Notes"})) is True
+    assert is_ai_content_asset(_card({"format": "text", "markdown": "   "})) is False
+    assert is_ai_content_asset(_card({"format": "video", "url": "https://x.com"})) is False
+    links = [{"url": "https://x.com", "title": "X"}]
+    assert is_ai_content_asset(_card({"format": "links", "links": links})) is False
+    assert is_ai_content_asset(_card({"format": "image", "ocr_text": ""})) is False
+    assert is_ai_content_asset(_card({"format": "image", "ocr_text": "Slide text"})) is True
+    assert is_ai_content_asset(_card({"format": "file", "filename": "a.pdf"})) is False
+    assert is_ai_content_asset(
+        _card({"format": "file", "filename": "a.pdf", "description": "Summary"})
+    ) is True
+
+
+def test_ensure_image_read_triggers_only_when_unread_with_file(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from src.books import assets as asset_mod
+    from src.books import ocr
+
+    calls: list[int] = []
+
+    def fake_read_asset(db, user, asset_id, only_new=False):
+        calls.append(asset_id)
+        return SimpleNamespace(
+            id=asset_id,
+            content={"format": "image", "file_id": 9, "ocr_text": "Read!", "read_by": "ai"},
+        )
+
+    monkeypatch.setattr(ocr, "read_asset", fake_read_asset)
+    db_stub = object()
+    user_stub = object()
+
+    # Skips already-read or missing file_id
+    asset_mod.ensure_image_read(
+        db_stub,
+        user_stub,
+        SimpleNamespace(id=1, content={"format": "image", "file_id": None}),
+    )
+    asset_mod.ensure_image_read(
+        db_stub,
+        user_stub,
+        SimpleNamespace(id=2, content={"format": "image", "file_id": 5, "ocr_text": "Done"}),
+    )
+    assert calls == []
+
+    # Reads unread image with file_id on demand
+    updated = asset_mod.ensure_image_read(
+        db_stub,
+        user_stub,
+        SimpleNamespace(id=3, content={"format": "image", "file_id": 9, "ocr_text": ""}),
+    )
+    assert calls == [3]
+    assert updated.content["ocr_text"] == "Read!"

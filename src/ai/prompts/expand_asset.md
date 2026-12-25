@@ -8,7 +8,7 @@ Rules:
 2. Faithfulness & Enrichment:
    - Keep all definitions, symbols, numbers, and claims faithful to the original slide/note — never contradict them.
    - Because lecture slides and brief notes often only list keywords or bullet fragments, flesh out each point into a clear explanation: give intuition, spell out steps/formulas (LaTeX `\[...\]` / `\(...\)`) or short code snippets when helpful, and include 1–2 concrete worked examples.
-   - Add a brief subsection or callout (`> **Kiến thức nền / Mở rộng (AI):** ...` or `> **Background / AI Note:** ...`) when you supply prerequisite context or extra explanation beyond what was explicitly written on the slide.
+   - Add a brief callout (`> **Bổ sung:** ...` in Vietnamese, or `> **Supplement:** ...` in English) when you supply prerequisite context or extra explanation beyond what was explicitly written on the slide.
 3. Formatting:
    - Use clean Markdown (`##` / `###` headings, bullet points, bold key terms, tables when comparing).
    - Output plain Markdown directly (no wrapping ```markdown fence, no meta commentary).

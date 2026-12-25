@@ -938,13 +938,21 @@ class ExamCreate(Schema):  # v1.1: EXM-01, EXM-02, EXM-15
     source_file_ids: list[int] = []  # Library files, or (v2.7) the three Book sources below
     source_book_ids: list[int] = Field(default_factory=list, max_length=50)  # v2.7
     source_asset_ids: list[int] = Field(default_factory=list, max_length=200)  # v2.7
+    source_lecture_id: int | None = None
+    source_unit_ids: list[int] = Field(default_factory=list, max_length=100)
+    source_lesson_ids: list[int] = Field(default_factory=list, max_length=300)
     whole_course: bool = False  # v2.7: every Book of `course_id`
     topic: str | None = Field(None, max_length=120)
     settings: ExamSettings = ExamSettings()
 
     @model_validator(mode="after")
     def has_sources(self) -> "ExamCreate":
-        books = bool(self.source_book_ids or self.source_asset_ids or self.whole_course)
+        books = bool(
+            self.source_book_ids
+            or self.source_asset_ids
+            or self.whole_course
+            or self.source_lecture_id
+        )
         if not books and not self.source_file_ids:
             raise ValueError("choose at least one file, Book, asset or a whole Course")
         if books and self.source_file_ids:
@@ -1001,6 +1009,10 @@ class Exam(Schema):
     @classmethod
     def sources_default(cls, value: Any) -> Any:
         return value or []
+
+
+class ExamUpdate(Schema):
+    title: str = Field(min_length=1, max_length=200)
 
 
 class Certainty(str, Enum):  # v2.0: A21 Sure / Not sure / Don't know
@@ -3474,8 +3486,15 @@ class LessonUpdate(Schema):  # v2.13 / v2.26: done/todo, rename, move between gr
     unit_id: int | None = None
     position: int | None = Field(None, ge=0)
     title: str | None = Field(None, min_length=1, max_length=200)
+    asset_ids: list[int] | None = None
 
     _no_null = field_validator("status", "unit_id", "position", "title")(_not_null)
+
+
+class LessonAssetMove(Schema):  # v2.31: POST /lessons/{id}/move-asset
+    asset_id: int
+    target_lesson_id: int
+    position: int | None = Field(None, ge=0)
 
 
 class LectureUnitView(Schema):  # v2.13
@@ -3549,8 +3568,11 @@ class QuizStart(Schema):  # v2.14: POST /quiz
     mode: QuizMode = QuizMode.all_books
     book_id: int | None = None  # one_book mode
     lecture_id: int | None = None  # v2.21: restrict to one Lecture's Books and lesson content
+    unit_id: int | None = None  # v2.22: restrict to one Unit's lessons and assets
+    lesson_id: int | None = None  # v2.22: restrict to one Lesson's content and assets
     timer: bool = False  # per-question timer, off by default
     refresh: bool = False  # v2.21: ask AI for a fresh batch of questions
+    reuse_cached: bool = False  # v2.22: redo existing cached questions without calling AI
 
 
 class QuizGameDraft(Schema):  # v2.21: AI-authored Quiz Game question (internal, MC / TF only)
@@ -3625,6 +3647,29 @@ class QuizRecord(Schema):  # v2.14: GET /quiz/records, a quiz result under its C
     answered: int = Field(ge=0)
     correct: float = Field(ge=0)
     score: float = Field(ge=0, le=100)
+
+
+class QuizRecordItem(Schema):  # v2.14: one answered question in GET /quiz/records/{session_id}
+    question_id: int
+    type: str
+    text: str
+    options: list[str] = []
+    student_answer: str = ""
+    correct_answer: str = ""
+    explanation: str = ""
+    credit: float = Field(ge=0, le=1)
+    right: bool
+    course_id: int | None = None
+
+
+class QuizRecordDetail(Schema):  # v2.14: GET /quiz/records/{session_id}
+    session_id: int
+    mode: QuizMode
+    finished_at: datetime | None = None
+    answered: int = Field(ge=0)
+    correct: float = Field(ge=0)
+    score: float = Field(ge=0, le=100)
+    items: list[QuizRecordItem] = []
 
 
 

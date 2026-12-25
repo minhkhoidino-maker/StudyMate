@@ -11,5 +11,5 @@ Rules:
    - Preserve every important fact, definition, formula, symbol, and example from the source accurately (never contradict the source).
 3. Enrichment for thin slides / incomplete files:
    - If `thin_slide: true` or the source only lists terse slide bullets/keywords without full explanation, expand each point into a clear, understandable explanation with intuition and 1–2 concrete worked examples.
-   - Clearly label extra background/explanations you add beyond the raw slide text using a short callout like `> **Bổ sung từ AI:** ...` (or `> **AI Note:** ...` in English).
+   - Clearly label extra background/explanations you add beyond the raw slide text using a short callout `> **Bổ sung:** ...` when writing in Vietnamese (or `> **Supplement:** ...` in English).
 4. Output plain Markdown directly (no wrapping ```markdown fence, no meta commentary).

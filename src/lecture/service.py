@@ -35,7 +35,6 @@ from src.core.errors import AppError
 from src.db import utcnow
 from src.lecture import pattern
 from src.models.schemas import (
-    AssetFormat,
     ExamCreate,
     ExamSettings,
     GuidedHint,
@@ -50,6 +49,7 @@ from src.models.schemas import (
     LectureUnitView,
     LectureUpdate,
     LectureView,
+    LessonAssetMove,
     LessonUpdate,
     LinkKind,
     PlanReason,
@@ -174,9 +174,35 @@ def _assets(db: Session, book_ids: list[int]) -> list[AssetRow]:
 
 
 def _placeholder(row: AssetRow) -> bool:
-    """A Text box still holding the whiteboard's starter text (B19)."""
-    markdown = (row.content or {}).get("markdown") if row.format == "text" else None
-    return markdown is not None and re.findall(r"\w+", markdown.lower()) == PLACEHOLDER_WORDS
+    """Empty or starter-placeholder cards that should not be pulled into lectures (B19)."""
+    content = row.content or {}
+    fmt = row.format
+    if fmt == "text":
+        markdown = str(content.get("markdown") or "")
+        if not markdown.strip():
+            return True
+        return re.findall(r"\w+", markdown.lower()) == PLACEHOLDER_WORDS
+    if fmt == "flashcard":
+        return not content.get("cards")
+    if fmt == "quiz":
+        return not content.get("items")
+    if fmt == "comparison":
+        return not content.get("panels")
+    if fmt == "image":
+        has_ocr = bool(str(content.get("ocr_text") or "").strip())
+        has_diag = any(str(x).strip() for x in (content.get("diagram_lines") or []))
+        return not content.get("file_id") and not has_ocr and not has_diag
+    if fmt == "video":
+        return not content.get("file_id") and not str(content.get("url") or "").strip()
+    if fmt == "links":
+        return not content.get("links")
+    if fmt == "file":
+        return (
+            not content.get("file_id")
+            and not str(content.get("filename") or "").strip()
+            and not str(content.get("description") or "").strip()
+        )
+    return False
 
 
 def _spelled(term: str, texts: list[str]) -> str:
@@ -431,13 +457,12 @@ def create(db: Session, user: UserRow, body: LectureCreate) -> LectureView:
 
 
 def _text_assets_in_order(db: Session, book_ids: list[int]) -> list[AssetRow]:
-    """Text cards from `book_ids` in their Book order, keeping `ai_build` chapter placeholders."""
+    """Book cards from `book_ids` in their Book order, keeping `ai_build` chapter placeholders."""
     rank = {bid: idx for idx, bid in enumerate(book_ids)}
     rows = db.scalars(
         select(AssetRow).where(
             AssetRow.book_id.in_(book_ids),
             AssetRow.deleted_at.is_(None),
-            AssetRow.format == AssetFormat.text.value,
         )
     ).all()
     kept = [r for r in rows if not _placeholder(r)]
@@ -453,8 +478,11 @@ def _text_assets_in_order(db: Session, book_ids: list[int]) -> list[AssetRow]:
     return kept
 
 
+MANUAL_GROUPED_FORMATS = frozenset({"flashcard", "quiz", "links", "file"})
+
+
 def build_manual(db: Session, row: LectureRow) -> None:
-    """Create a flat 1-group lesson list from the Book's text cards without calling AI."""
+    """Create a 1-group lesson list without AI, grouping small practice/resource cards."""
     text_rows = _text_assets_in_order(db, row.book_ids)
     db.execute(delete(LectureLessonRow).where(LectureLessonRow.lecture_id == row.id))
     db.execute(delete(LectureUnitRow).where(LectureUnitRow.lecture_id == row.id))
@@ -470,7 +498,9 @@ def build_manual(db: Session, row: LectureRow) -> None:
     )
     db.add(unit)
     db.flush()
-    for pos, asset in enumerate(text_rows):
+    main_rows = [a for a in text_rows if a.format not in MANUAL_GROUPED_FORMATS]
+    grouped_rows = [a for a in text_rows if a.format in MANUAL_GROUPED_FORMATS]
+    for pos, asset in enumerate(main_rows):
         db.add(
             LectureLessonRow(
                 lecture_id=row.id,
@@ -480,6 +510,32 @@ def build_manual(db: Session, row: LectureRow) -> None:
                 objective="",
                 asset_ids=[asset.id],
                 estimated_minutes=max(5, min(180, round(_minutes(asset)))),
+                missing_concepts=[],
+                content_markdown=None,
+                ai_supplement_markdown=None,
+                ai_notes=[],
+                generated_at=None,
+                status=LectureLessonStatus.todo.value,
+                done_at=None,
+                changed=False,
+            )
+        )
+    if grouped_rows:
+        grouped_title = (
+            grouped_rows[0].title
+            if len(grouped_rows) == 1 and grouped_rows[0].title
+            else "Practice & Resources"
+        )
+        total_min = sum(_minutes(a) for a in grouped_rows)
+        db.add(
+            LectureLessonRow(
+                lecture_id=row.id,
+                unit_id=unit.id,
+                position=len(main_rows),
+                title=grouped_title[:200],
+                objective="",
+                asset_ids=[a.id for a in grouped_rows],
+                estimated_minutes=max(5, min(180, round(total_min))),
                 missing_concepts=[],
                 content_markdown=None,
                 ai_supplement_markdown=None,
@@ -769,8 +825,6 @@ def _sync_outdated(db: Session, row: LectureRow) -> bool:
         return False
     built = _aware(row.built_at)
     all_assets = db.scalars(select(AssetRow).where(AssetRow.book_id.in_(row.book_ids))).all()
-    if not row.ai_structured:
-        all_assets = [a for a in all_assets if a.format == AssetFormat.text.value]
     by_id = {a.id: a for a in all_assets}
     lessons = db.scalars(
         select(LectureLessonRow).where(LectureLessonRow.lecture_id == row.id)
@@ -854,7 +908,12 @@ def generate_lesson(
     mode: str = "rewrite",
 ) -> LectureLesson:
     """Author rich Markdown lecture content (`rewrite`) or an AI supplement (`supplement`)."""
-    from src.books.assets import asset_text
+    from src.books.assets import (
+        asset_for_ai,
+        asset_format,
+        ensure_image_read,
+        is_ai_content_asset,
+    )
     from src.progress.mastery import weak_topics
 
     lesson = db.get(LectureLessonRow, lesson_id)
@@ -906,13 +965,25 @@ def generate_lesson(
     sources: list[str] = []
     budget = LESSON_TOTAL_CHARS
     for a in assets:
-        body = asset_text(a)[: min(LESSON_ASSET_CHARS, max(400, budget))]
+        a = ensure_image_read(db, user, a)
+        if not is_ai_content_asset(a, db=db):
+            continue
+        fmt = asset_format(a)
+        body = asset_for_ai(a, db=db)[: min(LESSON_ASSET_CHARS, max(400, budget))]
         if not body.strip():
             body = a.title
-        sources.append(source_tag(body, id=a.id, file=a.title, page=1))
+        sources.append(source_tag(body, id=a.id, file=a.title, page=1, type=fmt))
         budget -= len(body)
         if budget <= 0:
             break
+
+    if not sources:
+        raise AppError(
+            "NOT_ENOUGH_CONTENT",
+            "This lesson only has reference links/videos or unread files; "
+            "add study notes before generating with AI.",
+            422,
+        )
 
     prompt_name = "lecture_supplement" if is_supplement else "lecture_lesson"
     prompt_body = "\n".join(header) + "\n\n" + "\n\n".join(sources)
@@ -1035,6 +1106,66 @@ def delete_lesson_note(db: Session, user: UserRow, lesson_id: int, note_id: str)
     lesson.ai_notes = [n for n in (lesson.ai_notes or []) if n.get("id") != note_id]
     db.commit()
     return LectureLesson.model_validate(lesson)
+
+
+def move_lesson_asset(
+    db: Session, user: UserRow, lesson_id: int, body: LessonAssetMove
+) -> LectureView:
+    """Move one Book card (`asset_id`) from `lesson_id` to `target_lesson_id`. Commits."""
+    src_lesson = db.get(LectureLessonRow, lesson_id)
+    if src_lesson is None:
+        raise AppError("NOT_FOUND", "Source lesson not found", 404)
+    row = _owned(db, user, src_lesson.lecture_id)
+    dst_lesson = db.get(LectureLessonRow, body.target_lesson_id)
+    if dst_lesson is None or dst_lesson.lecture_id != row.id:
+        raise AppError("NOT_FOUND", "Target lesson not found", 404)
+
+    src_ids = list(src_lesson.asset_ids or [])
+    if body.asset_id not in src_ids:
+        raise AppError("NOT_FOUND", "Card not found in source lesson", 404)
+    if src_lesson.id == dst_lesson.id:
+        return view(db, user, row.id)
+
+    src_ids = [aid for aid in src_ids if aid != body.asset_id]
+    dst_ids = [aid for aid in (dst_lesson.asset_ids or []) if aid != body.asset_id]
+    pos = (
+        max(0, min(len(dst_ids), int(body.position)))
+        if body.position is not None
+        else len(dst_ids)
+    )
+    dst_ids.insert(pos, body.asset_id)
+
+    src_lesson.asset_ids = src_ids
+    dst_lesson.asset_ids = dst_ids
+    asset_map = {
+        a.id: a
+        for a in db.scalars(
+            select(AssetRow).where(AssetRow.id.in_([*src_ids, *dst_ids]))
+        ).all()
+    }
+    if src_ids:
+        src_lesson.estimated_minutes = max(
+            5, min(180, round(sum(_minutes(asset_map[aid]) for aid in src_ids if aid in asset_map)))
+        )
+    dst_lesson.estimated_minutes = max(
+        5, min(180, round(sum(_minutes(asset_map[aid]) for aid in dst_ids if aid in asset_map)))
+    )
+
+    src_unit = db.get(LectureUnitRow, src_lesson.unit_id)
+    dst_unit = db.get(LectureUnitRow, dst_lesson.unit_id)
+    if (
+        not src_ids
+        and not (src_lesson.content_markdown and src_lesson.content_markdown.strip())
+        and not (src_lesson.ai_supplement_markdown and src_lesson.ai_supplement_markdown.strip())
+    ):
+        db.delete(src_lesson)
+    db.flush()
+    if src_unit is not None:
+        _sync_unit_assets(db, src_unit)
+    if dst_unit is not None and (src_unit is None or dst_unit.id != src_unit.id):
+        _sync_unit_assets(db, dst_unit)
+    db.commit()
+    return view(db, user, row.id)
 
 
 # --- Reading and studying ----------------------------------------------------------------------
@@ -1248,6 +1379,28 @@ def update_lesson(
     reordered = False
     if "title" in changes:
         lesson.title = changes["title"].strip()[:200]
+    if "asset_ids" in changes and changes["asset_ids"] is not None:
+        raw_ids = list(dict.fromkeys(int(aid) for aid in changes["asset_ids"]))
+        valid_rows = {
+            a.id: a
+            for a in db.scalars(
+                select(AssetRow).where(
+                    AssetRow.id.in_(raw_ids),
+                    AssetRow.book_id.in_(row.book_ids),
+                    AssetRow.deleted_at.is_(None),
+                )
+            ).all()
+        }
+        if len(valid_rows) != len(raw_ids):
+            raise AppError("NOT_FOUND", "Asset not found in this lecture's Books", 404)
+        lesson.asset_ids = raw_ids
+        if raw_ids:
+            lesson.estimated_minutes = max(
+                5, min(180, round(sum(_minutes(valid_rows[aid]) for aid in raw_ids)))
+            )
+        cur_unit = db.get(LectureUnitRow, lesson.unit_id)
+        if cur_unit is not None:
+            _sync_unit_assets(db, cur_unit)
     if "unit_id" in changes or "position" in changes:
         old_unit = db.get(LectureUnitRow, lesson.unit_id)
         target_unit_id = changes.get("unit_id", lesson.unit_id)
@@ -1481,16 +1634,21 @@ def guided_hint(db: Session, user: UserRow, question_id: int, step: int) -> Guid
 def explain(db: Session, user: UserRow, asset_id: int, selection: str, question: str) -> AssetRow:
     """ "I don't understand this": AI explains the selected spot in the asset's AI column, with
     the spot highlighted; the content itself never changes (Lecture step 8). Commits."""
-    from src.books.assets import asset_text, get_asset_for
+    from src.books.assets import asset_for_ai, asset_format, asset_text, get_asset_for
 
     asset = get_asset_for(db, user, asset_id)
     if _plain_fold(selection) not in _plain_fold(asset_text(asset)):
         raise AppError("VALIDATION_ERROR", "Select text that is in this asset", 422)
     _require_ai(user, "explain this passage")
     try:
+        ai_src = source_tag(
+            asset_for_ai(asset, db=db)[:GAP_PROMPT_CHARS],
+            file=asset.title,
+            type=asset_format(asset),
+        )
         text = _llm(db, user).generate_text(
             load_prompt("explain_spot"),
-            f"{source_tag(asset_text(asset)[:GAP_PROMPT_CHARS], file=asset.title)}\n\n"
+            f"{ai_src}\n\n"
             f"Spot: {selection}\nQuestion: {question or 'Explain this simply.'}",
         )
     except LLMError as exc:

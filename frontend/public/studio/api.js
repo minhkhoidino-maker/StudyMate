@@ -240,10 +240,14 @@
         return { format: 'comparison', panels: panels.slice(0, 4), reference_panel: ref };
       }
       case 'flashcard': {
-        const cards = (c._cards || src.cards || []).slice();
-        const first = { front: c.term ?? c.front ?? ' ', back: c.explanation ?? c.back ?? '' };
-        if (cards.length) cards[0] = first;
-        else cards.push(first);
+        let cards = Array.isArray(c._cards)
+          ? c._cards.map((x) => ({ front: String((x && x.front) || ''), back: String((x && x.back) || '') }))
+          : (src.cards || []).slice();
+        if (!cards.length) {
+          cards = [{ front: c.term ?? c.front ?? ' ', back: c.explanation ?? c.back ?? '' }];
+        } else if (!c._cardsEdited && (c.term !== undefined || c.explanation !== undefined)) {
+          cards[0] = { front: c.term ?? cards[0].front ?? ' ', back: c.explanation ?? cards[0].back ?? '' };
+        }
         return { format: 'flashcard', cards: cards.filter((x) => String(x.front).trim()) };
       }
       case 'image':
@@ -643,6 +647,7 @@
     placeBooks(books, serverShelf);
     SM().state.books = books;
     if (typeof SM().syncWingSwitcherDOM === 'function') SM().syncWingSwitcherDOM();
+    if (typeof SM().refreshShelfViews === 'function') SM().refreshShelfViews();
     books.forEach((b) => remember(b));
     SM().state.trashedBooks = (trash || [])
       .filter((b) => b.deleted_at)
@@ -821,6 +826,7 @@
         a._version = made.version;
         ids.set(old, a.id);
         if (SM().state.activeAssetId === old) SM().state.activeAssetId = a.id;
+        if (typeof SM()._onWbAssetIdSynced === 'function') SM()._onWbAssetIdSynced(old, a.id);
         s.assets.add(a.id);
         snaps.assets.set(a.id, JSON.stringify(assetBody(a)));
         continue;
@@ -871,10 +877,12 @@
         label: (r.label || '').slice(0, 60) || null,
         kind: /prereq|trước/i.test(r.label || '') ? 'prerequisite' : 'related',
       });
+      const oldArrowId = r.id;
       r.id = sid(made.id);
       r.byAi = false;
       s.arrows.add(r.id);
       snaps.arrows.set(r.id, key);
+      if (typeof SM()._onWbArrowIdSynced === 'function') SM()._onWbArrowIdSynced(oldArrowId, r.id);
     }
     // Where the cards sit on the board
     const pos = positionsOf(b);
@@ -1138,6 +1146,134 @@
       toast(msg, false);
       return null;
     }
+  };
+
+  /** Re-run OCR / Vision reading on a picture asset (POST /assets/{id}/read, A03). */
+  api.readPicture = async function (book, asset) {
+    if (!book || !asset || !api.isReal(asset.id)) return null;
+    try {
+      await api.sync();
+      const updated = await api.post('/assets/' + api.num(asset.id) + '/read', {});
+      asset.content = contentIn(updated.format, updated.content);
+      asset._src = updated.content;
+      asset._version = updated.version;
+      if (snaps && snaps.assets) snaps.assets.set(asset.id, JSON.stringify(assetBody(asset)));
+      toast(tr('Image re-read completed.', 'Đã đọc lại văn bản từ hình ảnh.'), false);
+      return updated;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      const msg = (err && err.message) || tr('Could not read text from this image.', 'Không thể đọc văn bản từ hình ảnh này.');
+      toast(msg, false);
+      return null;
+    }
+  };
+
+  /** Load saved 30-day versions for an asset (GET /assets/{id}/versions). */
+  api.listAssetVersions = async function (asset) {
+    if (!asset || !api.isReal(asset.id)) return [];
+    try {
+      const list = await api.get('/assets/' + api.num(asset.id) + '/versions');
+      const mapped = (Array.isArray(list) ? list : []).slice().reverse().map((v) => ({
+        id: 'v' + v.version,
+        version: v.version,
+        by: v.changed_by === 'user' ? tr('You', 'Bạn') : v.changed_by === 'ai' ? 'AI' : String(v.changed_by || 'System'),
+        time: day(v.created_at) + (v.created_at ? ' ' + String(v.created_at).slice(11, 16) : ''),
+        summary: (v.title || '') + ' (v' + v.version + ')',
+      }));
+      asset.versions = mapped;
+      return mapped;
+    } catch (err) {
+      if (err && err.message === 'signed out') return [];
+      toast((err && err.message) || tr('Could not load version history.', 'Không tải được lịch sử phiên bản.'), false);
+      return [];
+    }
+  };
+
+  /** Restore a previous asset version (POST /assets/{id}/versions/{version}/restore). */
+  api.restoreAssetVersion = async function (book, asset, versionNum) {
+    if (!book || !asset || !api.isReal(asset.id) || !versionNum) return null;
+    try {
+      const updated = await api.post('/assets/' + api.num(asset.id) + '/versions/' + Number(versionNum) + '/restore', {});
+      asset.title = updated.title;
+      asset.content = contentIn(updated.format, updated.content);
+      asset._src = updated.content;
+      asset._version = updated.version;
+      if (snaps && snaps.assets) snaps.assets.set(asset.id, JSON.stringify(assetBody(asset)));
+      await api.listAssetVersions(asset);
+      toast(tr('Restored version v' + versionNum + '.', 'Đã khôi phục về phiên bản v' + versionNum + '.'), false);
+      return updated;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      toast((err && err.message) || tr('Could not restore that version.', 'Không thể khôi phục phiên bản này.'), false);
+      return null;
+    }
+  };
+
+  /** Grade comparison panels against reference panel (POST /assets/{id}/grade, A16). */
+  api.gradeComparison = async function (book, asset) {
+    if (!book || !asset || !api.isReal(asset.id)) return null;
+    try {
+      await api.sync();
+      const res = await api.post('/assets/' + api.num(asset.id) + '/grade', {});
+      const refIdx = typeof asset.content.referenceIndex === 'number'
+        ? asset.content.referenceIndex
+        : (typeof asset.content.referencePanel === 'number' ? asset.content.referencePanel : null);
+      const out = {};
+      if (refIdx !== null) {
+        out[refIdx] = {
+          score: 100,
+          matched: 0,
+          total: 0,
+          aiNote: tr('Reference baseline panel.', 'Cột chuẩn để đối chiếu.'),
+        };
+      }
+      (res.panels || []).forEach((p) => {
+        const score = Math.round((Number(p.credit) || 0) * 100);
+        const missing = Array.isArray(p.missing) ? p.missing : [];
+        const note = p.reason
+          ? p.reason
+          : missing.length
+            ? tr('Missing: ', 'Còn thiếu: ') + missing.slice(0, 6).join(', ')
+            : (score >= 70 ? tr('Strong alignment with reference.', 'Khớp tốt với cột chuẩn.') : tr('Needs more key points from reference.', 'Cần bổ sung thêm ý chính từ cột chuẩn.'));
+        out[p.panel] = {
+          score,
+          matched: 0,
+          total: missing.length,
+          aiNote: (p.graded_by === 'ai' ? '[AI] ' : '') + note,
+        };
+      });
+      return out;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      toast((err && err.message) || tr('Could not grade comparison panels.', 'Không thể chấm điểm thẻ so sánh.'), false);
+      return null;
+    }
+  };
+
+  /** Record focus timer duration on the backend (POST /study-time, A22). */
+  api.logStudyTime = async function (startedAtIso, endedAtIso, opts) {
+    try {
+      const body = {
+        started_at: startedAtIso,
+        ended_at: endedAtIso,
+      };
+      if (opts && api.isReal(opts.sessionId)) body.session_id = api.num(opts.sessionId);
+      if (opts && api.isReal(opts.bookId)) body.book_id = api.num(opts.bookId);
+      if (opts && api.isReal(opts.assetId)) body.asset_id = api.num(opts.assetId);
+      await api.post('/study-time', body);
+      await Promise.all([api.reloadProgress(), api.reloadStars()]);
+      return true;
+    } catch (err) {
+      if (err && err.message === 'signed out') return false;
+      toast((err && err.message) || tr('Could not save study time.', 'Không lưu được thời gian học.'), false);
+      return false;
+    }
+  };
+
+  /** Notify backend when focus timer starts for a mission (POST /study-time/timer-start). */
+  api.notifyTimerStart = function (sessionId) {
+    if (!api.isReal(sessionId)) return;
+    api.post('/study-time/timer-start', { session_id: api.num(sessionId) }).catch(() => null);
   };
 
   api.syncSoon = () => api.later('sync', api.sync, 700);
@@ -1448,6 +1584,38 @@
   const Q_TYPE_IN = {};
   Object.keys(Q_TYPE_OUT).forEach((k) => (Q_TYPE_IN[Q_TYPE_OUT[k]] = k));
   const CERTAINTY = { sure: 'sure', 'not-sure': 'not_sure', 'dont-know': 'dont_know' };
+  const REV_CERTAINTY = { sure: 'sure', not_sure: 'not-sure', dont_know: 'dont-know' };
+
+  function buildExamAnswerStr(q, a) {
+    const certainty = (a && a.certainty) || 'dont-know';
+    if (certainty === 'dont-know' || !a) return '';
+    if (q.multiTf) {
+      const picked = Array.isArray(a.value) ? a.value : [];
+      const normalized = (q.statements || []).map((_, i) => (picked[i] === 'true' || picked[i] === 'false' ? picked[i] : ''));
+      return normalized.some(Boolean) ? normalized.join('|') : '';
+    }
+    if (q.type === 'MCQ' || q.type === 'True/False') {
+      return typeof a.value === 'number' && q._values[a.value] != null ? q._values[a.value] : '';
+    }
+    const combined = (String(a.value || '') + (a.handwrittenPhoto && a.ocrText ? '\n\n' + a.ocrText : '')).trim();
+    return combined.slice(0, 8000);
+  }
+
+  function decodeSavedAnswer(q, saved) {
+    if (!saved) return null;
+    const certainty = REV_CERTAINTY[saved.certainty] || 'sure';
+    const raw = String(saved.answer || '');
+    if (certainty === 'dont-know' && !raw) return { value: undefined, certainty: 'dont-know' };
+    if (q.multiTf) {
+      const parts = raw.split('|').map((s) => s.trim().toLowerCase());
+      return { value: (q.statements || []).map((_, i) => (parts[i] === 'true' || parts[i] === 'false' ? parts[i] : '')), certainty };
+    }
+    if (q.type === 'MCQ' || q.type === 'True/False') {
+      const idx = (q._values || []).findIndex((v) => String(v).toLowerCase() === raw.toLowerCase());
+      return { value: idx >= 0 ? idx : undefined, certainty };
+    }
+    return { value: raw, certainty };
+  }
 
   function isSingleTfValues(values) {
     return (
@@ -1508,6 +1676,9 @@
       title: '',
       source_book_ids: [],
       source_asset_ids: [],
+      source_lecture_id: null,
+      source_unit_ids: [],
+      source_lesson_ids: [],
       whole_course: false,
       settings: {
         num_questions: Math.max(1, Math.min(50, Number(ex.questionCount) || 10)),
@@ -1518,7 +1689,20 @@
       },
     };
     const books = SM().state.books || [];
-    if (ex.sourceMode === 'one-book') body.source_book_ids = [api.num(ex.selectedBookId || (books[0] || {}).id)];
+    const lectures = SM().state.lectures || [];
+    if (ex.sourceMode === 'lecture') {
+      const lec = lectures.find((l) => l.id === ex.selectedLectureId) || lectures[0];
+      const allIds = [];
+      ((lec && lec.units) || []).forEach((u) => {
+        ((u && u.lessons) || []).forEach((ls) => {
+          if (ls && ls.id !== undefined && ls.id !== null) allIds.push(api.num(ls.id));
+        });
+      });
+      const picked = (ex.selectedLessonIds || []).map(api.num).filter((x) => x !== null);
+      body.source_lecture_id = api.num(lec ? lec.id : ex.selectedLectureId);
+      body.source_unit_ids = (ex.selectedUnitIds || []).map(api.num).filter((x) => x !== null);
+      body.source_lesson_ids = allIds.length && picked.length >= allIds.length ? [] : picked;
+    } else if (ex.sourceMode === 'one-book') body.source_book_ids = [api.num(ex.selectedBookId || (books[0] || {}).id)];
     else if (ex.sourceMode === 'multi-book') body.source_book_ids = (ex.selectedBookIds || []).map(api.num);
     else if (ex.sourceMode === 'course') {
       body.whole_course = true;
@@ -1527,9 +1711,10 @@
     body.source_book_ids = body.source_book_ids.filter((x) => x !== null);
     body.source_asset_ids = body.source_asset_ids.filter((x) => x !== null);
     if (!body.settings.types.length) body.settings.types = ['multiple_choice'];
+    const lecObj = body.source_lecture_id ? lectures.find((l) => api.num(l.id) === body.source_lecture_id) : null;
     const first = books.find((b) => b.id === sid(body.source_book_ids[0]));
     const course = (SM().state.courses || []).find((c) => c.id === courseSid(body.course_id));
-    body.title = (first ? first.title : course ? course.name : tr('Selected assets', 'Tài nguyên đã chọn')) + ' — ' + (ex.targetStars || 3) + '★';
+    body.title = (lecObj ? lecObj.title : first ? first.title : course ? course.name : tr('Selected assets', 'Tài nguyên đã chọn')) + ' — ' + (ex.targetStars || 3) + '★';
     let exam;
     try {
       exam = await api.post('/exams', body);
@@ -1565,6 +1750,7 @@
     const attempt = await api.post('/exams/' + exam.id + '/attempts', {});
     const questions = await api.get('/attempts/' + attempt.id + '/questions');
     if (!questions.length) throw new Error(tr('No questions could be made from these sources', 'Không tạo được câu hỏi từ nguồn này'));
+    api.reloadExams().catch(() => null);
     return {
       id: 'exm-' + exam.id,
       _examId: exam.id,
@@ -1636,19 +1822,7 @@
     for (const q of ex.questions) {
       const a = ex.answers[q.id] || {};
       const certainty = a.certainty || 'dont-know';
-      let answer = '';
-      if (certainty !== 'dont-know') {
-        if (q.multiTf) {
-          const picked = Array.isArray(a.value) ? a.value : [];
-          const normalized = (q.statements || []).map((_, i) => (picked[i] === 'true' || picked[i] === 'false' ? picked[i] : ''));
-          answer = normalized.some(Boolean) ? normalized.join('|') : '';
-        } else if (q.type === 'MCQ' || q.type === 'True/False') {
-          answer = typeof a.value === 'number' && q._values[a.value] != null ? q._values[a.value] : '';
-        } else {
-          const combined = (String(a.value || '') + (a.handwrittenPhoto && a.ocrText ? '\n\n' + a.ocrText : '')).trim();
-          answer = combined.slice(0, 8000);
-        }
-      }
+      const answer = buildExamAnswerStr(q, a);
       await api.put('/attempts/' + ex._attemptId + '/answers', {
         question_id: q._qid,
         answer,
@@ -1728,7 +1902,7 @@
         .catch(() => null);
       if (made) pushedAssetTitle = made.title;
     }
-    await Promise.all([api.reloadStars(), api.reloadProgress(), api.reloadQuizRecords(), api.reloadMissions()]);
+    await Promise.all([api.reloadStars(), api.reloadProgress(), api.reloadQuizRecords(), api.reloadMissions(), api.reloadExams()]);
     if (pushedAssetTitle) await api.reloadBooks();
     return {
       id: ex.id,
@@ -1746,6 +1920,217 @@
       pushedMissionTitle: weakTopic ? tr('Review Weak Topic: ', 'Ôn phần yếu: ') + weakTopic : null,
       reviewed,
       completedAt: String(new Date().getHours()).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0'),
+    };
+  };
+
+  api.saveExamAnswer = function (ex, q, a) {
+    if (!ex || !ex._attemptId || !q || !q._qid) return Promise.resolve(null);
+    const certainty = (a && a.certainty) || 'dont-know';
+    return api
+      .put('/attempts/' + ex._attemptId + '/answers', {
+        question_id: q._qid,
+        answer: buildExamAnswerStr(q, a),
+        certainty: CERTAINTY[certainty] || null,
+      })
+      .catch(() => null);
+  };
+
+  api.reloadExams = async function () {
+    const [exams, attempts] = await Promise.all([ok(api.get('/exams'), []), ok(api.get('/attempts'), [])]);
+    const examById = new Map((exams || []).map((e) => [e.id, e]));
+    SM().state.savedExams = (exams || [])
+      .slice()
+      .sort((a, b) => Number(b.id) - Number(a.id))
+      .map((e) => ({
+        id: e.id,
+        title: e.title,
+        status: e.status,
+        courseId: e.course_id ? courseSid(e.course_id) : null,
+        level: e.level || 3,
+        starValue: Math.round(e.star_value || 0),
+        numQuestions: (e.settings && e.settings.num_questions) || 10,
+        createdAt: day(e.created_at),
+        _raw: e,
+      }));
+    SM().state.examAttempts = (attempts || [])
+      .slice()
+      .sort((a, b) => Number(b.id) - Number(a.id))
+      .map((att) => {
+        const ex = examById.get(att.exam_id);
+        const rawScore = Number(att.score || 0);
+        const scorePct = Math.round(rawScore > 1 ? rawScore : rawScore * 100);
+        return {
+          id: att.id,
+          examId: att.exam_id,
+          title: ex ? ex.title : tr('Exam #', 'Đề #') + att.exam_id,
+          starValue: ex ? Math.round(ex.star_value || 0) : 0,
+          targetStars: ex && ex.level ? ex.level : 3,
+          submittedAt: att.submitted_at || null,
+          startedAt: att.started_at || null,
+          date: day(att.submitted_at || att.started_at),
+          scorePct: att.submitted_at ? scorePct : null,
+          answeredCount: Array.isArray(att.answers) ? att.answers.length : 0,
+          totalCount: Array.isArray(att.questions) ? att.questions.length : (ex && ex.settings && ex.settings.num_questions) || 0,
+          _raw: att,
+          _exam: ex || null,
+        };
+      });
+  };
+
+  api.resumeExamAttempt = async function (attEntry) {
+    const att = (attEntry && attEntry._raw) || attEntry;
+    if (!att || !att.id) return null;
+    const exam = (attEntry && attEntry._exam) || (await api.get('/exams/' + att.exam_id).catch(() => null)) || { id: att.exam_id, title: tr('Exam #', 'Đề #') + att.exam_id };
+    const questions = await api.get('/attempts/' + att.id + '/questions');
+    const mappedQs = (questions || []).map((q) => examQuestion(q, exam));
+    const savedMap = new Map(((att.answers) || []).map((a) => [a.question_id, a]));
+    const restored = {};
+    mappedQs.forEach((q) => {
+      const dec = decodeSavedAnswer(q, savedMap.get(q._qid));
+      if (dec) restored[q.id] = dec;
+    });
+    return {
+      id: 'exm-' + exam.id,
+      _examId: exam.id,
+      _attemptId: att.id,
+      title: exam.title,
+      scopeLabel: String(exam.title || '').split(' — ')[0],
+      difficulty: 'Mixed',
+      targetStars: exam.level || 3,
+      starValue: Math.round(exam.star_value || 0),
+      weakPersonalize: true,
+      configuredCount: mappedQs.length,
+      questions: mappedQs,
+      answers: restored,
+      startedAt: att.started_at ? new Date(att.started_at).getTime() : Date.now(),
+    };
+  };
+
+  api.renameExam = async function (examEntry, title) {
+    const exam = (examEntry && examEntry._raw) || examEntry;
+    if (!exam || !exam.id) return null;
+    const updated = await api.patch('/exams/' + exam.id, { title: String(title || '').trim() });
+    if (examEntry && examEntry._raw) examEntry._raw.title = updated.title;
+    if (examEntry) examEntry.title = updated.title;
+    await api.refresh(api.reloadExams);
+    return updated;
+  };
+
+  api.previewExam = async function (examEntry) {
+    const exam = (examEntry && examEntry._raw) || examEntry;
+    if (!exam || !exam.id) return [];
+    const questions = await api.get('/exams/' + exam.id + '/questions');
+    return (questions || []).map((q) => examQuestion(q, exam));
+  };
+
+  api.retakeExam = async function (examEntry) {
+    const exam = (examEntry && examEntry._raw) || examEntry;
+    if (!exam || !exam.id) return null;
+    if (exam.status !== 'published') {
+      await api.post('/exams/' + exam.id + '/publish').catch(() => null);
+    }
+    const attempt = await api.post('/exams/' + exam.id + '/attempts', {});
+    const questions = await api.get('/attempts/' + attempt.id + '/questions');
+    if (!questions.length) throw new Error(tr('No questions found in this exam', 'Không có câu hỏi trong đề này'));
+    api.reloadExams().catch(() => null);
+    return {
+      id: 'exm-' + exam.id,
+      _examId: exam.id,
+      _attemptId: attempt.id,
+      title: exam.title,
+      scopeLabel: String(exam.title || '').split(' — ')[0],
+      difficulty: 'Mixed',
+      targetStars: exam.level || 3,
+      starValue: Math.round(exam.star_value || 0),
+      weakPersonalize: true,
+      configuredCount: questions.length,
+      questions: questions.map((q) => examQuestion(q, exam)),
+      answers: {},
+      startedAt: Date.now(),
+    };
+  };
+
+  api.loadExamResult = async function (attEntry) {
+    const attId = (attEntry && attEntry.id) || attEntry;
+    if (!attId) return null;
+    const result = await api.get('/attempts/' + attId + '/result');
+    const exam = (attEntry && attEntry._exam) || (await api.get('/exams/' + result.attempt.exam_id).catch(() => null)) || { id: result.attempt.exam_id, title: (attEntry && attEntry.title) || tr('Exam', 'Bài kiểm tra') };
+    const answers = new Map(((result.attempt && result.attempt.answers) || []).map((a) => [a.question_id, a]));
+    const full = new Map((result.questions || []).map((q) => [q.id, q]));
+    const reviewed = (result.questions || []).map((f) => {
+      const q = examQuestion(f, exam);
+      const a = answers.get(f.id) || {};
+      if (q.multiTf) {
+        const expectedParts = String(f.correct_answer || '').toLowerCase().split('|').map((s) => s.trim());
+        q.correctParts = expectedParts;
+        q.modelAnswer = (q.statements || []).map((_, i) => String.fromCharCode(97 + i) + ') ' + formatTfVal(expectedParts[i])).join(' · ');
+      } else {
+        if (q.options) q.correctIndex = (q._values || []).findIndex((v) => String(v).toLowerCase() === String(f.correct_answer || '').toLowerCase());
+        q.modelAnswer = f.correct_answer || '';
+      }
+      q.acceptedKeywords = String(f.correct_answer || '').toLowerCase().split('|');
+      q.explanation = f.explanation || '';
+      q.rubric = (f.rubric || []).map((r) => ({ label: r.name, weight: r.weight, keywords: [] }));
+      const credit = Number(a.credit || 0);
+      const certainty = REV_CERTAINTY[a.certainty] || 'dont-know';
+      let status = credit >= 0.999 ? 'correct' : credit > 0 ? 'partial' : 'wrong';
+      if (certainty === 'dont-know') status = 'dont-know';
+      const rawAns = String(a.answer || '');
+      let userIndex = -1;
+      let userParts = [];
+      let shown = rawAns;
+      if (q.multiTf && certainty !== 'dont-know') {
+        userParts = rawAns.split('|').map((s) => s.trim().toLowerCase());
+        shown = userParts.some(Boolean)
+          ? (q.statements || []).map((_, i) => String.fromCharCode(97 + i) + ') ' + formatTfVal(userParts[i])).join(' · ')
+          : '';
+      } else if ((q.type === 'MCQ' || q.type === 'True/False') && certainty !== 'dont-know') {
+        userIndex = (q._values || []).findIndex((v) => String(v).toLowerCase() === rawAns.toLowerCase());
+        shown = userIndex >= 0 ? (q.options[userIndex] || rawAns) : rawAns;
+      }
+      return {
+        q,
+        certainty,
+        userIndex,
+        userParts,
+        userDisplay: certainty === 'dont-know'
+          ? tr("Marked 'Don't know' (no penalty — scheduled for review)", "Chọn 'Không biết' (không phạt — lên lịch ôn)")
+          : shown || tr('No answer', 'Chưa trả lời'),
+        handwrittenUsed: false,
+        earnedRatio: credit,
+        status,
+        rubricResults: q.rubric.length
+          ? q.rubric.map((r, i) => {
+              const got = (a.rubric_scores || [])[i];
+              const earned = typeof got === 'number' ? got : got && typeof got.score === 'number' ? got.score : 0;
+              return { label: r.label, weight: r.weight, earned, met: earned >= r.weight * 0.5 };
+            })
+          : null,
+        disputed: false,
+        disputeReason: '',
+        _gradeReason: a.grade_reason || '',
+      };
+    });
+    const rawScore = Number((result.attempt && result.attempt.score) || 0);
+    const scorePct = Math.round(rawScore > 1 ? rawScore : rawScore * 100);
+    const weak = (result.topic_scores || []).slice().sort((x, y) => x.correct / x.total - y.correct / y.total)[0];
+    const weakTopic = weak && weak.correct < weak.total ? weak.topic : null;
+    return {
+      id: 'exm-' + exam.id,
+      _examId: exam.id,
+      _attemptId: attId,
+      title: exam.title,
+      scopeLabel: String(exam.title || '').split(' — ')[0],
+      targetStars: exam.level || 3,
+      starValue: Math.round(exam.star_value || 0),
+      scorePct,
+      starsEarned: 0,
+      feltDifficulty: exam.felt_level || null,
+      detectedWeakTopic: weakTopic || (reviewed[0] ? reviewed[0].q.topic : ''),
+      pushedAssetTitle: null,
+      pushedMissionTitle: null,
+      reviewed,
+      completedAt: day(result.attempt && result.attempt.submitted_at),
     };
   };
 
@@ -2162,6 +2547,7 @@
       assetType: 'reused',
       sourceBookId: found[0] ? found[0].book.id : null,
       sourceAssets,
+      bookAssets: found.map((x) => x.asset),
       estMin: ls.estimated_minutes || (minutes > 0 ? Math.max(1, Math.round(minutes)) : 15),
       paragraphs: [],
       highlightedIds: [],
@@ -2391,8 +2777,26 @@
     if (!lecture || !api.isReal(lessonId)) return Promise.resolve(null);
     const body = Object.assign({}, patch || {});
     if (body.unit_id !== undefined && body.unit_id !== null) body.unit_id = api.num(body.unit_id);
+    if (Array.isArray(body.asset_ids)) body.asset_ids = body.asset_ids.map((id) => api.num(id));
     return api.run(
       api.patch('/lessons/' + api.num(lessonId), body).then(async () => {
+        const fresh = await reloadLecture(lecture.id);
+        api.reloadMissions().catch(() => null);
+        rerender();
+        return fresh;
+      })
+    );
+  };
+
+  /** Move one Book card from one lesson to another within the same lecture. */
+  api.moveLessonAsset = function (lecture, lessonId, assetId, targetLessonId, position) {
+    if (!lecture || !api.isReal(lessonId) || !api.isReal(assetId) || !api.isReal(targetLessonId)) {
+      return Promise.resolve(null);
+    }
+    const body = { asset_id: api.num(assetId), target_lesson_id: api.num(targetLessonId) };
+    if (position != null) body.position = Number(position);
+    return api.run(
+      api.post('/lessons/' + api.num(lessonId) + '/move-asset', body).then(async () => {
         const fresh = await reloadLecture(lecture.id);
         api.reloadMissions().catch(() => null);
         rerender();
@@ -2778,6 +3182,7 @@
 
   // The quiz game in the Lecture tab ("Luyện liên tục", A14, v2.21): AI-authored MC/TF only.
   // Starts only when the student explicitly clicks Start / Refresh (never auto-calls AI on tab open).
+  const lqCache = Object.create(null);
   const lq = {
     key: null,
     sessionId: null,
@@ -2785,6 +3190,7 @@
     items: [],
     started: false,
     loading: false,
+    loadingKind: 'ai',
     error: '',
     errorKind: '',
     finished: false,
@@ -2792,6 +3198,68 @@
     shownAt: 0,
     pendingRefresh: false,
   };
+
+  function lqSaveToCache(mq) {
+    if (!lq.key || !lq.started || !lq.items.length || lq.error) return;
+    lqCache[lq.key] = {
+      lq: {
+        key: lq.key,
+        sessionId: lq.sessionId,
+        total: lq.total,
+        items: lq.items.slice(),
+        started: lq.started,
+        finished: lq.finished,
+        shownAt: lq.shownAt,
+      },
+      mq: mq ? {
+        idx: mq.idx,
+        selectedOpt: mq.selectedOpt,
+        selectedTf: Array.isArray(mq.selectedTf) ? mq.selectedTf.slice() : [],
+        certainty: mq.certainty,
+        revealed: mq.revealed,
+        showSource: mq.showSource,
+        combo: mq.combo,
+        stars: mq.stars,
+        answered: Array.isArray(mq.answered) ? mq.answered.slice() : [],
+        finished: mq.finished,
+      } : null,
+    };
+  }
+
+  function lqRestoreFromCache(key, mq) {
+    const snap = lqCache[key];
+    if (!snap || !snap.lq || !snap.lq.started || !snap.lq.items.length) return false;
+    Object.assign(lq, {
+      key: snap.lq.key,
+      sessionId: snap.lq.sessionId,
+      total: snap.lq.total,
+      items: snap.lq.items.slice(),
+      started: true,
+      loading: false,
+      loadingKind: 'cache',
+      error: '',
+      errorKind: '',
+      finished: snap.lq.finished,
+      busy: false,
+      shownAt: snap.lq.shownAt || Date.now(),
+      pendingRefresh: false,
+    });
+    if (mq && snap.mq) {
+      Object.assign(mq, {
+        idx: snap.mq.idx,
+        selectedOpt: snap.mq.selectedOpt,
+        selectedTf: Array.isArray(snap.mq.selectedTf) ? snap.mq.selectedTf.slice() : [],
+        certainty: snap.mq.certainty,
+        revealed: snap.mq.revealed,
+        showSource: snap.mq.showSource,
+        combo: snap.mq.combo,
+        stars: snap.mq.stars,
+        answered: Array.isArray(snap.mq.answered) ? snap.mq.answered.slice() : [],
+        finished: snap.mq.finished,
+      });
+    }
+    return true;
+  }
 
   function lqWait(text) {
     return { q: text || tr('Preparing questions…', 'Đang chuẩn bị câu hỏi…'), options: [], answer: -1, source: '', num: 1 };
@@ -2807,6 +3275,7 @@
       answer: -1,
       correctParts: it.correctParts,
       source: [it.bookName, it.assetTitle].filter(Boolean).join(' · '),
+      explanation: '',
       courseId: it.courseId,
       bookId: it.bookId,
       num: q.number,
@@ -2815,16 +3284,28 @@
     };
   }
 
-  function lqPool(pool, lecture) {
-    if (pool === 'all') return { mode: 'all_books', book_id: null, lecture_id: null };
-    if (pool === 'lecture' && lecture && api.isReal(lecture.id)) {
-      return { mode: 'all_books', book_id: null, lecture_id: api.num(lecture.id) };
+  function lqPool(pool, lecture, unit, lesson) {
+    const lecId = lecture && api.isReal(lecture.id) ? api.num(lecture.id) : null;
+    if (pool === 'unit' && unit && api.isReal(unit.id)) {
+      return { mode: 'all_books', book_id: null, lecture_id: lecId, unit_id: api.num(unit.id), lesson_id: null };
     }
-    return { mode: 'one_book', book_id: api.num(pool), lecture_id: null };
+    if (lesson && api.isReal(lesson.id)) {
+      return { mode: 'all_books', book_id: null, lecture_id: lecId, unit_id: null, lesson_id: api.num(lesson.id) };
+    }
+    if (unit && api.isReal(unit.id)) {
+      return { mode: 'all_books', book_id: null, lecture_id: lecId, unit_id: api.num(unit.id), lesson_id: null };
+    }
+    return { mode: 'all_books', book_id: null, lecture_id: lecId, unit_id: null, lesson_id: null };
   }
 
   api.mqStatus = function () {
-    return { started: !!lq.started, loading: lq.loading, error: lq.error, errorKind: lq.errorKind };
+    return {
+      started: !!lq.started,
+      loading: lq.loading,
+      loadingKind: lq.loadingKind || 'ai',
+      error: lq.error,
+      errorKind: lq.errorKind,
+    };
   };
 
   function lqFill(mq, view) {
@@ -2845,17 +3326,19 @@
     mq.selectedTf = [];
     mq.certainty = 'sure';
     mq.revealed = false;
+    mq.showSource = false;
   }
 
   /** Explicitly start (or refresh) a Quiz Game session on user click. */
-  api.mqStart = function (mq, lecture, refresh) {
+  api.mqStart = function (mq, lecture, refresh, unit, lesson, reuseCached, loadingKind) {
     if (lq.loading) return Promise.resolve(null);
-    const pool = lqPool(mq.pool, lecture);
-    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id;
-    const prevId = lq.sessionId;
+    const pool = lqPool(mq.pool, lecture, unit, lesson);
+    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id + ':' + pool.unit_id + ':' + pool.lesson_id;
+    const prevId = lq.key === key ? lq.sessionId : null;
     if (prevId) {
       api.post('/quiz/sessions/' + prevId + '/leave').catch(() => null);
     }
+    delete lqCache[key];
     Object.assign(lq, {
       key,
       sessionId: null,
@@ -2863,12 +3346,13 @@
       items: [],
       started: true,
       loading: true,
+      loadingKind: loadingKind || (reuseCached ? 'cache' : 'ai'),
       error: '',
       errorKind: '',
       finished: false,
       pendingRefresh: false,
     });
-    if (SM() && SM().state && SM().state.noAiMode) {
+    if (!reuseCached && SM() && SM().state && SM().state.noAiMode) {
       lq.loading = false;
       lq.errorKind = 'disabled';
       lq.error = tr(
@@ -2884,12 +3368,16 @@
         mode: pool.mode,
         book_id: pool.book_id,
         lecture_id: pool.lecture_id,
+        unit_id: pool.unit_id,
+        lesson_id: pool.lesson_id,
         timer: false,
         refresh: !!refresh,
+        reuse_cached: !!reuseCached,
       })
       .then((view) => {
         if (lq.key !== key) return null;
         lqFill(mq, view);
+        lqSaveToCache(mq);
         return view;
       })
       .catch((err) => {
@@ -2920,10 +3408,14 @@
   };
 
   /** Check cached Quiz Game readiness (zero AI calls): auto-load if ready, poll if generating in background, else wait for click. */
-  api.mqBank = function (mq, lecture) {
-    const pool = lqPool(mq.pool, lecture);
-    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id;
+  api.mqBank = function (mq, lecture, unit, lesson) {
+    const pool = lqPool(mq.pool, lecture, unit, lesson);
+    const key = pool.mode + ':' + pool.book_id + ':' + pool.lecture_id + ':' + pool.unit_id + ':' + pool.lesson_id;
     if (lq.key !== key) {
+      lqSaveToCache(mq);
+      if (lqRestoreFromCache(key, mq)) {
+        return lq.items;
+      }
       Object.assign(lq, {
         key,
         sessionId: null,
@@ -2931,6 +3423,7 @@
         items: [],
         started: false,
         loading: false,
+        loadingKind: 'cache',
         error: '',
         errorKind: '',
         finished: false,
@@ -2939,13 +3432,15 @@
       const qs = new URLSearchParams({ mode: pool.mode });
       if (pool.book_id != null) qs.set('book_id', String(pool.book_id));
       if (pool.lecture_id != null) qs.set('lecture_id', String(pool.lecture_id));
+      if (pool.unit_id != null) qs.set('unit_id', String(pool.unit_id));
+      if (pool.lesson_id != null) qs.set('lesson_id', String(pool.lesson_id));
       const checkReady = function (attempt) {
         api
           .get('/quiz/ready?' + qs.toString())
           .then((st) => {
             if (lq.key !== key || lq.started) return;
             if (st && st.ready) {
-              api.mqStart(mq, lecture, false);
+              api.mqStart(mq, lecture, false, unit, lesson, false, 'cache');
               return;
             }
             if (st && st.generating && attempt < 20) {
@@ -3006,7 +3501,7 @@
           } else {
             item.answer = (item._values || []).findIndex((v) => String(v).toLowerCase() === String(fb.correct_answer).toLowerCase());
           }
-          if (fb.explanation) item.source = [item.source, fb.explanation].filter(Boolean).join(' — ');
+          item.explanation = fb.explanation || '';
           const right = !skip && fb.correct;
           mq.certainty = cert;
           mq.revealed = true;
@@ -3402,6 +3897,7 @@
       const course = courses.find((c) => c.id === courseSid(r.course_id));
       return {
         id: 'qr' + r.session_id,
+        sessionId: r.session_id,
         courseId: courseSid(r.course_id),
         bookTitle: course ? course.name : tr('Quiz game', 'Quiz game'),
         score: Math.round(r.score),
@@ -3410,6 +3906,14 @@
         stars: 0,
       };
     });
+  };
+
+  api.getQuizRecordDetail = async function (sessionId, courseId) {
+    const sidNum = api.num(sessionId);
+    if (!sidNum) return null;
+    const cidNum = api.num(courseId);
+    const qs = cidNum ? ('?course_id=' + cidNum) : '';
+    return ok(api.get('/quiz/records/' + sidNum + qs), null);
   };
 
   /** Everything the pages show. */
@@ -3422,6 +3926,7 @@
       api.reloadLectures(),
       api.reloadStars(),
       api.reloadProgress(),
+      api.reloadExams(),
       api.reloadNotifications(),
       api.reloadQuizRecords(),
     ]);
@@ -4327,6 +4832,7 @@
     await api.reloadAll();
     await api.reloadButlerActions();
     api.live = true;
+    if (typeof SM().refreshShelfViews === 'function') SM().refreshShelfViews();
     // leaving the Lecture page closes an open Quiz game session, so its answers are kept (WP15)
     const navigate = SM().navigate.bind(SM());
     // Each page is a step in the browser history, so Back returns to the previous page instead

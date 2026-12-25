@@ -14,11 +14,20 @@ from src.ai.llm import LLMClient, LLMError, get_llm, load_prompt
 from src.ai.mode import ai_available
 from src.auth import ai_key
 from src.books import blend
-from src.books.assets import asset_text, create_asset, get_asset_for
+from src.books.assets import (
+    asset_for_ai,
+    asset_format,
+    asset_text,
+    create_asset,
+    ensure_image_read,
+    get_asset_for,
+    is_ai_content_asset,
+)
 from src.books.service import get_book_for, owned_course
 from src.core.errors import AppError
 from src.exams import checks, difficulty
 from src.exams.grading import default_rubric, is_vietnamese, key_words, normalize
+from src.lecture.service import _visible as _visible_lecture
 from src.models.schemas import (
     AssetCreate,
     AssetOrigin,
@@ -41,6 +50,7 @@ from src.models.tables import (
     ExamRow,
     LectureLessonRow,
     LectureRow,
+    LectureUnitRow,
     QuestionRow,
     UserRow,
 )
@@ -73,7 +83,7 @@ _LOG = logging.getLogger(__name__)
 
 
 def source_assets(db: Session, user: UserRow, body: ExamCreate) -> list[AssetRow]:
-    """The assets an exam is made from: chosen assets, whole Books, or every Book of a Course."""
+    """The assets an exam is made from: chosen assets, Books, a Course, or a Lecture."""
     book_ids = [get_book_for(db, user, book_id).id for book_id in body.source_book_ids]
     if body.whole_course:
         course = owned_course(db, user, body.course_id)
@@ -84,6 +94,29 @@ def source_assets(db: Session, user: UserRow, body: ExamCreate) -> list[AssetRow
         )
         book_ids += db.scalars(query.order_by(BookRow.id))
     found = {a.id: a for a in (get_asset_for(db, user, i) for i in body.source_asset_ids)}
+    if body.source_lecture_id:
+        lec = _visible_lecture(db, user, body.source_lecture_id)
+        lec_asset_ids: list[int] = []
+        lesson_q = select(LectureLessonRow).where(LectureLessonRow.lecture_id == lec.id)
+        if body.source_lesson_ids:
+            lesson_q = lesson_q.where(LectureLessonRow.id.in_(body.source_lesson_ids))
+        elif body.source_unit_ids:
+            lesson_q = lesson_q.where(LectureLessonRow.unit_id.in_(body.source_unit_ids))
+        for ls in db.scalars(lesson_q.order_by(LectureLessonRow.position, LectureLessonRow.id)):
+            lec_asset_ids.extend(ls.asset_ids or [])
+        if not body.source_lesson_ids:
+            unit_q = select(LectureUnitRow).where(LectureUnitRow.lecture_id == lec.id)
+            if body.source_unit_ids:
+                unit_q = unit_q.where(LectureUnitRow.id.in_(body.source_unit_ids))
+            for u in db.scalars(unit_q.order_by(LectureUnitRow.position, LectureUnitRow.id)):
+                lec_asset_ids.extend(u.asset_ids or [])
+        if lec_asset_ids:
+            q = select(AssetRow).where(
+                AssetRow.id.in_(lec_asset_ids), AssetRow.deleted_at.is_(None)
+            )
+            found |= {asset.id: asset for asset in db.scalars(q.order_by(AssetRow.id))}
+        elif not body.source_unit_ids and not body.source_lesson_ids:
+            book_ids += list(lec.book_ids or [])
     if book_ids:
         query = select(AssetRow).where(
             AssetRow.book_id.in_(book_ids), AssetRow.deleted_at.is_(None)
@@ -195,7 +228,13 @@ def _allocate_counts(total: int, types: list[QuestionType]) -> dict[QuestionType
 
 
 def _exam_sources(
-    db: Session, assets: list[AssetRow], weak_ids: set[int]
+    db: Session,
+    assets: list[AssetRow],
+    weak_ids: set[int],
+    user: UserRow | None = None,
+    lecture_id: int | None = None,
+    unit_ids: list[int] | None = None,
+    lesson_ids: list[int] | None = None,
 ) -> tuple[list[str], dict[int, float], str, set[int]]:
     """Build `<source>` blocks: weak & exercise/formula sources prioritized within budget."""
     ordered_assets = sorted(assets, key=lambda a: (0 if a.id in weak_ids else 1, a.id))
@@ -212,10 +251,40 @@ def _exam_sources(
         aid for aid, score in raw_asset_scores.items() if score >= checks.EXERCISE_THRESHOLD
     }
 
-    candidates: list[tuple[int, int, str, str, float]] = []
+    candidates: list[tuple[int, int, str, str, float, str]] = []
     covered: set[int] = set()
 
-    if book_ids and ordered_assets:
+    if lecture_id:
+        lesson_q = select(LectureLessonRow).where(LectureLessonRow.lecture_id == lecture_id)
+        if lesson_ids:
+            lesson_q = lesson_q.where(LectureLessonRow.id.in_(lesson_ids))
+        elif unit_ids:
+            lesson_q = lesson_q.where(LectureLessonRow.unit_id.in_(unit_ids))
+        lessons = db.scalars(
+            lesson_q.order_by(LectureLessonRow.position, LectureLessonRow.id)
+        ).all()
+        asset_ids_set = {a.id for a in ordered_assets}
+        for ls in lessons:
+            md = (ls.content_markdown or "").strip()
+            if not md:
+                continue
+            matched_aids = [aid for aid in (ls.asset_ids or []) if aid in asset_ids_set]
+            covered.update(matched_aids)
+            ex_score = max(
+                (raw_asset_scores.get(aid, 0.0) for aid in matched_aids),
+                default=0.0,
+            )
+            candidates.append(
+                (
+                    len(candidates),
+                    matched_aids[0] if matched_aids else -ls.id,
+                    ls.title or "Lecture Lesson",
+                    md,
+                    ex_score,
+                    "lecture_lesson",
+                )
+            )
+    elif book_ids and ordered_assets:
         lectures = db.scalars(
             select(LectureRow)
             .where(LectureRow.user_id == ordered_assets[0].user_id)
@@ -240,18 +309,21 @@ def _exam_sources(
                 rep_aid = next(
                     (aid for aid in matched_aids if aid in exercise_aids), matched_aids[0]
                 )
-                candidates.append((len(candidates), rep_aid, ls.title, body, ex_score))
+                candidates.append((len(candidates), rep_aid, ls.title, body, ex_score, "lesson"))
                 covered.update(matched_aids)
 
     for a in ordered_assets:
-        body = asset_text(a).strip()
+        a = ensure_image_read(db, user, a)
+        if not is_ai_content_asset(a, db=db):
+            continue
+        body = asset_for_ai(a, db=db).strip()
         if not body:
             continue
         ex_score = raw_asset_scores.get(a.id, 0.0)
         # Keep un-covered assets, plus exercise-rich raw assets not already covered cleanly
         if a.id in covered and candidates and ex_score < checks.EXERCISE_THRESHOLD:
             continue
-        candidates.append((len(candidates), a.id, a.title, body, ex_score))
+        candidates.append((len(candidates), a.id, a.title, body, ex_score, asset_format(a)))
 
     candidates.sort(
         key=lambda item: (
@@ -264,12 +336,12 @@ def _exam_sources(
     sources: list[str] = []
     chosen_scores: list[tuple[int, float]] = []
     budget = EXAM_SOURCE_BUDGET
-    for _, aid, title, body, ex_score in candidates:
+    for _, aid, title, body, ex_score, src_type in candidates:
         chunk = checks.smart_excerpt(body, min(EXAM_PER_SOURCE_CHARS, max(350, budget)))
         if not chunk:
             continue
         chunk_score = max(ex_score, checks.exercise_signal(chunk, title))
-        attrs: dict[str, object] = {"id": aid, "file": title, "page": 1}
+        attrs: dict[str, object] = {"id": aid, "file": title, "page": 1, "type": src_type}
         if chunk_score >= checks.EXERCISE_THRESHOLD:
             attrs["kind"] = "exercise"
         sources.append(source_tag(chunk, **attrs))
@@ -551,7 +623,15 @@ def create(db: Session, user: UserRow, body: ExamCreate) -> ExamRow:
         weak = {state.asset_id for state in weak_topics(db, user)} & set(ids)
         again = past_mistakes(db, user, ids, types)[: int(wanted * PAST_SHARE)]
 
-    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(db, assets, weak)
+    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(
+        db,
+        assets,
+        weak,
+        user=user,
+        lecture_id=body.source_lecture_id,
+        unit_ids=body.source_unit_ids,
+        lesson_ids=body.source_lesson_ids,
+    )
     plain_words = sum(len(s.split()) for s in sources)
     if not sources or plain_words < 15:
         raise AppError(
@@ -647,7 +727,9 @@ def another(
     kind = QuestionType(row.type)
     if kind == QuestionType.fill_blank:
         kind = QuestionType.multiple_choice
-    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(db, [asset], set())
+    sources, asset_hard, focus_mode, exercise_aids = _exam_sources(
+        db, [asset], set(), user=user
+    )
     target_lang = checks.dominant_language(sources, fallback=user.language or "en")
     found = _generate_with_ai(
         db,

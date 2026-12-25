@@ -10,6 +10,5 @@ Write the supplement in clean Markdown in the language of the student's notes (i
   1. **Big Picture & Connections / Kết nối & Bản chất**: How the ideas in these notes fit together (and briefly explain any `missing_concepts` listed).
   2. **Worked Example / Ví dụ minh họa**: 1 concrete step-by-step example or intuition check not already obvious from the raw note.
   3. **Key Takeaways & Pitfalls / Lưu ý quan trọng**: 2–4 crisp exam pitfalls or memory anchors (highlighting any weak topics noted).
-- Cite source cards naturally as `[Asset #12]` when referring to a note.
 - Stay strictly faithful to the provided sources — do not contradict them or invent unrelated topics.
 - Output plain Markdown directly (no wrapping ```markdown fence, no meta commentary).

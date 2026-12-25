@@ -85,6 +85,164 @@ def asset_text(asset: Any) -> str:
     return "\n".join(line for line in lines if line and line.strip()).strip()
 
 
+def _content_dict(asset: Any) -> dict[str, Any]:
+    content = getattr(asset, "content", None)
+    if hasattr(content, "model_dump"):
+        content = content.model_dump()
+    return content or {}
+
+
+def asset_format(asset: Any) -> str:
+    """Return the normalized format name of an asset (text, flashcard, comparison, ...)."""
+    content = _content_dict(asset)
+    fmt = content.get("format") or getattr(asset, "format", None) or "text"
+    return str(fmt).strip().lower()
+
+
+def _file_chunks_text(db: Session | None, file_id: int | None, limit: int = 2400) -> str:
+    """Read extracted text chunks for an attached StoredFile, if available."""
+    if db is None or not file_id:
+        return ""
+    from src.models.tables import ChunkRow
+
+    rows = db.scalars(
+        select(ChunkRow.text)
+        .where(ChunkRow.file_id == file_id)
+        .order_by(ChunkRow.page, ChunkRow.chunk_index)
+        .limit(12)
+    ).all()
+    parts: list[str] = []
+    used = 0
+    for txt in rows:
+        clean = str(txt or "").strip()
+        if not clean:
+            continue
+        parts.append(clean)
+        used += len(clean)
+        if used >= limit:
+            break
+    return "\n\n".join(parts)[:limit].strip()
+
+
+def ensure_image_read(db: Session | None, user: Any, asset: Any) -> Any:
+    """On-demand OCR/Vision read for an unread image card with a file_id (saved for reuse)."""
+    if (
+        db is None
+        or user is None
+        or asset_format(asset) != "image"
+        or not getattr(asset, "id", None)
+    ):
+        return asset
+    content = _content_dict(asset)
+    if content.get("unreadable") or content.get("read_by"):
+        return asset
+    if str(content.get("ocr_text", "")).strip() or any(
+        str(x).strip() for x in content.get("diagram_lines", [])
+    ):
+        return asset
+    if not content.get("file_id"):
+        return asset
+    try:
+        from src.books.ocr import read_asset
+
+        return read_asset(db, user, asset.id, only_new=True)
+    except Exception:
+        return asset
+
+
+def is_ai_content_asset(asset: Any, db: Session | None = None) -> bool:
+    """True when an asset carries real study content (excludes video/links & empty images/files)."""
+    content = _content_dict(asset)
+    kind = asset_format(asset)
+    if kind == "text":
+        return bool(str(content.get("markdown", "")).strip())
+    if kind == "flashcard":
+        return bool(content.get("cards"))
+    if kind == "quiz":
+        return bool(content.get("items"))
+    if kind == "comparison":
+        return bool(content.get("panels"))
+    if kind == "image":
+        has_ocr = bool(str(content.get("ocr_text", "")).strip())
+        has_diagram = any(str(x).strip() for x in content.get("diagram_lines", []))
+        return has_ocr or has_diagram
+    if kind == "file":
+        if str(content.get("description", "")).strip():
+            return True
+        return bool(_file_chunks_text(db, content.get("file_id"), limit=200))
+    return False
+
+
+def asset_for_ai(asset: Any, db: Session | None = None, max_file_chars: int = 2400) -> str:
+    """Structured text view of an asset preserving card-type semantics for AI prompts."""
+    content = _content_dict(asset)
+    kind = asset_format(asset)
+    title = getattr(asset, "title", "") or ""
+    lines: list[str] = [title] if title else []
+
+    if kind == "text":
+        lines.append(content.get("markdown", ""))
+    elif kind == "quiz":
+        items = content.get("items", [])
+        if items:
+            lines.append("[Practice Q&A]")
+            for item in items:
+                q = str(item.get("question", "")).strip()
+                a = str(item.get("answer", "")).strip()
+                lines.append(f"- Q: {q} | A: {a}" if a else f"- Q: {q}")
+    elif kind == "comparison":
+        panels = content.get("panels", [])
+        ref_idx = content.get("reference_panel")
+        if panels:
+            lines.append("[Comparison]")
+            for idx, panel in enumerate(panels):
+                p_title = str(panel.get("title", "")).strip() or f"Column {idx + 1}"
+                ref_tag = " [Reference]" if ref_idx == idx else ""
+                lines.append(f"- Column: {p_title}{ref_tag}")
+                for detail in panel.get("details", []):
+                    d = str(detail).strip()
+                    if d:
+                        lines.append(f"  * {d}")
+    elif kind == "flashcard":
+        cards = content.get("cards", [])
+        if cards:
+            lines.append("[Flashcards]")
+            for card in cards:
+                front = str(card.get("front", "")).strip()
+                back = str(card.get("back", "")).strip()
+                lines.append(f"- Front: {front} | Back: {back}" if back else f"- Front: {front}")
+    elif kind == "image":
+        img_type = content.get("image_type")
+        lines.append(f"[Image / OCR ({img_type})]" if img_type else "[Image / OCR]")
+        if content.get("ocr_text"):
+            lines.append(str(content.get("ocr_text", "")))
+        for dline in content.get("diagram_lines", []):
+            if str(dline).strip():
+                lines.append(f"- {str(dline).strip()}")
+    elif kind == "video":
+        lines.append("[Video]")
+        if content.get("url"):
+            lines.append(f"URL: {content.get('url')}")
+    elif kind == "links":
+        links = content.get("links", [])
+        if links:
+            lines.append("[Links]")
+            for link in links:
+                l_title = str(link.get("title", "")).strip()
+                l_url = str(link.get("url", "")).strip()
+                lines.append(f"- {l_title}: {l_url}".strip(": "))
+    elif kind == "file":
+        lines.append("[Attached File]")
+        if content.get("filename"):
+            lines.append(f"Filename: {content.get('filename')}")
+        if content.get("description"):
+            lines.append(f"Description: {content.get('description')}")
+        file_body = _file_chunks_text(db, content.get("file_id"), limit=max_file_chars)
+        if file_body:
+            lines.append(f"Content:\n{file_body}")
+    return "\n".join(line for line in lines if line and line.strip()).strip()
+
+
 # --- Access ------------------------------------------------------------------------------------
 
 

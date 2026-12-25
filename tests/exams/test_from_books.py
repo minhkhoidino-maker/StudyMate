@@ -545,3 +545,64 @@ def test_exam_prioritizes_exercise_and_formula_materials(signed_in: TestClient) 
         assert len(rows) == 10
         ex_hits = sum(1 for r in rows if r.asset_id == ex_asset_id)
         assert ex_hits >= 5
+
+
+def test_exam_from_lecture_and_lesson_filter(signed_in: TestClient) -> None:
+    from src.exams.from_books import source_assets
+    from src.models.schemas import ExamCreate
+    from src.models.tables import BookRow, LectureLessonRow, LectureRow, LectureUnitRow
+
+    book_id = signed_in.post(f"{API}/books", json={"name": "Lecture Source Book"}).json()["id"]
+    a1 = signed_in.post(
+        f"{API}/books/{book_id}/assets",
+        json={"title": "Lesson 1 Asset", "content": {"format": "text", "markdown": VI}},
+    ).json()["id"]
+    a2 = signed_in.post(
+        f"{API}/books/{book_id}/assets",
+        json={"title": "Lesson 2 Asset", "content": {"format": "text", "markdown": VI}},
+    ).json()["id"]
+
+    with Session(engine) as db:
+        user = db.scalars(select(UserRow)).first()
+        book = db.get(BookRow, book_id)
+        assert user is not None and book is not None
+        lec = LectureRow(
+            user_id=user.id, course_id=book.course_id, title="Bài giảng 1", book_ids=[book_id]
+        )
+        db.add(lec)
+        db.flush()
+        unit = LectureUnitRow(
+            lecture_id=lec.id, position=0, title="Unit 1", summary="", asset_ids=[]
+        )
+        db.add(unit)
+        db.flush()
+        l1 = LectureLessonRow(
+            lecture_id=lec.id,
+            unit_id=unit.id,
+            position=0,
+            title="Bài 1",
+            asset_ids=[a1],
+            content_markdown=VI,
+        )
+        l2 = LectureLessonRow(
+            lecture_id=lec.id,
+            unit_id=unit.id,
+            position=1,
+            title="Bài 2",
+            asset_ids=[a2],
+            content_markdown=VI,
+        )
+        db.add_all([l1, l2])
+        db.commit()
+        lec_id, l2_id = lec.id, l2.id
+
+        filtered = source_assets(
+            db, user, ExamCreate(title="T", source_lecture_id=lec_id, source_lesson_ids=[l2_id])
+        )
+        assert [a.id for a in filtered] == [a2]
+
+    exam = make_exam(signed_in, source_lecture_id=lec_id)
+    assert exam["id"] > 0
+    with Session(engine) as db:
+        rows = db.scalars(select(QuestionRow).where(QuestionRow.exam_id == exam["id"])).all()
+        assert len(rows) >= 5
