@@ -7701,9 +7701,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </div>`;
       }
       return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-pill ${conf >= 70 ? 'sage' : 'rust'}">${esc(tr(SM, 'Local OCR', 'OCR trên máy'))} • ${conf}%</span><div style="display:flex;gap:6px;"><button class="sm-wb-btn" data-action="ocr-run">${esc(tr(SM, 'Read again', 'Đọc lại'))}</button><button class="sm-wb-btn ghost" data-action="ocr-toggle-sim">${esc(lowConf ? tr(SM, 'Restore clear scan', 'Trả lại ảnh rõ') : tr(SM, 'Simulate blurry scan', 'Thử ảnh mờ'))}</button></div></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-pill ${conf >= 70 ? 'sage' : 'rust'}">${esc(tr(SM, 'Local OCR', 'OCR trên máy'))} • ${conf}%</span><div style="display:flex;gap:6px;"><button class="sm-wb-btn" data-action="ocr-run">${esc(tr(SM, 'Read again', 'Đọc lại'))}</button><button class="sm-wb-btn ghost" data-action="ocr-toggle-sim" hidden style="display:none;">${esc(lowConf ? tr(SM, 'Restore clear scan', 'Trả lại ảnh rõ') : tr(SM, 'Simulate blurry scan', 'Thử ảnh mờ'))}</button></div></div>
         <div class="sm-wb-split-2">
-          <div class="sm-wb-panel" style="align-items:center;justify-content:center;background:#F2E7D9;"><div class="sm-wb-panel-label" style="width:100%;"><span>${esc(tr(SM, 'Picture', 'Hình ảnh'))}</span><span>${esc(content.caption || tr(SM, 'Figure', 'Hình'))}</span></div><svg viewBox="0 0 320 190" style="width:100%;max-width:340px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;padding:6px;${lowConf ? 'filter:blur(1.4px);opacity:0.75;' : ''}"><rect x="14" y="34" width="76" height="42" rx="8" fill="#FFF1E2" stroke="#E86F24" stroke-width="1.6"/><text x="52" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#492510">Input A</text><rect x="122" y="34" width="84" height="42" rx="8" fill="#EBF7EE" stroke="#2E7D4F" stroke-width="1.6"/><text x="164" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D4F">Transform B</text><rect x="236" y="34" width="70" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="271" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">Output C</text></svg></div>
+          <div class="sm-wb-panel" style="align-items:center;justify-content:center;background:#F2E7D9;"><div class="sm-wb-panel-label" style="width:100%;"><span>${esc(tr(SM, 'Picture', 'Hình ảnh'))}</span><span>${esc(content.caption || tr(SM, 'Figure', 'Hình'))}</span></div>${realImg || `<svg viewBox="0 0 320 190" style="width:100%;max-width:340px;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;padding:6px;${lowConf ? 'filter:blur(1.4px);opacity:0.75;' : ''}"><rect x="14" y="34" width="76" height="42" rx="8" fill="#FFF1E2" stroke="#E86F24" stroke-width="1.6"/><text x="52" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#492510">Input A</text><rect x="122" y="34" width="84" height="42" rx="8" fill="#EBF7EE" stroke="#2E7D4F" stroke-width="1.6"/><text x="164" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#2E7D4F">Transform B</text><rect x="236" y="34" width="70" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="271" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="#B45309">Output C</text></svg>`}</div>
           <div class="sm-wb-panel"><div class="sm-wb-panel-label"><span>${esc(tr(SM, 'Extracted OCR Text', 'Văn bản trích xuất'))}</span><span>${esc(tr(SM, 'Editable', 'Sửa được'))}</span></div><textarea class="sm-wb-textarea" data-field="img-ocr" style="min-height:110px;font-size:12px;">${esc(content.ocrText || '')}</textarea><div style="display:flex;flex-direction:column;gap:5px;">${(content.diagramLines || []).map((line) => `<div style="background:#FFF1E2;border:1px solid #ECC49B;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:600;color:#492510;">${esc(line)}</div>`).join('')}</div></div>
         </div>`;
     }
@@ -7726,7 +7726,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </div>`;
       }
       return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><div style="display:flex;gap:6px;"><button class="sm-wb-btn ${isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="url">${esc(tr(SM, 'Video URL', 'Đường dẫn video'))}</button><button class="sm-wb-btn ${!isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="upload">${esc(tr(SM, 'Uploaded file', 'Tệp đã tải lên'))}</button></div><span class="sm-wb-pill rust">Duration: ${content.durationMin || asset.measuredMin} min</span></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><div style="display:none;" hidden><button class="sm-wb-btn ${isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="url">${esc(tr(SM, 'Video URL', 'Đường dẫn video'))}</button><button class="sm-wb-btn ${!isUrl ? 'active' : ''}" data-action="vid-mode" data-mode="upload">${esc(tr(SM, 'Uploaded file', 'Tệp đã tải lên'))}</button></div><span class="sm-wb-pill rust">Duration: ${content.durationMin || asset.measuredMin} min</span></div>
         <div class="sm-wb-panel" style="margin-bottom:10px;"><div style="display:grid;grid-template-columns:1fr 140px;gap:10px;"><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>${esc(isUrl ? tr(SM, 'Video link', 'Đường dẫn video') : tr(SM, 'Video file', 'Tệp video'))}</span></div><input class="sm-wb-input" data-field="vid-source" value="${esc(srcVal)}"/></div><div><div class="sm-wb-panel-label" style="margin-bottom:4px;"><span>${esc(tr(SM, 'Duration (min)', 'Thời lượng (phút)'))}</span></div><input class="sm-wb-input" type="number" min="1" max="240" data-field="vid-duration" value="${esc(content.durationMin || asset.measuredMin || 15)}"/></div></div><textarea class="sm-wb-textarea" data-field="vid-notes" style="min-height:68px;">${esc(content.notes || '')}</textarea></div>`;
     }
     if (fmt === 'links') {
@@ -9396,7 +9396,16 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     container.querySelector('#smWbAssetTitle')?.addEventListener('input', (e) => { asset.title = e.target.value; });
     container.querySelector('[data-action="toggle-asset-protected"]')?.addEventListener('click', () => { asset.protected = !asset.protected; SM.rerender(); });
     container.querySelector('[data-action="toggle-asset-schedule"]')?.addEventListener('click', () => { asset.scheduled = !asset.scheduled; SM.rerender(); });
-    container.querySelectorAll('[data-action="toggle-versions"]').forEach((btn) => btn.addEventListener('click', () => { localState.versionDrawerOpen = !localState.versionDrawerOpen; localState.copyPopoverOpen = false; SM.rerender(); }));
+    container.querySelectorAll('[data-action="toggle-versions"]').forEach((btn) => btn.addEventListener('click', () => {
+      localState.versionDrawerOpen = !localState.versionDrawerOpen;
+      localState.copyPopoverOpen = false;
+      SM.rerender();
+      if (localState.versionDrawerOpen && window.SMApi && window.SMApi.live && window.SMApi.listAssetVersions) {
+        window.SMApi.listAssetVersions(asset).then(() => {
+          if (localState.versionDrawerOpen && SM.state.activeAssetId === asset.id) SM.rerender();
+        });
+      }
+    }));
     container.querySelector('[data-action="toggle-copy-popover"]')?.addEventListener('click', () => { localState.copyPopoverOpen = !localState.copyPopoverOpen; SM.rerender(); });
     container.querySelectorAll('[data-copy-target]').forEach((btn) => btn.addEventListener('click', () => {
       const targetBook = (SM.state.books || []).find((b) => b.id === btn.getAttribute('data-copy-target'));
@@ -9405,7 +9414,18 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     container.querySelectorAll('[data-rate-field]').forEach((btn) => btn.addEventListener('click', () => { asset[btn.getAttribute('data-rate-field')] = Number(btn.getAttribute('data-rate-val')); SM.rerender(); }));
     container.querySelectorAll('[data-restore-version]').forEach((btn) => btn.addEventListener('click', () => {
       const v = (asset.versions || []).find((x) => x.id === btn.getAttribute('data-restore-version'));
-      if (v) { asset.versions.push({ id: uid('ver'), by: 'You (Restored)', time: nowTimeLabel(), summary: 'Restored: "' + v.summary + '"' }); SM.rerender(); }
+      if (!v) return;
+      const vNum = v.version || Number(String(v.id || '').replace(/^v/, ''));
+      if (window.SMApi && window.SMApi.live && window.SMApi.restoreAssetVersion && vNum) {
+        btn.disabled = true;
+        window.SMApi.restoreAssetVersion(book, asset, vNum).then((updated) => {
+          if (updated && typeof localState._refreshNodeInPlace === 'function') localState._refreshNodeInPlace(asset.id);
+          SM.rerender();
+        });
+        return;
+      }
+      asset.versions.push({ id: uid('ver'), by: 'You (Restored)', time: nowTimeLabel(), summary: 'Restored: "' + v.summary + '"' });
+      SM.rerender();
     }));
     container.querySelectorAll('[data-action="ai-rewrite-asset"]').forEach((btn) => btn.addEventListener('click', () => {
       if ((SM.state && SM.state.noAiMode) || localState.rewritingAssetId === asset.id) return;
@@ -9503,13 +9523,22 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     container.querySelectorAll('[data-comp-title]').forEach((inp) => inp.addEventListener('input', () => { asset.content.panels[Number(inp.getAttribute('data-comp-title'))].title = inp.value; }));
     container.querySelectorAll('[data-comp-diagram]').forEach((inp) => inp.addEventListener('input', () => { asset.content.panels[Number(inp.getAttribute('data-comp-diagram'))].diagram = inp.value; }));
     container.querySelectorAll('[data-comp-details]').forEach((ta) => ta.addEventListener('input', () => { asset.content.panels[Number(ta.getAttribute('data-comp-details'))].details = ta.value; }));
-    container.querySelector('[data-action="comp-grade"]')?.addEventListener('click', () => {
+    container.querySelector('[data-action="comp-grade"]')?.addEventListener('click', (e) => {
       const panels = asset.content.panels || [];
       const refIdx = ('referenceIndex' in asset.content)
         ? (typeof asset.content.referenceIndex === 'number' ? asset.content.referenceIndex : null)
         : (typeof asset.content.referencePanel === 'number' ? asset.content.referencePanel : null);
       if (refIdx === null || !panels[refIdx]) {
         SM.notify(tr(SM, 'Select a Reference panel first to grade against.', 'Hãy chọn 1 cột Chuẩn trước để chấm điểm.'), 'info');
+        return;
+      }
+      if (window.SMApi && window.SMApi.live && window.SMApi.gradeComparison) {
+        const gBtn = e.currentTarget;
+        if (gBtn) { gBtn.disabled = true; }
+        window.SMApi.gradeComparison(book, asset).then((res) => {
+          if (res) localState.comparisonGradesByAsset[asset.id] = res;
+          SM.rerender();
+        });
         return;
       }
       const keywords = Array.from(new Set((panels[refIdx]?.details || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4)));
@@ -9568,7 +9597,21 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       syncWbFlashCards(cards);
     }));
     container.querySelector('[data-field="img-ocr"]')?.addEventListener('input', (e) => { asset.content.ocrText = e.target.value; });
-    container.querySelector('[data-action="ocr-run"]')?.addEventListener('click', () => { SM.notify('A03 Local OCR completed.', 'success'); SM.rerender(); });
+    container.querySelector('[data-action="ocr-run"]')?.addEventListener('click', (e) => {
+      if (window.SMApi && window.SMApi.live && window.SMApi.readPicture) {
+        const ocrBtn = e.currentTarget;
+        if (ocrBtn) {
+          ocrBtn.disabled = true;
+          ocrBtn.textContent = tr(SM, 'Reading…', 'Đang đọc…');
+        }
+        window.SMApi.readPicture(book, asset).then((updated) => {
+          if (updated && typeof localState._refreshNodeInPlace === 'function') localState._refreshNodeInPlace(asset.id);
+          SM.rerender();
+        });
+        return;
+      }
+      SM.notify('A03 Local OCR completed.', 'success'); SM.rerender();
+    });
     container.querySelector('[data-action="ocr-toggle-sim"]')?.addEventListener('click', () => { localState.ocrLowConfidenceSim[asset.id] = !localState.ocrLowConfidenceSim[asset.id]; SM.rerender(); });
     container.querySelectorAll('[data-action="vid-mode"]').forEach((btn) => btn.addEventListener('click', () => { asset.content.sourceType = btn.getAttribute('data-mode'); localState.pendingEditorPop = true; SM.rerender(); }));
     container.querySelector('[data-field="vid-source"]')?.addEventListener('input', (e) => { if (asset.content.sourceType === 'upload') asset.content.fileName = e.target.value; else asset.content.url = e.target.value; });
@@ -9651,7 +9694,10 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       secondsLeft: 25 * 60,
       running: false,
       intervalId: null,
-      targetTitle: null
+      targetTitle: null,
+      startedAt: null,
+      sessionId: null,
+      bookId: null
     },
     settings: {
       windowStart: '08:00',
@@ -10932,6 +10978,12 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
   function startTimer(container, SM) {
     if (ui.timer.running) return;
     ui.timer.running = true;
+    if (ui.timer.mode === 'focus' && !ui.timer.startedAt) {
+      ui.timer.startedAt = new Date().toISOString();
+      if (ui.timer.sessionId && window.SMApi && window.SMApi.live && window.SMApi.notifyTimerStart) {
+        window.SMApi.notifyTimerStart(ui.timer.sessionId);
+      }
+    }
     ui.timer.intervalId = setInterval(() => {
       if (ui.timer.secondsLeft > 0) {
         ui.timer.secondsLeft -= 1;
@@ -10940,12 +10992,24 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       } else {
         stopTimerInterval();
         if (ui.timer.mode === 'focus') {
-          SM.state.hoursToday = Number(((Number(SM.state.hoursToday) || 0) + 25 / 60).toFixed(2));
-          SM.awardStars(4, 'POMODORO_25');
-          SM.notify(t(SM, 'Focus 25m complete! Logged +25m & awarded +4 ★. Switching to 5m break.', 'Hoàn thành 25p tập trung! +25p & +4 ★. Chuyển sang nghỉ 5p.'), 'focus');
+          const startedAtIso = ui.timer.startedAt || new Date(Date.now() - 25 * 60 * 1000).toISOString();
+          const endedAtIso = new Date().toISOString();
+          const meta = { sessionId: ui.timer.sessionId, bookId: ui.timer.bookId };
+          ui.timer.startedAt = null;
+          if (window.SMApi && window.SMApi.live && window.SMApi.logStudyTime) {
+            window.SMApi.logStudyTime(startedAtIso, endedAtIso, meta).then((ok) => {
+              if (ok) SM.notify(t(SM, 'Focus 25m saved to your study hours!', 'Đã lưu 25p tập trung vào giờ học hôm nay!'), 'focus');
+              render(container, SM);
+            });
+          } else {
+            SM.state.hoursToday = Number(((Number(SM.state.hoursToday) || 0) + 25 / 60).toFixed(2));
+            SM.awardStars(4, 'POMODORO_25');
+            SM.notify(t(SM, 'Focus 25m complete! Logged +25m & awarded +4 ★. Switching to 5m break.', 'Hoàn thành 25p tập trung! +25p & +4 ★. Chuyển sang nghỉ 5p.'), 'focus');
+          }
           ui.timer.mode = 'break';
           ui.timer.secondsLeft = 5 * 60;
         } else {
+          ui.timer.startedAt = null;
           SM.notify(t(SM, '5m break complete! Ready for next 25m focus block.', 'Hết 5p nghỉ! Sẵn sàng cho phiên 25p tiếp theo.'), 'focus');
           ui.timer.mode = 'focus';
           ui.timer.secondsLeft = 25 * 60;
@@ -12204,6 +12268,9 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         }
         if (act === 'mission-focus') {
           ui.timer.targetTitle = m.title;
+          ui.timer.sessionId = m.id;
+          ui.timer.bookId = m.bookId || null;
+          ui.timer.startedAt = null;
           ui.timer.mode = 'focus';
           ui.timer.secondsLeft = 25 * 60;
           stopTimerInterval();
@@ -12223,6 +12290,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       // Timer actions
       if (act === 'timer-mode-focus') {
         stopTimerInterval();
+        ui.timer.startedAt = null;
         ui.timer.mode = 'focus';
         ui.timer.secondsLeft = 25 * 60;
         render(container, SM);
@@ -12230,6 +12298,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       }
       if (act === 'timer-mode-break') {
         stopTimerInterval();
+        ui.timer.startedAt = null;
         ui.timer.mode = 'break';
         ui.timer.secondsLeft = 5 * 60;
         render(container, SM);
@@ -12243,11 +12312,26 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       }
       if (act === 'timer-reset') {
         stopTimerInterval();
+        ui.timer.startedAt = null;
         ui.timer.secondsLeft = ui.timer.mode === 'focus' ? 25 * 60 : 5 * 60;
         render(container, SM);
         return;
       }
       if (act === 'timer-log5') {
+        if (window.SMApi && window.SMApi.live && window.SMApi.logStudyTime) {
+          const ended = new Date();
+          const started = new Date(ended.getTime() - 5 * 60 * 1000);
+          window.SMApi.logStudyTime(started.toISOString(), ended.toISOString(), {
+            sessionId: ui.timer.sessionId,
+            bookId: ui.timer.bookId
+          }).then((ok) => {
+            if (ok) {
+              SM.notify(t(SM, 'Logged +5m focus time to today’s study hours.', 'Đã ghi nhận +5 phút tập trung vào tổng giờ học hôm nay.'), 'focus');
+              SM.rerender();
+            }
+          });
+          return;
+        }
         SM.state.hoursToday = Number(((Number(SM.state.hoursToday) || 0) + 5 / 60).toFixed(2));
         SM.notify(t(SM, 'Logged +5m focus time to today’s study hours.', 'Đã ghi nhận +5 phút tập trung vào tổng giờ học hôm nay.'), 'focus');
         SM.rerender();
@@ -18042,7 +18126,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </div>
           <div style="display:flex;justify-content:center;gap:10px;margin-top:8px;flex-wrap:wrap;">
             <button type="button" class="lm-btn-primary" data-action="cram-restart">${esc(t(SM, 'Run Another Sprint', 'Luyện vòng mới'))}</button>
-            <button type="button" class="lm-btn-soft" data-action="schedule-cram">${ICONS.calendar} <span>${esc(t(SM, 'Schedule Cram Session', 'Lên lịch ôn cấp tốc'))}</span></button>
+            <button type="button" class="lm-btn-soft" data-action="schedule-cram" hidden style="display:none;">${ICONS.calendar} <span>${esc(t(SM, 'Schedule Cram Session', 'Lên lịch ôn cấp tốc'))}</span></button>
           </div>
         </div>
       `;
@@ -18115,7 +18199,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             <h2 class="lm-panel-title lm-serif">${esc(t(SM, 'Cram Drill', 'Luyện cấp tốc trước thi'))}</h2>
             <p class="lm-panel-sub">${esc(t(SM, 'Fast pre-exam weak-topic sprint with instant answer reveal.', 'Ôn nhanh các chủ đề yếu trước kỳ thi với hiển thị đáp án tức thì.'))}</p>
           </div>
-          <button type="button" class="lm-btn-soft" data-action="schedule-cram">
+          <button type="button" class="lm-btn-soft" data-action="schedule-cram" hidden style="display:none;">
             ${ICONS.calendar}
             <span>${esc(t(SM, 'Schedule Cram Session', 'Lên lịch ôn cấp tốc'))}</span>
           </button>
@@ -23061,7 +23145,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </select>
         </div>
 
-        <div class="sm-exam-setting-row">
+        <div class="sm-exam-setting-row" hidden style="display:none;">
           <span>${esc(t(SM, 'Default Time Limit', 'Giới hạn thời gian'))}</span>
           <select class="sm-exam-select" id="sm-set-exm-time" style="width:auto;">
             ${[
@@ -23935,6 +24019,25 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
 
   window.SM_MODULES = window.SM_MODULES || {};
 
+  const PROG_PREFS_KEY = 'studymate.progressPrefs.v1';
+  function loadProgPrefs() {
+    const defaults = {
+      defaultTab: 'daily', // 'daily' | 'weekly'
+      milestoneNudges: true,
+      habitTracking: true,
+      countNotesInHours: true
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROG_PREFS_KEY) || '{}');
+      return Object.assign(defaults, saved && typeof saved === 'object' ? saved : {});
+    } catch (_e) {
+      return defaults;
+    }
+  }
+  function saveProgPrefs(prefs) {
+    try { localStorage.setItem(PROG_PREFS_KEY, JSON.stringify(prefs)); } catch (_e) {}
+  }
+
   // Module-scoped UI state persisted across SM.rerender()
   const ui = {
     activeTab: null, // initialized from prefs.defaultTab
@@ -23945,12 +24048,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       assets: false,
       doneLeft: false
     },
-    prefs: {
-      defaultTab: 'daily', // 'daily' | 'weekly'
-      milestoneNudges: true,
-      habitTracking: true,
-      countNotesInHours: true
-    }
+    prefs: loadProgPrefs()
   };
 
   // Safe HTML escaping for dynamic strings
@@ -25868,7 +25966,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           </div>
         </div>
 
-        <div class="sm-prog-set-row">
+        <div class="sm-prog-set-row" hidden style="display:none;">
           <div>
             <div class="sm-prog-set-label">${esc(tr(SM, 'Milestone Nudge Notifications', 'Thông báo nhắc mốc Sao'))}</div>
             <div class="sm-prog-set-desc">${esc(tr(SM, 'Gentle nudge when close to Normal (26★) or Good (51★)', 'Nhắc nhẹ khi sắp chạm mốc Bình thường (26★) hoặc Tốt (51★)'))}</div>
@@ -25899,6 +25997,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         const val = btn.getAttribute('data-default-tab');
         ui.prefs.defaultTab = val;
         ui.activeTab = val;
+        saveProgPrefs(ui.prefs);
         renderSettings(drawerEl, SM);
         if (SM && typeof SM.notify === 'function') {
           SM.notify(tr(SM, `Default Progress tab set to ${val === 'daily' ? 'Daily' : 'Weekly'}`, `Đã đặt tab mặc định: ${val === 'daily' ? 'Hàng ngày' : 'Hàng tuần'}`), 'info');
@@ -25911,6 +26010,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       btn.addEventListener('click', () => {
         const key = btn.getAttribute('data-pref');
         ui.prefs[key] = !ui.prefs[key];
+        saveProgPrefs(ui.prefs);
         renderSettings(drawerEl, SM);
         if (SM && typeof SM.rerender === 'function') SM.rerender();
       });

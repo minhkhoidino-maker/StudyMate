@@ -1148,6 +1148,134 @@
     }
   };
 
+  /** Re-run OCR / Vision reading on a picture asset (POST /assets/{id}/read, A03). */
+  api.readPicture = async function (book, asset) {
+    if (!book || !asset || !api.isReal(asset.id)) return null;
+    try {
+      await api.sync();
+      const updated = await api.post('/assets/' + api.num(asset.id) + '/read', {});
+      asset.content = contentIn(updated.format, updated.content);
+      asset._src = updated.content;
+      asset._version = updated.version;
+      if (snaps && snaps.assets) snaps.assets.set(asset.id, JSON.stringify(assetBody(asset)));
+      toast(tr('Image re-read completed.', 'Đã đọc lại văn bản từ hình ảnh.'), false);
+      return updated;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      const msg = (err && err.message) || tr('Could not read text from this image.', 'Không thể đọc văn bản từ hình ảnh này.');
+      toast(msg, false);
+      return null;
+    }
+  };
+
+  /** Load saved 30-day versions for an asset (GET /assets/{id}/versions). */
+  api.listAssetVersions = async function (asset) {
+    if (!asset || !api.isReal(asset.id)) return [];
+    try {
+      const list = await api.get('/assets/' + api.num(asset.id) + '/versions');
+      const mapped = (Array.isArray(list) ? list : []).slice().reverse().map((v) => ({
+        id: 'v' + v.version,
+        version: v.version,
+        by: v.changed_by === 'user' ? tr('You', 'Bạn') : v.changed_by === 'ai' ? 'AI' : String(v.changed_by || 'System'),
+        time: day(v.created_at) + (v.created_at ? ' ' + String(v.created_at).slice(11, 16) : ''),
+        summary: (v.title || '') + ' (v' + v.version + ')',
+      }));
+      asset.versions = mapped;
+      return mapped;
+    } catch (err) {
+      if (err && err.message === 'signed out') return [];
+      toast((err && err.message) || tr('Could not load version history.', 'Không tải được lịch sử phiên bản.'), false);
+      return [];
+    }
+  };
+
+  /** Restore a previous asset version (POST /assets/{id}/versions/{version}/restore). */
+  api.restoreAssetVersion = async function (book, asset, versionNum) {
+    if (!book || !asset || !api.isReal(asset.id) || !versionNum) return null;
+    try {
+      const updated = await api.post('/assets/' + api.num(asset.id) + '/versions/' + Number(versionNum) + '/restore', {});
+      asset.title = updated.title;
+      asset.content = contentIn(updated.format, updated.content);
+      asset._src = updated.content;
+      asset._version = updated.version;
+      if (snaps && snaps.assets) snaps.assets.set(asset.id, JSON.stringify(assetBody(asset)));
+      await api.listAssetVersions(asset);
+      toast(tr('Restored version v' + versionNum + '.', 'Đã khôi phục về phiên bản v' + versionNum + '.'), false);
+      return updated;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      toast((err && err.message) || tr('Could not restore that version.', 'Không thể khôi phục phiên bản này.'), false);
+      return null;
+    }
+  };
+
+  /** Grade comparison panels against reference panel (POST /assets/{id}/grade, A16). */
+  api.gradeComparison = async function (book, asset) {
+    if (!book || !asset || !api.isReal(asset.id)) return null;
+    try {
+      await api.sync();
+      const res = await api.post('/assets/' + api.num(asset.id) + '/grade', {});
+      const refIdx = typeof asset.content.referenceIndex === 'number'
+        ? asset.content.referenceIndex
+        : (typeof asset.content.referencePanel === 'number' ? asset.content.referencePanel : null);
+      const out = {};
+      if (refIdx !== null) {
+        out[refIdx] = {
+          score: 100,
+          matched: 0,
+          total: 0,
+          aiNote: tr('Reference baseline panel.', 'Cột chuẩn để đối chiếu.'),
+        };
+      }
+      (res.panels || []).forEach((p) => {
+        const score = Math.round((Number(p.credit) || 0) * 100);
+        const missing = Array.isArray(p.missing) ? p.missing : [];
+        const note = p.reason
+          ? p.reason
+          : missing.length
+            ? tr('Missing: ', 'Còn thiếu: ') + missing.slice(0, 6).join(', ')
+            : (score >= 70 ? tr('Strong alignment with reference.', 'Khớp tốt với cột chuẩn.') : tr('Needs more key points from reference.', 'Cần bổ sung thêm ý chính từ cột chuẩn.'));
+        out[p.panel] = {
+          score,
+          matched: 0,
+          total: missing.length,
+          aiNote: (p.graded_by === 'ai' ? '[AI] ' : '') + note,
+        };
+      });
+      return out;
+    } catch (err) {
+      if (err && err.message === 'signed out') return null;
+      toast((err && err.message) || tr('Could not grade comparison panels.', 'Không thể chấm điểm thẻ so sánh.'), false);
+      return null;
+    }
+  };
+
+  /** Record focus timer duration on the backend (POST /study-time, A22). */
+  api.logStudyTime = async function (startedAtIso, endedAtIso, opts) {
+    try {
+      const body = {
+        started_at: startedAtIso,
+        ended_at: endedAtIso,
+      };
+      if (opts && api.isReal(opts.sessionId)) body.session_id = api.num(opts.sessionId);
+      if (opts && api.isReal(opts.bookId)) body.book_id = api.num(opts.bookId);
+      if (opts && api.isReal(opts.assetId)) body.asset_id = api.num(opts.assetId);
+      await api.post('/study-time', body);
+      await Promise.all([api.reloadProgress(), api.reloadStars()]);
+      return true;
+    } catch (err) {
+      if (err && err.message === 'signed out') return false;
+      toast((err && err.message) || tr('Could not save study time.', 'Không lưu được thời gian học.'), false);
+      return false;
+    }
+  };
+
+  /** Notify backend when focus timer starts for a mission (POST /study-time/timer-start). */
+  api.notifyTimerStart = function (sessionId) {
+    if (!api.isReal(sessionId)) return;
+    api.post('/study-time/timer-start', { session_id: api.num(sessionId) }).catch(() => null);
+  };
+
   api.syncSoon = () => api.later('sync', api.sync, 700);
 
   const localDay = (d) =>
