@@ -1,4 +1,4 @@
-# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
+# FROZEN (approved 2026-11-27): change only with the lead's OK.
 """Thumbs up/down on an answer (CHT-09; BUG-18)."""
 
 from fastapi.testclient import TestClient

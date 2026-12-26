@@ -1,4 +1,4 @@
-# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
+# FROZEN (approved 2026-11-27): change only with the lead's OK.
 """Deadline alerts and risk alerts (NTF-02, NTF-03, NTF-05, SET-04; BUG-06, BUG-13).
 
 Lead's decisions (2026-11-27): alerts 3 days, 1 day and 2 hours before every deadline; when a

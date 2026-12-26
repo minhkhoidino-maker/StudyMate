@@ -1,4 +1,4 @@
-# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
+# FROZEN (approved 2026-11-27): change only with the lead's OK.
 """PATCH bodies are validated before they reach the database (ACC-07, SET-01, SET-02, SCH-08,
 CHT-02, CHT-08; BUG-03, BUG-04, BUG-16). The schema part is schema v1.17
 (`lead/schema-teaching-protocols`); these tests check the endpoints end to end."""

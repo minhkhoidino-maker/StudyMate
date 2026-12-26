@@ -1,6 +1,6 @@
-# FROZEN (Agent 3, approved 2026-11-28): change only with the lead's OK.
+# FROZEN (approved 2026-11-28): change only with the lead's OK.
 """Every error code the backend can send is listed in the error table of docs/api.md
-(AGENTS.md 5.4; BUG-17)."""
+(BUG-17)."""
 
 import re
 from pathlib import Path
