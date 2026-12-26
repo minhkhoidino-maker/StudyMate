@@ -547,7 +547,7 @@ def course_pieces(markdown: str, title: str) -> list[AssetPiece]:
 
 def book_from_course(db: Session, user: UserRow, body: CourseBookCreate) -> dict:
     """Save the web course the student accepted as a new Book (Q1 "No file", CHT-16). Nothing is
-    stored before the button is pressed."""
+    stored before the button is pressed (AGENTS.md 6.9)."""
     pieces = course_pieces(body.markdown, body.title)
     if not pieces:
         raise AppError("VALIDATION_ERROR", "The course is empty", 422)

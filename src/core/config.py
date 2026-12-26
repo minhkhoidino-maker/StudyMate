@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     CHUNK_CHARS: int = 800
     CHUNK_OVERLAP: int = 100
 
-    # AI. LLM_PROVIDER: one of stub | gemini | groq | mistral |
+    # AI (docs/ai-integration.md). LLM_PROVIDER: one of stub | gemini | groq | mistral |
     # openrouter | cloudflare | github | openai | anthropic,
     # or several separated by commas, tried in order (ADR 0007), e.g. "groq,mistral,gemini"
     # v2 (ADR 0020, D9): Claude first with the team key, Gemini next. No key at all = every

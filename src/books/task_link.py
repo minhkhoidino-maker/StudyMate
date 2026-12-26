@@ -4,7 +4,7 @@
 assets' text, a margin over the second best. The database part links a task when it is saved,
 retries unlinked tasks when a Book of their Course changes and in a lazy job, and asks AI about
 one unsure task at a time through the referee (A17). A link the student made is never changed.
-Spec: algorithm A06.
+Spec: docs/v2/04 Algorithms/A06 Task understanding.md.
 """
 
 import math

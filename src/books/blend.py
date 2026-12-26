@@ -1,5 +1,5 @@
 """A10 rating blend (v2 WP06): the student's own 1–5 rating and the algorithm's level become one.
-Pure functions. Spec: algorithm A10 (start 1 : 1, lead 2026-12-10)."""
+Pure functions. Spec: docs/v2/04 Algorithms/A10 Rating blend.md (start 1 : 1, lead 2026-12-10)."""
 
 W_USER = 1.0
 W_ALG_MAX = 1.0

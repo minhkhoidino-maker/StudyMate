@@ -127,7 +127,7 @@ def main_chat_context(db: Session, user_id: int, main_id: int) -> History:
     from src.orchestrator import teaching
 
     main = db.get(ConversationRow, main_id)
-    if main is None or main.user_id != user_id:  # never another user's data
+    if main is None or main.user_id != user_id:  # never another user's data (AGENTS.md 6.5)
         return []
     rows = db.scalars(
         select(MessageRow)

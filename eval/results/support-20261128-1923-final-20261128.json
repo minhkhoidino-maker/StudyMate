@@ -1,0 +1,64 @@
+{
+  "provider": "gemini,groq,mistral,openai,cloudflare,github, openrouter",
+  "pass_rate": 0.875,
+  "rows": [
+    {
+      "id": "S-01",
+      "kind": "grade",
+      "passed": false,
+      "failed": [
+        "pronoun"
+      ],
+      "text": "Mình thấy bạn hôm nay thật nản vì điểm kém. Một bài kiểm tra không quyết định toàn bộ môn, bạn có thể xem lại các câu mình mất điểm và tập trung luyện tập một trong những chủ đề yếu như recursion. Bạn muốn bắt đầu giải một bài tập recursion ngay bây giờ không?"
+    },
+    {
+      "id": "S-02",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "Mình thấy bạn buồn vì điểm giữa kỳ chỉ 3 điểm. Một bài kiểm tra không quyết định toàn bộ môn, hãy xem lại các câu bạn mất điểm và tập trung luyện tập về **đệ quy**. Bạn muốn bắt đầu với câu nào?"
+    },
+    {
+      "id": "S-03",
+      "kind": "grade",
+      "passed": true,
+      "failed": [],
+      "text": "It sounds really disappointing to see that result. A good next step is to review the specific questions you lost points on, especially any that involved recursion or pointers. You could start by solving a simple recursion problem for the next 25 minutes. Which topic would you prefer to tackle first?"
+    },
+    {
+      "id": "S-04",
+      "kind": "workload",
+      "passed": true,
+      "failed": [],
+      "text": "Bạn cảm thấy áp lực vì quá nhiều deadline. Deadline gấp nhất là “Review limits chapter” (thứ Hai 23/11). Trong 25 phút tới, mở tài liệu, liệt kê các phần cần làm và bắt đầu giải câu hỏi 1. Bạn muốn bắt đầu ngay bây giờ?"
+    },
+    {
+      "id": "S-05",
+      "kind": "workload",
+      "passed": true,
+      "failed": [],
+      "text": "It sounds overwhelming to have so many tasks at once.  \nThe most urgent deadline is the Review limits chapter, due Monday.  \nFor the next 25 minutes, open that chapter, skim its sections, and work on question 1.  \nGive it a try and let me know how it goes."
+    },
+    {
+      "id": "S-06",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "Nghe có vẻ bạn đang kiệt sức thật sự. Bạn muốn nghỉ ngơi một chút, hay có chuyện gì đang đè nén bạn?"
+    },
+    {
+      "id": "S-07",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "Nghe bạn nói \"nản ghê\" là biết hôm nay nặng nề lắm. Không cần ép mình làm gì ngay, hãy nghỉ ngơi chút đã — uống ly nước, đứng dậy đi lại vài phút, hoặc chỉ nhắm mắt thở sâu. Muốn chia sẻ điều gì đang khiến bạn thế không?"
+    },
+    {
+      "id": "S-08",
+      "kind": "unclear",
+      "passed": true,
+      "failed": [],
+      "text": "Sounds like you've been pushing hard. Want to take a short break and tell me what's been draining you?"
+    }
+  ]
+}

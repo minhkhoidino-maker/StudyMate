@@ -6,7 +6,7 @@ installed. OpenCV finds boxes and lines for diagrams and tables. All of them are
 (`requirements-ocr.txt`) and loaded the first time a picture is read; without them the picture
 goes to the AI fallback. The pure functions below decide the reading order, table rows,
 "A → B" diagram lines, the image type, the give-up rule and the confidence.
-Spec: algorithm A03.
+Spec: docs/v2/04 Algorithms/A03 OCR and image understanding.md.
 """
 
 import hashlib

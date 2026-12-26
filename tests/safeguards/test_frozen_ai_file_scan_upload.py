@@ -42,7 +42,7 @@ def test_an_ai_attack_verdict_flags_the_chunk_and_keeps_it() -> None:
     hidden, ok = _chunk(HIDDEN), _chunk("Arrays are contiguous in memory.")
     reason = flag_chunks([hidden, ok], [hidden.text + " " + ok.text])
     assert hidden.flagged and not ok.flagged
-    assert hidden.text == HIDDEN  # only marked, never edited or dropped
+    assert hidden.text == HIDDEN  # only marked, never edited or dropped (AGENTS.md 6.5)
     assert reason and "because" in reason  # the first reason, for the SafetyEvent
 
 

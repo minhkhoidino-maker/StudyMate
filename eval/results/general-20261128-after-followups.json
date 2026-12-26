@@ -1,0 +1,40 @@
+{
+  "provider": "gemini,groq,mistral,openai,cloudflare,github, openrouter",
+  "prompt": "general_question (compose_answer, hits=[])",
+  "rows": [
+    {
+      "id": "G-01",
+      "passed": true,
+      "failed": [],
+      "calls": 2,
+      "error": "",
+      "text": "**Con trỏ** là một biến lưu trữ địa chỉ bộ nhớ của một đối tượng khác, cho phép chương trình truy cập và thao tác dữ liệu thông qua địa chỉ đó.\n\nVí dụ:  \n```c\nint a = 5;        // biến thường\nint *p = &a;      // p là con trỏ, lưu địa chỉ của a\nprintf(\"%d\", *p); // *p dereference, in ra giá trị 5\n```\n\nCon trỏ khác với tham chiếu (reference) ở chỗ con trỏ có thể thay đổi địa chỉ mà nó trỏ tới và có thể có giá trị `NULL`, trong khi tham chiếu phải luôn liên kết với một đối tượng ngay khi khởi tạo.\n\nBạn có thể giải thích tại sao việc dùng `*p` để truy cập giá trị của `a` lại cần có con trỏ không?"
+    },
+    {
+      "id": "G-02",
+      "passed": true,
+      "failed": [],
+      "calls": 1,
+      "error": "",
+      "text": "**Đạo hàm** của một hàm số mô tả **tốc độ thay đổi** của hàm tại một điểm, tức là độ dốc của tiếp tuyến ở điểm đó.\n\nVí dụ: Với hàm \\(f(x)=x^{2}\\), đạo hàm là \\(f'(x)=2x\\). Khi \\(x=3\\), \\(f'(3)=6\\) cho biết đường tiếp tuyến tại \\((3,9)\\) có độ dốc 6, nghĩa là hàm tăng 6 đơn vị theo mỗi đơn vị tăng của \\(x\\).\n\nĐạo hàm khác với giá trị hàm tại điểm; nó không cho biết giá trị của hàm mà chỉ cho biết cách hàm thay đổi quanh điểm đó.  \n\nBạn có thể giải thích tại sao đạo hàm cho biết tốc độ thay đổi của hàm tại một điểm không?"
+    },
+    {
+      "id": "G-03",
+      "passed": true,
+      "failed": [],
+      "calls": 1,
+      "error": "",
+      "text": "The **derivative** of a function measures its **instantaneous rate of change** at a specific point; formally it is the limit of the difference quotient as the interval approaches zero.\n\nFor example: if \\(f(x)=x^{2}\\), then the derivative \\(f'(x)=2x\\). At \\(x=3\\) the instantaneous rate of change is \\(f'(3)=6\\), meaning the graph is rising six units in the \\(y\\)-direction for each unit increase in \\(x\\) near that point.\n\nIt is not the same as a differential, which denotes an infinitesimal change in a variable rather than the ratio of changes. How does this limit process capture the idea of an instantaneous rate of change?"
+    },
+    {
+      "id": "G-04",
+      "passed": true,
+      "failed": [],
+      "calls": 1,
+      "error": "",
+      "text": "A **hash collision** occurs when two distinct inputs produce the same output from a **hash function**. Because the hash space is finite, collisions become inevitable as more inputs are hashed.\n\nFor example, in a university project you might store student records in a hash table keyed by their email address; if both `alice@example.com` and `bob@example.com` happen to hash to the same bucket index, that is a hash collision. Remember: the bucket will then contain a list or use probing to resolve the conflict.\n\nIt is not the same as a cryptographic pre‑image attack, which tries to find an input that maps to a chosen hash value. How would you handle a hash collision in a hash table implementation?"
+    }
+  ],
+  "pass_rate": 1.0,
+  "created_at": "2026-11-28T14:00:48+07:00"
+}

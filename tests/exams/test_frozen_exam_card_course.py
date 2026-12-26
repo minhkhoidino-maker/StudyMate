@@ -1,4 +1,4 @@
-# FROZEN (approved 2026-11-27): change only with the lead's OK.
+# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """An exam card built by the AI only names the student's own course (EXM-15; BUG-15)."""
 
 from fastapi.testclient import TestClient

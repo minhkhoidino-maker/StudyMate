@@ -517,7 +517,7 @@ def _outline_line(text: str, lines: int = 2) -> str:
 def file_outline(db: Session, row: StoredFileRow) -> list[str]:
     """One line per page of a file: its heading or first lines, and its pictures' first lines
     ("p. 3: 1. KINH TẾ HỌC | Kinh tế học (Economics) ... · picture: Biểu đồ ..."). Built from the
-    stored passages, never the whole text; flagged passages are left out."""
+    stored passages, never the whole text (AGENTS.md 6.6); flagged passages are left out."""
     chunks = db.scalars(
         select(ChunkRow)
         .where(ChunkRow.file_id == row.id, ChunkRow.flagged.is_(False))

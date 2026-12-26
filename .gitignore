@@ -29,6 +29,3 @@ graphify-out/
 
 # Headless visual loop screenshots (frontend/e2e/visual.mjs)
 frontend/e2e/shots/
-
-# The submission ZIP, built from the branch with git archive
-StudyMate.zip

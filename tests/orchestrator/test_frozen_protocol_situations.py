@@ -1,6 +1,6 @@
-# FROZEN (approved 2026-11-28): change only with the lead's OK.
+# FROZEN (Agent 3, approved 2026-11-28): change only with the lead's OK.
 """The chat picks the right card for each of the 35 situations, end to end through POST /chat
-with the offline stub (CHT-14, ADR 0018).
+with the offline stub (CHT-14, docs/agents/agent1/situations.md, framework section 5).
 
 Written before the protocol layer is wired into the pipeline. Tests of behaviour that exists
 today ("kept" rows: S04, S11 text, S16, S17, S19, S21, S23, S31, S32, S34, S35) carry no xfail

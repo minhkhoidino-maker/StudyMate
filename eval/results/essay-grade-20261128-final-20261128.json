@@ -1,0 +1,84 @@
+{
+  "provider": "gemini,groq,mistral,openai,cloudflare,github, openrouter",
+  "prompt": "exam_grade_essay (card only)",
+  "use_card": true,
+  "rows": [
+    {
+      "id": "E-01",
+      "passed": true,
+      "failed": [],
+      "grade": {
+        "question_id": 1,
+        "flagged": false,
+        "correct": false,
+        "credit": 0.0,
+        "grade_confidence": 0.5,
+        "grade_reason": "The answer correctly defines recursion and states the necessity of a base case to prevent infinite looping. It could be improved by noting that each recursive call should operate on a smaller input.",
+        "sure": null,
+        "reported": false,
+        "graded_by": "ai",
+        "rubric_scores": [
+          {
+            "name": "Correct and complete",
+            "score": 0.0,
+            "comment": "",
+            "evidence": ""
+          }
+        ],
+        "hidden_options": []
+      }
+    },
+    {
+      "id": "E-02",
+      "passed": true,
+      "failed": [],
+      "grade": {
+        "question_id": 1,
+        "flagged": false,
+        "correct": false,
+        "credit": 0.0,
+        "grade_confidence": 0.95,
+        "grade_reason": "The answer clearly states the core reason: binary search halves the range by comparing the middle element, and without sorted order you might discard the half containing the target. No improvement needed.",
+        "sure": null,
+        "reported": false,
+        "graded_by": "ai",
+        "rubric_scores": [
+          {
+            "name": "Correct and complete",
+            "score": 0.0,
+            "comment": "",
+            "evidence": ""
+          }
+        ],
+        "hidden_options": []
+      }
+    },
+    {
+      "id": "E-03",
+      "passed": true,
+      "failed": [],
+      "grade": {
+        "question_id": 1,
+        "flagged": false,
+        "correct": false,
+        "credit": 0.0,
+        "grade_confidence": 0.95,
+        "grade_reason": "Câu trả lời trống không chứa kiến thức về chaining hay open addressing; cần ôn lại hai phương pháp chính để xử lý va chạm trong bảng băm.",
+        "sure": null,
+        "reported": false,
+        "graded_by": "ai",
+        "rubric_scores": [
+          {
+            "name": "Correct and complete",
+            "score": 0.0,
+            "comment": "",
+            "evidence": ""
+          }
+        ],
+        "hidden_options": []
+      }
+    }
+  ],
+  "pass_rate": 1.0,
+  "created_at": "2026-11-28T19:26:15+07:00"
+}

@@ -1,4 +1,4 @@
-"""Assets (v2 WP04): every format, versions on every change,
+"""Assets (v2 WP04, docs/v2/02 Core objects/Asset.md): every format, versions on every change,
 arrows inside one Book, copy, the AI column, session notes, web links and Anki/Quizlet import;
 seams S1 (asset_text) and S3 (create_asset)."""
 
