@@ -4,18 +4,18 @@ A web study assistant for university students: it plans your study week around r
 answers questions from your own course files with page citations, and builds practice exams from
 them. CSC10014 Computational Thinking project, HCMUS 2026 (track A: Intelligent Study Companion).
 
-> **Working on this repo? Read [docs/engineering-rules.md](docs/engineering-rules.md) first:** structure,
-> data shapes, backend, AI use, security and the team workflow.
+## Not sure where to start?
 
-> **StudyMate v2 (2026-12-12, [ADR 0020](docs/decisions/0020-studymate-v2.md)).** The backend was
-> rebuilt around Books and assets, with algorithms first and AI as a checked helper: the
-> description is [docs/v2/](docs/v2/), the
-> API is [docs/api.md](docs/api.md) and [docs/openapi.json](docs/openapi.json) (for the new UI),
-> benchmarks are in [eval/v2/](eval/v2/README.md). The UI is the design team's v9 studio file
-> (`frontend/index.html`), wired to the API by `frontend/public/studio/api.js`
-> ([ADR 0022](docs/decisions/0022-v2-ui-v9-studio-file.md)); the old React frontend was removed.
-> Local OCR is optional: `pip install -r requirements-ocr.txt`, then
-> `pip install --no-deps vietocr==0.3.13`.
+You do not need to know programming. These two guides have a picture or an example for every step:
+
+| I want to | Open this guide |
+|---|---|
+| Install StudyMate and start the demo on my computer | **[StudyMate_Install_and_Run_Demo.pdf](StudyMate_Install_and_Run_Demo.pdf)** (5 pages, about 15 minutes) |
+| Know what each screen and button does | **[StudyMate_How_to_Use.pdf](StudyMate_How_to_Use.pdf)** (16 pages, with pictures) |
+| Only look at the app, without installing | <https://studymatee.id.vn>. The first visit can take about a minute |
+
+**Getting the files.** The install guide starts from a file called `StudyMate.zip`. Here on GitHub, select the
+green **Code** button, then **Download ZIP**. The file is called `StudyMate-main.zip`; the steps are the same.
 
 ## Quick start
 
@@ -29,6 +29,21 @@ python run.py --demo
 
 Sign in with `demo@example.com` and password `studymate-demo` (this account exists only on your
 computer). `python run.py` starts your own empty copy. Live site: <https://studymatee.id.vn>.
+
+## About this repository
+
+> **Working on this repo? Read [docs/engineering-rules.md](docs/engineering-rules.md) first:** structure,
+> data shapes, backend, AI use, security and the team workflow.
+
+> **StudyMate v2 (2026-12-12, [ADR 0020](docs/decisions/0020-studymate-v2.md)).** The backend was
+> rebuilt around Books and assets, with algorithms first and AI as a checked helper: the
+> description is [docs/v2/](docs/v2/), the
+> API is [docs/api.md](docs/api.md) and [docs/openapi.json](docs/openapi.json) (for the new UI),
+> benchmarks are in [eval/v2/](eval/v2/README.md). The UI is the design team's v9 studio file
+> (`frontend/index.html`), wired to the API by `frontend/public/studio/api.js`
+> ([ADR 0022](docs/decisions/0022-v2-ui-v9-studio-file.md)); the old React frontend was removed.
+> Local OCR is optional: `pip install -r requirements-ocr.txt`, then
+> `pip install --no-deps vietocr==0.3.13`.
 
 ## Run it locally, step by step
 
@@ -130,6 +145,10 @@ New database columns are added automatically when the backend starts. If the bac
 complains about the database, stop it and delete `data/studymate.db` (you lose only local test data).
 
 ### If something goes wrong
+
+Pictures of each step, and more answers, are in the
+[install guide](StudyMate_Install_and_Run_Demo.pdf) (page 5) and the
+[user guide](StudyMate_How_to_Use.pdf) (page 16).
 
 | You see | Fix |
 |---|---|
@@ -343,6 +362,8 @@ example `http://localhost:5181`), or the chat POST is refused by the CSRF check.
 
 | Doc | What's in it |
 |---|---|
+| [StudyMate_Install_and_Run_Demo.pdf](StudyMate_Install_and_Run_Demo.pdf) | Install and start the demo, step by step, for everyone |
+| [StudyMate_How_to_Use.pdf](StudyMate_How_to_Use.pdf) | Picture guide to every screen |
 | [docs/engineering-rules.md](docs/engineering-rules.md) | Rules for everyone: structure, schemas, backend, AI use, workflow |
 | [docs/old-v1/use-cases-old-v1.md](docs/old-v1/use-cases-old-v1.md) | All 102 use cases with IDs, priority, owner, acceptance rules, and the build status of each |
 | [docs/api.md](docs/api.md) | Every endpoint, error codes, action cards |
