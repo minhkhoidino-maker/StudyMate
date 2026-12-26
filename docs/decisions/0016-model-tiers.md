@@ -8,9 +8,8 @@ Cloudflare), or to the student's own key first in the chat (ADR 0012). Free mode
 explaining, rewording and summing up, but the teaching protocols of
 [ADR 0018](0018-teaching-protocols.md) add steps where a weak model does real harm: a lesson plan
 with wrong definitions, an essay graded unfairly, a student's solution checked wrongly, or a
-rewrite after a failed check that fails again. the teaching design labelled every step of every card **hard**
-or **cheap** (00-framework.md §7 on the draft branch
-`worktree-agent-ac3b6d21a1ccbbe1e`; "Branch B" there).
+rewrite after a failed check that fails again. The teaching design labelled every step of every card **hard**
+or **cheap**.
 
 ## Decision
 - **Two tiers.** Hard steps go to **Claude Sonnet** on the lead's key: building a lesson or unit

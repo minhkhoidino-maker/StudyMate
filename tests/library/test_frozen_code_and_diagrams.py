@@ -1,6 +1,6 @@
-# FROZEN (Agent 3, approved 2026-11-28): change only with the lead's OK.
-"""Code files and pictures in the library (LIB-14, LIB-15; docs/agents/agent1/
-library-code-and-diagrams.md). Code is cut at line ends with its line range; pictures (photos,
+# FROZEN (approved 2026-11-28): change only with the lead's OK.
+"""Code files and pictures in the library (LIB-14, LIB-15; docs/decisions/0018).
+Code is cut at line ends with its line range; pictures (photos,
 and pictures inside slides) are described by read_diagram.md and indexed as text."""
 
 import io

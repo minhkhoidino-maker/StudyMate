@@ -21,7 +21,7 @@ from src.models.schemas import (
     TaskType,
 )
 
-# Changing a constant needs a LOGBOOK entry (docs/planner.md).
+# Changing a constant is explained in docs/planner.md.
 GRID_MIN = 15
 MIN_SESSION_MIN = 30
 MAX_SESSION_MIN = 120

@@ -1,4 +1,4 @@
-# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
+# FROZEN (approved 2026-11-27): change only with the lead's OK.
 """A refused question edit uses the documented error shape: `details` is a list of
 {field, msg} (docs/api.md, EXM-04, EXM-05; BUG-17)."""
 

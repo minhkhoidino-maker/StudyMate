@@ -1,7 +1,7 @@
-# FROZEN (Agent 3, approved 2026-11-28): change only with the lead's OK.
+# FROZEN (approved 2026-11-28): change only with the lead's OK.
 """Guided solving asks "answer now or learn?" only when integrity is unclear, stores the
 student's answer, and never shows the reference solution or late hints of graded work
-(CHT-18, S08, S09, S31; docs/agents/agent1/protocols/guided_solve.md)."""
+(CHT-18, S08, S09, S31; docs/decisions/0018)."""
 
 import pytest
 from fastapi.testclient import TestClient
