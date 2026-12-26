@@ -41,7 +41,7 @@ app.add_middleware(AiModeMiddleware)  # v2, D10: the No-AI switch, per request
 app.add_middleware(CsrfMiddleware)  # R7: unsafe requests must come from FRONTEND_ORIGIN
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[get_settings().FRONTEND_ORIGIN],
+    allow_origins=get_settings().frontend_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "Accept", "Accept-Language"],

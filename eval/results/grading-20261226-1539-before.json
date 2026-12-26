@@ -1,0 +1,150 @@
+{
+  "provider": "gemini,groq,mistral,openai,cloudflare,github, openrouter",
+  "rules_first": true,
+  "cases": 23,
+  "same": 18,
+  "agreement": 0.783,
+  "serious_errors": 4,
+  "ai_answers": 15,
+  "ai_failures": 0,
+  "rows": [
+    {
+      "id": "SA-02",
+      "human": 0.5,
+      "app": 0.5,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-04",
+      "human": 0,
+      "app": 1.0,
+      "graded_by": "rules"
+    },
+    {
+      "id": "SA-05",
+      "human": 0,
+      "app": 0.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-06",
+      "human": 0.5,
+      "app": 0.0,
+      "graded_by": "rules"
+    },
+    {
+      "id": "SA-08",
+      "human": 1,
+      "app": 1.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-09",
+      "human": 0,
+      "app": 0.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-10",
+      "human": 0.5,
+      "app": 0.5,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-11",
+      "human": 1,
+      "app": 1.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-13",
+      "human": 0,
+      "app": 0.0,
+      "graded_by": "rules"
+    },
+    {
+      "id": "SA-14",
+      "human": 0.5,
+      "app": 0.5,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-16",
+      "human": 1,
+      "app": 1.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-17",
+      "human": 0,
+      "app": 0.0,
+      "graded_by": "rules"
+    },
+    {
+      "id": "SA-18",
+      "human": 1,
+      "app": 1.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-19",
+      "human": 0,
+      "app": 0.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-20",
+      "human": 0,
+      "app": 0.0,
+      "graded_by": "rules"
+    },
+    {
+      "id": "SA-21",
+      "human": 1,
+      "app": 0.0,
+      "graded_by": "rules"
+    },
+    {
+      "id": "SA-23",
+      "human": 1,
+      "app": 1.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-24",
+      "human": 1,
+      "app": 0.0,
+      "graded_by": "rules"
+    },
+    {
+      "id": "SA-25",
+      "human": 0,
+      "app": 0.0,
+      "graded_by": "rules"
+    },
+    {
+      "id": "SA-26",
+      "human": 1,
+      "app": 1.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-27",
+      "human": 1,
+      "app": 0.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-28",
+      "human": 1,
+      "app": 1.0,
+      "graded_by": "ai"
+    },
+    {
+      "id": "SA-29",
+      "human": 0.5,
+      "app": 0.5,
+      "graded_by": "ai"
+    }
+  ]
+}

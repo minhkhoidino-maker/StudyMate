@@ -12,7 +12,12 @@ from urllib.parse import urlencode
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from src.auth.mailer import send_password_changed_notice, send_reset_password_link
+from src.auth.mailer import (
+    failure_reason,
+    mail_configured,
+    send_password_changed_notice,
+    send_reset_password_link,
+)
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.core.security import hash_password, hash_token, new_token, verify_password
@@ -71,16 +76,16 @@ def request_reset(db: Session, email: str) -> None:
         return
 
     settings = get_settings()
-    smtp_enabled = bool(settings.SMTP_USER and settings.SMTP_PASSWORD)
+    smtp_enabled = mail_configured()
     if not smtp_enabled and settings.APP_ENV not in ("dev", "test"):
-        log.warning("SMTP is not configured")
+        log.warning("Email delivery is not configured")
         return
 
     user_id = user.id
     recipient = user.email
     token = new_token()
     token_hash = hash_token(token)
-    link = f"{settings.FRONTEND_ORIGIN.rstrip('/')}/reset-password?{urlencode({'token': token})}"
+    link = f"{settings.primary_frontend_origin}/reset-password?{urlencode({'token': token})}"
 
     try:
         db.execute(delete(PasswordResetRow).where(PasswordResetRow.user_id == user_id))
@@ -108,8 +113,8 @@ def request_reset(db: Session, email: str) -> None:
                 RESET_MINUTES,
                 link,
             )
-    except Exception:
-        log.warning("Unable to deliver password reset email")
+    except Exception as exc:
+        log.warning("Unable to deliver password reset email: %s", failure_reason(exc))
         try:
             db.execute(
                 delete(PasswordResetRow).where(
@@ -161,11 +166,15 @@ def reset_password(db: Session, body: PasswordReset) -> None:
         raise
 
     settings = get_settings()
-    if settings.SMTP_USER and settings.SMTP_PASSWORD:
+    if mail_configured():
         try:
             send_password_changed_notice(recipient)
-        except Exception:
-            log.warning("Unable to deliver password changed notice for user %s", user_id)
+        except Exception as exc:
+            log.warning(
+                "Unable to deliver password changed notice for user %s: %s",
+                user_id,
+                failure_reason(exc),
+            )
     elif settings.APP_ENV in ("dev", "test"):
         log.info("Password changed notice for user %s (%s)", user_id, recipient)
 
@@ -248,11 +257,13 @@ def export_zip(db: Session, user: UserRow) -> bytes:
             for r in _rows(db, NotificationRow, NotificationRow.user_id == user.id)
         ],
     }
+    from src.books.files import ensure_local
+
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("data.json", json.dumps(dump, ensure_ascii=False, indent=2))
         for f in files:
-            path = Path(f.storage_path)
+            path = ensure_local(f.storage_path)
             if path.exists():
                 zf.write(path, f"files/{f.id}-{Path(f.name).name}")
     return buffer.getvalue()

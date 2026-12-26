@@ -89,6 +89,64 @@ def test_essay_graded_by_rubric(signed_in: TestClient):
     assert [s["name"] for s in answer["rubric_scores"]] == ["Correct idea", "Clear steps"]
 
 
+def _named(*names: str, seen: list[str] | None = None):
+    """An AI that gives every criterion full marks under the names it is told to use."""
+
+    def fixture(system, user):
+        if seen is not None:
+            seen.append(user)
+        scores = [RubricScore(name=n, score=1, evidence="calls itself") for n in names]
+        return EssayGrade(scores=scores, reason="All there", confidence=0.9)
+
+    return fixture
+
+
+def _check_model(client: TestClient) -> dict:
+    exam_id, qid = _essay_exam(client)
+    aid = start(client, exam_id)["id"]
+    res = check(client, aid, qid, MODEL)
+    assert res.status_code == 200, res.text
+    return next(a for a in res.json()["attempt"]["answers"] if a["question_id"] == qid)
+
+
+def test_weight_copied_into_the_criterion_name_still_counts(signed_in: TestClient):
+    """The AI copied "Correct idea (60%)" from the request, and a right essay got 0 points."""
+    StubClient.register(EssayGrade, _named("Correct idea (60%)", "- Clear steps: 40%"))
+    answer = _check_model(signed_in)
+    assert answer["credit"] == 1 and answer["graded_by"] == "ai"
+    assert answer["grade_confidence"] >= 0.6
+    assert [s["score"] for s in answer["rubric_scores"]] == [1, 1]
+
+
+def test_the_ai_is_not_shown_the_weights(signed_in: TestClient):
+    seen: list[str] = []
+    StubClient.register(EssayGrade, _named("Correct idea", "Clear steps", seen=seen))
+    _check_model(signed_in)
+    rubric = seen[0].split("<rubric>")[1].split("</rubric>")[0]
+    assert rubric.split("\n") == ["", "- Correct idea", "- Clear steps", ""]
+
+
+def test_scores_for_unknown_criteria_are_not_a_zero(signed_in: TestClient):
+    """No name is ours: graded by key words and marked "check yourself", never a silent 0."""
+    StubClient.register(EssayGrade, _named("Grammar", "Style"))
+    answer = _check_model(signed_in)
+    assert answer["graded_by"] == "fallback" and answer["credit"] == 1
+    assert answer["grade_confidence"] < 0.6
+
+
+def test_a_skipped_criterion_says_check_yourself(signed_in: TestClient):
+    StubClient.register(EssayGrade, _named("Correct idea"))
+    answer = _check_model(signed_in)
+    assert answer["credit"] == 0.5 and answer["grade_confidence"] < 0.6  # 60 of 100 → 0.5
+
+
+def test_criterion_key():
+    key = grading.criterion_key
+    assert key("- Correct idea (60%)") == key("1. correct  idea: 60 %") == "correct idea"
+    assert key("Đúng và đủ ý [50%]") == "dung va du y"
+    assert key("Top 10 facts") == "top 10 facts" and key("50%") == "50%"
+
+
 def test_big_gap_with_key_words_lowers_confidence(signed_in: TestClient):
     exam_id, qid = _essay_exam(signed_in)
     StubClient.register(EssayGrade, _grade((1, 1), confidence=0.95))  # full marks...

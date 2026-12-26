@@ -1293,6 +1293,13 @@
     <div id="smToastHost"></div>
   </div>
 
+  <script>
+    window.SM_API_ORIGIN = (function (v) { return v.indexOf('__SM_') === 0 ? '' : v; })('__SM_API_ORIGIN__');
+    window.smFileUrl = function (id, inline) {
+      if (window.SMApi && window.SMApi.fileUrl) return window.SMApi.fileUrl(id, inline);
+      return (window.SM_API_ORIGIN || '').replace(/\/+$/, '') + '/api/v1/files/' + encodeURIComponent(id) + '/download' + (inline ? '?inline=true' : '');
+    };
+  </script>
   <script src="/studio/api.js"></script>
   <script>
     // =========================================================================
@@ -7146,7 +7153,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       if (fid) {
         return `
           <div class="sm-wb-node-img-wrap">
-            <img class="sm-wb-node-img" draggable="false" src="/api/v1/files/${encodeURIComponent(fid)}/download" alt="${esc(asset.title || tr(SM, 'Image', 'Ảnh'))}" loading="lazy" />
+            <img class="sm-wb-node-img" draggable="false" src="${esc(window.smFileUrl(fid))}" alt="${esc(asset.title || tr(SM, 'Image', 'Ảnh'))}" loading="lazy" />
           </div>
         `;
       }
@@ -7159,7 +7166,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     if (fmt === 'video') {
       const fid = c && c._fileId;
       const url = (c && c.url) ? String(c.url).trim() : '';
-      const emb = fid ? { kind: 'video', src: '/api/v1/files/' + encodeURIComponent(fid) + '/download' } : parseVideoEmbed(url);
+      const emb = fid ? { kind: 'video', src: window.smFileUrl(fid) } : parseVideoEmbed(url);
       if (emb && emb.kind === 'iframe') {
         return `<div class="sm-wb-node-video-wrap"><iframe src="${esc(emb.src)}" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
       }
@@ -7696,7 +7703,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
     if (fmt === 'image') {
       // the uploaded picture itself (A03); the drawn sample is only for the offline demo
       const realImg = content._fileId
-        ? `<img src="/api/v1/files/${encodeURIComponent(content._fileId)}/download?inline=true" alt="${esc(content.caption || asset.title || tr(SM, 'Picture', 'Hình ảnh'))}" loading="lazy" style="display:block;width:100%;max-height:66vh;object-fit:contain;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;" />`
+        ? `<img src="${esc(window.smFileUrl(content._fileId, true))}" alt="${esc(content.caption || asset.title || tr(SM, 'Picture', 'Hình ảnh'))}" loading="lazy" style="display:block;width:100%;max-height:66vh;object-fit:contain;background:#FFFBF6;border:1px solid #DBC2A8;border-radius:10px;" />`
         : '';
       const lowConf = !!localState.ocrLowConfidenceSim[asset.id], conf = lowConf ? 44 : Math.round(content.ocrConfidence > 1 ? content.ocrConfidence : (content.ocrConfidence || 0.93) * 100);
       if (!isEdit) {
@@ -7721,7 +7728,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;"><span class="sm-wb-view-hint">${esc(tr(SM, 'Video view', 'Chế độ xem Video'))}</span><span class="sm-wb-pill rust">${esc(tr(SM, 'Duration', 'Thời lượng'))}: ${(content.durationMin || asset.measuredMin) ? esc(String(content.durationMin || asset.measuredMin)) + ' ' + esc(tr(SM, 'min', 'phút')) : esc(tr(SM, 'not set', 'chưa có'))}</span></div>
           <div class="sm-wb-view-sheet">
-            ${content._fileId ? `<video controls preload="metadata" src="/api/v1/files/${encodeURIComponent(content._fileId)}/download" style="display:block;width:100%;max-height:360px;background:#000;border-radius:10px;margin-bottom:14px;" aria-label="${esc(asset.title || tr(SM, 'Video', 'Video'))}"></video>` : ''}
+            ${content._fileId ? `<video controls preload="metadata" src="${esc(window.smFileUrl(content._fileId))}" style="display:block;width:100%;max-height:360px;background:#000;border-radius:10px;margin-bottom:14px;" aria-label="${esc(asset.title || tr(SM, 'Video', 'Video'))}"></video>` : ''}
             <div style="margin-bottom:14px;">
               <div style="font-size:11.5px;font-weight:700;color:#825D42;text-transform:uppercase;margin-bottom:4px;">${esc(isUrl ? tr(SM, 'Video Link', 'Đường dẫn Video') : tr(SM, 'Local Video File', 'Tệp Video'))}</div>
               ${isUrl && srcVal ? `<a href="${esc(srcVal)}" target="_blank" rel="noopener noreferrer" style="color:#C4581A;font-weight:600;word-break:break-all;">${esc(srcVal)} ↗</a>` : srcVal ? `<div style="font-weight:600;color:#492510;">${esc(srcVal)}</div>` : content._fileId ? `<div style="font-weight:600;color:#492510;">${esc(tr(SM, 'Uploaded video file', 'Tệp video đã tải lên'))}</div>` : `<div style="color:#825D42;">${esc(tr(SM, 'No link yet. Press Edit and paste the video link.', 'Chưa có đường dẫn. Bấm Chỉnh sửa rồi dán đường dẫn video.'))}</div>`}
@@ -7754,7 +7761,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       const fname = content.fileName || asset.title || tr(SM, 'Study Document', 'Tài liệu học tập');
       const ext = (content.fileType || (String(fname).split('.').pop() || 'file')).toUpperCase();
       const sizeStr = formatFileSize(content.sizeBytes);
-      const dlHref = fid ? `/api/v1/files/${encodeURIComponent(fid)}/download` : '';
+      const dlHref = fid ? window.smFileUrl(fid) : '';
       const canInline = fid && /^(PDF|TXT|MD|CSV)$/i.test(ext);
       if (!isEdit) {
         return `
@@ -7877,7 +7884,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       const fileId = isFileCard && c ? c._fileId : null;
       const fileName = (isFileCard && c && c.fileName) || asset.title || '';
       const fileExt = isFileCard ? ((c && c.fileType) || (String(fileName).split('.').pop() || '')).toUpperCase() : '';
-      const fileDlHref = fileId ? `/api/v1/files/${encodeURIComponent(fileId)}/download` : '';
+      const fileDlHref = fileId ? window.smFileUrl(fileId) : '';
       const fileCanInline = !!(fileId && /^(PDF|TXT|MD|CSV)$/i.test(fileExt));
       const dlIconSvg = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5v9.5M6.5 9.5L10 13l3.5-3.5"/><path d="M4 15.5h12"/></svg>';
       const fileActHtml = isFileCard
@@ -17126,7 +17133,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
                     <span>${esc(p.title || ('#' + (idx + 1)))}</span>
                     ${isRef ? `<span class="lm-badge-terra">${esc(t(SM, 'Reference', 'Chuẩn'))}</span>` : ''}
                   </div>
-                  ${imgId ? `<img src="/api/v1/files/${encodeURIComponent(imgId)}/download?inline=true" alt="${esc(p.title || '')}" loading="lazy" />` : ''}
+                  ${imgId ? `<img src="${esc(window.smFileUrl(imgId, true))}" alt="${esc(p.title || '')}" loading="lazy" />` : ''}
                   ${detailList.length ? `
                     <ul>${detailList.map(function (d) { return `<li>${renderRichMd(d, SM)}</li>`; }).join('')}</ul>
                   ` : ''}
@@ -17173,7 +17180,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       return `
         <div class="lm-asset-block lm-img-wrap">
           ${headHtml}
-          ${imgFid ? `<img src="/api/v1/files/${encodeURIComponent(imgFid)}/download?inline=true" alt="${esc(asset.title || 'Image')}" loading="lazy" />` : ''}
+          ${imgFid ? `<img src="${esc(window.smFileUrl(imgFid, true))}" alt="${esc(asset.title || 'Image')}" loading="lazy" />` : ''}
           ${ocrParts.length ? `
             <details class="lm-sources-details" style="margin-top:4px;">
               <summary>${esc(t(SM, 'Recognized text (OCR)', 'Chữ nhận diện từ ảnh (OCR)'))}</summary>
@@ -17189,7 +17196,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       var vUrl = c.url ? String(c.url).trim() : '';
       var durMin = c.durationMin ? Number(c.durationMin) : ((c.duration_s || c.durationS) ? Math.max(1, Math.round(Number(c.duration_s || c.durationS) / 60)) : 0);
       var emb = vidFid
-        ? { kind: 'video', src: '/api/v1/files/' + encodeURIComponent(vidFid) + '/download' }
+        ? { kind: 'video', src: window.smFileUrl(vidFid) }
         : parseLmVideoEmbed(vUrl);
       if (!emb && !vUrl) return '';
       return `
@@ -17244,7 +17251,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       var ftype = (c.fileType || c.file_type || '').toUpperCase();
       var fsize = formatLmBytes(c.sizeBytes != null ? c.sizeBytes : c.size_bytes);
       var fdesc = c.description || '';
-      var dlUrl = fileFid ? ('/api/v1/files/' + encodeURIComponent(fileFid) + '/download') : '';
+      var dlUrl = fileFid ? window.smFileUrl(fileFid) : '';
       var inlineUrl = dlUrl ? (dlUrl + '?inline=true') : '';
       var showFileNameRow = rawFname && (!showTitle || rawFname !== asset.title);
       var selBook = resolveSelection(SM);
@@ -28724,19 +28731,20 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         <div class="sm-ac-card">
           <div class="sm-ac-row-between">
             <div>
-              <h3 class="serif-display sm-ac-card-title">Default Main AI — Claude</h3>
-              <p class="sm-ac-muted">StudyMate uses <strong>Claude</strong> as the default main AI for grounded study guidance and action planning.</p>
+              <h3 class="serif-display sm-ac-card-title">Default Main AI &amp; Personal API Key</h3>
+              <p class="sm-ac-muted">If this server has an AI key of its own, StudyMate uses it by default. You can paste a personal API key (Claude, Gemini, Groq, OpenRouter, or OpenAI) to use your own quota instead.</p>
             </div>
-            <span class="sm-bt-badge sm-bt-badge-sage">Active Default: Claude</span>
+            <span class="sm-bt-badge sm-bt-badge-sage">${ai.customKeySaved ? esc('Personal Key: ' + (ai.customKeyHint || 'Saved')) : 'Default: AI of this server'}</span>
           </div>
 
           <div class="sm-ac-key-box">
             <label class="sm-ac-field">
-              <span>Optional Custom Student API Key (Anthropic / Claude)</span>
+              <span>Optional Custom Student API Key (without it, the AI of this server is used)</span>
               <div class="sm-ac-key-row">
-                <input type="${runtime.showApiKey ? 'text' : 'password'}" class="sm-ac-key-inp" data-role="ac-key-inp" placeholder="sk-ant-api03-••••••••••••••••" value="${esc(ai.customKey || '')}" />
+                <input type="${runtime.showApiKey ? 'text' : 'password'}" class="sm-ac-key-inp" data-role="ac-key-inp" placeholder="${esc(ai.customKeySaved && ai.customKeyHint ? 'Saved: ' + ai.customKeyHint + ' — paste a new key to replace' : 'sk-ant-... / AIza... / gsk_... / sk-or-... / sk-...')}" value="${esc(ai.customKey || '')}" />
                 <button type="button" class="sm-ac-btn-secondary" data-ac-action="toggle-key-vis">${runtime.showApiKey ? 'Hide' : 'Show'}</button>
                 <button type="button" class="sm-ac-btn-primary" data-ac-action="save-key">Save Key</button>
+                ${ai.customKeySaved ? `<button type="button" class="sm-ac-btn-secondary" data-ac-action="clear-key">Use Default</button>` : ''}
               </div>
             </label>
             <div class="sm-ac-key-note">${ICONS.shield} Butler is hard-blocked from reading, modifying, or exporting your API key.</div>
@@ -28937,16 +28945,33 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         if (inp) ai.customKey = inp.value;
         runtime.showApiKey = !runtime.showApiKey;
         renderAccountPage(container, SM);
-      } else if (act === 'save-key') {
+      } else if (act === 'save-key' || act === 'clear-key') {
         const inp = container.querySelector('[data-role="ac-key-inp"]');
-        ai.customKey = inp ? inp.value.trim() : '';
-        ai.customKeySaved = !!ai.customKey;
-        if (window.SMApi && window.SMApi.live) {
-          const key = ai.customKey;
-          ai.customKey = '';
-          window.SMApi.run(window.SMApi.saveKey(key)).then((saved) => { ai.customKeySaved = !!saved; renderAccountPage(container, SM); });
+        const rawKey = act === 'clear-key' ? '' : (inp ? inp.value.trim() : '');
+        if (act === 'save-key' && !rawKey) {
+          safeNotify(SM, t(SM, 'Paste a key first. To remove the saved key, choose "Use Default".', 'Hãy dán khóa trước. Để xóa khóa đã lưu, chọn "Use Default".'), 'butler');
+          return;
         }
-        safeNotify(SM, ai.customKey ? 'Custom Claude API key saved locally.' : 'Cleared custom API key — using StudyMate Managed Claude.', 'butler');
+        if (window.SMApi && window.SMApi.live) {
+          ai.customKey = '';
+          window.SMApi.run(window.SMApi.saveKey(rawKey)).then((saved) => {
+            if (saved === true) {
+              ai.customKeySaved = true;
+              safeNotify(SM, 'Personal API key verified and saved.', 'butler');
+            } else if (saved === false) {
+              ai.customKeySaved = false;
+              ai.customKeyHint = '';
+              safeNotify(SM, 'Removed your personal API key. The AI of this server is used, if it has one.', 'butler');
+            }
+            renderAccountPage(container, SM);
+          });
+          renderAccountPage(container, SM);
+          return;
+        }
+        ai.customKey = rawKey;
+        ai.customKeySaved = !!rawKey;
+        ai.customKeyHint = rawKey ? ('…' + rawKey.slice(-4)) : '';
+        safeNotify(SM, rawKey ? 'Personal API key saved locally.' : 'Removed your personal API key. The AI of this server is used, if it has one.', 'butler');
         renderAccountPage(container, SM);
       } else if (act === 'export-preview') {
         const payload = {

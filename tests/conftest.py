@@ -19,6 +19,19 @@ for _name in (
     "HARD_LLM_PROVIDER",
     "HARD_LLM_API_KEY",
     "ANTHROPIC_API_KEY",  # v2: the team Claude key in .env must never reach a test
+    "GEMINI_API_KEY",
+    "GROQ_API_KEY",
+    "MISTRAL_API_KEY",
+    "OPENAI_API_KEY",
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "COOKIE_DOMAIN",
+    "RESEND_API_KEY",
+    "BREVO_API_KEY",
+    "MAIL_WEBHOOK_URL",
+    "MAIL_WEBHOOK_SECRET",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
 ):
     os.environ[_name] = ""  # tests never use the team's real keys (they set fakes themselves)
 

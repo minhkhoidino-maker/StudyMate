@@ -4,11 +4,14 @@ Moved from `src/library/service.py` so that Books do not depend on the Library, 
 removes; the Library imports these functions until then.
 """
 
+import logging
 import unicodedata
 import uuid
 from collections.abc import Iterable
 from pathlib import Path
+from urllib.parse import quote
 
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -27,6 +30,94 @@ from src.models.tables import StoredFileRow, UserRow
 
 TEXT_FILE_TYPES = ("txt", "md", "csv", "ipynb", *CODE_FILE_TYPES)
 MIME_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
+_log = logging.getLogger("studymate.storage")
+
+
+def _supabase_config() -> tuple[str, str, str] | None:
+    """Return (base_url, service_role_key, bucket) when Supabase Storage is configured."""
+    settings = get_settings()
+    url = settings.SUPABASE_URL.strip().rstrip("/")
+    key = settings.SUPABASE_SERVICE_ROLE_KEY.strip()
+    bucket = settings.SUPABASE_STORAGE_BUCKET.strip() or "uploads"
+    return (url, key, bucket) if url and key else None
+
+
+def _storage_key(path: str | Path) -> str:
+    """Stable object key inside Supabase Storage derived from a local upload path."""
+    raw = str(path).replace("\\", "/")
+    upload_prefix = str(get_settings().UPLOAD_DIR).replace("\\", "/").strip("/")
+    if upload_prefix and raw.startswith(upload_prefix + "/"):
+        return raw[len(upload_prefix) + 1 :]
+    if upload_prefix and f"/{upload_prefix}/" in raw:
+        return raw.split(f"/{upload_prefix}/", 1)[1]
+    parts = Path(raw).parts
+    return "/".join(parts[-2:]) if len(parts) >= 2 else Path(raw).name
+
+
+def _supabase_headers(key: str, extra: dict[str, str] | None = None) -> dict[str, str]:
+    headers = {"apikey": key, "Authorization": f"Bearer {key}"}
+    if extra:
+        headers.update(extra)
+    return headers
+
+
+def _supabase_upload(
+    path: Path, data: bytes, content_type: str = "application/octet-stream"
+) -> None:
+    cfg = _supabase_config()
+    if not cfg:
+        return
+    base_url, key, bucket = cfg
+    obj_key = quote(_storage_key(path), safe="/")
+    url = f"{base_url}/storage/v1/object/{bucket}/{obj_key}"
+    try:
+        res = httpx.post(
+            url,
+            content=data,
+            headers=_supabase_headers(key, {"Content-Type": content_type, "x-upsert": "true"}),
+            timeout=30.0,
+        )
+        if res.status_code >= 400:
+            _log.warning("Supabase Storage upload failed (%s): %s", res.status_code, res.text[:200])
+    except httpx.HTTPError as exc:
+        _log.warning("Supabase Storage upload error: %s", exc)
+
+
+def _supabase_download(path: Path) -> bool:
+    cfg = _supabase_config()
+    if not cfg:
+        return False
+    base_url, key, bucket = cfg
+    obj_key = quote(_storage_key(path), safe="/")
+    url = f"{base_url}/storage/v1/object/{bucket}/{obj_key}"
+    try:
+        res = httpx.get(url, headers=_supabase_headers(key), timeout=30.0)
+        if res.status_code == 200:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(res.content)
+            return True
+    except httpx.HTTPError as exc:
+        _log.warning("Supabase Storage download error: %s", exc)
+    return False
+
+
+def _supabase_delete(paths: list[Path]) -> None:
+    cfg = _supabase_config()
+    if not cfg or not paths:
+        return
+    base_url, key, bucket = cfg
+    prefixes = [_storage_key(p) for p in paths]
+    url = f"{base_url}/storage/v1/object/{bucket}"
+    try:
+        httpx.request(
+            "DELETE",
+            url,
+            json={"prefixes": prefixes},
+            headers=_supabase_headers(key, {"Content-Type": "application/json"}),
+            timeout=15.0,
+        )
+    except httpx.HTTPError as exc:
+        _log.warning("Supabase Storage delete error: %s", exc)
 
 
 def max_upload_bytes() -> int:
@@ -139,19 +230,44 @@ def check_quota(db: Session, user: UserRow, new_bytes: int) -> None:
 
 
 def write_bytes(user_id: int, file_type: str, data: bytes) -> Path:
-    """Save the bytes under a random name in the student's upload folder."""
+    """Save the bytes locally and mirror to Supabase Storage when configured."""
     folder = get_settings().UPLOAD_DIR / str(user_id)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{uuid.uuid4().hex}.{file_type}"
     path.write_bytes(data)
+    _supabase_upload(path, data, MIME_TYPES.get(file_type, "application/octet-stream"))
+    return path
+
+
+def write_ocr_sidecar(path: Path, text: str) -> Path:
+    """Write an image's extracted OCR text next to it and mirror to Supabase Storage."""
+    sidecar = ocr_path(path)
+    sidecar.parent.mkdir(parents=True, exist_ok=True)
+    sidecar.write_text(text, encoding="utf-8")
+    _supabase_upload(sidecar, text.encode("utf-8"), "text/plain; charset=utf-8")
+    return sidecar
+
+
+def ensure_local(storage_path: str | Path) -> Path:
+    """Ensure a stored file is present on local disk (pulling from Supabase Storage if needed)."""
+    path = Path(storage_path)
+    if not path.is_file():
+        _supabase_download(path)
+    sidecar = ocr_path(path)
+    if path.suffix.lower().lstrip(".") in IMAGE_FILE_TYPES and not sidecar.is_file():
+        _supabase_download(sidecar)
     return path
 
 
 def unlink_all(paths: Iterable[str | Path]) -> None:
-    """Remove stored bytes and the text read from a photo next to them."""
+    """Remove stored bytes and OCR sidecars locally and from Supabase Storage."""
+    to_remove: list[Path] = []
     for path in map(Path, paths):
+        sidecar = ocr_path(path)
         path.unlink(missing_ok=True)
-        ocr_path(path).unlink(missing_ok=True)
+        sidecar.unlink(missing_ok=True)
+        to_remove.extend([path, sidecar])
+    _supabase_delete(to_remove)
 
 
 def book_file_paths(db: Session, book_id: int) -> list[str]:

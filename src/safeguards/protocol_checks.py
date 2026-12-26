@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from src.ai.llm import LLMClient, LLMError, ai_step
 from src.exams import checks as exam_checks
-from src.exams.grading import normalize
+from src.exams.grading import criterion_key, normalize
 from src.models.schemas import (
     AuditBatch,
     AuditVerdict,
@@ -689,8 +689,8 @@ def check_essay_grade(grade: EssayGrade, rubric: list[RubricCriterion], answer: 
     """exam_grade_essay (exam_grade_essay.md §9), on top of Khoa's EXM-24 matching and totals:
     every criterion scored, quarter steps, real evidence, no total in the reason."""
     failed: list[str] = []
-    names = {normalize(s.name) for s in grade.scores}
-    if any(normalize(c.name) not in names for c in rubric):
+    names = {criterion_key(s.name) for s in grade.scores}
+    if any(criterion_key(c.name) not in names for c in rubric):
         failed.append("all_criteria")
     if any(abs(s.score * 4 - round(s.score * 4)) > 0.2 for s in grade.scores):
         failed.append("steps")

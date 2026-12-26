@@ -9,7 +9,6 @@ and enriching thin slides with explanations & examples), committing one card at 
 import logging
 import re
 import time
-from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -18,6 +17,7 @@ from src.ai.llm import LLMClient, LLMError, load_prompt
 from src.ai.mode import ai_available
 from src.books import assets as asset_service
 from src.books.convert import markdown_table
+from src.books.files import ensure_local
 from src.books.service import follow_plan, get_book_for
 from src.books.structure import read_structure
 from src.core.errors import AppError
@@ -440,14 +440,15 @@ def rebuild_book_from_files(
         )
         .order_by(StoredFileRow.id.desc())
     ).first()
-    if stored is None or not Path(stored.storage_path).is_file():
+    stored_path = ensure_local(stored.storage_path) if stored is not None else None
+    if stored is None or stored_path is None or not stored_path.is_file():
         raise AppError(
             "VALIDATION_ERROR",
             "This Book has no uploaded document file to build from.",
             422,
         )
     try:
-        structure, _ = read_structure(Path(stored.storage_path), stored.file_type)
+        structure, _ = read_structure(stored_path, stored.file_type)
     except Exception as exc:
         raise AppError(
             "VALIDATION_ERROR",
@@ -507,9 +508,10 @@ def rewrite_asset_with_ai(db: Session, user: UserRow, asset_id: int) -> AssetRow
     pages = set(src.get("pages") or [])
     if file_id:
         stored = db.get(StoredFileRow, int(file_id))
-        if stored is not None and Path(stored.storage_path).is_file():
+        stored_path = ensure_local(stored.storage_path) if stored is not None else None
+        if stored is not None and stored_path is not None and stored_path.is_file():
             try:
-                structure, _ = read_structure(Path(stored.storage_path), stored.file_type)
+                structure, _ = read_structure(stored_path, stored.file_type)
                 matched = [b for b in structure.blocks if not pages or b.page in pages]
                 raw_text, _ = _blocks_text(matched or structure.blocks)
                 is_thin_slide = stored.file_type == "pptx" or len(raw_text.split()) < 120
@@ -570,9 +572,10 @@ def supplement_book_with_ai(
     ).first()
 
     source_text = ""
-    if stored is not None and Path(stored.storage_path).is_file():
+    stored_path = ensure_local(stored.storage_path) if stored is not None else None
+    if stored is not None and stored_path is not None and stored_path.is_file():
         try:
-            structure, _ = read_structure(Path(stored.storage_path), stored.file_type)
+            structure, _ = read_structure(stored_path, stored.file_type)
             if structure.blocks:
                 raw_text, _ = _blocks_text(structure.blocks)
                 outline = _outline_text(structure)
