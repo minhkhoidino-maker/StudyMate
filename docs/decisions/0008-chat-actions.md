@@ -6,7 +6,7 @@ Date: 2026-11-20 · Status: proposed (Khoa, chat owner since 2026-11-20) · Deci
 Plan by chat (CHT-02) could add tasks and preview a plan, but "lab 3 is done", "move the lab 3
 deadline to Saturday" or "I'm busy tonight, move my session to tomorrow" got a new-task card or a
 clarify chip. Students had to leave the chat for Schedule to make small changes. A free
-"AI calls tools" agent would fix that, but it breaks AGENTS.md 6.9 (no data change without a button)
+"AI calls tools" agent would fix that, but it breaks engineering rule 4.9 (no data change without a button)
 and is hard to test and grade (the rubric rewards explicit routing and deterministic logic).
 
 ## Decision

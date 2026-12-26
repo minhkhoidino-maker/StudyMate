@@ -3,7 +3,7 @@
 Lead's decision (2026-11-27): no onboarding question. Code signals first (free, explainable);
 the cheap AI card protocols/infer_level.md only when code is unsure; a guess is saved with
 source "inferred" and the chat shows a chip to correct it; a level the student chose (source
-"student") is never overwritten. Design: docs/agents/agent1/protocols/infer_level.md.
+"student") is never overwritten. Design: docs/decisions/0018
 Not wired into the chat yet (after Agent 3's integration).
 """
 

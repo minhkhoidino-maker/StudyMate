@@ -23,7 +23,7 @@ Decided by the lead (2026-12-10). Paths checked in the code on 2026-12-10.
 | Chat lesson mode **inside chat** (lesson / cram / solve sessions, unit quizzes, Lesson tab) | `LessonStateRow`, `LessonAnswerRow` in `src/models/tables.py`; `src/orchestrator/teaching.py` (only the file-lesson, cram and guided-solve parts — the same file also holds the **learner-level chip** and **"answer or learn?"**, which are **kept**, decided 2026-12-10); the calls in `src/orchestrator/pipeline.py`; `frontend/src/pages/chat/LessonTree.tsx`, `parts/UnitQuiz.tsx`, `frontend/src/api/hooks/lesson.ts`, `frontend/src/api/lessonTypes.ts` and their tests | The **[[Lecture]] module** — unit quiz, cram drill and guided solving **move there** (reused, not deleted; decided 2026-12-10) |
 
 > [!warning] Before deleting
-> - Search the whole project (backend, frontend, tests, docs, i18n, migrations) for every use, remove cleanly, and follow `AGENTS.md` rules for schema changes and the logbook.
+> - Search the whole project (backend, frontend, tests, docs, i18n, migrations) for every use, remove cleanly, and follow the team rules rules for schema changes and the logbook.
 > - Reusable parts move instead of being deleted: file parsing (`src/library/parsing.py`) → Book code; the rule shapes in `src/progress/rewards.py` → star rules; the unit-quiz idea → [[Lecture]].
 > - **Show the user the list before deleting.**
 

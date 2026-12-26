@@ -45,7 +45,7 @@ def test_other_types_stay_attachments(signed_in: TestClient) -> None:
 
 
 def test_inline_still_checks_the_owner(signed_in: TestClient) -> None:
-    """Another account gets 404 with or without inline (AGENTS.md 5.2)."""
+    """Another account gets 404 with or without inline (rule 3.2)."""
     file_id = _upload(signed_in, "slides.pdf", _pdf(), "application/pdf")
     signed_in.cookies.clear()
     body = {

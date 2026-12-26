@@ -4,7 +4,7 @@ status: proposed
 ---
 # Benchmark plan (proposal)
 
-Your rule: *each completed function/feature/module/algorithm needs a benchmark along with the detailed limitations and must be proved with test cases* ([[AI instruction]]). This note collects, in one place, the test data and measurements every algorithm note asks for, so they can be prepared once and reused.
+Your rule: *each completed function/feature/module/algorithm needs a benchmark along with the detailed limitations and must be proved with test cases*. This note collects, in one place, the test data and measurements every algorithm note asks for, so they can be prepared once and reused.
 
 ## Test data to prepare
 | Data set | Size (proposal) | Used by |
@@ -23,7 +23,7 @@ Your rule: *each completed function/feature/module/algorithm needs a benchmark a
 | Simulated personas (light / normal / focused / cramming / farming) over 30 days | 5 personas | [[A15 Star rewards]], [[A04 Star milestones]], [[A05 Scheduling]] |
 
 > [!note] Privacy
-> Real student data in test sets should be anonymized and kept out of the repository unless the team agrees (follow `AGENTS.md`).
+> Real student data in test sets should be anonymized and kept out of the repository unless the team agrees (follow the team rules).
 
 ## What is measured
 | Algorithm | Main measurement | Compared against |

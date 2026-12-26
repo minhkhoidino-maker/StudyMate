@@ -189,7 +189,7 @@ Difficulty, complexity, completion time, length → **create a schedule immediat
 ## Other rules
 - Finished today's work → **more work is added automatically** (the next sessions are pulled forward).
 - Weak topics from [[Exam module]] and [[Quiz game]] → **a review session** is scheduled.
-- Confidence score + AI check ([[AI checking of algorithm results]]); benchmark and tests ([[AI instruction]]).
+- Confidence score + AI check ([[AI checking of algorithm results]]); benchmark and tests.
 
 > [!check] Two conflicts with today's code — decided (2026-12-10)
 > - Same-**course** grouping is removed; two sessions of the same **task** may still sit together (R25, R26).

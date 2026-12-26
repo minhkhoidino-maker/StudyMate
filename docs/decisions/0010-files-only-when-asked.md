@@ -17,7 +17,7 @@ surprising, and the extra chips made the chat hard to read.
   If the student has at least one ready file, a last quick reply offers the search:
   "Tìm <topic> trong tài liệu của mình" / "Find <topic> in my files". Its text matches the
   retrieval rule, so pressing it routes to retrieval with no AI call for routing.
-- The label stays for a file search that found nothing above the minimum score (AGENTS.md 6.7).
+- The label stays for a file search that found nothing above the minimum score (engineering rule 4.7).
 
 ## Options considered
 - **Raise the minimum score** (0.25 → about 0.45) and keep searching every question: a guessed

@@ -69,7 +69,7 @@ The user can choose to **schedule one asset on its own** (without its whole Book
 - Questions are made from it ([[A07 Question generation]]); it is connected to related assets ([[A02 Organize and connect]]).
 
 ## "Easy for other algorithms to read" — proposed data shape
-Your rule: *each asset format has to be designed so other features/algorithms can take data from it easily.* Proposal (the executing Claude refines it with `AGENTS.md` schema rules):
+Your rule: *each asset format has to be designed so other features/algorithms can take data from it easily.* Proposal (the developer refines it with the team rules schema rules):
 
 | Field (all formats) | Meaning |
 |---|---|

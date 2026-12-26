@@ -3,19 +3,19 @@
 Date: 2026-11-27 · Status: accepted (not built) · Decider: lead (Khôi)
 
 ## Context
-StudyMate was written for university students: AGENTS.md §1, the README and every prompt in
+StudyMate was written for university students: the team rules, the README and every prompt in
 `src/ai/prompts/` say so. The chat teaches with a few long prompts (`chat_protocol.md`,
 `guided_tutor.md`, `support.md`, ...) and the guided tutor of [ADR 0009](0009-guided-tutor.md).
 The lead wants the AI to follow short "scripts" per situation (learn a file, cram before an exam,
 solve a problem with several references, a stressed student, exam grading, scheduling) and to
 serve younger students too.
 
-Agent 1 researched this on its branch `worktree-agent-ac3b6d21a1ccbbe1e`, in `docs/agents/agent1/`:
+Agent 1 researched this on its branch `worktree-agent-ac3b6d21a1ccbbe1e`, in the design notes:
 references, an inventory of today's prompts and checks, 35 situations
-([situations.md](../agents/agent1/situations.md)), the shared framework
-([protocols/00-framework.md](../agents/agent1/protocols/00-framework.md)), 14 draft cards, tool
+(situations.md), the shared framework
+(protocols/00-framework.md), 14 draft cards, tool
 contracts and the chat message parts for Agent 2
-([message-parts.md](../agents/agent1/message-parts.md)).
+(message-parts.md).
 
 ## Decision
 - **Audience: every student**, primary, middle and high school and university. It is a small

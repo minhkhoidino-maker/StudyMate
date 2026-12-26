@@ -2,7 +2,7 @@
 
 Ideas for StudyMate that someone has proposed but that are **not part of the spec yet**. The spec is
 [use-cases.md](use-cases.md) + [architecture.md](architecture.md) + [api.md](api.md). An idea only
-becomes real when it is approved and built through the normal workflow in [AGENTS.md](../AGENTS.md).
+becomes real when it is approved and built through the normal workflow in [engineering-rules.md](engineering-rules.md).
 
 ## Read this first (AI tools and humans)
 
@@ -15,9 +15,9 @@ becomes real when it is approved and built through the normal workflow in [AGENT
    - set **Status** to `In progress`, fill **Owner** and **Branch**, and update the Index table;
    - add a row to the idea's **Execution log**;
    - tick each phase as it is merged; when every phase is merged, set **Status** to `Done` and link the PRs.
-4. **Building an idea still follows AGENTS.md:** a branch per use case, a separate `schema:` PR for
+4. **Building an idea still follows the engineering rules:** a branch per use case, a separate `schema:` PR for
    any change to `schemas.py`, an ADR for design decisions, tests, docs/api.md, and a LOGBOOK.md row.
-   An idea never overrides AGENTS.md, use-cases.md or schemas.py.
+   An idea never overrides the engineering rules, use-cases.md or schemas.py.
 5. **Never delete an idea.** A dropped idea becomes `Rejected` or `Superseded` with one line saying why.
 6. **Facts in an idea can go stale.** Each idea records the commit its description was checked
    against. If the code has moved on, re-check before building.
@@ -122,7 +122,7 @@ still needs the student's confirmation.
 
 ### Plan
 
-Each phase is its own branch and PR (AGENTS.md section 8).
+Each phase is its own branch and PR (the engineering rules).
 
 - [x] **Phase 1: ADR and CHT-05 wording.** New CHT-05 text in `docs/use-cases.md` and
   [ADR 0006](decisions/0006-general-questions-carve-out.md). Branch `lead/cht-05-general-carve-out`,
@@ -280,7 +280,7 @@ questions) still gave all five questions from one file the same topic, "base cas
 | 2 | The full source name is cluttered | One file icon; name and page on hover (EXM-21) |
 | 3 | Essays, graded on how the answer is presented | `essay` type with a rubric, photo of handwritten work (EXM-24, EXM-25) |
 | 4 | A rules file for exam quality and how answers are explained | `src/ai/prompts/exam_protocol.md`, appended by code to every exam prompt |
-| 5 | The UI looks like office software | Warmer ground, rounder corners, "key" buttons that press down, fun colours for coins, streaks and rewards, the penguin mascot. **Token change: needs the lead's review** (AGENTS.md section 7) |
+| 5 | The UI looks like office software | Warmer ground, rounder corners, "key" buttons that press down, fun colours for coins, streaks and rewards, the penguin mascot. **Token change: needs the lead's review** (the engineering rules) |
 | 6 | A streak of right answers, coins, a shop with boosts, a penguin mascot with outfits and holiday items | PRG-06, PRG-07, PRG-08 |
 | 7 | Grade with an algorithm so the app depends less on the AI | Rules first for short answers and essays' cross-check (EXM-09) |
 
@@ -472,7 +472,7 @@ nothing here may hide content, block a click or play sound by default.
 | Date | 2026-11-27 |
 | Status | **Done: all phases merged. PRs [#56](https://github.com/minhkhoidino-maker/StudyMate/pull/56), [#57](https://github.com/minhkhoidino-maker/StudyMate/pull/57), [#58](https://github.com/minhkhoidino-maker/StudyMate/pull/58), [#60](https://github.com/minhkhoidino-maker/StudyMate/pull/60), [#83](https://github.com/minhkhoidino-maker/StudyMate/pull/83)–[#88](https://github.com/minhkhoidino-maker/StudyMate/pull/88), merged 2026-11-28** |
 | Owner | Khôi (lead) |
-| Branch | `worktree-agent-ac3b6d21a1ccbbe1e` (Phase 1, docs in `docs/agents/agent1/`) |
+| Branch | `worktree-agent-ac3b6d21a1ccbbe1e` (Phase 1, docs in the design notes) |
 | Checked against | commit `9e5fca1` |
 | Affects | chat, orchestrator, safeguards, ai prompts, library, exams, planner (read only), eval; CHT-01, CHT-05, CHT-14, EXM-24, new ACC-12, CHT-17, CHT-18, LIB-14, LIB-15 |
 
@@ -498,8 +498,8 @@ student, grade essays fairly, and ask before scheduling.
 | 2026-11-27 | Hard steps go to Claude Sonnet, cheap steps to the free providers ([ADR 0016](decisions/0016-model-tiers.md)) | Khôi (lead) |
 
 ### Plan
-Each phase is its own branch and PR (AGENTS.md section 8), in Agent 1's suggested order.
-- [x] Phase 1: research, 35 situations, framework and 14 draft cards (`docs/agents/agent1/`)
+Each phase is its own branch and PR (the engineering rules), in Agent 1's suggested order.
+- [x] Phase 1: research, 35 situations, framework and 14 draft cards (the design notes)
 - [ ] Phase 2: `schema:` PR by the lead: learner level, urgency, lesson state, the cards' JSON
   outputs, message parts
 - [ ] Phase 3: framework code (card rendering, urgency, card selection, checks) with stub tests
@@ -534,7 +534,7 @@ from an official source.
 | Date | 2026-11-27 |
 | Status | **Done: merged in [PRs #79–#82](https://github.com/minhkhoidino-maker/StudyMate/pulls) on 2026-11-28 (tokens, rules R1–R10 and motion fixes F1–F13; schedule contrast; penguin poses and scenes; SET-07 scene setting on the account)** |
 | Owner | Khôi (lead) |
-| Branch | `worktree-agent-a64accf895a0829f8` (Phase 1, docs in `docs/agents/agent2/`); `lead/ui-aquarium-tokens` (Phase 2, in Agent 2's worktree, not merged) |
+| Branch | `worktree-agent-a64accf895a0829f8` (Phase 1, docs in the design notes); `lead/ui-aquarium-tokens` (Phase 2, in Agent 2's worktree, not merged) |
 | Checked against | commit `9e5fca1` |
 | Affects | frontend (all pages), docs/frontend-design.md, tokens; PRG-08, IDEA-006, new SET-07 |
 

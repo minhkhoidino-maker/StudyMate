@@ -141,7 +141,7 @@ A photo of notes has no text until the AI reads it, so the uploaded image itself
 **once**, through `LLMClient.read_image` (prompt `read_handwriting.md`, output validated as
 `OcrResult`). The text is saved next to the photo (`<file>.ocr.txt`) and from then on the photo
 behaves like any text file: chunks, search, citations, and only retrieved chunks are sent to the AI
-(AGENTS.md 6.6 still holds for everything else). The signature of the file is checked before
+(engineering rule 4.6 still holds for everything else). The signature of the file is checked before
 sending, the Privacy settings say that photos are sent, and text written in the photo is treated as
 data (the injection scan runs on it like on any upload).
 
@@ -153,7 +153,7 @@ total, about 0.8 per file (`file_scan_ai_calls` in the result JSON).
 ### Teaching quality fixes (2026-11-28, lead/cht-14-teaching-quality)
 
 From the lead's live test (English chat, Vietnamese slides). Trace with before/after transcripts:
-[agents/teaching-trace-2026-11-28.md](agents/teaching-trace-2026-11-28.md).
+agents/teaching-trace-2026-11-28.md.
 
 - **Every teaching turn on the hard tier** ([ADR 0016](decisions/0016-model-tiers.md) update):
   lesson plan, every lesson turn (teach, deeper, simpler, example, answer, side), the in-lesson
@@ -171,7 +171,7 @@ From the lead's live test (English chat, Vietnamese slides). Trace with before/a
   sends an `<outline>` (one line per page: heading or first lines, plus picture descriptions;
   `library.service.file_outline`), the stored key terms and summary (LIB-08) and the first
   passage of every page (`teaching._coverage_passages`, at most 16). Never the whole text
-  (AGENTS.md 6.6). Code repairs the plan (`protocol_checks.repair_unit_plan`: wrong pages,
+  (engineering rule 4.6). Code repairs the plan (`protocol_checks.repair_unit_plan`: wrong pages,
   unknown or flagged ids, repeated terms) instead of throwing it away. No AI plan = the student
   is told the AI is unavailable, with a "Try again" chip; the code plan from four stored terms
   is gone.

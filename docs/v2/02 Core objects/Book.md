@@ -94,7 +94,7 @@ Mind-map note: the whiteboard is where the user "adds assets themselves; assets 
   - **AI use** (refine, lecture, butler) uses **the asking member's own quota/key**.
   - A **lecture** from a shared Book can be **personal or shared** (the member chooses).
 
-> [!note] For the executing Claude
+> [!note] For the developer
 > Live co-editing and live merging are a large new system piece (real-time sync and merge, e.g. a CRDT or operational-transform approach). Today StudyMate has no real-time collaboration; propose the approach, benchmark it, and ask before building. Sharing adds a member table (Book, user, role) and changes every "is this the user's Book?" check (today `get_owned_*` style checks in the routers).
 
 > [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
@@ -102,9 +102,9 @@ Mind-map note: the whiteboard is where the user "adds assets themselves; assets 
 > **Live co-editing is built in two steps**, to fit the timeline:
 > 1. **Soft lock per asset**: one member edits an asset at a time; the others see the changes appear at once (WebSocket push).
 > 2. **Live merge (CRDT)**: Yjs in the frontend + `pycrdt-websocket` in the backend, first only for **Text box** assets.
-> Both are new dependencies (`AGENTS.md` §2): write the reason in the PR and the LOGBOOK, and see [[Conflicts with current code]] (no background workers today, ADR 0005).
+> Both are new dependencies (the team rules): write the reason in the PR and the LOGBOOK, and see [[Conflicts with current code]] (no background workers today, ADR 0005).
 
-## Data a Book stores (proposal for the executing Claude)
+## Data a Book stores (proposal for the developer)
 | Field | Type | Notes |
 |---|---|---|
 | `id`, `user_id`, `course_id` | ids | `course_id` → "Unsorted" Course when none fits |

@@ -29,3 +29,10 @@ graphify-out/
 
 # Headless visual loop screenshots (frontend/e2e/visual.mjs)
 frontend/e2e/shots/
+
+# Local settings of AI coding tools (kept on each developer's computer, not in the repository)
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/.claude/
+/docs/agents/

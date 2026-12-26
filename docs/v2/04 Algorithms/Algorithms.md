@@ -67,8 +67,8 @@ flowchart LR
 
 > [!important] Every algorithm on this list
 > - has a **confidence score** and **measurements of when AI does better**; its result is checked by AI when AI is available ([[AI checking of algorithm results]], [[A17 AI referee]])
-> - needs a **benchmark, detailed limitations and test cases** ([[AI instruction]])
-> - New algorithms the executing Claude finds are proposed to you first.
+> - needs a **benchmark, detailed limitations and test cases**
+> - New algorithms the developer finds are proposed to you first.
 
 > [!check] The 4 steps of item 1 (confirmed by you, 2026-12-10)
 > 1. **Length**: how much knowledge is in the asset

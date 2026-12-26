@@ -11,9 +11,9 @@ date: 2026-12-11
 | # | Question | Decision |
 |---|---|---|
 | D1 | Deadline | The v2 backend must be **finished before 22:00 on 2026-12-12**. "No fixed deadline" in [[Build order]] no longer holds |
-| D2 | How Khôi and Khoa work | **Relay, one at a time**: only one person's AI works at any moment; at least **5 transfers**. Every transfer goes through the **beacon** in the repo (`docs/v2/BEACON.md`) |
-| D3 | Running out of tokens | Every AI session follows `docs/v2/INSTRUCTIONS.md`: small checkpoints (commit + push + beacon), so the next AI can continue exactly where the last stopped |
-| D4 | Branches | One **integration branch `v2`** (from `main`). No PR per use case; one final PR `v2` → `main`. Amends `AGENTS.md` §8 through ADR 0020 |
+| D2 | How Khôi and Khoa work | **Relay, one at a time**: only one person's AI works at any moment; at least **5 transfers**. Every transfer goes through the **beacon** in the repo (the relay notes) |
+| D3 | Running out of tokens | Every AI session follows the relay notes: small checkpoints (commit + push + beacon), so the next AI can continue exactly where the last stopped |
+| D4 | Branches | One **integration branch `v2`** (from `main`). No PR per use case; one final PR `v2` → `main`. Amends the team rules through ADR 0020 |
 | D5 | Other members (Phong, Quan, Hà) | Not part of this plan; the lead decides later |
 | D6 | Old React frontend | **Frozen**: not updated or tested while the backend changes. Removed together with the new UI |
 

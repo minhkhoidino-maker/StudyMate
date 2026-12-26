@@ -65,7 +65,7 @@ For reference, today's overall Settings page (`frontend/src/pages/settings/Setti
 
 > [!check] Decided (2026-12-10)
 > - The overall Settings page is **kept for account-wide things only**: profile, appearance & language, AI key & usage, privacy. Page-specific settings move to their pages (e.g. today's *Study* tab → Schedule page settings — proposal).
-> - **Notification settings stay in one place** (where exactly — e.g. the notification bell or the account page — is a proposal for the executing Claude).
+> - **Notification settings stay in one place** (where exactly — e.g. the notification bell or the account page — is a proposal for the developer).
 > - **What each page's settings contain**: decided on the answer sheet — see the callout under *Settings on every page*.
 > - **How a page's settings open: decided together with your visual style** ([[Open questions]]).
 
@@ -84,6 +84,6 @@ For reference, today's overall Settings page (`frontend/src/pages/settings/Setti
 ## What leaves the screen
 Penguin mascot, aquarium, coins, shop, Library page, chat Lesson tab ([[Removed features]]).
 
-## For the executing Claude
-- Follow [[AI instruction]]: "use a UI library to mimic and create new assets for the web by following instruction and UI description" — the library is still to be named.
+## For the developer
+- "Use a UI library to mimic and create new assets for the web by following instruction and UI description" — the library is still to be named.
 - Each UI piece needs tests (your rule); the project already uses Vitest (`npm test`) and Playwright + axe visual/accessibility scripts in `frontend/e2e/`.

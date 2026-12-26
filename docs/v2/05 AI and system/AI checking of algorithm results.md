@@ -21,7 +21,7 @@ A **switch** turns AI off on purpose (not only when there is no key or quota). W
 ## What every algorithm must provide
 - [ ] A **confidence score** for each result.
 - [ ] **Measurements of when AI gives the better result**: how the two results are compared, and the rule that decides which one is kept.
-- [ ] A benchmark and test cases proving the above ([[AI instruction]]).
+- [ ] A benchmark and test cases proving the above.
 
 ## How "better" is measured, per algorithm (proposals)
 | Algorithm | Hard checks AI's result must pass | Quality measurement that decides |

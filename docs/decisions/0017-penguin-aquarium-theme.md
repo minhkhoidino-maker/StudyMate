@@ -10,9 +10,9 @@ places and does little (IDEA-006). The motion rules in docs/frontend-design.md (
 disagree with the code in places, and they leave no room for a scene or an acting penguin.
 
 Agent 2 wrote the design spec on its branch `worktree-agent-a64accf895a0829f8`, in
-`docs/agents/agent2/`: references, [palette.md](../agents/agent2/palette.md) (with a contrast table
+the design notes: references, palette.md (with a contrast table
 computed by `contrast.py`), assets and motion, the penguin's state machine, a headless test loop,
-and [rule-changes.md](../agents/agent2/rule-changes.md) (R1–R10), using the `ui-ux-pro-max` skill
+and rule-changes.md (R1–R10), using the `ui-ux-pro-max` skill
 as the lead asked.
 
 ## Decision
@@ -20,7 +20,7 @@ as the lead asked.
   look"; taste-skill stays for art direction of the landing page and a page's composition,
   emil-design-eng for how motion feels, web-design-guidelines for the review pass. The skill is
   installed only on the lead's machine, so **every decision it leads to is written into
-  docs/frontend-design.md**; that file wins over the skill's suggestions. AGENTS.md §9 updated.
+  docs/frontend-design.md**; that file wins over the skill's suggestions. the team rules updated.
 - **Theme: penguin aquarium.** Light "Penguin exhibit": a cold, white-lit exhibit (glacier frame,
   snow-white sheet, ice blocks) with a deep pool-blue accent; warm colours only for the penguin,
   coins and rewards. Dark "Night aquarium": deep-water navy, ice-cyan accent, aurora in scenes. It

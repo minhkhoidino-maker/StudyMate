@@ -249,7 +249,7 @@ def asset_for_ai(asset: Any, db: Session | None = None, max_file_chars: int = 24
 def get_asset_for(
     db: Session, user: UserRow, asset_id: int, need: str = "view", include_deleted: bool = False
 ) -> AssetRow:
-    """The asset if `user` may `need` its Book (seam S2), else 404 (AGENTS.md 5.2)."""
+    """The asset if `user` may `need` its Book (seam S2), else 404 (rule 3.2)."""
     asset = db.get(AssetRow, asset_id)
     if asset is None or (asset.deleted_at is not None and not include_deleted):
         raise AppError("NOT_FOUND", "Asset not found", 404)

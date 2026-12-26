@@ -73,5 +73,5 @@ A lecture is **scheduled automatically** — **only if its Book(s) are chosen fo
 > - A **lesson** is finished when the **user marks it done**.
 > - A **unit** is finished when **all its lessons are done**; the unit quiz is practice (it feeds weak points and stars) and does not block the unit.
 
-## Open for the executing Claude to propose
+## Open for the developer to propose
 - Nothing left here.

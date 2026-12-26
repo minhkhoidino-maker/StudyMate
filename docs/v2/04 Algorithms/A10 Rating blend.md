@@ -10,7 +10,7 @@ status: approved
 
 ## Decided by the lead
 - Two parameters: **user parameter** (5 levels, decided by the user) and **algorithm parameter** ([[Measurements]]).
-- When they disagree, **blend both**; the executing Claude proposes the weights, benchmarks them and asks you ([[Measurements]]) — answered on the answer sheet, see below.
+- When they disagree, **blend both**; the developer proposes the weights, benchmarks them and asks you ([[Measurements]]) — answered on the answer sheet, see below.
 - Exams are rated by the user twice: target level before, felt level after ([[Measurements]]).
 
 > [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])

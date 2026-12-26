@@ -10,7 +10,7 @@
 Cost and safety: at most SCAN_AI_MAX_CHUNKS passages per file, the most suspicious first; answers
 are cached by passage hash; the call has the normal LLM timeout; when the AI is off, fails or
 gives bad output the rules' decision stands and the upload is never blocked. A flag only marks
-the passage (AGENTS.md 6.5). The passage is sent as data inside <source> tags (AGENTS.md 6.5).
+the passage (rule 4.5). The passage is sent as data inside <source> tags (rule 4.5).
 """
 
 import hashlib

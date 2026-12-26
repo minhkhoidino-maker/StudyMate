@@ -20,7 +20,7 @@ build the frontend from it, following the decisions already agreed wherever the 
    library: the prototype's own CSS is kept per page (`frontend/src/styles/modules/*.css`) with
    every raw colour swapped for a token.
 2. **Tokens** live in `frontend/src/styles/tokens.css`: the prototype's colours for light, and a
-   warm dark set of our own, because AGENTS.md requires both themes (the prototype has no dark
+   warm dark set of our own, because the team rules requires both themes (the prototype has no dark
    mode).
 3. **Agreed decisions win over the prototype.** Where the prototype shows something the API or
    the lead's decisions do not support, the page follows the API and the decisions. Every case
