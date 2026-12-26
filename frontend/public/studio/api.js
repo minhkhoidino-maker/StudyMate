@@ -45,11 +45,12 @@
   api.put = (p, b) => req('PUT', p, b);
   api.del = (p) => req('DELETE', p);
 
-  /** Run a save; on failure tell the student and reload the truth from the server. */
+  /** Run a save; on failure tell the student and reload the truth from the server.
+   *  `reload(saved)` runs both times: show a success message only when `saved` is true. */
   api.run = function (promise, reload) {
     return Promise.resolve(promise)
       .then((value) => {
-        if (reload) return Promise.resolve(reload()).then(() => value);
+        if (reload) return Promise.resolve(reload(true)).then(() => value);
         return value;
       })
       .catch((err) => {
@@ -68,10 +69,10 @@
                 ),
             false
           );
-          return Promise.resolve(reload ? reload() : null).then(() => null);
+          return Promise.resolve(reload ? reload(false) : null).then(() => null);
         }
         toast((err && err.message) || 'Error', false);
-        return Promise.resolve(reload ? reload() : null).then(() => null);
+        return Promise.resolve(reload ? reload(false) : null).then(() => null);
       });
   };
 
@@ -2947,11 +2948,11 @@
   api.lessonDone = function (lesson, done) {
     if (!api.isReal(lesson.id)) return Promise.resolve(null);
     const before = SM().state.starsToday || 0;
-    return api.run(api.patch('/lessons/' + api.num(lesson.id), { status: done ? 'done' : 'todo' }), async () => {
+    return api.run(api.patch('/lessons/' + api.num(lesson.id), { status: done ? 'done' : 'todo' }), async (saved) => {
       await api.reloadStars();
       await api.reloadMissions().catch(() => null);
       // B16: say what the server really gave; a lesson too short to measure earns nothing
-      if (done) {
+      if (saved && done) {
         const got = Math.round(((SM().state.starsToday || 0) - before) * 10) / 10;
         toast(
           got > 0
@@ -3978,9 +3979,9 @@
   api.calendarCreate = function (d) {
     if (d.kind === 'session') {
       const body = { task_id: api.num(d.taskId), on_date: d.date, start: d.start, end: d.end, locked: true };
-      return api.run(api.post('/sessions', body), async () => {
+      return api.run(api.post('/sessions', body), async (saved) => {
         await api.refresh(api.reloadMissions);
-        toast(tr('Added study session to the calendar.', 'Đã thêm giờ học vào lịch.'), false);
+        if (saved) toast(tr('Added study session to the calendar.', 'Đã thêm giờ học vào lịch.'), false);
       });
     }
     const kind = d.kind === 'busy' ? 'busy' : 'class';
@@ -4012,8 +4013,9 @@
         }
         return created;
       })(),
-      async () => {
+      async (saved) => {
         await api.refresh(api.reloadMissions);
+        if (!saved) return;
         if (clashes.length) {
           const clash = clashes[0];
           const what = clash.label || (SM().state.courses.find((c) => c.id === courseSid(clash.course_id)) || {}).code || '';
@@ -4047,9 +4049,9 @@
       String(old.start).slice(0, 5) === d.start &&
       String(old.end).slice(0, 5) === d.end;
     if (sameTiming) {
-      return api.run(api.patch('/free-slots/' + slotId, { course_id: courseId, label }), async () => {
+      return api.run(api.patch('/free-slots/' + slotId, { course_id: courseId, label }), async (saved) => {
         await api.refresh(api.reloadMissions);
-        toast(tr('Updated calendar slot.', 'Đã cập nhật khung giờ.'), false);
+        if (saved) toast(tr('Updated calendar slot.', 'Đã cập nhật khung giờ.'), false);
       });
     }
     const days = isOnce
@@ -4068,9 +4070,9 @@
         await api.del('/free-slots/' + slotId);
         return true;
       })(),
-      async () => {
+      async (saved) => {
         await api.refresh(api.reloadMissions);
-        toast(tr('Updated calendar slot.', 'Đã cập nhật khung giờ.'), false);
+        if (saved) toast(tr('Updated calendar slot.', 'Đã cập nhật khung giờ.'), false);
       }
     );
   };
@@ -4532,25 +4534,25 @@
     trashBook: (bookId) => api.run(api.del('/books/' + api.num(bookId)), () => api.refresh(api.reloadBooks)),
     /** Planner settings; the server fits the plan again on its own (R44). */
     prefs: (patch, done) =>
-      api.run(api.patch('/settings/study-preferences', patch), async () => {
+      api.run(api.patch('/settings/study-preferences', patch), async (saved) => {
         await api.refresh(api.reloadPrefs, api.reloadMissions);
-        if (done) toast(done, false);
+        if (saved && done) toast(done, false);
       }),
     restoreBook: (bookId) => api.run(api.post('/books/' + api.num(bookId) + '/restore'), () => api.refresh(api.reloadBooks)),
     /** The trash button on a Book card: the Book goes to the trash; the toast offers Undo. */
     bookDelete: (bookId, title) =>
-      api.run(api.del('/books/' + api.num(bookId)), async () => {
+      api.run(api.del('/books/' + api.num(bookId)), async (saved) => {
         await api.refresh(api.reloadBooks, api.reloadMissions);
-        undoToast(tr('Deleted "' + title + '".', 'Đã xóa "' + title + '".'), () => api.save.restoreBook(bookId));
+        if (saved) undoToast(tr('Deleted "' + title + '".', 'Đã xóa "' + title + '".'), () => api.save.restoreBook(bookId));
       }),
     /** "Delete" on a course: its Books move to Unsorted, its tasks and classes go (DELETE /courses). */
     courseDelete: (courseId, name) =>
-      api.run(api.del('/courses/' + api.num(courseId)), async () => {
+      api.run(api.del('/courses/' + api.num(courseId)), async (saved) => {
         const st = SM().state;
         if (st.activeCourseId === courseId) st.activeCourseId = null;
         await api.refresh(api.reloadCourses, api.reloadBooks, api.reloadMissions);
         if (!st.activeCourseId) st.activeCourseId = ((st.courses || []).find((c) => !c.archived && c.id !== 'c_unsorted') || {}).id || null;
-        toast(tr('Deleted the course "' + name + '". Its Books are in Unsorted.', 'Đã xóa môn "' + name + '". Các Sổ của môn nằm trong Chưa phân loại.'), true);
+        if (saved) toast(tr('Deleted the course "' + name + '". Its Books are in Unsorted.', 'Đã xóa môn "' + name + '". Các Sổ của môn nằm trong Chưa phân loại.'), true);
         rerender();
       }),
     course: (c) =>
@@ -4891,7 +4893,8 @@
       api.syncSoon();
       return out;
     };
-    SM().state.activeBookId = (SM().state.books[0] || {}).id || null;
+    // Keep the Book the address opened; the first Book only when there is none.
+    if (!SM().state.books.some((b) => b.id === SM().state.activeBookId)) SM().state.activeBookId = (SM().state.books[0] || {}).id || null;
     SM().state.activeCourseId = (SM().state.courses.find((c) => c.id !== 'c_unsorted') || {}).id || null;
     rerender();
     if (SM().triggerShelfEntrance) SM().triggerShelfEntrance();
