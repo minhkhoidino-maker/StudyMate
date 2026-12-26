@@ -33,7 +33,7 @@ search that found nothing, and the retrieval benchmark dropped from hit@3 0.75 t
 ## Consequences
 - A new student starts with an empty library. The demo account keeps its own copies of the course
   notes (`seed --demo`).
-- LIB-11 is marked ⏸ in docs/use-cases.md. ADR 0010's note that the search button counts shared
+- LIB-11 is marked ⏸ in docs/old-v1/use-cases-old-v1.md. ADR 0010's note that the search button counts shared
   files no longer holds.
 - Tests: `tests/library/test_no_shared_library.py` (button, attached file, exam source,
   `--drop-shared`); the shared-library case in `tests/orchestrator/test_routing.py` is removed.

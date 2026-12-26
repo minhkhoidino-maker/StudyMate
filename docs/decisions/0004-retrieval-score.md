@@ -10,7 +10,7 @@ threshold does not work.
 ## Decision
 Order candidates by BM25; score each = share of the query's content words (stopwords removed, diacritics
 folded) present in the chunk, 0..1. Threshold `RETRIEVAL_MIN_SCORE=0.25`. When embeddings are added, the
-hybrid score is `0.5 * coverage + 0.5 * cosine` (docs/architecture.md#retrieval).
+hybrid score is `0.5 * coverage + 0.5 * cosine` (docs/old-v1/architecture-old-v1.md#retrieval).
 
 ## Consequences
 - Explainable in the defense ("3 of 4 query words appear on page 12") and stable across corpus sizes.

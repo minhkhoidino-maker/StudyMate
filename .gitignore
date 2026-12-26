@@ -36,3 +36,6 @@ frontend/e2e/shots/
 /GEMINI.md
 /.claude/
 /docs/agents/
+
+# Settings of the note-taking app some members use
+.obsidian/

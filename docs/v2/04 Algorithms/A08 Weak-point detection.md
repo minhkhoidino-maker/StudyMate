@@ -16,10 +16,10 @@ status: approved
 - Wrong answers to questions made from flash cards feed weak-point detection like any answer (flash cards are data assets — [[Asset]]).
 - **Luck and effort** (decided 2026-12-10): a right answer that may be luck (too fast, "Not sure", far above the user's level) gives **smaller mastery credit** and the idea is **asked again later**; **rapid guesses are not counted**; **"Don't know" counts like wrong, without penalty**, and schedules a review ([[A21 Effort and luck checks]]).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > - **BKT (Bayesian Knowledge Tracing)** gives each topic a **% chance it is mastered**, updated after every answer (prior, learn, guess < 0.3, slip < 0.1). Elo stays for question difficulty and expected success. Code exists on the unmerged branch `m4/exm-20-bkt-elo`.
 > - **Prerequisite graph** (ALEKS-style): the *prerequisite* arrows from [[A02 Organize and connect]] say what to study first — a weak topic whose prerequisite is also weak sends the review to the prerequisite; "learn next" = topics whose prerequisites are mastered.
-> - Changing the weak-topic rule touches the frozen test `tests/exams/test_frozen_weak_topics.py` (lead's OK needed) — see [[Conflicts with current code]].
+> - Changing the weak-topic rule touches the frozen test `tests/exams/test_frozen_weak_topics.py` (lead's OK needed) — see Conflicts with current code.
 
 ## Data in
 | Data | From | Why |

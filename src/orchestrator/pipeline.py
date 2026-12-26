@@ -1,4 +1,6 @@
-"""The chat pipeline: understand → route → execute → verify (R5, docs/architecture.md). Owner: lead.
+"""The chat pipeline: understand → route → execute → verify (R5). Owner: lead.
+
+The first design is in docs/old-v1/architecture-old-v1.md.
 
     request text
       ├─ safety: injection scan, cheating rule ─────────────► decline

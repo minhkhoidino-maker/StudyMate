@@ -8,7 +8,7 @@ status: approved
 > [!abstract] In one sentence
 > Learn at which hours each user actually opens a reminder, send reminders then, and never spam: one bundled message per hour at most, nothing during rest times.
 
-Added on the answer sheet [[Answer sheet decisions]] (2026-12-10). Method from the team's algorithm research (05–06 Dec): **Thompson sampling**.
+Added on the answer sheet Answer sheet decisions (2026-12-10). Method from the team's algorithm research (05–06 Dec): **Thompson sampling**.
 
 ## Data in
 | Data | From | Why |

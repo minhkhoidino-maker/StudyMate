@@ -3,7 +3,7 @@ tags: [plan, feature, Q2]
 ---
 # Scheduling algorithm (Algorithm xếp lịch)
 
-Source: mind map ([[Draft mind map (transcription)#1.4 Scheduling algorithm (Algorithm xếp lịch)]]) + your answers (2026-12-10). The detailed algorithm design is in [[A05 Scheduling]].
+Source: mind map (Draft mind map (transcription)) + your answers (2026-12-10). The detailed algorithm design is in [[A05 Scheduling]].
 
 > [!important] Extend, do not rewrite
 > You chose to **extend the current planner**: `src/planner/scheduler.py`, specified in `docs/planner.md`.
@@ -130,7 +130,7 @@ Every rule the planner follows, in one place (gathered 2026-12-10).
 | R56 | When the user **changes a task's priority** during the day, or **new information arrives from a newly added asset/Book**, the plan is **replanned automatically from tomorrow onward**; **today's missions stay as they are** | Answer | decided | — |
 | R57 | The **order in which the user really does tasks** (what they pick first) is recorded and used **both** to **adjust the plan's order quietly** (only when deadlines allow) **and** to **suggest priority changes** that the user decides on | Answer | decided (method: pairwise model) | soft — never beats the deadline safety guard (R16) |
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > Every proposal in this table was accepted; **R36** is Claude's proposal for a lead item and waits for the lead's review.
 
 ## Part A — schedule by rules
@@ -222,7 +222,7 @@ flowchart LR
 ```
 
 ### Today tab layout
-> [!warning] Claude's proposal for a lead item, accepted on the answer sheet [[Answer sheet decisions]] (2026-12-10) — **waiting for the lead's review**
+> [!warning] Claude's proposal for a lead item, accepted on the answer sheet Answer sheet decisions (2026-12-10) — **waiting for the lead's review**
 > **Overall layout**: the summary bar on top; right under it the items **due today** (pinned); then **one timeline by hour** (missions, exams on lesson hours); finished missions greyed out in place; one column on phones.
 
 Decided by the lead (2026-12-10):

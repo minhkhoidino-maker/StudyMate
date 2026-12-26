@@ -32,10 +32,10 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCUMENTS = [
     "eval/corpus/ct-week2-decomposition-abstraction.md",
     "eval/corpus/pt-recursion.md",
-    "docs/architecture.md",
+    "docs/old-v1/architecture-old-v1.md",
     "docs/ai-integration.md",
     "docs/planner.md",
-    "docs/frontend-design.md",
+    "docs/old-v1/frontend-design-old-v1.md",
 ]
 FORMATS = Path(__file__).parent / "cases" / "a13_formats.jsonl"
 LINES_PER_PAGE, LINE_CHARS, FIXED_WORDS, TOLERANCE = 45, 90, 500, 3

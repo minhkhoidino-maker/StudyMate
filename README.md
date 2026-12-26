@@ -4,6 +4,34 @@ A web study assistant for university students: it plans your study week around r
 answers questions from your own course files with page citations, and builds practice exams from
 them. CSC10014 Computational Thinking project, HCMUS 2026 (track A: Intelligent Study Companion).
 
+## Not sure where to start?
+
+You do not need to know programming. These two guides have a picture or an example for every step:
+
+| I want to | Open this guide |
+|---|---|
+| Install StudyMate and start the demo on my computer | **[StudyMate_Install_and_Run_Demo.pdf](StudyMate_Install_and_Run_Demo.pdf)** (5 pages, about 15 minutes) |
+| Know what each screen and button does | **[StudyMate_How_to_Use.pdf](StudyMate_How_to_Use.pdf)** (16 pages, with pictures) |
+| Only look at the app, without installing | <https://studymatee.id.vn>. The first visit can take about a minute |
+
+**Getting the files.** The install guide starts from a file called `StudyMate.zip`. Here on GitHub, select the
+green **Code** button, then **Download ZIP**. The file is called `StudyMate-main.zip`; the steps are the same.
+
+## Quick start
+
+With [Python](https://www.python.org/downloads/) 3.12 or newer and [Node.js](https://nodejs.org)
+22.12 or newer, this installs everything and starts the app with a made-up student and ready
+content. No AI key is needed.
+
+```
+python run.py --demo
+```
+
+Sign in with `demo@example.com` and password `studymate-demo` (this account exists only on your
+computer). `python run.py` starts your own empty copy. Live site: <https://studymatee.id.vn>.
+
+## About this repository
+
 > **Working on this repo? Read [docs/engineering-rules.md](docs/engineering-rules.md) first:** structure,
 > data shapes, backend, AI use, security and the team workflow.
 
@@ -17,7 +45,7 @@ them. CSC10014 Computational Thinking project, HCMUS 2026 (track A: Intelligent 
 > Local OCR is optional: `pip install -r requirements-ocr.txt`, then
 > `pip install --no-deps vietocr==0.3.13`.
 
-## Run it locally
+## Run it locally, step by step
 
 No database server, Docker or cloud account is needed. Everything runs on your computer.
 
@@ -54,8 +82,6 @@ npm --version      # comes with Node
 git clone https://github.com/minhkhoidino-maker/StudyMate.git
 cd StudyMate
 ```
-
-The repository is private: ask the lead to add your GitHub account as a collaborator first.
 
 ### Step 3: set up the backend (once)
 
@@ -103,7 +129,7 @@ cd frontend
 npm run dev                          # the app: http://localhost:5173
 ```
 
-Open **http://localhost:5173** and create an account (v2 removed guest and demo accounts). Stop a
+Open **http://localhost:5173** and create an account (or use the demo above). Stop a
 server with Ctrl+C.
 
 ### After you pull teammates' changes
@@ -119,6 +145,10 @@ New database columns are added automatically when the backend starts. If the bac
 complains about the database, stop it and delete `data/studymate.db` (you lose only local test data).
 
 ### If something goes wrong
+
+Pictures of each step, and more answers, are in the
+[install guide](StudyMate_Install_and_Run_Demo.pdf) (page 5) and the
+[user guide](StudyMate_How_to_Use.pdf) (page 16).
 
 | You see | Fix |
 |---|---|
@@ -305,7 +335,7 @@ file and write both numbers in [LOGBOOK.md](LOGBOOK.md). Details:
 
 ## Test accounts (optional)
 
-Guest and demo accounts were removed in v2 (D24); create an account to try the app.
+Guest accounts were removed in v2 (D24). Create an account, or use `python run.py --demo`.
 
 - **Password reset** without a mail server: the reset link is printed in the backend terminal.
 
@@ -332,14 +362,16 @@ example `http://localhost:5181`), or the chat POST is refused by the CSRF check.
 
 | Doc | What's in it |
 |---|---|
+| [StudyMate_Install_and_Run_Demo.pdf](StudyMate_Install_and_Run_Demo.pdf) | Install and start the demo, step by step, for everyone |
+| [StudyMate_How_to_Use.pdf](StudyMate_How_to_Use.pdf) | Picture guide to every screen |
 | [docs/engineering-rules.md](docs/engineering-rules.md) | Rules for everyone: structure, schemas, backend, AI use, workflow |
-| [docs/use-cases.md](docs/use-cases.md) | All 102 use cases with IDs, priority, owner, acceptance rules, and the build status of each |
+| [docs/old-v1/use-cases-old-v1.md](docs/old-v1/use-cases-old-v1.md) | All 102 use cases with IDs, priority, owner, acceptance rules, and the build status of each |
 | [docs/api.md](docs/api.md) | Every endpoint, error codes, action cards |
-| [docs/architecture.md](docs/architecture.md) | Pipeline, components, failure handling, retrieval |
+| [docs/old-v1/architecture-old-v1.md](docs/old-v1/architecture-old-v1.md) | Pipeline, components, failure handling, retrieval |
 | [docs/planner.md](docs/planner.md) | Exact deterministic planning algorithm + invariants |
 | [docs/database.md](docs/database.md) | Tables and database rules |
 | [docs/ai-integration.md](docs/ai-integration.md) | Where AI is used, provider, prompts, privacy |
-| [docs/frontend-design.md](docs/frontend-design.md) | Design tokens, shell, motion |
+| [docs/old-v1/frontend-design-old-v1.md](docs/old-v1/frontend-design-old-v1.md) | Design tokens, shell, motion |
 | [docs/evaluation.md](docs/evaluation.md) | Benchmarks, metrics, error taxonomy, improvement cycle |
 | [docs/schema-changelog.md](docs/schema-changelog.md) | Every schema change and why |
 | [docs/decisions/](docs/decisions/) | Architecture decision records |
@@ -349,7 +381,7 @@ example `http://localhost:5181`), or the chat POST is refused by the CSRF check.
 
 Roles confirmed by the lead on 2026-11-20; members 3 and 5 named on 2026-11-26. Status as of
 those dates; per use case see
-[docs/use-cases.md › Build status](docs/use-cases.md#build-status), per session see
+[docs/old-v1/use-cases-old-v1.md › Build status](docs/old-v1/use-cases-old-v1.md#build-status), per session see
 [LOGBOOK.md](LOGBOOK.md).
 
 | Role | Name | Areas | Built so far |

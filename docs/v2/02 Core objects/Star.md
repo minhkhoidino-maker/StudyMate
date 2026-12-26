@@ -22,7 +22,7 @@ tags: [plan, Q3]
 ## What stars are
 - Stars show a student's **progress** and are **the currency that judges performance**.
 - Stars **replace coins**; coins, the shop, skins and the penguin are removed ([[Removed features]]).
-- Mind map: stars are used to rate **lesson difficulty** and **user ability**; they go up when the user does well ([[Draft mind map (transcription)]]).
+- Mind map: stars are used to rate **lesson difficulty** and **user ability**; they go up when the user does well (Draft mind map (transcription)).
 
 ## What earns stars
 | Action | Rule | Source |

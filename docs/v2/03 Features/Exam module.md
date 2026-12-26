@@ -36,7 +36,7 @@ Using the data from [[Measurements]], [[Star]] and the answer history, the exam 
 - include questions the user got wrong before (today's EXM-11 retry and EXM-20 weak-topic exam already do parts of this).
 
 ## Kept from today (adapted to Books)
-Checked in `docs/use-cases.md` (2026-12-10): source choice, options (5–50 questions, types, difficulty, time limit), review/edit questions, write own questions, take/resume, auto-grade, short-answer grading rules-first, review mistakes, retry wrong answers, history, practice mode, report a wrong answer (**disputes**), real exam from verified questions, sure-or-guess (**certainty**), weak-topic exam, open the source sentence (**cross-references** — now pointing to assets/Books), ask why, survival practice, essay questions with **rubrics**, photo of a handwritten answer.
+Checked in `docs/old-v1/use-cases-old-v1.md` (2026-12-10): source choice, options (5–50 questions, types, difficulty, time limit), review/edit questions, write own questions, take/resume, auto-grade, short-answer grading rules-first, review mistakes, retry wrong answers, history, practice mode, report a wrong answer (**disputes**), real exam from verified questions, sure-or-guess (**certainty**), weak-topic exam, open the source sentence (**cross-references** — now pointing to assets/Books), ask why, survival practice, essay questions with **rubrics**, photo of a handwritten answer.
 
 > [!check] Decided (2026-12-10)
 > - **Photo of a handwritten answer** (EXM-25) **stays AI only** — an approved exception to "algorithm first" (handwriting is too hard for local OCR).

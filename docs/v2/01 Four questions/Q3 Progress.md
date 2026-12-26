@@ -3,7 +3,7 @@ tags: [plan, Q3]
 ---
 # Q3. How can we navigate the progress of a student?
 
-Source: mind map nodes *Accumulate → Storage → Progress* ([[Draft mind map (transcription)#1.3 Accumulate (Tích lũy)]]) + your answers.
+Source: mind map nodes *Accumulate → Storage → Progress* (Draft mind map (transcription)) + your answers.
 
 ```mermaid
 flowchart BT
@@ -26,7 +26,7 @@ Store the information used to **personalize** ("in short, store the information 
 
 Stored in the database. You wrote "somehow, idk": the developer designs the tables following the project's database rules (the team rules, `docs/database.md`, Alembic migrations) and explains the design to you. Proposal for what is needed: star events, answer log with topic and credit, mastery per topic, session history (exists), asset measurements, referee logs ([[A17 AI referee]]).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > **Database design**: Claude designs these tables following the team rules (a separate `schema:` PR reviewed by the lead, Alembic migrations): Book, BookMember (role), Asset, AssetVersion, AssetLink (arrows), trash via a `deleted_at` column (purged after 30 days), StarEvent, AnswerLog, TopicMastery, RefereeLog, ButlerAction, StudyTimeEvent ([[A22 Study time counting]]).
 
 ## 2. Storage (Lưu trữ)

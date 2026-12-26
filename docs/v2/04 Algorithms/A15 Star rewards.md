@@ -24,7 +24,7 @@ status: approved
 > - **Finishing a lecture lesson or unit** earns stars **scaled by its measured size** (like assets).
 > - **A planned mission done as planned** earns a small fixed amount (`SESSION_BASE`).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > The reward table and its numbers are accepted as **starting values** (fixed by the persona benchmark). New earning action: a topic **leaves the weak list** → `WEAK_CLEARED` stars.
 
 ## Data in

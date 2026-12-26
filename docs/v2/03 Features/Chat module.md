@@ -29,7 +29,7 @@ aliases: [Butler, Global chat]
 - **Safeguard against looking like a wrapper ("Books first + learn nudge")**: the butler answers **from the user's Books first, with citations**; when it does graded work, it **also offers a lesson or quiz** on that topic and **logs the topic to weak points** ([[A08 Weak-point detection]]).
 - **When the user's Books don't cover a question**: answer from **general AI knowledge, clearly labelled** "not from your Books", and/or **search the web with cited results**.
 
-- **Without AI** (No-AI mode, no key, quota used up): the **butler is off**, greyed out "Needs AI", like Claude out of tokens; every page still works by hand (decided 2026-12-11, [[Decisions 2026-12-11]] D10 — replaces "rule commands still work").
+- **Without AI** (No-AI mode, no key, quota used up): the **butler is off**, greyed out "Needs AI", like Claude out of tokens; every page still works by hand (decided 2026-12-11, Decisions 2026-12-11 D10 — replaces "rule commands still work").
 - **Suggestion triggers**: missions left late in the day · a deadline at risk (when the deadline check breaks rules or warns) · a weak topic before an exam (suggest a cram drill / Quiz game) · a scheduled Book not touched for days.
 - **Conversations**: before chatting, the user **chooses to continue an old chat or start a new one**.
 

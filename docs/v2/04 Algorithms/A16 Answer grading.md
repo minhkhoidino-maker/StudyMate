@@ -72,7 +72,9 @@ flowchart TD
 Objective types: 1. Coverage grading: `RULE_CONFIDENCE` at the clear ends, falling toward 0.5 in the middle band.
 
 ## AI check
-**Change from today**: today AI only judges the *unclear* middle band. Since 2026-12-11 only low-confidence results go to AI ([[Decisions 2026-12-11]] D7), so clear cases stay with the rules; the referee keeps the rule grade unless AI disagrees **and** gives a reason that points to words actually in the answer (e.g. a synonym of a missing key word). Disagreements on objective questions (MCQ, true/false) always keep the rule grade ([[A17 AI referee]]).
+**Short answers, changed 2026-12-26**: code grades only the exact reference answer and AI grades every other one, because key words gave full marks to an answer that swapped TCP and UDP. Without AI: key-word share, marked "check yourself". The rest of this section still holds for Comparison assets.
+
+**Change from today**: today AI only judges the *unclear* middle band. Since 2026-12-11 only low-confidence results go to AI (Decisions 2026-12-11 D7), so clear cases stay with the rules; the referee keeps the rule grade unless AI disagrees **and** gives a reason that points to words actually in the answer (e.g. a synonym of a missing key word). Disagreements on objective questions (MCQ, true/false) always keep the rule grade ([[A17 AI referee]]).
 
 ## Connections
 - Fed by: [[A07 Question generation]], [[A14 Question picker]], exams.

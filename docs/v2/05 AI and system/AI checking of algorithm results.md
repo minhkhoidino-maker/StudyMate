@@ -3,20 +3,20 @@ tags: [plan, rules, ai]
 ---
 # AI checking of algorithm results
 
-Decided by the lead (2026-12-10). Part of [[Global rules]]. Proposed mechanism: [[A17 AI referee]].
+Decided by the lead (2026-12-10). Part of Global rules. Proposed mechanism: [[A17 AI referee]].
 
 ## Rule
-- **When AI is available**, algorithm results **with low confidence** are sent to AI for checking or a better result (changed from *every* result on 2026-12-11, [[Decisions 2026-12-11]] D7).
+- **When AI is available**, algorithm results **with low confidence** are sent to AI for checking or a better result (changed from *every* result on 2026-12-11, Decisions 2026-12-11 D7).
 - The app **keeps the algorithm's result unless the measurements say AI's result is better.**
 - **Both results and both scores are logged.**
 - **When AI is not available** (no key, quota used up), the algorithm's result is used alone, with its confidence score.
 - Confidence scores and which result was kept are **hidden from the user** and only **logged**, for benchmarks and testing.
 
 ## No-AI mode (decided 2026-12-10)
-A **switch** turns AI off on purpose (not only when there is no key or quota). With it on, every algorithm returns its own result, the **butler is off** (greyed out "Needs AI", [[Decisions 2026-12-11]] D10), and every page still works. It is the live proof for the teacher that the project is algorithm-based.
+A **switch** turns AI off on purpose (not only when there is no key or quota). With it on, every algorithm returns its own result, the **butler is off** (greyed out "Needs AI", Decisions 2026-12-11 D10), and every page still works. It is the live proof for the teacher that the project is algorithm-based.
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
-> **Features that only AI can do** stay **visible but greyed out** with "Needs AI" when No-AI mode is on: web course with no file, refine asset, lecture text and AI-column explanations, guided-solving hints, reading a photo of a handwritten exam answer. A lecture is still **ordered by the algorithm** from existing assets; it only writes nothing new. The butler (commands and summaries) is off without AI ([[Decisions 2026-12-11]] D10).
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
+> **Features that only AI can do** stay **visible but greyed out** with "Needs AI" when No-AI mode is on: web course with no file, refine asset, lecture text and AI-column explanations, guided-solving hints, reading a photo of a handwritten exam answer. A lecture is still **ordered by the algorithm** from existing assets; it only writes nothing new. The butler (commands and summaries) is off without AI (Decisions 2026-12-11 D10).
 
 ## What every algorithm must provide
 - [ ] A **confidence score** for each result.

@@ -8,7 +8,7 @@ tags: [plan, algorithm, map]
 > 2. **Full table** of every piece of data: where it comes from, which algorithm uses it, for what purpose.
 > 3. A movable board: open [[Data flow.canvas]] (Obsidian Canvas) to drag the boxes around.
 >
-> Algorithm details: [[Algorithms]]. The same flows told step by step for the report: [[System logic]]. Data marked *pending* waits for a decision of yours ([[Open questions]]).
+> Algorithm details: [[Algorithms]]. The same flows told step by step for the report: [[System logic]]. Data marked *pending* waits for a decision of yours (Open questions).
 
 ## 1. Diagrams
 

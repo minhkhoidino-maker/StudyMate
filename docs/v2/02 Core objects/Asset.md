@@ -20,7 +20,7 @@ tags: [plan, core-object, Q1, Q4]
 > Asset can be create through results of other module like Exam, schedule, ... and AI(like question created by AI). AI can create assets(including all format) base on chatting session with user permission(this feature will only be use if the users command AI to create, not by hallucinating).
 
 ## What an asset is
-An asset holds **the student's knowledge**: learning references made by hand or by AI. It **collects documents** (lecture, image, file, text, video) and comes in **formats** that give different ways of learning ([[Draft mind map (transcription)]]). Assets live on a Book's whiteboard ([[Book]]).
+An asset holds **the student's knowledge**: learning references made by hand or by AI. It **collects documents** (lecture, image, file, text, video) and comes in **formats** that give different ways of learning (Draft mind map (transcription)). Assets live on a Book's whiteboard ([[Book]]).
 
 ## Formats
 | Format | Layout | Details |
@@ -34,7 +34,7 @@ An asset holds **the student's knowledge**: learning references made by hand or 
 | **Links** | list | links to **web pages** |
 
 - "graph (like in obsidian)" is **not an asset**: it is the **graph view of the Book**, a toggle on the whiteboard ([[Book]]).
-- Every open asset has a **column on the right edge where AI writes** what it wants to add; AI does not overwrite the user's content there ([[Draft mind map (transcription)]]). [[Lecture]] explanations go there too.
+- Every open asset has a **column on the right edge where AI writes** what it wants to add; AI does not overwrite the user's content there (Draft mind map (transcription)). [[Lecture]] explanations go there too.
 
 ## Where assets come from
 | Source | Details |

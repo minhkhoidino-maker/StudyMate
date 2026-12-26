@@ -3,7 +3,7 @@
 Questions come from retrieved chunks of the user's files; the LLM writes them, deterministic
 checks keep only valid, source-supported ones, and grading of MC/TF/fill-in is pure code.
 
-The loop since schemas v1.5 (docs/ideas.md IDEA-002): a new question is *unverified* and its
+The loop since schemas v1.5 (IDEA-002): a new question is *unverified* and its
 answer stays hidden. Practice shows the answer after each question; a question the student saw
 and did not report becomes *verified*. The real exam asks only verified questions, reworded.
 Every attempt keeps its own copy of the questions, so later edits never change an old result.
@@ -851,36 +851,29 @@ def _no_answer(question: Question, answer: str) -> Answer:
     )
 
 
-def _rule_reason(credit: float, share: float, vietnamese: bool) -> str:
-    if vietnamese:
-        if credit == 1:
-            return f"Có đủ các ý chính của đáp án mẫu ({share:.0%} từ khóa)."
-        return f"Thiếu gần hết ý chính của đáp án mẫu ({share:.0%} từ khóa)."
-    if credit == 1:
-        return f"Covers the key ideas of the reference answer ({share:.0%} of key words)."
-    return f"Misses most key ideas of the reference answer ({share:.0%} of key words)."
-
-
 def grade_short_answer(question: Question, answer: str) -> Answer:
-    """Rules first, the AI only for unclear cases, keyword overlap when the AI is down (EXM-09).
+    """Code grades the exact reference answer, the AI every other one, key words when the AI is
+    down (EXM-09).
 
-    Clear cases (the exact answer, nearly all key words, or almost none) are graded by code with
-    no AI call. Partial matches, a negation on one side only, or a missing number go to the AI.
+    Key words alone never decide while the AI works: an answer that swaps TCP and UDP has all of
+    them and is wrong, and a right answer in other words may have none.
     """
     if not answer.strip():
         return _no_answer(question, answer)
     vietnamese = grading.is_vietnamese(question.text + question.correct_answer)
-    credit, share = grading.rule_grade(question.correct_answer, answer)
-    if credit is not None:
+    if grading.is_reference_answer(question.correct_answer, answer):
         return Answer(
             question_id=question.id,
             answer=answer,
-            correct=credit == 1,
-            credit=credit,
-            grade_confidence=grading.RULE_CONFIDENCE,
-            grade_reason=_rule_reason(credit, share, vietnamese),
+            correct=True,
+            credit=1,
+            grade_confidence=1.0,
+            grade_reason=(
+                "Có đủ ý: trùng với đáp án mẫu." if vietnamese else "Matches the reference answer."
+            ),
             graded_by=GradedBy.rules,
         )
+    share = grading.coverage(question.correct_answer, answer)
     request = (
         f"<question>{question.text}</question>\n"
         f"<reference>{question.correct_answer}</reference>\n"
@@ -906,7 +899,7 @@ def grade_short_answer(question: Question, answer: str) -> Answer:
 
 
 def _essay_request(question: Question, rubric: list[RubricCriterion], answer: str) -> str:
-    criteria = "\n".join(f"- {c.name} ({c.weight}%)" for c in rubric)
+    criteria = "\n".join(f"- {c.name}" for c in rubric)  # no weight: AI copied it into the name
     return (
         f"<question>{question.text}</question>\n"
         f"<model_answer>{question.correct_answer}</model_answer>\n"
@@ -917,10 +910,10 @@ def _essay_request(question: Question, rubric: list[RubricCriterion], answer: st
 
 def _matched_scores(rubric: list[RubricCriterion], scores: list[RubricScore]) -> list[RubricScore]:
     """The AI's scores in rubric order; a criterion it skipped scores 0 (EXM-24)."""
-    by_name = {grading.normalize(s.name): s for s in scores}
+    by_name = {grading.criterion_key(s.name): s for s in scores}
     matched = []
     for criterion in rubric:
-        score = by_name.get(grading.normalize(criterion.name))
+        score = by_name.get(grading.criterion_key(criterion.name))
         matched.append(
             RubricScore(
                 name=criterion.name,
@@ -953,7 +946,9 @@ def grade_essay(question: Question, answer: str) -> Answer:
         EssayGrade,
         lambda g: proto_checks.check_essay_grade(g, rubric, answer),
     )
-    if grade is None:
+    wanted = {grading.criterion_key(c.name) for c in rubric}
+    scored = wanted & {grading.criterion_key(s.name) for s in grade.scores} if grade else set()
+    if grade is None or not scored:  # no AI, or its scores belong to no criterion of ours
         credit = grading.to_step(share)
         reason = (
             f"Chưa có AI: chấm theo từ khóa của bài mẫu ({share:.0%}). Hãy tự xem lại."
@@ -972,7 +967,7 @@ def grade_essay(question: Question, answer: str) -> Answer:
     scores = _matched_scores(rubric, grade.scores)
     credit = grading.weighted_credit(rubric, scores)
     confidence = proto_checks.essay_confidence(grade, answer, question.correct_answer, share)
-    if abs(credit - share) > grading.ESSAY_GAP:
+    if scored != wanted or abs(credit - share) > grading.ESSAY_GAP:
         confidence = min(confidence, LOW_CONFIDENCE - 0.1)
     return Answer(
         question_id=question.id,

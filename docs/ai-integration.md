@@ -11,7 +11,7 @@
 | Parse "DSA quiz next Tuesday, 3 h" into TaskCreate | free text → structure | DSH-05, CHT-02 | open the normal task form |
 | Extract exam settings from text | free text → ExamCreate | EXM-15 | open the exam builder |
 | Write exam questions from passages | synthesis | EXM-03 | error + retry; never unsourced questions |
-| Grade short answers vs reference, **only the unclear ones** (v1.6: code grades exact answers, ≥ 85 % or < 20 % key-word coverage itself) | judgment | EXM-09 | key-word share, mark "check yourself", show reference |
+| Grade short answers vs reference, **every one that is not the exact reference answer** (since 2026-12-26; key words decide only when the AI is down) | judgment | EXM-09 | key-word share, mark "check yourself", show reference |
 | Grade essays by rubric (`exam_grade_essay` card → `EssayGrade`: a 0–1 score per criterion; code adds them up by weight and compares with key-word coverage) | judgment | EXM-24 | key-word coverage of the model answer, "check yourself" |
 | Read a photo of a handwritten essay answer (`read_handwriting.md` → `OcrResult`; the student checks the text; the photo is not stored) | handwriting recognition | EXM-25 | 503: the student types the answer |
 | Reword verified questions for the real exam (`reword_questions.md` → `RewordedBatch`, one call per 10 questions, result stored and reused) | language | EXM-18 | the exam asks the original wording; a reworded text that fails `checks.reword_problem` (same blank, same numbers, same polarity, key words kept, no answer leak) is dropped |
@@ -23,7 +23,7 @@
 
 **Not AI (deterministic):** planner, risk colors, MC/TF/fill-in grading, question verification
 (seen in practice and not reported), the checks on reworded questions and on fixed answers, the
-sure/guess matrix, the weak-topic exam, exam readiness (PRG-05), the clear cases of short-answer grading and the essay total
+sure/guess matrix, the weak-topic exam, exam readiness (PRG-05), exact short answers and the essay total
 (EXM-09, EXM-24), coins, streaks and the shop (PRG-06..08), all validation, decline
 rules, the clear cases of the injection scan, suggested prompts (CHT-13), "what should I study now" (DSH-03 picks by rules;
 only the wording may use AI).

@@ -4,10 +4,10 @@ tags: [plan, Q2]
 # Q2. How can the algorithms teach/guide a student based on the information from Q1?
 
 > [!note] Your original text
-> The note's first sentence was unfinished; you asked to treat it as a mistake. The question itself comes from [[Overall description]].
+> The note's first sentence was unfinished; you asked to treat it as a mistake. The question itself comes from Overall description.
 
 Input: everything collected in [[Q1 Information]]. Output: measurements, questions, schedules, lectures — and the data [[Q3 Progress]] accumulates.
-Source: mind map node *Analyze + Supplement (Phân tích + Bổ sung)* ([[Draft mind map (transcription)#1.2 Analyze + Supplement (Phân tích + Bổ sung)]]).
+Source: mind map node *Analyze + Supplement (Phân tích + Bổ sung)* (Draft mind map (transcription)).
 
 ```mermaid
 flowchart LR
@@ -45,4 +45,4 @@ Tasks, Books and the user's results feed the planner ([[Scheduling algorithm]], 
 Wherever the user is wrong or weak, [[A08 Weak-point detection]] finds it; the app **schedules a review** and **makes a quiz asset** ([[Exam module]]); the Quiz game and lectures focus on it.
 
 ## Rule for every algorithm here
-Algorithm first; AI checks low-confidence results when available ([[Decisions 2026-12-11]] D7); confidence score; benchmark and tests ([[Global rules]], [[A17 AI referee]]). The full picture of data between these algorithms: [[Data flow map]].
+Algorithm first; AI checks low-confidence results when available (Decisions 2026-12-11 D7); confidence score; benchmark and tests (Global rules, [[A17 AI referee]]). The full picture of data between these algorithms: [[Data flow map]].
