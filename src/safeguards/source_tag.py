@@ -1,4 +1,4 @@
-"""The <source> wrapper that keeps retrieved file text as data (rules, section 4, R7)."""
+"""The <source> wrapper that keeps retrieved file text as data (R7)."""
 
 import re
 

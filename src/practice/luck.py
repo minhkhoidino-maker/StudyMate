@@ -1,6 +1,6 @@
 """A21 part 2 (v2 WP07): does a right answer show knowledge, or luck? Pure functions.
 
-Spec: docs/algorithms/A21-Effort-and-luck-checks.md. The result is a list of flags and a
+Spec: algorithm A21. The result is a list of flags and a
 credit weight: how much the answer counts for mastery (A08) and stars (A15).
 """
 

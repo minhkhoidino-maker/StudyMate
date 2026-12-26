@@ -1,4 +1,4 @@
-"""The only entry point to AI services (rules, section 4).
+"""The only entry point to AI services.
 
 Providers live next to this file (gemini.py, openai_compat.py, stub.py); fallback.py chains
 several of them when LLM_PROVIDER lists more than one (ADR 0007).

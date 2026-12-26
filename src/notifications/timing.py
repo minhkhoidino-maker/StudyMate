@@ -4,7 +4,7 @@ Each hour of the student's study window has a Beta(opened + 1, ignored + 1) beli
 notification counts as opened when the student opened it within OPEN_WINDOW, as ignored after
 that. One sample per hour, the highest wins (Thompson sampling): good hours are used more, the
 others are still tried now and then. Urgent messages (a deadline that cannot be met, R54) never
-wait. Spec: docs/algorithms/A23-Notification-timing.md.
+wait. Spec: algorithm A23.
 """
 
 import random

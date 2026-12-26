@@ -4,8 +4,8 @@ A study assistant for school and university students. It turns course files, dea
 into a study plan, practice exams and lessons, and uses the student's answers to improve the plan.
 CSC10014 Computational Thinking, HCMUS 2026, track A: Intelligent Study Companion.
 
-**Picture guide: [docs/StudyMate_How_to_Use.pdf](docs/StudyMate_How_to_Use.pdf)** ·
-Report: [docs/StudyMate_Source_and_Demo_Report.pdf](docs/StudyMate_Source_and_Demo_Report.pdf)
+**Picture guide: [StudyMate_How_to_Use.pdf](StudyMate_How_to_Use.pdf)** ·
+Report: [StudyMate_Source_and_Demo_Report.pdf](StudyMate_Source_and_Demo_Report.pdf)
 
 ## Start
 
@@ -81,7 +81,7 @@ Tests use a temporary database, no network and no key. More benchmarks: [eval/v2
 | `frontend/` | Web page and its API adapter |
 | `demo/` | Demo account, its content, and two sample lessons to upload |
 | `tests/`, `eval/` | Automated tests; benchmarks with their cases and results |
-| `docs/` | Guide, report, [architecture](docs/architecture.md), [API](docs/api.md), database, [algorithms](docs/algorithms/Algorithms.md), decisions, diagrams |
+| `docs/` | [api.md](docs/api.md): every address and error code of the backend. A test compares it with the code |
 | `alembic/` | Database migrations |
 
 | File | Purpose |

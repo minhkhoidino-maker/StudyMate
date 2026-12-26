@@ -1,5 +1,5 @@
 """A13 steps 1 and 2: read a file as headings, paragraphs, tables, code and pictures, in reading
-order (v2 WP05). Spec: docs/algorithms/A13-File-to-Book-conversion.md.
+order (v2 WP05). Spec: algorithm A13.
 
 A file's own headings come first (DOCX/ODT styles, slide titles, Markdown `#`, the PDF outline);
 a PDF without them gets its levels from font sizes, and plain text from numbering ("Chương 2",

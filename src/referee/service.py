@@ -1,5 +1,5 @@
 """AI referee (A17, seam S6): decides, with measurable checks, whether AI's result beats the
-algorithm's. Spec: docs/algorithms/A17-AI-referee.md; decision D7 (2026-12-11): only
+algorithm's. Spec: algorithm A17; decision D7 (2026-12-11): only
 results with **low confidence** go to AI.
 
 Flow (every algorithm calls `review` with its own result):

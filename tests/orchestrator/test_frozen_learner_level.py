@@ -1,7 +1,7 @@
 # FROZEN (approved 2026-11-28): change only with the lead's OK.
 """The learner level is inferred from what the student posts, saved on the account, shown once
 as a chip the student can correct, and never overrides the student's own choice (ACC-12, S30;
-docs/decisions/0018-teaching-protocols.md)."""
+ADR 0018)."""
 
 import pytest
 from fastapi.testclient import TestClient

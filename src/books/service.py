@@ -96,7 +96,7 @@ def get_book_for(
     include_deleted: bool = False,
 ) -> BookRow:
     """The Book if `user` may `need` it, else 404 — not found and "someone else's" look the
-    same (rule 3.2). Seam S2: only the owner, whatever `need` is (sharing was removed).
+    same. Seam S2: only the owner, whatever `need` is (sharing was removed).
     A Book in the trash is reachable only with `include_deleted` (restore)."""
     from src.books import access
 

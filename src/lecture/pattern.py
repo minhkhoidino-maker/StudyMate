@@ -3,7 +3,7 @@
 From the assets of one or several Books: an order (prerequisites first, then easy before hard,
 weak topics earlier, then file order; cycles broken at the weakest arrow), units from the A02
 groups, lessons of 20–60 measured minutes, and the gaps (concepts used but never explained, units
-without practice). Spec: docs/algorithms/A12-Lecture-pattern.md.
+without practice). Spec: algorithm A12.
 """
 
 from collections import Counter

@@ -1,6 +1,6 @@
 """Deterministic study planner (A05; SCH-04, SCH-05, SCH-07, SCH-09, DSH-02). Pure functions only.
 
-The algorithm is specified step by step in docs/planner.md. All arithmetic is in whole minutes on
+All arithmetic is in whole minutes on
 a local wall-clock timeline: minute 0 is midnight starting `today` in APP_TIMEZONE. What is planned
 (tasks and chosen Books) comes from `work.work_items`.
 """
@@ -39,7 +39,6 @@ from src.planner.work import (
     work_items,
 )
 
-# Changing a constant: see docs/planner.md.
 MAX_SESSION_MIN = 120
 MAX_CONTINUOUS_MIN = 120  # R13: study in a row before a longer break
 LONG_BREAK_MIN = 20  # R13: a shorter break does not end "in a row"
@@ -328,7 +327,7 @@ Prefer = Callable[[WorkItem, int], float]  # the learned order (R57): (item, hou
 
 
 class _Attempt:
-    """One try at filling the free time (docs/planner.md Step 4). `reserve_for` = the items in
+    """One try at filling the free time (step 4). `reserve_for` = the items in
     danger: they may also use the spare room (R34). `load` = how much of the daily maximum is
     planned until day `load_until` (D16)."""
 

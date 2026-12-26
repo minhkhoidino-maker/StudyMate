@@ -2,7 +2,7 @@
 
 Rules read the message first (`detect_intent`); the LLM is asked only when a message looks like
 an action but no rule is sure. Code then finds the task or session and builds a confirm card.
-Nothing is saved here: the card's button calls the normal planner API (rule 4.9).
+Nothing is saved here: the card's button calls the normal planner API.
 """
 
 import re

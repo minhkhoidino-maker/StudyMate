@@ -25,7 +25,7 @@ from src.db import SessionLocal
 
 API = "/api/v1"
 
-# Which prompt files belong to which card (docs/decisions/0018)
+# Which prompt files belong to which card (ADR 0018)
 CARD_PROMPTS: dict[str, tuple[str, ...]] = {
     "general_question": ("general_question",),
     "file_lesson": ("lesson_plan", "lesson_unit", "unit_quiz"),
@@ -310,7 +310,7 @@ def assert_nothing_hidden(*payloads: Any) -> None:
 
 
 def counts() -> dict[str, int]:
-    """Rows the chat must never change without a confirm card (rule 4.9)."""
+    """Rows the chat must never change without a confirm card."""
     from src.models.tables import (
         CourseRow,
         ExamRow,

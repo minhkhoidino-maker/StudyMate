@@ -370,7 +370,7 @@ def first_plan(db: Session, user: UserRow, now: datetime | None = None) -> Study
 
 
 def _check_book(db: Session, user: UserRow, book_id: int | None) -> None:
-    """A task links only to a Book the student may see (404 otherwise, rule 3.2)."""
+    """A task links only to a Book the student may see (404 otherwise)."""
     from src.books.service import get_book_for  # books import the planner
 
     if book_id is not None:
@@ -429,7 +429,7 @@ def _relink(db: Session, user: UserRow, task: TaskRow, linked: dict, text_change
 
 
 def _assets_books(db: Session, user: UserRow, asset_ids: list[int]) -> list[int]:
-    """The Book of each asset; 404 when one is not the student's (rule 3.2)."""
+    """The Book of each asset; 404 when one is not the student's."""
     from src.books.assets import get_asset_for  # the books import the planner
 
     return [get_asset_for(db, user, asset_id).book_id for asset_id in asset_ids]

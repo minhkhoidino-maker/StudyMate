@@ -1,12 +1,10 @@
 """StudyMate data schemas: the single source of truth for every data shape.
 
-Rules (see docs/engineering-rules.md, 2):
+Rules:
 - Every object stored in the database or passed between modules is defined here.
 - Never define a new data shape anywhere else. Import from this file.
-- Changing this file needs its own PR, reviewed by the lead, plus an entry in
-  docs/schema-changelog.md.
-- Fields marked "# v1.1" were added on top of the original spec (Schemas.pdf v1.0);
-  the reason is in docs/schema-changelog.md.
+- Changing this file needs its own PR, reviewed by the lead.
+- Fields marked "# v1.1" were added on top of the original spec (Schemas.pdf v1.0).
 
 Naming:
 - `X`          full object as stored / returned by the API (has `id`).
@@ -1701,7 +1699,7 @@ for _model in (
 
 # ---------------------------------------------------------------------------
 # v1.17 (2026-11-28): teaching protocols (ACC-12, CHT-17, CHT-18, LIB-14, LIB-15)
-# Design approved by the lead 2026-11-27 (docs/decisions/0018-teaching-protocols.md).
+# Design approved by the lead 2026-11-27 (ADR 0018).
 # The JSON outputs below are what the protocol cards return through generate_json; nothing
 # here is used by code yet (the orchestrator change comes later).
 # ---------------------------------------------------------------------------

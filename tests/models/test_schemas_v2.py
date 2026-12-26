@@ -1,7 +1,7 @@
 """Schema v2.0 (ADR 0020): every new table round-trips row → schema, and the validators hold.
 
 Each test writes a row through SQLAlchemy, reads it back and validates it with the schema of the
-same name, so the two files can never drift apart (rules, section 2).
+same name, so the two files can never drift apart.
 """
 
 from datetime import UTC, date, datetime

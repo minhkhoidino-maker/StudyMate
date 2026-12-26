@@ -1,6 +1,6 @@
 """Deterministic study planner (SCH-04, SCH-05, SCH-07, SCH-09, DSH-02). Pure functions only.
 
-The algorithm is specified step by step in docs/planner.md. All arithmetic is in whole minutes on
+All arithmetic is in whole minutes on
 a local wall-clock timeline: minute 0 is midnight starting `today` in APP_TIMEZONE.
 """
 
@@ -21,7 +21,6 @@ from src.models.schemas import (
     TaskType,
 )
 
-# Changing a constant is explained in docs/planner.md.
 GRID_MIN = 15
 MIN_SESSION_MIN = 30
 MAX_SESSION_MIN = 120

@@ -1,6 +1,6 @@
 # FROZEN (approved 2026-11-28): change only with the lead's OK.
 """Nothing the chat does writes tasks, plans, sessions, exams, courses or free time without the
-student pressing a confirm card (rule 4.9, ADR 0008, tools.md section 4). Every proposed
+student pressing a confirm card (ADR 0008, tools.md section 4). Every proposed
 change arrives as a card. A lock: it holds today and must hold for every new card.
 
 Allowed by the lead: an unaccepted plan preview made for a plan_preview card (BUG-11), and the

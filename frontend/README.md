@@ -1,6 +1,6 @@
 # StudyMate frontend
 
-The UI is the design team's v9 studio file, used as it is ([ADR 0022](../docs/decisions/0022-v2-ui-v9-studio-file.md)):
+The UI is the design team's v9 studio file, used as it is ([ADR 0022](../ADR 0022)):
 
 - `index.html`: the v9 file (all pages, styles and demo data in one file). Its markup and look
   are not changed; only small hooks behind `window.SMApi.live` call the adapter.
