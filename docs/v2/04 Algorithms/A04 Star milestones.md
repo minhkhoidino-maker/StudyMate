@@ -11,7 +11,7 @@ status: approved
 ## Decided by the lead
 - "Calculate average milestone for 'Star'" ([[Algorithms]] item 4).
 - Milestones for **daily and weekly** display; the 0–25 / 26–50 / 51–100 / 100+ example "is not accurate, should calculate before deciding" ([[Star]]).
-- The labels are only an example: the executing Claude may propose others and asks you ([[Star]]) — answered on the answer sheet, see below.
+- The labels are only an example: the developer may propose others and asks you ([[Star]]) — answered on the answer sheet, see below.
 - A day keeps the **streak** only if it reaches the **daily star milestone** ([[Q3 Progress]]).
 
 > [!check] Decided (2026-12-10)

@@ -28,7 +28,7 @@ and nothing written to the database until the student presses Save.
   done, priority) comes back as a `schedule_draft` card with a one-line reply. The schedule shows
   the change at once in a draft style with Undo; several drafts can pile up. **Save** sends each
   draft to the normal `PATCH /tasks/{id}`, `PATCH /sessions/{id}` or `DELETE /sessions/{id}`.
-  Undo and closing the tab write nothing. Save is the confirm button of AGENTS.md 6.9, so that
+  Undo and closing the tab write nothing. Save is the confirm button of engineering rule 4.9, so that
   rule is unchanged.
 - **Still asked first:** a delete, several matching items (picker card), an unclear day, a
   clash, or a change to several items at once.

@@ -6,11 +6,6 @@ deadline: 2026-12-12 22:00
 ---
 # v2 build plan — relay to 22:00 on 2026-12-12
 
-> [!important] How to use this note
-> - **The live status is `docs/v2/BEACON.md`** (in the repo, next to this vault). This note is the *map*; the beacon says *where we are*.
-> - **Every AI session starts with `docs/v2/INSTRUCTIONS.md`.** It says how to take the baton, work, checkpoint and hand over.
-> - Decisions behind this plan: [[Decisions 2026-12-11]] (deadline, relay, one `v2` branch, referee only on low confidence, lazy jobs, butler off without AI, sharing both steps, OCR engine). Do not reopen them.
-
 ## 1. The shape of the work
 - **Relay, one at a time** (D2): only one person's AI works at any moment. Khôi and Khoa pass the baton at least 5 times. Each pass happens at a **checkpoint**: tests green (or a marked WIP), commit, push, beacon updated.
 - **One branch, `v2`** (D4), created from `main`. Everyone commits to it. One final PR `v2` → `main` before 22:00.
@@ -26,11 +21,11 @@ deadline: 2026-12-12 22:00
 
 ## 3. The work packages
 **Track** says which half of the system a WP belongs to (K = Knowledge: Books, assets, lecture, butler · P = Practice, Plan, Progress). In relay mode either person may do any WP; the track only groups related code.
-**Reads** = vault notes to read before starting (beyond the always-read ones in INSTRUCTIONS.md).
+**Reads** = vault notes to read before starting.
 
 | WP | Track | Est. | What | Needs | Reads |
 |---|---|---|---|---|---|
-| **00** | — | done | Repo checkpoint: this vault in `docs/v2/`, plan, beacon, instructions, ADR 0020, `AGENTS.md` v2 notice | — | — |
+| **00** | — | done | Repo checkpoint: this vault in `docs/v2/`, plan, beacon, instructions, ADR 0020, the team rules v2 notice | — | — |
 | **01** | — | 1.5 h | **Schema v2**: every new table + one Alembic migration | 00 | [[Q3 Progress]] (DB list), [[Book]], [[Asset]], [[Decisions 2026-12-11]] D17 |
 | **02** | P | 1.5 h | **AI referee (A17) + No-AI switch + Claude default + lazy job runner** | 01 | [[A17 AI referee]], [[AI checking of algorithm results]], [[AI usage (API key)]] |
 | **03** | K | 1.5 h | **Books + Courses** | 01 | [[Book]], [[Q1 Information]] |
@@ -143,7 +138,7 @@ deadline: 2026-12-12 22:00
 ### WP18 — Live co-editing
 - Step 1: WebSocket endpoint, push changes, soft lock per asset (lock, heartbeat, release).
 - Step 2: CRDT merge for Text boxes with `pycrdt-websocket` (backend); the Yjs client part comes with the new UI — test with a Python client.
-- New dependencies: write the reason in the LOGBOOK (AGENTS.md §2).
+- New dependencies: write the reason in the LOGBOOK (the team rules).
 
 ### WP19 — OCR
 - A03 with PaddleOCR (PP-OCR + PP-Structure) + VietOCR, OpenCV boxes/arrows; give-up rule; AI fallback = today's `read_handwriting.md` / `read_diagram.md` prompts (D12). RapidOCR if PaddleOCR will not install.
@@ -186,7 +181,7 @@ Relay is the plan (D2). If the timeline slips, these pairs touch different folde
 | S10 | `planner.service.replan(db, user, reason, start="tomorrow")` | WP10 | no-op |
 | S11 | butler catalogue entry (`dry_run` / `apply` / `undo`) | WP16 | — |
 
-Shapes live in `src/models/schemas.py` (AGENTS.md §4). A seam signature changes only with a note in the beacon.
+Shapes live in `src/models/schemas.py` (the team rules). A seam signature changes only with a note in the beacon.
 
 ## 8. Done for every WP
 1. `pytest` green for the touched areas with `LLM_PROVIDER=stub`, no network; `ruff check .` clean.

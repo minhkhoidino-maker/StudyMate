@@ -12,7 +12,7 @@ Feature description: [[Q3 Progress]].
 
 ## Decided by the lead
 - Daily: hours studied, streak, questions answered, done / left (list `1. task name (show)`, others hidden behind "detail"), assets made (the count), "show detailed" ([[Q3 Progress]]).
-- Weekly = aggregate of the dailies; the executing Claude proposes extra weekly items and asks ([[Q3 Progress]]).
+- Weekly = aggregate of the dailies; the developer proposes extra weekly items and asks ([[Q3 Progress]]).
 - Streak continues only on days that reach the **daily star milestone** ([[Q3 Progress]]).
 - Accumulate: user habits, strengths and weaknesses, assets made, quiz questions answered, tests done, tasks completed ([[Q3 Progress]]).
 - **Hours studied** are counted by [[A22 Study time counting]] (answer sheet, waiting for the lead's review).

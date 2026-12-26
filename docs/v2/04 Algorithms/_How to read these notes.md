@@ -11,12 +11,12 @@ Every algorithm has one note in this folder, all built the same way so you can c
 | **Decided by the lead** | Only things the lead wrote in the draft or answered. Each links to where it came from |
 | **Data in / Data out** | What it reads, from where, and who uses what it produces |
 | **Workflow** | A diagram plus numbered steps in plain words |
-| **Parameters** | The numbers you can tune. Starting values are **proposals**: the executing Claude must benchmark them before fixing them |
+| **Parameters** | The numbers you can tune. Starting values are **proposals**: the developer must benchmark them before fixing them |
 | **Confidence score** | How the algorithm says how sure it is (your rule: [[AI checking of algorithm results]]) |
 | **AI check** | What AI receives, and how the app decides whether AI's result is better ([[A17 AI referee]]) |
 | **Connections** | Which algorithms feed it and which it feeds |
 | **Existing code** | What StudyMate already has that can be reused (checked 2026-12-10) |
-| **Benchmark & tests** | How to prove it works (your rule in [[AI instruction]]) |
+| **Benchmark & tests** | How to prove it works |
 | **Limitations** | What it cannot do well |
 | **What the research says** | Things I found on the internet, with links |
 

@@ -4,12 +4,12 @@ A web study assistant for university students: it plans your study week around r
 answers questions from your own course files with page citations, and builds practice exams from
 them. CSC10014 Computational Thinking project, HCMUS 2026 (track A: Intelligent Study Companion).
 
-> **Working on this repo (human or AI)? Read [AGENTS.md](AGENTS.md) first.** It is the contract:
-> stack, folder rules, schemas, API, AI, frontend and logbook rules.
+> **Working on this repo? Read [docs/engineering-rules.md](docs/engineering-rules.md) first:** structure,
+> data shapes, backend, AI use, security and the team workflow.
 
 > **StudyMate v2 (2026-12-12, [ADR 0020](docs/decisions/0020-studymate-v2.md)).** The backend was
 > rebuilt around Books and assets, with algorithms first and AI as a checked helper: the
-> description is [docs/v2/](docs/v2/), the work log is [docs/v2/BEACON.md](docs/v2/BEACON.md), the
+> description is [docs/v2/](docs/v2/), the
 > API is [docs/api.md](docs/api.md) and [docs/openapi.json](docs/openapi.json) (for the new UI),
 > benchmarks are in [eval/v2/](eval/v2/README.md). The UI is the design team's v9 studio file
 > (`frontend/index.html`), wired to the API by `frontend/public/studio/api.js`
@@ -332,14 +332,14 @@ example `http://localhost:5181`), or the chat POST is refused by the CSRF check.
 
 | Doc | What's in it |
 |---|---|
-| [AGENTS.md](AGENTS.md) | Rules for everyone: stack, layout, schemas, workflow |
+| [docs/engineering-rules.md](docs/engineering-rules.md) | Rules for everyone: structure, schemas, backend, AI use, workflow |
 | [docs/use-cases.md](docs/use-cases.md) | All 102 use cases with IDs, priority, owner, acceptance rules, and the build status of each |
 | [docs/api.md](docs/api.md) | Every endpoint, error codes, action cards |
 | [docs/architecture.md](docs/architecture.md) | Pipeline, components, failure handling, retrieval |
 | [docs/planner.md](docs/planner.md) | Exact deterministic planning algorithm + invariants |
 | [docs/database.md](docs/database.md) | Tables and database rules |
 | [docs/ai-integration.md](docs/ai-integration.md) | Where AI is used, provider, prompts, privacy |
-| [docs/frontend-design.md](docs/frontend-design.md) | Design tokens, shell, motion, design skills |
+| [docs/frontend-design.md](docs/frontend-design.md) | Design tokens, shell, motion |
 | [docs/evaluation.md](docs/evaluation.md) | Benchmarks, metrics, error taxonomy, improvement cycle |
 | [docs/schema-changelog.md](docs/schema-changelog.md) | Every schema change and why |
 | [docs/decisions/](docs/decisions/) | Architecture decision records |

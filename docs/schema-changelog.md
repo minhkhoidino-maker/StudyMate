@@ -345,7 +345,7 @@ already a JSON dict. Marked `# v1.24` in the code (numbered v1.23 in the PR; ren
 
 | Change | Why (use case) |
 |---|---|
-| `ActionType.course_save` | The chat writes a course (chapters, key points, examples, [W] links) from several web searches and shows it with a "Save to Library" card. Payload: `title`, `file_name`, `folder` ("Giáo trình tự soạn"), `markdown`, `sources`. Nothing is stored until the student presses the button (AGENTS.md 6.9); the page then uploads the Markdown through the existing `POST /files`, so it can be learned with the lesson mode like any file (CHT-16, IDEA-001) |
+| `ActionType.course_save` | The chat writes a course (chapters, key points, examples, [W] links) from several web searches and shows it with a "Save to Library" card. Payload: `title`, `file_name`, `folder` ("Giáo trình tự soạn"), `markdown`, `sources`. Nothing is stored until the student presses the button (the team rules 6.9); the page then uploads the Markdown through the existing `POST /files`, so it can be learned with the lesson mode like any file (CHT-16, IDEA-001) |
 
 ## v1.23, 2026-11-30 (Khoa, M4, with Claude Code): OpenDocument slides
 
@@ -373,7 +373,7 @@ deletes side chats with their main chat). Marked `# v1.22` in the code.
 
 ## v1.21, 2026-11-28 (Agent for Khôi, lead): AI provenance and lesson moves
 
-From the teaching-quality trace (`docs/agents/teaching-trace-2026-11-28.md`, branch
+From the teaching-quality trace (the design notes, branch
 `lead/cht-14-teaching-quality`), asked by the lead. Additive, no table change: both are response
 or LLM-output shapes and are never stored. Marked `# v1.21` in the code. **Not reviewed yet.**
 
@@ -414,7 +414,7 @@ preference field. **Not reviewed yet.**
 ## v1.17, 2026-11-28 (Agent 1 for Khôi, lead): teaching protocols, aquarium scene, PATCH validation
 
 One schema PR for the three-agent project (branch `lead/schema-teaching-protocols`). Design:
-`docs/agents/agent1/` on Agent 1's branch (approved 2026-11-27 with the lead's answers). Use cases:
+the design notes on Agent 1's branch (approved 2026-11-27 with the lead's answers). Use cases:
 ACC-12 (learner level), CHT-17 (lesson tab), CHT-18 (answer or learn?), LIB-14 (code files),
 LIB-15 (diagram reading), SET-07 (aquarium scenes); bugs BUG-03, BUG-04, BUG-16 from Agent 3's
 bug list. Marked `# v1.17` in the code. **Not reviewed yet.**

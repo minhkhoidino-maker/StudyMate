@@ -16,7 +16,7 @@ tags: [plan, ai]
 AI **helps algorithms or takes over one task**; it does not run the app ([[About me and the project]] — the old version was graded "bad product" for being an AI wrapper). Algorithms go first wherever they can ([[Global rules]]).
 
 ## Which AI
-**Claude is the main AI** (decided 2026-12-10). Today the default is Gemini (`src/ai/gemini.py`) with OpenAI-compatible providers and the student's own key (`src/auth/ai_key.py`, providers incl. Anthropic). The student's own key stays allowed. The executing Claude checks the current Claude models and API before switching (`src/ai/llm.py` is the place providers plug in).
+**Claude is the main AI** (decided 2026-12-10). Today the default is Gemini (`src/ai/gemini.py`) with OpenAI-compatible providers and the student's own key (`src/auth/ai_key.py`, providers incl. Anthropic). The student's own key stays allowed. The developer checks the current Claude models and API before switching (`src/ai/llm.py` is the place providers plug in).
 
 > [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
 > - A new provider `src/ai/anthropic.py` plugs into `src/ai/llm.py` (the only file that talks to AI).

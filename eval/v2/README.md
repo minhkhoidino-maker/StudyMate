@@ -2,7 +2,7 @@
 
 Every finished algorithm gets a small benchmark here (AI instruction in the vault: "each completed
 function/feature/module/algorithm needs a benchmark along with the detailed limitations").
-Never write a number in a report that a script here did not produce (AGENTS.md §11).
+Never write a number in a report that a script here did not produce (the team rules).
 
 ## Report format (one Markdown file per algorithm, `eval/v2/reports/A<nn>.md`)
 1. **What was measured** and on which data set (size, where it came from, VI/EN).

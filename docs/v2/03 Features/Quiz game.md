@@ -44,5 +44,5 @@ From [[A07 Question generation]]: reused quiz and flash-card assets, cloze, defi
 > - **Name**: **"Luyện liên tục" (Endless Quiz)**.
 > - **Game feel**: no lives and no penalty (it is learning, not an exam); a per-question timer is optional and **off by default**; an extra **"3 wrong answers and it stops"** mode reuses today's exam survival practice (without a best streak, which is removed); a **summary card** after each 15-question session.
 
-## Open for the executing Claude to propose
+## Open for the developer to propose
 - Nothing left here (answer sheet).

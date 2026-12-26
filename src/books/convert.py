@@ -848,7 +848,7 @@ def as_markdown(piece: AssetPiece) -> str:
 
 def outline(blocks: list[FileBlock], spans: list[Span]) -> str:
     """What AI sees of the file: one line per block with its number, kind, size and first words;
-    `>` marks where the algorithm cut (never the whole text, AGENTS.md 6.6)."""
+    `>` marks where the algorithm cut (never the whole text, rule 4.6)."""
     starts = {start for start, _ in spans}
     lines = []
     for i, block in enumerate(blocks):

@@ -36,7 +36,7 @@ Porting v9 to React again would change the UI and would not fit the deadline (20
    (UI16) and v7 was deleted the same day (UI17: `v7.html`, `frontend/src/`, the TypeScript,
    oxlint and prettier configs and the React-only npm scripts). It stays in git history.
 
-## Outside AGENTS.md (accepted here)
+## Outside the team rules (accepted here)
 
 - §7 frontend rules (React pages, TanStack Query hooks, `t()` keys in en/vi JSON, tokens, dark
   mode) do not apply to the v9 file: it has its own `SM.t(en, vi)`, raw colours and no dark mode.

@@ -33,23 +33,23 @@ goes against the rules and earlier ADRs of this repository
    then CRDT merge for Text boxes).
 9. **Background work is lazy**: due jobs run on the user's next request; still no worker process.
 10. **Work mode until 2026-12-12 22:00**: one integration branch `v2`, relay between Khôi and Khoa
-    with a beacon (`docs/v2/BEACON.md`, `docs/v2/INSTRUCTIONS.md`), one final PR `v2` → `main`.
+    with a beacon (the relay notes, the relay notes), one final PR `v2` → `main`.
 
 ## What this replaces or amends
 | ADR / rule | Change |
 |---|---|
 | ADR 0003, 0016 (Gemini default, Claude only for hard steps) | Claude is the default; tiers stay |
 | ADR 0005 (no background workers) | still no worker; lazy jobs added; FSRS cards move to the server |
-| ADR 0008, 0019-schedule-drafts, AGENTS.md §6.9 (confirm button) | own-words confirmation in the butler; plan preview removed |
+| ADR 0008, 0019-schedule-drafts, engineering rule 4.9 (confirm button) | own-words confirmation in the butler; plan preview removed |
 | ADR 0009, 0018 (graded work declined, tutor protocols in chat) | graded work allowed; teaching protocols move to the Lecture module |
 | ADR 0010 (files only when asked) | the butler answers from the student's Books first |
 | ADR 0015 (shared library dropped) | Books can be shared; ADR 0015's problem (files nobody owns) does not apply: a shared Book always has an owner |
 | ADR 0017 (penguin-aquarium theme) | removed; the new visual style comes from the UI/UX team |
-| AGENTS.md §3 (folders), §4 (owners), §8 (branch + PR per use case) | new areas `books/`, `lecture/`, `butler/`, `referee/`, `practice/`; owners Khôi (Knowledge) and Khoa (Practice, Plan, Progress) until the lead changes it; `v2` integration branch |
-| AGENTS.md §2 (dependencies) | allowed with a reason in the LOGBOOK: `paddleocr` + `paddlepaddle` (or `rapidocr-onnxruntime`), `vietocr`, `opencv-python-headless`, `pycrdt`, `pycrdt-websocket`, an FSRS package if used |
+| the team rules (folders), §4 (owners), §8 (branch + PR per use case) | new areas `books/`, `lecture/`, `butler/`, `referee/`, `practice/`; owners Khôi (Knowledge) and Khoa (Practice, Plan, Progress) until the lead changes it; `v2` integration branch |
+| the team rules (dependencies) | allowed with a reason in the LOGBOOK: `paddleocr` + `paddlepaddle` (or `rapidocr-onnxruntime`), `vietocr`, `opencv-python-headless`, `pycrdt`, `pycrdt-websocket`, an FSRS package if used |
 
 ## Frozen tests and benchmark cases allowed to change
-Each change is listed in the LOGBOOK row of the session that makes it (AGENTS.md §8).
+Each change is listed in the LOGBOOK row of the session that makes it (the team rules).
 - **Library → Books (move, keep the checks):** all `tests/library/test_frozen_*.py`.
 - **Chat lesson mode → Lecture (move):** `tests/orchestrator/test_frozen_lesson_tab.py`,
   `test_frozen_teach_lesson.py`, `test_frozen_teach_moves.py`, `test_frozen_e2e_cram.py`,

@@ -1,5 +1,5 @@
 """Teaching protocols: which card runs, with what urgency, and the card text the model sees
-(CHT-14, CHT-17, CHT-18). Owner: lead. Design: docs/agents/agent1/protocols/00-framework.md.
+(CHT-14, CHT-17, CHT-18). Owner: lead. Design: docs/decisions/0018
 
 A card is a short Markdown prompt in src/ai/prompts/protocols/. Code picks it
 (`select_protocol`), code computes the urgency (`compute_urgency`, from the planner; the AI may

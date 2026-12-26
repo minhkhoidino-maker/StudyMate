@@ -13,12 +13,6 @@ This draft will act as a overall description and navigates all changes/differenc
 > - **Start with**: this note → [[Global rules]] → [[Q1 Information]]–[[Q4 Workplace]] → [[Algorithms]] and [[Data flow map]] → [[Conflicts check]] → [[Open questions]].
 > - Code references point into the StudyMate repository (checked on 2026-12-10).
 
-> [!important] Executing Claude: start here
-> 1. Read [[AI instruction]] and [[About me and the project]] first.
-> 2. Then read [[Global rules]]. They apply to every note below.
-> 3. Before any code change, read the project's own contract: `AGENTS.md` in the root of the StudyMate code repository.
-> 4. Anything still undecided is listed in [[Open questions]]. Ask the user about it; do not guess.
-
 Major change:
 - [[Q1 Information]]: How should this project receive information to guide/teach a student?
 - [[Q2 Teaching]]: How can the algorithms teach/guide a student base on the information taking from Q1?
@@ -40,14 +34,14 @@ flowchart LR
 ## Map of notes
 | Area | Notes |
 |---|---|
-| Rules for the executing Claude | [[AI instruction]] · [[Global rules]] · [[AI checking of algorithm results]] · [[Open questions]] |
+| Rules | [[Global rules]] · [[AI checking of algorithm results]] · [[Open questions]] |
 | Core objects | [[Book]] · [[Asset]] · [[Task and Book link]] |
 | Features | [[Lecture]] (module) · [[Chat module]] (global butler) · [[Quiz game]] · [[Exam module]] · [[Scheduling algorithm]] |
 | Progress | [[Star]] · [[Measurements]] · [[Q3 Progress]] |
 | Algorithms & AI | [[Algorithms]] (20 detailed notes, A01–A21, in `Algorithms/`, start with [[_How to read these notes]]) · [[Data flow map]] · [[Data flow.canvas]] · [[A17 AI referee]] · [[AI usage (API key)]] |
 | Plan of work | [[Build order]] · [[Benchmark plan]] (proposals) · [[Glossary]] |
 | Review | [[Conflicts check]] (conflicts between ideas and how they were settled) · [[Decisions 2026-12-11]] |
-| **Build now** | [[v2 build plan]] — relay plan to 22:00 on 2026-12-12; the live status is `docs/v2/BEACON.md` in the repo |
+| **Build now** | [[v2 build plan]] — relay plan to 22:00 on 2026-12-12 |
 | What is removed | [[Removed features]] |
 | Source material | [[Draft mind map (transcription)]] |
 

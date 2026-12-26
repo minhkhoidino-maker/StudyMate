@@ -31,4 +31,4 @@ what the app does instead, and why. ADR: [[0021-v2-ui-from-design-prototype]].
 | 19 | Progress | Fixed star ranges 0–25 / 26–50 / 51–100 / 100+ | The student's own milestones from `/progress/stars` | A04 milestones adapt to the student |
 | 20 | Schedule | "Studio Master" badge, "Planner score x/100", "+5m log" | Today's star label, the session's own score, stop-and-log of real focused minutes | Values come from the backend (A04, A05, A22) |
 | 21 | Account | Degree, academic year, preferred rhythm, "Claude AI active" | School year, study goal, weekly target hours, learner level; AI on/off from the No-AI switch | The fields `UserPublic` has |
-| 22 | All | Light theme only | Light and a warm dark theme | AGENTS.md: both themes must work |
+| 22 | All | Light theme only | Light and a warm dark theme | the team rules: both themes must work |

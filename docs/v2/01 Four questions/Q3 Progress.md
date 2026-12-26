@@ -24,10 +24,10 @@ Store the information used to **personalize** ("in short, store the information 
 | Tests done | [[Exam module]] | Daily, stars |
 | Tasks completed | Tasks / planner | [[A05 Scheduling]] ("schedule will update based on what already exists") |
 
-Stored in the database. You wrote "somehow, idk": the executing Claude designs the tables following the project's database rules (`AGENTS.md`, `docs/database.md`, Alembic migrations) and explains the design to you. Proposal for what is needed: star events, answer log with topic and credit, mastery per topic, session history (exists), asset measurements, referee logs ([[A17 AI referee]]).
+Stored in the database. You wrote "somehow, idk": the developer designs the tables following the project's database rules (the team rules, `docs/database.md`, Alembic migrations) and explains the design to you. Proposal for what is needed: star events, answer log with topic and credit, mastery per topic, session history (exists), asset measurements, referee logs ([[A17 AI referee]]).
 
 > [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
-> **Database design**: Claude designs these tables following `AGENTS.md` (a separate `schema:` PR reviewed by the lead, Alembic migrations): Book, BookMember (role), Asset, AssetVersion, AssetLink (arrows), trash via a `deleted_at` column (purged after 30 days), StarEvent, AnswerLog, TopicMastery, RefereeLog, ButlerAction, StudyTimeEvent ([[A22 Study time counting]]).
+> **Database design**: Claude designs these tables following the team rules (a separate `schema:` PR reviewed by the lead, Alembic migrations): Book, BookMember (role), Asset, AssetVersion, AssetLink (arrows), trash via a `deleted_at` column (purged after 30 days), StarEvent, AnswerLog, TopicMastery, RefereeLog, ButlerAction, StudyTimeEvent ([[A22 Study time counting]]).
 
 ## 2. Storage (Lưu trữ)
 Holds study files, documents, assets and Books ([[Book]], [[Asset]]). Files now live inside Books (Library removed).

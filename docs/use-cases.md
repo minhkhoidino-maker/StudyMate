@@ -223,7 +223,7 @@ with `pytest` (267 passed) and a browser run of every page. "Built by" names the
 the lead's scaffold sessions (rows 1–11). Member 3 (Quan) first built in PR #46 (row 104); member 5
 (Hà) worked with Khoa in the Fifth week (row 106). Update a row in the same PR that changes the status.
 
-✅ works in the review (this is not the full "done" definition of AGENTS.md section 8) ·
+✅ works in the review (this is not the full "done" definition of the engineering rules) ·
 🟡 partly: an acceptance rule fails or is missing · ⬜ not built · ⏸ deferred or skipped by the lead
 
 Totals: ✅ 92 · 🟡 4 · ⬜ 3 · ⏸ 3 = 102 (after LIB-11 was dropped on 2026-11-26, row 105).

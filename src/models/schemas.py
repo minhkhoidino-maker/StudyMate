@@ -1,6 +1,6 @@
 """StudyMate data schemas: the single source of truth for every data shape.
 
-Rules (see AGENTS.md section "Schemas"):
+Rules (see docs/engineering-rules.md, 2):
 - Every object stored in the database or passed between modules is defined here.
 - Never define a new data shape anywhere else. Import from this file.
 - Changing this file needs its own PR, reviewed by the lead, plus an entry in
@@ -1701,7 +1701,7 @@ for _model in (
 
 # ---------------------------------------------------------------------------
 # v1.17 (2026-11-28): teaching protocols (ACC-12, CHT-17, CHT-18, LIB-14, LIB-15)
-# Design: docs/agents/agent1/ (Agent 1's protocol drafts, approved by the lead 2026-11-27).
+# Design: docs/decisions/0018 (approved by the lead 2026-11-27).
 # The JSON outputs below are what the protocol cards return through generate_json; nothing
 # here is used by code yet (the orchestrator PR comes after Agent 3's fixes).
 # ---------------------------------------------------------------------------

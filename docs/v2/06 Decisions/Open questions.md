@@ -4,9 +4,6 @@ updated: 2026-12-10
 ---
 # Open questions and remaining work
 
-> [!important] Executing Claude
-> Ask the lead about these **before** working on the part they touch. Tick each one off and write the answer into the note it belongs to. Settled conflicts are in [[Conflicts check]] — do not reopen them. Conflicts with today's code are in [[Conflicts with current code]].
-
 On 2026-12-10 the answer sheet [[Answer sheet decisions]] settled almost every open item; each answer is written into its note.
 
 ## 1. Waiting for the UI/UX design team
@@ -30,7 +27,7 @@ These were the lead's to describe; Claude proposed, the answer sheet accepted, a
 - [x] *(approved 2026-12-11 with the added tables, [[Decisions 2026-12-11]] D17)* **Runs and storage tables** in every algorithm note: the table names are a proposal until the `schema:` PR ([[System logic]]).
 
 ## 4. To benchmark before any number is fixed
-Every number in the algorithm notes is a **starting value** (answer sheet, 2026-12-10); its benchmark fixes it ([[Benchmark plan]], [[AI instruction]]). The ones that matter most:
+Every number in the algorithm notes is a **starting value** (answer sheet, 2026-12-10); its benchmark fixes it ([[Benchmark plan]]). The ones that matter most:
 - [ ] OCR engines (Tesseract, PaddleOCR, PaddleOCR + VietOCR) and give-up thresholds; OpenCV shape detection on hand-drawn diagrams ([[A03 OCR and image understanding]]).
 - [ ] Measurement constants: reading speed, weights, time factors ([[A01 Asset measurement]]).
 - [ ] Mean-of-10 vs Elo vs BKT for weak topics ([[A08 Weak-point detection]]); FSRS retention ([[A14 Question picker]]).
