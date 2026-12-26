@@ -1,4 +1,4 @@
-"""Which card runs, per situation of ADR 0018 (framework section 5).
+"""Which card runs, per situation of docs/agents/agent1/situations.md (framework section 5).
 None means today's path (decline, crisis text, small talk, quiz, exam, web, one question about a
 file, guided tutoring without files)."""
 

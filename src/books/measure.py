@@ -1,7 +1,7 @@
 """A01 asset measurement (seam S4, v2 WP06): how much an asset holds, how hard and how complex it
 is, and how many minutes it takes to learn. Pure functions, no database and no AI.
 
-Spec: algorithm A01. Numbers marked "proposal" there are starting
+Spec: docs/v2/04 Algorithms/A01 Asset measurement.md. Numbers marked "proposal" there are starting
 values. `src/books/measuring.py` reads the database and calls `measure`.
 """
 

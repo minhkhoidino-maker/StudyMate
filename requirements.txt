@@ -10,7 +10,6 @@ bcrypt>=4.1
 pypdf>=5.0
 python-docx>=1.1
 python-pptx>=1.0
-numpy>=1.26  # picture arrays for reading images (A03)
 openpyxl>=3.1  # .xlsx → Book (v2 WP05, A13)
 pycrdt>=0.14,<0.15  # live merge of Text boxes, Yjs-compatible CRDT (v2 WP18, D13)
 google-genai>=1.0

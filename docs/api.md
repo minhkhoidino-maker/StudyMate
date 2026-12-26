@@ -119,7 +119,7 @@ Book is made without a Course. It works like any other Course.
 
 ## Books (v2, ADR 0020; owner: Khôi)
 
-Spec: the version 2 design notes. Only the owner reaches a Book (sharing was removed on 2026-12-13);
+Spec: `docs/v2/02 Core objects/Book.md`. Only the owner reaches a Book (sharing was removed on 2026-12-13);
 another student's Book, a missing one and one in the trash all answer `404 NOT_FOUND`.
 
 | Method | Path | Body → Response | UC | Status |
@@ -147,7 +147,7 @@ another student's Book, a missing one and one in the trash all answer `404 NOT_F
 
 ## Assets (v2, ADR 0020; owner: Khôi)
 
-Spec: the version 2 design notes. An asset is reached through its Book: an asset of a Book
+Spec: `docs/v2/02 Core objects/Asset.md`. An asset is reached through its Book: an asset of a Book
 the student cannot reach, a missing one and one in the trash all answer `404 NOT_FOUND`. Every
 change of title or content saves a version (kept 30 days, the latest always kept).
 

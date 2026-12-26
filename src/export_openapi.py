@@ -1,5 +1,5 @@
 """Write the OpenAPI schema to frontend/openapi.json for `npm run gen:types`, or to another file
-with `--out` (v2 WP21: `python -m src.export_openapi --out openapi.json` for the UI team)."""
+with `--out` (v2 WP21: `python -m src.export_openapi --out docs/openapi.json` for the UI team)."""
 
 import argparse
 import json

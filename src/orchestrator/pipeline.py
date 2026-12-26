@@ -1,4 +1,4 @@
-"""The chat pipeline: understand → route → execute → verify (R5). Owner: lead.
+"""The chat pipeline: understand → route → execute → verify (R5, docs/architecture.md). Owner: lead.
 
     request text
       ├─ safety: injection scan, cheating rule ─────────────► decline

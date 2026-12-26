@@ -1,0 +1,79 @@
+{
+  "provider": "gemini,groq,mistral,openai,cloudflare,github, openrouter",
+  "pass_rate": 1.0,
+  "llm_calls": 10,
+  "rows": [
+    {
+      "id": "G-01",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 2,
+      "text": "Bạn đã nghe về khái niệm “đệ quy” chưa, hay đã học tới một ví dụ nào đó rồi?"
+    },
+    {
+      "id": "G-02",
+      "kind": "new_topic",
+      "passed": true,
+      "failed": [],
+      "words": 19,
+      "llm_calls": 1,
+      "text": "Have you heard about binary search before, or have you already learned something like linear search or sorting algorithms?"
+    },
+    {
+      "id": "G-03",
+      "kind": "step",
+      "passed": true,
+      "failed": [],
+      "words": 117,
+      "llm_calls": 1,
+      "text": "Đệ quy là cách một hàm gọi **chính nó** trong phần thân để giải quyết một bài toán lớn bằng các bài toán con nhỏ hơn.  \nVí dụ như bạn muốn tính tổng các số từ 1 đến n: bạn có thể tính tổng từ 1 đến n‑1 rồi cộng thêm n.  \nKhi hàm gọi lại chính mình, chúng ta cần một **điều kiện dừng** (base case) để tránh vòng lặp vô hạn, giống như khi bạn dừng lại khi còn một món đồ duy nhất để đếm.  \n\nBạn có thể nghĩ ra một ví dụ trong đời thực mà một việc lặp lại chính mình cho tới khi đạt được một điều kiện nhất định không?"
+    },
+    {
+      "id": "G-04",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 18,
+      "llm_calls": 1,
+      "text": "Bạn đã nghe về hàm đệ quy chưa, hay đã viết hàm đệ quy trong C++ trước đây?"
+    },
+    {
+      "id": "G-05",
+      "kind": "exercise_no_try",
+      "passed": true,
+      "failed": [],
+      "words": 18,
+      "llm_calls": 1,
+      "text": "Have you already worked with recursion in Python, or is this your first time writing a recursive function?"
+    },
+    {
+      "id": "G-06",
+      "kind": "wrong_try",
+      "passed": true,
+      "failed": [],
+      "words": 85,
+      "llm_calls": 1,
+      "text": "Bạn đã viết đúng công thức đệ quy `n + sum(n‑1)`, nhưng hàm chưa có **điểm dừng** nên sẽ gọi vô hạn.  \nGiống như khi bạn đếm từ 5 xuống 1, khi tới 0 bạn dừng lại; ở đây cần một trường hợp cơ bản, ví dụ khi `n == 0` trả về 0.  \nThêm một câu `if (n <= 0) return 0;` ở đầu hàm sẽ ngăn lỗi tràn ngăn xếp.  \n\nBạn sẽ chèn câu kiểm tra này vào vị trí nào trong hàm?"
+    },
+    {
+      "id": "G-07",
+      "kind": "reveal",
+      "passed": true,
+      "failed": [],
+      "words": 73,
+      "llm_calls": 1,
+      "text": "Đây là hàm đệ quy hoàn chỉnh tính tổng các số từ 1 đến `n`.  \n- Khi `n` bằng 0 (hoặc 1) ta dừng lại và trả về giá trị đó, vì tổng tới 0 là 0.  \n- Với các giá trị lớn hơn, hàm gọi lại chính nó với `n‑1` và cộng `n` vào kết quả.\n\n```c\nint sum(int n) {\n    if (n <= 0)          // điểm dừng\n        return 0;\n    return n + sum(n-1);\n}\n```\n\nBạn có thể thử chạy hàm với `n = 5` và kiểm tra kết quả không?"
+    },
+    {
+      "id": "G-08",
+      "kind": "frustrated",
+      "passed": true,
+      "failed": [],
+      "words": 83,
+      "llm_calls": 2,
+      "text": "Bạn có thể tưởng tượng bộ nhớ như một dãy ngăn kéo, mỗi ngăn kéo có một địa chỉ riêng. Khi khai báo  \n\n```c\nint x = 5;\n```  \n\nmáy sẽ đặt giá trị 5 vào một ngăn kéo và nhớ địa chỉ của nó (giả sử là 1000).  \n\n```c\nint *p = &x;   // p chứa địa chỉ 1000\n```  \n\nDấu `&` lấy địa chỉ, còn dấu `*` khi đứng trước một con trỏ sẽ “lấy ra” giá trị ở địa chỉ đó, vì vậy `*p` cho kết quả 5.  \n\nNếu bạn viết  \n\n```c\nint y = 8;\nint *q = &y;\n```  \n\nthì `*q` sẽ trả về bao nhiêu?"
+    }
+  ]
+}

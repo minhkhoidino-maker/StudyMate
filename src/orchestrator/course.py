@@ -5,7 +5,7 @@ From Khoa's chat test (2026-11-29, B1): "Mình không biết gì về môn Kinh 
 hãy lên mạng soạn cho mình một giáo trình để học" got one search on the whole sentence and
 "không thể soạn trọn một giáo trình". Now code finds the subject (in the message or the
 conversation), searches it four ways, and the AI writes chapters with [W] links only from those
-results. Nothing is stored until the student presses the card's button; the page
+results. Nothing is stored until the student presses the card's button (AGENTS.md 6.9); the page
 then uploads the Markdown through POST /files into the folder "Giáo trình tự soạn".
 """
 

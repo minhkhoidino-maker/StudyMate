@@ -1,4 +1,4 @@
-# FROZEN (approved 2026-11-27): change only with the lead's OK.
+# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """Retry is only for failed files (LIB-02; BUG-08). Lead's decision (2026-11-27): any other
 status is refused with 409 FILE_NOT_FAILED, so the chunks that exam questions cite are never
 rebuilt behind the student's back."""

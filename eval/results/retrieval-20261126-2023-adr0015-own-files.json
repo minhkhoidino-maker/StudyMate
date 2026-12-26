@@ -1,0 +1,369 @@
+{
+  "provider": "stub",
+  "created_at": "2026-11-26T20:23:42+07:00",
+  "chunk_chars": 800,
+  "overall": {
+    "n": 32,
+    "hit@3": 0.75,
+    "mrr@10": 0.727
+  },
+  "by_lang": {
+    "en": {
+      "n": 25,
+      "hit@3": 0.96,
+      "mrr@10": 0.93
+    },
+    "vi": {
+      "n": 7,
+      "hit@3": 0.0,
+      "mrr@10": 0.0
+    }
+  },
+  "misses": [
+    {
+      "id": "RET-002",
+      "lang": "en",
+      "rank": 4,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.6667)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.8333)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.8333)"
+      ]
+    },
+    {
+      "id": "RET-015",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-018",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-021",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-023",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-025",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-028",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-030",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    }
+  ],
+  "rows": [
+    {
+      "id": "RET-001",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.6)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.6)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.6)"
+      ]
+    },
+    {
+      "id": "RET-002",
+      "lang": "en",
+      "rank": 4,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.6667)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.8333)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.8333)"
+      ]
+    },
+    {
+      "id": "RET-003",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.8)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.6)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.6)"
+      ]
+    },
+    {
+      "id": "RET-004",
+      "lang": "en",
+      "rank": 2,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.75)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.75)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.75)"
+      ]
+    },
+    {
+      "id": "RET-005",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p2 (0.8571)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.7143)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.2857)"
+      ]
+    },
+    {
+      "id": "RET-006",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p2 (0.7143)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.4286)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.4286)"
+      ]
+    },
+    {
+      "id": "RET-007",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.8)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.4)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.4)"
+      ]
+    },
+    {
+      "id": "RET-008",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.8)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.8)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.8)"
+      ]
+    },
+    {
+      "id": "RET-009",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p1 (0.4)",
+        "pt-recursion.md#p2 (0.4)",
+        "pt-recursion.md#p1 (0.4)"
+      ]
+    },
+    {
+      "id": "RET-010",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p1 (0.8)",
+        "pt-recursion.md#p1 (0.8)",
+        "pt-recursion.md#p1 (0.8)"
+      ]
+    },
+    {
+      "id": "RET-011",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p1 (0.8333)",
+        "pt-recursion.md#p1 (0.8333)",
+        "pt-recursion.md#p2 (0.8333)"
+      ]
+    },
+    {
+      "id": "RET-012",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.6667)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.6667)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.5)"
+      ]
+    },
+    {
+      "id": "RET-013",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.8571)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.5714)",
+        "pt-recursion.md#p1 (0.2857)"
+      ]
+    },
+    {
+      "id": "RET-014",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p1 (0.75)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.5)",
+        "pt-recursion.md#p2 (0.25)"
+      ]
+    },
+    {
+      "id": "RET-015",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-016",
+      "lang": "en",
+      "rank": 2,
+      "top": [
+        "pt-recursion.md#p2 (1.0)",
+        "pt-recursion.md#p1 (0.75)",
+        "pt-recursion.md#p2 (0.75)"
+      ]
+    },
+    {
+      "id": "RET-017",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p1 (0.6667)",
+        "pt-recursion.md#p1 (0.5)",
+        "pt-recursion.md#p2 (0.5)"
+      ]
+    },
+    {
+      "id": "RET-018",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-019",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p1 (0.8333)",
+        "pt-recursion.md#p1 (0.6667)",
+        "pt-recursion.md#p2 (0.5)"
+      ]
+    },
+    {
+      "id": "RET-020",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p1 (1.0)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.25)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.25)"
+      ]
+    },
+    {
+      "id": "RET-021",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-022",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p2 (0.4)",
+        "pt-recursion.md#p1 (0.2)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.2)"
+      ]
+    },
+    {
+      "id": "RET-023",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-024",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p2 (0.6667)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.5)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.3333)"
+      ]
+    },
+    {
+      "id": "RET-025",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-026",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "ct-week2-decomposition-abstraction.md#p2 (0.6)",
+        "ct-week2-decomposition-abstraction.md#p2 (0.2)",
+        "ct-week2-decomposition-abstraction.md#p1 (0.2)"
+      ]
+    },
+    {
+      "id": "RET-027",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p2 (0.8)",
+        "pt-recursion.md#p1 (0.6)",
+        "pt-recursion.md#p2 (0.2)"
+      ]
+    },
+    {
+      "id": "RET-028",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-029",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p2 (0.7143)",
+        "pt-recursion.md#p2 (0.5714)",
+        "pt-recursion.md#p2 (0.5714)"
+      ]
+    },
+    {
+      "id": "RET-030",
+      "lang": "vi",
+      "rank": null,
+      "top": []
+    },
+    {
+      "id": "RET-031",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p2 (0.6667)",
+        "pt-recursion.md#p2 (0.5)",
+        "pt-recursion.md#p1 (0.3333)"
+      ]
+    },
+    {
+      "id": "RET-032",
+      "lang": "en",
+      "rank": 1,
+      "top": [
+        "pt-recursion.md#p2 (0.5)",
+        "pt-recursion.md#p2 (0.5)"
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# FROZEN (approved 2026-11-27): change only with the lead's OK.
+# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """An answer photo is never read past its size limit (EXM-25, R7; BUG-23)."""
 
 from fastapi.testclient import TestClient

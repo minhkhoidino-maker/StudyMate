@@ -1,7 +1,7 @@
 """Exams from Books and assets (v2 WP08): the rules write the questions (A07), the exam gets a
 level and a star value (A09), and wrong answers go back into a Book as a quiz or flash cards.
 
-Specs: algorithm A07 and A09. Exams from Library
+Specs: docs/v2/04 Algorithms/A07, A09 and docs/v2/03 Features/Exam module.md. Exams from Library
 files (`service.create_exam`) keep their own way until the Library goes."""
 
 import logging

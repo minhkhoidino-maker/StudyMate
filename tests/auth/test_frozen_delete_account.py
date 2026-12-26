@@ -1,6 +1,6 @@
-# FROZEN (approved 2026-11-27): change only with the lead's OK.
+# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """Deleting an account deletes all of its data: files with the text read from photos, the
-upload folder, index rows and the red-team log (ACC-10; BUG-07, BUG-09)."""
+upload folder, index rows and the red-team log (ACC-10, AGENTS.md 10; BUG-07, BUG-09)."""
 
 from pathlib import Path
 

@@ -1,4 +1,4 @@
-# FROZEN (approved 2026-11-27): change only with the lead's OK.
+# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """DOCX files are split into ~3000-character pages like TXT, and files already uploaded can be
 processed again without losing the sources of their exam questions (LIB-02, LIB-05; BUG-10).
 Lead's decision (2026-11-27): split every ~3000 characters and re-process existing files."""

@@ -1,6 +1,6 @@
 """A07 question generation (v2 WP08): questions made from assets by rules, best ones first.
 
-Spec: algorithm A07. Pure functions: no database, no AI.
+Spec: docs/v2/04 Algorithms/A07 Question generation.md. Pure functions: no database, no AI.
 
 Everything becomes a *fact* first: something the student should know, with the term to ask for.
 Facts come from the student's own quiz items and flash cards, from comparison panels, from

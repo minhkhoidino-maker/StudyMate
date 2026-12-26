@@ -1,4 +1,4 @@
-# FROZEN (approved 2026-11-28): change only with the lead's OK.
+# FROZEN (Agent 3, approved 2026-11-28): change only with the lead's OK.
 """The aquarium scene behind the chat is an account setting, on by default (SET-07, v1.18)."""
 
 from fastapi.testclient import TestClient

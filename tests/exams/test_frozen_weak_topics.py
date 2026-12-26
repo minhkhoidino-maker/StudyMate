@@ -1,4 +1,4 @@
-# FROZEN (approved 2026-11-27): change only with the lead's OK.
+# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """One definition of a weak topic everywhere (EXM-12, EXM-20, DSH-03, CHT-13; BUG-12).
 Lead's decision (2026-11-27): level < 70 % over the topic's last 10 answers (30 days)."""
 

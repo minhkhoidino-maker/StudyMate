@@ -1,4 +1,4 @@
-# FROZEN (approved 2026-11-27): change only with the lead's OK.
+# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
 """A private chat (history saving off) stores no message text, also not in the red-team log
 (SET-05, CHT-05; BUG-07). Lead's decision (2026-11-27): the SafetyEvent keeps only its kind
 and the rule that matched."""

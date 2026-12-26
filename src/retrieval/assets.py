@@ -5,7 +5,7 @@ Every asset is cut into passages (paragraphs, quiz items, cards) stored as chunk
 search keeps to the attached assets or Books, re-ranks the keyword candidates with MMR so the
 passages cover different ideas, and adds the best passage of a prerequisite asset. Citations
 point to the asset and, when it came from a file, to the file and page.
-Spec: algorithm A19.
+Spec: docs/v2/04 Algorithms/A19 Chat context retrieval.md.
 """
 
 import json
