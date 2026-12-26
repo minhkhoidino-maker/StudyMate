@@ -1,5 +1,5 @@
 """Shared helpers for the Phase 2 acceptance tests (CHT-14, CHT-17, CHT-18, ACC-12, LIB-14,
-LIB-15). Written by Agent 3 before the code exists; the tests that use them are frozen.
+LIB-15). Written before the code exists; the tests that use them are frozen.
 
 How a test sees which card ran: every AI call of the request goes through `RecordingLLM` (the
 offline stub plus a log of the prompts). A card is "used" when the first line of one of its

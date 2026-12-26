@@ -6,7 +6,7 @@ A card is a short Markdown prompt in src/ai/prompts/protocols/. Code picks it
 only give an effort estimate as an input) and `render_card` keeps only the student's level block
 and the current turn block, so a free model reads 250-650 tokens instead of one giant script.
 
-Not wired into pipeline.py / handlers.py yet: that comes after Agent 3's integration of the
+Not wired into pipeline.py / handlers.py yet: that comes after the integration of the
 bug-fix branches. Everything here is pure or reads only the student's own rows.
 """
 

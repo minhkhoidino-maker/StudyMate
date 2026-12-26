@@ -1703,7 +1703,7 @@ for _model in (
 # v1.17 (2026-11-28): teaching protocols (ACC-12, CHT-17, CHT-18, LIB-14, LIB-15)
 # Design: docs/decisions/0018 (approved by the lead 2026-11-27).
 # The JSON outputs below are what the protocol cards return through generate_json; nothing
-# here is used by code yet (the orchestrator PR comes after Agent 3's fixes).
+# here is used by code yet (the orchestrator change comes later).
 # ---------------------------------------------------------------------------
 
 

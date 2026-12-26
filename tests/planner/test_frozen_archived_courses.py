@@ -1,4 +1,4 @@
-# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
+# FROZEN (approved 2026-11-27): change only with the lead's OK.
 """Archived courses and past sessions (SET-01, SCH-01, SCH-04, DSH-03, CHT-13; BUG-24, BUG-25).
 
 Lead's decisions (2026-11-27): tasks of an archived course are not planned or suggested; a study
