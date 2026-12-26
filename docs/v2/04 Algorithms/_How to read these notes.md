@@ -21,6 +21,6 @@ Every algorithm has one note in this folder, all built the same way so you can c
 | **What the research says** | Things I found on the internet, with links |
 
 > [!warning] Proposed vs. decided
-> Everything that is **not** under "Decided by the lead" (or marked *decided*) is a **proposal written by Claude**. Nothing in it is approved until the user says so. Remaining questions are in [[Open questions]].
+> Everything that is **not** under "Decided by the lead" (or marked *decided*) is a **proposal written by Claude**. Nothing in it is approved until the user says so. Remaining questions are in Open questions.
 
 Overview of all algorithms and the data between them: [[Data flow map]]. The list: [[Algorithms]].

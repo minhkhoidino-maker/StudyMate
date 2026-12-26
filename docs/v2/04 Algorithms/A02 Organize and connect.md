@@ -14,7 +14,7 @@ status: approved
 - The new layout is **applied at once, with Undo** ([[Book]]).
 - Arrows can carry an **optional label** set by the user or an algorithm ([[Book]]).
 - When AI helps organize, it **may only reposition, never change content** ([[AI usage (API key)]] item 2).
-- AI job on the whiteboard: connect assets → show relationships ([[Draft mind map (transcription)]]).
+- AI job on the whiteboard: connect assets → show relationships (Draft mind map (transcription)).
 
 > [!check] Decided (2026-12-10)
 > Suggested arrows are **added directly** to the board (not shown as suggestions to accept); the user can delete them. A deleted suggested arrow is not suggested again (proposal).
@@ -99,7 +99,7 @@ AI gets asset titles, short summaries, the suggested arrows and the layout numbe
 - Feeds: [[A12 Lecture pattern]], [[A06 Task understanding]], the graph view of the Book ([[Q4 Workplace]]), [[A07 Question generation]], [[A08 Weak-point detection]], [[A19 Chat context retrieval]], [[A21 Effort and luck checks]].
 
 ## Existing code
-- None for layout (no whiteboard today). The UI library is still to be named by you ([[Open questions]]). If it is React Flow, it documents dagre, d3-force and ELK layouts.
+- None for layout (no whiteboard today). The UI library is still to be named by you (Open questions). If it is React Flow, it documents dagre, d3-force and ELK layouts.
 - `src/retrieval/search.py` already does keyword coverage + cosine similarity, reusable for step 2.
 
 ## Benchmark & tests

@@ -12,7 +12,7 @@ status: approved
 - The four steps, in order: **length → difficulty → complexity → completion time** ([[Algorithms]] item 1, confirmed 2026-12-10).
 - "I need you to develop an algorithm that could calculate this so it's the foundation data for other functions" ([[Algorithms]]).
 - Blended with the user's own 5-level rating → [[A10 Rating blend]] ([[Measurements]]).
-- AI may "help make parameters for the evaluation algorithm" ([[AI usage (API key)]] item 3) and checks low-confidence results ([[AI checking of algorithm results]], [[Decisions 2026-12-11]] D7).
+- AI may "help make parameters for the evaluation algorithm" ([[AI usage (API key)]] item 3) and checks low-confidence results ([[AI checking of algorithm results]], Decisions 2026-12-11 D7).
 - Stars for creating an asset scale with this measurement ([[Star]]).
 - It runs when an asset is **created** and is **run again after every edit** (decided 2026-12-10).
 

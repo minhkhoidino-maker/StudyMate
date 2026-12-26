@@ -19,7 +19,7 @@ All of the information will become importance numbers for other algorithms.
 > - Which information becomes which number, for which algorithm: [[Data flow map#2a. Data the user gives]].
 
 ## Where the information comes from
-Source: mind map node *Data (Dữ liệu)*, see [[Draft mind map (transcription)#1.1 Data (Dữ liệu)]].
+Source: mind map node *Data (Dữ liệu)*, see Draft mind map (transcription).
 
 ```mermaid
 flowchart TD

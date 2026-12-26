@@ -9,13 +9,13 @@ status: approved
 > Rate each exam's difficulty from its questions (how hard each question is, how many, how long) on the 1–5 star scale, blend it with what the user said, and turn it into how many stars the exam is worth.
 
 ## Decided by the lead
-- "Exam will have stars that rate the difficulty of each test separately → how to measure? → find an algorithm" ([[Draft mind map (transcription)]]).
+- "Exam will have stars that rate the difficulty of each test separately → how to measure? → find an algorithm" (Draft mind map (transcription)).
 - Same stars as the currency: **harder exam = more stars, scaled by the score** ([[Exam module]], [[Star]]).
 - The user rates the exam twice: **target level** when creating, **felt level** after ([[Measurements]]).
 - User and algorithm ratings are **blended** ([[Measurements]]).
 - Exams can come from one Book, several Books, a whole Course, or selected assets ([[Exam module]]).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > **Feature-based Elo** (as Duolingo does): a new question that nobody has answered yet gets a starting difficulty from its features (question type, length, level of its source asset, number of key terms), learned from questions that already have answers; plain Elo updates it afterwards.
 
 ## Data in

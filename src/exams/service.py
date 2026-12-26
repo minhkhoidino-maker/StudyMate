@@ -3,7 +3,7 @@
 Questions come from retrieved chunks of the user's files; the LLM writes them, deterministic
 checks keep only valid, source-supported ones, and grading of MC/TF/fill-in is pure code.
 
-The loop since schemas v1.5 (docs/ideas.md IDEA-002): a new question is *unverified* and its
+The loop since schemas v1.5 (IDEA-002): a new question is *unverified* and its
 answer stays hidden. Practice shows the answer after each question; a question the student saw
 and did not report becomes *verified*. The real exam asks only verified questions, reworded.
 Every attempt keeps its own copy of the questions, so later edits never change an old result.

@@ -5,11 +5,10 @@ Date: 2026-12-11 · Status: accepted · Decider: lead (Khôi)
 ## Context
 At the milestone 2 presentation the teacher judged StudyMate an "AI wrapper": most features
 depended on the AI's output and the chat was the centre of the product. The lead wrote a new
-description (the Obsidian vault now in [docs/v2/](../v2/), start with
-`docs/v2/00 Start here/Overall description.md`) and settled its open points on 2026-12-10 and
-2026-12-11 (`docs/v2/06 Decisions/`). This ADR approves, once, every place where that description
-goes against the rules and earlier ADRs of this repository
-(`docs/v2/06 Decisions/Conflicts with current code.md`).
+description (now in [docs/v2/](../v2/); its working notes are no longer in the
+repository) and settled its open points on 2026-12-10 and
+2026-12-11. This ADR approves, once, every place where that description
+goes against the rules and earlier ADRs of this repository.
 
 ## Decision
 1. **Books and assets replace the Library.** Files become Books made of assets (text, quiz,

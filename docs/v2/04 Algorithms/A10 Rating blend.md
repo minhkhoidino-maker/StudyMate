@@ -13,7 +13,7 @@ status: approved
 - When they disagree, **blend both**; the developer proposes the weights, benchmarks them and asks you ([[Measurements]]) — answered on the answer sheet, see below.
 - Exams are rated by the user twice: target level before, felt level after ([[Measurements]]).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > Start with **1 : 1** (`W_USER` = `W_ALG_MAX` = 1); the algorithm's weight grows with its confidence; final weights come from the benchmark.
 
 ## Data in

@@ -62,7 +62,7 @@ If a Book's assets change after its lecture was made (new or edited asset), the 
 A lecture is **scheduled automatically** — **only if its Book(s) are chosen for scheduling**; a lecture spanning several Books is scheduled **as a whole** when **any** of its Books is chosen (decided 2026-12-10); the user can stop (or restart) its scheduling **any time** with a switch ([[Scheduling algorithm#Part C — schedule Books]]). Proposal: one mission per lesson; unit quizzes after the unit's last lesson; cram drill before the Course's next exam.
 
 ## Rules
-- Algorithm first (order, units, gaps, reuse, quiz questions); AI writes, refines and gives hints ([[Global rules]]).
+- Algorithm first (order, units, gaps, reuse, quiz questions); AI writes, refines and gives hints (Global rules).
 - AI's new/refined content is checked by [[A17 AI referee]] and marked as AI-written.
 - New lecture assets are measured ([[A01 Asset measurement]]).
 

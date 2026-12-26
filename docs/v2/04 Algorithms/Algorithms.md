@@ -36,7 +36,7 @@ tags: [plan, algorithm, index]
 | 22 | [[A22 Study time counting]] | How many minutes did the user really study? | Q3 |
 | 23 | [[A23 Notification timing]] | When should a reminder be sent so it is useful, not spam? | Q2, Q3 |
 
-Items 1–4 are the lead's; 5–13 came from the mind map and the lead's answers; 14–21 and 22–23 were added by Claude on 2026-12-10 as missing pieces ("fill it for me … find any missing pieces"). All designs were **approved on 2026-12-10** on the answer sheet [[Answer sheet decisions]]; every number in them is a **starting value** fixed by its benchmark.
+Items 1–4 are the lead's; 5–13 came from the mind map and the lead's answers; 14–21 and 22–23 were added by Claude on 2026-12-10 as missing pieces ("fill it for me … find any missing pieces"). All designs were **approved on 2026-12-10** on the answer sheet Answer sheet decisions; every number in them is a **starting value** fixed by its benchmark.
 
 ```mermaid
 flowchart LR

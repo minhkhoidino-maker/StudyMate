@@ -11,10 +11,10 @@ status: approved
 Rule description: [[AI checking of algorithm results]].
 
 ## Decided by the lead
-- When AI is available, algorithm results **with low confidence** go through AI for checking or a better result ([[AI checking of algorithm results]]). *Changed from "every result" on 2026-12-11 ([[Decisions 2026-12-11]] D7).*
+- When AI is available, algorithm results **with low confidence** go through AI for checking or a better result ([[AI checking of algorithm results]]). *Changed from "every result" on 2026-12-11 (Decisions 2026-12-11 D7).*
 - Keep the algorithm's result **unless the measurements say AI's is better**; **log both results and scores** ([[AI checking of algorithm results]]).
 - AI unavailable → algorithm result alone, with its confidence ([[AI checking of algorithm results]]).
-- Every algorithm needs a confidence score and **measurements of when AI gives the better result** ([[Global rules]]).
+- Every algorithm needs a confidence score and **measurements of when AI gives the better result** (Global rules).
 - Scores and decisions are **hidden from the user**, only logged ([[AI checking of algorithm results]]).
 
 ## Data in

@@ -2,7 +2,8 @@
 
 Keyword search uses SQLite FTS5 (BM25, diacritics-insensitive). When the AI provider gives
 embeddings, the keyword candidates are re-ranked by a hybrid score (keyword coverage + cosine
-similarity); with the offline stub, ranking is keyword-only. See docs/architecture.md#retrieval.
+similarity); with the offline stub, ranking is keyword-only.
+See docs/old-v1/architecture-old-v1.md#retrieval.
 """
 
 import json

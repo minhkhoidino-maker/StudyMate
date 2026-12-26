@@ -1,11 +1,10 @@
 # Frontend design system
 
-> **v2 (2026-12-12, [ADR 0021](decisions/0021-v2-ui-from-design-prototype.md)).** The look now comes
+> **v2 (2026-12-12, [ADR 0021](../decisions/0021-v2-ui-from-design-prototype.md)).** The look now comes
 > from the design team's prototype (`studymate_ui_prototype.html`): warm studio-bookshelf
 > palette in `frontend/src/styles/tokens.css` (light from the prototype, a warm dark set of
 > ours), each page's own stylesheet in `frontend/src/styles/modules/`. The aquarium, penguin and
 > scene sections below no longer apply; the accessibility, motion and review rules still do.
-> Where the prototype and the agreed decisions differ, see `docs/v2/07 Build/UI prototype conflicts.md`.
 
 The fixed decisions for StudyMate's look and feel. Changing anything here needs the lead's review.
 
