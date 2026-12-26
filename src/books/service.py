@@ -1,6 +1,6 @@
 """Books (v2, ADR 0020): a study place for one subject, made of assets on a whiteboard.
 
-Spec: docs/v2/02 Core objects/Book.md. A Book belongs to a Course; a Book with no fitting Course
+A Book belongs to a Course; a Book with no fitting Course
 goes to the student's "Unsorted" Course. Closed, a Book is a card ("description paper"); a deleted
 Book stays in the trash for 30 days. Every route reaches a Book only through `get_book_for`
 (seam S2): owner-only now, roles come with sharing (WP17).
@@ -96,7 +96,7 @@ def get_book_for(
     include_deleted: bool = False,
 ) -> BookRow:
     """The Book if `user` may `need` it, else 404 — not found and "someone else's" look the
-    same (AGENTS.md 5.2). Seam S2: only the owner, whatever `need` is (sharing was removed).
+    same. Seam S2: only the owner, whatever `need` is (sharing was removed).
     A Book in the trash is reachable only with `include_deleted` (restore)."""
     from src.books import access
 

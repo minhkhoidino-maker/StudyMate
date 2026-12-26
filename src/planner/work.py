@@ -1,7 +1,7 @@
 """What the planner plans and what a replan moved (A05 part 1). Pure functions only.
 
-A *work item* is an open task or a Book the student chose to schedule. Spec: docs/planner.md and
-docs/v2/04 Algorithms/A05 Scheduling.md, rules R20-R25 and R44.
+A *work item* is an open task or a Book the student chose to schedule. Spec:
+algorithm A05, rules R20-R25 and R44.
 """
 
 from datetime import date, time, tzinfo

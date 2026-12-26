@@ -1,4 +1,4 @@
-# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
+# FROZEN (approved 2026-11-27): change only with the lead's OK.
 """The AI gets the whole passage of the best hits, not only the chip snippet (CHT-01, BUG-02).
 
 Lead's decision (2026-11-27): the top 3 hits go to the model in full; the others keep the

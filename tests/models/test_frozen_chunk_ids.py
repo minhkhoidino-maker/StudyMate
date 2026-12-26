@@ -1,4 +1,4 @@
-# FROZEN (Agent 3, approved 2026-11-28): change only with the lead's OK.
+# FROZEN (approved 2026-11-28): change only with the lead's OK.
 """Chunk ids are never given out twice, also in databases made before the fix (LIB-02, LIB-07,
 EXM-10, EXM-21). A question or an attempt's copy of it that still names a deleted chunk must get
 404 "source no longer available", never another file's passage."""

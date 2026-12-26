@@ -1,7 +1,7 @@
-# FROZEN (Agent 3, approved 2026-11-28): change only with the lead's OK.
+# FROZEN (approved 2026-11-28): change only with the lead's OK.
 """The learner level is inferred from what the student posts, saved on the account, shown once
 as a chip the student can correct, and never overrides the student's own choice (ACC-12, S30;
-docs/agents/agent1/protocols/00-framework.md section 3, infer_level.md)."""
+ADR 0018)."""
 
 import pytest
 from fastapi.testclient import TestClient

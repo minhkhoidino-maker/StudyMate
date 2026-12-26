@@ -3,7 +3,7 @@
 score = 0.4 × weakness of the topic + 0.3 × chance to have forgotten it (FSRS) + 0.2 × fit to a
 75 % chance of success (Elo, A08) + 0.1 × never seen. Questions seen in the last 10 turns are left
 out; with probability 0.15 one of the top 5 is taken at random; in "all Books" mode the same
-Course does not come twice in a row when another one can. Spec: docs/v2/04 Algorithms/A14.
+Course does not come twice in a row when another one can. Spec: algorithm A14.
 """
 
 import random

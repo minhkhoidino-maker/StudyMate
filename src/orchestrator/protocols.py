@@ -1,12 +1,12 @@
 """Teaching protocols: which card runs, with what urgency, and the card text the model sees
-(CHT-14, CHT-17, CHT-18). Owner: lead. Design: docs/agents/agent1/protocols/00-framework.md.
+(CHT-14, CHT-17, CHT-18). Owner: lead. Design: ADR 0018.
 
 A card is a short Markdown prompt in src/ai/prompts/protocols/. Code picks it
 (`select_protocol`), code computes the urgency (`compute_urgency`, from the planner; the AI may
 only give an effort estimate as an input) and `render_card` keeps only the student's level block
 and the current turn block, so a free model reads 250-650 tokens instead of one giant script.
 
-Not wired into pipeline.py / handlers.py yet: that comes after Agent 3's integration of the
+Not wired into pipeline.py / handlers.py yet: that comes after the integration of the
 bug-fix branches. Everything here is pure or reads only the student's own rows.
 """
 

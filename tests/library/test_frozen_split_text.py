@@ -1,4 +1,4 @@
-# FROZEN (Agent 3, approved 2026-11-27): change only with the lead's OK.
+# FROZEN (approved 2026-11-27): change only with the lead's OK.
 """The text splitter always ends and keeps every character (LIB-02, BUG-01).
 
 The splitter runs in a child process with a time limit, so a regression fails the test instead

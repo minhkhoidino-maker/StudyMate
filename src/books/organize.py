@@ -4,7 +4,7 @@ with Undo (A02, v2 WP13).
 The pure part works on (id, title, text, headings, order, difficulty) tuples; the database part
 adds the suggested arrows directly (`by` = algorithm), saves the new positions and keeps the old
 board for Undo. The student's own arrows are never removed and count as strength 1.
-Spec: docs/v2/04 Algorithms/A02 Organize and connect.md.
+Spec: algorithm A02.
 """
 
 import math

@@ -1,6 +1,6 @@
 """A13 File → Book (v2 WP05): headings are found, text is cut into right-sized pieces, each piece
 gets the format that fits it, and no word of the file is lost. Pure functions: no database, no
-AI. Spec: docs/v2/04 Algorithms/A13 File to Book conversion.md."""
+AI. Spec: algorithm A13."""
 
 import io
 from collections import Counter

@@ -1,12 +1,10 @@
 """StudyMate data schemas: the single source of truth for every data shape.
 
-Rules (see AGENTS.md section "Schemas"):
+Rules:
 - Every object stored in the database or passed between modules is defined here.
 - Never define a new data shape anywhere else. Import from this file.
-- Changing this file needs its own PR, reviewed by the lead, plus an entry in
-  docs/schema-changelog.md and LOGBOOK.md.
-- Fields marked "# v1.1" were added on top of the original spec (Schemas.pdf v1.0);
-  the reason is in docs/schema-changelog.md.
+- Changing this file needs its own PR, reviewed by the lead.
+- Fields marked "# v1.1" were added on top of the original spec (Schemas.pdf v1.0).
 
 Naming:
 - `X`          full object as stored / returned by the API (has `id`).
@@ -1701,9 +1699,9 @@ for _model in (
 
 # ---------------------------------------------------------------------------
 # v1.17 (2026-11-28): teaching protocols (ACC-12, CHT-17, CHT-18, LIB-14, LIB-15)
-# Design: docs/agents/agent1/ (Agent 1's protocol drafts, approved by the lead 2026-11-27).
+# Design approved by the lead 2026-11-27 (ADR 0018).
 # The JSON outputs below are what the protocol cards return through generate_json; nothing
-# here is used by code yet (the orchestrator PR comes after Agent 3's fixes).
+# here is used by code yet (the orchestrator change comes later).
 # ---------------------------------------------------------------------------
 
 
@@ -2255,7 +2253,7 @@ for _model in (Request, ChatSend, Response, ChatStreamEvent, Message):
 
 # ===========================================================================
 # v2.0 — StudyMate v2 (ADR 0020): Books, assets, stars, answers, referee, butler, lecture, quiz
-# Field lists follow docs/v2 (vault): 02 Core objects/Book.md, Asset.md, 01 Four questions/
+# Field lists follow the version 2 design notes: Book, Asset, Four questions/
 # Q3 Progress.md (database list) and Decisions 2026-12-11 D17 (added tables, topic = asset).
 # ===========================================================================
 
@@ -2279,7 +2277,7 @@ class BookRole(str, Enum):  # v2.0: sharing roles (WP17)
     viewer = "viewer"
 
 
-class AssetFormat(str, Enum):  # v2.0: the asset formats of docs/v2/02 Core objects/Asset.md
+class AssetFormat(str, Enum):  # v2.0: the asset formats
     text = "text"
     quiz = "quiz"
     comparison = "comparison"

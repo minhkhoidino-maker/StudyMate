@@ -33,7 +33,7 @@ _EXAM_TIP = re.compile(
 
 
 # Math must be LaTeX between $$ … $$, never code (2026-11-28, the lead's first real test: math
-# answers came back as code boxes; docs/agents/agent1/math-and-markdown.md on Agent 1's branch)
+# answers came back as code boxes)
 _CODE_BLOCK = re.compile(r"```([^\n`]*)\n?(.*?)```", re.S)
 _INLINE_CODE = re.compile(r"`([^`\n]+)`")
 _DOLLAR_MATH = re.compile(r"\$\$.*?\$\$|\\\(.*?\\\)|\\\[.*?\\\]", re.S)

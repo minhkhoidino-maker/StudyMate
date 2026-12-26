@@ -342,7 +342,7 @@ def test_book_missions_can_be_moved_and_done(signed_in: TestClient, clock: Clock
 
 
 def test_a_task_links_only_to_an_own_book(signed_in: TestClient, clock: Clock):
-    """Someone else's Book is "not found", like everywhere (AGENTS.md 5.2)."""
+    """Someone else's Book is "not found", like everywhere."""
     other = TestClient(app)
     body = {
         "name": "An",

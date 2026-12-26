@@ -1,6 +1,6 @@
 """A09 exam difficulty (v2 WP08). Pure functions.
 
-Spec: docs/v2/04 Algorithms/A09 Exam difficulty.md. A question's difficulty comes from real answers
+Spec: algorithm A09. A question's difficulty comes from real answers
 when there are enough, otherwise from its source asset and its type; an exam's from its questions.
 """
 

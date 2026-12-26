@@ -6,7 +6,7 @@ guided_solve). Each turn renders one card (protocols.render_card), calls the mod
 output (safeguards.protocol_checks), rewrites once, and falls back to code-built text. When a
 card cannot run (no passages), `run_card` returns None and the old path answers.
 
-2026-11-28 (trace in docs/agents/teaching-trace-2026-11-28.md): every teaching turn runs on the
+2026-11-28 (ADR 0016): every teaching turn runs on the
 hard tier (`_hard_llm`); a lesson plan sees an outline of the whole file; a free-form message
 inside a lesson is read as a move (`lesson_move`: deeper, simpler, example, next, back, go to,
 quiz, side question, answer); when no AI answers a lesson turn, the student is told so plainly

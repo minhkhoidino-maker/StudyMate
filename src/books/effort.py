@@ -1,5 +1,5 @@
 """A21 part 1 (v2 WP06): is an asset real work? `effort_factor` 0–1 multiplies its stars (A15).
-Pure functions. Spec: docs/v2/04 Algorithms/A21 Effort and luck checks.md.
+Pure functions. Spec: algorithm A21.
 
 When in doubt the student keeps the stars: a wrong "fake" hurts a real learner more than a cheat
 gains. So a text that only seems off topic is reported (`off_topic`), never punished.
@@ -27,7 +27,7 @@ _CODE = re.compile(r"```.*?```|`[^`\n]*`|\$[^$\n]+\$|https?://\S+", re.DOTALL)
 _SYLLABLE = re.compile(
     r"(ngh|ng|gh|gi|kh|nh|ph|qu|th|tr|ch|[bcdghklmnprstvx])?[aeiouy]{1,3}(ng|nh|ch|[cmnpt])?"
 )
-# The 230 most common letter pairs of the English words in docs/ and eval/corpus/.
+# The 230 most common letter pairs of the English words in the project documents and eval/corpus/.
 _PAIRS = frozenset(
     "ab ac ad ag ai ak al am an ap ar as at au av ay ba be bl bo br bu ca cc ce ch ci ck cl co cr "
     "ct cu da dd de di dl do dr ds du dy ea ec ed ee ef eg el em en ep eq er es et ev ew ex ey fa "
