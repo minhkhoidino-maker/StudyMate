@@ -7,8 +7,7 @@ CSC10014 Computational Thinking, HCMUS 2026, track A: Intelligent Study Companio
 **New to this? Follow [StudyMate_Install_and_Run_Demo.pdf](StudyMate_Install_and_Run_Demo.pdf)**: every step
 with pictures, no programming knowledge needed.
 
-**Picture guide: [StudyMate_How_to_Use.pdf](StudyMate_How_to_Use.pdf)** ·
-Report: [StudyMate_Source_and_Demo_Report.pdf](StudyMate_Source_and_Demo_Report.pdf)
+**Picture guide: [StudyMate_How_to_Use.pdf](StudyMate_How_to_Use.pdf)**
 
 ## Start
 
