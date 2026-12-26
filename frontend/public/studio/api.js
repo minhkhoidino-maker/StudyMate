@@ -8,14 +8,24 @@
 (function () {
   'use strict';
 
-  const BASE = '/api/v1';
+  const API_ORIGIN = String(window.SM_API_ORIGIN || '').replace(/\/+$/, '');
+  const BASE = API_ORIGIN + '/api/v1';
+  const CREDENTIALS = API_ORIGIN ? 'include' : 'same-origin';
   const SHELF_KEY = 'sm.v9.shelf'; // the API has no shelf position: kept per device (as in ADR 0021)
-  const api = (window.SMApi = { live: false, user: null, ids: { unsorted: null } });
+  const api = (window.SMApi = {
+    live: false,
+    user: null,
+    ids: { unsorted: null },
+    apiOrigin: API_ORIGIN,
+    base: BASE,
+    fileUrl: (id, inline) =>
+      BASE + '/files/' + encodeURIComponent(id) + '/download' + (inline ? '?inline=true' : ''),
+  });
 
   // --- HTTP ---------------------------------------------------------------------------------
 
   async function req(method, path, body, opts = {}) {
-    const init = { method, credentials: 'same-origin', headers: {} };
+    const init = { method, credentials: CREDENTIALS, headers: {} };
     if (body instanceof FormData) init.body = body;
     else if (body !== undefined) {
       init.headers['Content-Type'] = 'application/json';
@@ -1477,7 +1487,7 @@
   /** "Export": the server's zip of everything the student owns (R7). */
   api.downloadExport = function () {
     const a = document.createElement('a');
-    a.href = '/api/v1/account/export';
+    a.href = BASE + '/account/export';
     a.download = 'studymate-export.zip';
     document.body.appendChild(a);
     a.click();
@@ -4282,7 +4292,7 @@
       return;
     }
     const a = document.createElement('a');
-    a.href = '/api/v1/files/' + book._fileId + '/download';
+    a.href = api.fileUrl(book._fileId);
     a.download = book.sourceFile || '';
     document.body.appendChild(a);
     a.click();
@@ -4880,7 +4890,7 @@
     })();
     window.addEventListener('pagehide', () => {
       if (api._quiz && api._quiz.sessionId) {
-        fetch('/api/v1/quiz/sessions/' + api._quiz.sessionId + '/leave', { method: 'POST', credentials: 'same-origin', keepalive: true });
+        fetch(BASE + '/quiz/sessions/' + api._quiz.sessionId + '/leave', { method: 'POST', credentials: CREDENTIALS, keepalive: true });
       }
     });
     ['input', 'change', 'click', 'mouseup', 'touchend', 'keyup'].forEach((ev) =>

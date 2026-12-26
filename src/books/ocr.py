@@ -386,16 +386,14 @@ READ_PER_RUN = 3
 
 
 def _file(db, asset):
-    from src.books.files import MIME_TYPES
+    from src.books.files import MIME_TYPES, ensure_local
     from src.models.tables import StoredFileRow
 
     file_id = (asset.content or {}).get("file_id")
     row = db.get(StoredFileRow, file_id) if file_id else None
     if row is None or row.file_type not in MIME_TYPES:
         return None, None
-    from pathlib import Path
-
-    path = Path(row.storage_path)
+    path = ensure_local(row.storage_path)
     return (path.read_bytes(), MIME_TYPES[row.file_type]) if path.exists() else (None, None)
 
 

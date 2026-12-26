@@ -41,7 +41,14 @@ def _cookie_flags(request: Request) -> dict:
     if samesite not in ("lax", "strict", "none"):
         samesite = "lax"
     secure = settings.APP_ENV == "prod" or is_https(request.headers, request.url.scheme)
-    return {"httponly": True, "samesite": samesite, "secure": secure or samesite == "none"}
+    flags: dict = {"httponly": True, "samesite": samesite, "secure": secure or samesite == "none"}
+    cookie_domain = settings.COOKIE_DOMAIN.strip()
+    if cookie_domain:
+        host = (request.url.hostname or "").lower()
+        bare = cookie_domain.lstrip(".").lower()
+        if host == bare or host.endswith(f".{bare}"):
+            flags["domain"] = cookie_domain
+    return flags
 
 
 def _set_cookie(request: Request, response: Response, token: str, max_age: int | None) -> None:

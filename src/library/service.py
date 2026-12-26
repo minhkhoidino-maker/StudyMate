@@ -9,13 +9,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.ai.llm import LLMError, get_llm, load_prompt
-from src.books.files import MIME_TYPES, check_quota, checked_bytes, write_bytes
+from src.books.files import (
+    MIME_TYPES,
+    check_quota,
+    checked_bytes,
+    ensure_local,
+    unlink_all,
+    write_bytes,
+    write_ocr_sidecar,
+)
 from src.books.parsing import (
     chunk_code,
     chunk_text,
     extract_page_images,
     extract_pages,
-    ocr_path,
 )
 from src.core.config import get_settings
 from src.core.errors import AppError
@@ -209,7 +216,7 @@ def _read_photo(row: StoredFileRow) -> tuple[str | None, bool]:
     """Ask the AI to read a photo of notes; if mostly a drawing, re-read with read_diagram
     (LIB-13, LIB-15). Returns (error_or_none, is_diagram).
     """
-    path = Path(row.storage_path)
+    path = ensure_local(row.storage_path)
     raw_bytes = path.read_bytes()
     mime = MIME_TYPES[row.file_type]
     reader = get_llm(vision=True)  # Gemini, then the hard tier when configured (LIB-15)
@@ -231,7 +238,7 @@ def _read_photo(row: StoredFileRow) -> tuple[str | None, bool]:
                 row.ocr_confidence = round(diagram.confidence, 2)
         except LLMError:
             is_diagram = False
-    ocr_path(path).write_text(result.text, encoding="utf-8")
+    write_ocr_sidecar(path, result.text)
     return None, is_diagram
 
 
@@ -254,11 +261,12 @@ def process_file(file_id: int) -> None:
                     row.status, row.error = FileStatus.failed.value, failure
                     db.commit()
                     return
-            pages = extract_pages(Path(row.storage_path), row.file_type)
+            local_path = ensure_local(row.storage_path)
+            pages = extract_pages(local_path, row.file_type)
             row.page_count = len(pages)
             # Line-based code chunking preserving lines.
             if row.file_type in CODE_FILE_TYPES:
-                raw_code = Path(row.storage_path).read_text(encoding="utf-8", errors="replace")
+                raw_code = local_path.read_text(encoding="utf-8", errors="replace")
                 chunks = [
                     ChunkRow(
                         file_id=row.id,
@@ -299,7 +307,7 @@ def process_file(file_id: int) -> None:
             if row.file_type in ("pptx", "pdf", "docx"):
                 reader = get_llm(vision=True)
                 for page_no, img_bytes, img_mime in extract_page_images(
-                    Path(row.storage_path), row.file_type
+                    local_path, row.file_type
                 ):
                     try:
                         ocr = reader.read_image(
@@ -445,8 +453,7 @@ def update_file(db: Session, user: UserRow, file_id: int, body: StoredFileUpdate
 
 def _delete_file_row(db: Session, row: StoredFileRow) -> None:
     _clear_chunks(db, row)
-    Path(row.storage_path).unlink(missing_ok=True)
-    ocr_path(Path(row.storage_path)).unlink(missing_ok=True)
+    unlink_all([row.storage_path])
     db.delete(row)
 
 
@@ -489,7 +496,7 @@ def page_text(db: Session, user: UserRow, file_id: int, page: int) -> PageText:
     """Extracted text of one page for the built-in viewer (LIB-05, CHT-03)."""
     row = readable_file(db, user, file_id)
     _ready(row)
-    pages = extract_pages(Path(row.storage_path), row.file_type)
+    pages = extract_pages(ensure_local(row.storage_path), row.file_type)
     if not 1 <= page <= len(pages):
         raise AppError("NOT_FOUND", "Page not found", 404)
     return PageText(file_id=row.id, page=page, page_count=len(pages), text=pages[page - 1])
@@ -649,7 +656,7 @@ def file_cheat_sheet(db: Session, user: UserRow, file_id: int) -> FileCheatSheet
     _ready(row)
     if row.cheat_sheet:
         return FileCheatSheet.model_validate(row.cheat_sheet)
-    pages = extract_pages(Path(row.storage_path), row.file_type)
+    pages = extract_pages(ensure_local(row.storage_path), row.file_type)
     analysis = _analyze_file(row, pages)
     if analysis is None:
         return FileCheatSheet(file_id=row.id, formulas=[], terms=[])

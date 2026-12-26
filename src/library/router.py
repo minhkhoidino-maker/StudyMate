@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from src.auth.ai_usage import ai_feature
 from src.auth.deps import current_user, writable_user
-from src.books.files import max_upload_bytes, storage_usage
+from src.books.files import ensure_local, max_upload_bytes, storage_usage
+from src.core.errors import AppError
 from src.db import get_db
 from src.library import service
 from src.models.schemas import (
@@ -107,9 +108,12 @@ def download_file(
     attachments.
     """
     row = service.readable_file(db, user, file_id)
+    path = ensure_local(row.storage_path)
+    if not path.is_file():
+        raise AppError("NOT_FOUND", "File content is not available on this server", 404)
     show = inline and row.file_type in INLINE_FILE_TYPES
     return FileResponse(
-        row.storage_path,
+        path,
         filename=row.name,
         content_disposition_type="inline" if show else "attachment",
     )

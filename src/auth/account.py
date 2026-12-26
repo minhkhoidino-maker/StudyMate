@@ -80,7 +80,7 @@ def request_reset(db: Session, email: str) -> None:
     recipient = user.email
     token = new_token()
     token_hash = hash_token(token)
-    link = f"{settings.FRONTEND_ORIGIN.rstrip('/')}/reset-password?{urlencode({'token': token})}"
+    link = f"{settings.primary_frontend_origin}/reset-password?{urlencode({'token': token})}"
 
     try:
         db.execute(delete(PasswordResetRow).where(PasswordResetRow.user_id == user_id))
@@ -248,11 +248,13 @@ def export_zip(db: Session, user: UserRow) -> bytes:
             for r in _rows(db, NotificationRow, NotificationRow.user_id == user.id)
         ],
     }
+    from src.books.files import ensure_local
+
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("data.json", json.dumps(dump, ensure_ascii=False, indent=2))
         for f in files:
-            path = Path(f.storage_path)
+            path = ensure_local(f.storage_path)
             if path.exists():
                 zf.write(path, f"files/{f.id}-{Path(f.name).name}")
     return buffer.getvalue()

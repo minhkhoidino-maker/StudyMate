@@ -27,13 +27,14 @@ def _origin_of(value: str) -> tuple[str, str] | None:
 
 
 def origin_allowed(value: str, host: str | None) -> bool:
-    """True when the origin is FRONTEND_ORIGIN or the API's own origin (same host:port)."""
+    """True when the origin is in FRONTEND_ORIGIN or the API's own origin (same host:port)."""
     got = _origin_of(value)
     if got is None:
         return False  # "null" (sandboxed iframes), junk, user-info tricks
-    frontend = _origin_of(get_settings().FRONTEND_ORIGIN.strip())
-    if frontend is not None and got == frontend:
-        return True
+    for allowed in get_settings().frontend_origins:
+        frontend = _origin_of(allowed)
+        if frontend is not None and got == frontend:
+            return True
     return bool(host) and got[1] == host.lower()
 
 
@@ -103,12 +104,15 @@ class SecurityHeadersMiddleware:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers["X-Content-Type-Options"] = "nosniff"
-                headers["X-Frame-Options"] = "SAMEORIGIN"  # the PDF viewer frames downloads
+                is_download = path.startswith(API_PREFIX) and path.endswith("/download")
+                if not is_download:
+                    headers["X-Frame-Options"] = "SAMEORIGIN"
                 headers["Referrer-Policy"] = "same-origin"
                 headers["Permissions-Policy"] = PERMISSIONS
                 if path.startswith(API_PREFIX):
-                    if path.endswith("/download"):
-                        csp = "frame-ancestors 'self'"  # a PDF or photo, shown in our viewer
+                    if is_download:
+                        ancestors = " ".join(["'self'", *get_settings().frontend_origins])
+                        csp = f"frame-ancestors {ancestors}"  # PDF/photo shown in our viewer
                     else:
                         csp = "default-src 'none'; frame-ancestors 'self'"
                         headers.setdefault("Cache-Control", "no-store")

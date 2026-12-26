@@ -14,13 +14,18 @@ class Settings(BaseSettings):
     APP_TIMEZONE: str = "Asia/Ho_Chi_Minh"
     DATABASE_URL: str = "sqlite:///data/studymate.db"
     UPLOAD_DIR: Path = Path("data/uploads")
-    FRONTEND_ORIGIN: str = "http://localhost:5173"
+    # Optional Supabase Storage backup for ephemeral hosts (e.g. Render Free); empty = local only
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_STORAGE_BUCKET: str = "uploads"
+    FRONTEND_ORIGIN: str = "http://localhost:5173"  # comma-separated origins allowed in prod
     SECRET_KEY: str = "change-me-in-.env"
 
     # Auth (ACC-02, ACC-04)
     SESSION_IDLE_HOURS: int = 2
     SESSION_MAX_HOURS: int = 12  # R7: absolute life of a session without "remember me"
     COOKIE_SAMESITE: str = "lax"  # lax | strict | none (none = API on another site; needs HTTPS)
+    COOKIE_DOMAIN: str = ""  # e.g. ".studymatee.id.vn" to share cookies with api.<domain>
     REMEMBER_ME_DAYS: int = 7
     AUTH_PER_MINUTE: int = 30  # R7: sign-in, sign-up and reset requests per IP address per minute
     MAX_FAILED_LOGINS: int = 5
@@ -123,6 +128,17 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return cls.model_fields[info.field_name].default
         return value
+
+    @property
+    def frontend_origins(self) -> list[str]:
+        """Configured frontend origins (supports comma-separated list in FRONTEND_ORIGIN)."""
+        origins = [o.strip().rstrip("/") for o in self.FRONTEND_ORIGIN.split(",") if o.strip()]
+        return origins or ["http://localhost:5173"]
+
+    @property
+    def primary_frontend_origin(self) -> str:
+        """Primary frontend origin used for outbound links such as password reset emails."""
+        return self.frontend_origins[0]
 
 
 @lru_cache
