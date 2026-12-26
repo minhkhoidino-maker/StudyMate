@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from starlette.requests import Request
 
 from src.auth.router import _cookie_flags
@@ -164,3 +165,37 @@ def test_team_anthropic_key_and_personal_key_override(monkeypatch):
     assert client.clients[0].name == "user42-groq"
     assert client.clients[1].name == "anthropic"
 
+
+@pytest.mark.parametrize(
+    ("url", "secret"),
+    [("https://hook.example/exec", ""), ("http://hook.example/exec", "hook-secret")],
+)
+def test_webhook_needs_https_and_its_own_secret(monkeypatch, url, secret):
+    """SECRET_KEY encrypts the students' AI keys: it is never sent to the mail webhook."""
+    from src.auth import mailer
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "SECRET_KEY", "server-key-that-must-stay-here")
+    monkeypatch.setattr(settings, "MAIL_WEBHOOK_URL", url)
+    monkeypatch.setattr(settings, "MAIL_WEBHOOK_SECRET", secret)
+    calls = []
+    monkeypatch.setattr(mailer.httpx, "post", lambda *a, **k: calls.append((a, k)))
+    assert not mailer.mail_configured()
+    with pytest.raises(RuntimeError):
+        mailer.send_reset_password_link("an@example.com", "https://studymatee.id.vn/x")
+    assert calls == []
+
+
+def test_failed_mail_says_why_without_private_text(signed_in, monkeypatch, caplog):
+    from src.auth import mailer
+
+    class _Refused:
+        status_code = 403
+        text = "you may only send to an@example.com"
+
+    monkeypatch.setattr(get_settings(), "RESEND_API_KEY", "re_test_123")
+    monkeypatch.setattr(mailer.httpx, "post", lambda *a, **k: _Refused())
+    res = signed_in.post("/api/v1/auth/password/forgot", json={"email": "an@example.com"})
+    assert res.status_code == 202  # the answer never tells whether the account exists
+    assert "Resend API failed (403)" in caplog.text
+    assert "an@example.com" not in caplog.text and "re_test_123" not in caplog.text

@@ -19,15 +19,29 @@ HTTP_MAIL_TIMEOUT_S = 15.0
 _CONSUMER_MAIL_DOMAINS = {"gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com"}
 
 
+def _webhook_ready() -> bool:
+    """The webhook gets reset links, so it needs HTTPS and a secret of its own. SECRET_KEY is never
+    used instead: it encrypts the students' AI keys and must not leave this server."""
+    s = get_settings()
+    url = s.MAIL_WEBHOOK_URL.strip().lower()
+    return url.startswith("https://") and bool(s.MAIL_WEBHOOK_SECRET.strip())
+
+
 def mail_configured() -> bool:
     """True when at least one email delivery transport (HTTPS API/webhook or SMTP) is configured."""
     s = get_settings()
     return bool(
         s.RESEND_API_KEY.strip()
         or s.BREVO_API_KEY.strip()
-        or s.MAIL_WEBHOOK_URL.strip()
+        or _webhook_ready()
         or (s.SMTP_USER.strip() and s.SMTP_PASSWORD.strip())
     )
+
+
+def failure_reason(exc: Exception) -> str:
+    """Why a delivery failed, for the log. Only our own messages are written out: the text of a
+    library error may hold an address or a link."""
+    return str(exc) if type(exc) is RuntimeError else type(exc).__name__
 
 
 def _sender_parts() -> tuple[str, str, str]:
@@ -62,7 +76,7 @@ def _send_via_resend(api_key: str, recipient: str, subject: str, body: str) -> N
         timeout=HTTP_MAIL_TIMEOUT_S,
     )
     if res.status_code >= 400:
-        raise RuntimeError(f"Resend API failed ({res.status_code}): {res.text[:200]}")
+        raise RuntimeError(f"Resend API failed ({res.status_code})")
 
 
 def _send_via_brevo(api_key: str, recipient: str, subject: str, body: str) -> None:
@@ -89,11 +103,10 @@ def _send_via_brevo(api_key: str, recipient: str, subject: str, body: str) -> No
 def _send_via_webhook(url: str, recipient: str, subject: str, body: str) -> None:
     s = get_settings()
     _, name, _ = _sender_parts()
-    secret = s.MAIL_WEBHOOK_SECRET.strip() or s.SECRET_KEY.strip()
     res = httpx.post(
         url,
         json={
-            "secret": secret,
+            "secret": s.MAIL_WEBHOOK_SECRET.strip(),
             "to": recipient,
             "subject": subject,
             "text": body,
@@ -109,7 +122,7 @@ def _send_via_webhook(url: str, recipient: str, subject: str, body: str) -> None
     except ValueError:
         payload = None
     if isinstance(payload, dict) and payload.get("ok") is False:
-        raise RuntimeError(f"Mail webhook rejected request: {payload.get('error', 'unknown')}")
+        raise RuntimeError("Mail webhook rejected the request")
 
 
 def _send_email(recipient: str, subject: str, body: str) -> None:
@@ -121,7 +134,7 @@ def _send_email(recipient: str, subject: str, body: str) -> None:
     if settings.BREVO_API_KEY.strip():
         _send_via_brevo(settings.BREVO_API_KEY.strip(), recipient, subject, body)
         return
-    if settings.MAIL_WEBHOOK_URL.strip():
+    if _webhook_ready():
         _send_via_webhook(settings.MAIL_WEBHOOK_URL.strip(), recipient, subject, body)
         return
 

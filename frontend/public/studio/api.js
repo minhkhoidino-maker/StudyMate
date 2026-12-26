@@ -1475,7 +1475,8 @@
 
   /** "Save key" in Account → AI: the student's own key (IDEA-005); empty removes it. */
   api.reloadAiKey = async function () {
-    const info = await ok(api.get('/settings/ai-key'), null);
+    const info = await ok(api.get('/settings/ai-key'), undefined);
+    if (info === undefined) return undefined; // not reachable: keep what the page shows
     const ai = (SM().state && SM().state.aiConfig) || {};
     ai.customKeySaved = !!info;
     ai.customKeyHint = info ? info.provider + ' (' + (info.key_hint || '') + ')' : '';
@@ -1484,7 +1485,7 @@
 
   api.saveKey = async function (key) {
     if (!key) {
-      await api.del('/settings/ai-key').catch(() => null);
+      await api.del('/settings/ai-key'); // a failure reaches api.run, which tells the student
       await api.reloadAiKey();
       return false;
     }

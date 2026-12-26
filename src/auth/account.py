@@ -13,6 +13,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from src.auth.mailer import (
+    failure_reason,
     mail_configured,
     send_password_changed_notice,
     send_reset_password_link,
@@ -112,8 +113,8 @@ def request_reset(db: Session, email: str) -> None:
                 RESET_MINUTES,
                 link,
             )
-    except Exception:
-        log.warning("Unable to deliver password reset email")
+    except Exception as exc:
+        log.warning("Unable to deliver password reset email: %s", failure_reason(exc))
         try:
             db.execute(
                 delete(PasswordResetRow).where(
@@ -168,8 +169,12 @@ def reset_password(db: Session, body: PasswordReset) -> None:
     if mail_configured():
         try:
             send_password_changed_notice(recipient)
-        except Exception:
-            log.warning("Unable to deliver password changed notice for user %s", user_id)
+        except Exception as exc:
+            log.warning(
+                "Unable to deliver password changed notice for user %s: %s",
+                user_id,
+                failure_reason(exc),
+            )
     elif settings.APP_ENV in ("dev", "test"):
         log.info("Password changed notice for user %s (%s)", user_id, recipient)
 

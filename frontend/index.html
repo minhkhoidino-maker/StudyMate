@@ -28732,14 +28732,14 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           <div class="sm-ac-row-between">
             <div>
               <h3 class="serif-display sm-ac-card-title">Default Main AI &amp; Personal API Key</h3>
-              <p class="sm-ac-muted">StudyMate provides a built-in default AI ready to use out of the box. Optionally paste your own personal API key (Claude, Gemini, Groq, OpenRouter, or OpenAI) to use your own quota instead.</p>
+              <p class="sm-ac-muted">If this server has an AI key of its own, StudyMate uses it by default. You can paste a personal API key (Claude, Gemini, Groq, OpenRouter, or OpenAI) to use your own quota instead.</p>
             </div>
-            <span class="sm-bt-badge sm-bt-badge-sage">${ai.customKeySaved ? esc('Personal Key: ' + (ai.customKeyHint || 'Saved')) : 'Active Default: Team AI'}</span>
+            <span class="sm-bt-badge sm-bt-badge-sage">${ai.customKeySaved ? esc('Personal Key: ' + (ai.customKeyHint || 'Saved')) : 'Default: AI of this server'}</span>
           </div>
 
           <div class="sm-ac-key-box">
             <label class="sm-ac-field">
-              <span>Optional Custom Student API Key (leave empty to use the built-in default AI)</span>
+              <span>Optional Custom Student API Key (without it, the AI of this server is used)</span>
               <div class="sm-ac-key-row">
                 <input type="${runtime.showApiKey ? 'text' : 'password'}" class="sm-ac-key-inp" data-role="ac-key-inp" placeholder="${esc(ai.customKeySaved && ai.customKeyHint ? 'Saved: ' + ai.customKeyHint + ' — paste a new key to replace' : 'sk-ant-... / AIza... / gsk_... / sk-or-... / sk-...')}" value="${esc(ai.customKey || '')}" />
                 <button type="button" class="sm-ac-btn-secondary" data-ac-action="toggle-key-vis">${runtime.showApiKey ? 'Hide' : 'Show'}</button>
@@ -28948,16 +28948,20 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
       } else if (act === 'save-key' || act === 'clear-key') {
         const inp = container.querySelector('[data-role="ac-key-inp"]');
         const rawKey = act === 'clear-key' ? '' : (inp ? inp.value.trim() : '');
+        if (act === 'save-key' && !rawKey) {
+          safeNotify(SM, t(SM, 'Paste a key first. To remove the saved key, choose "Use Default".', 'Hãy dán khóa trước. Để xóa khóa đã lưu, chọn "Use Default".'), 'butler');
+          return;
+        }
         if (window.SMApi && window.SMApi.live) {
           ai.customKey = '';
           window.SMApi.run(window.SMApi.saveKey(rawKey)).then((saved) => {
             if (saved === true) {
               ai.customKeySaved = true;
               safeNotify(SM, 'Personal API key verified and saved.', 'butler');
-            } else if (!rawKey) {
+            } else if (saved === false) {
               ai.customKeySaved = false;
               ai.customKeyHint = '';
-              safeNotify(SM, 'Cleared personal API key — using built-in default AI.', 'butler');
+              safeNotify(SM, 'Removed your personal API key. The AI of this server is used, if it has one.', 'butler');
             }
             renderAccountPage(container, SM);
           });
@@ -28967,7 +28971,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         ai.customKey = rawKey;
         ai.customKeySaved = !!rawKey;
         ai.customKeyHint = rawKey ? ('…' + rawKey.slice(-4)) : '';
-        safeNotify(SM, rawKey ? 'Personal API key saved locally.' : 'Cleared personal API key — using built-in default AI.', 'butler');
+        safeNotify(SM, rawKey ? 'Personal API key saved locally.' : 'Removed your personal API key. The AI of this server is used, if it has one.', 'butler');
         renderAccountPage(container, SM);
       } else if (act === 'export-preview') {
         const payload = {
