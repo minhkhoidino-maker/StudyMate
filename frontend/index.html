@@ -3770,6 +3770,13 @@
   const COURSE_TAB_ORDER = { books: 0, tasks: 1, exams: 2, schedule: 3 };
   const INGEST_TAB_ORDER = { no_file: 0, file: 1 };
 
+  /** The suggested deadline of a new Book or task: this many days from today, local date. */
+  function dueInDays(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
   function esc(val) {
     return String(val == null ? '' : val)
       .replace(/&/g, '&amp;')
@@ -4998,7 +5005,7 @@
       fileKind: 'doc', fileName: '', fileMode: 'new_book',
       fileUseAi: !Boolean(SM.state.noAiMode),
       submitting: false, submitError: '',
-      bookTitle: '', deadline: '2026-12-20',
+      bookTitle: '', deadline: dueInDays(14),
       targetBookId: books[0] ? books[0].id : '',
       targetAssetId: (books[0] && books[0].assets && books[0].assets[0]) ? books[0].assets[0].id : '',
       courseId: defaultCourseId, scheduled: true, aiTopic: '', aiChapters: 3,
@@ -5338,7 +5345,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             SM.state.books.push({
               id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: fk.toUpperCase().slice(0, 3) + '-' + (books.length + 1),
               title: spTitle, desc: spLabel,
-              createdAt: todayStr, deadline: formState.deadline || '2026-12-23', status: 'active', scheduled: Boolean(formState.scheduled),
+              createdAt: todayStr, deadline: formState.deadline || dueInDays(14), status: 'active', scheduled: Boolean(formState.scheduled),
               starsTotal: 0, estMinutes: 45, theme: books.length % 6, sourceFile: fk === 'video' ? (formState.videoUrl || 'video_clip.mp4') : formState.specialName,
               sharedMembers: [], assets: [{ id: uid('a'), format: fk === 'video' ? 'video' : (fk === 'image' ? 'image' : 'text'), title: spLabel, x: 100, y: 100, content: 'Processed via ' + spLabel + '.' }], arrows: []
             });
@@ -5349,7 +5356,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             SM.state.books.push({
               id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: (course.code || 'NEW') + '-' + (books.length + 1),
               title: cleanTitle, desc: tr(SM, 'Imported from ' + (formState.fileName || 'file') + '.', 'Nhập từ tệp ' + (formState.fileName || '') + '.'),
-              createdAt: todayStr, deadline: formState.deadline || '2026-12-22', status: 'active', scheduled: Boolean(formState.scheduled),
+              createdAt: todayStr, deadline: formState.deadline || dueInDays(14), status: 'active', scheduled: Boolean(formState.scheduled),
               starsTotal: 0, estMinutes: 45, theme: books.length % 6, sourceFile: formState.fileName, sharedMembers: [],
               assets: [
                 { id: uid('a'), format: 'text', title: cleanTitle, x: 120, y: 100, content: 'Summary notes imported from ' + (formState.fileName || 'file') + '.' }
@@ -5384,7 +5391,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           SM.state.books.push({
             id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: 'AI-' + (books.length + 1),
             title: title, desc: tr(SM, 'AI outline (' + count + ' parts).', 'Phác thảo AI (' + count + ' phần).'),
-            createdAt: todayStr, deadline: formState.deadline || '2026-12-24', status: 'active', scheduled: Boolean(formState.scheduled),
+            createdAt: todayStr, deadline: formState.deadline || dueInDays(14), status: 'active', scheduled: Boolean(formState.scheduled),
             starsTotal: 0, estMinutes: count * 25, theme: books.length % 6, sourceFile: 'AI Outline', sharedMembers: [], assets: chAssets, arrows: []
           });
           createdBookTitle = title;
@@ -5394,7 +5401,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
           SM.state.books.push({
             id: uid('b'), deck: pos.deck, bay: pos.bay, slot: pos.slot, courseId: course.id, code: (course.code || 'NEW') + '-' + (books.length + 1),
             title: cleanTitle, desc: '',
-            createdAt: todayStr, deadline: formState.deadline || '2026-12-22', status: 'active', scheduled: Boolean(formState.scheduled),
+            createdAt: todayStr, deadline: formState.deadline || dueInDays(14), status: 'active', scheduled: Boolean(formState.scheduled),
             starsTotal: 0, estMinutes: 0, theme: books.length % 6, sourceFile: '', sharedMembers: [], assets: [], arrows: []
           });
           createdBookTitle = cleanTitle;
@@ -5891,7 +5898,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
             </div>
             <div class="sm-row-2 sm-field">
               <div><label class="sm-label">${tr(SM, 'Effort Hours', 'Số giờ ước tính')}</label><input class="sm-input" name="hoursLeft" type="number" step="0.5" min="0.5" value="2" /></div>
-              <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label>${window.SMPicker.dateHTML({ name: 'deadline', value: '2026-12-20' })}</div>
+              <div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chót')}</label>${window.SMPicker.dateHTML({ name: 'deadline', value: dueInDays(7) })}</div>
             </div>
             <div style="display:flex; justify-content:flex-end; gap:8px;">
               <button type="button" class="sm-btn-secondary" style="padding:7px 12px;" data-toggle-new-task>${tr(SM, 'Cancel', 'Hủy')}</button>
@@ -6210,7 +6217,7 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         e.preventDefault();
         const linkedId = newTaskForm.elements.linkedBookId.value || null;
         if (window.SMApi && window.SMApi.live) window.SMApi.save.task({ courseId: activeCourse.id, title: (newTaskForm.elements.title.value || 'New Task').trim(), type: 'assignment', deadline: newTaskForm.elements.deadline.value || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), linkedBookId: linkedId, estHours: Math.max(0.5, Number(newTaskForm.elements.hoursLeft.value) || 2) });
-        SM.state.tasks.unshift({ id: uid('t'), courseId: activeCourse.id, title: (newTaskForm.elements.title.value || 'New Task').trim(), desc: '', type: 'assignment', priority: 'medium', deadline: newTaskForm.elements.deadline.value || '2026-12-20', hoursLeft: Math.max(0.5, Number(newTaskForm.elements.hoursLeft.value) || 2), linkedBookId: linkedId, userLinked: Boolean(linkedId), unlinked: !linkedId, done: false });
+        SM.state.tasks.unshift({ id: uid('t'), courseId: activeCourse.id, title: (newTaskForm.elements.title.value || 'New Task').trim(), desc: '', type: 'assignment', priority: 'medium', deadline: newTaskForm.elements.deadline.value || dueInDays(7), hoursLeft: Math.max(0.5, Number(newTaskForm.elements.hoursLeft.value) || 2), linkedBookId: linkedId, userLinked: Boolean(linkedId), unlinked: !linkedId, done: false });
         uiState.showNewTaskForm = false; safeNotify(SM, tr(SM, 'Added new task to ' + activeCourse.name + '.', 'Đã thêm bài tập vào ' + activeCourse.name + '.'), 'success'); safeRerender(SM);
       });
     }
@@ -6241,8 +6248,8 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         modal.querySelector('#sm-crs-qd-close')?.addEventListener('click', closeModal);
         modal.addEventListener('click', function (ev) { if (ev.target === modal) closeModal(); });
         const bodyEl = modal.querySelector('#sm-crs-qd-body');
-        const detail = (SM.api && typeof SM.api.getQuizRecordDetail === 'function')
-          ? await SM.api.getQuizRecordDetail(sid, cid)
+        const detail = (window.SMApi && typeof window.SMApi.getQuizRecordDetail === 'function')
+          ? await window.SMApi.getQuizRecordDetail(sid, cid)
           : null;
         if (!document.getElementById('sm-crs-quiz-detail-modal') || !bodyEl) return;
         if (!detail || !Array.isArray(detail.items) || !detail.items.length) {
