@@ -105,7 +105,12 @@ class Settings(BaseSettings):
     WEB_SEARCH_TIMEOUT_S: float = 15.0
     WEB_SEARCH_PER_DAY: int = 20  # per user, protects the free 1000 searches a month
 
-    # Password reset & security emails (ACC-05): empty user/password falls back to server log
+    # Password reset & security emails (ACC-05): HTTPS APIs (port 443) work on hosts like Render
+    # Free that block outbound SMTP port 587; falls back to SMTP, else server log in dev/test.
+    RESEND_API_KEY: str = ""
+    BREVO_API_KEY: str = ""
+    MAIL_WEBHOOK_URL: str = ""
+    MAIL_WEBHOOK_SECRET: str = ""
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
