@@ -11,13 +11,13 @@ status: approved
 
 ## Decided by the lead
 - "OCR + understanding content in image, for example: kinds of chart, riddle, blueprint, …" ([[Algorithms]] item 3).
-- OCR reads **text and shapes/blocks** (chữ và hình, khối) ([[Draft mind map (transcription)]]).
+- OCR reads **text and shapes/blocks** (chữ và hình, khối) (Draft mind map (transcription)).
 - **Algorithm first, AI helps**, with "a clear measurement of when OCR gives up and gives it to AI" ([[Q1 Information]]).
 - Image → Book has **no "solely by AI" option** ([[Book]]).
 - Every result is still checked by AI when AI is available ([[AI checking of algorithm results]]).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
-> **Engine chosen on 2026-12-11** ([[Decisions 2026-12-11]] D12): **PaddleOCR (PP-OCR + PP-Structure) + VietOCR**, OpenCV for shapes; RapidOCR if PaddleOCR will not install. The list below is kept for history.
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
+> **Engine chosen on 2026-12-11** (Decisions 2026-12-11 D12): **PaddleOCR (PP-OCR + PP-Structure) + VietOCR**, OpenCV for shapes; RapidOCR if PaddleOCR will not install. The list below is kept for history.
 > **Engines to benchmark** (ask before installing; prefer what installs with `pip`):
 > - **Tesseract** (`vie+eng`) — needs a separate program installed on the machine.
 > - **PaddleOCR** — text detection + recognition; its **PP-Structure** part splits a page into text, table and figure regions and reads table structure.
@@ -27,7 +27,7 @@ status: approved
 >
 > PaddleOCR, PP-Structure and VietOCR are **small offline ML models, not LLMs** (PaddlePaddle / PyTorch, several hundred MB): say so when presenting. Hand-drawn wobbly shapes, curved or dashed arrows stay hard.
 >
-> **Open for the lead**: if VietOCR reads handwriting well in the benchmark, drop the approved exception "exam photo answers are AI only" ([[Conflicts check]] #13)?
+> **Open for the lead**: if VietOCR reads handwriting well in the benchmark, drop the approved exception "exam photo answers are AI only" (Conflicts check #13)?
 
 ## Data in
 | Data | From | Why |

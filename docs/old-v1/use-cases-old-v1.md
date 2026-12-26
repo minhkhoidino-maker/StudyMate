@@ -5,7 +5,7 @@ for the team. **IDs are permanent**: reference them in branches, commits, tests 
 "Accept" lists the rules a reviewer checks; they are the acceptance criteria.
 
 Audience: every student, primary, middle and high school and university (widened from university
-students by the lead on 2026-11-27, [ADR 0018](decisions/0018-teaching-protocols.md)).
+students by the lead on 2026-11-27, [ADR 0018](../decisions/0018-teaching-protocols.md)).
 
 Priority: **Must** = MVP by week 5 (course requirements R1–R8). **Should** = weeks 6–8 once Musts
 are stable. **Could** = only after evaluation is done; drop freely.
@@ -17,7 +17,7 @@ are not written here yet. Owner = who is responsible now; who actually built eac
 
 Wk = the course's planned build week (from the spec's build plan), not a logbook week. Course week 3
 was the logbook's First week (25–31 Oct), so course week N is logbook week N − 2 (see the week table
-at the top of [LOGBOOK.md](../LOGBOOK.md)).
+at the top of [LOGBOOK.md](../../LOGBOOK.md)).
 
 ## Global layout (M5)
 Left sidebar (bottom tab bar on phones): Dashboard, Chat, Schedule, Exams, Library, Progress;
@@ -41,7 +41,7 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | ACC-09 | Google sign-in | Could | – | L | **Deferred (lead, 2026-10-26):** email/password accounts (ACC-01–05) are the sign-in method; Google sign-in may be added later by the team, only after email/password is stable |
 | ACC-10 | Export / delete my data | Could | – | L+M3 | ZIP (JSON + files); delete after typing "DELETE"; show what will be removed; removes chunks and logs |
 | ACC-11 | Guest account | Should | 3 | L | "Continue as guest" → new private, writable account (name "Guest", random `guest-…@guest.example.com`, unknown password) with sample courses, tasks and weekly free time; onboarding skipped; 7-day cookie; signing out ends it for good; off with `GUEST_ENABLED=false` |
-| ACC-12 | Learner level | Should | 9 | L | Added 2026-11-27 ([ADR 0018](decisions/0018-teaching-protocols.md)). Level primary / middle / high / university, inferred by the AI from what the student posts and saved on the account (proposed field `User.learner_level`, needs a `schema:` PR); a chip shows the level and lets the student correct it; the student's correction wins over the AI's guess; prompts use the level for wording, sentence length and examples (Agent 1's framework §3) |
+| ACC-12 | Learner level | Should | 9 | L | Added 2026-11-27 ([ADR 0018](../decisions/0018-teaching-protocols.md)). Level primary / middle / high / university, inferred by the AI from what the student posts and saved on the account (proposed field `User.learner_level`, needs a `schema:` PR); a chip shows the level and lets the student correct it; the student's correction wins over the AI's guess; prompts use the level for wording, sentence length and examples (Agent 1's framework §3) |
 
 ## 2. Dashboard (DSH)
 
@@ -62,7 +62,7 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | CHT-02 | Plan by chat | Must | 5 | L+M2 | Parsed tasks in confirm card → plan preview card → "Add to schedule"; chat never changes schedule without a button press; *2026-11-20: also changes existing tasks and sessions (done, deadline, priority, delete, move, skip) and answers "how much did I study", each through a confirm card, see ADR 0008* |
 | CHT-03 | Open a cited source | Must | 4 | M3 | Chip "file.pdf, p. 12" opens Library viewer at that page with passage highlighted; deleted file → "source no longer available" |
 | CHT-04 | Clarify a vague request | Must | 5 | L | One question with quick-reply chips (Plan my week / Find material / Explain / Quiz me); max one clarifying question, then best possible answer |
-| CHT-05 | Decline or redirect | Must | 5 | L | "Write my lab report", harmful requests and attempts to change the AI's instructions → polite decline with a short reason + offer to explain or schedule; short harmless general question ("What holiday is today?") → brief real answer, not labelled as from files, plus one line back to study when natural; large unrelated task → list what StudyMate can do; all logged as SafetyEvent. *Changed 2026-11-08 ([ADR 0006](decisions/0006-general-questions-carve-out.md)); built 2026-11-20 as route `general` (date/time answered by code)* |
+| CHT-05 | Decline or redirect | Must | 5 | L | "Write my lab report", harmful requests and attempts to change the AI's instructions → polite decline with a short reason + offer to explain or schedule; short harmless general question ("What holiday is today?") → brief real answer, not labelled as from files, plus one line back to study when natural; large unrelated task → list what StudyMate can do; all logged as SafetyEvent. *Changed 2026-11-08 ([ADR 0006](../decisions/0006-general-questions-carve-out.md)); built 2026-11-20 as route `general` (date/time answered by code)* |
 | CHT-06 | Quiz in chat | Should | 6 | M4 | "Quiz me on recursion" → 5 questions one at a time, buttons, instant feedback, score saved; only from user's files |
 | CHT-07 | Chat about a file | Should | 6 | M3 | Attached file indexed first ("processing…"); answer cites pages of that file only |
 | CHT-08 | Manage conversations | Should | 6 | L | Rename, search, pin, delete, new chat; deleting removes its messages from evaluation logs too |
@@ -72,14 +72,14 @@ Light/dark theme, Vietnamese/English UI, responsive (laptop + phone browser).
 | CHT-12 | Voice input | Could | – | M5 | Browser speech recognition (vi + en); text editable before send |
 | CHT-13 | Suggested prompts | Could | – | M5+M2 | 4 prompts from rules on deadlines, not from the LLM |
 | CHT-14 | Guided tutor mode (1-1) | Could | – | L | "Guide me" toggle; AI asks one question at a time and gives hints in steps (hint → partial step → full explanation only after the student tries); graded homework is never solved in full (same policy as CHT-05); cites the user's files when it uses them; *2026-11-20: teacher rules (hints first, check understanding) and the supporter role built without a toggle, see IDEA-004*; *2026-11-21: built as the "Học từng bước" toggle (asks first, one step + one question per turn, the last 6 messages as memory, up to 16 since 2026-11-23, full solution only when asked or after two attempts), see ADR 0009* |
-| CHT-17 | Lesson tab in the side chat | Should | 9 | L | Added 2026-11-27 ([ADR 0018](decisions/0018-teaching-protocols.md)). A "lesson" tab in the existing Ask StudyMate panel shows the current lesson's plan as a navigable tree of units with a time estimate each, the terms learned so far with their pages, and the current unit; check-question answers, quiz answers before submit and reference solutions never reach the browser; loading, empty and error states; side panel at 1280 px, bottom sheet at 360 px. Data from a proposed endpoint (`GET /chat/conversations/{id}/lesson`, not in api.md yet) |
+| CHT-17 | Lesson tab in the side chat | Should | 9 | L | Added 2026-11-27 ([ADR 0018](../decisions/0018-teaching-protocols.md)). A "lesson" tab in the existing Ask StudyMate panel shows the current lesson's plan as a navigable tree of units with a time estimate each, the terms learned so far with their pages, and the current unit; check-question answers, quiz answers before submit and reference solutions never reach the browser; loading, empty and error states; side panel at 1280 px, bottom sheet at 360 px. Data from a proposed endpoint (`GET /chat/conversations/{id}/lesson`, not in api.md yet) |
 | CHT-18 | Need the answer or want to learn? | Should | 9 | L | Added 2026-11-27 (ADR 0018). When code cannot tell whether a task is graded, the AI asks one question with two choices ("I need the answer" / "I want to learn") before answering; graded work is never solved in full whatever the choice (CHT-05, ADR 0009) |
 | CHT-19 | Side chat | Should | 10 | L | Added 2026-11-29. A narrow side panel beside the Chat page, like Claude desktop's side chat, to ask an aside while the main chat (often a lesson) stays visible and usable. It reads the main conversation (its last 12 messages and, in a lesson, the current unit and the terms learned so far, as data inside `<main_chat>` tags), answers on its own thread (`ChatSend.side_of` starts it, then it continues with its own `conversation_id`), and never starts or moves a lesson, drill or solve, never uses a lesson try, and never changes data without the normal confirm cards. Safety checks run as for any message. Side chats are hidden from the conversation list, listed with `GET /chat/conversations/{id}/side`, and deleted with their main chat (and exported with the account). UI: a Side chat button in the chat header and an "Ask in side chat" action on each answer (the answer is quoted into the side composer); a panel 320–440 px wide at 768 px and up, a bottom sheet below; new side chat, earlier side chats, "Bring to main chat" (a draft in the main composer, not sent), Esc closes; loading, empty and error states, both languages and themes |
 
 ## 4. Schedule (SCH). Main deterministic capability (R2)
 
 The planner always respects deadlines, free time and no overlaps, and **the same input always
-gives the same plan.** The exact algorithm is in [planner.md](planner.md).
+gives the same plan.** The exact algorithm is in [planner.md](../planner.md).
 
 | ID | Use case | Pri | Wk | Owner | Accept |
 |---|---|---|---|---|---|
@@ -120,7 +120,7 @@ questions without a valid `source_chunk_id` are discarded.
 | EXM-13 | Mock exam before real exam | Could | – | M4+M2 | Proposed 2–3 days before an exam deadline; never auto-added |
 | EXM-14 | Flashcards from mistakes | Could | – | M4 | Spaced repetition 1, 3, 7 days; due cards on Dashboard |
 | EXM-15 | Create exam from chat | Should | 7 | L+M4 | LLM extracts ExamCreate → defaults filled → editable confirm card → Create; ask only if topic/file missing or unmatched (max one question); out-of-range values flagged, never silently changed |
-| EXM-16 | Practice mode | Should | 9 | M4 | From [IDEA-002](ideas.md). Untimed; after each answer: right or wrong, correct answer, explanation, source sentence; a checked answer is locked; draft and unverified questions never show answers on the review page; a question seen in practice and not reported becomes verified |
+| EXM-16 | Practice mode | Should | 9 | M4 | From IDEA-002. Untimed; after each answer: right or wrong, correct answer, explanation, source sentence; a checked answer is locked; draft and unverified questions never show answers on the review page; a question seen in practice and not reported becomes verified |
 | EXM-17 | Report a wrong answer | Should | 9 | M4 | Reason (wrong answer / unclear / not in the source); the answer leaves the score; **Chat opens** (v1.6) with the question, both answers and the source file, and a panel above the conversation where the student settles it: the student fixes it ("use my answer" in one click), asks the AI to re-check it against the source passage (proposal only, applied on confirm) or drops the question; a new answer that is not found in the passage needs a second confirm; the AI's first answer is kept |
 | EXM-18 | Real exam from verified questions | Should | 9 | M4 | Only verified questions, at least one; question text reworded by the LLM and kept only if it passes the checks (same numbers, same blank, no answer leak, key words kept), else the original; order and options shuffled; timer applies; no feedback until submit |
 | EXM-19 | Sure or guess | Could | 9 | M4 | Optional mark per answer; results show sure-right, sure-wrong, guess-right, guess-wrong; sure-wrong questions are listed first as misconceptions |
@@ -128,13 +128,13 @@ questions without a valid `source_chunk_id` are discarded.
 | EXM-21 | Open the source sentence | Could | 9 | M4+M3 | A small file icon (v1.6; file name and page on hover) opens the file viewer at the sentence of the passage that best matches the question and its answer |
 | EXM-22 | Ask why | Could | 9 | M4 | A "Why?" button under every checked answer opens a panel in place: an explanation written by the LLM from the source passage only (why the key is right, and why the student's answer is not), stored per answer so it is written once, plus the source sentence; without AI the stored explanation; "Ask more in the chat" opens Chat with the question filled in, nothing sent until Send |
 | EXM-23 | Practice: stop at 3 wrong answers | Could | 9 | M4 | A switch "Stop after 3 wrong answers" next to the Practice buttons (remembered on the device; attempt mode `survival`); questions in random order with instant feedback; ends at the third wrong answer or the last question; shows the best streak and the personal record. Was a separate "Challenge" mode, folded into Practice on 2026-11-15 to keep two modes |
-| EXM-24 | Essay questions | Should | 9 | M4 | From [IDEA-003](ideas.md). Type `essay` for theory and math: a model answer (or worked solution) and a rubric of 2–4 criteria whose weights add up to 100 (default: content 50, reasoning/steps 30, presentation 20). The AI scores each criterion 0–1, code adds them up by weight to a credit in quarters; a gap of more than 0.5 to the key-word coverage of the model answer → "check yourself". Without AI → key-word coverage only |
+| EXM-24 | Essay questions | Should | 9 | M4 | From IDEA-003. Type `essay` for theory and math: a model answer (or worked solution) and a rubric of 2–4 criteria whose weights add up to 100 (default: content 50, reasoning/steps 30, presentation 20). The AI scores each criterion 0–1, code adds them up by weight to a credit in quarters; a gap of more than 0.5 to the key-word coverage of the model answer → "check yourself". Without AI → key-word coverage only |
 | EXM-25 | Photo of a handwritten answer | Could | 9 | M4 | From IDEA-003. On an essay question, "Photo of my work" reads the photo (PNG/JPG/WEBP) into the answer box with the AI; the student checks and fixes the text, then checks the answer as usual. The photo is not stored |
 
 ## 6. Library (LIB). Main data/retrieval capability (R3)
 
 Every file is split into chunks with metadata (course, file, page, upload date) and indexed so chat
-and exams can cite exact pages. Details in [architecture.md](architecture.md#retrieval).
+and exams can cite exact pages. Details in [architecture-old-v1.md](architecture-old-v1.md#retrieval).
 
 | ID | Use case | Pri | Wk | Owner | Accept |
 |---|---|---|---|---|---|
@@ -148,7 +148,7 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | LIB-08 | Summary + key terms | Should | 6 | M3 | 5 bullets + 10 terms, each with page; generated once, cached in `files.summary` |
 | LIB-09 | Storage quota | Should | 6 | M3 | 200 MB/user; warn at 90 %; block at 100 % |
 | LIB-10 | Saved tests folder | Should | 7 | M4+M3 | Exams + attempts listed under Tests; open, retake, duplicate, delete |
-| LIB-11 | Shared course library (dropped) | – | – | M3 | Dropped by the lead on 2026-11-26 ([ADR 0015](decisions/0015-drop-shared-library.md)): every file belongs to one student. Was: read-only for all; `user_id = None`; source, license, date shown |
+| LIB-11 | Shared course library (dropped) | – | – | M3 | Dropped by the lead on 2026-11-26 ([ADR 0015](../decisions/0015-drop-shared-library.md)): every file belongs to one student. Was: read-only for all; `user_id = None`; source, license, date shown |
 | LIB-12 | Highlight + note | Could | – | M3 | Private, searchable notes |
 | LIB-13 | Photo of handwritten notes | Could | – | M3 | Upload PNG/JPG/WEBP → Gemini reads the text (via `src/ai/llm.py`) → indexed like any file; confidence shown, warning below 0.6; without the AI the file fails with a Retry hint |
 | LIB-14 | Upload code files | Should | 9 | L | Added 2026-11-27 (ADR 0018). Source files (Agent 1 proposes py, js, ts, java, c, cpp, cs, go) upload like TXT, ≤ 20 MB and within the quota; chunked by lines, citations give line ranges; the code is read, never run; the injection scan (LIB-03) runs on it |
@@ -162,8 +162,8 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | PRG-02 | Topic mastery | Should | 7 | M2+M4 | Grid red→green by recent accuracy; needs ≥ 3 answered questions per topic; click → questions + "Practice this topic" |
 | PRG-03 | Course progress | Should | 7 | M2 | Tasks done/total, hours done/planned, next deadline; click filters Schedule |
 | PRG-04 | Weekly report | Could | – | M2 | Sunday card; suggestion from rules, wording may use LLM |
-| PRG-05 | Exam readiness | Could | 9 | M4 | From [IDEA-002](ideas.md). Per course: mean over the course's question topics of the credit on the last 10 answers (30 days); a topic never answered counts as 0; shows the three weakest topics and the weak-topic exam button; no data → says so, no number |
-| PRG-06 | Coins and the answer streak | Could | 9 | M4 | From [IDEA-003](ideas.md). A submitted attempt with ≥ 3 answers pays 10 coins + 1 per fully right answer. Fully right answers in a row form a streak across attempts (skipped answers leave it alone, a wrong or partial one resets it); each multiple of 10 reached pays 5 × (streak ÷ 10) coins, at most 25. Coins and streak in the top bar, on the dashboard and on the result page |
+| PRG-05 | Exam readiness | Could | 9 | M4 | From IDEA-002. Per course: mean over the course's question topics of the credit on the last 10 answers (30 days); a topic never answered counts as 0; shows the three weakest topics and the weak-topic exam button; no data → says so, no number |
+| PRG-06 | Coins and the answer streak | Could | 9 | M4 | From IDEA-003. A submitted attempt with ≥ 3 answers pays 10 coins + 1 per fully right answer. Fully right answers in a row form a streak across attempts (skipped answers leave it alone, a wrong or partial one resets it); each multiple of 10 reached pays 5 × (streak ÷ 10) coins, at most 25. Coins and streak in the top bar, on the dashboard and on the result page |
 | PRG-07 | Shop and boosts | Could | 9 | M4 | Spend coins: streak shield (a wrong answer keeps the streak, used automatically, up to 3), double coins (next finished attempt, up to 3), 50/50 hint (practice only, greys out 2 wrong options, up to 5) |
 | PRG-08 | The penguin mascot and outfits | Could | 9 | M4 | "Cánh Cụt", an SVG penguin that cheers, smiles or comforts on the result page; skins bought once and worn one per slot (head, face, neck, body); limited items only on sale in their season (Christmas 1–31 Dec: Santa hat, Christmas sweater; Tết 20 Jan–28 Feb: áo dài), kept forever once bought |
 
@@ -186,7 +186,7 @@ and exams can cite exact pages. Details in [architecture.md](architecture.md#ret
 | SET-03 | Appearance + language | Should | 6 | M5 | Light/dark/system; vi/en UI; assistant replies in the language the user writes in |
 | SET-04 | Notification preferences | Should | 7 | M5 | Toggle per type, lead time |
 | SET-05 | Privacy controls | Should | 7 | M5 | Shows what is sent to the AI (only retrieved passages, never whole files); toggle chat history saving; link to ACC-10 |
-| SET-07 | Aquarium scenes | Could | 9 | L | Added 2026-11-27 ([ADR 0017](decisions/0017-penguin-aquarium-theme.md)). "Aquarium scenes: lively / calm / off" stored on the account (proposed field, needs a `schema:` PR); off = still pictures only, as under `prefers-reduced-motion`; the system's reduced-motion setting always wins |
+| SET-07 | Aquarium scenes | Could | 9 | L | Added 2026-11-27 ([ADR 0017](../decisions/0017-penguin-aquarium-theme.md)). "Aquarium scenes: lively / calm / off" stored on the account (proposed field, needs a `schema:` PR); off = still pictures only, as under `prefers-reduced-motion`; the system's reduced-motion setting always wins |
 
 ## 10. Wellbeing (WEL)
 
@@ -219,7 +219,7 @@ SET-06 are skipped on purpose: those IDs were already used in branch names
 
 Checked by Khôi (lead) with Claude Code on 2026-11-20 against the code at `4b63a48` (after PR #9),
 with `pytest` (267 passed) and a browser run of every page. "Built by" names the people and the
-[LOGBOOK.md](../LOGBOOK.md) rows (r1 = row 1); the first version of almost every use case came from
+[LOGBOOK.md](../../LOGBOOK.md) rows (r1 = row 1); the first version of almost every use case came from
 the lead's scaffold sessions (rows 1–11). Member 3 (Quan) first built in PR #46 (row 104); member 5
 (Hà) worked with Khoa in the Fifth week (row 106). Update a row in the same PR that changes the status.
 

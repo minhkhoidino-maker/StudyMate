@@ -24,7 +24,7 @@ build the frontend from it, following the decisions already agreed wherever the 
    mode).
 3. **Agreed decisions win over the prototype.** Where the prototype shows something the API or
    the lead's decisions do not support, the page follows the API and the decisions. Every case
-   is listed in `docs/v2/07 Build/UI prototype conflicts.md`.
+   was listed in the working notes (no longer in the repository).
 4. **The 3D shelf** is the prototype's canvas renderer ported to TypeScript
    (`pages/dashboard/shelfEngine.ts`), with a hidden list of the same Books for keyboards and
    screen readers. Shelf positions are a per-device preference (the API has no shelf field).
@@ -35,7 +35,7 @@ build the frontend from it, following the decisions already agreed wherever the 
 
 - The v1 pages, the aquarium, the mascot, the shop and the Library page are gone from the
   frontend (they stay in git history).
-- `docs/frontend-design.md` sections about the aquarium palette and the penguin no longer apply;
+- `docs/old-v1/frontend-design-old-v1.md` sections about the aquarium palette and the penguin no longer apply;
   its accessibility, motion and review rules still do.
 - The prototype's demo-only controls (screen height, golden-hour lighting, 3D parallax switch,
   sample files) are not ported.

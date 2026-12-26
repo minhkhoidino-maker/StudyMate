@@ -36,8 +36,8 @@ Feature description: [[Chat module]].
 > - Undo may **remove what the butler created in that chat** (exception to "never delete").
 > - In shared Books, Undo reverts **only the butler's own changes** (per-change version history), keeping other members' later edits.
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
-> - ~~**Offline intent classifier**~~ **dropped on 2026-12-11** ([[Decisions 2026-12-11]] D10: without AI the butler is off; with AI on, AI reads commands and confirmations). Old text: (fastText, or Naive Bayes if fastText is too heavy) sits **between the rules and AI**: rules first, then the classifier, AI only when both are unsure. Trained on the butler benchmark commands (VI + EN). In No-AI mode it lets the butler understand many more commands than the fixed patterns.
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
+> - ~~**Offline intent classifier**~~ **dropped on 2026-12-11** (Decisions 2026-12-11 D10: without AI the butler is off; with AI on, AI reads commands and confirmations). Old text: (fastText, or Naive Bayes if fastText is too heavy) sits **between the rules and AI**: rules first, then the classifier, AI only when both are unsure. Trained on the butler benchmark commands (VI + EN). In No-AI mode it lets the butler understand many more commands than the fixed patterns.
 > - ~~**Offline summaries**~~ **dropped on 2026-12-11** (same reason). Old text: with a **submodular summarizer** (Lin & Bilmes 2011): picks sentences from the Book/asset that cover the most ideas without repeating — used when AI is off; with AI on, AI writes the text from the same picked facts.
 
 > [!info] The butler is global (team meeting, 2026-12-10)

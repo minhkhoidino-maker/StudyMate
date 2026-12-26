@@ -40,7 +40,7 @@ From [[A07 Question generation]]: reused quiz and flash-card assets, cloze, defi
 
 - **Spaced repetition outside the game**: questions that are due come back as a **short daily review mission** in the schedule, even if the user doesn't open the game — **only for Books the user chose to schedule** (decided 2026-12-10; [[A14 Question picker]], [[A05 Scheduling]]).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > - **Name**: **"Luyện liên tục" (Endless Quiz)**.
 > - **Game feel**: no lives and no penalty (it is learning, not an exam); a per-question timer is optional and **off by default**; an extra **"3 wrong answers and it stops"** mode reuses today's exam survival practice (without a best streak, which is removed); a **summary card** after each 15-question session.
 

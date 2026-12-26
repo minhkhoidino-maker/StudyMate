@@ -5,7 +5,7 @@ Date: 2026-11-27 · Status: accepted (not built) · Decider: lead (Khôi)
 ## Context
 The UI used the "Bạc hà" (mint) palette of 2026-11-26: teal grounds, teal accent and teal icons, so
 the surface steps looked alike and the pages had no scene. Cánh Cụt (PRG-08) appears in a few
-places and does little (IDEA-006). The motion rules in docs/frontend-design.md ("everything under
+places and does little (IDEA-006). The motion rules in docs/old-v1/frontend-design-old-v1.md ("everything under
 300 ms", "reduced motion sets all durations to 0", "no shadows on resting elements") already
 disagree with the code in places, and they leave no room for a scene or an acting penguin.
 
@@ -20,13 +20,13 @@ as the lead asked.
   look"; taste-skill stays for art direction of the landing page and a page's composition,
   emil-design-eng for how motion feels, web-design-guidelines for the review pass. The skill is
   installed only on the lead's machine, so **every decision it leads to is written into
-  docs/frontend-design.md**; that file wins over the skill's suggestions. the team rules updated.
+  docs/old-v1/frontend-design-old-v1.md**; that file wins over the skill's suggestions. the team rules updated.
 - **Theme: penguin aquarium.** Light "Penguin exhibit": a cold, white-lit exhibit (glacier frame,
   snow-white sheet, ice blocks) with a deep pool-blue accent; warm colours only for the penguin,
   coins and rewards. Dark "Night aquarium": deep-water navy, ice-cyan accent, aurora in scenes. It
   replaces "Bạc hà". Same token names as `tokens.css`; values from Agent 2's palette.md.
 - **Rule changes R1–R10 accepted** (exact wording in rule-changes.md). Agent 2 edits the token,
-  motion and component sections of docs/frontend-design.md in its build branch:
+  motion and component sections of docs/old-v1/frontend-design-old-v1.md in its build branch:
   - **R1** Skills: ui-ux-pro-max as the design guide (as above).
   - **R2** Banned list: gradients and drawn scene shapes (ice, rock, pebbles, bubbles, snow,
     cyan-green aurora) are allowed only in the tank-window band, auth/landing scenes and

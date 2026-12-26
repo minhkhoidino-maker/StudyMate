@@ -16,7 +16,7 @@ status: approved
 - Each asset format must be designed so other algorithms can take data from it easily ([[Asset]]).
 - A Book with no fitting Course goes into the **"Unsorted" Course** ([[Book]]).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > Extra file kinds: **.txt, .csv, .odt, .odp, .ipynb** ([[Q1 Information]]).
 
 ## Data in

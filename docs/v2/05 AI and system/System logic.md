@@ -104,4 +104,4 @@ The butler is one box on **every page** ([[Chat module]]) — a global entry poi
 | Milestone thresholds | [[A04 Star milestones]] | A18, A05, A23 |
 | Hour-slot open rates | [[A23 Notification timing]] | itself, A18 habit profile |
 
-**Parameters** (weights and thresholds inside each algorithm, about 110 in all) are **starting values**. A few learn from each user's own data while the app runs — personal time factor (A01), user bias (A10), mastery and question difficulty (A08), milestone thresholds (A04), spacing state (A14), hour-slot beliefs (A23). The rest are fixed and tuned with the [[Benchmark plan]].
+**Parameters** (weights and thresholds inside each algorithm, about 110 in all) are **starting values**. A few learn from each user's own data while the app runs — personal time factor (A01), user bias (A10), mastery and question difficulty (A08), milestone thresholds (A04), spacing state (A14), hour-slot beliefs (A23). The rest are fixed and tuned with the Benchmark plan.

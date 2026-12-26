@@ -13,12 +13,12 @@ tags: [plan, ai]
 > AI when work should have a small default description of what its going to do/change but do not limit the power of AI(make it a creative worker with full potential and not a hard code)
 
 ## AI's place in StudyMate
-AI **helps algorithms or takes over one task**; it does not run the app ([[About me and the project]] — the old version was graded "bad product" for being an AI wrapper). Algorithms go first wherever they can ([[Global rules]]).
+AI **helps algorithms or takes over one task**; it does not run the app (About me and the project — the old version was graded "bad product" for being an AI wrapper). Algorithms go first wherever they can (Global rules).
 
 ## Which AI
 **Claude is the main AI** (decided 2026-12-10). Today the default is Gemini (`src/ai/gemini.py`) with OpenAI-compatible providers and the student's own key (`src/auth/ai_key.py`, providers incl. Anthropic). The student's own key stays allowed. The developer checks the current Claude models and API before switching (`src/ai/llm.py` is the place providers plug in).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > - A new provider `src/ai/anthropic.py` plugs into `src/ai/llm.py` (the only file that talks to AI).
 > - **Claude Haiku 5.5** for quick, cheap jobs: AI referee checks, polishing questions, understanding butler commands.
 > - **Claude Sonnet 5.5** for long writing: lectures, web courses, refining assets.
@@ -45,7 +45,7 @@ AI **helps algorithms or takes over one task**; it does not run the app ([[About
 ## How AI should work
 - Before acting, AI shows a **small default description of what it is going to do/change** (your rule).
 - Do **not** hard-code AI into narrow templates: it is a **creative worker with full potential** — the limits are only the ones in the table above.
-- When AI is not available (no key, quota used up), the algorithms work alone ([[Global rules]]).
+- When AI is not available (no key, quota used up), the algorithms work alone (Global rules).
 
 ## Existing code
 `src/ai/` (`llm.py`, `gemini.py`, `openai_compat.py`, `fallback.py`, `stub.py`, prompts in `src/ai/prompts/`), the student's own AI key (`src/auth/ai_key.py`) and AI usage logs (`src/auth/ai_usage.py`, Settings → AI usage).

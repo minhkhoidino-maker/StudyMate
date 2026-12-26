@@ -8,8 +8,8 @@ status: approved
 > [!abstract] In one sentence
 > Count the minutes a user really studied from the signals the app already has (focus timer, missions marked done, exam and Quiz game sessions), without counting the same minute twice.
 
-> [!warning] Claude's proposal for a lead item, accepted on the answer sheet [[Answer sheet decisions]] (2026-12-10) — **waiting for the lead's review**
-> The lead was to describe how hours are counted ([[Open questions]]); this note is the proposal that was accepted in the meantime.
+> [!warning] Claude's proposal for a lead item, accepted on the answer sheet Answer sheet decisions (2026-12-10) — **waiting for the lead's review**
+> The lead was to describe how hours are counted (Open questions); this note is the proposal that was accepted in the meantime.
 
 ## Data in
 | Data | From | Why |

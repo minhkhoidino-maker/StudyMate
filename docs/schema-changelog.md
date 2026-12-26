@@ -584,7 +584,7 @@ no table change (routes are stored as their string value in `messages.route` and
 
 ## v1.6, 2026-11-15 (Khoa, M2): essays, rule-first grading, coins, shop and the penguin mascot
 
-From [IDEA-003](ideas.md), the lead's feedback on IDEA-002. Additions only, except two wider
+From IDEA-003, the lead's feedback on IDEA-002. Additions only, except two wider
 limits (`AnswerSubmit.answer` 2000 → 8000, `QuestionCreate.correct_answer` and
 `QuestionResolve.correct_answer` 500 → 4000) and `Answer.credit`, which now also allows 0.25 and 0.75.
 Marked `# v1.6` in the code. **Not reviewed yet.**
@@ -601,7 +601,7 @@ Marked `# v1.6` in the code. **Not reviewed yet.**
 
 ## v1.5, 2026-11-14 (Khoa, M2): practice mode, verified questions, real exam, readiness
 
-From [IDEA-002](ideas.md). Additions only, except `AttemptResult.attempt`, which is now `AttemptPublic`.
+From IDEA-002. Additions only, except `AttemptResult.attempt`, which is now `AttemptPublic`.
 Marked `# v1.5` in the code. **Not reviewed yet.**
 
 | Change | Why (use case) |

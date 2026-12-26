@@ -19,8 +19,8 @@ Feature description: [[Quiz game]].
 > [!check] Due questions as missions (decided 2026-12-10)
 > Questions due by the spaced-repetition model become a **short daily review mission** planned by [[A05 Scheduling]] (proposal: one mission of up to 15 due questions, about 10 minutes, only on days with due questions).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
-> **FSRS from the start** (not Leitner first): default FSRS parameters, desired retention 0.9. Server-side cards; code exists on the unmerged branches `m4/schema-flashcards` and `m4/exm-14-fsrs`. This replaces today's browser-only `localStorage` schedule (ADR 0005 — see [[Conflicts with current code]]).
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
+> **FSRS from the start** (not Leitner first): default FSRS parameters, desired retention 0.9. Server-side cards; code exists on the unmerged branches `m4/schema-flashcards` and `m4/exm-14-fsrs`. This replaces today's browser-only `localStorage` schedule (ADR 0005 — see Conflicts with current code).
 
 ## Data in
 | Data | From | Why |

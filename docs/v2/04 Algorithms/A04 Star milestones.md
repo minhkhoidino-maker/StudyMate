@@ -17,7 +17,7 @@ status: approved
 > [!check] Decided (2026-12-10)
 > The streak is kept by reaching the **first milestone** ("normal").
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > Cut points at the **25 / 60 / 90th percentiles**; labels **Chưa tập trung / Bình thường / Tốt / Xuất sắc**; **floor rule**: "Bình thường" needs at least one real learning action that day.
 
 ## Data in

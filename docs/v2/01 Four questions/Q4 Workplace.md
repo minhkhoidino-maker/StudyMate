@@ -6,7 +6,7 @@ tags: [plan, Q4, ui]
 > [!warning] Two things you will give later — ask before any UI work
 > - [ ] The **visual style** (you will describe it).
 > - [ ] The **UI library** to use (you will name it). Today the frontend has no component library: custom components, `lucide-react` icons, `motion`.
-> See [[Open questions]].
+> See Open questions.
 
 > [!info] Answer sheet (2026-12-10)
 > Visual style and UI library **wait until the UI/UX design team finishes**; so do how a page's settings open and what replaces the mascot. Claude's proposals stay on record until then: warm orange/cream bookshelf style from the v3/v4 dashboard mock-ups; **React Flow** (`@xyflow/react`, MIT) for the whiteboard and graph view; settings in a panel that slides in from the right (bottom sheet on phones); a StudyMate wordmark + bookshelf illustration instead of the mascot.
@@ -48,7 +48,7 @@ Tabs today: Files, Tasks, Exams, Schedule. **Files → Books** (a tab listing th
 Details: [[Scheduling algorithm#Two tabs in the Schedule module]].
 
 ## Inside a Book: the whiteboard
-Source: mind map bottom part ([[Draft mind map (transcription)#3. Book, whiteboard and asset (bottom of the map)]]).
+Source: mind map bottom part (Draft mind map (transcription)).
 - Click a Book → a **full-screen whiteboard**.
 - The user adds assets; related assets can be **connected** with arrows (**optional labels**); assets can be rearranged to systematize the knowledge.
 - Buttons: create asset, link assets, **organize** (applied at once, with **Undo**), **refine by AI**, **create lecture** ([[Lecture]]), **graph view** toggle.
@@ -67,9 +67,9 @@ For reference, today's overall Settings page (`frontend/src/pages/settings/Setti
 > - The overall Settings page is **kept for account-wide things only**: profile, appearance & language, AI key & usage, privacy. Page-specific settings move to their pages (e.g. today's *Study* tab → Schedule page settings — proposal).
 > - **Notification settings stay in one place** (where exactly — e.g. the notification bell or the account page — is a proposal for the developer).
 > - **What each page's settings contain**: decided on the answer sheet — see the callout under *Settings on every page*.
-> - **How a page's settings open: decided together with your visual style** ([[Open questions]]).
+> - **How a page's settings open: decided together with your visual style** (Open questions).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > **What each page's settings contain**
 > - **Schedule**: study window, rest times, rest days, session length, max hours per day, class buffer, exam buffer day, spare-room share.
 > - **Book**: schedule it or not, deadline, sharing, "AI may not edit" default (`protected`), automatic lecture scheduling.

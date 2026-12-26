@@ -14,7 +14,7 @@ Feature description: [[Chat module]]. *Added by Claude as a missing piece: a who
 - The user can **attach an asset or a Book** to a chat message to **ask about a method** written inside it ([[Chat module]]).
 - Chat keeps citing the user's files, which now live inside Books ([[Q1 Information]]).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
 > **MMR** (maximal marginal relevance) re-ranks the BM25 results so the passages cover **different ideas** instead of repeating one (start λ = 0.7, tuned by the benchmark).
 
 ## Data in

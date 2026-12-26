@@ -20,7 +20,7 @@ tags: [plan, core-object, Q1, Q4]
 > - A image can be turn into a book using OCR + algorithms or solely by AI.
 
 ## What a Book is
-A Book is the student's study place for **one subject's lesson content** ([[Draft mind map (transcription)]]). The student builds it from [[Asset]]s on a visible whiteboard. It **replaces the Library**: instead of throwing files into folders, files become Books and assets ([[Removed features]]).
+A Book is the student's study place for **one subject's lesson content** (Draft mind map (transcription)). The student builds it from [[Asset]]s on a visible whiteboard. It **replaces the Library**: instead of throwing files into folders, files become Books and assets ([[Removed features]]).
 
 - A **Book belongs to a Course**; a Course can have many Books; tasks and exams stay under the Course.
 - A Book with no fitting Course goes into a default **"Unsorted" Course**; the user can move it later.
@@ -97,12 +97,12 @@ Mind-map note: the whiteboard is where the user "adds assets themselves; assets 
 > [!note] For the developer
 > Live co-editing and live merging are a large new system piece (real-time sync and merge, e.g. a CRDT or operational-transform approach). Today StudyMate has no real-time collaboration; propose the approach, benchmark it, and ask before building. Sharing adds a member table (Book, user, role) and changes every "is this the user's Book?" check (today `get_owned_*` style checks in the routers).
 
-> [!check] Decided (2026-12-10, answer sheet [[Answer sheet decisions]])
-> **Both steps are a must** (decided 2026-12-11, [[Decisions 2026-12-11]] D13; nothing waits).
+> [!check] Decided (2026-12-10, answer sheet Answer sheet decisions)
+> **Both steps are a must** (decided 2026-12-11, Decisions 2026-12-11 D13; nothing waits).
 > **Live co-editing is built in two steps**, to fit the timeline:
 > 1. **Soft lock per asset**: one member edits an asset at a time; the others see the changes appear at once (WebSocket push).
 > 2. **Live merge (CRDT)**: Yjs in the frontend + `pycrdt-websocket` in the backend, first only for **Text box** assets.
-> Both are new dependencies (the team rules): write the reason in the PR and the LOGBOOK, and see [[Conflicts with current code]] (no background workers today, ADR 0005).
+> Both are new dependencies (the team rules): write the reason in the PR and the LOGBOOK, and see Conflicts with current code (no background workers today, ADR 0005).
 
 ## Data a Book stores (proposal for the developer)
 | Field | Type | Notes |
