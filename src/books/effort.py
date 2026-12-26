@@ -1,5 +1,5 @@
 """A21 part 1 (v2 WP06): is an asset real work? `effort_factor` 0–1 multiplies its stars (A15).
-Pure functions. Spec: docs/v2/04 Algorithms/A21 Effort and luck checks.md.
+Pure functions. Spec: docs/algorithms/A21-Effort-and-luck-checks.md.
 
 When in doubt the student keeps the stars: a wrong "fake" hurts a real learner more than a cheat
 gains. So a text that only seems off topic is reported (`off_topic`), never punished.

@@ -9,8 +9,8 @@ go, which rules break), `work.py` (what is planned, what moved), `lesson_hours.p
 `order.py` (what the student likes first) and `load.py` (this week's load). The service
 (`src/planner/service.py`) loads rows, calls them, saves the result.
 
-The v2 rules (R1–R57) are in `docs/v2/03 Features/Scheduling algorithm.md` and
-`docs/v2/04 Algorithms/A05 Scheduling.md`. Both parts (WP10, WP11) are built as described here.
+The v2 rules (R1–R57) are in the version 2 design notes and
+`docs/algorithms/A05-Scheduling.md`. Both parts (WP10, WP11) are built as described here.
 
 ## Inputs and output
 
@@ -33,7 +33,7 @@ def plan_work(
 
 Times are local wall-clock (APP_TIMEZONE). All arithmetic is in **whole minutes**.
 
-## Constants (put them at the top of scheduler.py; changing one needs a LOGBOOK entry)
+## Constants (put them at the top of scheduler.py; changing one needs a note in the project log)
 
 | Name | Value | Meaning |
 |---|---|---|

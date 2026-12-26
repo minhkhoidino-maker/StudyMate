@@ -3,17 +3,17 @@
 Usage: python -m eval.v2.a05_planner [--seed 1] [--students 60] [--why]
 (no AI, no network, no database). `--why` allows one more broken rule at a time at the heavy load.
 
-The old planner is read from git (commit OLD). Invented students study three weeks with both: they
-skip some missions and get new tasks on the way; every change is followed by a replan. All the
+The old planner is a saved copy (eval/v2/baselines). Invented students study three weeks with both:
+they skip some missions and get new tasks on the way; every change is followed by a replan. All the
 numbers about the students are chosen by hand, below."""
 
 import argparse
 import random
-import subprocess
 import time as clock
 import types
 from datetime import date, datetime, time, timedelta
 from itertools import pairwise
+from pathlib import Path
 from statistics import mean
 from zoneinfo import ZoneInfo
 
@@ -32,7 +32,7 @@ from src.models.schemas import (
 )
 from src.planner import scheduler, work
 
-OLD = "168ef1d"  # the last commit before WP10
+OLD = Path(__file__).parent / "baselines" / "old_scheduler.py.txt"  # before WP10
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 START = datetime(2026, 11, 2, 7, 0, tzinfo=TZ)  # a Monday
 DAYS = 21
@@ -47,8 +47,7 @@ LOADS = {
 
 def old_scheduler() -> types.ModuleType:
     """The planner module as it was before WP10."""
-    command = ["git", "show", f"{OLD}:src/planner/scheduler.py"]
-    source = subprocess.run(command, capture_output=True, check=True).stdout.decode("utf-8")
+    source = OLD.read_text(encoding="utf-8")
     module = types.ModuleType("old_scheduler")
     exec(compile(source, "old_scheduler.py", "exec"), module.__dict__)  # noqa: S102 - our own code
     return module

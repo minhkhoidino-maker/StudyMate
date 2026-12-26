@@ -9,10 +9,10 @@ places and does little (IDEA-006). The motion rules in docs/frontend-design.md (
 300 ms", "reduced motion sets all durations to 0", "no shadows on resting elements") already
 disagree with the code in places, and they leave no room for a scene or an acting penguin.
 
-Agent 2 wrote the design spec on its branch `worktree-agent-a64accf895a0829f8`, in
-`docs/agents/agent2/`: references, [palette.md](../agents/agent2/palette.md) (with a contrast table
+the interface design wrote the design spec, in
+the design notes: references, palette.md (with a contrast table
 computed by `contrast.py`), assets and motion, the penguin's state machine, a headless test loop,
-and [rule-changes.md](../agents/agent2/rule-changes.md) (R1–R10), using the `ui-ux-pro-max` skill
+and rule-changes.md (R1–R10), using the `ui-ux-pro-max` skill
 as the lead asked.
 
 ## Decision
@@ -20,12 +20,12 @@ as the lead asked.
   look"; taste-skill stays for art direction of the landing page and a page's composition,
   emil-design-eng for how motion feels, web-design-guidelines for the review pass. The skill is
   installed only on the lead's machine, so **every decision it leads to is written into
-  docs/frontend-design.md**; that file wins over the skill's suggestions. AGENTS.md §9 updated.
+  docs/frontend-design.md**; that file wins over the skill's suggestions. the engineering rules updated.
 - **Theme: penguin aquarium.** Light "Penguin exhibit": a cold, white-lit exhibit (glacier frame,
   snow-white sheet, ice blocks) with a deep pool-blue accent; warm colours only for the penguin,
   coins and rewards. Dark "Night aquarium": deep-water navy, ice-cyan accent, aurora in scenes. It
-  replaces "Bạc hà". Same token names as `tokens.css`; values from Agent 2's palette.md.
-- **Rule changes R1–R10 accepted** (exact wording in rule-changes.md). Agent 2 edits the token,
+  replaces "Bạc hà". Same token names as `tokens.css`; values from the draft palette.md.
+- **Rule changes R1–R10 accepted** (exact wording in rule-changes.md). the interface design edits the token,
   motion and component sections of docs/frontend-design.md in its build branch:
   - **R1** Skills: ui-ux-pro-max as the design guide (as above).
   - **R2** Banned list: gradients and drawn scene shapes (ice, rock, pebbles, bubbles, snow,
@@ -49,14 +49,14 @@ as the lead asked.
     stays.
   - **R9** `sun` is a fill only; the coin glyph uses a `sun-ink` stroke.
   - **R10** IDEA-006 Phase 3 page enter follows R3 (fade + 6 px, 200 ms, stagger 40 ms, at most 6
-    items) instead of 8 px / 180 ms. This touches Khoa's IDEA-006; Agent 2 takes over its Phases
+    items) instead of 8 px / 180 ms. This touches Khoa's IDEA-006; the interface design takes over its Phases
     2–3 with Khoa.
 - **Aquarium scenes setting** "lively / calm / off" (R4), stored on the account, not only on the
   device (use case SET-07). The field needs a `schema:` PR by the lead.
 
 ## Options considered
 - **Keep "Bạc hà" and tune it**: the grounds and the accent share one hue, so the steps stay flat.
-- **Keep a teal accent with the new ice grounds** (Agent 2's question 2): rejected for pool blue,
+- **Keep a teal accent with the new ice grounds** (the draft question 2): rejected for pool blue,
   so the accent differs in hue from the scene water and rock.
 - **taste-skill as the only look guide**: kept for composition, but it has no accessibility,
   chart or motion rules for app screens.
@@ -64,10 +64,10 @@ as the lead asked.
 ## Consequences
 - Not changed on purpose: one font family (Be Vietnam Pro), separation by tone, contrast ≥ 4.5:1
   for text, testing at 360 px and 1280 px in light, dark, vi and en.
-- Every asset is checked headless before its PR (Agent 2's test-loop.md), including "the penguin
+- Every asset is checked headless before its PR (the draft test-loop.md), including "the penguin
   never blocks a click".
 - PR #53 (drag-to-ask) was closed, so the shell, Ask panel and settings files are no longer
   blocked by it; drag-to-ask is postponed as IDEA-009.
-- Open from Agent 2's questions, for the build PRs: the band height on laptops, the chat tunnel
+- Open from the draft questions, for the build PRs: the band height on laptops, the chat tunnel
   size, who draws new poses, and whether Playwright joins `devDependencies` (a new dependency
-  needs its reason in the PR and LOGBOOK).
+  needs its reason in the PR and project log).

@@ -2,32 +2,36 @@
 
 StudyMate follows the course's reference pipeline:
 **request → understand → route → retrieve/compute → reason → verify → respond/act.**
-AI is one component. Routing rules, the planner, grading and every check are deterministic code.
+AI is one component. Routing rules, the planner, grading by rule and every check are deterministic code.
 
 ## System context
 
 ```
- Student (browser, laptop or phone)
-        │  HTTPS, cookie session
+ Student (browser)
+        │  HTTP, cookie session
         ▼
- React app (frontend/)  ──/api/v1──►  FastAPI (src/)  ──►  SQLite file (data/studymate.db)
-                                         │                  + FTS5 index + uploads on disk
-                                         └──►  Gemini API (only retrieved passages, never whole files)
+ Web page (frontend/index.html + public/studio/api.js)
+        │  /api/v1
+        ▼
+ FastAPI (src/)  ──►  SQLite file (data/studymate.db) + FTS5 index + uploads on disk
+        └──►  AI provider, optional (only the passages a request needs, never whole files)
 ```
 
-## Components (folder = component = owner)
+## Components (folder = component)
 
-| Layer (reference architecture) | Component | Folder | Owner |
-|---|---|---|---|
-| User / client | Web UI, Ask panel | `frontend/` | M5 (shell), each owner (pages) |
-| Input understanding | Schemas + validation, language detection, injection scan | `src/models/`, `src/safeguards/` | L |
-| Orchestration | Router (rules → LLM → defaults), handlers, clarify/fallback | `src/orchestrator/` | L |
-| Capability: algorithms | Planner, grading of MC/TF/fill-in, risk colors | `src/planner/`, `src/exams/` | M2, M4 |
-| Capability: retrieval | Parse, chunk, index, search | `src/library/`, `src/retrieval/` | M3 |
-| Capability: AI | Answering, question writing, short-answer grading, free-text parsing | `src/ai/` + callers | L, M4 |
-| Data & tools | SQLite, files on disk, Gemini | `src/db.py`, `data/` | L |
-| Validation & safety | Output checks (grounded, 4 options, answer in source), decline policy | `src/safeguards/`, handlers | L, M4 |
-| Observability & evaluation | RequestLog, SafetyEvent, Feedback, benchmark | `src/chat/`, `eval/` | M5, L |
+| Layer (reference architecture) | Component | Folder |
+|---|---|---|
+| User / client | Web page and its API adapter | `frontend/` |
+| Input understanding | Data shapes, validation, injection scan | `src/models/`, `src/safeguards/` |
+| Orchestration | Routing of a message; the Butler's plan → confirm → act | `src/orchestrator/`, `src/chat/`, `src/butler/` |
+| Capability: algorithms | Planner, question picker, mastery, stars, grading by rule | `src/planner/`, `src/practice/`, `src/progress/`, `src/exams/` |
+| Capability: knowledge | Courses, Books, cards, file splitting, reading pictures, lecture order | `src/courses/`, `src/books/`, `src/lecture/` |
+| Capability: retrieval | Original files, passages, search | `src/library/`, `src/retrieval/` |
+| Capability: AI | Provider chain, prompts; second opinion on unsure results (A17) | `src/ai/`, `src/referee/` |
+| Data & tools | Database, files, settings, accounts | `src/db.py`, `src/core/`, `src/auth/` |
+| Observability & evaluation | Request and safety logs, reminders, benchmarks | `src/chat/`, `src/notifications/`, `eval/` |
+
+The algorithms A01–A23 are described one by one in [algorithms/](algorithms/Algorithms.md).
 
 ## Chat request sequence
 
@@ -97,7 +101,6 @@ embeds the diagram, at app.diagrams.net or in draw.io desktop):
 
 Update the diagram in the same PR when a flow it shows changes.
 
-## Deployment
+## Running
 
-MVP runs locally (two terminals: backend + frontend) for development and the final demo.
-Deployment is optional and out of scope until week 9.
+StudyMate runs on one computer: `python run.py` starts the backend and the web page.

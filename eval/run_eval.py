@@ -4,7 +4,7 @@
     python -m eval.run_eval --label after-fix
 
 Writes eval/results/routing-<date>-<label>.json and prints a summary. Commit the result file
-with the PR that changed routing, and quote before/after numbers in LOGBOOK.md. Never edit
+with the PR that changed routing, and quote before/after numbers. Never edit
 result files by hand.
 """
 

@@ -5,30 +5,9 @@
 > palette in `frontend/src/styles/tokens.css` (light from the prototype, a warm dark set of
 > ours), each page's own stylesheet in `frontend/src/styles/modules/`. The aquarium, penguin and
 > scene sections below no longer apply; the accessibility, motion and review rules still do.
-> Where the prototype and the agreed decisions differ, see `docs/v2/07 Build/UI prototype conflicts.md`.
+> Where the prototype and the agreed decisions differ, see the version 2 design notes.
 
-The fixed decisions for StudyMate's look and feel. Skills in `.claude/skills/` explain *how* to
-design well; this file is *what* we decided. Changing anything here needs the lead's review.
-
-## The skills and when to use them
-
-1. **ui-ux-pro-max (the design guide for the whole UI).** Use for every page and component:
-   accessibility, interaction, layout, colour, charts and motion rules. Its search tool gives
-   guidance; this file's fixed decisions (tokens, fonts, scenes) win over its suggestions.
-2. **taste-skill (art direction).** Use for the landing page and for a page's composition.
-   StudyMate's pages are **app screens** (worked in), so follow
-   `taste-skill/references/app-screens.md`. The landing page is the only "page" (read and
-   scrolled) and follows the main SKILL.md run.
-3. **emil-design-eng (how motion feels).** Use while building interactions: hover/press states,
-   panels, toasts, transitions, timers, drag-and-drop, the penguin.
-4. **web-design-guidelines (review pass).** Run **after** a page works and **before** the PR:
-   "review frontend/src/pages/<area> against the web interface guidelines". Fix the findings or
-   explain in the PR why not. Never use it while designing.
-
-AI tools without skill support: open the `SKILL.md` file and follow it as instructions.
-
-The penguin-aquarium redesign (2026-11-27) is specified in `docs/agents/agent2/` (references,
-palette with contrast numbers, every asset's motion, the penguin's behaviour, the test loop).
+The fixed decisions for StudyMate's look and feel.
 
 ## Shell: "tinted frame, white sheet"
 
@@ -59,7 +38,7 @@ palette with contrast numbers, every asset's motion, the penguin's behaviour, th
 frame, snow-white sheet, ice blocks), a deep pool-blue accent, and warm colours only for the
 penguin, coins and rewards. Dark theme "night aquarium": deep-water navy, ice-cyan accent, aurora
 in the scenes. It replaces "Bạc hà" (mint) of 2026-11-26. Every ratio is computed in
-`docs/agents/agent2/palette.md` (`contrast.py`): text ≥ 4.5:1, icons ≥ 3:1, both themes.
+the design notes (`contrast.py`): text ≥ 4.5:1, icons ≥ 3:1, both themes.
 
 | Role | Tailwind class | Light | Dark |
 |---|---|---|---|
@@ -156,4 +135,4 @@ themes. Labels stay `ink` / `muted`.
 - Contrast ≥ 4.5:1 for text (tokens are chosen for this; don't put `text-muted` on `bg-surface-3`).
 - Test every page at 360px and 1280px (and 3440px for the tank window), light and dark, vi and en
   (Vietnamese strings are longer), with and without reduced motion. The headless loop is in
-  `docs/agents/agent2/test-loop.md` (`frontend/e2e/`).
+  the design notes (`frontend/e2e/`).

@@ -30,13 +30,13 @@ Porting v9 to React again would change the UI and would not fit the deadline (20
    server's stars instead of adding its own; v9's local grading, pull-forward and demo
    timetable import are off when signed in.
 5. **What v9 shows but the API does not do yet** keeps its UI and shows "Chưa hỗ trợ" /
-   "Not supported yet". Every case is in `docs/v2/07 Build/UI v9 not wired.md`.
+   "Not supported yet". Every case is in the version 2 design notes.
 6. **The React v7 UI stayed at `/v7.html` until v9's Lecture page was wired**, so no working
    feature was dropped ("Removed features" rule). The Lecture page was wired on 2026-12-12
    (UI16) and v7 was deleted the same day (UI17: `v7.html`, `frontend/src/`, the TypeScript,
    oxlint and prettier configs and the React-only npm scripts). It stays in git history.
 
-## Outside AGENTS.md (accepted here)
+## Outside the engineering rules (accepted here)
 
 - §7 frontend rules (React pages, TanStack Query hooks, `t()` keys in en/vi JSON, tokens, dark
   mode) do not apply to the v9 file: it has its own `SM.t(en, vi)`, raw colours and no dark mode.

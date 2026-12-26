@@ -1,7 +1,7 @@
 """Daily and Weekly panels, habit profile, asset status and the low-day reminder (A18, v2 WP12).
 
 Counts are exact sums over the learning events of a local day (APP_TIMEZONE); hours come from A22,
-stars, labels and the streak from A15 / A04. Spec: docs/v2/04 Algorithms/A18 Progress
+stars, labels and the streak from A15 / A04. Spec: docs/algorithms/A18 Progress
 aggregation.md, D16 (feedback loop).
 """
 

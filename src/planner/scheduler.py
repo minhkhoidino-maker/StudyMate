@@ -39,7 +39,7 @@ from src.planner.work import (
     work_items,
 )
 
-# Changing a constant needs a LOGBOOK entry (docs/planner.md).
+# Changing a constant: see docs/planner.md.
 MAX_SESSION_MIN = 120
 MAX_CONTINUOUS_MIN = 120  # R13: study in a row before a longer break
 LONG_BREAK_MIN = 20  # R13: a shorter break does not end "in a row"

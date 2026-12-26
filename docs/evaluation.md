@@ -26,7 +26,7 @@ comes from a script run whose result file is committed in `eval/results/`.** No 
 accuracy **0.90**. Misses: 3 off-topic requests (weather, football, dating) and "I need help with my
 course" go to `fallback`, because only the AI can judge off-topic and vague requests. **First
 improvement cycle:** run with `LLM_PROVIDER=gemini`, compare, then tune `src/ai/prompts/route.md`
-or the rules, rerun, and log before/after in LOGBOOK.md.
+or the rules, rerun, and log before/after in the project log.
 
 ## Retrieval baseline
 
@@ -74,7 +74,7 @@ Tag every failure (benchmark miss, thumbs-down, bug) with one code. CHT-09 feedb
 1. Run benchmark → save baseline file.
 2. Pick the biggest error code → change one thing (rule, prompt, chunk size, threshold).
 3. Rerun → save "after" file with `--label`.
-4. LOGBOOK row: before → after numbers, file names, what changed. Add regression cases for the fixed errors.
+4. project log row: before → after numbers, file names, what changed. Add regression cases for the fixed errors.
 
 ## Final results, 2026-11-28 (main 357ecb7)
 

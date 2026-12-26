@@ -1,6 +1,6 @@
 """A04 star milestones (v2 WP09): what a day's or a week's stars mean. Pure functions.
 
-Spec: docs/v2/04 Algorithms/A04 Star milestones.md. Thresholds are the 25th / 60th / 90th percentile
+Spec: docs/algorithms/A04-Star-milestones.md. Thresholds are the 25th / 60th / 90th percentile
 of days with learning; each student's own levels are blended with the general ones."""
 
 from collections.abc import Callable

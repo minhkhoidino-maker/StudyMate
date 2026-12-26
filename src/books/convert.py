@@ -1,7 +1,7 @@
 """A13 steps 3 and 4: cut a file's blocks into right-sized pieces and give each piece the asset
 format that fits it (v2 WP05). Pure functions, no database and no AI.
 
-Spec: docs/v2/04 Algorithms/A13 File to Book conversion.md. `find_formats` turns questions with
+Spec: docs/algorithms/A13-File-to-Book-conversion.md. `find_formats` turns questions with
 answers, term lists, link lists and comparison tables into their own blocks; `split_blocks`
 chooses the heading level whose pieces best fit PIECE_MIN–PIECE_MAX, cuts big pieces further and
 joins small ones; `build_pieces` writes the assets. Text is moved, never dropped.
@@ -848,7 +848,7 @@ def as_markdown(piece: AssetPiece) -> str:
 
 def outline(blocks: list[FileBlock], spans: list[Span]) -> str:
     """What AI sees of the file: one line per block with its number, kind, size and first words;
-    `>` marks where the algorithm cut (never the whole text, AGENTS.md 6.6)."""
+    `>` marks where the algorithm cut (never the whole text, rule 4.6)."""
     starts = {start for start, _ in spans}
     lines = []
     for i, block in enumerate(blocks):

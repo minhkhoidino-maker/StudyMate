@@ -29,7 +29,7 @@ StudyMate's data, but it does not give the website's own chat an AI, so it does 
   retrieved passages and the question are sent) still applies to every provider.
 - Answers can differ slightly by provider; `eval/run_eval.py` should be rerun per provider.
 - `httpx` moves from dev to runtime dependencies (it was already installed for tests).
-- AGENTS.md §2 still names Gemini only; the lead updates it if this ADR is accepted.
+- the engineering rules still names Gemini only; the lead updates it if this ADR is accepted.
 - Rejected: MCP as a quota fix (see Context); OmniRoute as a required extra server (harder to
   deploy and explain); OpenRouter free models as the main provider (50 requests a day). Both stay
   usable through the `openai` provider.

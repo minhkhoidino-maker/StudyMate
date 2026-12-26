@@ -1,6 +1,6 @@
 """Code checks for the teaching protocol cards, and the write → check → one rewrite → fallback
 loop (CHT-14, CHT-17, CHT-18). Owner: lead. Pure code, no AI; every rule names something a
-reviewer can count or see. Design: docs/agents/agent1/protocols/00-framework.md section 8.
+reviewer can count or see. Design: docs/decisions/0018-teaching-protocols.md.
 
 Each check returns the names of the rules an output fails ([] = pass), like
 answer_quality.check_answer. `run_text_card` / `run_json_card` call the model, check, rewrite

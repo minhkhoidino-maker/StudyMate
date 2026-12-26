@@ -1,6 +1,6 @@
 """A08 weak-point detection (v2 WP07), pure functions. A topic is the asset a question comes from.
 
-Two numbers per topic (docs/v2/04 Algorithms/A08 Weak-point detection.md and the build plan):
+Two numbers per topic (docs/algorithms/A08-Weak-point-detection.md and the build plan):
 - `p_mastered` (BKT): how likely the student knows the topic. It decides weak and strong.
 - `ability` (Elo), next to each question's difficulty: how likely the next answer is right. It is
   used to spot lucky answers and to choose questions of the right difficulty.

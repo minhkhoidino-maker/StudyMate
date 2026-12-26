@@ -308,7 +308,7 @@ Additive, no table change.
 ## v2.0, 2026-12-11 (Khôi, lead, with Claude Code): StudyMate v2 (ADR 0020, WP01)
 
 The database for the v2 rebuild, in one migration (`alembic/versions/b828ce4d33fd_…`). Tables
-follow the vault's database list (`docs/v2/01 Four questions/Q3 Progress.md`) plus the tables the
+follow the vault's database list (the version 2 design notes) plus the tables the
 lead approved on 2026-12-11 (D17). Approved by the lead through ADR 0020. Marked `# v2.0` in the
 code. Old tables (Library, coins, chat lesson mode) stay until WP20.
 
@@ -345,7 +345,7 @@ already a JSON dict. Marked `# v1.24` in the code (numbered v1.23 in the PR; ren
 
 | Change | Why (use case) |
 |---|---|
-| `ActionType.course_save` | The chat writes a course (chapters, key points, examples, [W] links) from several web searches and shows it with a "Save to Library" card. Payload: `title`, `file_name`, `folder` ("Giáo trình tự soạn"), `markdown`, `sources`. Nothing is stored until the student presses the button (AGENTS.md 6.9); the page then uploads the Markdown through the existing `POST /files`, so it can be learned with the lesson mode like any file (CHT-16, IDEA-001) |
+| `ActionType.course_save` | The chat writes a course (chapters, key points, examples, [W] links) from several web searches and shows it with a "Save to Library" card. Payload: `title`, `file_name`, `folder` ("Giáo trình tự soạn"), `markdown`, `sources`. Nothing is stored until the student presses the button (rule 4.9); the page then uploads the Markdown through the existing `POST /files`, so it can be learned with the lesson mode like any file (CHT-16, IDEA-001) |
 
 ## v1.23, 2026-11-30 (Khoa, M4, with Claude Code): OpenDocument slides
 
@@ -373,7 +373,7 @@ deletes side chats with their main chat). Marked `# v1.22` in the code.
 
 ## v1.21, 2026-11-28 (Agent for Khôi, lead): AI provenance and lesson moves
 
-From the teaching-quality trace (`docs/agents/teaching-trace-2026-11-28.md`, branch
+From the teaching-quality trace (the design notes, branch
 `lead/cht-14-teaching-quality`), asked by the lead. Additive, no table change: both are response
 or LLM-output shapes and are never stored. Marked `# v1.21` in the code. **Not reviewed yet.**
 
@@ -392,7 +392,7 @@ change: the verdict is an LLM output model and is never stored. Marked `# v1.20`
 |---|---|
 | `InjectionVerdict` (`verdict`: `"attack"` or `"benign"`, `reason`) | One cheap AI call per borderline passage returns it; the passage is flagged when the verdict is `attack`. The reason is kept out of answers and only used in the SafetyEvent detail (LIB-03) |
 
-## v1.19, 2026-11-28 (Agent 1 for Khôi, lead): the pending unit quiz
+## v1.19, 2026-11-28 (Khôi, lead): the pending unit quiz
 
 For CHT-17 (lesson tab and unit quizzes). Additive: two nullable columns on `lesson_states`,
 added by `init_db` on start. Marked `# v1.19` in the code. **Not reviewed yet.**
@@ -401,7 +401,7 @@ added by `init_db` on start. Marked `# v1.19` in the code. **Not reviewed yet.**
 |---|---|
 | `LessonState.pending_quiz: UnitQuiz \| None`, `LessonState.pending_quiz_id` + columns `lesson_states.pending_quiz`, `lesson_states.pending_quiz_id` | A unit quiz is shown as a `unit_quiz` part without its answers; the answers wait on the server until `POST /chat/lessons/{id}/quiz` grades them by code, then they are cleared (CHT-17) |
 
-## v1.18, 2026-11-28 (Agent 3 for Khôi, lead): chunk ids are never reused, chat scene switch
+## v1.18, 2026-11-28 (Khôi, lead): chunk ids are never reused, chat scene switch
 
 Branch `lead/schema-chunk-ids`, stacked on v1.17: one table option in `tables.py` and one new
 preference field. **Not reviewed yet.**
@@ -410,27 +410,27 @@ preference field. **Not reviewed yet.**
 |---|---|
 | `ChunkRow.__table_args__ = {"sqlite_autoincrement": True}`: `chunks.id` is `INTEGER PRIMARY KEY AUTOINCREMENT` | SQLite gave a new row the highest id + 1, so after a file was deleted or re-processed its chunk ids came back for another file. A question or an attempt's copy that still named a deleted chunk then opened the wrong passage instead of "source no longer available" (LIB-07, EXM-10, EXM-21; found while fixing BUG-08/BUG-10) |
 | `src/db.py` `ensure_chunk_autoincrement()`, called by `init_db` after `_add_missing_columns` | Upgrade path for an existing `data/studymate.db`: the `chunks` table is rebuilt once with the same rows and ids, foreign keys off meanwhile (questions keep `source_chunk_id`), index recreated; the FTS index is keyed by chunk id and stays valid. Tried on a copy of a real local database: 74 chunks and 35 question links kept, `foreign_key_check` empty, FTS integrity check passes. Ids deleted before the upgrade can still come back once (SQLite never stored them) |
-| `StudyPreferences.chat_backdrop` (bool, default `true`), `StudyPreferencesUpdate.chat_backdrop` (`null` refused); column `study_preferences.chat_backdrop` | The aquarium scene behind the chat is switched on or off on the account instead of only on the device (Agent 2's `useChatBackdrop`, SET-07). `init_db` adds the column to an older database with `DEFAULT 1`, so existing accounts keep the scene on |
-## v1.17, 2026-11-28 (Agent 1 for Khôi, lead): teaching protocols, aquarium scene, PATCH validation
+| `StudyPreferences.chat_backdrop` (bool, default `true`), `StudyPreferencesUpdate.chat_backdrop` (`null` refused); column `study_preferences.chat_backdrop` | The aquarium scene behind the chat is switched on or off on the account instead of only on the device (the interface design's `useChatBackdrop`, SET-07). `init_db` adds the column to an older database with `DEFAULT 1`, so existing accounts keep the scene on |
+## v1.17, 2026-11-28 (Khôi, lead): teaching protocols, aquarium scene, PATCH validation
 
 One schema PR for the three-agent project (branch `lead/schema-teaching-protocols`). Design:
-`docs/agents/agent1/` on Agent 1's branch (approved 2026-11-27 with the lead's answers). Use cases:
+the design notes on the draft branch (approved 2026-11-27 with the lead's answers). Use cases:
 ACC-12 (learner level), CHT-17 (lesson tab), CHT-18 (answer or learn?), LIB-14 (code files),
-LIB-15 (diagram reading), SET-07 (aquarium scenes); bugs BUG-03, BUG-04, BUG-16 from Agent 3's
+LIB-15 (diagram reading), SET-07 (aquarium scenes); bugs BUG-03, BUG-04, BUG-16 from the test pass's
 bug list. Marked `# v1.17` in the code. **Not reviewed yet.**
 
 Database: additive only. New nullable or defaulted columns are added by `init_db` on start
 (`_add_missing_columns`); two new tables are created. Checked on a database with the new columns
 dropped: old users read `learner_level = None`, old preferences `aquarium_scene = lively`, old
 messages `parts = []`, and `lesson_states` / `lesson_answers` appear. Most new models are not used
-by any endpoint yet (the orchestrator PR comes after Agent 3's handler fixes), so they are not in
+by any endpoint yet (the orchestrator PR comes after the draft handler fixes), so they are not in
 the OpenAPI types until then.
 
 | Change | Why (use case) |
 |---|---|
 | `LearnerLevel` (primary / middle / high / university), `LevelSource` (inferred / student); `User`/`UserPublic` `.learner_level`, `.learner_level_source`; `UserUpdate.learner_level`; columns `users.learner_level`, `users.learner_level_source` | The AI infers the level from what the student posts and the student corrects it with a chip; a student's choice is never overwritten (ACC-12). `PATCH /auth/me {learner_level}` sets the source to `student` |
 | `LevelGuess {level, confidence, evidence}` | Output of `infer_level.md` (ACC-12) |
-| `AquariumScene` (lively / calm / off); `StudyPreferences.aquarium_scene` (default `lively`), `StudyPreferencesUpdate.aquarium_scene`; column `study_preferences.aquarium_scene` | Agent 2's animated scene, stored on the account (SET-07) |
+| `AquariumScene` (lively / calm / off); `StudyPreferences.aquarium_scene` (default `lively`), `StudyPreferencesUpdate.aquarium_scene`; column `study_preferences.aquarium_scene` | the draft animated scene, stored on the account (SET-07) |
 | `CODE_FILE_TYPES` (py, js, ts, jsx, tsx, java, c, h, cpp, hpp, cs, go, rs, kt, php, rb, sql, sh) added to `ALLOWED_FILE_TYPES` | Code files in the library (LIB-14). Read as plain text pages for now (`library/parsing.py`); chunking by lines comes with the library PR. The frontend accept lists are unchanged until then |
 | `ChunkKind` (text / slide / code / image_ocr / figure); `Chunk.kind`, `.line_start`, `.line_end`; columns on `chunks` | Code chunks keep their line range (LIB-14); text read from pictures inside files is marked `figure` (LIB-15) |
 | `UrgencyLevel`, `UrgencyWindow`, `UrgencySource`, `Urgency`, `EffortEstimate` | Urgency is computed by code from the planner; the AI may only estimate effort as an input |
@@ -584,7 +584,7 @@ no table change (routes are stored as their string value in `messages.route` and
 
 ## v1.6, 2026-11-15 (Khoa, M2): essays, rule-first grading, coins, shop and the penguin mascot
 
-From [IDEA-003](ideas.md), the lead's feedback on IDEA-002. Additions only, except two wider
+From IDEA-003, the lead's feedback on IDEA-002. Additions only, except two wider
 limits (`AnswerSubmit.answer` 2000 → 8000, `QuestionCreate.correct_answer` and
 `QuestionResolve.correct_answer` 500 → 4000) and `Answer.credit`, which now also allows 0.25 and 0.75.
 Marked `# v1.6` in the code. **Not reviewed yet.**
@@ -601,7 +601,7 @@ Marked `# v1.6` in the code. **Not reviewed yet.**
 
 ## v1.5, 2026-11-14 (Khoa, M2): practice mode, verified questions, real exam, readiness
 
-From [IDEA-002](ideas.md). Additions only, except `AttemptResult.attempt`, which is now `AttemptPublic`.
+From IDEA-002. Additions only, except `AttemptResult.attempt`, which is now `AttemptPublic`.
 Marked `# v1.5` in the code. **Not reviewed yet.**
 
 | Change | Why (use case) |

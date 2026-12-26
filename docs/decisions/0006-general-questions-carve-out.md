@@ -6,7 +6,7 @@ Date: 2026-11-08 · Status: accepted; Phase 3 implemented 2026-11-20 by Khoa on 
 CHT-05 declined every request "unrelated to studying" with a fixed list of what StudyMate can do.
 In tests with Gemini, normal questions such as "what holiday is today?" got that fixed message, so
 the assistant felt narrow and unintelligent. The decline was meant to protect academic integrity
-and keep the app focused, not to stop harmless small questions. See [ideas.md](../ideas.md), IDEA-001.
+and keep the app focused, not to stop harmless small questions. See IDEA-001.
 
 ## Decision
 Split today's single `decline` behaviour into three cases:

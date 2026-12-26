@@ -1,4 +1,4 @@
-"""Books (v2 WP03, docs/v2/02 Core objects/Book.md): create into a Course or the Unsorted Course,
+"""Books (v2 WP03): create into a Course or the Unsorted Course,
 owner-only access (seam S2), trash for 30 days, done / late and the flag, the card."""
 
 from datetime import UTC, datetime, timedelta

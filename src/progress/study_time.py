@@ -3,7 +3,7 @@
 Signals: the focus timer (measured), missions marked done or partial (their planned length,
 assumed), exams from start to submit (measured, at most 3 h). All intervals of a day are merged,
 so a timer running during an exam counts once. Days are local days in APP_TIMEZONE.
-Spec: docs/v2/04 Algorithms/A22 Study time counting.md.
+Spec: docs/algorithms/A22-Study-time-counting.md.
 """
 
 from datetime import UTC, date, datetime, timedelta

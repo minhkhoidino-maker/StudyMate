@@ -1,6 +1,6 @@
 """A15 star rules (v2 WP09): how many stars each learning action is worth. Pure functions.
 
-Spec: docs/v2/04 Algorithms/A15 Star rewards.md. The numbers are the spec's starting values; the
+Spec: docs/algorithms/A15-Star-rewards.md. The numbers are the spec's starting values; the
 persona benchmark (`eval/v2/a15_personas.py`) checks them. `stars.award` applies them."""
 
 from src.models.schemas import StarAction
