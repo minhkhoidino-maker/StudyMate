@@ -1,17 +1,132 @@
-"""SMTP email delivery for password reset and security notices (ACC-05)."""
+"""Email delivery for password reset and security notices (ACC-05).
+
+Prefers HTTPS transports (port 443: Resend, Brevo, or an HTTPS mail webhook such as Google Apps
+Script) so delivery works on cloud free tiers (e.g. Render Free) that block outbound SMTP port 587,
+and falls back to standard STARTTLS SMTP when configured.
+"""
 
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import parseaddr
+from urllib.parse import urlsplit
+
+import httpx
 
 from src.core.config import get_settings
 
+HTTP_MAIL_TIMEOUT_S = 15.0
+_CONSUMER_MAIL_DOMAINS = {"gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com"}
+
+
+def mail_configured() -> bool:
+    """True when at least one email delivery transport (HTTPS API/webhook or SMTP) is configured."""
+    s = get_settings()
+    return bool(
+        s.RESEND_API_KEY.strip()
+        or s.BREVO_API_KEY.strip()
+        or s.MAIL_WEBHOOK_URL.strip()
+        or (s.SMTP_USER.strip() and s.SMTP_PASSWORD.strip())
+    )
+
+
+def _sender_parts() -> tuple[str, str, str]:
+    """Return (raw_from, display_name, email_address) from SMTP_FROM / SMTP_USER."""
+    s = get_settings()
+    raw = (s.SMTP_FROM or s.SMTP_USER or "StudyMate <noreply@studymatee.id.vn>").strip()
+    name, addr = parseaddr(raw)
+    if not addr:
+        addr = s.SMTP_USER.strip() or "noreply@studymatee.id.vn"
+    return raw, (name or "StudyMate"), addr
+
+
+def _resend_from_header() -> str:
+    """Use configured sender unless it is a consumer webmail (Resend requires a verified domain)."""
+    raw_from, name, addr = _sender_parts()
+    domain = addr.rsplit("@", 1)[-1].lower() if "@" in addr else ""
+    if domain and domain not in _CONSUMER_MAIL_DOMAINS:
+        return raw_from if "<" in raw_from else f"{name} <{addr}>"
+    host = (urlsplit(get_settings().primary_frontend_origin).hostname or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    fallback_domain = host if host and host != "localhost" and "." in host else "studymatee.id.vn"
+    return f"{name} <noreply@{fallback_domain}>"
+
+
+def _send_via_resend(api_key: str, recipient: str, subject: str, body: str) -> None:
+    from_header = _resend_from_header()
+    res = httpx.post(
+        "https://api.resend.com/emails",
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        json={"from": from_header, "to": [recipient], "subject": subject, "text": body},
+        timeout=HTTP_MAIL_TIMEOUT_S,
+    )
+    if res.status_code >= 400:
+        raise RuntimeError(f"Resend API failed ({res.status_code}): {res.text[:200]}")
+
+
+def _send_via_brevo(api_key: str, recipient: str, subject: str, body: str) -> None:
+    _, name, addr = _sender_parts()
+    res = httpx.post(
+        "https://api.brevo.com/v3/smtp/email",
+        headers={
+            "api-key": api_key,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        },
+        json={
+            "sender": {"name": name, "email": addr},
+            "to": [{"email": recipient}],
+            "subject": subject,
+            "textContent": body,
+        },
+        timeout=HTTP_MAIL_TIMEOUT_S,
+    )
+    if res.status_code >= 400:
+        raise RuntimeError(f"Brevo API failed ({res.status_code})")
+
+
+def _send_via_webhook(url: str, recipient: str, subject: str, body: str) -> None:
+    s = get_settings()
+    _, name, _ = _sender_parts()
+    secret = s.MAIL_WEBHOOK_SECRET.strip() or s.SECRET_KEY.strip()
+    res = httpx.post(
+        url,
+        json={
+            "secret": secret,
+            "to": recipient,
+            "subject": subject,
+            "text": body,
+            "from_name": name,
+        },
+        follow_redirects=True,
+        timeout=HTTP_MAIL_TIMEOUT_S,
+    )
+    if res.status_code >= 400:
+        raise RuntimeError(f"Mail webhook failed ({res.status_code})")
+    try:
+        payload = res.json()
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict) and payload.get("ok") is False:
+        raise RuntimeError(f"Mail webhook rejected request: {payload.get('error', 'unknown')}")
+
 
 def _send_email(recipient: str, subject: str, body: str) -> None:
-    """Send a plain-text email over STARTTLS using configured SMTP settings (ACC-05)."""
+    """Deliver a plain-text email via HTTPS transport (443) first, else STARTTLS SMTP (ACC-05)."""
     settings = get_settings()
+    if settings.RESEND_API_KEY.strip():
+        _send_via_resend(settings.RESEND_API_KEY.strip(), recipient, subject, body)
+        return
+    if settings.BREVO_API_KEY.strip():
+        _send_via_brevo(settings.BREVO_API_KEY.strip(), recipient, subject, body)
+        return
+    if settings.MAIL_WEBHOOK_URL.strip():
+        _send_via_webhook(settings.MAIL_WEBHOOK_URL.strip(), recipient, subject, body)
+        return
+
     if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
-        raise RuntimeError("SMTP is not configured")
+        raise RuntimeError("Email delivery is not configured")
 
     msg = EmailMessage()
     msg["Subject"] = subject

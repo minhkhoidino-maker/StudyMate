@@ -28731,19 +28731,20 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         <div class="sm-ac-card">
           <div class="sm-ac-row-between">
             <div>
-              <h3 class="serif-display sm-ac-card-title">Default Main AI — Claude</h3>
-              <p class="sm-ac-muted">StudyMate uses <strong>Claude</strong> as the default main AI for grounded study guidance and action planning.</p>
+              <h3 class="serif-display sm-ac-card-title">Default Main AI &amp; Personal API Key</h3>
+              <p class="sm-ac-muted">StudyMate provides a built-in default AI ready to use out of the box. Optionally paste your own personal API key (Claude, Gemini, Groq, OpenRouter, or OpenAI) to use your own quota instead.</p>
             </div>
-            <span class="sm-bt-badge sm-bt-badge-sage">Active Default: Claude</span>
+            <span class="sm-bt-badge sm-bt-badge-sage">${ai.customKeySaved ? esc('Personal Key: ' + (ai.customKeyHint || 'Saved')) : 'Active Default: Team AI'}</span>
           </div>
 
           <div class="sm-ac-key-box">
             <label class="sm-ac-field">
-              <span>Optional Custom Student API Key (Anthropic / Claude)</span>
+              <span>Optional Custom Student API Key (leave empty to use the built-in default AI)</span>
               <div class="sm-ac-key-row">
-                <input type="${runtime.showApiKey ? 'text' : 'password'}" class="sm-ac-key-inp" data-role="ac-key-inp" placeholder="sk-ant-api03-••••••••••••••••" value="${esc(ai.customKey || '')}" />
+                <input type="${runtime.showApiKey ? 'text' : 'password'}" class="sm-ac-key-inp" data-role="ac-key-inp" placeholder="${esc(ai.customKeySaved && ai.customKeyHint ? 'Saved: ' + ai.customKeyHint + ' — paste a new key to replace' : 'sk-ant-... / AIza... / gsk_... / sk-or-... / sk-...')}" value="${esc(ai.customKey || '')}" />
                 <button type="button" class="sm-ac-btn-secondary" data-ac-action="toggle-key-vis">${runtime.showApiKey ? 'Hide' : 'Show'}</button>
                 <button type="button" class="sm-ac-btn-primary" data-ac-action="save-key">Save Key</button>
+                ${ai.customKeySaved ? `<button type="button" class="sm-ac-btn-secondary" data-ac-action="clear-key">Use Default</button>` : ''}
               </div>
             </label>
             <div class="sm-ac-key-note">${ICONS.shield} Butler is hard-blocked from reading, modifying, or exporting your API key.</div>
@@ -28944,16 +28945,29 @@ ${intoBook ? '' : `<div><label class="sm-label">${tr(SM, 'Deadline', 'Hạn chó
         if (inp) ai.customKey = inp.value;
         runtime.showApiKey = !runtime.showApiKey;
         renderAccountPage(container, SM);
-      } else if (act === 'save-key') {
+      } else if (act === 'save-key' || act === 'clear-key') {
         const inp = container.querySelector('[data-role="ac-key-inp"]');
-        ai.customKey = inp ? inp.value.trim() : '';
-        ai.customKeySaved = !!ai.customKey;
+        const rawKey = act === 'clear-key' ? '' : (inp ? inp.value.trim() : '');
         if (window.SMApi && window.SMApi.live) {
-          const key = ai.customKey;
           ai.customKey = '';
-          window.SMApi.run(window.SMApi.saveKey(key)).then((saved) => { ai.customKeySaved = !!saved; renderAccountPage(container, SM); });
+          window.SMApi.run(window.SMApi.saveKey(rawKey)).then((saved) => {
+            if (saved === true) {
+              ai.customKeySaved = true;
+              safeNotify(SM, 'Personal API key verified and saved.', 'butler');
+            } else if (!rawKey) {
+              ai.customKeySaved = false;
+              ai.customKeyHint = '';
+              safeNotify(SM, 'Cleared personal API key — using built-in default AI.', 'butler');
+            }
+            renderAccountPage(container, SM);
+          });
+          renderAccountPage(container, SM);
+          return;
         }
-        safeNotify(SM, ai.customKey ? 'Custom Claude API key saved locally.' : 'Cleared custom API key — using StudyMate Managed Claude.', 'butler');
+        ai.customKey = rawKey;
+        ai.customKeySaved = !!rawKey;
+        ai.customKeyHint = rawKey ? ('…' + rawKey.slice(-4)) : '';
+        safeNotify(SM, rawKey ? 'Personal API key saved locally.' : 'Cleared personal API key — using built-in default AI.', 'butler');
         renderAccountPage(container, SM);
       } else if (act === 'export-preview') {
         const payload = {

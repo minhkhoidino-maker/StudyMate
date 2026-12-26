@@ -12,7 +12,11 @@ from urllib.parse import urlencode
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from src.auth.mailer import send_password_changed_notice, send_reset_password_link
+from src.auth.mailer import (
+    mail_configured,
+    send_password_changed_notice,
+    send_reset_password_link,
+)
 from src.core.config import get_settings
 from src.core.errors import AppError
 from src.core.security import hash_password, hash_token, new_token, verify_password
@@ -71,9 +75,9 @@ def request_reset(db: Session, email: str) -> None:
         return
 
     settings = get_settings()
-    smtp_enabled = bool(settings.SMTP_USER and settings.SMTP_PASSWORD)
+    smtp_enabled = mail_configured()
     if not smtp_enabled and settings.APP_ENV not in ("dev", "test"):
-        log.warning("SMTP is not configured")
+        log.warning("Email delivery is not configured")
         return
 
     user_id = user.id
@@ -161,7 +165,7 @@ def reset_password(db: Session, body: PasswordReset) -> None:
         raise
 
     settings = get_settings()
-    if settings.SMTP_USER and settings.SMTP_PASSWORD:
+    if mail_configured():
         try:
             send_password_changed_notice(recipient)
         except Exception:

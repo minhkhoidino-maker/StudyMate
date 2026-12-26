@@ -1474,13 +1474,35 @@
   }
 
   /** "Save key" in Account → AI: the student's own key (IDEA-005); empty removes it. */
+  api.reloadAiKey = async function () {
+    const info = await ok(api.get('/settings/ai-key'), null);
+    const ai = (SM().state && SM().state.aiConfig) || {};
+    ai.customKeySaved = !!info;
+    ai.customKeyHint = info ? info.provider + ' (' + (info.key_hint || '') + ')' : '';
+    return info;
+  };
+
   api.saveKey = async function (key) {
     if (!key) {
       await api.del('/settings/ai-key').catch(() => null);
+      await api.reloadAiKey();
       return false;
     }
-    const provider = /^sk-ant-/.test(key) ? 'anthropic' : /^sk-or-/.test(key) ? 'openrouter' : /^AIza/.test(key) ? 'gemini' : /^gsk_/.test(key) ? 'groq' : /^sk-/.test(key) ? 'openai' : 'anthropic';
+    const provider = /^sk-ant-/.test(key)
+      ? 'anthropic'
+      : /^sk-or-/.test(key)
+        ? 'openrouter'
+        : /^AIza/.test(key)
+          ? 'gemini'
+          : /^gsk_/.test(key)
+            ? 'groq'
+            : /^(ghp_|github_pat_)/.test(key)
+              ? 'github'
+              : /^sk-/.test(key)
+                ? 'openai'
+                : 'anthropic';
     await api.put('/settings/ai-key', { provider, api_key: key });
+    await api.reloadAiKey();
     return true;
   };
 
@@ -1510,7 +1532,7 @@
   api.undoPlan = async function (planId) {
     await api.post('/butler/plans/' + planId + '/undo');
     await api.reloadAll();
-    await api.reloadButlerActions();
+    await Promise.all([api.reloadButlerActions(), api.reloadAiKey()]);
     rerender();
   };
 
@@ -4653,6 +4675,7 @@
       model: '',
       customKey: '',
       customKeySaved: false,
+      customKeyHint: '',
       usageLog: [],
     };
     prefSnap = JSON.stringify([st.lang, st.noAiMode]);
@@ -4842,7 +4865,7 @@
     clearDemo();
     applyUser(user);
     await api.reloadAll();
-    await api.reloadButlerActions();
+    await Promise.all([api.reloadButlerActions(), api.reloadAiKey()]);
     api.live = true;
     if (typeof SM().refreshShelfViews === 'function') SM().refreshShelfViews();
     // leaving the Lecture page closes an open Quiz game session, so its answers are kept (WP15)
