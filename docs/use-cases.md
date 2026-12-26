@@ -113,7 +113,7 @@ questions without a valid `source_chunk_id` are discarded.
 | EXM-06 | Take an exam | Must | 5 | M4 | One question at a time, navigator strip, flag, timer; auto-submit at zero; confirm if unanswered |
 | EXM-07 | Resume unfinished exam | Should | 6 | M4 | Answers autosave on change; Resume offered; timed exams keep counting (warn before start) |
 | EXM-08 | Auto-grade + results | Must | 5 | M4 | MC/TF/fill-in graded by exact rules (fill-in: trim, case-fold, strip Vietnamese diacritics); score %, time, per topic, vs previous attempts |
-| EXM-09 | Grade short answers | Should | 6 | M4 | **Rules first** (v1.6): the exact answer, ≥ 85 % of the reference's key words (typos allowed, accents ignored) → full credit, < 20 % → none, no AI call; partial, a negation on one side only or a missing number → LLM + rubric → credit 0/0.5/1 + one-line reason + confidence; confidence < 0.6 → "check yourself" + reference answer; without AI → key-word share, "check yourself". The badge says who graded (rules / AI / key words) |
+| EXM-09 | Grade short answers | Should | 6 | M4 | The exact reference answer (accents, case and spacing ignored) → full credit, no AI call; every other answer (since 2026-12-26) → LLM → credit 0/0.5/1 + one-line reason + confidence; confidence < 0.6 → "check yourself" + reference answer; without AI → key-word share, "check yourself". The badge says who graded (rules / AI / key words) |
 | EXM-10 | Review mistakes | Must | 5 | M4 | Each question: user answer, correct answer, stored explanation, source chip; no new unsourced text |
 | EXM-11 | Retry wrong answers | Should | 7 | M4 | Short shuffled exam of missed questions |
 | EXM-12 | Exam history | Should | 6 | M4 | All attempts; weak topics feed DSH-03 and planner |

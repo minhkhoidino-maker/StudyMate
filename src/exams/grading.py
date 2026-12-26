@@ -93,14 +93,18 @@ def coverage(reference: str, answer: str) -> float:
     return round(sum(_present(w, given) for w in wanted) / len(wanted), 3)
 
 
+def is_reference_answer(reference: str, answer: str) -> bool:
+    """The answer is one of the accepted answers; accents, case and spacing are ignored (EXM-09)."""
+    return normalize(answer) in [normalize(a) for a in reference.split("|")]
+
+
 def rule_grade(reference: str, answer: str) -> tuple[float | None, float]:
     """Grade a free-text answer without the AI when the case is clear (EXM-09).
 
     Returns (credit, coverage). credit is None when the rules are unsure and the AI should decide:
     partial coverage, a negation on one side only, or a number in the reference that is missing.
     """
-    alternatives = [normalize(a) for a in reference.split("|")]
-    if normalize(answer) in alternatives:
+    if is_reference_answer(reference, answer):
         return 1.0, 1.0
     share = coverage(reference, answer)
     ref_words, ans_words = set(key_words(reference)), set(_WORD.findall(normalize(answer)))
@@ -148,6 +152,17 @@ def default_rubric(vietnamese: bool) -> list[RubricCriterion]:
         else ("Correct and complete", "Sound reasoning / steps", "Clear presentation")
     )
     return [RubricCriterion(name=n, weight=w) for n, w in zip(names, (50, 30, 20), strict=True)]
+
+
+_LIST_MARK = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)")
+_WEIGHT = re.compile(r"\s*(?:[:,–-]\s*)?[(\[]?\s*\d+(?:[.,]\d+)?\s*%\s*[)\]]?\s*:?$")
+
+
+def criterion_key(name: str) -> str:
+    """A criterion's name for comparing: AI often copies the list mark or the weight with it, so
+    "- Correct idea (60%)" is "correct idea" (EXM-24)."""
+    key = normalize(name)
+    return _WEIGHT.sub("", _LIST_MARK.sub("", key)) or key
 
 
 def to_step(value: float) -> float:

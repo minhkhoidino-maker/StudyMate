@@ -1,4 +1,4 @@
-"""Rule-first grading of free-text answers: the AI is only asked about unclear cases (EXM-09)."""
+"""Free-text grading: code grades the exact answer, the AI every other short answer (EXM-09)."""
 
 from src.ai.stub import StubClient
 from src.exams import grading
@@ -81,6 +81,38 @@ def test_unclear_case_asks_the_ai():
 def test_unclear_case_without_ai_falls_back():
     graded = grade_short_answer(_question(), "a function that calls itself")
     assert graded.graded_by == GradedBy.fallback and graded.grade_confidence == 0.3
+
+
+def test_right_key_words_in_a_wrong_answer_go_to_the_ai():
+    """Every key word is there, but TCP and UDP are swapped: this used to get full marks."""
+    reference = "TCP is reliable and ordered; UDP is faster but may lose packets"
+    swapped = "UDP is reliable and ordered; TCP is faster but may lose packets"
+    assert grading.rule_grade(reference, swapped)[0] == 1.0  # key words alone are fooled
+    StubClient.register(
+        ShortAnswerGrade,
+        lambda s, u: ShortAnswerGrade(credit=0, reason="TCP and UDP are swapped", confidence=0.95),
+    )
+    graded = grade_short_answer(_question(reference, "How do TCP and UDP differ?"), swapped)
+    assert graded.credit == 0 and graded.graded_by == GradedBy.ai
+
+
+def test_right_answer_in_other_words_goes_to_the_ai():
+    """Almost no key word is there, but the meaning is right: this used to get 0."""
+    reference = "The running time is constant: it does not depend on the input size"
+    answer = "It takes just as long no matter how large n is"
+    assert grading.rule_grade(reference, answer)[0] == 0.0
+    StubClient.register(
+        ShortAnswerGrade,
+        lambda s, u: ShortAnswerGrade(credit=1, reason="Right idea", confidence=0.9),
+    )
+    graded = grade_short_answer(_question(reference, "What does O(1) mean?"), answer)
+    assert graded.credit == 1 and graded.graded_by == GradedBy.ai
+
+
+def test_full_key_words_without_ai_still_say_check_yourself():
+    answer = "a function that calls itself until it reaches the base case: recursion"
+    graded = grade_short_answer(_question(), answer)
+    assert graded.graded_by == GradedBy.fallback and graded.grade_confidence < 0.6
 
 
 def test_rule_reason_follows_the_question_language():
